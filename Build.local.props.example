@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- Set VALHEIM_INSTALL and BEPINEX_PATH in the environment.
+         Change this relative path only if your Jotunn installation differs. -->
+    <JotunnRelativePath>plugins/ValheimModding-Jotunn/Jotunn.dll</JotunnRelativePath>
+  </PropertyGroup>
+</Project>

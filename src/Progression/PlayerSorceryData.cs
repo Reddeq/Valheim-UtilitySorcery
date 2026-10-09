@@ -1,0 +1,64 @@
+using System;
+using System.Runtime.Serialization;
+using System.Collections.Generic;
+
+namespace ReddeqsUtilitySorcery.Progression
+{
+    [Serializable, DataContract]
+    public sealed class PlayerSorceryData
+    {
+        [DataMember]
+        public int version;
+        [DataMember]
+        public bool initiated;
+        [DataMember]
+        public bool firstMarkClaimed;
+        [DataMember]
+        public int highestUnlockedMarkTier;
+        [DataMember]
+        public int activeSlot = 1;
+        [DataMember]
+        public List<AbilitySlotState> slots = new List<AbilitySlotState>();
+        [DataMember]
+        public List<LearnedAbilityState> learnedAbilities = new List<LearnedAbilityState>();
+        // Version 1 compatibility: never change the persisted Air Blink field path.
+        [DataMember]
+        public AbilityModifiers abilities = new AbilityModifiers();
+    }
+    [Serializable, DataContract]
+    public sealed class AbilitySlotState
+    {
+        [DataMember]
+        public int id;
+        [DataMember]
+        public string abilityId;
+    }
+    [Serializable, DataContract]
+    public sealed class LearnedAbilityState
+    {
+        [DataMember]
+        public string id;
+        [DataMember]
+        public List<AbilityParameterState> parameters = new List<AbilityParameterState>();
+    }
+    [Serializable, DataContract]
+    public sealed class AbilityParameterState
+    {
+        [DataMember]
+        public string id;
+        [DataMember]
+        public bool enabled;
+    }
+    [Serializable, DataContract]
+    public sealed class AbilityModifiers
+    {
+        [DataMember]
+        public BlinkModifierState blink = new BlinkModifierState();
+    }
+    [Serializable, DataContract]
+    public sealed class BlinkModifierState
+    {
+        [DataMember]
+        public bool allowAirBlink;
+    }
+}

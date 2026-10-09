@@ -1,0 +1,20 @@
+bin/
+obj/
+.tools/
+*.user
+*.suo
+.vs/
+Build.local.props
+*.dll
+*.pdb
+TestResults/
+
+# Unity asset workflow (keep all .meta files)
+/unity/Reddeq-UtilitySorceryAssets/Assets/Assemblies/*.dll
+/unity/Reddeq-UtilitySorceryAssets/Assets/Assemblies/*.pdb
+/unity/Reddeq-UtilitySorceryAssets/Assets/Assemblies/*.mdb
+/unity/Reddeq-UtilitySorceryAssets/Library/
+/unity/Reddeq-UtilitySorceryAssets/Temp/
+/unity/Reddeq-UtilitySorceryAssets/Logs/
+/unity/Reddeq-UtilitySorceryAssets/obj/
+/unity/Reddeq-UtilitySorceryAssets/UserSettings/

@@ -1,0 +1,105 @@
+using HarmonyLib;
+using ReddeqsUtilitySorcery.Audio;
+using ReddeqsUtilitySorcery.Core;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Effects
+{
+    public static class BlinkEffectsValidation
+    {
+        public static bool Accept(long sender, long owner, Vector3 origin, Vector3 destination, Vector3 character, float range)
+        {
+            if (!BlinkSoundValidation.Accept(sender, owner, origin, character, range)
+                || !BlinkSoundValidation.Accept(sender, owner, destination, character, range)) return false;
+            // Cosmetic bound only: account for float round-off, without changing
+            // the authoritative destination validation performed by Blink.
+            var x = destination.x - origin.x;
+            var y = destination.y - origin.y;
+            var z = destination.z - origin.z;
+            var limit = range + 0.1f;
+            return x * x + y * y + z * z <= limit * limit;
+        }
+    }
+
+    [DisallowMultipleComponent]
+    internal sealed class BlinkEffectsEmitter : MonoBehaviour
+    {
+        internal static BlinkEffectsSystem System { get; set; }
+        private ZNetView view;
+        private Player player;
+        private bool registered;
+
+        internal static BlinkEffectsEmitter Attach(Player player)
+        {
+            if (System == null || !player) return null;
+            var view = player.GetComponent<ZNetView>();
+            if (!view || !view.IsValid()) return null; // Menu preview has no effects RPC.
+            var emitter = player.GetComponent<BlinkEffectsEmitter>();
+            if (!emitter) emitter = player.gameObject.AddComponent<BlinkEffectsEmitter>();
+            if (!emitter.registered)
+            {
+                emitter.view = view;
+                emitter.player = player;
+                // Retain the original sound event's ID and single-position signature.
+                try
+                {
+                    view.Register<Vector3>(ModConstants.BlinkSoundRpc, emitter.ReceiveSound);
+                    view.Register<Vector3, Vector3>(ModConstants.BlinkEffectsRpc, emitter.Receive);
+                    emitter.registered = true;
+                }
+                catch
+                {
+                    // Partial registration must not leave a callback that prevents retry.
+                    emitter.Detach();
+                    throw;
+                }
+            }
+            return emitter;
+        }
+
+        internal void Broadcast(Vector3 origin, Vector3 destination)
+        {
+            if (registered && view && view.IsValid() && view.IsOwner())
+                // Native Everybody includes local delivery. Do not also play directly.
+                view.InvokeRPC(ZNetView.Everybody, ModConstants.BlinkEffectsRpc, origin, destination);
+        }
+
+        private void Receive(long sender, Vector3 origin, Vector3 destination)
+        {
+            if (System == null || !registered || !view || !view.IsValid()) return;
+            var zdo = view.GetZDO();
+            if (!BlinkEffectsValidation.Accept(sender, zdo.GetOwner(), origin, destination, zdo.GetPosition(),
+                System.MaximumBlinkRange)) return;
+            System.Play(player, origin, destination);
+        }
+
+        private void ReceiveSound(long sender, Vector3 origin)
+        {
+            if (System == null || !registered || !view || !view.IsValid()) return;
+            var zdo = view.GetZDO();
+            if (BlinkSoundValidation.Accept(sender, zdo.GetOwner(), origin, zdo.GetPosition(), System.MaximumBlinkRange))
+                System.PlaySound(origin);
+        }
+
+        internal void Detach()
+        {
+            if (view)
+            {
+                view.Unregister(ModConstants.BlinkSoundRpc);
+                view.Unregister(ModConstants.BlinkEffectsRpc);
+            }
+            registered = false;
+            view = null;
+            player = null;
+        }
+        private void OnDestroy() => Detach();
+
+        // No public player-created hook exists. Reuse the existing narrow hook
+        // and Harmony registration pass; no additional patches or Update polling.
+        [HarmonyPatch(typeof(Player), "Start")]
+        private static class PlayerLifecycle
+        {
+            private static void Postfix(Player __instance) => System?.AttachPlayer(__instance);
+        }
+    }
+}

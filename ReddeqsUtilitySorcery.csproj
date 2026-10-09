@@ -1,0 +1,130 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>ReddeqsUtilitySorcery</RootNamespace>
+    <AssemblyName>ReddeqsUtilitySorcery</AssemblyName>
+    <Version>0.3.0</Version>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <Import Project="Build.local.props" Condition="Exists('Build.local.props')" />
+  <PropertyGroup>
+    <!-- Environment paths take precedence over legacy, ignored local settings. -->
+    <ValheimManagedPath Condition="'$(VALHEIM_INSTALL)' != ''">$(VALHEIM_INSTALL)/valheim_Data/Managed</ValheimManagedPath>
+    <BepInExPath Condition="'$(BEPINEX_PATH)' != ''">$(BEPINEX_PATH)</BepInExPath>
+    <JotunnRelativePath Condition="'$(JotunnRelativePath)' == ''">plugins/ValheimModding-Jotunn/Jotunn.dll</JotunnRelativePath>
+    <JotunnPath Condition="'$(BEPINEX_PATH)' != ''">$(BEPINEX_PATH)/$(JotunnRelativePath)</JotunnPath>
+    <!-- Use the existing directory, independently of solution or working directory. -->
+    <UnityAssetProjectPath Condition="'$(UnityAssetProjectPath)' == ''">$(MSBuildProjectDirectory)/unity/Reddeq-UtilitySorceryAssets</UnityAssetProjectPath>
+    <UnityAssembliesPath>$(UnityAssetProjectPath)/Assets/Assemblies</UnityAssembliesPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/**/*.cs" />
+    <EmbeddedResource Include="assets/audio/blink.wav" LogicalName="ReddeqsUtilitySorcery.Assets.blink.wav" />
+    <Reference Include="UnityEngine.ParticleSystemModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.ParticleSystemModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <EmbeddedResource Include="assets/textures/sorcerersmark_T1.png" LogicalName="ReddeqsUtilitySorcery.Assets.sorcerersmark_T1.png" />
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.ImageConversionModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BepInEx">
+      <HintPath>$(BepInExPath)/core/BepInEx.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Jotunn">
+      <HintPath>$(JotunnPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_valheim">
+      <HintPath>$(ValheimManagedPath)/assembly_valheim.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_guiutils">
+      <HintPath>$(ValheimManagedPath)/assembly_guiutils.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_utils">
+      <HintPath>$(ValheimManagedPath)/assembly_utils.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(BepInExPath)/core/0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.JSONSerializeModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.JSONSerializeModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+  <Target Name="ValidateGameReferences" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(ValheimManagedPath)/assembly_valheim.dll')" Text="VALHEIM_INSTALL is not set or Valheim assemblies were not found. Set VALHEIM_INSTALL to the Valheim root (legacy ValheimManagedPath is also supported)." />
+    <Error Condition="!Exists('$(BepInExPath)/core/BepInEx.dll')" Text="BEPINEX_PATH is not set or BepInEx.dll was not found. Set BEPINEX_PATH to the installed BepInEx directory (legacy BepInExPath is also supported)." />
+    <Error Condition="!Exists('$(JotunnPath)')" Text="Jotunn.dll was not found. Check BEPINEX_PATH and JotunnRelativePath (legacy JotunnPath is also supported)." />
+  </Target>
+  <!-- Adapted from Valheim-Modding/JotunnModStub CopyToUnity.
+       Unity supplies its own UnityEngine/System assemblies. -->
+  <Target Name="CopyToUnity" AfterTargets="Build">
+    <PropertyGroup>
+      <_UnityProjectExists Condition="Exists('$(UnityAssetProjectPath)/Assets') and Exists('$(UnityAssetProjectPath)/ProjectSettings/ProjectVersion.txt')">true</_UnityProjectExists>
+    </PropertyGroup>
+    <Message Condition="'$(_UnityProjectExists)' != 'true'" Text="CopyToUnity skipped: Unity asset project not found at $(UnityAssetProjectPath)." Importance="high" />
+    <CallTarget Condition="'$(_UnityProjectExists)' == 'true'" Targets="CopyUnityAssemblies" />
+  </Target>
+  <Target Name="CopyUnityAssemblies">
+    <Error Condition="'$(VALHEIM_INSTALL)' == ''" Text="CopyToUnity: VALHEIM_INSTALL is not set. Set it to the Valheim installation root and restart your build terminal/IDE." />
+    <Error Condition="'$(BEPINEX_PATH)' == ''" Text="CopyToUnity: BEPINEX_PATH is not set. Set it to the installed BepInEx directory and restart your build terminal/IDE." />
+    <ItemGroup>
+      <_UnityRequiredAssembly Include="$(VALHEIM_INSTALL)/valheim_Data/Managed/Assembly-CSharp.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_valheim.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_utils.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_guiutils.dll" />
+      <_UnityRequiredAssembly Include="$(BEPINEX_PATH)/core/BepInEx.dll;$(BEPINEX_PATH)/core/0Harmony.dll" />
+      <!-- Private=false keeps dependencies out of mod output. Use the resolved
+           reference instead of a potentially stale Jotunn.dll in the output. -->
+      <_UnityJotunnAssembly Include="@(ReferencePath)" Condition="'%(ReferencePath.Filename)' == 'Jotunn'" />
+      <_UnityRequiredAssembly Include="@(_UnityJotunnAssembly);$(TargetPath)" />
+      <_UnityOptionalAssembly Include="$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_postprocessing.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_sunshafts.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_lux.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_simplemeshcombine.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_googleanalytics.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/PlayFab.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/PlayFabParty.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/Splatform.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/Splatform.Steam.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/gui_framework.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/com.rlabrecque.steamworks.net.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/SoftReferenceableAssets.dll" />
+      <_UnityOptionalAssembly Include="$(BEPINEX_PATH)/core/Mono.Cecil.dll;$(BEPINEX_PATH)/core/MonoMod.Utils.dll;$(BEPINEX_PATH)/core/MonoMod.RuntimeDetour.dll" />
+      <_UnityOptionalAssembly Include="$(TargetDir)$(TargetName).pdb;$(TargetPath).mdb" />
+      <_UnityAssembly Include="@(_UnityRequiredAssembly)" />
+      <_UnityAssembly Include="@(_UnityOptionalAssembly)" Condition="Exists('%(_UnityOptionalAssembly.Identity)')" />
+    </ItemGroup>
+    <Error Condition="'@(_UnityJotunnAssembly)' == ''" Text="CopyToUnity: Jotunn.dll was not resolved. Check BEPINEX_PATH and JotunnRelativePath." />
+    <Error Condition="!Exists('%(_UnityRequiredAssembly.Identity)')" Text="CopyToUnity: required assembly %(_UnityRequiredAssembly.Identity) was not found. Check VALHEIM_INSTALL and BEPINEX_PATH." />
+    <MakeDir Directories="$(UnityAssembliesPath)" />
+    <Copy SourceFiles="@(_UnityAssembly)" DestinationFolder="$(UnityAssembliesPath)" SkipUnchangedFiles="true" />
+    <Message Text="CopyToUnity: synchronized @(_UnityAssembly->'%(Filename)%(Extension)', ', ') to $(UnityAssembliesPath)." Importance="high" />
+  </Target>
+</Project>
