@@ -1,5 +1,7 @@
 # Sorcerer's Mark T1 — floating Berkana rune
 
+Historical implementation notes below. Shoulder attachment, rune selection and placement configuration now supersede the hand-based behavior; see [current dynamic rune implementation](DYNAMIC_MARK_RUNES.md).
+
 The existing inventory item, Focus slot, stats, recipe and progression are unchanged.
 The previous wrist gem is replaced by a local rune mesh using the supplied PNG.
 No AssetBundle, Unity Editor, new dependency, extra item, PointLight or particles are required.

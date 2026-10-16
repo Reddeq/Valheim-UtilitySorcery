@@ -8,6 +8,7 @@ namespace ReddeqsUtilitySorcery.Skills
     public sealed class SkillService
     {
         private readonly global::Skills.SkillType skillType;
+        internal bool IsSorcerySkill(global::Skills.SkillType type) => type == skillType;
         // No public API exposes the accumulator or changes just one skill. These
         // verified native methods are accessed once through delegates, without patches.
         private static readonly Func<global::Skills, global::Skills.SkillType, global::Skills.Skill> NativeSkill =

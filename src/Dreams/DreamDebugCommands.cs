@@ -4,7 +4,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     internal sealed class DreamDebugCommands : ConsoleCommand
     {
         public override string Name => "sorcery";
-        public override string Help => "dream enter | exit | status | list | recover | create (diagnostics in BepInEx LogOutput.log; enter/list require server DreamDebugMode).";
+        public override string Help => Localization.SorceryLocalization.Translate(Core.SorceryText.DebugDreamHelp);
         public override void Run(string[] args)
         {
             var manager = DreamManager.Current;

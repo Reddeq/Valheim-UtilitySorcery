@@ -5,6 +5,7 @@ namespace ReddeqsUtilitySorcery.Core
 {
     public sealed class ModConfig
     {
+        public ConfigEntry<bool> DebugMode { get; }
         public ConfigEntry<KeyboardShortcut> UseAbility { get; }
         public ConfigEntry<KeyboardShortcut> SwitchAbility { get; }
         public ConfigEntry<int> DebugAbilityCount { get; }
@@ -35,10 +36,13 @@ namespace ReddeqsUtilitySorcery.Core
         public ConfigEntry<bool> EnableDebugLogging { get; }
 
         private static ConfigEntry<float> Balance(ConfigFile config, string key, float value, float min, float max, string description) =>
-            config.Bind("Blink", key, value, new ConfigDescription(description, new AcceptableValueRange<float>(min, max)));
+            ConfigBindings.Server(config, "Blink", key, value, new ConfigDescription(description, new AcceptableValueRange<float>(min, max)));
 
         public ModConfig(ConfigFile config)
         {
+            DebugMode = config.Bind("Progression", "DebugMode", false,
+                new ConfigDescription("Allow seated trance access for everyone and progression tools for administrators. Does not grant progress automatically.",
+                    null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
             BlinkVfxEnabled = config.Bind("VFX", "BlinkVfxEnabled", true, "Show Blink particles locally. Other clients retain their own preference.");
             BlinkVfxParticleCount = config.Bind("VFX", "BlinkVfxParticleCount", 24,
                 new ConfigDescription("Particles per departure/arrival burst.", new AcceptableValueRange<int>(4, 80)));
@@ -53,7 +57,7 @@ namespace ReddeqsUtilitySorcery.Core
             BlinkSoundPitch = config.Bind("Audio", "BlinkSoundPitch", 1f, new ConfigDescription("Blink sound pitch.", new AcceptableValueRange<float>(0.25f, 3f)));
             BlinkSoundMinDistance = config.Bind("Audio", "BlinkSoundMinDistance", 2f, new ConfigDescription("Full-volume distance in metres.", new AcceptableValueRange<float>(0.1f, 100f)));
             BlinkSoundMaxDistance = config.Bind("Audio", "BlinkSoundMaxDistance", 25f, new ConfigDescription("Linear falloff limit in metres; clamped to at least min distance.", new AcceptableValueRange<float>(0.1f, 100f)));
-            SorcerersMarkEitrBonus = config.Bind("Equipment", "SorcerersMarkEitrBonus", 20f,
+            SorcerersMarkEitrBonus = ConfigBindings.Server(config, "Equipment", "SorcerersMarkEitrBonus", 20f,
                 new ConfigDescription("Maximum Eitr added by an equipped Sorcerer's Mark. Does not refill current Eitr.",
                     new AcceptableValueRange<float>(0f, 1000f)));
             BlinkBaseDistance = Balance(config, "BlinkBaseDistance", 10f, 1f, 100f, "Range in metres at skill 0.");
@@ -74,7 +78,7 @@ namespace ReddeqsUtilitySorcery.Core
                 new ConfigDescription("Test-only abilities: 0 = none, 1 = successful no-op, 2 = add rejected no-op. Restart required.",
                     new AcceptableValueRange<int>(0, 2)));
             EnableDebugCommands = config.Bind("Debug", "EnableCommands", false,
-                "Enable the rus_debug console command. Debug-only; restart required.");
+                "Enable the rus_debug console command. Debug-only; applies immediately.");
         }
     }
 }

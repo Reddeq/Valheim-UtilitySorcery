@@ -1,0 +1,40 @@
+namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
+{
+    internal sealed class TelekinesisAbility : IUtilityAbility
+    {
+        private readonly TelekinesisConfig config;
+        public AbilityDefinition Definition { get; } = new AbilityDefinition(
+            TelekinesisIds.Ability, TelekinesisIds.Name, TelekinesisIds.Description);
+        internal TelekinesisAbility(TelekinesisConfig config) { this.config = config; }
+
+        public AbilityResult Validate(AbilityContext context)
+        {
+            if (!config.Enabled.Value) return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.Disabled);
+            if (!TelekinesisNetworkManager.Current || !TelekinesisNetworkManager.Current.Ready)
+                return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.NetworkWaiting);
+            if (!Input.SorceryInput.AllowsGameplayInput || context.StartSession == null)
+                return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
+            var level = context.Skills.GetLevel(context.Player);
+            var cost = config.Cost(level) * UnityEngine.Time.fixedDeltaTime * Game.m_eitrRate;
+            if (!TelekinesisBalance.Finite(cost) || cost < 0 || context.Player.GetEitr() < cost)
+                return AbilityResult.Failed(AbilityFailure.InsufficientEitr, TelekinesisIds.Eitr);
+            var result = TelekinesisTargeting.Resolve(context.Player, config.Range(level), out var target);
+            if (!result.Success) return result;
+            context.PreparedExecution = () =>
+            {
+                if (!target.CanRequest(context.Player))
+                    return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.NoControl);
+                context.StartSession(new TelekinesisSession(context, config, target));
+                return AbilityResult.Succeeded();
+            };
+            return AbilityResult.Succeeded();
+        }
+
+        public AbilityResult Execute(AbilityContext context)
+        {
+            var execute = context.PreparedExecution;
+            context.PreparedExecution = null;
+            return execute != null ? execute() : AbilityResult.Failed(AbilityFailure.InvalidTarget);
+        }
+    }
+}

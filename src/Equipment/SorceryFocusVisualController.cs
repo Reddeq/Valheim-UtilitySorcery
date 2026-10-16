@@ -1,4 +1,5 @@
 using System;
+using ReddeqsUtilitySorcery.Effects;
 using ReddeqsUtilitySorcery.Abilities;
 using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Core;
@@ -11,10 +12,21 @@ namespace ReddeqsUtilitySorcery.Equipment
     internal sealed class SorceryFocusVisualController : MonoBehaviour
     {
         private readonly AbilityVisualReactionState reaction = new AbilityVisualReactionState();
+        internal readonly MarkVisualController MarkState = new MarkVisualController();
+        internal Transform EffectAnchor => markVisual ? markVisual.transform : null;
+        private string selectedVisual;
+        private bool selectionInitialized;
+        internal void ApplyConfiguration()
+        {
+            if (assets != null) MarkState.Select(assets.Effects.Resolve(selectedVisual)?.Primary ?? assets.DefaultColor, Time.time);
+        }
         private const float RefreshInterval = 0.2f;
         private Player player;
         private ZNetView view;
         private VisEquipment equipmentVisuals;
+        private SkinnedMeshRenderer bodyModel;
+        private SorcerersMarkVisual markVisual;
+        private bool selectionSubscribed;
         private SorceryEquipmentService equipment;
         private SorceryFocusRegistry definitions;
         private SorceryFocusVisualAssets assets;
@@ -28,6 +40,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         internal void Initialize(Player owner, SorceryEquipmentService service,
             SorceryFocusRegistry registry, SorceryFocusVisualAssets visualAssets, ManualLogSource log)
         {
+            UnsubscribeSelection();
             player = owner;
             view = owner.GetComponent<ZNetView>();
             equipmentVisuals = owner.GetComponentInChildren<VisEquipment>(true);
@@ -35,17 +48,20 @@ namespace ReddeqsUtilitySorcery.Equipment
             definitions = registry;
             assets = visualAssets;
             logger = log;
+            SubscribeSelection();
             Refresh();
         }
 
         // Called only by a successful, owner-validated ability event. Null duration
-        // holds until StopAbilityVisual; independent IDs may overlap.
+        // retains the existing scale pulse alongside the centralized colour timeline.
         internal void StartAbilityVisual(AbilityDefinition ability, float? duration = null)
         {
             Refresh();
             if (ability == null || !instance || !player || player.IsDead()
                 || !assets.ReactionSettings.Enabled.Value) return;
             reaction.Start(ability.Id, ability.ActivationColor ?? assets.ReactionSettings.ActiveColor.Value, Time.time, duration);
+            var palette = assets.Effects.Resolve(ability.Id);
+            MarkState.Flash(palette?.Flash ?? ability.ActivationColor ?? assets.ReactionSettings.ActiveColor.Value, Time.time, duration ?? 0.2f);
         }
 
         internal void StartInstantAbilityVisual(AbilityDefinition ability) =>
@@ -73,6 +89,7 @@ namespace ReddeqsUtilitySorcery.Equipment
 
         private void RefreshState()
         {
+            RefreshSelection(false);
             if (!player)
             {
                 ClearVisual();
@@ -124,17 +141,28 @@ namespace ReddeqsUtilitySorcery.Equipment
                 ClearVisual();
                 return;
             }
-            // VisEquipment owns this verified attachment. Never assign its left-item fields.
             if (!equipmentVisuals) equipmentVisuals = player.GetComponentInChildren<VisEquipment>(true);
-            var hand = equipmentVisuals ? equipmentVisuals.m_leftHand : null;
-            if (!hand)
+            var model = equipmentVisuals ? equipmentVisuals.m_bodyModel : null;
+            var torso = attachment;
+            if (!torso || bodyModel != model)
+            {
+                torso = null;
+                // Verified in the installed Player.prefab, not Unity Humanoid names:
+                // Visual/Armature/Hips/Spine/Spine1/Spine2. Use only the actual body skeleton.
+                if (model)
+                    foreach (var bone in model.bones)
+                        if (bone && bone.name == "Spine2" && bone.parent && bone.parent.name == "Spine1")
+                        { torso = bone; break; }
+                bodyModel = model;
+            }
+            if (!torso)
             {
                 ClearVisual();
-                WarnOnce("Focus visual awaits VisEquipment.m_leftHand.");
+                WarnOnce("Focus visual awaits the player body Spine2 torso bone.");
                 return;
             }
-            if (instance && displayedId == focusId && attachment == hand
-                && instance.transform.parent == hand) return;
+            if (instance && displayedId == focusId && attachment == torso
+                && instance.transform.parent == torso) return;
 
             ClearVisual();
             var prefab = assets.GetPrefab(definition.PrefabId);
@@ -143,15 +171,84 @@ namespace ReddeqsUtilitySorcery.Equipment
                 WarnOnce("Focus visual prefab unavailable: " + definition.PrefabId);
                 return;
             }
-            instance = Instantiate(prefab, hand, false);
+            instance = Instantiate(prefab, torso, false);
             instance.transform.localPosition = definition.LocalPosition;
             instance.transform.localRotation = Quaternion.Euler(definition.LocalEulerAngles);
             instance.transform.localScale = definition.LocalScale;
-            assets.ConfigureInstance(instance, player, reaction);
+            assets.ConfigureInstance(instance, player, reaction, MarkState);
+            markVisual = instance.GetComponent<SorcerersMarkVisual>();
+            markVisual?.SetRune(assets.Runes.Resolve(selectedVisual));
             instance.SetActive(true);
-            attachment = hand;
+            attachment = torso;
             displayedId = focusId;
             lastWarning = null;
+        }
+
+        private void SubscribeSelection()
+        {
+            if (selectionSubscribed || assets == null) return;
+            assets.Progression.SelectedAbilityChanged += OnSelectionChanged;
+            AbilityEffectEvents.Raised += OnEffect;
+            selectionSubscribed = true;
+        }
+
+        private void UnsubscribeSelection()
+        {
+            if (!selectionSubscribed) return;
+            assets.Progression.SelectedAbilityChanged -= OnSelectionChanged;
+            AbilityEffectEvents.Raised -= OnEffect;
+            selectionSubscribed = false;
+        }
+
+        private void OnSelectionChanged(Player changed)
+        {
+            if (changed != player || !isActiveAndEnabled) return;
+            try { RefreshSelection(true); }
+            catch (Exception exception) { WarnOnce("Mark rune switch failed: " + exception); }
+        }
+
+        private void RefreshSelection(bool notify)
+        {
+            if (!player || assets == null) return;
+            var id = assets.Progression.SelectedAbility(player);
+            if (view && view.IsValid())
+            {
+                var zdo = view.GetZDO();
+                if (PlayerAuthority.IsLocalOwner(player))
+                {
+                    if (zdo.GetString(ModConstants.SelectedVisualZdoKey, "") != (id ?? "")) zdo.Set(ModConstants.SelectedVisualZdoKey, id ?? "");
+                }
+                else id = zdo.GetString(ModConstants.SelectedVisualZdoKey, "");
+            }
+            if (selectionInitialized && id == selectedVisual) return;
+            selectionInitialized = true;
+            var hadSelection = !string.IsNullOrEmpty(selectedVisual);
+            selectedVisual = id;
+            var palette = assets.Effects.Resolve(id);
+            MarkState.Select(palette?.Primary ?? assets.DefaultColor, Time.time);
+            if (markVisual) markVisual.SetRune(assets.Runes.Resolve(id));
+            if (!string.IsNullOrEmpty(id) && (notify || hadSelection && player != Player.m_localPlayer)) AbilityEffectEvents.Emit(AbilityEffectKind.Selected, player, id);
+        }
+
+        private void OnEffect(AbilityEffectEvent message)
+        {
+            if (message.Player != player) return;
+            if (message.Kind == AbilityEffectKind.Failed) MarkState.Error(Time.time);
+            if (message.Kind == AbilityEffectKind.Grabbed)
+            {
+                MarkState.Hold(true, Time.time);
+                MarkState.Flash(assets.Effects.Resolve(message.AbilityId)?.Flash ?? Color.white, Time.time, 0.3f);
+            }
+            if (message.Kind == AbilityEffectKind.Thrown) MarkState.Flash(assets.Effects.Resolve(message.AbilityId)?.Flash ?? Color.white, Time.time);
+            if (message.Kind == AbilityEffectKind.Released || message.Kind == AbilityEffectKind.Interrupted || message.Kind == AbilityEffectKind.Thrown)
+                MarkState.Hold(false, Time.time, assets.EffectSettings.HoldBrightness.Value);
+        }
+
+        private void OnEnable()
+        {
+            if (assets == null) return;
+            SubscribeSelection();
+            Refresh();
         }
 
         private void WarnOnce(string message)
@@ -164,6 +261,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         private void ClearVisual()
         {
             reaction.Clear();
+            MarkState.Hold(false, Time.time, (assets?.EffectSettings.HoldBrightness.Value ?? 2f));
             if (instance)
             {
                 // Destroy is deferred; hide/detach now so replacement cannot show duplicates.
@@ -172,17 +270,24 @@ namespace ReddeqsUtilitySorcery.Equipment
                 Destroy(instance);
             }
             instance = null;
+            markVisual = null;
             attachment = null;
             displayedId = null;
         }
 
-        private void OnDisable() => ClearVisual();
+        private void OnDisable()
+        {
+            UnsubscribeSelection();
+            ClearVisual();
+        }
         private void OnDestroy()
         {
+            UnsubscribeSelection();
             ClearVisual();
             player = null;
             view = null;
             equipmentVisuals = null;
+            bodyModel = null;
             equipment = null;
             definitions = null;
             assets = null;

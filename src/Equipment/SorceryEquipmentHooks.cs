@@ -14,6 +14,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         private static SorceryFocusRegistry definitions;
         private static SorceryFocusVisualAssets visualAssets;
         private static ManualLogSource logger;
+        internal static ManualLogSource Logger => logger;
 
         internal static void Install(SorceryEquipmentService service, SorceryFocusRegistry registry,
             SorceryFocusVisualAssets assets, ManualLogSource log)
@@ -155,9 +156,13 @@ namespace ReddeqsUtilitySorcery.Equipment
         [HarmonyPatch(typeof(Player), "GetTotalFoodValue")]
         private static class FoodEitr
         {
+            // Reserve from the completed food/equipment sum after ordinary bonus
+            // postfixes; repeated native calculations always start with fresh totals.
+            [HarmonyPriority(Priority.Last)]
             private static void Postfix(Player __instance, ref float eitr)
             {
                 if (Service != null) eitr += Service.GetMaxEitrBonus(__instance);
+                Abilities.Blink.DefensiveShiftService.Current?.ApplyReserve(__instance, ref eitr);
             }
         }
 
@@ -175,6 +180,13 @@ namespace ReddeqsUtilitySorcery.Equipment
                 if (__state) __state.EndLoad();
                 return __exception;
             }
+        }
+
+        // OnSpawned also covers loads before the character becomes the local owner.
+        [HarmonyPatch(typeof(Player), nameof(Player.OnSpawned))]
+        private static class SpawnRecovery
+        {
+            private static void Postfix(Player __instance) => Service?.RecoverInventory(__instance);
         }
 
         // Death/drop routines enumerate only vanilla slots. Follow their own decision
@@ -204,7 +216,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             {
                 if (Service == null || !Service.TryGetStats(item, out var stats)) return;
                 __result += "\n\n" + global::Localization.instance.Localize(ModConstants.FocusNameToken)
-                    + "\n" + global::Localization.instance.Localize(ModConstants.FocusEitrToken, stats.MaxEitrBonus.ToString("0.##"));
+                    + "\n" + ReddeqsUtilitySorcery.Localization.SorceryLocalization.Format(ModConstants.FocusEitrToken, stats.MaxEitrBonus);
             }
         }
     }

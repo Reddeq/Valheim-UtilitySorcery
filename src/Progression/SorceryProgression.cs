@@ -5,6 +5,72 @@ namespace ReddeqsUtilitySorcery.Progression
 {
     public static class SorceryProgression
     {
+        // Three compact rows fit the existing trance panel with its Mark section.
+        public const int MaximumSlots = 3;
+        public static bool FirstAwakening(PlayerSorceryData data)
+        {
+            if (data.FirstAwakeningCompleted) return false;
+            if (data.slots.Count == 0 && !AddSlot(data)) return false;
+            data.initiated = true;
+            data.highestUnlockedMarkTier = Math.Max(1, data.highestUnlockedMarkTier);
+            data.TranceUnlocked = true;
+            data.FirstAwakeningCompleted = true;
+            return true;
+        }
+        public static void MigrateVersionTwo(PlayerSorceryData data)
+        {
+            if (data.version != 2) return;
+            data.learnedModifiers = new System.Collections.Generic.List<LearnedModifierState>();
+            foreach (var ability in data.learnedAbilities)
+                foreach (var parameter in ability.parameters)
+                    data.learnedModifiers.Add(new LearnedModifierState { abilityId = ability.id, id = parameter.id });
+            data.TranceUnlocked = false;
+            data.version = 3;
+        }
+        public static bool ModifierLearned(PlayerSorceryData data, string abilityId, string id) =>
+            data.learnedModifiers != null && data.learnedModifiers.Exists(value => value.abilityId == abilityId && value.id == id);
+        public static bool LearnModifier(PlayerSorceryData data, string abilityId, string id)
+        {
+            if (FindAbility(data, abilityId) == null || string.IsNullOrEmpty(id) || ModifierLearned(data, abilityId, id)) return false;
+            data.learnedModifiers.Add(new LearnedModifierState { abilityId = abilityId, id = id });
+            return true;
+        }
+        public static bool RevokeModifier(PlayerSorceryData data, string abilityId, string id)
+        {
+            if (!ModifierLearned(data, abilityId, id)) return false;
+            FindAbility(data, abilityId)?.parameters.RemoveAll(value => value.id == id);
+            data.learnedModifiers.RemoveAll(value => value.abilityId == abilityId && value.id == id);
+            if (abilityId == ModConstants.BlinkId && id == ModConstants.AllowAirBlinkParameter)
+                data.abilities.blink.allowAirBlink = false;
+            return true;
+        }
+        public static bool Revoke(PlayerSorceryData data, string id)
+        {
+            if (FindAbility(data, id) == null) return false;
+            foreach (var slot in data.slots) if (slot.abilityId == id) slot.abilityId = null;
+            data.learnedAbilities.RemoveAll(value => value.id == id);
+            if (id == ModConstants.BlinkId) data.abilities.blink.allowAirBlink = false;
+            return true;
+        }
+        public static bool AddSlot(PlayerSorceryData data)
+        {
+            if (data.slots.Count >= MaximumSlots) return false;
+            if (!data.initiated) return Initiate(data);
+            var id = 1;
+            while (data.slots.Exists(value => value.id == id)) id++;
+            data.slots.Add(new AbilitySlotState { id = id });
+            return true;
+        }
+        public static bool RemoveSlot(PlayerSorceryData data)
+        {
+            if (data.slots.Count == 0) return false;
+            var last = data.slots[0];
+            foreach (var slot in data.slots) if (slot.id > last.id) last = slot;
+            last.abilityId = null;
+            data.slots.Remove(last);
+            if (data.activeSlot == last.id) data.activeSlot = data.slots.Count == 0 ? 1 : data.slots[0].id;
+            return true;
+        }
         public static bool Initiate(PlayerSorceryData data)
         {
             if (data.initiated) return true;
@@ -21,7 +87,10 @@ namespace ReddeqsUtilitySorcery.Progression
             if (!data.initiated || string.IsNullOrEmpty(id) || FindAbility(data, id) != null) return false;
             data.learnedAbilities.Add(new LearnedAbilityState { id = id });
             if (id == ModConstants.BlinkId && data.abilities.blink.allowAirBlink)
+            {
+                LearnModifier(data, id, ModConstants.AllowAirBlinkParameter);
                 SetParameter(data, id, ModConstants.AllowAirBlinkParameter, true);
+            }
             return true;
         }
         public static bool Assign(PlayerSorceryData data, int slotId, string abilityId)
@@ -48,12 +117,13 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         public static bool Parameter(PlayerSorceryData data, string abilityId, string parameterId)
         {
-            return FindAbility(data, abilityId)?.parameters.Find(value => value.id == parameterId)?.enabled == true;
+            return ModifierLearned(data, abilityId, parameterId)
+                && FindAbility(data, abilityId)?.parameters.Find(value => value.id == parameterId)?.enabled == true;
         }
         public static bool SetParameter(PlayerSorceryData data, string abilityId, string parameterId, bool enabled)
         {
             var ability = FindAbility(data, abilityId);
-            if (ability == null) return false;
+            if (ability == null || !ModifierLearned(data, abilityId, parameterId)) return false;
             var parameter = ability.parameters.Find(value => value.id == parameterId);
             if (parameter == null)
             {

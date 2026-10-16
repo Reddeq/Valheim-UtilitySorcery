@@ -72,6 +72,13 @@ namespace ReddeqsUtilitySorcery.Audio
                 var source = instance.AddComponent<AudioSource>();
                 source.playOnAwake = false;
                 source.loop = false;
+                // Preserve distance attenuation, but do not add room/listener effects
+                // to the supplied recording's tail.
+                source.outputAudioMixerGroup = null;
+                source.bypassEffects = true;
+                source.bypassListenerEffects = true;
+                source.bypassReverbZones = true;
+                source.reverbZoneMix = 0f;
                 source.clip = sound;
                 source.spatialBlend = 1f;
                 source.volume = volume;

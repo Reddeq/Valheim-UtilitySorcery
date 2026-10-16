@@ -16,7 +16,7 @@ internal static class Program
     {
         if (!condition) throw new Exception("FAIL: " + description);
         checks++;
-        Console.WriteLine("PASS: " + description);
+        System.Console.WriteLine("PASS: " + description);
     }
 
     private static void Throws<T>(Action action, string description) where T : Exception
@@ -28,9 +28,21 @@ internal static class Program
 
     private static void Main()
     {
+        ConfigReloadChecks.Run(Check);
+        ProgressionFoundationChecks.Run(Check);
+        EarlyProgressionChecks.Run(Check);
+        RunicBearChecks.Run(Check);
+        TelekineticBindingsChecks.Run(Check);
+        DefensiveShiftChecks.Run(Check);
+        OffensiveShiftChecks.Run(Check);
         AudioChecks.Run(Check);
         EffectsChecks.Run(Check);
         MarkReactionChecks.Run(Check);
+        SorceryVisualChecks.Run(Check);
+        InventoryRecoveryChecks.Run(Check);
+        TelekinesisChecks.Run(Check);
+        TelekinesisThrowChecks.Run(Check);
+        TelekinesisNetworkChecks.Run(Check);
         var errors = new List<string>();
         var registry = new AbilityRegistry(errors.Add);
         Check(registry.GetNextId(null) == null, "empty registry has no selection");
@@ -179,10 +191,12 @@ internal static class Program
         Check(!focuses.TryGetVisual("VISUAL_FOCUS", out _), "replicated Focus ID uses ordinal identity");
         Throws<ArgumentException>(() => new ReddeqsUtilitySorcery.Equipment.SorceryFocusVisualDefinition("",
             Vector3.zero, Vector3.zero, Vector3.one), "empty visual prefab ID is rejected");
-        using (var embedded = typeof(ReddeqsUtilitySorcery.Core.ModConstants).Assembly.GetManifestResourceStream(
-            ReddeqsUtilitySorcery.Core.ModConstants.MarkRuneTextureResource))
+        foreach (var resource in new[] {
+            ReddeqsUtilitySorcery.Core.ModConstants.MarkRuneTextureResource,
+            ReddeqsUtilitySorcery.Core.ModConstants.BlinkRuneTextureResource })
+        using (var embedded = typeof(ReddeqsUtilitySorcery.Core.ModConstants).Assembly.GetManifestResourceStream(resource))
         {
-            Check(embedded != null, "T1 rune PNG is embedded in the actual mod DLL");
+            Check(embedded != null, resource + " is embedded in the actual mod DLL");
             var pngHeader = new byte[26];
             Check(embedded.Read(pngHeader, 0, pngHeader.Length) == pngHeader.Length, "embedded rune contains PNG metadata");
             Check(pngHeader[0] == 137 && pngHeader[1] == 80 && pngHeader[2] == 78 && pngHeader[3] == 71,
@@ -205,7 +219,7 @@ internal static class Program
         Throws<ArgumentException>(() => ReddeqsUtilitySorcery.Items.SorcerersMarkIconPixels.Build(iconSource, 1, 1),
             "invalid inventory icon dimensions are rejected");
         ProgressionChecks();
-        Console.WriteLine("Passed " + checks + " checks.");
+        System.Console.WriteLine("Passed " + checks + " checks.");
     }
 
     private static void ProgressionChecks()
@@ -223,6 +237,8 @@ internal static class Program
         Check(SorceryProgression.Selected(a) == null, "learning alone does not select an ability");
         Check(SorceryProgression.Assign(a, 1, "blink") && SorceryProgression.Selected(a) == "blink", "assigned learned ability becomes usable");
         Check(!SorceryProgression.SetParameter(b, "blink", "allowAirBlink", true), "unlearned modifiers cannot be changed");
+        Check(!SorceryProgression.SetParameter(a, "blink", "allowAirBlink", true), "learning an ability does not grant its modifier");
+        Check(SorceryProgression.LearnModifier(a, "blink", "allowAirBlink"), "modifier learning is separate from activation");
         Check(SorceryProgression.SetParameter(a, "blink", "allowAirBlink", true)
             && SorceryProgression.Parameter(a, "blink", "allowAirBlink"), "learned parameter can be enabled");
         Check(!b.initiated && b.slots.Count == 0 && !SorceryProgression.Parameter(b, "blink", "allowAirBlink"),
@@ -251,7 +267,8 @@ internal static class Program
         SorceryProgression.Learn(a, "second");
         Check(SorceryProgression.Switch(a) && a.activeSlot == 3 && SorceryProgression.Switch(a) && a.activeSlot == 1,
             "slot switching is deterministic and skips empty slots");
-        Check(SorceryProgression.SetParameter(a, "blink", "second_parameter", true)
+        Check(SorceryProgression.LearnModifier(a, "blink", "second_parameter")
+            && SorceryProgression.SetParameter(a, "blink", "second_parameter", true)
             && SorceryProgression.Parameter(a, "blink", "allowAirBlink")
             && SorceryProgression.Parameter(a, "blink", "second_parameter"), "one ability supports independent parameters");
         Func<int, double> requirement = level => Math.Pow(level + 1, 1.5) * 0.5 + 0.5;

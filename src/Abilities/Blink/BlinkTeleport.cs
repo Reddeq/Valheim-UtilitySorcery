@@ -26,8 +26,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Blink
             typeof(Action<Character>), AccessTools.Method(typeof(Character), "ResetGroundContact"));
         private readonly Action<Character> resetLiquid = (Action<Character>)Delegate.CreateDelegate(
             typeof(Action<Character>), AccessTools.Method(typeof(Character), "InvalidateCachedLiquidDepth"));
+        private readonly AccessTools.FieldRef<Character, Vector3> moveDirection = AccessTools.FieldRefAccess<Character, Vector3>("m_moveDir");
+        private readonly AccessTools.FieldRef<Character, Quaternion> lookYaw = AccessTools.FieldRefAccess<Character, Quaternion>("m_lookYaw");
+        private readonly AccessTools.FieldRef<Character, Vector3> lookDirection = AccessTools.FieldRefAccess<Character, Vector3>("m_lookDir");
+        private readonly AccessTools.FieldRef<Character, float> lookTransition = AccessTools.FieldRefAccess<Character, float>("m_lookTransitionTime");
 
-        public AbilityResult Execute(Player player, Vector3 origin, Vector3 destination)
+        public AbilityResult Execute(Player player, Vector3 origin, Vector3 destination, Quaternion? facing = null)
         {
             if (!PlayerAuthority.IsLocalOwner(player) || !PlayerAuthority.IsWorldReady)
                 return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
@@ -52,6 +56,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Blink
             var oldGroundCollider = groundCollider(player);
             var oldVelocity = body.linearVelocity;
             var oldAngularVelocity = body.angularVelocity;
+            var oldRotation = player.transform.rotation;
+            var oldBodyRotation = body.rotation;
+            var oldLookYaw = player.GetLookYaw();
+            var oldLookDirection = player.GetLookDir();
+            var oldMoveDirection = moveDirection(player);
+            var oldLookTransition = lookTransition(player);
+            var oldCameraRotation = facing.HasValue ? OffensiveShiftFacing.CameraRotation(player) : default;
             try
             {
                 resetContacts(player);
@@ -65,11 +76,23 @@ namespace ReddeqsUtilitySorcery.Abilities.Blink
                 body.angularVelocity = Vector3.zero;
                 body.position = destination;
                 player.transform.position = destination;
+                if (facing.HasValue)
+                {
+                    body.rotation = facing.Value;
+                    player.transform.rotation = facing.Value;
+                    // Preserve auto-run in the new facing; other movement is rebuilt
+                    // by native SetControls from the new look direction on fresh input.
+                    moveDirection(player) = player.m_autoRun ? facing.Value * Vector3.forward : Vector3.zero;
+                    lookTransition(player) = 0;
+                    player.SetLookDir(facing.Value * Vector3.forward);
+                    OffensiveShiftFacing.RefreshEye(player);
+                }
                 maxAltitude(player) = destination.y;
                 body.WakeUp();
                 Physics.SyncTransforms();
                 sync.SyncNow();
                 player.ResetCloth();
+                if (facing.HasValue) OffensiveShiftFacing.Begin(player, oldCameraRotation);
                 return AbilityResult.Succeeded();
             }
             catch (Exception executionError)
@@ -80,6 +103,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Blink
                     player.transform.position = origin;
                     body.linearVelocity = oldVelocity;
                     body.angularVelocity = oldAngularVelocity;
+                    if (facing.HasValue)
+                    {
+                        body.rotation = oldBodyRotation;
+                        player.transform.rotation = oldRotation;
+                        lookYaw(player) = oldLookYaw;
+                        lookDirection(player) = oldLookDirection;
+                        moveDirection(player) = oldMoveDirection;
+                        lookTransition(player) = oldLookTransition;
+                        OffensiveShiftFacing.RefreshEye(player);
+                    }
                     maxAltitude(player) = oldAltitude;
                     lastGroundTouch(player) = oldGroundTouch;
                     groundBody(player) = oldGroundBody;

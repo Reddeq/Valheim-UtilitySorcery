@@ -1,0 +1,50 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using BepInEx.Logging;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Audio
+{
+    internal sealed class SorceryAudioRegistry : IDisposable
+    {
+        private readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>(StringComparer.Ordinal);
+        private readonly ManualLogSource log;
+        internal SorceryAudioRegistry(ManualLogSource log) { this.log = log; }
+        internal void Register(string id, string resource = null)
+        {
+            if (clips.ContainsKey(id)) throw new InvalidOperationException("Duplicate sorcery sound: " + id);
+            AudioClip clip = null;
+            try
+            {
+                if (resource == null) log.LogDebug("Sorcery sound has no asset yet: " + id);
+                else using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
+                {
+                    if (stream == null) throw new FileNotFoundException("Embedded audio is missing: " + resource);
+                    using (var buffer = new MemoryStream())
+                    {
+                        stream.CopyTo(buffer);
+                        var pcm = WavPcm16.Decode(buffer.ToArray());
+                        clip = AudioClip.Create(id, pcm.Samples.Length / pcm.Channels, pcm.Channels, pcm.SampleRate, false);
+                        if (!clip.SetData(pcm.Samples, 0)) throw new InvalidDataException("AudioClip rejected PCM: " + id);
+                        log.LogInfo("Loaded sorcery audio: " + id);
+                    }
+                }
+            }
+            catch (Exception error)
+            {
+                if (clip) UnityEngine.Object.Destroy(clip);
+                clip = null;
+                log.LogWarning("Sorcery sound unavailable: " + id + "; " + error.Message);
+            }
+            clips.Add(id, clip); // Cache absent/invalid assets; no per-frame retry or logging.
+        }
+        internal AudioClip Resolve(string id) => clips.TryGetValue(id, out var clip) ? clip : null;
+        public void Dispose()
+        {
+            foreach (var clip in clips.Values) if (clip) UnityEngine.Object.Destroy(clip);
+            clips.Clear();
+        }
+    }
+}

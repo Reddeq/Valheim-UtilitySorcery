@@ -1,0 +1,81 @@
+using System.Collections.Generic;
+using System.Reflection.Emit;
+using HarmonyLib;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
+{
+    // Pickup and merging expose no veto events. Intercept only active lease objects,
+    // including the authoritative RequestOwn RPC and the candidate side of AutoStackItems.
+    internal static class TelekinesisItemLocks
+    {
+        internal static bool Locked(ItemDrop item)
+        {
+            if (item && item.m_itemData.m_stack <= 0) return true;
+            var view = item ? item.GetComponent<ZNetView>() : null;
+            return view && view.IsValid() && (TelekinesisNetworkManager.Locked(view.GetZDO().m_uid) != null
+                || TelekinesisNetworkManager.PendingItem(view.GetZDO().m_uid));
+        }
+        [HarmonyPatch(typeof(ItemDrop), nameof(ItemDrop.CanPickup))]
+        private static class CanPickup
+        {
+            private static bool Prefix(ItemDrop __instance, ref bool __result)
+            { if (!Locked(__instance)) return true; __result = false; return false; }
+        }
+        [HarmonyPatch(typeof(ItemDrop), nameof(ItemDrop.Pickup))]
+        private static class Pickup { private static bool Prefix(ItemDrop __instance) => !Locked(__instance); }
+        [HarmonyPatch(typeof(ItemDrop), "TimedDestruction")]
+        private static class Despawn { private static bool Prefix(ItemDrop __instance) => !Locked(__instance); }
+        [HarmonyPatch(typeof(ItemDrop), nameof(ItemDrop.RemoveOne))]
+        private static class RemoveOne
+        {
+            private static bool Prefix(ItemDrop __instance, ref bool __result)
+            { if (!Locked(__instance)) return true; __result = false; return false; }
+        }
+        [HarmonyPatch(typeof(ItemDrop), "RPC_RequestOwn")]
+        private static class RequestOwn { private static bool Prefix(ItemDrop __instance) => !Locked(__instance); }
+        [HarmonyPatch(typeof(ItemDrop), "AutoStackItems")]
+        private static class AutoStack
+        {
+            private static bool Prefix(ItemDrop __instance) => !Locked(__instance);
+            private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            {
+                var count = 0;
+                foreach (var instruction in instructions)
+                {
+                    yield return instruction;
+                    if (instruction.operand is System.Reflection.MethodInfo method && method.Name == "GetComponent"
+                        && method.IsGenericMethod && method.GetGenericArguments()[0] == typeof(ItemDrop))
+                    {
+                        yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(TelekinesisItemLocks), nameof(MergeCandidate)));
+                        count++;
+                    }
+                }
+                if (count != 1) throw new System.InvalidOperationException("Expected one ItemDrop merge candidate; found " + count);
+            }
+        }
+        private static ItemDrop MergeCandidate(ItemDrop item) => Locked(item) ? null : item;
+        [HarmonyPatch(typeof(ItemDrop), "Awake")]
+        private static class Loaded
+        {
+            private static void Postfix(ItemDrop __instance) { if (TelekinesisNetworkManager.Current) TelekinesisNetworkManager.Current.CorrectLoadedItem(__instance); }
+        }
+        [HarmonyPatch(typeof(ItemDrop), nameof(ItemDrop.Load))]
+        private static class Reloaded
+        {
+            private static void Postfix(ItemDrop __instance) { if (TelekinesisNetworkManager.Current) TelekinesisNetworkManager.Current.CorrectLoadedItem(__instance); }
+        }
+        // Native ZDOMan/ClaimOwnership would otherwise steal physics during a live lease.
+        // ZDO replication uses SetOwnerInternal and is deliberately left untouched.
+        [HarmonyPatch(typeof(ZDO), nameof(ZDO.SetOwner))]
+        private static class Ownership
+        {
+            private static bool Prefix(ZDO __instance, long uid)
+            {
+                if (TelekinesisNetworkManager.ChangingOwner) return true;
+                var lease = TelekinesisNetworkManager.Locked(__instance.m_uid);
+                return lease == null || uid == __instance.GetOwner();
+            }
+        }
+    }
+}

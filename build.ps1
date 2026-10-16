@@ -10,6 +10,8 @@ $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = '1'
 Push-Location $PSScriptRoot
 try {
+    & $dotnet run --project tools/LocalizationChecks/LocalizationChecks.csproj -c $Configuration -- $PSScriptRoot
+    if ($LASTEXITCODE -ne 0) { throw 'Localization validation failed.' }
     & $dotnet build ReddeqsUtilitySorcery.csproj -c $Configuration --nologo
     if ($LASTEXITCODE -ne 0) { throw 'Mod build failed.' }
     if ($RunChecks) {

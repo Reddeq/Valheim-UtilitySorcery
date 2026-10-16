@@ -1,0 +1,263 @@
+using System;
+using System.Collections.Generic;
+using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Equipment;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
+{
+    internal sealed class TelekinesisImpactHandler : MonoBehaviour
+    {
+        private static readonly Dictionary<Rigidbody, TelekinesisImpactHandler> flights = new Dictionary<Rigidbody, TelekinesisImpactHandler>();
+        private readonly TelekinesisContactLedger contacts = new TelekinesisContactLedger();
+        private readonly RaycastHit[] sweepHits = new RaycastHit[32];
+        private Player player;
+        private AbilityController controller;
+        private TelekinesisTargetAdapter target;
+        private TelekinesisConfig config;
+        private TelekinesisItemImpact item;
+        private TelekinesisCollisionRelay[] relays;
+        private CollisionDetectionMode[] previousModes;
+        private ZDOID objectId;
+        private long ownerId;
+        private float mass, startedAt, slowTime;
+        private bool active, large, stopping, restored;
+        private int modesSaved;
+        private Vector3 pendingImpulse;
+        private float sweepRadius = 0.03f;
+        // Match native Projectile.Awake's solid/hitbox layers. Water and unrelated triggers
+        // must not finish an item flight before it reaches a creature.
+        private static readonly int SweepMask = LayerMask.GetMask("Default", "static_solid", "Default_small",
+            "piece", "piece_nonsolid", "terrain", "character", "character_net", "character_ghost",
+            "hitbox", "character_noenv", "vehicle");
+        internal Guid SessionId { get; private set; }
+        internal bool IsItem => item?.IsItem == true;
+        internal static TelekinesisImpactHandler Find(Rigidbody body) => body && flights.TryGetValue(body, out var flight) ? flight : null;
+
+        internal void Initialize(Player player, TelekinesisTargetAdapter target, TelekinesisConfig config, float mass, Guid sessionId, Vector3 impulse)
+        {
+            this.player = player;
+            controller = player.GetComponent<AbilityController>();
+            this.target = target;
+            this.config = config;
+            this.mass = mass;
+            SessionId = sessionId;
+            item = new TelekinesisItemImpact(target);
+            objectId = target.View.GetZDO().m_uid;
+            ownerId = target.View.GetZDO().GetOwner();
+            large = target.IsLargeProjectile;
+            if (item.IsItem)
+                foreach (var collider in target.Body.GetComponentsInChildren<Collider>())
+                    if (collider.enabled && !collider.isTrigger && collider.attachedRigidbody == target.Body)
+                        sweepRadius = Mathf.Max(sweepRadius, TelekinesisThrowMath.SweepRadius(collider.bounds.extents));
+            startedAt = Time.time;
+            pendingImpulse = impulse;
+            relays = new TelekinesisCollisionRelay[target.Bodies.Length];
+            previousModes = new CollisionDetectionMode[target.Bodies.Length];
+            for (var i = 0; i < relays.Length; i++)
+            {
+                var body = target.Bodies[i];
+                if (Find(body)) throw new InvalidOperationException("Body already has a Telekinesis projectile session.");
+                previousModes[i] = body.collisionDetectionMode;
+                modesSaved = i + 1;
+                // Speculative CCD supports angular motion and convex mesh transport colliders.
+                body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                var relay = body.gameObject.AddComponent<TelekinesisCollisionRelay>();
+                relays[i] = relay;
+                relay.Body = body;
+                relay.NativeImpact = body.GetComponent<ImpactEffect>();
+                relay.Owner = this;
+                relay.Sample(impulse);
+                flights.Add(body, this);
+            }
+            active = true;
+        }
+
+        private bool Valid() => active && config.Enabled.Value && PlayerAuthority.IsWorldReady
+            && PlayerAuthority.IsLocalOwner(player) && !player.IsDead() && !player.IsTeleporting() && !player.InCutscene()
+            && controller && controller.isActiveAndEnabled && controller.SelectedAbilityId == TelekinesisIds.Ability
+            && SorceryEquipmentHooks.Service != null && SorceryEquipmentHooks.Service.HasSorceryFocus(player)
+            && target.CanControl(player) && target.View.GetZDO().m_uid == objectId && target.View.GetZDO().GetOwner() == ownerId
+            && item.Unchanged && Time.time - startedAt < config.ProjectileLifetime.Value
+            && NetworkValid();
+
+        private bool NetworkValid()
+        {
+            var network = TelekinesisNetworkManager.Current;
+            var lease = network ? network.Get(SessionId.ToString("N")) : null;
+            return lease != null && (lease.Phase == TelekinesisPhase.Launching || lease.Phase == TelekinesisPhase.Launched)
+                && Time.realtimeSinceStartup - lease.Updated <= config.NetworkTimeout.Value
+                && TelekinesisPermissions.Allowed(player.GetPlayerID(), relays[0].PreviousCenter, target.Body.position, lease.Radius);
+        }
+
+        private void FixedUpdate()
+        {
+            if (!active) return;
+            try
+            {
+                if (!Valid()) { Stop(); return; }
+                // Item layers may not generate physical contacts with character layers.
+                // Even a visually large resource drop still needs an explicit projectile query.
+                if (TelekinesisThrowMath.NeedsSweep(item.IsItem, large)) Sweep();
+                if (!active) return;
+                slowTime = target.Body.linearVelocity.sqrMagnitude < 0.25f ? slowTime + Time.fixedDeltaTime : 0;
+                if (slowTime >= 0.5f) { Stop(); return; }
+                foreach (var relay in relays) relay.Sample(pendingImpulse);
+                pendingImpulse = Vector3.zero;
+            }
+            catch (Exception error) { Fail(error); }
+        }
+
+        private void Sweep()
+        {
+            // Fallback for a small body that crossed a thin collider without an Enter event.
+            // Only inspect the just-completed physics segment, never a predicted future hit.
+            var relay = relays[0];
+            var displacement = target.Body.worldCenterOfMass - relay.PreviousCenter;
+            var distance = displacement.magnitude;
+            if (distance < 0.0001f) return;
+            var count = Physics.SphereCastNonAlloc(relay.PreviousCenter, sweepRadius, displacement / distance,
+                sweepHits, distance, SweepMask, QueryTriggerInteraction.Collide);
+            // An overflow has unknown nearest ordering. End bonus damage conservatively.
+            if (count == sweepHits.Length) { Stop(); return; }
+            var best = -1;
+            for (var i = 0; i < count; i++)
+            {
+                var hit = sweepHits[i];
+                if (OwnCollider(hit.collider) || hit.collider.GetComponentInParent<Character>() == player) continue;
+                // Creature hitboxes can be triggers; generic interaction/area triggers are not impacts.
+                if (hit.collider.isTrigger && !hit.collider.GetComponentInParent<Character>()) continue;
+                if (best < 0 || hit.distance < sweepHits[best].distance) best = i;
+            }
+            if (best < 0) return;
+            var nearest = sweepHits[best];
+            // A cast beginning inside a collider reports distance zero and no usable normal.
+            var point = nearest.distance > 0 ? nearest.point : nearest.collider.ClosestPoint(relay.PreviousCenter);
+            var normal = nearest.normal.sqrMagnitude > 0.5f ? nearest.normal : -displacement / distance;
+            var otherVelocity = nearest.rigidbody ? nearest.rigidbody.GetPointVelocity(point) : Vector3.zero;
+            var relative = relay.PreviousVelocity + Vector3.Cross(relay.PreviousAngular, point - relay.PreviousCenter) - otherVelocity;
+            Impact(nearest.collider, point, normal, relative);
+            Stop();
+        }
+
+        private bool OwnCollider(Collider collider)
+        {
+            if (!collider) return true;
+            foreach (var body in target.Bodies) if (collider.attachedRigidbody == body) return true;
+            return false;
+        }
+
+        internal void Collide(TelekinesisCollisionRelay relay, Collision collision)
+        {
+            if (!active) return;
+            try
+            {
+                if (!Valid()) { Stop(); return; }
+                var collider = collision.collider;
+                if (OwnCollider(collider) || collision.contactCount == 0) return;
+                // Unity may report the ground/wall contact in the same step an item crossed
+                // a creature. Resolve the completed segment before that contact ends its flight.
+                if (item.IsItem) { Sweep(); if (!active) return; }
+                var root = Projectile.FindHitObject(collider);
+                var pair = Pair(relay, collider);
+                if (!contacts.Enter(root.GetInstanceID(), pair, Time.time, config.RepeatImpactInterval.Value)) return;
+                var selected = collision.GetContact(0);
+                var relative = collision.relativeVelocity;
+                var bestSpeed = -1f;
+                for (var i = 0; i < collision.contactCount; i++)
+                {
+                    var contact = collision.GetContact(i);
+                    var atPoint = collision.relativeVelocity + Vector3.Cross(relay.PreviousAngular, contact.point - relay.PreviousCenter);
+                    if (collision.rigidbody)
+                        atPoint -= Vector3.Cross(collision.rigidbody.angularVelocity, contact.point - collision.rigidbody.worldCenterOfMass);
+                    var speed = Mathf.Abs(Vector3.Dot(atPoint, contact.normal));
+                    if (speed > bestSpeed) { bestSpeed = speed; selected = contact; relative = atPoint; }
+                }
+                Impact(collider, selected.point, selected.normal, relative);
+                if (!large) Stop();
+            }
+            catch (Exception error) { Fail(error); }
+        }
+
+        internal void NativeCollision(Rigidbody body, Collision collision)
+        {
+            if (!active) return;
+            foreach (var relay in relays)
+                if (relay && relay.Body == body) { Collide(relay, collision); return; }
+        }
+
+        private void Impact(Collider collider, Vector3 point, Vector3 normal, Vector3 relative)
+        {
+            if (!TelekinesisThrowMath.Finite(relative)) return;
+            var speed = Mathf.Abs(Vector3.Dot(relative, normal));
+            if (speed < config.MinimumImpactSpeed.Value) return;
+            if (TelekinesisNetworkManager.Current)
+                TelekinesisNetworkManager.Current.Impact(SessionId.ToString("N"), collider, point, normal, relative);
+            // Confirmation and item mutation run through the server, after this physics callback.
+            if (item.IsItem) Stop();
+        }
+
+        internal void Separated(TelekinesisCollisionRelay relay, Collision collision)
+        {
+            if (collision.collider) contacts.Exit(Pair(relay, collision.collider), Time.time);
+        }
+        private static long Pair(TelekinesisCollisionRelay relay, Collider collider) =>
+            ((long)relay.Body.GetInstanceID() << 32) | (uint)collider.GetInstanceID();
+
+        private void Fail(Exception error)
+        {
+            SorceryEquipmentHooks.Logger?.LogError("Telekinesis projectile " + SessionId + " stopped: " + error);
+            Stop();
+        }
+
+        internal void Stop()
+        {
+            if (stopping) return;
+            stopping = true;
+            active = false;
+            enabled = false;
+            if (TelekinesisNetworkManager.Current) TelekinesisNetworkManager.Current.Release(SessionId.ToString("N"));
+            RestorePhysics();
+            // Keep the lookup until end-of-frame destruction: a later vanilla collision callback
+            // from this same physics step must not apply a second hit after our last impact.
+            Destroy(this);
+        }
+
+        private void RestorePhysics()
+        {
+            if (restored) return;
+            restored = true;
+            // Restore only the setting still owned by this component. Leave all velocities intact.
+            for (var i = 0; i < modesSaved; i++)
+            {
+                var body = target.Bodies[i];
+                if (body && body.collisionDetectionMode == CollisionDetectionMode.ContinuousSpeculative)
+                    body.collisionDetectionMode = previousModes[i];
+            }
+            if (relays != null)
+                for (var i = 0; i < relays.Length; i++)
+                {
+                    var relay = relays[i];
+                    if (!relay) continue;
+                    relay.Owner = null;
+                    Destroy(relay);
+                }
+        }
+
+        private void OnDisable() { if (target != null) Stop(); }
+
+        private void OnDestroy()
+        {
+            active = false;
+            RestorePhysics();
+            if (target == null) return;
+            foreach (var body in target.Bodies)
+                if (!ReferenceEquals(body, null) && flights.TryGetValue(body, out var flight) && ReferenceEquals(flight, this)) flights.Remove(body);
+        }
+
+        internal static void StopAll()
+        {
+            foreach (var flight in new HashSet<TelekinesisImpactHandler>(flights.Values)) if (flight) flight.Stop();
+        }
+    }
+}

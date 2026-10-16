@@ -1,0 +1,10 @@
+{
+  "us_config_reload_help": "sorcery config reload - reload settings; clients retain server balance. See BepInEx log for details.",
+  "us_config_reload_success": "Configuration reloaded. See BepInEx log for applied settings and restart warnings.",
+  "us_config_reload_failure": "Configuration reload failed. Previous settings retained; see BepInEx log.",
+  "rus_sorcery_requires_focus": "It won't work.",
+  "rus_utility_sorcery": "Utility Sorcery",
+  "rus_utility_sorcery_description": "Sorcery for solving practical problems.",
+  "us_debug_dream_help": "dream enter | exit | status | list | recover | create (diagnostics in BepInEx LogOutput.log; enter/list require server DreamDebugMode).",
+  "us_debug_skill_help": "[DEBUG] rus_debug level | progress | progression | xp <positive amount> | air on | air off | air status | learn Telekinesis (admin); output in BepInEx log."
+}

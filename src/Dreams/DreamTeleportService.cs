@@ -110,9 +110,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             abilitiesEnabled = abilities.enabled;
             abilities.enabled = false;
         }
-        internal void Gate(Player player)
+        internal void Gate(Player player, float dt)
         {
             if (!Protected || Player != player || !InFlight || !player.IsTeleporting()) return;
+            DreamManager.Current?.BeforeTeleportMove(player, timer(player) + dt);
+            if (body) body.useGravity = false;
             // Native distant teleport can finish on a floor far below its target.
             // Keep its fade, input lock and physics hold until OUR support is present.
             // Timer advances again once ready; the independent deadline still expires.
@@ -141,7 +143,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         [HarmonyPatch(typeof(Player), "UpdateTeleport")]
         private static class PortalReadiness
         {
-            private static void Prefix(Player __instance) => DreamManager.Current?.Teleport.Gate(__instance);
+            private static void Prefix(Player __instance, float dt) => DreamManager.Current?.Teleport.Gate(__instance, dt);
         }
         [HarmonyPatch(typeof(Player), "TakeInput")]
         private static class TransitionInput
@@ -183,4 +185,5 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
     }
 }
+
 

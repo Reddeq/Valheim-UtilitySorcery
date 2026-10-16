@@ -7,6 +7,15 @@ namespace ReddeqsUtilitySorcery.Progression
     [Serializable, DataContract]
     public sealed class PlayerSorceryData
     {
+        // Additive v3 fields; absent in older saves means no previous cooldown.
+        [DataMember] public double passiveDefensiveShiftCooldownUntil;
+        [DataMember] public long passiveDefensiveShiftCooldownWorld;
+        [DataMember]
+        public bool TranceUnlocked;
+        [DataMember]
+        public bool FirstAwakeningCompleted;
+        [DataMember]
+        public List<LearnedModifierState> learnedModifiers = new List<LearnedModifierState>();
         [DataMember]
         public int version;
         [DataMember]
@@ -24,6 +33,12 @@ namespace ReddeqsUtilitySorcery.Progression
         // Version 1 compatibility: never change the persisted Air Blink field path.
         [DataMember]
         public AbilityModifiers abilities = new AbilityModifiers();
+    }
+    [Serializable, DataContract]
+    public sealed class LearnedModifierState
+    {
+        [DataMember] public string abilityId;
+        [DataMember] public string id;
     }
     [Serializable, DataContract]
     public sealed class AbilitySlotState

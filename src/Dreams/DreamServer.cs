@@ -85,6 +85,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 if (!Identity(sender, out var player, out var character)) return;
                 var op = pkg.ReadString(); var id = pkg.ReadString();
+                if ((op == "enter" || op == "potion" || op == "create" || op == "list")
+                    && (!config.Debug.Value || !(sender == ZNet.GetUID() && !ZNet.instance.IsDedicated()
+                        || Jotunn.ZNetExtension.IsAdmin(ZNet.instance, sender))))
+                { Reply(sender, "error", id, message: DreamIds.Denied); return; }
                 if (id.Length > 64) return;
                 var existing = pool?.Journal.sessions.Find(s => s.player == player);
                 if (op == "potion")

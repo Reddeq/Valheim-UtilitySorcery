@@ -1,20 +1,50 @@
 # Reddeq's Utility Sorcery
 
-Valheim mod. Includes the first playable progression prototype, built on Milestones 1–9. See [progression report and dedicated-server checklist](docs/PROGRESSION_PROTOTYPE.md).
+**0.5.2** adds Telekinetic Bindings to the selected Stone Ring target: ordinary walking/running slows by 90%, with cyan foot particles/glow. Blink and native dodge keep their existing behavior. See [implementation, networking and required live checks](docs/TELEKINETIC_BINDINGS.md). All participants need 0.5.2.
+
+**0.5.1** replaces the bear's floating rune with continuous cyan paw particles, brightens the stones, uses player Telekinesis audio and combines the ring with the native Bjorn ground slam. See [changes and live checks](docs/RUNIC_BEAR_PRESENTATION.md).
+
+**0.5.0** adds Runic Bear cave replacements, the telekinetic Stone Ring attack, Runic Claw and resource-based Telekinesis learning. See [implementation and required live checks](docs/RUNIC_BEAR_TELEKINESIS.md). Server and all clients must install the same version.
+
+Valheim mod. **0.4.0** adds Runic Deer and the first resource progression chain. See [implementation, recipes, commands and required in-game checks](docs/RUNIC_DEER_EARLY_PROGRESSION.md). Earlier architecture remains in [Progression Foundation](docs/PROGRESSION_FOUNDATION.md).
+
+**0.4.1** fixes `sorcery deer spawn/remove` failing with EndOfStreamException in single-player and on the listen host. See [fix and validation](docs/RUNIC_DEER_SPAWN_FIX.md).
+
+Telekinesis stages A–E are implemented in test build **0.3.1**, including server reservations, ownership transfer, PvP/ward checks and coordinated item consumption. See [Telekinesis D/E report and in-game test checklist](docs/TELEKINESIS_DE.md). Physics and multiplayer scenarios still require live Valheim validation; all clients and the server need the same plugin version.
+
+Test build **0.3.2** fixes water surfaces blocking Telekinesis capture rays. See [water targeting fix and checks](docs/TELEKINESIS_WATER_FIX.md).
 
 - Native Utility Sorcery skill, permanent ID `reddeq.utility_sorcery`.
 - Shared registry/controller and two configurable actions: G uses, H switches.
-- First production ability `blink`: learn it in Sorcery Trance and assign it to Slot 1 before casting.
+- First production ability `blink`: assign an already learned ability to an available slot before casting.
 - Crosshair targeting, thin visibility rays, surface search, capsule clearance and Air Blink.
 - English/Russian localization; debug tools disabled by default.
 
 Sorcery Focus occupies a separate logical slot, with native inventory equip indication.
-Craft Sorcerer's Potion from 1 Resin + 1 Dandelion without a station and drink it to open Sorcery Trance.
-The first visit opens Slot 1 and Mark Tier 1. Learn Blink, assign the slot and configure Air Blink.
+Sit on the ground or furniture and press your configured UseAbility key to open an unlocked Sorcery Trance.
+Drink Sorcerer's Potion once to permanently unlock trance and receive the first slot if you have none.
+Craft it at a level-1 cauldron from Hard Antler, Deer Trophy, Dandelion and Thistle (one each).
+Old/debug slots and learned abilities are preserved; repeated consumption is blocked without spending a potion.
+Server-synchronized `[Progression] DebugMode=true` bypasses the trance unlock while still requiring sitting.
+Only administrators and the local host can grant/revoke abilities, modifiers and slots in Debug Mode.
+No Focus, learned ability, potion or Eitr is required. Standing uses the selected ability as before.
+The menu closes on Esc, its close button, standing up, death or teleportation.
+Runic Deer naturally spawn rarely in Black Forest. Only a genuine hidden player melee hit can harm them;
+other damage is blocked independently from their defensive Blink. They retain normal Deer stats and drops,
+plus exactly one transferable Enchanted Antler. Live AI/ownership/physics validation remains required.
+Craft one Blink Rune Hide from Deer Hide + Enchanted Antler at a workbench. Study Blink in trance for one hide,
+then study Air Blink for three hides. Switching a learned modifier on/off costs nothing.
+Runic Venison (cauldron: Cooked Deer Meat + Enchanted Antler) is native food with a modest 15 Eitr by default.
+Dream Potion keeps its old ID and saved items; its recipe is disabled by default and ordinary dream entry is blocked.
+Opening the menu grants no progression. Debug Mode retains explicit administrator grant/revoke and slot tools.
+Turning Debug Mode off preserves saved progress. `sorcery deer spawn [1-10]` and `sorcery deer remove` require
+Debug Mode plus administrator/host rights; removal affects only nearby debug-spawned deer and creates no drops.
 Acquire the first real Mark for free in the UI; later Marks cost 10% of total native skill progress.
 A full inventory rejects acquisition without spending progress. Right-click the Mark or use its hotbar key to equip/remove.
 It adds 20 maximum Eitr by default without refilling current Eitr and is required to cast abilities.
-Normal Utility items remain equipped. Focus has a pale-blue floating Berkana rune beside the left hand, also visible to remote clients through native ZDO state. The prototype adds a functional trance UI with screen dimming; no altar, final VFX/SFX or custom RPCs.
+Normal Utility items remain equipped. Focus uses the existing rune visuals and trance screen dimming.
+Progression debug RPCs authorize administrative mutations; character saves remain owned by the local player.
+Optional AzuEPI integration adds a localized SorcerersMark equipment slot using the existing Focus state; AzuEPI remains optional. See [integration report and migration tests](docs/AZUEPI_INTEGRATION.md).
 Implementation details and limits: [Milestones 7–9 report](docs/MILESTONES_7_9.md).
 
 ## Build
@@ -54,7 +84,7 @@ Do not commit game DLLs, machine paths, SDK or build output.
 
 Release build: 0 errors; the same two existing MSB3277 reference conflicts for
 `System.Net.Http` and `System.IO.Compression`. Warnings are not suppressed.
-328 automated framework/balance/cooldown/model/input/target-policy/Focus/progression/XP checks pass. Unity gameplay and multiplayer
+903 automated framework/balance/cooldown/model/input/target-policy/Focus/progression/XP checks pass. Unity gameplay and multiplayer
 still require the [manual checklist](docs/VALIDATION.md).
 
 ## Controls and config
@@ -63,6 +93,20 @@ BepInEx creates `BepInEx/config/reddeq.utilitysorcery.cfg`.
 
 | Section / entry | Default | Purpose |
 | --- | --- | --- |
+| Progression / DebugMode | false | Server-synchronized trance bypass and administrator progression tools; sitting required |
+| Progression / ResourceRequirementsEnabled | true | Enable paid learning; false locks it rather than making it free |
+| Progression / BlinkRuneHideCost | 1 | Rune hides to learn Blink |
+| Progression / AirBlinkRuneHideCost | 3 | Rune hides to learn Air Blink after Blink |
+| Progression / RuneHideCraftingStation | piece_workbench | Rune hide station; restart required |
+| Runic Deer / RunicDeerEnabled | true | Natural Black Forest spawning |
+| Runic Deer / RunicDeerSpawnChance | 5 | Percent per native spawn attempt; provisional balance |
+| Runic Deer / RunicDeerSpawnInterval | 600 | Seconds between spawn attempts |
+| Runic Deer / RunicDeerMaxSpawned | 2 | Native nearby population cap |
+| Runic Deer / RunicDeerGroupSize | 1 | Maximum natural group size |
+| Runic Deer / RunicDeerBlinkDistance | 10 | Maximum actual teleport displacement, metres |
+| Runic Deer / RunicDeerMeleeCooldown | 5 | Player melee Blink interval; immunity is continuous |
+| Food / RunicVenisonEitr | 15 | Native food Eitr stat |
+| Dream System / DreamPotionRecipeEnabled | false | Recipe registration; restart required |
 | Equipment / SorcerersMarkEitrBonus | 20 | Maximum Eitr capacity from Mark; never refills current Eitr |
 | Input / UseAbility | G | Cast selected ability |
 | Input / SwitchAbility | H | Cycle assigned, learned abilities in slot order |
@@ -118,10 +162,14 @@ state, and uses vanilla `ZSyncTransform.SyncNow` to update the ZDO. No custom RP
 Cached Harmony accessors reset non-public state where no public API exists; game updates need
 verification of those member names. Air Blink falls normally after arriving.
 
-Character initiation, slots, learned abilities, modifiers and Mark rewards are version 2 JSON in `Player.m_customData`, under
+Character initiation, trance unlock, slots, learned abilities, modifier ownership/settings and Mark rewards are version 3 JSON in `Player.m_customData`, under
 `reddeq.utilitysorcery.progression`. Valheim saves it with the character. Skill level remains native.
 Malformed/unsupported data is preserved and unlocks fail closed, with one read error per unchanged payload; reloading changed character JSON invalidates the cache.
 Version 1 Air Blink data migrates without automatically learning Blink or claiming rewards.
+Version 2 upgrades retain all existing progress and default to locked trance. Both enabled and disabled
+saved parameters become learned modifiers. Slot IDs are preserved; new debug additions are capped at three.
+0.4.0 adds optional `FirstAwakeningCompleted` (old saves default false), alongside the existing trance flag.
+First awakening preserves existing slots and never learns Blink automatically.
 Version 0.2.1 uses the standard .NET JSON serializer and repairs the scalar-only initiation saves
 written by 0.2.0 without resetting the free Mark claim. See the progression report for details.
 Selection and assignments survive character recreation; cooldowns remain runtime-only.
@@ -138,7 +186,9 @@ rus_debug air off
 rus_debug air status
 ```
 
-The air commands change the saved modifier after learning Blink. `AllowAirBlinkDebug` is retained but ignored.
+The air commands toggle an already learned modifier and require DebugMode plus administrator rights.
+The old `rus_debug learn telekinesis` command uses the same server authorization as the UI.
+`AllowAirBlinkDebug` is retained but ignored.
 `progress` prints native level, accumulator and converted total XP; `progression` prints character JSON.
 Output is marked DEBUG in the BepInEx log. Debug metadata/help are developer diagnostics.
 
@@ -148,7 +198,7 @@ Milestone 10 ownership/lifecycle review and fixes are complete in code. Live two
 
 Character visual details: [Focus visual report](docs/FOCUS_VISUAL.md).
 
-T1 rune: embedded `assets/textures/sorcerersmark_T1.png`, no AssetBundle required. Configure position, size and gentle glow/bob in `[SorcerersMarkVisual]`; see [visual settings and tests](docs/FOCUS_VISUAL.md).
+T1 runes: embedded `assets/textures/sorcerersmark_T1.png` and `assets/textures/shift.png`, no AssetBundle required. Configure shoulder offsets and size multiplier in `[Sorcerers Mark Visual]`; existing colour/glow/bob settings remain in `[SorcerersMarkVisual]`. See [dynamic runes, configuration and tests](docs/DYNAMIC_MARK_RUNES.md).
 
 Blink sound: embedded `assets/audio/blink.wav`, spatial playback at the starting point and native player RPC replication. Configure `[Audio]`; see [audio implementation, settings and manual tests](docs/BLINK_AUDIO.md).
 

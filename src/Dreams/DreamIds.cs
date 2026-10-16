@@ -2,6 +2,7 @@ namespace ReddeqsUtilitySorcery.Dreams
 {
     internal static class DreamIds
     {
+        internal const string BedAnimation = "attach_bed";
         internal const string TestType = "test";
         internal const string Room = "RUS_DreamRoom_v1", Potion = "SorceryDreamPotion", Effect = "SE_SorceryDreaming";
         internal const string Rpc = "RUS_DreamRequest_v1", Reply = "RUS_DreamReply_v1";
@@ -12,4 +13,5 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal const string Active = "$rus_dream_active", Returned = "$rus_dream_returned", Denied = "$rus_dream_denied";
     }
 }
+
 

@@ -1,10 +1,10 @@
 using System;
-using System.IO;
-using System.Reflection;
+using ReddeqsUtilitySorcery.Effects;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using Jotunn.Managers;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Progression;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -15,15 +15,28 @@ namespace ReddeqsUtilitySorcery.Equipment
     {
         private readonly ManualLogSource logger;
         private readonly SorcerersMarkVisualConfig settings;
+        internal Color DefaultColor => settings.Color.Value;
+        internal void ApplyConfiguration()
+        {
+            foreach (var player in Player.GetAllPlayers())
+                if (player) player.GetComponent<SorceryFocusVisualController>()?.ApplyConfiguration();
+        }
+        internal SorceryEffectRegistry Effects { get; }
+        internal SorceryEffectConfig EffectSettings { get; }
         internal MarkAbilityReactionConfig ReactionSettings { get; }
         private GameObject markTemplate;
-        private Texture2D texture;
+        internal MarkRuneManager Runes { get; }
+        internal SorceryPersistence Progression { get; }
         private Material material;
         private Mesh mesh;
 
-        internal SorceryFocusVisualAssets(ManualLogSource logger, ConfigFile config)
+        internal SorceryFocusVisualAssets(ManualLogSource logger, ConfigFile config, SorceryPersistence progression, SorceryEffectRegistry effects, SorceryEffectConfig effectSettings)
         {
             this.logger = logger;
+            Progression = progression;
+            Effects = effects;
+            EffectSettings = effectSettings;
+            Runes = new MarkRuneManager(logger);
             settings = new SorcerersMarkVisualConfig(config);
             ReactionSettings = new MarkAbilityReactionConfig(config);
             PrefabManager.OnVanillaPrefabsAvailable += CreateRune;
@@ -32,10 +45,14 @@ namespace ReddeqsUtilitySorcery.Equipment
         public GameObject GetPrefab(string id) =>
             id == ModConstants.SorcerersMarkVisualPrefab ? markTemplate : null;
 
-        internal void ConfigureInstance(GameObject instance, Player owner = null, AbilityVisualReactionState reaction = null)
+        internal void ConfigureInstance(GameObject instance, Player owner = null, AbilityVisualReactionState reaction = null, MarkVisualController state = null)
         {
             var rune = instance.GetComponent<SorcerersMarkVisual>();
-            if (rune) rune.Initialize(settings, ReactionSettings, owner, reaction);
+            if (rune)
+            {
+                rune.Initialize(settings, ReactionSettings, owner, reaction, state, EffectSettings);
+                rune.SetRune(Runes.Resolve(Progression.SelectedAbility(owner)));
+            }
         }
 
         private void CreateRune()
@@ -44,24 +61,7 @@ namespace ReddeqsUtilitySorcery.Equipment
                 || (ZNet.instance && ZNet.instance.IsDedicated())) return;
             try
             {
-                byte[] png;
-                using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ModConstants.MarkRuneTextureResource))
-                {
-                    if (stream == null) throw new InvalidOperationException("Embedded rune PNG is missing.");
-                    using (var buffer = new MemoryStream())
-                    {
-                        stream.CopyTo(buffer);
-                        png = buffer.ToArray();
-                    }
-                }
-                texture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
-                {
-                    name = "SorcerersMarkT1Texture",
-                    wrapMode = TextureWrapMode.Clamp,
-                    filterMode = FilterMode.Bilinear
-                };
-                if (!ImageConversion.LoadImage(texture, png, true))
-                    throw new InvalidOperationException("Embedded rune PNG could not be decoded.");
+                var texture = Runes.Resolve(null);
 
                 // Obtain the actual native unlit/alpha shader used by Unity's game UI.
                 // Do not assume that an arbitrary Shader.Find name survived shader stripping.
@@ -96,7 +96,7 @@ namespace ReddeqsUtilitySorcery.Equipment
                 AddPlane("RuneQuad", Vector3.zero, 1);
                 AddPlane("Glow", new Vector3(0f, 0f, 0.001f), 0);
                 markTemplate.AddComponent<SorcerersMarkVisual>();
-                logger.LogInfo("Loaded embedded Sorcerer's Mark T1 rune; shader=" + material.shader.name);
+                logger.LogInfo("Created Sorcerer's Mark rune visual; base texture=" + (texture ? texture.name : "unavailable") + "; shader=" + material.shader.name);
             }
             catch (Exception exception)
             {
@@ -126,11 +126,10 @@ namespace ReddeqsUtilitySorcery.Equipment
         {
             if (markTemplate) UnityEngine.Object.Destroy(markTemplate);
             if (material) UnityEngine.Object.Destroy(material);
-            if (texture) UnityEngine.Object.Destroy(texture);
+            Runes.Dispose();
             if (mesh) UnityEngine.Object.Destroy(mesh);
             markTemplate = null;
             material = null;
-            texture = null;
             mesh = null;
         }
 

@@ -1,0 +1,9 @@
+{
+  "rus_dream_exit": "Wake up",
+  "rus_dream_busy": "The dream is busy. Try again later.",
+  "rus_dream_failed": "The dream could not be reached. Recovering to a safe place.",
+  "rus_dream_invalid": "You cannot enter a dream here.",
+  "rus_dream_active": "You have entered a dream.",
+  "rus_dream_returned": "You have awakened.",
+  "rus_dream_denied": "Dream development commands are disabled on this server."
+}

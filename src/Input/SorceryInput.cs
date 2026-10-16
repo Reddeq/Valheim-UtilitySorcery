@@ -40,12 +40,28 @@ namespace ReddeqsUtilitySorcery.Input
         private bool debug;
         private ModConfig config;
         private SorceryPersistence progression;
+        private SorceryUI trance;
+        private static SorceryInput current;
+        internal static bool AllowsGameplayInput => current && current.attachedPlayer && current.controller
+            && PlayerAuthority.IsLocalOwner(current.attachedPlayer) && PlayerAuthority.IsWorldReady
+            && ZInput.instance != null && Hud.instance && GameCamera.instance && !SorceryUI.GameplayBlocked
+            && !current.attachedPlayer.InPlaceMode() && !Hud.IsPieceSelectionVisible() && !Hud.InRadial()
+            && TakeInput(InputManager.Instance, current.useButton);
+        internal static bool CapturesScroll => AllowsGameplayInput && current.controller.CapturesScroll;
+        internal static bool CapturesInteraction => AllowsGameplayInput && current.controller.CapturesInteraction;
+        internal static void UseInteraction()
+        {
+            if (!CapturesInteraction) return;
+            current.controller.Interact();
+        }
 
-        public void Initialize(ModConfig config, AbilityRegistry abilities, SkillService skillService, SorceryEquipmentService equipmentService, SorceryPersistence persistence, ManualLogSource log)
+        public void Initialize(ModConfig config, AbilityRegistry abilities, SkillService skillService, SorceryEquipmentService equipmentService, SorceryPersistence persistence, SorceryUI tranceUI, ManualLogSource log)
         {
             if (registry != null) return;
+            current = this;
             this.config = config;
             progression = persistence;
+            trance = tranceUI;
             registry = abilities;
             skills = skillService;
             equipment = equipmentService;
@@ -88,16 +104,23 @@ namespace ReddeqsUtilitySorcery.Input
                 || ZInput.instance == null || !Hud.instance || !GameCamera.instance)
                 return;
 
+            var usePressed = IsGameplayButtonDown(useButton, config.UseAbility.Value);
+            // Route before selection/focus/resource checks, including an uninitiated player.
+            // IsSitting uses Valheim's animation tag for both ground and furniture seats.
+            if (usePressed && localPlayer.IsSitting())
+            {
+                if (trance) trance.Open(localPlayer);
+                return; // A rejected trance attempt must never fall through to casting.
+            }
+
             if (IsGameplayButtonDown(switchButton, config.SwitchAbility.Value))
             {
                 var result = controller.SelectNextAbility();
                 if (debug) logger.LogInfo("[DEBUG] Switch: " + result.Failure + "; selected=" + controller.SelectedAbilityId);
             }
-            if (IsGameplayButtonDown(useButton, config.UseAbility.Value))
+            if (usePressed)
             {
                 var result = controller.UseSelectedAbility();
-                if (result.Failure == AbilityFailure.RequiresFocus)
-                    localPlayer.Message(MessageHud.MessageType.Center, ModConstants.FocusRequiredToken);
                 if (!result.Success && config.EnableDebugLogging.Value) logger.LogDebug("Ability rejected: " + result.Failure);
                 if (result.Success && config.EnableDebugLogging.Value)
                     logger.LogDebug("[DEBUG] Cast player=" + localPlayer.GetZDOID()
@@ -108,6 +131,11 @@ namespace ReddeqsUtilitySorcery.Input
                         + "; spent=" + controller.LastEitrSpent
                         + "; controllers=" + localPlayer.GetComponents<AbilityController>().Length);
                 if (debug) logger.LogInfo("[DEBUG] Use: " + result.Failure + "; selected=" + controller.SelectedAbilityId);
+            }
+            if (CapturesScroll)
+            {
+                var scroll = ZInput.GetMouseScrollWheel();
+                if (scroll != 0f) controller.Scroll(Mathf.Sign(scroll));
             }
         }
 
@@ -127,5 +155,6 @@ namespace ReddeqsUtilitySorcery.Input
         }
 
         private void OnDisable() => DetachController();
+        private void OnDestroy() { if (current == this) current = null; }
     }
 }

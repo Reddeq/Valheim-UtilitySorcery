@@ -18,6 +18,15 @@ namespace ReddeqsUtilitySorcery.Effects
         private readonly BlinkVfxSystem vfx;
         private bool disposed;
         internal float MaximumBlinkRange => Mathf.Max(config.BlinkBaseDistance.Value, config.BlinkMaxDistance.Value);
+        internal float MaximumDefensiveRange
+        {
+            get
+            {
+                var defense = Abilities.Blink.DefensiveShiftService.Current?.Config;
+                return defense == null ? 10 : Mathf.Max(defense.ActiveDefensiveShiftDistance.Value,
+                    Mathf.Max(defense.PassiveDefensiveShiftMinDistance.Value, defense.PassiveDefensiveShiftMaxDistance.Value));
+            }
+        }
 
         internal BlinkEffectsSystem(ModConfig config, ManualLogSource logger, AbilityRegistry abilities)
         {
@@ -49,6 +58,35 @@ namespace ReddeqsUtilitySorcery.Effects
         internal void PlaySound(Vector3 origin)
         {
             if (!disposed) audio.PlayBlink(origin);
+        }
+        internal void EmitDefensive(Player player, Vector3 origin, Vector3 destination, bool passive)
+        {
+            try
+            {
+                if (disposed || !PlayerAuthority.IsLocalOwner(player)) return;
+                BlinkEffectsEmitter.Attach(player)?.BroadcastDefensive(origin, destination, passive);
+            }
+            catch (Exception error) { logger.LogWarning("Defensive Shift effects failed; gameplay succeeded: " + error); }
+        }
+        internal void PlayDefensive(Player player, Vector3 origin, Vector3 destination, bool passive)
+        {
+            if (disposed) return;
+            audio.PlayBlink(origin);
+            vfx.PlayDefensive(origin, destination, passive);
+            try
+            {
+                if (player && abilities.TryGet(ModConstants.BlinkId, out var ability))
+                    player.GetComponent<SorceryFocusVisualController>()?.StartInstantAbilityVisual(ability.Definition);
+            }
+            catch (Exception error) { logger.LogWarning("Defensive Shift Mark reaction failed: " + error); }
+        }
+        // Deer Blink shares the player's sound asset, spatial playback and audio settings.
+        internal void PlayCreatureBlink(Vector3 origin, Vector3 destination)
+        {
+            if (disposed) return;
+            audio.PlayBlink(origin);
+            vfx.PlayBlinkDepartureVfx(origin);
+            vfx.PlayBlinkArrivalVfx(destination);
         }
 
         internal void Play(Player player, Vector3 origin, Vector3 destination)

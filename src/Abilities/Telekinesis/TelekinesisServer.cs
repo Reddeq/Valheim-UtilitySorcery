@@ -1,0 +1,323 @@
+using System;
+using System.Collections.Generic;
+using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Equipment;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
+{
+    // Owns reservations and damage authorization, never assumes a server Rigidbody exists.
+    internal sealed class TelekinesisServer
+    {
+        private sealed class Impact
+        {
+            internal int Sequence;
+            internal long Recipient;
+            internal float Damage, Started;
+            internal float BaseDamage;
+            internal ZDOID Target;
+            internal Vector3 Point, Normal;
+        }
+        private readonly TelekinesisNetworkManager network;
+        private TelekinesisConfig Config => network.Config;
+        private readonly Dictionary<string, TelekinesisLease> sessions = new Dictionary<string, TelekinesisLease>();
+        private readonly Dictionary<string, Dictionary<int, Impact>> pending = new Dictionary<string, Dictionary<int, Impact>>();
+        private readonly Dictionary<string, Dictionary<ZDOID, float>> hits = new Dictionary<string, Dictionary<ZDOID, float>>();
+        private readonly Dictionary<string, HashSet<ZDOID>> separated = new Dictionary<string, HashSet<ZDOID>>();
+        private readonly Dictionary<long, float> rates = new Dictionary<long, float>();
+        private readonly TelekinesisRequestOrder requests = new TelekinesisRequestOrder();
+        private readonly TelekinesisReservationBook reservations = new TelekinesisReservationBook();
+        private long resultOrder;
+        internal TelekinesisServer(TelekinesisNetworkManager network) { this.network = network; }
+        private static float Now => Time.realtimeSinceStartup;
+
+        private bool Identity(long peer, out ZDO character, out long player)
+        {
+            var remote = ZNet.instance.GetPeer(peer);
+            var id = peer == ZNet.GetUID() ? ZNet.instance.LocalPlayerCharacterID : remote?.m_characterID ?? default;
+            character = ZDOMan.instance.GetZDO(id); player = character?.GetLong(ZDOVars.s_playerID, 0) ?? 0;
+            return character != null && character.IsValid() && character.GetOwner() == peer && player != 0
+                && (remote == null || remote.m_playerID == 0 || remote.m_playerID == player);
+        }
+        private bool PlayerAllowed(TelekinesisLease lease, out ZDO character)
+        {
+            character = null;
+            return Config.Enabled.Value && Identity(lease.Peer, out character, out var player) && player == lease.PlayerId
+                && character.m_uid == lease.Character && character.GetFloat(ZDOVars.s_health, 0) > 0
+                && SorceryEquipmentHooks.Service.IsFocusId(character.GetString(ModConstants.FocusVisualZdoKey, ""));
+        }
+        internal void Receive(long peer, TelekinesisMessage op, string id, ZPackage p)
+        {
+            if (op == TelekinesisMessage.Hello)
+            {
+                if (peer != ZNet.GetUID() && ZNet.instance.GetPeer(peer) == null) return;
+                network.Send(peer, TelekinesisMessage.Welcome, "", null, true);
+                foreach (var lease in sessions.Values) network.Send(peer, TelekinesisMessage.Lease, lease.Id, lease.Write, true);
+                return;
+            }
+            if (op == TelekinesisMessage.Acquire) { Acquire(peer, id, p); return; }
+            if (!sessions.TryGetValue(id, out var session)) return;
+            if (op == TelekinesisMessage.Prepared)
+            {
+                var phase = session.State.Phase;
+                if (phase != TelekinesisPhase.Requesting && phase != TelekinesisPhase.Settling || session.Prepared
+                    || peer != (phase == TelekinesisPhase.Settling ? session.Peer : session.PreviousOwner)) return;
+                var okay = p.ReadBool(); var bytes = p.ReadByteArray(); var revision = p.ReadLong();
+                if (!okay || bytes.Length > 65536) { Finish(session); return; }
+                if (revision < 0 || revision > uint.MaxValue) { Finish(session); return; }
+                session.Prepared = true; session.PreparedRevision = (uint)revision; session.ItemBytes = bytes;
+                CompletePrepare(session); return;
+            }
+            if (op == TelekinesisMessage.Receipt) { Receipt(session, peer, p); return; }
+            if (peer != session.Peer || !PlayerAllowed(session, out _))
+            { if (peer == session.Peer) { session.Releasing = true; if (!HasPending(session)) Finish(session); } return; }
+            switch (op)
+            {
+                case TelekinesisMessage.Heartbeat:
+                    var held = p.ReadSingle(); var spent = p.ReadSingle();
+                    if (!TelekinesisNetworkState.ValidScalar(held, session.HeldSeconds, Now - session.Started + 2)
+                        || !TelekinesisNetworkState.ValidScalar(spent, session.EitrSpent, float.MaxValue)) return;
+                    session.HeldSeconds = held; session.EitrSpent = spent;
+                    session.Updated = Now; Broadcast(session); break;
+                case TelekinesisMessage.Launch:
+                    if (Valid(session) && session.State.Transition(TelekinesisPhase.Launching))
+                    { session.LaunchRequestedAt = Now; session.Updated = Now; Broadcast(session); }
+                    break;
+                case TelekinesisMessage.Launched:
+                    if (Valid(session) && session.State.Transition(TelekinesisPhase.Launched))
+                    {
+                        var zdo = ZDOMan.instance.GetZDO(session.Object);
+                        session.Launched = Now; session.Origin = zdo.GetPosition();
+                        session.Mass = TelekinesisNetworkObject.Mass(zdo, Config);
+                        Broadcast(session);
+                    }
+                    break;
+                case TelekinesisMessage.Release:
+                    session.Releasing = true;
+                    if (!HasPending(session)) Finish(session);
+                    break;
+                case TelekinesisMessage.Impact: Authorize(session, p); break;
+            }
+        }
+        private void Acquire(long peer, string id, ZPackage p)
+        {
+            var order = p.ReadLong(); var objectId = p.ReadZDOID(); var skill = p.ReadSingle();
+            if (!Guid.TryParseExact(id, "N", out _) || !requests.Accept(peer, order)) return;
+            if (sessions.ContainsKey(id)) { Reject(peer, id, TelekinesisIds.ProjectileBusy); return; }
+            if (rates.TryGetValue(peer, out var previous) && Now - previous < 0.25f) return;
+            rates[peer] = Now;
+            if (!Identity(peer, out var character, out var player) || !Config.Enabled.Value
+                || !TelekinesisNetworkState.ValidScalar(skill, 0, 100)) { Reject(peer, id, TelekinesisIds.NoControl); return; }
+            var zdo = ZDOMan.instance.GetZDO(objectId);
+            var prefab = TelekinesisNetworkObject.Prefab(zdo);
+            if (!TelekinesisNetworkObject.Supported(prefab)) { Reject(peer, id, TelekinesisIds.Unsupported); return; }
+            var radius = TelekinesisNetworkObject.Radius(prefab);
+            if (Vector3.Distance(character.GetPosition(), zdo.GetPosition()) > Config.Range(skill) + radius + 1)
+            { Reject(peer, id, TelekinesisIds.TooFar); return; }
+            if (!TelekinesisPermissions.Allowed(player, zdo.GetPosition(), zdo.GetPosition(), radius))
+            { Reject(peer, id, TelekinesisIds.WardDenied); return; }
+            var lease = new TelekinesisLease { Id = id, Object = objectId, Character = character.m_uid, Peer = peer,
+                PlayerId = player, PreviousOwner = zdo.GetOwner(), Skill = skill, Radius = radius, Updated = Now, Started = Now,
+                LastPositionAt = Now, LastPosition = zdo.GetPosition(), Item = prefab.GetComponent<ItemDrop>() };
+            if (!PlayerAllowed(lease, out _)) { Reject(peer, id, TelekinesisIds.NoControl); return; }
+            if (!reservations.Reserve(peer, objectId.ToString(), id)) { Reject(peer, id, TelekinesisIds.ProjectileBusy); return; }
+            sessions.Add(id, lease); pending.Add(id, new Dictionary<int, Impact>()); hits.Add(id, new Dictionary<ZDOID, float>());
+            separated.Add(id, new HashSet<ZDOID>());
+            Broadcast(lease); // Reservation reaches the old owner before its Prepare request.
+            if (lease.PreviousOwner == 0 || lease.PreviousOwner == ZNet.GetUID() && TelekinesisNetworkObject.Instance(objectId) == null)
+            {
+                TelekinesisNetworkObject.SetOwner(zdo, ZNet.GetUID());
+                lease.Prepared = true; lease.PreparedRevision = zdo.DataRevision;
+                lease.ItemBytes = zdo.GetByteArray(ZDOVars.s_itemData, Array.Empty<byte>());
+                CompletePrepare(lease);
+            }
+            else network.Send(lease.PreviousOwner, TelekinesisMessage.Prepare, id, null, true);
+        }
+        private void CompletePrepare(TelekinesisLease lease)
+        {
+            if (!lease.Prepared || lease.DamageSent) return;
+            var zdo = ZDOMan.instance.GetZDO(lease.Object);
+            if (zdo == null || !TelekinesisNetworkState.TransferReady(zdo.GetOwner(), ZNet.GetUID(), zdo.DataRevision, lease.PreparedRevision)) return;
+            if (lease.State.Phase == TelekinesisPhase.Requesting) { Grant(lease, lease.ItemBytes); return; }
+            if (lease.State.Phase != TelekinesisPhase.Settling) return;
+            // A disconnect before damage was dispatched cancels it. Once dispatched, the
+            // receipt must still settle the reserved item even if the caster disconnects.
+            if (!PlayerAllowed(lease, out _)) { Finish(lease); return; }
+            var data = TelekinesisNetworkObject.Item(zdo);
+            if (data == null || data.m_stack != lease.ItemStack || data.m_quality != lease.ItemQuality || data.m_durability != lease.ItemDurability)
+            { Finish(lease); return; }
+            lease.DamageSent = true;
+            foreach (var impact in new List<Impact>(pending[lease.Id].Values)) SendDamage(lease, impact);
+        }
+        private void Grant(TelekinesisLease lease, byte[] bytes)
+        {
+            var zdo = ZDOMan.instance.GetZDO(lease.Object);
+            if (zdo == null || !zdo.IsOwner() || !PlayerAllowed(lease, out _)) { Finish(lease); return; }
+            // The old owner serializes its actual ItemData before yielding. Never overwrite a
+            // live item with a stale server-side clone during transfer.
+            if (lease.Item && bytes.Length == 0) { Finish(lease); return; }
+            var data = lease.Item ? TelekinesisNetworkObject.Item(zdo) : null;
+            if (lease.Item && (data == null || data.m_stack <= 0 || !TelekinesisBalance.Finite(data.m_durability))) { Finish(lease); return; }
+            lease.ItemBytes = bytes;
+            if (data != null) { lease.ItemStack = data.m_stack; lease.ItemQuality = data.m_quality; lease.ItemDurability = data.m_durability; }
+            lease.Mass = TelekinesisNetworkObject.Mass(zdo, Config);
+            if (!TelekinesisBalance.Finite(lease.Mass) || lease.Mass <= 0) { Finish(lease); return; }
+            TelekinesisNetworkObject.SetOwner(zdo, lease.Peer);
+            lease.MinimumRevision = zdo.DataRevision;
+            lease.State.Transition(TelekinesisPhase.Held); lease.Updated = Now;
+            lease.Prepared = false;
+            Broadcast(lease);
+        }
+        private void Authorize(TelekinesisLease lease, ZPackage p)
+        {
+            var sequence = p.ReadInt(); var targetId = p.ReadZDOID(); var point = p.ReadVector3(); var normal = p.ReadVector3(); var relative = p.ReadVector3();
+            if (lease.Releasing || !lease.State.AcceptImpact(sequence) || !Valid(lease)) return;
+            var source = ZDOMan.instance.GetZDO(lease.Object); var target = ZDOMan.instance.GetZDO(targetId);
+            var prefab = TelekinesisNetworkObject.Prefab(target);
+            if (!prefab || targetId == lease.Object || !TelekinesisThrowMath.Finite(point) || !TelekinesisThrowMath.Finite(normal)
+                || !TelekinesisThrowMath.Finite(relative) || normal.sqrMagnitude < 0.5f || normal.sqrMagnitude > 1.5f) return;
+            var age = Now - lease.Launched;
+            var speedLimit = Config.ThrowVelocityLimit.Value * 4 + Physics.gravity.magnitude * age;
+            if (relative.magnitude > speedLimit || (point - source.GetPosition()).magnitude > lease.Radius + 6
+                || (point - target.GetPosition()).magnitude > TelekinesisNetworkObject.Radius(prefab) + 4
+                || (point - lease.Origin).magnitude > lease.Radius + (Config.ThrowVelocityLimit.Value + Physics.gravity.magnitude * age) * age + 6) return;
+            if (!TelekinesisPermissions.Allowed(lease.PlayerId, point, target.GetPosition(), 0, true)
+                || !TelekinesisDamagePolicy.PermittedPrefab(prefab, Config)) return;
+            if (prefab.GetComponent<Player>())
+            {
+                var attacker = ZDOMan.instance.GetZDO(lease.Character);
+                if (targetId == lease.Character || !target.GetBool(ZDOVars.s_pvp, false) || !attacker.GetBool(ZDOVars.s_pvp, false)) return;
+            }
+            if (hits[lease.Id].TryGetValue(targetId, out var last)
+                && (Now - last < Config.RepeatImpactInterval.Value || !separated[lease.Id].Remove(targetId))) return;
+            var damage = TelekinesisThrowMath.Damage(lease.Mass, Mathf.Abs(Vector3.Dot(relative, normal.normalized)), Config.BaseDamageMultiplier.Value,
+                Config.DamageMassExponent.Value, Config.MinimumImpactSpeed.Value, Config.MaximumImpactDamage.Value);
+            if (damage <= 0 || target.GetOwner() == 0) return;
+            hits[lease.Id][targetId] = Now;
+            var impact = new Impact { Sequence = sequence, Recipient = target.GetOwner(), Target = targetId,
+                Point = point, Normal = normal, BaseDamage = damage,
+                Started = Now, Damage = Mathf.Min(Config.MaximumImpactDamage.Value, damage * TelekinesisDamagePolicy.Multiplier(prefab, Config)) };
+            pending[lease.Id][sequence] = impact;
+            if (lease.Item)
+            {
+                lease.State.Transition(TelekinesisPhase.Settling);
+                // Stop pickup/merging before authorizing damage; the server now owns the one
+                // item state that will be committed, including if its caster disconnects.
+                lease.Prepared = false;
+                Broadcast(lease);
+                network.Send(lease.Peer, TelekinesisMessage.Prepare, lease.Id, null, true);
+            }
+            else SendDamage(lease, impact);
+        }
+        private void SendDamage(TelekinesisLease lease, Impact impact) => network.Send(impact.Recipient, TelekinesisMessage.ApplyDamage, lease.Id, packet =>
+        { packet.Write(impact.Sequence); packet.Write(impact.Target); packet.Write(impact.Point); packet.Write(impact.Normal); packet.Write(impact.BaseDamage); }, true);
+        private void Receipt(TelekinesisLease lease, long peer, ZPackage p)
+        {
+            var sequence = p.ReadInt(); var success = p.ReadBool();
+            if (lease.Item && !lease.DamageSent) return;
+            if (!pending[lease.Id].TryGetValue(sequence, out var impact) || impact.Recipient != peer) return;
+            pending[lease.Id].Remove(sequence); // Exactly once, before mutation or nested local RPC.
+            if (lease.Item && success) Commit(lease, impact.Damage);
+            if (lease.Item || lease.Releasing && !HasPending(lease)) Finish(lease);
+        }
+        private void Commit(TelekinesisLease lease, float damage)
+        {
+            var zdo = ZDOMan.instance.GetZDO(lease.Object);
+            if (zdo == null || !zdo.IsOwner() || zdo.GetString(TelekinesisNetworkIds.Commit, "") == lease.Id) return;
+            var data = TelekinesisNetworkObject.Item(zdo);
+            if (data == null) return;
+            var destroy = TelekinesisItemImpact.Apply(data, damage, Config);
+            lease.Destroyed = destroy;
+            if (destroy) data.m_stack = 0; // Replicas cannot pick up a drop awaiting native destroy delivery.
+            zdo.Set(TelekinesisNetworkIds.Commit, lease.Id);
+            ItemDrop.SaveToZDO(data, zdo);
+            var obj = ZNetScene.instance.FindInstance(lease.Object);
+            if (obj && obj.GetComponent<ItemDrop>()) ItemDrop.LoadFromZDO(obj.GetComponent<ItemDrop>().m_itemData, zdo);
+            ZDOMan.instance.ForceSendZDO(lease.Object);
+            // The result keeps replicas locked until this native data revision arrives.
+            // No replica ZDO writes and no replacement drop are needed.
+            ItemResult(lease, zdo.DataRevision);
+            if (destroy) ZDOMan.instance.DestroyZDO(zdo);
+        }
+        private bool HasPending(TelekinesisLease lease) => pending.TryGetValue(lease.Id, out var list) && list.Count > 0;
+        private void ItemResult(TelekinesisLease lease, uint revision)
+        {
+            var serial = ++resultOrder;
+            network.Send(ZRoutedRpc.Everybody, TelekinesisMessage.Result, lease.Id,
+                packet => { packet.Write(serial); packet.Write(lease.Object); packet.Write((long)revision); }, true);
+        }
+        private bool Valid(TelekinesisLease lease)
+        {
+            if (!PlayerAllowed(lease, out var character)) return false;
+            var zdo = ZDOMan.instance.GetZDO(lease.Object);
+            if (zdo == null || !zdo.IsValid()) return false;
+            if (lease.State.Phase == TelekinesisPhase.Requesting) return zdo.GetOwner() == lease.PreviousOwner || zdo.IsOwner();
+            if (lease.State.Phase == TelekinesisPhase.Settling) return zdo.GetOwner() == lease.Peer || zdo.IsOwner();
+            if (zdo.GetOwner() != lease.Peer) return false;
+            var point = zdo.GetPosition();
+            if (!TelekinesisPermissions.Allowed(lease.PlayerId, lease.LastPosition, point, lease.Radius)) return false;
+            if (lease.State.Phase == TelekinesisPhase.Held || lease.State.Phase == TelekinesisPhase.Launching)
+                if (Vector3.Distance(character.GetPosition(), point) > Config.Range(lease.Skill) + lease.Radius + 1) return false;
+            var elapsed = Now - lease.LastPositionAt;
+            var maxSpeed = Mathf.Max(Config.MaximumMovementSpeed.Value, Config.ThrowVelocityLimit.Value) + Physics.gravity.magnitude * Config.ProjectileLifetime.Value;
+            if ((point - lease.LastPosition).magnitude > maxSpeed * elapsed + 6) return false;
+            lease.LastPosition = point; lease.LastPositionAt = Now;
+            return true;
+        }
+        internal void Tick()
+        {
+            foreach (var lease in new List<TelekinesisLease>(sessions.Values))
+            {
+                CompletePrepare(lease);
+                if (!sessions.ContainsKey(lease.Id)) continue;
+                var source = ZDOMan.instance.GetZDO(lease.Object);
+                if (source != null)
+                    foreach (var targetId in hits[lease.Id].Keys)
+                    {
+                        var target = ZDOMan.instance.GetZDO(targetId);
+                        var prefab = TelekinesisNetworkObject.Prefab(target);
+                        if (prefab && Vector3.Distance(source.GetPosition(), target.GetPosition())
+                            > lease.Radius + TelekinesisNetworkObject.Radius(prefab) + 0.25f) separated[lease.Id].Add(targetId);
+                    }
+                // Allow an already authorized receipt to settle after caster disconnect. A
+                // missing receipt never guesses success and never consumes an intact item.
+                if (HasPending(lease))
+                {
+                    foreach (var hit in new List<Impact>(pending[lease.Id].Values))
+                        if (Now - hit.Started > Config.NetworkTimeout.Value) pending[lease.Id].Remove(hit.Sequence);
+                    if (lease.State.Phase == TelekinesisPhase.Settling && !HasPending(lease)) { Finish(lease); continue; }
+                }
+                if (HasPending(lease) && !PlayerAllowed(lease, out _)) { lease.Releasing = true; continue; }
+                if (!Valid(lease) || Now - lease.Updated > Config.NetworkTimeout.Value
+                    || lease.State.Phase == TelekinesisPhase.Requesting && Now - lease.Started > Config.NetworkTimeout.Value
+                    || lease.State.Phase == TelekinesisPhase.Launching && Now - lease.LaunchRequestedAt > Config.NetworkTimeout.Value
+                    || lease.State.Phase == TelekinesisPhase.Launched && Now - lease.Launched > Config.ProjectileLifetime.Value)
+                { if (HasPending(lease)) lease.Releasing = true; else Finish(lease); }
+            }
+        }
+        private void Reject(long peer, string id, string message) => network.Send(peer, TelekinesisMessage.Reject, id, p => p.Write(message), true);
+        private void Broadcast(TelekinesisLease lease)
+        {
+            var changed = lease.Revision == 0 || lease.Phase != lease.State.Phase;
+            lease.Phase = lease.State.Phase; lease.Revision++;
+            network.Send(ZRoutedRpc.Everybody, TelekinesisMessage.Lease, lease.Id, lease.Write, true);
+            if (Config.NetworkDebugLogging.Value && changed)
+                network.Log.LogDebug("Telekinesis " + lease.Id + " " + lease.Phase + " peer=" + lease.Peer);
+        }
+        private void Finish(TelekinesisLease lease)
+        {
+            if (!sessions.ContainsKey(lease.Id)) return;
+            var zdo = ZDOMan.instance.GetZDO(lease.Object);
+            lease.State.Transition(TelekinesisPhase.Released);
+            Broadcast(lease);
+            sessions.Remove(lease.Id); pending.Remove(lease.Id); hits.Remove(lease.Id); separated.Remove(lease.Id);
+            reservations.Release(lease.Peer, lease.Object.ToString(), lease.Id);
+            if (!lease.Destroyed && zdo != null && zdo.IsValid() && zdo.IsOwner())
+            {
+                var connected = lease.Peer == ZNet.GetUID() || ZNet.instance.GetPeer(lease.Peer) != null;
+                TelekinesisNetworkObject.SetOwner(zdo, connected ? lease.Peer : 0);
+            }
+        }
+        internal void Shutdown() { foreach (var lease in new List<TelekinesisLease>(sessions.Values)) Finish(lease); }
+    }
+}

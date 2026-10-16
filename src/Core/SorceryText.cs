@@ -2,6 +2,27 @@ namespace ReddeqsUtilitySorcery.Core
 {
     internal static class SorceryText
     {
+        internal const string TranceLocked = "$us_trance_locked";
+        internal const string ConfigReloadHelp = "$us_config_reload_help";
+        internal const string ConfigReloadSuccess = "$us_config_reload_success";
+        internal const string ConfigReloadFailure = "$us_config_reload_failure";
+        internal const string Locked = "$us_progression_locked";
+        internal const string DebugMode = "$us_progression_debug";
+        internal const string GrantAbility = "$us_progression_grant_ability";
+        internal const string RevokeAbility = "$us_progression_revoke_ability";
+        internal const string GrantModifier = "$us_progression_grant_modifier";
+        internal const string RevokeModifier = "$us_progression_revoke_modifier";
+        internal const string AddSlot = "$us_progression_add_slot";
+        internal const string RemoveSlot = "$us_progression_remove_slot";
+        internal const string OperationUnavailable = "$us_progression_operation_unavailable";
+        internal const string XpCost = "$us_ui_xp_cost";
+        internal const string AbilityStatus = "$us_ui_ability_status";
+        internal const string SlotAssignment = "$us_ui_slot_assignment";
+        internal const string ActiveSlotAssignment = "$us_ui_active_slot_assignment";
+        internal const string MarkTier = "$us_ui_mark_tier";
+        internal const string ParameterState = "$us_ui_parameter_state";
+        internal const string DebugSkillHelp = "$us_debug_skill_help";
+        internal const string DebugDreamHelp = "$us_debug_dream_help";
         internal const string Title = "$rus_trance";
         internal const string Abilities = "$rus_abilities";
         internal const string Slots = "$rus_slots";

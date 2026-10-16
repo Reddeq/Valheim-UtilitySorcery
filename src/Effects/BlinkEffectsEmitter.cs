@@ -1,6 +1,7 @@
 using HarmonyLib;
 using ReddeqsUtilitySorcery.Audio;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Abilities.Blink;
 using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Effects
@@ -45,6 +46,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 {
                     view.Register<Vector3>(ModConstants.BlinkSoundRpc, emitter.ReceiveSound);
                     view.Register<Vector3, Vector3>(ModConstants.BlinkEffectsRpc, emitter.Receive);
+                    view.Register<Vector3, Vector3, bool>(DefensiveShiftIds.EffectsRpc, emitter.ReceiveDefensive);
                     emitter.registered = true;
                 }
                 catch
@@ -72,6 +74,18 @@ namespace ReddeqsUtilitySorcery.Effects
                 System.MaximumBlinkRange)) return;
             System.Play(player, origin, destination);
         }
+        internal void BroadcastDefensive(Vector3 origin, Vector3 destination, bool passive)
+        {
+            if (registered && view && view.IsValid() && view.IsOwner())
+                view.InvokeRPC(ZNetView.Everybody, DefensiveShiftIds.EffectsRpc, origin, destination, passive);
+        }
+        private void ReceiveDefensive(long sender, Vector3 origin, Vector3 destination, bool passive)
+        {
+            if (System == null || !registered || !view || !view.IsValid()) return;
+            var zdo = view.GetZDO();
+            if (BlinkEffectsValidation.Accept(sender, zdo.GetOwner(), origin, destination, zdo.GetPosition(), System.MaximumDefensiveRange))
+                System.PlayDefensive(player, origin, destination, passive);
+        }
 
         private void ReceiveSound(long sender, Vector3 origin)
         {
@@ -87,6 +101,7 @@ namespace ReddeqsUtilitySorcery.Effects
             {
                 view.Unregister(ModConstants.BlinkSoundRpc);
                 view.Unregister(ModConstants.BlinkEffectsRpc);
+                view.Unregister(DefensiveShiftIds.EffectsRpc);
             }
             registered = false;
             view = null;

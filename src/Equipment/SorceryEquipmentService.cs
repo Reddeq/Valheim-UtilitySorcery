@@ -30,6 +30,8 @@ namespace ReddeqsUtilitySorcery.Equipment
             return definitions.Contains(id) ? id : null;
         }
 
+        internal bool IsFocusId(string id) => !string.IsNullOrEmpty(id) && definitions.Contains(id);
+
         internal SorceryFocusSlot Slot(Player player)
         {
             if (!PlayerAuthority.IsLocalOwner(player)) return null;
@@ -66,6 +68,9 @@ namespace ReddeqsUtilitySorcery.Equipment
             if (item != null && (!TryGetStats(item, out _) || !player.GetInventory().ContainsItem(item))) return;
             slot.Unequip(item);
         }
+
+        internal void RecoverInventory(Player player) =>
+            FocusInventoryRecovery.Recover(player, this, SorceryEquipmentHooks.Logger);
 
         internal void Recalculate(Player player)
         {

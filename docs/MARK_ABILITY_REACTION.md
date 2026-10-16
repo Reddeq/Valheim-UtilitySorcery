@@ -2,7 +2,7 @@
 
 ## Behavior
 
-Idle keeps the existing configurable rune colour, glow, hand offset, size,
+Idle keeps the existing configurable rune colour, glow, configurable shoulder offset, size,
 billboarding and bob animation exactly as before. Active reaction blends the
 RuneQuad and Glow tint together, boosts glow by 30% by default, and adds a
 smooth 2 Hz pulse with at most +/-5% scale. The reaction does not move the rune.

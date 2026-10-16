@@ -23,6 +23,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         private DreamState state;
         private ZDOID roomId;
         private int returnAttempt;
+        private Bed requestedBed;
+        private readonly DreamBedEntry bedEntry = new DreamBedEntry();
 
         internal DreamState State => state;
         internal void Initialize(DreamConfig config, ManualLogSource log)
@@ -72,6 +74,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void ResetWorld()
         {
+            bedEntry.Stop(); requestedBed = null;
             Teleport.Release();
             server = null; router = null; local = null;
             session = null; pending = null; state = DreamState.None;
@@ -84,6 +87,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!PlayerAuthority.IsLocalOwner(player)) return;
             if (player != local)
             {
+                bedEntry.Stop(); requestedBed = null;
                 local = player;
                 session = null;
                 if (player.m_customData.TryGetValue(DreamIds.Data, out var json))
@@ -121,6 +125,13 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var instance = ZNetScene.instance.FindInstance(roomId);
                 if (!instance || !instance.GetComponent<DreamRoom>() || player.transform.position.y < session.destination.y - 3)
                 { log.LogWarning("[Dream] Active room missing or player fell outside; recovering " + session.id); BeginReturn(); }
+            }
+            if (bedEntry.Waiting)
+            {
+                if (!bedEntry.Valid) { BeginReturn(); return; }
+                if (!bedEntry.Ready) return;
+                bedEntry.FadeStarted();
+                StartEntryTeleport();
             }
             if (!Teleport.InFlight) return;
             if (Time.realtimeSinceStartup > Teleport.Deadline)
@@ -161,17 +172,20 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal bool RequestBed(Bed bed, Player player)
         {
-            if (!config.Enabled.Value || !PlayerAuthority.IsLocalOwner(player)) return false;
+            if (!AllowsDevelopmentEntry || !config.Enabled.Value || !PlayerAuthority.IsLocalOwner(player)) return false;
             if (state != DreamState.None) { Message(DreamIds.Busy); return true; }
             if (!bed || player.IsDead() || player.IsTeleporting() || player.IsAttached() || player.InCutscene()) { Message(DreamIds.Invalid); return true; }
             var view = bed.GetComponent<ZNetView>();
             if (!view || !view.IsValid()) { Message(DreamIds.Invalid); return true; }
+            requestedBed = bed;
             RequestEnter(view.GetZDO().m_uid, false);
             return true;
         }
         internal void RequestEnter(ZDOID bed, bool debug)
         {
+            if (!AllowsDevelopmentEntry) return;
             if (!local || local.IsDead() || local.IsTeleporting() || local.IsAttached() || local.InCutscene() || state != DreamState.None || pending != null || completed != null) { Message(DreamIds.Busy); return; }
+            if (debug) requestedBed = null;
             state = DreamState.Preparing;
             pending = Guid.NewGuid().ToString("N");
             requestDeadline = Time.realtimeSinceStartup + config.Timeout.Value;
@@ -183,6 +197,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (PlayerAuthority.IsLocalOwner(player)) Send("potion", "");
         }
+        internal bool AllowsDevelopmentEntry => config != null && config.Debug.Value && ZNet.instance
+            && (ZNet.instance.IsServer() || Jotunn.Managers.SynchronizationManager.Instance.PlayerIsAdmin);
         internal void RequestExit()
         {
             if (!local || session == null || state != DreamState.Active || pending != null) return;
@@ -199,6 +215,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private void BeginReturn()
         {
             if (!local) return;
+            bedEntry.Stop(); requestedBed = null;
             pending = null;
             state = DreamState.Returning;
             Teleport.Protect(local);
@@ -315,8 +332,13 @@ namespace ReddeqsUtilitySorcery.Dreams
                     local.m_customData[DreamIds.Data] = JsonUtility.ToJson(session);
                     PersistCharacter(local);
                     state = DreamState.Entering;
-                    if (!Teleport.Begin(local, session.destination, Quaternion.identity, roomId, true, config.Timeout.Value)) BeginReturn();
-                    log.LogInfo("[Dream] Entry teleport session=" + session.id + " room=" + roomId);
+                    if (session.potion)
+                    {
+                        Teleport.Protect(local);
+                        if (!bedEntry.Begin(local, requestedBed)) { BeginReturn(); return; }
+                        log.LogInfo("[Dream] Lying down before entry session=" + session.id);
+                    }
+                    else StartEntryTeleport();
                 }
                 else if (op == "active" && session != null && session.id == id)
                 {
@@ -329,6 +351,12 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             catch (Exception error) { log.LogError("[Dream] Client response failed: " + error); if (session != null) BeginReturn(); }
         }
+        private void StartEntryTeleport()
+        {
+            if (!Teleport.Begin(local, session.destination, Quaternion.identity, roomId, true, config.Timeout.Value)) { BeginReturn(); return; }
+            log.LogInfo("[Dream] Entry teleport session=" + session.id + " room=" + roomId);
+        }
+        internal void BeforeTeleportMove(Player player, float teleportTime) => bedEntry.BeforeMove(player, teleportTime);
         internal void Diagnostics(bool list)
         {
             log.LogInfo("[Dream] state=" + state + " session=" + session?.id + " slot=" + session?.slot + " pending=" + pending);
@@ -345,14 +373,16 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void Message(string token)
         {
-            if (local) local.Message(MessageHud.MessageType.Center, token);
+            log?.LogDebug("[Dream] Notification: " + token);
         }
         private void OnDestroy()
         {
+            bedEntry.Stop();
             builder?.Dispose(); Teleport.Release();
             if (Current == this) Current = null;
         }
     }
 }
+
 
 

@@ -13,6 +13,13 @@ namespace ReddeqsUtilitySorcery.Equipment
         private SorceryEquipmentService service;
         private ItemDrop.ItemData current;
         private int loadDepth;
+        private int recoveryBaseHeight = -1;
+        private int recoveryHeight;
+        internal void BeginRecoveryRow(int height, int expandedHeight)
+        {
+            if (recoveryBaseHeight < 0) recoveryBaseHeight = height;
+            recoveryHeight = expandedHeight;
+        }
         public bool Loading => loadDepth > 0;
         public ItemDrop.ItemData Current => current != null && current.m_equipped
             && inventory.ContainsItem(current) && service.TryGetStats(current, out _) ? current : null;
@@ -32,6 +39,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             if (loadDepth > 0) --loadDepth;
             if (!Loading && PlayerAuthority.IsLocalOwner(player))
             {
+                service.RecoverInventory(player);
                 Reconcile();
                 service.Recalculate(player);
             }
@@ -63,6 +71,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         private void OnInventoryChanged()
         {
             if (Loading || !PlayerAuthority.IsLocalOwner(player)) return;
+            FocusInventoryRecovery.TrimRecoveryRow(inventory, ref recoveryBaseHeight, recoveryHeight);
             var previous = current;
             Reconcile();
             if (previous != current) service.Recalculate(player);

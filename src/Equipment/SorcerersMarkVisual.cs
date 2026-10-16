@@ -1,4 +1,5 @@
 using UnityEngine;
+using ReddeqsUtilitySorcery.Effects;
 
 namespace ReddeqsUtilitySorcery.Equipment
 {
@@ -7,11 +8,15 @@ namespace ReddeqsUtilitySorcery.Equipment
     [DisallowMultipleComponent]
     internal sealed class SorcerersMarkVisual : MonoBehaviour
     {
+        private static readonly int TextureId = Shader.PropertyToID("_MainTex");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private SorcerersMarkVisualConfig config;
         private MarkAbilityReactionConfig reactionConfig;
         private AbilityVisualReactionState reaction;
         private Player owner;
+        private MarkVisualController state;
+        private SorceryEffectConfig effects;
+        private Texture2D activeTexture;
         private Renderer rune;
         private Renderer glow;
         private Transform glowTransform;
@@ -21,13 +26,15 @@ namespace ReddeqsUtilitySorcery.Equipment
         private Quaternion baseRotation;
 
         internal void Initialize(SorcerersMarkVisualConfig settings, MarkAbilityReactionConfig reactionConfig = null,
-            Player owner = null, AbilityVisualReactionState reaction = null)
+            Player owner = null, AbilityVisualReactionState reaction = null, MarkVisualController state = null, SorceryEffectConfig effects = null)
         {
             gameObject.name = nameof(SorcerersMarkVisual);
             config = settings;
             this.reactionConfig = reactionConfig;
             this.owner = owner;
             this.reaction = reaction;
+            this.state = state;
+            this.effects = effects;
 
             rune = transform.Find("RuneQuad").GetComponent<Renderer>();
             glowTransform = transform.Find("Glow");
@@ -38,6 +45,20 @@ namespace ReddeqsUtilitySorcery.Equipment
             baseRotation = transform.localRotation;
             UpdateAppearance();
         }
+
+        internal void SetRune(Texture2D texture)
+        {
+            if (activeTexture == texture && rune.enabled == (texture != null)) return;
+            activeTexture = texture;
+            rune.enabled = glow.enabled = texture != null;
+            if (texture) properties.SetTexture(TextureId, texture);
+            UpdateAppearance();
+        }
+
+        private static Vector3 WithoutBoneScale(Vector3 value, Vector3 scale) => new Vector3(
+            value.x / Mathf.Max(0.0001f, Mathf.Abs(scale.x)),
+            value.y / Mathf.Max(0.0001f, Mathf.Abs(scale.y)),
+            value.z / Mathf.Max(0.0001f, Mathf.Abs(scale.z)));
 
         private void LateUpdate() => UpdateAppearance();
 
@@ -56,9 +77,12 @@ namespace ReddeqsUtilitySorcery.Equipment
                     * reactionConfig.PulseScale.Value * weight;
             var phase = Time.time * (Mathf.PI * 2f / Mathf.Max(0.5f, config.BobPeriod.Value));
             var wave = Mathf.Sin(phase);
-            transform.localPosition = basePosition + config.Offset.Value
-                + Vector3.up * (wave * config.BobAmplitude.Value);
-            transform.localScale = baseScale * (config.Size.Value * (1f + pulse));
+            // Player.prefab's Armature is scaled 100, then Visual by 0.95. Config uses metres,
+            // in the verified Spine2 axes, so compensate inherited scale for both offset and size.
+            var parentScale = transform.parent ? transform.parent.lossyScale : Vector3.one;
+            transform.localPosition = basePosition + WithoutBoneScale(config.Offset
+                + Vector3.up * (wave * config.BobAmplitude.Value), parentScale);
+            transform.localScale = WithoutBoneScale(baseScale * (config.Size.Value * config.MarkScale.Value * (1f + pulse)), parentScale);
 
             // Utils.GetMainCamera caches the camera in Valheim. No bone or scene search.
             // Missing camera is normal in transitions; keep a stable local orientation.
@@ -68,7 +92,10 @@ namespace ReddeqsUtilitySorcery.Equipment
                 : (transform.parent ? transform.parent.rotation : Quaternion.identity)
                     * baseRotation * Quaternion.Euler(config.Rotation.Value);
 
-            var tint = Color.Lerp(config.Color.Value, reactionFrame.ActiveColor, weight);
+            var tint = state != null ? state.Color(Time.time) : Color.Lerp(config.Color.Value, reactionFrame.ActiveColor, weight);
+            var brightness = effects == null ? 1f : effects.BaseBrightness.Value * (state?.VisualBrightness(Time.time, effects.HoldBrightness.Value) ?? 1f);
+            tint *= brightness;
+            tint.a *= config.Color.Value.a;
             properties.SetColor(ColorId, tint);
             rune.SetPropertyBlock(properties);
             var boost = reactionConfig == null ? 1f : Mathf.Lerp(1f, reactionConfig.GlowMultiplier.Value, weight);
@@ -87,9 +114,12 @@ namespace ReddeqsUtilitySorcery.Equipment
             reaction = null;
             reactionConfig = null;
             owner = null;
+            state = null;
+            effects = null;
             properties?.Clear();
             properties = null;
             config = null;
+            activeTexture = null;
             rune = null;
             glow = null;
             glowTransform = null;

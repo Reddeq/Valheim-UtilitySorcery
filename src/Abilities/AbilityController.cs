@@ -1,4 +1,5 @@
 using System;
+using ReddeqsUtilitySorcery.Effects;
 using BepInEx.Logging;
 using HarmonyLib;
 using ReddeqsUtilitySorcery.Core;
@@ -24,6 +25,38 @@ namespace ReddeqsUtilitySorcery.Abilities
         private SorceryEquipmentService equipment;
         private ManualLogSource logger;
         private SorceryPersistence progression;
+        private IAbilitySession session;
+        internal bool CapturesScroll => session?.CapturesScroll == true;
+        internal bool CapturesInteraction => session is IAbilityInteractionSession;
+        internal void Scroll(float direction) => session?.Scroll(direction);
+        // Use the existing ordinary release path: never interact/launch a held object.
+        internal void ReleaseForTrance() => EndSession(false);
+        internal AbilityResult Interact()
+        {
+            var result = InteractCore();
+            AbilityEffectEvents.Failure(player, SelectedAbilityId, result);
+            return result;
+        }
+        private AbilityResult InteractCore()
+        {
+            var state = ValidatePlayer();
+            if (!state.Success) { EndSession(); return state; }
+            if (!equipment.HasSorceryFocus(player))
+            { EndSession(); return AbilityResult.Failed(AbilityFailure.RequiresFocus, ModConstants.FocusRequiredToken); }
+            if (!(session is IAbilityInteractionSession interaction)) return AbilityResult.Failed(AbilityFailure.Rejected);
+            try
+            {
+                var result = interaction.Interact();
+                if (result.Success) EndSession();
+                return result;
+            }
+            catch (Exception exception)
+            {
+                logger?.LogError("Ability interaction failed: " + exception);
+                EndSession();
+                return AbilityResult.Failed(AbilityFailure.UnexpectedError);
+            }
+        }
         public string SelectedAbilityId => player && progression != null ? progression.SelectedAbility(player) : null;
         internal int SuccessfulCastCount { get; private set; }
         internal int XpGrantCount { get; private set; }
@@ -39,6 +72,7 @@ namespace ReddeqsUtilitySorcery.Abilities
             equipment = equipmentService;
             logger = log;
             progression = persistence;
+            progression.SelectedAbilityChanged += OnSelectionChanged;
         }
 
         private AbilityResult ValidatePlayer()
@@ -65,10 +99,23 @@ namespace ReddeqsUtilitySorcery.Abilities
 
         public AbilityResult UseSelectedAbility()
         {
+            var result = UseSelectedAbilityCore();
+            AbilityEffectEvents.Failure(player, SelectedAbilityId, result);
+            return result;
+        }
+        private AbilityResult UseSelectedAbilityCore()
+        {
             var state = ValidatePlayer();
             if (!state.Success) return state;
             if (!registry.TryGet(SelectedAbilityId, out var ability))
                 return AbilityResult.Failed(AbilityFailure.NoAbilitySelected);
+
+            // Release is always free, including after resources or equipment changed.
+            if (session != null)
+            {
+                EndSession(false);
+                return AbilityResult.Succeeded();
+            }
 
             if (!equipment.HasSorceryFocus(player))
                 return AbilityResult.Failed(AbilityFailure.RequiresFocus);
@@ -81,7 +128,7 @@ namespace ReddeqsUtilitySorcery.Abilities
             {
                 if (!cooldowns.IsReady(SelectedAbilityId, Time.time))
                     return AbilityResult.Failed(AbilityFailure.OnCooldown);
-                var context = new AbilityContext(player, skills);
+                var context = new AbilityContext(player, skills) { StartSession = BeginSession };
                 var settings = ability is IAbilityCastSettings policy ? policy.GetCastSettings(context) : default;
                 // UseEitr applies the vanilla world multiplier. HaveEitr uses >, which
                 // incorrectly rejects exact cost; compare the owned current resource directly.
@@ -101,12 +148,13 @@ namespace ReddeqsUtilitySorcery.Abilities
                     return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
                 var before = player.GetEitr();
                 previousRegenTimer = EitrRegenTimer(player);
-                resourceReserved = true;
-                player.UseEitr(settings.EitrCost);
+                resourceReserved = actualCost > 0f;
+                if (resourceReserved) player.UseEitr(settings.EitrCost);
                 spent = Mathf.Max(0f, before - player.GetEitr());
                 var result = ability.Execute(context);
                 if (!result.Success) return result;
                 succeeded = true;
+                if (session == null) AbilityEffectEvents.Emit(AbilityEffectKind.Activated, player, SelectedAbilityId);
                 cooldowns.Start(SelectedAbilityId, Time.time, settings.Cooldown);
                 SuccessfulCastCount++;
                 LastEitrSpent = spent;
@@ -130,11 +178,61 @@ namespace ReddeqsUtilitySorcery.Abilities
                     if (spent > 0f) player.AddEitr(spent);
                     EitrRegenTimer(player) = previousRegenTimer;
                 }
+                if (!succeeded) EndSession();
             }
         }
 
+        private void BeginSession(IAbilitySession value)
+        {
+            if (value == null || value.AbilityId != SelectedAbilityId || session != null)
+                throw new InvalidOperationException("Invalid ability session transition.");
+            session = value;
+        }
+
+        private void OnSelectionChanged(Player changed)
+        {
+            if (changed == player && session != null && session.AbilityId != SelectedAbilityId) EndSession();
+        }
+
+        private void FixedUpdate()
+        {
+            if (session == null) return;
+            try
+            {
+                if (!ValidatePlayer().Success || !Input.SorceryInput.AllowsGameplayInput
+                    || !equipment.HasSorceryFocus(player) || SelectedAbilityId != session.AbilityId)
+                { EndSession(); return; }
+                var result = session.FixedTick(Time.fixedDeltaTime);
+                if (result.Success) return;
+                EndSession();
+                AbilityEffectEvents.Failure(player, SelectedAbilityId, result);
+            }
+            catch (Exception exception)
+            {
+                logger?.LogError("Unexpected sustained ability failure: " + exception);
+                EndSession();
+            }
+        }
+
+        private void EndSession(bool interrupted = true)
+        {
+            var previous = session;
+            session = null;
+            try
+            {
+                if (previous is IAbilitySessionEndReason reasonAware) reasonAware.End(interrupted);
+                else previous?.End();
+                if (previous != null) AbilityEffectEvents.Emit(AbilityEffectKind.Deactivated, player, previous.AbilityId);
+            }
+            catch (Exception exception) { logger?.LogError("Ability session cleanup failed: " + exception); }
+        }
+
+        private void OnDisable() => EndSession();
+
         private void OnDestroy()
         {
+            EndSession();
+            if (progression != null) progression.SelectedAbilityChanged -= OnSelectionChanged;
             player = null;
             registry = null;
             skills = null;

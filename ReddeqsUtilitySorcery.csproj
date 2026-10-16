@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>ReddeqsUtilitySorcery</RootNamespace>
     <AssemblyName>ReddeqsUtilitySorcery</AssemblyName>
-    <Version>0.3.0</Version>
+    <Version>0.5.3</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <Import Project="Build.local.props" Condition="Exists('Build.local.props')" />
@@ -20,6 +20,14 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src/**/*.cs" />
+    <EmbeddedResource Include="assets/audio/runic_deer_ambient.wav" LogicalName="ReddeqsUtilitySorcery.Assets.runic_deer_ambient.wav" Condition="Exists('assets/audio/runic_deer_ambient.wav')" />
+    <EmbeddedResource Include="assets/audio/runic_deer_blink.wav" LogicalName="ReddeqsUtilitySorcery.Assets.runic_deer_blink.wav" Condition="Exists('assets/audio/runic_deer_blink.wav')" />
+    <None Update="Translations/**/*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="assets/audio/error.wav" LogicalName="ReddeqsUtilitySorcery.Assets.error.wav" Condition="Exists('assets/audio/error.wav')" />
+    <EmbeddedResource Include="assets/audio/rune_change.wav" LogicalName="ReddeqsUtilitySorcery.Assets.rune_change.wav" Condition="Exists('assets/audio/rune_change.wav')" />
+    <EmbeddedResource Include="assets/audio/telekinezis_loop.wav" LogicalName="ReddeqsUtilitySorcery.Assets.telekinezis_loop.wav" Condition="Exists('assets/audio/telekinezis_loop.wav')" />
+    <EmbeddedResource Include="assets/audio/telekinezis_grab.wav" LogicalName="ReddeqsUtilitySorcery.Assets.telekinezis_grab.wav" Condition="Exists('assets/audio/telekinezis_grab.wav')" />
+    <EmbeddedResource Include="assets/audio/telekinezis_throw_last.wav" LogicalName="ReddeqsUtilitySorcery.Assets.telekinezis_throw_last.wav" Condition="Exists('assets/audio/telekinezis_throw_last.wav')" />
     <EmbeddedResource Include="assets/audio/blink.wav" LogicalName="ReddeqsUtilitySorcery.Assets.blink.wav" />
     <Reference Include="UnityEngine.ParticleSystemModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.ParticleSystemModule.dll</HintPath>
@@ -29,7 +37,9 @@
       <HintPath>$(ValheimManagedPath)/UnityEngine.AudioModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <EmbeddedResource Include="assets/textures/sorcerersmark_T1.png" LogicalName="ReddeqsUtilitySorcery.Assets.sorcerersmark_T1.png" />
+    <EmbeddedResource Include="assets/textures/sorcerersmark_T1.png" LogicalName="ReddeqsUtilitySorcery.Assets.sorcerersmark_T1.png" Condition="Exists('assets/textures/sorcerersmark_T1.png')" />
+    <EmbeddedResource Include="assets/textures/telekinezis.png" LogicalName="ReddeqsUtilitySorcery.Assets.telekinezis.png" Condition="Exists('assets/textures/telekinezis.png')" />
+    <EmbeddedResource Include="assets/textures/shift.png" LogicalName="ReddeqsUtilitySorcery.Assets.shift.png" Condition="Exists('assets/textures/shift.png')" />
     <Reference Include="UnityEngine.ImageConversionModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.ImageConversionModule.dll</HintPath>
       <Private>false</Private>

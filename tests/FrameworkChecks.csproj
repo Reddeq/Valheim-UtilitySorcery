@@ -5,6 +5,8 @@
   </PropertyGroup>
   <Import Project="../Build.local.props" Condition="Exists('../Build.local.props')" />
   <ItemGroup>
+    <Reference Include="assembly_valheim"><HintPath>$(ValheimManagedPath)/assembly_valheim.dll</HintPath></Reference>
+    <Reference Include="assembly_utils"><HintPath>$(ValheimManagedPath)/assembly_utils.dll</HintPath></Reference>
     <Reference Include="BepInEx">
       <HintPath>$(BepInExPath)/core/BepInEx.dll</HintPath>
     </Reference>
@@ -15,5 +17,12 @@
       <HintPath>$(ValheimManagedPath)/UnityEngine.CoreModule.dll</HintPath>
     </Reference>
     <ProjectReference Include="../ReddeqsUtilitySorcery.csproj" />
+    <Compile Include="../src/Equipment/InventoryRecoveryLayout.cs" Link="InventoryRecoveryLayout.cs" />
+    <Compile Include="../src/Core/ConfigReloadValidation.cs" Link="ConfigReloadValidation.cs" />
+    <Compile Include="../src/Creatures/StoneRingState.cs" Link="StoneRingState.cs" />
+    <Compile Include="../src/Creatures/TelekineticBindingsState.cs" Link="TelekineticBindingsState.cs" />
+    <Compile Include="../src/Abilities/Blink/DefensiveShiftRules.cs" Link="DefensiveShiftRules.cs" />
+    <Compile Include="../src/Abilities/Blink/DefensiveDodgeClock.cs" Link="DefensiveDodgeClock.cs" />
+    <Compile Include="../src/Abilities/Blink/OffensiveShiftRules.cs" Link="OffensiveShiftRules.cs" />
   </ItemGroup>
 </Project>

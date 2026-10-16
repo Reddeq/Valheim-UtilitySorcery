@@ -10,6 +10,8 @@ namespace ReddeqsUtilitySorcery.Progression
     public sealed class SorceryPersistence
     {
         private readonly ManualLogSource logger;
+        internal event Action<Player> SelectedAbilityChanged;
+        internal event Action<Player> Changed;
         private readonly ConditionalWeakTable<Player, CachedProgression> cache = new ConditionalWeakTable<Player, CachedProgression>();
         private sealed class CachedProgression
         {
@@ -30,10 +32,11 @@ namespace ReddeqsUtilitySorcery.Progression
                     data = SorceryDataCodec.Deserialize(json, out var repaired);
                     if (repaired) logger.LogWarning("Recovered scalar-only 0.2.0 Sorcery progression; Slot 1 restored, Mark claim retained.");
                 }
-                else data = new PlayerSorceryData { version = 2 };
-                if (data == null || (data.version != 1 && data.version != 2))
+                else data = new PlayerSorceryData { version = 3 };
+                if (data == null || (data.version != 1 && data.version != 2 && data.version != 3))
                     throw new FormatException("Unsupported progression version.");
                 if (data.version == 1) SorceryProgression.MigrateVersionOne(data);
+                if (data.version == 2) SorceryProgression.MigrateVersionTwo(data);
                 Validate(data);
             }
             catch (Exception exception)
@@ -46,7 +49,9 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         private static void Validate(PlayerSorceryData data)
         {
-            if (data.slots == null || data.learnedAbilities == null || data.abilities?.blink == null)
+            if (double.IsNaN(data.passiveDefensiveShiftCooldownUntil) || double.IsInfinity(data.passiveDefensiveShiftCooldownUntil)
+                || data.passiveDefensiveShiftCooldownUntil < 0) throw new FormatException("Invalid defensive Shift cooldown.");
+            if (data.slots == null || data.learnedAbilities == null || data.learnedModifiers == null || data.abilities?.blink == null)
                 throw new FormatException("Incomplete progression data.");
             var slots = new HashSet<int>();
             foreach (var slot in data.slots)
@@ -61,19 +66,26 @@ namespace ReddeqsUtilitySorcery.Progression
                     if (parameter == null || string.IsNullOrEmpty(parameter.id) || !parameters.Add(parameter.id))
                         throw new FormatException("Invalid ability parameters.");
             }
-            if (data.highestUnlockedMarkTier < 0 || (data.initiated && (!slots.Contains(1) || data.highestUnlockedMarkTier < 1)))
+            var modifiers = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var modifier in data.learnedModifiers)
+                if (modifier == null || string.IsNullOrEmpty(modifier.abilityId) || string.IsNullOrEmpty(modifier.id)
+                    || !modifiers.Add(modifier.abilityId + "\n" + modifier.id)) throw new FormatException("Invalid learned modifiers.");
+            if (data.highestUnlockedMarkTier < 0 || (data.initiated && data.highestUnlockedMarkTier < 1))
                 throw new FormatException("Invalid initiation state.");
         }
         public PlayerSorceryData Snapshot(Player player) => PlayerAuthority.IsLocalOwner(player)
             ? SorceryDataCodec.Copy(Read(player)) : null;
-        public bool CanWrite(Player player) => PlayerAuthority.IsLocalOwner(player) && Read(player).version == 2;
-        public bool Update(Player player, Func<PlayerSorceryData, bool> change)
+        public bool CanWrite(Player player) => PlayerAuthority.IsLocalOwner(player) && Read(player).version == 3;
+        internal bool IsTranceUnlocked(Player player) => CanWrite(player) && Read(player).TranceUnlocked;
+        // Only assembly-owned services can commit state; external/UI callers cannot supply arbitrary reward mutations.
+        internal bool Update(Player player, Func<PlayerSorceryData, bool> change)
         {
             if (!CanWrite(player)) return false;
             try
             {
                 // Copy before mutation; failed transactions cannot modify the cached or saved state.
                 var data = Snapshot(player);
+                var previousSelection = SorceryProgression.Selected(data);
                 if (!change(data)) return false;
                 Validate(data);
                 var json = SorceryDataCodec.Serialize(data);
@@ -82,6 +94,9 @@ namespace ReddeqsUtilitySorcery.Progression
                 player.m_customData[ModConstants.PlayerDataKey] = json;
                 cache.Remove(player);
                 cache.Add(player, new CachedProgression { Json = json, Data = data });
+                if (previousSelection != SorceryProgression.Selected(data)) NotifySelectionChanged(player);
+                try { Changed?.Invoke(player); }
+                catch (Exception exception) { logger.LogWarning("Progression notification failed: " + exception); }
                 return true;
             }
             catch (Exception exception)
@@ -90,10 +105,18 @@ namespace ReddeqsUtilitySorcery.Progression
                 return false;
             }
         }
+        private void NotifySelectionChanged(Player player)
+        {
+            // The save already committed. Cosmetic subscribers cannot turn it into a failed transaction.
+            try { SelectedAbilityChanged?.Invoke(player); }
+            catch (Exception exception) { logger.LogWarning("Selection visual notification failed: " + exception); }
+        }
         public string SelectedAbility(Player player) => CanWrite(player) ? SorceryProgression.Selected(Read(player)) : null;
         public bool AllowsAirBlink(Player player) => CanWrite(player)
             && SorceryProgression.Parameter(Read(player), ModConstants.BlinkId, ModConstants.AllowAirBlinkParameter);
-        public bool SetAirBlink(Player player, bool enabled) => Update(player, data =>
-            SorceryProgression.SetParameter(data, ModConstants.BlinkId, ModConstants.AllowAirBlinkParameter, enabled));
+        internal bool ModifierEnabled(Player player, string abilityId, string id) => CanWrite(player)
+            && SorceryProgression.Parameter(Read(player), abilityId, id);
+        internal bool AbilityAssigned(Player player, string id) => CanWrite(player)
+            && Read(player).slots.Exists(slot => slot.abilityId == id);
     }
 }

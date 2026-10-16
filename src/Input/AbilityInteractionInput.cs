@@ -1,0 +1,47 @@
+using System.Collections.Generic;
+using System.Reflection.Emit;
+using HarmonyLib;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Input
+{
+    // Player.Interact is not called when aiming at empty space. There is no public
+    // input-consumption hook. Replace only the four Use/JoyUse reads in Player.Update,
+    // at their original position after vanilla's input gate, so script Update order is irrelevant.
+    [HarmonyPatch(typeof(Player), "Update")]
+    internal static class AbilityInteractionInput
+    {
+        internal const string Use = "Use", JoyUse = "JoyUse";
+        private static readonly InteractionPressLatch press = new InteractionPressLatch();
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var down = AccessTools.Method(typeof(ZInput), nameof(ZInput.GetButtonDown));
+            var held = AccessTools.Method(typeof(ZInput), nameof(ZInput.GetButton));
+            var list = new List<CodeInstruction>(instructions);
+            var replacements = 0;
+            for (var i = 1; i < list.Count; i++)
+                if (list[i - 1].opcode == OpCodes.Ldstr && list[i - 1].operand is string name
+                    && (name == Use || name == JoyUse) && (list[i].Calls(down) || list[i].Calls(held)))
+                {
+                    list[i].operand = AccessTools.Method(typeof(AbilityInteractionInput),
+                        list[i].Calls(down) ? nameof(ReadDown) : nameof(ReadHeld));
+                    list[i].opcode = OpCodes.Call;
+                    replacements++;
+                }
+            if (replacements != 4)
+                throw new System.InvalidOperationException("Ability interaction interception expected four Use/JoyUse reads; got " + replacements);
+            return list;
+        }
+
+        private static bool ReadDown(string name) => Read(name, true);
+        private static bool ReadHeld(string name) => Read(name, false);
+        private static bool Read(string name, bool down)
+        {
+            var value = down ? ZInput.GetButtonDown(name) : ZInput.GetButton(name);
+            var consume = press.Consume(SorceryInput.AllowsGameplayInput, SorceryInput.CapturesInteraction,
+                down, value, ZInput.GetButton(Use) || ZInput.GetButton(JoyUse), Time.frameCount, out var invoke);
+            if (invoke) SorceryInput.UseInteraction();
+            return value && !consume;
+        }
+    }
+}

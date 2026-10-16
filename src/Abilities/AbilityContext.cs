@@ -8,6 +8,7 @@ namespace ReddeqsUtilitySorcery.Abilities
         public Player Player { get; }
         public SkillService Skills { get; }
         internal Func<AbilityResult> PreparedExecution { get; set; }
+        internal Action<IAbilitySession> StartSession { get; set; }
 
         public AbilityContext(Player player, SkillService skills)
         {

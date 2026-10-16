@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using BepInEx.Logging;
+using ReddeqsUtilitySorcery.Core;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Equipment
+{
+    // Client-local textures only; selection remains in SorceryPersistence.
+    internal sealed class MarkRuneManager : IDisposable
+    {
+        private readonly ManualLogSource logger;
+        private readonly Dictionary<string, string> resources = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
+
+        internal MarkRuneManager(ManualLogSource logger)
+        {
+            this.logger = logger;
+            
+        }
+
+        internal void Register(string abilityId, string resource)
+        {
+            if (string.IsNullOrWhiteSpace(abilityId) || string.IsNullOrWhiteSpace(resource))
+                throw new ArgumentException("Rune registration requires a stable ability ID and embedded resource.");
+            if (resources.ContainsKey(abilityId))
+            {
+                logger.LogError("Duplicate rune ability ID: " + abilityId);
+                throw new InvalidOperationException("Duplicate rune ability ID: " + abilityId);
+            }
+            resources.Add(abilityId, resource);
+        }
+
+        internal Texture2D Resolve(string abilityId)
+        {
+            if (abilityId != null && resources.TryGetValue(abilityId, out var resource))
+            {
+                var texture = Load(resource);
+                return texture;
+            }
+            return Load(ModConstants.MarkRuneTextureResource);
+        }
+
+        private Texture2D Load(string resource)
+        {
+            // Cache failures too, so a missing optional PNG never logs/reloads every refresh.
+            if (textures.TryGetValue(resource, out var cached)) return cached;
+            Texture2D texture = null;
+            try
+            {
+                using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
+                {
+                    if (stream == null) throw new InvalidOperationException("Embedded PNG is missing.");
+                    using (var buffer = new MemoryStream())
+                    {
+                        stream.CopyTo(buffer);
+                        texture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
+                        {
+                            name = resource, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
+                        };
+                        if (!ImageConversion.LoadImage(texture, buffer.ToArray(), true))
+                            throw new InvalidOperationException("Embedded PNG could not be decoded.");
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                if (texture) UnityEngine.Object.Destroy(texture);
+                texture = null;
+                logger.LogWarning("Mark rune unavailable: " + resource + "; no substitute rune displayed. " + exception);
+            }
+            textures.Add(resource, texture);
+            return texture;
+        }
+
+        public void Dispose()
+        {
+            foreach (var texture in textures.Values)
+                if (texture) UnityEngine.Object.Destroy(texture);
+            textures.Clear();
+        }
+    }
+}

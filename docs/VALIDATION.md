@@ -114,7 +114,7 @@ No next milestone is implemented.
 - [ ] Equip/remove/re-equip and replace Mark: exactly one floating rune or none; no duplicate copies.
 - [ ] Shield/torch/weapons plus Focus and Megingjord: all equipment stays active.
       Test blocking, attacks, dodge, swimming and emotes.
-- [ ] Check native left-hand attachment fit on male/female models, gloves/armor and camera distances;
+- [ ] Check upper-torso attachment fit on male/female models, gloves/armor and camera distances;
       placeholder offset/clipping and visibility/LOD require in-game tuning.
 - [ ] Save/login, world change, death/respawn and drop/delete/transfer: visual follows real equipment.
 - [ ] Host/remote client: observe another player's equip/remove; two characters stay independent.
@@ -127,9 +127,25 @@ No next milestone is implemented.
 - [ ] Restart with the new DLL; equip existing Mark and confirm the embedded-rune/shader startup log.
 - [ ] Berkana PNG has no opaque background; readable pale-blue main rune with Bloom off, day/night/interiors.
 - [ ] World walls occlude the effect; transparent glow/main plane and other VFX sort correctly.
-- [ ] Rune floats about 12.6 cm from the left hand; 1.5 cm bob, 2.5 s cycle and faint pulse, no spinning.
+- [ ] Rune floats outside/above the left shoulder; 1.5 cm bob, 2.5 s cycle and faint pulse, no spinning.
 - [ ] Test male/female, armor/gloves, running/attacking/swimming/blocking, shield/torch and camera angles.
-      Tune [SorcerersMarkVisual] Offset/Rotation/Size if necessary.
+      Tune [Sorcerers Mark Visual] MarkOffsetX/Y/Z and MarkScale; Rotation/Size remain in [SorcerersMarkVisual].
 - [ ] Rapid equip/remove/replacement, death/respawn, reload and camera-unavailable transitions produce no duplicates/leaks.
 - [ ] Host, remote client, late join and streamed-out/in representations show matching equipment state;
       animation remains local and the dedicated server creates no graphics.
+
+
+## Dynamic Mark runes
+
+- [ ] Equip the Mark with no ability assigned: Berkana above/outside the left shoulder.
+- [ ] Assign/select Blink: Raidho immediately, before casting. Clear assignment: Berkana.
+- [ ] Switch to an unknown/unmapped debug ability: Berkana. Toggle Blink modifiers: rune unchanged.
+- [ ] Successful Blink retains the existing colour transition, glow, pulse and teleport VFX; rejected casts do not flash.
+- [ ] Switch selection during a reaction: existing object and timeline persist, no duplicates or material changes.
+- [ ] Remove/re-equip, reload the character, die/respawn and reconnect: correct local rune is restored.
+- [ ] Change each MarkOffsetX/Y/Z and MarkScale using a config editor/reload: update without re-equipping.
+- [ ] Check male/female models, running, jumping, attacks, shield, swimming, camera angles and character preview.
+- [ ] Dedicated server with multiple clients: equipped remote Marks attach to the shoulder, retain Berkana
+      (selection is not replicated), and keep existing Blink reactions. Check late join and streaming out/in.
+- [ ] Optional fault-injection builds: missing shift.png falls back to Berkana; missing base PNG still permits
+      Raidho for local Blink, while unavailable base states hide the symbol without breaking gameplay.
