@@ -53,6 +53,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal void Diagnostics(bool create)
         {
+            if (create && !DreamConfig.RoomCreationEnabled) { log.LogInfo("[Dream] Room creation disabled in main builds."); return; }
             if (!config.Debug.Value) { log.LogInfo("[Dream] Development diagnostics disabled."); return; }
             if (pool == null) { log.LogInfo("[Dream] Pool unavailable."); return; }
             foreach (var room in pool.Instances)
@@ -116,6 +117,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 }
                 if (op == "list" || op == "create")
                 {
+                    if (op == "create" && !DreamConfig.RoomCreationEnabled) { Reply(sender, "status", id, message: DreamIds.Denied); return; }
                     if (!config.Debug.Value) { Reply(sender, "status", id, message: DreamIds.Denied); return; }
                     if (op == "create" && pool != null) foreach (var room in pool.Instances) pool.EnsureRoom(room);
                     var text = "[Dream] ";
@@ -128,7 +130,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {
                     if (rate.TryGetValue(sender, out var last) && Time.realtimeSinceStartup - last < 1) return;
                     rate[sender] = Time.realtimeSinceStartup;
-                    if (!config.Enabled.Value || pool == null || poolFailed) { Reply(sender, "error", id, message: DreamIds.Failed); return; }
+                    if (!DreamConfig.RoomCreationEnabled || !config.Enabled.Value || pool == null || poolFailed) { Reply(sender, "error", id, message: DreamIds.Failed); return; }
                     if (existing != null)
                     {
                         if (existing.request == id && existing.state == DreamState.Entering)

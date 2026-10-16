@@ -33,6 +33,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             this.log = log;
             Current = this;
             builder = new DreamDungeonBuilder(log);
+            log.LogInfo("[Dream] New rooms and entry disabled in main builds; saved-session recovery remains available.");
         }
         internal void Loaded(Player player)
         {
@@ -197,7 +198,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (PlayerAuthority.IsLocalOwner(player)) Send("potion", "");
         }
-        internal bool AllowsDevelopmentEntry => config != null && config.Debug.Value && ZNet.instance
+        internal bool AllowsDevelopmentEntry => DreamConfig.RoomCreationEnabled && config != null && config.Debug.Value && ZNet.instance
             && (ZNet.instance.IsServer() || Jotunn.Managers.SynchronizationManager.Instance.PlayerIsAdmin);
         internal void RequestExit()
         {

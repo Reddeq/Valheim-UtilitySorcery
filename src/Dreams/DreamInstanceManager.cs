@@ -81,6 +81,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (room.Room != null && ZDOMan.instance.GetZDO(room.Room.m_uid) == room.Room
                 && room.Room.GetPrefab() == DreamIds.Room.GetStableHashCode() && room.Room.GetInt(DreamIds.Slot, -1) == room.Id) return;
+            // Last boundary before world mutation; callers must reject normal entry/create requests first.
+            if (!DreamConfig.RoomCreationEnabled) throw new InvalidOperationException("Dream room creation is disabled in main builds.");
             // Create the actual persistent ZDO on the authority, even when the dedicated
             // server has not loaded this zone. ZNetScene instantiates it on each peer.
             var zdo = ZDOMan.instance.CreateNewZDO(room.Position, DreamIds.Room.GetStableHashCode());

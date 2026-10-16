@@ -4,6 +4,10 @@ namespace ReddeqsUtilitySorcery.Dreams
 {
     internal sealed class DreamConfig
     {
+        // Main builds retain saved-room compatibility and recovery only.
+        // Dream development continues on codex/dreams; config must not re-enable it here.
+        internal static bool RoomCreationEnabled => false;
+
         internal readonly ConfigEntry<bool> Enabled, Debug, RecipeEnabled;
         internal readonly ConfigEntry<float> Duration, Timeout, Size, Height, Spacing, BaseX, BaseZ;
         internal readonly ConfigEntry<int> Count;
@@ -11,7 +15,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             const string s = "Dream System";
             RecipeEnabled = Core.ConfigBindings.Server(file, s, "DreamPotionRecipeEnabled", false, "Enable the saved Dream Potion recipe. Development entry still requires admin and DreamDebugMode. Restart required.");
-            Enabled = Core.ConfigBindings.Server(file, s, "DreamSystemEnabled", true, "Allow new dreams. Recovery remains enabled.");
+            Enabled = Core.ConfigBindings.Server(file, s, "DreamSystemEnabled", false, "Allow new dreams in development builds only. Main builds disable new dreams regardless of this setting. Recovery remains enabled.");
             Debug = Core.ConfigBindings.Server(file, s, "DreamDebugMode", false, "Server-authorized development entry and diagnostics.");
             Duration = Core.ConfigBindings.Server(file, s, "DreamPotionDuration", 180f, new ConfigDescription("Drowsiness seconds.", new AcceptableValueRange<float>(1, 3600)));
             Timeout = Core.ConfigBindings.Server(file, s, "DreamTeleportTimeout", 20f, new ConfigDescription("Transition deadline seconds.", new AcceptableValueRange<float>(10, 120)));

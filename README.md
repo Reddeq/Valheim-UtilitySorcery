@@ -36,6 +36,8 @@ Craft one Blink Rune Hide from Deer Hide + Enchanted Antler at a workbench. Stud
 then study Air Blink for three hides. Switching a learned modifier on/off costs nothing.
 Runic Venison (cauldron: Cooked Deer Meat + Enchanted Antler) is native food with a modest 15 Eitr by default.
 Dream Potion keeps its old ID and saved items; its recipe is disabled by default and ordinary dream entry is blocked.
+Main builds also disable new Dream rooms and development entry, including administrator commands and old enabled configs.
+Existing room prefabs and character recovery remain supported. Dream development is preserved on `codex/dreams`.
 Opening the menu grants no progression. Debug Mode retains explicit administrator grant/revoke and slot tools.
 Turning Debug Mode off preserves saved progress. `sorcery deer spawn [1-10]` and `sorcery deer remove` require
 Debug Mode plus administrator/host rights; removal affects only nearby debug-spawned deer and creates no drops.
