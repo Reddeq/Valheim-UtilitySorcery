@@ -1,0 +1,30 @@
+using System;
+
+namespace ReddeqsUtilitySorcery.UI
+{
+    // Design-space calculations are independent of Unity and preserve circular geometry.
+    internal static class TranceLayout
+    {
+        internal const float Width = 1500, Height = 900;
+        internal static double Scale(double width, double height) => Math.Min(width / Width, height / Height);
+        internal static double Radius(int abilities, int modifiers = 0)
+        {
+            var arc = ModifierExtent(modifiers);
+            return Math.Max(Math.Max(245, abilities * 75), abilities > 1 ? (arc + 48) / Math.Sin(Math.PI / abilities) : 245);
+        }
+        internal static int ModifierExtent(int count) => (count >= 5 ? 140 : 112) + Math.Max(0, (count - 1) / 5) * 88;
+        internal static double Angle(int index, int count) => Math.PI / 2 + index * Math.PI * 2 / Math.Max(1, count);
+        internal static void Point(double angle, double radius, out float x, out float y)
+        { x = (float)(Math.Cos(angle) * radius); y = (float)(Math.Sin(angle) * radius); }
+        internal static void Modifier(int index, int count, double branchAngle, out float x, out float y)
+        {
+            // Five readable buttons per outward arc; overflow gets a further arc.
+            var ring = index / 5;
+            var inRing = Math.Min(5, count - ring * 5);
+            var angle = branchAngle + (inRing == 1 ? 0 : (index % 5 / (double)(inRing - 1) - 0.5) * 2.3);
+            Point(angle, (count >= 5 ? 140 : 112) + ring * 88, out x, out y);
+        }
+        internal static void Slot(int index, int count, out float x, out float y) =>
+            Point(Angle(index, count), count <= 1 ? 0 : 62, out x, out y);
+    }
+}

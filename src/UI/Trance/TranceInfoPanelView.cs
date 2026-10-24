@@ -1,0 +1,83 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ReddeqsUtilitySorcery.UI
+{
+    // A fixed footer keeps actions reachable while arbitrarily long localized details scroll.
+    internal sealed class TranceInfoPanelView
+    {
+        private readonly RectTransform details, actions;
+        private readonly ScrollRect scroll;
+        private readonly Text notice;
+        private readonly TranceAssetRegistry assets;
+        private readonly Action<Action> invoke;
+        private float y;
+        private int actionCount;
+        private string key;
+        internal TranceInfoPanelView(Transform parent, TranceAssetRegistry assets, Action<Action> invoke, Action close)
+        {
+            this.assets = assets; this.invoke = invoke;
+            var root = TranceWidgets.Rect("InformationPanel", parent, new Vector2(490, 0), new Vector2(470, 860));
+            TranceWidgets.Image("StonePanel", root, Vector2.zero, root.sizeDelta, assets.Get("backgrounds/panel.png"), Color.white);
+            TranceWidgets.Image("CarvedFrame", root, Vector2.zero, root.sizeDelta, assets.Get("frames/panel.png"), Color.white);
+            var viewport = TranceWidgets.Rect("DetailsViewport", root, new Vector2(0, 110), new Vector2(416, 590));
+            var hit = viewport.gameObject.AddComponent<Image>(); hit.color = Color.clear;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            details = TranceWidgets.Rect("Details", viewport, Vector2.zero, new Vector2(400, 590));
+            details.anchorMin = details.anchorMax = details.pivot = new Vector2(0.5f, 1);
+            scroll = viewport.gameObject.AddComponent<ScrollRect>(); scroll.viewport = viewport; scroll.content = details;
+            scroll.horizontal = false; scroll.movementType = ScrollRect.MovementType.Clamped; scroll.scrollSensitivity = 32;
+            notice = TranceWidgets.Text(root, "", 17, new Color(0.86f, 0.69f, 0.44f));
+            notice.rectTransform.anchorMin = notice.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            notice.rectTransform.anchoredPosition = new Vector2(0, -211); notice.rectTransform.sizeDelta = new Vector2(400, 58);
+            actions = TranceWidgets.Rect("Actions", root, new Vector2(0, -326), new Vector2(400, 154));
+            var button = TranceWidgets.Button(root, Core.SorceryText.Close, () => invoke(close), true, assets.Get("buttons/action.png"));
+            button.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -405);
+            button.GetComponent<RectTransform>().sizeDelta = new Vector2(400, 30);
+        }
+        internal void Begin(string selectionKey, string message)
+        {
+            if (key != selectionKey) { scroll.StopMovement(); details.anchoredPosition = Vector2.zero; }
+            key = selectionKey; TranceWidgets.Clear(details); TranceWidgets.Clear(actions);
+            y = 0; actionCount = 0; notice.text = SorceryUI.Localize(message);
+        }
+        internal void Illustration(Sprite sprite, Color color)
+        {
+            var backdrop = TranceWidgets.Image("IllustrationSeal", details, new Vector2(0, -84), Vector2.one * 156, assets.Get("rings/carved.png"), TranceWidgets.Bronze);
+            backdrop.rectTransform.anchorMin = backdrop.rectTransform.anchorMax = new Vector2(0.5f, 1);
+            var glow = TranceWidgets.Image("IllustrationGlow", details, new Vector2(0, -84), new Vector2(245, 170), assets.Get("effects/glow.png"), new Color(color.r, color.g, color.b, 0.4f));
+            glow.rectTransform.anchorMin = glow.rectTransform.anchorMax = new Vector2(0.5f, 1);
+            var icon = TranceWidgets.Image("IllustrationRune", details, new Vector2(0, -84), Vector2.one * 100, sprite, color);
+            icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0.5f, 1);
+            y = 178;
+        }
+        internal void Label(string token, int size = 21, Color? color = null)
+        {
+            var text = TranceWidgets.Text(details, token, size, color ?? TranceWidgets.Ink);
+            text.rectTransform.pivot = new Vector2(0.5f, 1);
+            text.rectTransform.anchoredPosition = new Vector2(0, -y);
+            // Unity's actual font metrics account for both localization and line wrapping.
+            var height = Math.Max(size + 9, text.preferredHeight + 9);
+            text.rectTransform.sizeDelta = new Vector2(400, height);
+            y += height + 10;
+        }
+        internal void Separator()
+        {
+            var line = TranceWidgets.Image("Divider", details, new Vector2(0, -y), new Vector2(400, 1), null, TranceWidgets.Bronze);
+            line.rectTransform.anchorMin = line.rectTransform.anchorMax = new Vector2(0.5f, 1); y += 20;
+        }
+        internal void Action(string token, Action action, bool enabled = true)
+        {
+            var button = TranceWidgets.Button(actions, token, () => invoke(action), enabled, assets.Get("buttons/action.png"));
+            button.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, 54 - actionCount++ * 51);
+        }
+        internal void DetailAction(string token, Action action, bool enabled = true)
+        {
+            var button = TranceWidgets.Button(details, token, () => invoke(action), enabled, assets.Get("buttons/action.png"));
+            var rect = button.GetComponent<RectTransform>(); rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1);
+            rect.anchoredPosition = new Vector2(0, -y); y += 56;
+        }
+        internal void End() => details.sizeDelta = new Vector2(400, Math.Max(590, y));
+    }
+}

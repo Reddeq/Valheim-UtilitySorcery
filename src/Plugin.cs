@@ -132,7 +132,7 @@ namespace ReddeqsUtilitySorcery
                     sorceryEffects = gameObject.AddComponent<SorceryEffectSystem>();
                     sorceryEffects.Initialize(effectSettings, effectRegistry, Logger);
                     sorceryUI = gameObject.AddComponent<SorceryUI>();
-                    sorceryUI.Initialize(progression, abilities, new SorceryMarkService(progression, skills, Logger), access, progressionService, resources, Logger);
+                    sorceryUI.Initialize(progression, abilities, new SorceryMarkService(progression, skills, Logger), access, progressionService, resources, Logger, effectRegistry);
                     input = gameObject.AddComponent<SorceryInput>();
                     input.Initialize(config, abilities, skills, equipment, progression, sorceryUI, Logger);
                 }

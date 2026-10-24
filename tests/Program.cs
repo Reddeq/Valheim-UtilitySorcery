@@ -28,6 +28,7 @@ internal static class Program
 
     private static void Main()
     {
+        TranceLayoutChecks.Run(Check);
         ConfigReloadChecks.Run(Check);
         ProgressionFoundationChecks.Run(Check);
         EarlyProgressionChecks.Run(Check);

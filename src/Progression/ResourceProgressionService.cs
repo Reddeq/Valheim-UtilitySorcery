@@ -53,6 +53,19 @@ namespace ReddeqsUtilitySorcery.Progression
         internal string ItemName(string ability, string modifier = null) =>
             requirements.Find(r => r.Ability == ability && r.Modifier == modifier)?.Item == EarlyProgressionIds.TelekinesisHide
                 ? EarlyProgressionIds.TelekinesisHideName : EarlyProgressionIds.HideName;
+        // Read-only quote from the same rule used by Purchase; UI never duplicates item IDs or costs.
+        internal bool Inspect(Player player, string ability, string modifier, out int required, out int owned, out bool prerequisites)
+        {
+            var rule = requirements.Find(r => r.Ability == ability && r.Modifier == modifier);
+            required = Cost(ability, modifier);
+            owned = 0;
+            var data = player ? persistence.Snapshot(player) : null;
+            prerequisites = data != null && data.TranceUnlocked && (rule?.Prerequisite == null || rule.Prerequisite(data));
+            if (rule == null || !player) return false;
+            foreach (var item in player.GetInventory().GetAllItems())
+                if (item.m_dropPrefab?.name == rule.Item) owned += item.m_stack;
+            return config.ResourceRequirementsEnabled.Value && required > 0;
+        }
         internal bool Purchase(Player player, string ability, string modifier = null)
         {
             var rule = requirements.Find(r => r.Ability == ability && r.Modifier == modifier);

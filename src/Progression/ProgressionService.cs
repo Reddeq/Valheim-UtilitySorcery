@@ -69,6 +69,10 @@ namespace ReddeqsUtilitySorcery.Progression
         internal bool RevokeModifier(Player player, string abilityId, string id) => Apply(player, DebugProgressionOperation.RevokeModifier, abilityId, id);
         internal bool AddAbilitySlot(Player player) => Apply(player, DebugProgressionOperation.AddSlot, "", "");
         internal bool RemoveAbilitySlot(Player player) => Apply(player, DebugProgressionOperation.RemoveSlot, "", "");
+        internal bool AssignSlot(Player player, int slotId, string abilityId) =>
+            PlayerAuthority.IsLocalOwner(player) && persistence.CanWrite(player)
+            && (abilityId == null || registry.TryGet(abilityId, out _))
+            && persistence.Update(player, data => SorceryProgression.Assign(data, slotId, abilityId));
         internal bool SetModifier(Player player, string abilityId, string id, bool enabled) =>
             ValidOperation(DebugProgressionOperation.UnlockModifier, abilityId, id)
             && persistence.Update(player, data => SorceryProgression.SetParameter(data, abilityId, id, enabled));

@@ -16,7 +16,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Blink
         private readonly BlinkTeleport teleport = new BlinkTeleport();
         public AbilityDefinition Definition { get; } = new AbilityDefinition(
             ModConstants.BlinkId, ModConstants.BlinkNameToken, ModConstants.BlinkDescriptionToken,
-            new AbilityParameterDefinition(ModConstants.AllowAirBlinkParameter, ModConstants.AirBlinkNameToken),
+            new AbilityParameterDefinition(ModConstants.AllowAirBlinkParameter, ModConstants.AirBlinkNameToken, ModConstants.AirBlinkDescriptionToken),
             new AbilityParameterDefinition(DefensiveShiftIds.Active, DefensiveShiftIds.ActiveName, DefensiveShiftIds.ActiveDescription),
             new AbilityParameterDefinition(DefensiveShiftIds.Passive, DefensiveShiftIds.PassiveName, DefensiveShiftIds.PassiveDescription),
             new AbilityParameterDefinition(OffensiveShiftConfig.Id, OffensiveShiftConfig.Name, OffensiveShiftConfig.Description));

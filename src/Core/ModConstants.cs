@@ -30,6 +30,7 @@ namespace ReddeqsUtilitySorcery.Core
         public const string TelekinesisLoopSound = "telekinezis_loop";
         public const string TelekinesisLoopSoundResource = "ReddeqsUtilitySorcery.Assets.telekinezis_loop.wav";
         public const string BlinkCastSound = "blink_cast";
+        public const string TranceMistSourcePrefab = "vfx_mistlands_mist";
         public const string BlinkId = "blink";
         public const string BlinkNameToken = "$rus_blink";
         public const string BlinkDescriptionToken = "$rus_blink_description";
