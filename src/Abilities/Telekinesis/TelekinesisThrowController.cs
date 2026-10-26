@@ -17,7 +17,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var cost = TelekinesisBalance.AtSkill(level, config.ThrowEitrAtSkill0.Value, config.ThrowEitrAtSkill100.Value);
             var actualCost = cost * Game.m_eitrRate;
             if (!TelekinesisBalance.Finite(actualCost) || actualCost < 0 || player.GetEitr() < actualCost)
-                return AbilityResult.Failed(AbilityFailure.InsufficientEitr, TelekinesisIds.ThrowEitr);
+                return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
             var mass = target.EffectiveMass(config.CargoMassMultiplier.Value, config.PassengerMassMultiplier.Value);
             if (!TelekinesisBalance.Finite(mass) || mass <= 0) return Fail();
             var power = TelekinesisBalance.AtSkill(level, config.ThrowPowerAtSkill0.Value, config.ThrowPowerAtSkill100.Value)
@@ -44,6 +44,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return AbilityResult.Succeeded();
         }
 
-        private static AbilityResult Fail() => AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.ThrowFailed);
+        private static AbilityResult Fail() => AbilityResult.Failed(AbilityFailure.Rejected);
     }
 }

@@ -151,7 +151,7 @@ namespace ReddeqsUtilitySorcery.UI
                 var group = panel.AddComponent<CanvasGroup>();
                 circle = new TranceRuneCircleView(panel.transform, assets);
                 info = new TranceInfoPanelView(panel.transform, assets, Invoke, Close);
-                panel.AddComponent<TranceAnimation>().Initialize(group, null);
+                panel.AddComponent<TranceAnimation>().Initialize(group);
                 Fit();
             }
             rebuilding = true;
@@ -159,7 +159,6 @@ namespace ReddeqsUtilitySorcery.UI
             {
                 circle.Render(registry, data, abilityPage, modifierPage, slotPage, assigningAbility != null,
                     Select, Preview, Invoke, flashKey);
-                panel.GetComponent<TranceAnimation>().SetOrnament(circle.Ornament);
                 flashKey = null;
                 ShowInfo(abilityPage, modifierPage, slotPage);
             }
@@ -207,7 +206,7 @@ namespace ReddeqsUtilitySorcery.UI
                 var slot = data.slots.Find(s => s.id == slotId.Value);
                 if (slot == null) return;
                 var filled = registry.TryGet(slot.abilityId, out var assigned);
-                info.Illustration(filled ? assets.Rune(slot.abilityId) : assets.Get("runes/empty.png"), filled ? assets.Color(assigned.Definition) : TranceWidgets.Bronze);
+                info.Illustration(filled ? assets.Rune(slot.abilityId) : assets.BaseRune, filled ? assets.Color(assigned.Definition) : TranceWidgets.Bronze);
                 info.Label(SorceryLocalization.Format(TranceText.SlotTitle, slot.id), 29);
                 info.Label(filled ? assigned.Definition.NameToken : SorceryText.Empty);
                 if (data.activeSlot == slot.id) info.Label(TranceText.CurrentSlot, 18);
@@ -284,7 +283,7 @@ namespace ReddeqsUtilitySorcery.UI
             }
             else
             {
-                info.Illustration(assets.Get("runes/empty.png"), TranceWidgets.Bronze);
+                info.Illustration(assets.BaseRune, TranceWidgets.Bronze);
                 info.Label(SorceryText.Title, 30); info.Label(TranceText.Introduction, 21);
                 info.Label(SorceryLocalization.Format(TranceText.SlotCount, data.slots.Count), 20);
                 if (data.slots.Count == 0) info.Label(TranceText.NoSlots, 19);
@@ -377,7 +376,7 @@ namespace ReddeqsUtilitySorcery.UI
                     else
                     {
                         var fade = overlay.AddComponent<TranceAnimation>();
-                        fade.Initialize(overlay.AddComponent<CanvasGroup>(), null); fade.Close();
+                        fade.Initialize(overlay.AddComponent<CanvasGroup>()); fade.Close();
                     }
                     fadingOverlay = overlay;
                 }

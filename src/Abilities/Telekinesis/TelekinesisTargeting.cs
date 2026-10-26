@@ -25,20 +25,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (hit.collider.GetComponentInParent<Player>() == player) continue;
                 if (!hit.rigidbody || hit.collider.GetComponentInParent<Character>()) break;
                 target = TelekinesisTargets.Resolve(hit.rigidbody);
-                if (target == null) return AbilityResult.Failed(AbilityFailure.InvalidTarget, TelekinesisIds.Unsupported);
+                if (target == null) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
                 if (TelekinesisImpactHandler.Find(target.Body) || target.View && target.View.IsValid()
                     && TelekinesisNetworkManager.Locked(target.View.GetZDO().m_uid) != null)
-                    return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.ProjectileBusy);
+                    return AbilityResult.Failed(AbilityFailure.Rejected);
                 if (target.DistanceTo(player.transform.position) > range)
-                    return AbilityResult.Failed(AbilityFailure.InvalidTarget, TelekinesisIds.TooFar);
+                    return AbilityResult.Failed(AbilityFailure.InvalidTarget);
                 if (!target.CanRequest(player))
-                    return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.NoControl);
+                    return AbilityResult.Failed(AbilityFailure.Rejected);
                 if (!TelekinesisPermissions.Allowed(player.GetPlayerID(), target.Body.position, target.Body.position,
                     TelekinesisNetworkObject.Radius(target.Body.gameObject)))
-                    return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.WardDenied);
+                    return AbilityResult.Failed(AbilityFailure.Rejected);
                 return AbilityResult.Succeeded();
             }
-            return AbilityResult.Failed(AbilityFailure.InvalidTarget, TelekinesisIds.NoTarget);
+            return AbilityResult.Failed(AbilityFailure.InvalidTarget);
         }
     }
 }

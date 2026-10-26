@@ -171,10 +171,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         ZDOMan.instance.RequestZDO(objectId);
                         break;
                     case TelekinesisMessage.Reject:
-                        var message = p.ReadString();
+                        p.ReadString(); // Consume the legacy message field; rejections no longer carry localized text.
                         if (Get(id) is TelekinesisLease rejected) rejected.Phase = TelekinesisPhase.Released;
                         localRequests.Remove(id);
-                        Log.LogDebug("Telekinesis server rejection: " + message);
                         break;
                 }
             }

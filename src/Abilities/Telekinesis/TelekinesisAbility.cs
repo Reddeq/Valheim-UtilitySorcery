@@ -9,21 +9,21 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         public AbilityResult Validate(AbilityContext context)
         {
-            if (!config.Enabled.Value) return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.Disabled);
+            if (!config.Enabled.Value) return AbilityResult.Failed(AbilityFailure.Rejected);
             if (!TelekinesisNetworkManager.Current || !TelekinesisNetworkManager.Current.Ready)
-                return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.NetworkWaiting);
+                return AbilityResult.Failed(AbilityFailure.Rejected);
             if (!Input.SorceryInput.AllowsGameplayInput || context.StartSession == null)
                 return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
             var level = context.Skills.GetLevel(context.Player);
             var cost = config.Cost(level) * UnityEngine.Time.fixedDeltaTime * Game.m_eitrRate;
             if (!TelekinesisBalance.Finite(cost) || cost < 0 || context.Player.GetEitr() < cost)
-                return AbilityResult.Failed(AbilityFailure.InsufficientEitr, TelekinesisIds.Eitr);
+                return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
             var result = TelekinesisTargeting.Resolve(context.Player, config.Range(level), out var target);
             if (!result.Success) return result;
             context.PreparedExecution = () =>
             {
                 if (!target.CanRequest(context.Player))
-                    return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.NoControl);
+                    return AbilityResult.Failed(AbilityFailure.Rejected);
                 context.StartSession(new TelekinesisSession(context, config, target));
                 return AbilityResult.Succeeded();
             };

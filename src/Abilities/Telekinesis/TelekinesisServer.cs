@@ -103,24 +103,24 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             var order = p.ReadLong(); var objectId = p.ReadZDOID(); var skill = p.ReadSingle();
             if (!Guid.TryParseExact(id, "N", out _) || !requests.Accept(peer, order)) return;
-            if (sessions.ContainsKey(id)) { Reject(peer, id, TelekinesisIds.ProjectileBusy); return; }
+            if (sessions.ContainsKey(id)) { Reject(peer, id); return; }
             if (rates.TryGetValue(peer, out var previous) && Now - previous < 0.25f) return;
             rates[peer] = Now;
             if (!Identity(peer, out var character, out var player) || !Config.Enabled.Value
-                || !TelekinesisNetworkState.ValidScalar(skill, 0, 100)) { Reject(peer, id, TelekinesisIds.NoControl); return; }
+                || !TelekinesisNetworkState.ValidScalar(skill, 0, 100)) { Reject(peer, id); return; }
             var zdo = ZDOMan.instance.GetZDO(objectId);
             var prefab = TelekinesisNetworkObject.Prefab(zdo);
-            if (!TelekinesisNetworkObject.Supported(prefab)) { Reject(peer, id, TelekinesisIds.Unsupported); return; }
+            if (!TelekinesisNetworkObject.Supported(prefab)) { Reject(peer, id); return; }
             var radius = TelekinesisNetworkObject.Radius(prefab);
             if (Vector3.Distance(character.GetPosition(), zdo.GetPosition()) > Config.Range(skill) + radius + 1)
-            { Reject(peer, id, TelekinesisIds.TooFar); return; }
+            { Reject(peer, id); return; }
             if (!TelekinesisPermissions.Allowed(player, zdo.GetPosition(), zdo.GetPosition(), radius))
-            { Reject(peer, id, TelekinesisIds.WardDenied); return; }
+            { Reject(peer, id); return; }
             var lease = new TelekinesisLease { Id = id, Object = objectId, Character = character.m_uid, Peer = peer,
                 PlayerId = player, PreviousOwner = zdo.GetOwner(), Skill = skill, Radius = radius, Updated = Now, Started = Now,
                 LastPositionAt = Now, LastPosition = zdo.GetPosition(), Item = prefab.GetComponent<ItemDrop>() };
-            if (!PlayerAllowed(lease, out _)) { Reject(peer, id, TelekinesisIds.NoControl); return; }
-            if (!reservations.Reserve(peer, objectId.ToString(), id)) { Reject(peer, id, TelekinesisIds.ProjectileBusy); return; }
+            if (!PlayerAllowed(lease, out _)) { Reject(peer, id); return; }
+            if (!reservations.Reserve(peer, objectId.ToString(), id)) { Reject(peer, id); return; }
             sessions.Add(id, lease); pending.Add(id, new Dictionary<int, Impact>()); hits.Add(id, new Dictionary<ZDOID, float>());
             separated.Add(id, new HashSet<ZDOID>());
             Broadcast(lease); // Reservation reaches the old owner before its Prepare request.
@@ -295,7 +295,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 { if (HasPending(lease)) lease.Releasing = true; else Finish(lease); }
             }
         }
-        private void Reject(long peer, string id, string message) => network.Send(peer, TelekinesisMessage.Reject, id, p => p.Write(message), true);
+        // Retain the string field for compatibility with the existing network packet format.
+        private void Reject(long peer, string id) => network.Send(peer, TelekinesisMessage.Reject, id, p => p.Write(string.Empty), true);
         private void Broadcast(TelekinesisLease lease)
         {
             var changed = lease.Revision == 0 || lease.Phase != lease.State.Phase;

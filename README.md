@@ -1,5 +1,9 @@
 # Reddeq's Utility Sorcery
 
+![Sorcerer's Mark — mod icon](icon.png)
+
+The mod's `icon.png` is the 256×256 Sorcerer's Mark inventory rune, exported with the same glow and colours as the in-game icon (`SorcerersMarkIconPixels`). Include it at the root of distribution packages.
+
 **0.5.2** adds Telekinetic Bindings to the selected Stone Ring target: ordinary walking/running slows by 90%, with cyan foot particles/glow. Blink and native dodge keep their existing behavior. See [implementation, networking and required live checks](docs/TELEKINETIC_BINDINGS.md). All participants need 0.5.2.
 
 **0.5.1** replaces the bear's floating rune with continuous cyan paw particles, brightens the stones, uses player Telekinesis audio and combines the ring with the native Bjorn ground slam. See [changes and live checks](docs/RUNIC_BEAR_PRESENTATION.md).

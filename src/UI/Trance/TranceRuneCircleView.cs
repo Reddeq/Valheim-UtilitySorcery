@@ -11,7 +11,6 @@ namespace ReddeqsUtilitySorcery.UI
     {
         private readonly RectTransform content;
         private readonly TranceAssetRegistry assets;
-        internal RectTransform Ornament { get; private set; }
         private readonly ScrollRect scroll;
         internal TranceRuneCircleView(Transform root, TranceAssetRegistry assets)
         {
@@ -40,13 +39,10 @@ namespace ReddeqsUtilitySorcery.UI
             content.sizeDelta = new Vector2(Math.Max(920, extent), Math.Max(840, extent));
             scroll.horizontal = content.sizeDelta.x > 950; scroll.vertical = content.sizeDelta.y > 860;
             content.anchoredPosition = previousPosition;
-            var circleSize = (float)Math.Max(790, radius * 2 + 160);
-            TranceWidgets.Image("CarvedStone", content, Vector2.zero, Vector2.one * circleSize, assets.Get("backgrounds/stone-circle.png"), Color.white);
-            var ornament = TranceWidgets.Image("RuneOrnament", content, Vector2.zero, Vector2.one * circleSize, assets.Get("rings/runes.png"), new Color(0.66f, 0.53f, 0.36f, 0.7f));
-            Ornament = ornament.rectTransform;
-            var motes = TranceWidgets.Rect("Motes", content, Vector2.zero, Vector2.one * circleSize).gameObject.AddComponent<TranceMotes>();
-            motes.Initialize(assets.Get("effects/glow.png"), circleSize * 0.46f);
-            TranceWidgets.Image("InnerSeal", content, Vector2.zero, Vector2.one * 240, assets.Get("rings/carved.png"), TranceWidgets.Bronze);
+            var moteSize = (float)Math.Max(790, radius * 2 + 160);
+            var motes = TranceWidgets.Rect("Motes", content, Vector2.zero, Vector2.one * moteSize).gameObject.AddComponent<TranceMotes>();
+            motes.Initialize(assets.Get("effects/glow.png"), moteSize * 0.46f);
+            TranceWidgets.Image("InnerSeal", content, Vector2.zero, Vector2.one * TranceLayout.SealSize, assets.Get("rings/carved.png"), TranceWidgets.Bronze);
             for (var index = 0; index < registry.OrderedIds.Count; index++)
             {
                 var id = registry.OrderedIds[index];
@@ -58,8 +54,17 @@ namespace ReddeqsUtilitySorcery.UI
                 var learned = SorceryProgression.FindAbility(data, id) != null;
                 var assigned = learned && data.slots.Exists(slot => slot.abilityId == id);
                 var color = learned ? assets.Color(def) : new Color(0.29f, 0.29f, 0.31f);
-                TranceWidgets.Line(content, Vector2.zero, position, 6, new Color(0.09f, 0.08f, 0.075f));
-                TranceWidgets.Line(content, Vector2.zero, position, assigned ? 2.5f : 1, Tint(color, assigned ? 0.9f : learned ? 0.3f : 0.12f));
+                var direction = position.normalized;
+                var channelStart = direction * TranceLayout.SealOuterRadius;
+                var channelEnd = position - direction * 56;
+                TranceWidgets.Line(content, channelStart, channelEnd, 6, new Color(0.09f, 0.08f, 0.075f));
+                TranceWidgets.Line(content, channelStart, channelEnd, assigned ? 2.5f : 1, Tint(color, assigned ? 0.9f : learned ? 0.3f : 0.12f));
+                TranceWidgets.Image("JunctionGlow", content, channelStart, Vector2.one * 18,
+                    assets.Get("effects/glow.png"), Tint(color, assigned ? 0.55f : 0.2f));
+                TranceWidgets.Image("Junction", content, channelStart, Vector2.one * 8,
+                    assets.Get("frames/socket.png"), Color.white);
+                TranceWidgets.Image("JunctionRim", content, channelStart, Vector2.one * 8,
+                    assets.Get("rings/rim.png"), color);
                 // Links are behind all buttons, including neighboring modifier branches.
                 for (var m = 0; m < def.Parameters.Count; m++)
                 {
@@ -84,20 +89,28 @@ namespace ReddeqsUtilitySorcery.UI
                         flashKey == id + "/" + parameter.Id);
                 }
             }
-            for (var i = 0; i < data.slots.Count; i++)
+            // Keep three visible seals; locked placeholders never create or unlock saved slots.
+            var visibleSlots = Math.Max(SorceryProgression.MaximumSlots, data.slots.Count);
+            for (var i = 0; i < visibleSlots; i++)
             {
+                TranceLayout.Slot(i, visibleSlots, out var x, out var y);
+                if (i >= data.slots.Count)
+                {
+                    Node(new Vector2(x, y), TranceLayout.SlotSize, assets.BaseRune, new Color(0.23f, 0.23f, 0.25f),
+                        false, false, false, false, null, null, invoke, false, false);
+                    continue;
+                }
                 var slot = data.slots[i];
-                TranceLayout.Slot(i, data.slots.Count, out var x, out var y);
                 var filled = registry.TryGet(slot.abilityId, out var ability);
                 var color = filled ? assets.Color(ability.Definition) : TranceWidgets.Bronze;
-                var image = filled ? assets.Rune(slot.abilityId) : assets.Get("runes/empty.png");
-                Node(new Vector2(x, y), 84, image, color, filled, true, selectedSlot == slot.id || assigning,
+                var image = filled ? assets.Rune(slot.abilityId) : assets.BaseRune;
+                Node(new Vector2(x, y), TranceLayout.SlotSize, image, color, filled, true, selectedSlot == slot.id || assigning,
                     data.activeSlot == slot.id, () => select(null, null, slot.id), hover => preview(null, null, slot.id, hover), invoke,
                     flashKey == "slot/" + slot.id);
             }
         }
         private void Node(Vector2 position, float size, Sprite rune, Color color, bool active, bool learned, bool selected, bool current,
-            Action select, Action<bool> preview, Action<Action> invoke, bool flash)
+            Action select, Action<bool> preview, Action<Action> invoke, bool flash, bool interactable = true)
         {
             var root = TranceWidgets.Rect("RuneNode", content, position, Vector2.one * size);
             var glow = TranceWidgets.Image("Glow", root, Vector2.zero, Vector2.one * size * 1.55f, assets.Get("effects/glow.png"), Tint(color, 0.1f));
@@ -105,13 +118,14 @@ namespace ReddeqsUtilitySorcery.UI
             face.raycastTarget = true;
             var rim = TranceWidgets.Image("StateRim", root, Vector2.zero, Vector2.one * size, assets.Get("rings/rim.png"), color);
             TranceWidgets.Image("Rune", root, Vector2.zero, Vector2.one * size * 0.6f, rune, color);
-            var selection = TranceWidgets.Image("Selection", root, Vector2.zero, Vector2.one * (size + 13), assets.Get("rings/selection.png"), TranceWidgets.Ink);
+            var selection = TranceWidgets.Image("Selection", root, Vector2.zero, Vector2.one * (size + TranceLayout.SelectionPadding), assets.Get("rings/selection.png"), TranceWidgets.Ink);
             selection.enabled = selected;
             if (!learned) TranceWidgets.Image("Locked", root, new Vector2(size * 0.29f, -size * 0.29f), Vector2.one * 18, assets.Get("runes/lock.png"), new Color(0.55f, 0.52f, 0.46f));
             if (current) TranceWidgets.Image("CurrentAbility", root, new Vector2(0, -size * 0.5f), Vector2.one * 15, assets.Get("runes/current.png"), TranceWidgets.Ink);
             var button = root.gameObject.AddComponent<Button>(); button.targetGraphic = face; button.transition = Selectable.Transition.None;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
-            button.onClick.AddListener(() => invoke(select));
+            button.interactable = interactable;
+            if (interactable) button.onClick.AddListener(() => invoke(select));
             var node = root.gameObject.AddComponent<TranceNodeView>();
             node.Initialize(glow, rim, selection, color, active, selected, preview);
             if (flash) node.Flash();

@@ -21,19 +21,40 @@ namespace ReddeqsUtilitySorcery.UI
             var root = TranceWidgets.Rect("InformationPanel", parent, new Vector2(490, 0), new Vector2(470, 860));
             TranceWidgets.Image("StonePanel", root, Vector2.zero, root.sizeDelta, assets.Get("backgrounds/panel.png"), Color.white);
             TranceWidgets.Image("CarvedFrame", root, Vector2.zero, root.sizeDelta, assets.Get("frames/panel.png"), Color.white);
-            var viewport = TranceWidgets.Rect("DetailsViewport", root, new Vector2(0, 110), new Vector2(416, 590));
+            var viewport = TranceWidgets.Rect("DetailsViewport", root, new Vector2(-8, 110), new Vector2(408, 590));
             var hit = viewport.gameObject.AddComponent<Image>(); hit.color = Color.clear;
             viewport.gameObject.AddComponent<RectMask2D>();
             details = TranceWidgets.Rect("Details", viewport, Vector2.zero, new Vector2(400, 590));
             details.anchorMin = details.anchorMax = details.pivot = new Vector2(0.5f, 1);
             scroll = viewport.gameObject.AddComponent<ScrollRect>(); scroll.viewport = viewport; scroll.content = details;
             scroll.horizontal = false; scroll.movementType = ScrollRect.MovementType.Clamped; scroll.scrollSensitivity = 32;
+            // Reserve a separate strip inside the painted frame; dragging the thumb and
+            // clicking the track use ScrollRect's native state, just like the mouse wheel.
+            var track = TranceWidgets.Image("DetailsScrollbar", root, new Vector2(210, 110), new Vector2(10, 590),
+                null, new Color(0.16f, 0.14f, 0.1f, 0.95f));
+            track.raycastTarget = true;
+            var slidingArea = TranceWidgets.Rect("SlidingArea", track.transform, Vector2.zero, Vector2.zero);
+            TranceWidgets.Stretch(slidingArea);
+            slidingArea.offsetMin = new Vector2(2, 2); slidingArea.offsetMax = new Vector2(-2, -2);
+            var handle = TranceWidgets.Image("Handle", slidingArea, Vector2.zero, Vector2.zero, null, Color.white);
+            TranceWidgets.Stretch(handle.rectTransform); handle.raycastTarget = true;
+            var scrollbar = track.gameObject.AddComponent<Scrollbar>();
+            scrollbar.handleRect = handle.rectTransform; scrollbar.targetGraphic = handle;
+            scrollbar.direction = Scrollbar.Direction.BottomToTop;
+            scrollbar.navigation = new Navigation { mode = Navigation.Mode.None };
+            var colors = scrollbar.colors;
+            colors.normalColor = new Color(0.6f, 0.5f, 0.33f);
+            colors.highlightedColor = new Color(0.82f, 0.71f, 0.49f);
+            colors.pressedColor = new Color(0.95f, 0.85f, 0.64f);
+            scrollbar.colors = colors;
+            scroll.verticalScrollbar = scrollbar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
             notice = TranceWidgets.Text(root, "", 17, new Color(0.86f, 0.69f, 0.44f));
             notice.rectTransform.anchorMin = notice.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             notice.rectTransform.anchoredPosition = new Vector2(0, -211); notice.rectTransform.sizeDelta = new Vector2(400, 58);
             actions = TranceWidgets.Rect("Actions", root, new Vector2(0, -326), new Vector2(400, 154));
             var button = TranceWidgets.Button(root, Core.SorceryText.Close, () => invoke(close), true, assets.Get("buttons/action.png"));
-            button.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -405);
+            button.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -388);
             button.GetComponent<RectTransform>().sizeDelta = new Vector2(400, 30);
         }
         internal void Begin(string selectionKey, string message)

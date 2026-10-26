@@ -42,13 +42,21 @@ internal static class TranceLayoutChecks
         for (var count = 0; count <= 3; count++)
         {
             var valid = true;
+            var inside = true;
+            var selectionDiameter = (TranceLayout.SlotSize + TranceLayout.SelectionPadding) * (1 + TranceLayout.HoverGrowth);
+            for (var i = 0; i < count; i++)
+            {
+                TranceLayout.Slot(i, count, out var x, out var y);
+                inside &= Math.Sqrt(x*x + y*y) + selectionDiameter / 2 < TranceLayout.SealInnerRadius;
+            }
             for (var i = 0; i < count; i++)
             for (var j = i + 1; j < count; j++)
             {
                 TranceLayout.Slot(i, count, out var x, out var y); TranceLayout.Slot(j, count, out var xx, out var yy);
-                valid &= (x-xx)*(x-xx)+(y-yy)*(y-yy) >= 97*97;
+                valid &= (x-xx)*(x-xx)+(y-yy)*(y-yy) >= selectionDiameter * selectionDiameter;
             }
-            check(valid, "central seals do not overlap: " + count);
+            check(valid, "central seals including hovered selection borders do not overlap: " + count);
+            check(inside, "central seals including hovered selection borders stay inside the circle: " + count);
         }
     }
 }

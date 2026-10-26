@@ -45,16 +45,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (ended || !config.Enabled.Value || !PlayerAuthority.IsLocalOwner(player) || lease == null
                 || lease.Phase == TelekinesisPhase.Released
                 || Time.realtimeSinceStartup - lease.Updated > config.NetworkTimeout.Value)
-                return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.NetworkLost);
+                return AbilityResult.Failed(AbilityFailure.Rejected);
             if (lease.Phase == TelekinesisPhase.Requesting) return AbilityResult.Succeeded();
             if (physics == null)
             {
                 // A grant is not proof of ownership; wait for the actual owner revision.
                 if (Time.realtimeSinceStartup - StartedAt > config.NetworkTimeout.Value)
-                    return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.NetworkLost);
-                if (!target.View || !target.View.IsValid()) return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.NoControl);
+                    return AbilityResult.Failed(AbilityFailure.Rejected);
+                if (!target.View || !target.View.IsValid()) return AbilityResult.Failed(AbilityFailure.Rejected);
                 if (!target.View.IsOwner() || target.View.GetZDO().DataRevision < lease.MinimumRevision) return AbilityResult.Succeeded();
-                if (!target.CanControl(player)) return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.NoControl);
+                if (!target.CanControl(player)) return AbilityResult.Failed(AbilityFailure.Rejected);
                 var item = target.Body.GetComponent<ItemDrop>();
                 if (item) ItemDrop.LoadFromZDO(item.m_itemData, target.View.GetZDO());
                 Owner = target.View.GetZDO().GetOwner();
@@ -64,13 +64,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 AbilityEffectEvents.Emit(AbilityEffectKind.Grabbed, player, AbilityId, target.Body);
             }
             if (!target.CanControl(player) || !itemSnapshot.Unchanged || target.View.GetZDO().m_uid != ObjectId || target.View.GetZDO().GetOwner() != Owner)
-                return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.NoControl);
+                return AbilityResult.Failed(AbilityFailure.Rejected);
             if (!TelekinesisPermissions.Allowed(player.GetPlayerID(), previousPosition, target.Body.position, lease.Radius))
-                return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.WardDenied);
+                return AbilityResult.Failed(AbilityFailure.Rejected);
             previousPosition = target.Body.position;
             if (!TelekinesisPermissions.Allowed(player.GetPlayerID(), previousPosition,
                 player.GetEyePoint() + player.GetLookDir().normalized * physics.HoldDistance, lease.Radius))
-                return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.WardDenied);
+                return AbilityResult.Failed(AbilityFailure.Rejected);
             if (launchRequested && lease.Phase == TelekinesisPhase.Launching)
             {
                 var launch = TelekinesisThrowController.Launch(player, skills, config, target, SessionId);
@@ -83,13 +83,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var level = skills.GetLevel(player);
             // Bounded geometric tolerance, never an unbounded network grace period.
             if (target.DistanceTo(player.transform.position) > config.Range(level) + 0.5f)
-                return AbilityResult.Failed(AbilityFailure.InvalidTarget, TelekinesisIds.TooFar);
+                return AbilityResult.Failed(AbilityFailure.InvalidTarget);
             var cost = config.Cost(level) * deltaTime;
             var actualCost = cost * Game.m_eitrRate;
             if (!TelekinesisBalance.Finite(actualCost) || actualCost < 0 || player.GetEitr() < actualCost)
-                return AbilityResult.Failed(AbilityFailure.InsufficientEitr, TelekinesisIds.Eitr);
+                return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
             if (!physics.TryApply(player, level, deltaTime))
-                return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.NoControl);
+                return AbilityResult.Failed(AbilityFailure.Rejected);
             if (actualCost > 0)
             {
                 var before = player.GetEitr();
@@ -111,9 +111,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if (ended || physics == null || launchRequested || !target.CanControl(player) || target.View.GetZDO().m_uid != ObjectId
                 || target.View.GetZDO().GetOwner() != Owner)
-                return AbilityResult.Failed(AbilityFailure.Rejected, TelekinesisIds.ThrowFailed);
+                return AbilityResult.Failed(AbilityFailure.Rejected);
             var cost = TelekinesisBalance.AtSkill(skills.GetLevel(player), config.ThrowEitrAtSkill0.Value, config.ThrowEitrAtSkill100.Value) * Game.m_eitrRate;
-            if (player.GetEitr() < cost) return AbilityResult.Failed(AbilityFailure.InsufficientEitr, TelekinesisIds.ThrowEitr);
+            if (player.GetEitr() < cost) return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
             launchRequested = true;
             TelekinesisNetworkManager.Current.Launch(networkId);
             return AbilityResult.Failed(AbilityFailure.Pending); // Keep session while the server authorizes launch.

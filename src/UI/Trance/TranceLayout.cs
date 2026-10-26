@@ -6,6 +6,12 @@ namespace ReddeqsUtilitySorcery.UI
     internal static class TranceLayout
     {
         internal const float Width = 1500, Height = 900;
+        internal const float SealSize = 256, SlotSize = 72, SlotOrbit = 52;
+        internal const float SelectionPadding = 13, HoverGrowth = 0.035f;
+        // The carved PNG has transparent margins. Attach to its painted outer stroke,
+        // and keep slot borders within the innermost stroke, including hover growth.
+        internal const float SealOuterRadius = SealSize * 485 / 1024;
+        internal const float SealInnerRadius = SealSize * 388 / 1024;
         internal static double Scale(double width, double height) => Math.Min(width / Width, height / Height);
         internal static double Radius(int abilities, int modifiers = 0)
         {
@@ -25,6 +31,6 @@ namespace ReddeqsUtilitySorcery.UI
             Point(angle, (count >= 5 ? 140 : 112) + ring * 88, out x, out y);
         }
         internal static void Slot(int index, int count, out float x, out float y) =>
-            Point(Angle(index, count), count <= 1 ? 0 : 62, out x, out y);
+            Point(Angle(index, count), count <= 1 ? 0 : SlotOrbit, out x, out y);
     }
 }
