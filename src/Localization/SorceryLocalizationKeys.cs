@@ -5,8 +5,10 @@ namespace ReddeqsUtilitySorcery.Localization
     {
         public static class Skills
         {
-            public const string UtilitySorceryDescription = "$reddequs_skill_utility_sorcery_description";
-            public const string UtilitySorceryName = "$reddequs_skill_utility_sorcery_name";
+            public const string ShiftDescription = "$reddequs_skill_shift_description";
+            public const string ShiftName = "$reddequs_skill_shift_name";
+            public const string TelekinesisDescription = "$reddequs_skill_telekinesis_description";
+            public const string TelekinesisName = "$reddequs_skill_telekinesis_name";
         }
 
         public static class Abilities

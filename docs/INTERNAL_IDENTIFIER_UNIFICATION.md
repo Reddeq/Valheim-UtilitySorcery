@@ -1,3 +1,5 @@
+> Актуализация навыков 27.10.2026: прежняя единственная SkillId заменена каталогом SkillIds (shift, telekinesis), а UtilitySorcerySkill — AbilitySkills. Старый общий навык не регистрируется и XP тестовых персонажей не переносится. Исторические ссылки ниже на один навык заменяет [ABILITY_SKILLS.md](ABILITY_SKILLS.md).
+
 # Финальная унификация внутренних идентификаторов
 
 Выполнено 27.10.2026 до первого публичного релиза. Prefab ID ReddeqUS_* и localization keys reddequs_* оставлены без изменений. Игровая механика, баланс, рецепты, характеристики и серверные полномочия не менялись.
@@ -9,12 +11,12 @@
 - SorceryRpcIds: 17 настоящих сообщений, по тематическим группам; все регистрации/вызовы/отписки согласованы. Порядок/типы параметров и сериализация пакетов сохранены.
 - SorceryZdoKeys: 16 полей. Telekinesis Commit оказался ZDO-маркером идемпотентности, а не RPC: новый committed_lease сохраняет прежнюю защиту от повторного применения.
 - SorcerySaveKeys: два Player custom data ключа без версии в имени. Прогрессия содержит version=3, DreamSession/DreamJournal — version=1. Алгоритмы структурных миграций v1/v2 и их функциональные тесты сохранены с новыми именами. Старые save keys не читаются и не мигрируются.
-- Новый SkillId регистрируется тем же единственным SkillManager.AddSkill. Изменение числовой идентичности в прежних тестовых персонажах намеренно разрешено заданием; реальное сохранение native skill требует игры.
+- Навыки shift и telekinesis из SkillIds регистрируются через единый каталог AbilitySkills и одно место вызова SkillManager.AddSkill. Изменение числовой идентичности в прежних тестовых персонажах намеренно разрешено заданием; реальное сохранение native skill требует игры.
 - SorceryConfigSections: PascalCase-секции; сокращены проверенные повторяющиеся entry names, обновлены ConfigReloadValidation и dispatch в Plugin. Локальные эффекты оленя выделены в RunicDeerVisual, две локальные секции Метки объединены в SorcerersMarkVisual. Server/admin tags, client-local ограничения, defaults, диапазоны, описания и timing сохранены.
 - Удалён неработающий AllowAirShiftDebug: до удаления было ровно два вхождения — объявление и Bind, ни одного потребителя. Действующая debug-команда air и модификатор не изменились.
 - SorceryAudioIds/SorceryAssets: отдельные ID audio registry и resource paths. Десять файлов переименованы без изменения содержимого. PNG модификаторов явно сопоставлены с lowerCamelCase ID. Обновлены EmbeddedResource/LogicalName, runtime loaders, генератор и инструкции. Регенерации изображений/аудио нет. В затронутых assets не было .meta; Unity GUID не менялись.
 
-Центральные реестры: src/Core/AbilityIds.cs, SorceryRpcIds.cs, SorceryZdoKeys.cs, SorceryConfigSections.cs, SorceryAssets.cs. ModConstants остался небольшим каталогом общих plugin/input/skill/native/integration ID. Прежние SorceryPrefabIds и SorceryLocalizationKeys повторно не реорганизовывались.
+Центральные реестры: src/Core/AbilityIds.cs, SorceryRpcIds.cs, SorceryZdoKeys.cs, SorceryConfigSections.cs, SorceryAssets.cs. ModConstants остался небольшим каталогом общих plugin/input/native ID; навыки выделены в SkillIds. Прежние SorceryPrefabIds и SorceryLocalizationKeys повторно не реорганизовывались.
 
 Затронуты shared ability pipeline, прогрессия/слоты/персистенция/отладка, native skill, resource unlocks, Shift и его четыре модификатора, Telekinesis, существа/дроп/debug, Метка и её визуалы/пассивный индикатор, Dream recovery/комнаты/зелье, audio/VFX, UI ресурсов и hot reload. Боевые алгоритмы и новые игровые функции не добавлялись.
 
@@ -28,7 +30,7 @@
 | `debug.rejected` | `debug_rejected` | `AbilityIds.DebugRejected` |
 | `debug.success` | `debug_success` | `AbilityIds.DebugSuccess` |
 | `Telekinesis` | `telekinesis` | `AbilityIds.Telekinesis` |
-| `reddeq.utility_sorcery` | `reddeq.utilitysorcery.skill.utility_sorcery` | `ModConstants.SkillId` |
+| `reddeq.utility_sorcery` | `reddeq.utilitysorcery.skill.shift` и `reddeq.utilitysorcery.skill.telekinesis` | `SkillIds` |
 | `activeDefensiveShift` | `activeDefensiveShift` | `ModifierIds.ActiveDefensiveShift` |
 | `allowAirShift` | `airShift` | `ModifierIds.AirShift` |
 | `offensiveShift` | `offensiveShift` | `ModifierIds.OffensiveShift` |
@@ -172,7 +174,7 @@ telekinesis_throw.wav сохраняется как альтернативный
 
 Подключённого инструментария игры нет. Все нижеследующие сценарии остаются ручными; успешные сборка и console tests не подтверждают runtime networking/physics/skill persistence.
 
-1. Прогрессия: новый персонаж, первое зелье, разблокировка транса, Shift/Telekinesis, все четыре модификатора, ON/OFF, назначение/переключение слотов, повторное использование и logout/login. Проверить единственный native Utility Sorcery skill, XP и его восстановление в новом сохранении.
+1. Прогрессия: новый персонаж, первое зелье, разблокировка транса, Shift/Telekinesis, все четыре модификатора, ON/OFF, назначение/переключение слотов, повторное использование и logout/login. Проверить два отдельных native skill (shift и telekinesis), независимый XP и восстановление обоих в новом сохранении.
 2. Способности: обычный/воздушный Shift с surface-first поведением, узкие реальные проёмы, дальность и невалидные поверхности; активная/пассивная защита, Offensive Shift, захват/удержание/бросок Telekinesis и повторная обработка commit.
 3. Существа: естественный Runic Deer в BlackForest, cave replacement Runic Bear, обычные Deer/Bjorn без изменений, атаки/анимации/эффекты, рог/коготь, debug spawn/remove и разрешения администратора.
 4. Визуалы/звук: переключение рун Метки, passive orb/кулдаун/перезагрузка, частицы, все звуки/loop, trance ambience, PNG модификаторов и предметов. Отключение локальных эффектов не должно менять механику.

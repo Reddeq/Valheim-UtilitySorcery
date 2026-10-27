@@ -49,15 +49,6 @@ namespace ReddeqsUtilitySorcery.Debugging
                 logger.LogInfo("[DEBUG] Character Sorcery data: " + SorceryDataCodec.Serialize(progression.Snapshot(player)));
                 return;
             }
-            if (args.Length == 1 && args[0] == "progress")
-            {
-                var native = skills.GetNativeProgress(player);
-                if (native != null)
-                    logger.LogInfo("[DEBUG] Native Utility Sorcery: level=" + native.m_level.ToString("R", CultureInfo.InvariantCulture)
-                        + "; accumulator=" + native.m_accumulator.ToString("R", CultureInfo.InvariantCulture)
-                        + "; totalProgress=" + skills.GetTotalProgress(native).ToString("R", CultureInfo.InvariantCulture));
-                return;
-            }
             if (args.Length == 2 && args[0] == "air")
             {
                 if (args[1] == "status")
@@ -68,18 +59,36 @@ namespace ReddeqsUtilitySorcery.Debugging
                 else logger.LogInfo(Help);
                 return;
             }
-            if (args.Length == 1 && args[0] == "level")
+            if (TryParseSkillRequest(args, skills, out var abilityId, out var amount))
             {
-                logger.LogInfo("[DEBUG] Utility Sorcery level: " + skills.GetLevel(player).ToString(CultureInfo.InvariantCulture));
-                return;
-            }
-            if (args.Length == 2 && args[0] == "xp"
-                && float.TryParse(args[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var amount))
-            {
-                logger.LogInfo("[DEBUG] XP applied: " + skills.AddExperience(player, amount));
+                if (args[0] == "level")
+                    logger.LogInfo("[DEBUG] " + abilityId + " level: " + skills.GetLevel(player, abilityId).ToString(CultureInfo.InvariantCulture));
+                else if (args[0] == "progress")
+                {
+                    var native = skills.GetNativeProgress(player, abilityId);
+                    if (native != null)
+                        logger.LogInfo("[DEBUG] Native " + abilityId + ": level=" + native.m_level.ToString("R", CultureInfo.InvariantCulture)
+                            + "; accumulator=" + native.m_accumulator.ToString("R", CultureInfo.InvariantCulture)
+                            + "; totalProgress=" + skills.GetTotalProgress(native).ToString("R", CultureInfo.InvariantCulture));
+                }
+                else logger.LogInfo("[DEBUG] " + abilityId + " XP applied: " + skills.AddExperience(player, abilityId, amount));
                 return;
             }
             logger.LogInfo(Help);
+        }
+
+        internal static bool TryParseSkillRequest(string[] args, SkillService skills, out string abilityId, out float amount)
+        {
+            abilityId = null;
+            amount = 0;
+            if (args == null || args.Length < 2 || skills.GetSkillType(args[1]) == global::Skills.SkillType.None) return false;
+            if (args.Length == 2 && (args[0] == "level" || args[0] == "progress"))
+            { abilityId = args[1]; return true; }
+            if (args.Length != 3 || args[0] != "xp"
+                || !float.TryParse(args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out amount)
+                || amount <= 0 || float.IsNaN(amount) || float.IsInfinity(amount)) return false;
+            abilityId = args[1];
+            return true;
         }
     }
 }

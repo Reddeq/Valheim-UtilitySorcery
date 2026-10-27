@@ -34,12 +34,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         }
 
         public AbilityCastSettings GetCastSettings(AbilityContext context) => new AbilityCastSettings(
-            ShiftBalance.Interpolate(context.Skills.GetLevel(context.Player), config.ShiftBaseEitrCost.Value,
+            ShiftBalance.Interpolate(context.SkillLevel, config.ShiftBaseEitrCost.Value,
                 config.ShiftMinEitrCost.Value), config.ShiftCooldown.Value, config.ShiftSkillGain.Value);
 
         public AbilityResult Validate(AbilityContext context)
         {
-            var range = ShiftBalance.Interpolate(context.Skills.GetLevel(context.Player),
+            var range = ShiftBalance.Interpolate(context.SkillLevel,
                 config.ShiftBaseDistance.Value, config.ShiftMaxDistance.Value);
             var allowAir = progression.AllowsAirShift(context.Player);
             var target = ShiftTargetResult.Failed(ShiftFailure.NoSurface);

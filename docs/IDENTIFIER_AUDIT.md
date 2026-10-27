@@ -1,3 +1,5 @@
+> Последующее изменение: нативные Skill ID теперь reddeq.utilitysorcery.skill.shift и reddeq.utilitysorcery.skill.telekinesis, каталог src/Core/SkillIds.cs. Старый общий навык удалён из регистрации; [подробности и проверка](ABILITY_SKILLS.md).
+
 # Аудит внутренних идентификаторов после унификации
 
 Обновлено 27.10.2026. Рекомендации предыдущего аудита по ability/modifier ID, RPC, ZDO, Player custom data, skill, config и ассетам выполнены. Полная таблица — [INTERNAL_IDENTIFIER_UNIFICATION.md](INTERNAL_IDENTIFIER_UNIFICATION.md), текущие правила — [NAMING_CONVENTIONS.md](NAMING_CONVENTIONS.md).

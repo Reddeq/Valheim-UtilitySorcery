@@ -33,7 +33,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             this.config = config;
             this.target = target;
             ObjectId = target.View.GetZDO().m_uid;
-            networkId = TelekinesisNetworkManager.Current.Acquire(player, target, skills.GetLevel(player));
+            networkId = TelekinesisNetworkManager.Current.Acquire(player, target, skills.GetLevel(player, AbilityId));
             SessionId = Guid.ParseExact(networkId, "N");
             previousPosition = target.Body.position;
         }
@@ -58,7 +58,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var item = target.Body.GetComponent<ItemDrop>();
                 if (item) ItemDrop.LoadFromZDO(item.m_itemData, target.View.GetZDO());
                 Owner = target.View.GetZDO().GetOwner();
-                physics = new TelekinesisPhysicsController(player, target, config, config.Range(skills.GetLevel(player)));
+                physics = new TelekinesisPhysicsController(player, target, config, config.Range(skills.GetLevel(player, AbilityId)));
                 itemSnapshot = new TelekinesisItemImpact(target);
                 AbilityEffectEvents.Emit(AbilityEffectKind.Activated, player, AbilityId);
                 AbilityEffectEvents.Emit(AbilityEffectKind.Grabbed, player, AbilityId, target.Body);
@@ -80,7 +80,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 network.Launched(networkId);
                 return AbilityResult.Failed(AbilityFailure.Pending); // Ends holding without releasing the launched lease.
             }
-            var level = skills.GetLevel(player);
+            var level = skills.GetLevel(player, AbilityId);
             // Bounded geometric tolerance, never an unbounded network grace period.
             if (target.DistanceTo(player.transform.position) > config.Range(level) + 0.5f)
                 return AbilityResult.Failed(AbilityFailure.InvalidTarget);
@@ -104,7 +104,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         public void Scroll(float direction)
         {
-            if (!ended && player && physics != null && !launchRequested) physics.Scroll(direction, config.Range(skills.GetLevel(player)));
+            if (!ended && player && physics != null && !launchRequested) physics.Scroll(direction, config.Range(skills.GetLevel(player, AbilityId)));
         }
 
         public AbilityResult Interact()
@@ -112,7 +112,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (ended || physics == null || launchRequested || !target.CanControl(player) || target.View.GetZDO().m_uid != ObjectId
                 || target.View.GetZDO().GetOwner() != Owner)
                 return AbilityResult.Failed(AbilityFailure.Rejected);
-            var cost = TelekinesisBalance.AtSkill(skills.GetLevel(player), config.ThrowEitrAtSkill0.Value, config.ThrowEitrAtSkill100.Value) * Game.m_eitrRate;
+            var cost = TelekinesisBalance.AtSkill(skills.GetLevel(player, AbilityId), config.ThrowEitrAtSkill0.Value, config.ThrowEitrAtSkill100.Value) * Game.m_eitrRate;
             if (player.GetEitr() < cost) return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
             launchRequested = true;
             TelekinesisNetworkManager.Current.Launch(networkId);
@@ -129,7 +129,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!launched && TelekinesisNetworkManager.Current) TelekinesisNetworkManager.Current.Release(networkId);
             // No persistent lock and no body settings to restore. Natural momentum is preserved.
             var xp = TelekinesisBalance.HoldExperience(heldSeconds, config.XPPerSecond.Value, config.MaximumHoldXPPerSession.Value);
-            if (xp > 0 && PlayerAuthority.IsLocalOwner(player) && !player.IsDead()) skills.AddExperience(player, xp);
+            if (xp > 0 && PlayerAuthority.IsLocalOwner(player) && !player.IsDead()) skills.AddExperience(player, AbilityId, xp);
         }
     }
 }

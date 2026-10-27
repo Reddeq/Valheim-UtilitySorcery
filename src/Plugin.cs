@@ -69,7 +69,7 @@ namespace ReddeqsUtilitySorcery
                 dreamPotion = new DreamPotion(dreamConfig, Logger);
                 var abilities = new AbilityRegistry(message => Logger.LogError(message));
                 shiftEffects = new ShiftEffectsSystem(config, Logger, abilities);
-                var skills = UtilitySorcerySkill.Register();
+                var skills = AbilitySkills.Register();
                 var progression = new SorceryPersistence(Logger);
                 awakening = new SorceryAwakeningService(progression, config);
                 var defenseConfig = new DefensiveShiftConfig(Config);
@@ -140,7 +140,7 @@ namespace ReddeqsUtilitySorcery
                     if (changed.Any(key => key.Section == SorceryConfigSections.RunicBear)) runicBear.ApplyConfiguration();
                 });
                 CommandManager.Instance.AddConsoleCommand(new ConfigReloadCommand(configReload, deerDebug, bearDebug));
-                Logger.LogInfo("Registered " + ModConstants.SkillId + "; abilities=" + abilities.OrderedIds.Count);
+                Logger.LogInfo("Registered native skills " + SkillIds.Shift + ", " + SkillIds.Telekinesis + "; abilities=" + abilities.OrderedIds.Count);
             }
             catch (Exception exception)
             {

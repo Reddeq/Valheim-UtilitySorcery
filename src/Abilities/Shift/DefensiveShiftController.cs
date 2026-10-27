@@ -76,7 +76,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (QueueTimer(player) - dt <= 0 || !service.Config.ActiveDefensiveShiftEnabled.Value
                 || !service.ModifierEnabled(player, ModifierIds.ActiveDefensiveShift) || SorceryUI.GameplayBlocked
                 || !player.IsOnGround() || player.InAttack() || player.IsEncumbered() || player.InDodge() || player.IsStaggering()) return false;
-            var cost = DefensiveShiftRules.Interpolate(service.Skills.GetLevel(player), service.Config.ActiveDefensiveShiftEitrCostMinSkill.Value,
+            var cost = DefensiveShiftRules.Interpolate(service.Skills.GetLevel(player, AbilityIds.Shift), service.Config.ActiveDefensiveShiftEitrCostMinSkill.Value,
                 service.Config.ActiveDefensiveShiftEitrCostMaxSkill.Value);
             // Native HaveEitr uses > rather than >= and UseEitr scales by world rate.
             // This modifier specifies an exact cost, so use the verified owner debit
@@ -127,7 +127,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (!ReserveAvailable)
             {
                 DiagnosePassive("insufficient unreserved maximum Eitr (available max=" + player.GetMaxEitr()
-                    + ", reserve=" + DefensiveShiftRules.Interpolate(service.Skills.GetLevel(player),
+                    + ", reserve=" + DefensiveShiftRules.Interpolate(service.Skills.GetLevel(player, AbilityIds.Shift),
                         service.Config.PassiveDefensiveShiftEitrReserveMinSkill.Value, service.Config.PassiveDefensiveShiftEitrReserveMaxSkill.Value) + ")");
                 return false;
             }

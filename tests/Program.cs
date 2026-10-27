@@ -29,6 +29,7 @@ internal static class Program
 
     private static void Main()
     {
+        AbilitySkillChecks.Run(Check);
         ShiftNamingChecks.Run(Check);
         InternalIdentifierChecks.Run(Check);
         PrefabIdChecks.Run(Check);

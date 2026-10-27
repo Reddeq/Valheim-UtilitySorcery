@@ -7,12 +7,17 @@ namespace ReddeqsUtilitySorcery.Abilities
     {
         public Player Player { get; }
         public SkillService Skills { get; }
+        public string AbilityId { get; }
+        public float SkillLevel => Skills.GetLevel(Player, AbilityId);
+        public bool AddExperience(float amount) => Skills.AddExperience(Player, AbilityId, amount);
         internal Func<AbilityResult> PreparedExecution { get; set; }
         internal Action<IAbilitySession> StartSession { get; set; }
 
-        public AbilityContext(Player player, SkillService skills)
+        public AbilityContext(Player player, SkillService skills, string abilityId)
         {
             if (!player) throw new ArgumentNullException(nameof(player));
+            if (string.IsNullOrWhiteSpace(abilityId)) throw new ArgumentException("An ability ID is required.", nameof(abilityId));
+            AbilityId = abilityId;
             Player = player;
             Skills = skills ?? throw new ArgumentNullException(nameof(skills));
         }

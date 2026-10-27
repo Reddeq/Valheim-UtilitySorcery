@@ -129,7 +129,7 @@ namespace ReddeqsUtilitySorcery.Abilities
             {
                 if (!cooldowns.IsReady(SelectedAbilityId, Time.time))
                     return AbilityResult.Failed(AbilityFailure.OnCooldown);
-                var context = new AbilityContext(player, skills) { StartSession = BeginSession };
+                var context = new AbilityContext(player, skills, ability.Definition.Id) { StartSession = BeginSession };
                 var settings = ability is IAbilityCastSettings policy ? policy.GetCastSettings(context) : default;
                 // UseEitr applies the vanilla world multiplier. HaveEitr uses >, which
                 // incorrectly rejects exact cost; compare the owned current resource directly.
@@ -161,8 +161,8 @@ namespace ReddeqsUtilitySorcery.Abilities
                 LastEitrSpent = spent;
                 if (settings.SkillGain > 0f)
                 {
-                    if (skills.AddExperience(player, settings.SkillGain)) XpGrantCount++;
-                    else logger.LogWarning("Successful ability could not award Utility Sorcery XP: " + SelectedAbilityId);
+                    if (context.AddExperience(settings.SkillGain)) XpGrantCount++;
+                    else logger.LogWarning("Successful ability could not award native skill XP: " + context.AbilityId);
                 }
                 return result;
             }

@@ -1,3 +1,5 @@
+> Навыки теперь объявлены в src/Core/SkillIds.cs: reddeq.utilitysorcery.skill.shift и reddeq.utilitysorcery.skill.telekinesis. Каждая самостоятельная способность получает отдельный нативный навык через AbilitySkills. Старый общий SkillId не регистрируется; см. ABILITY_SKILLS.md.
+
 # Соглашения об именовании Utility Sorcery
 
 Стандарт перед первым публичным релизом:
@@ -11,7 +13,7 @@
 | RPC | `reddeq.utilitysorcery.rpc.<feature>.<action>.v1` | `reddeq.utilitysorcery.rpc.shift.effects.v1` |
 | ZDO | `reddeq.utilitysorcery.zdo.<feature>.<field>` | `reddeq.utilitysorcery.zdo.runic_bear.cooldown` |
 | Player custom data | `reddeq.utilitysorcery.save.<domain>` | `reddeq.utilitysorcery.save.progression` |
-| Skill ID | `reddeq.utilitysorcery.skill.<skill>` | `reddeq.utilitysorcery.skill.utility_sorcery` |
+| Skill ID | `reddeq.utilitysorcery.skill.<skill>` | `reddeq.utilitysorcery.skill.shift` |
 | Localization | `reddequs_<category>_<subject>_<purpose>` | `reddequs_item_runic_antler_name` |
 | Config section / entry | `PascalCase` без пробелов | `[RunicDeer] SpawnChance` |
 | Audio registry ID | `lowercase_snake_case` | `telekinesis_loop` |
@@ -28,7 +30,7 @@
 - `src/Core/SorceryZdoKeys.cs`: тематические ZDO-группы и SorcerySaveKeys.
 - `src/Core/SorceryConfigSections.cs`: секции конфигурации; имена параметров задаются соответствующими config-классами. Bind, hot reload и тесты должны ссылаться на те же определения.
 - `src/Core/SorceryAssets.cs`: SorceryAudioIds и SorceryAssets.Audio/Textures/Modifiers. Runtime resource name и audio registry ID — разные сущности.
-- ModConstants содержит общие идентификаторы плагина, навыка, ввода, ванильных источников и интеграции, а не все строки проекта.
+- src/Core/SkillIds.cs содержит постоянные ID отдельных навыков. ModConstants содержит общие идентификаторы плагина, ввода и ванильных источников.
 
 Регистрации, отправка, отписка, Get/Set и stable hash используют константы. Не дублировать протокольные/сохраняемые строки в потребителях. Не использовать один ключ для разных сообщений в одном пространстве регистрации. Уникальность имён и Valheim stable hash проверяется автоматически.
 

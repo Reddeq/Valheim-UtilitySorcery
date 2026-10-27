@@ -3,7 +3,7 @@
   "reddequs_command_config_reload_help": "sorcery config reload — перезагрузить настройки; клиент сохраняет серверный баланс. Подробности в журнале BepInEx.",
   "reddequs_command_config_reload_success": "Конфигурация перезагружена. Примененные настройки и предупреждения о перезапуске — в журнале BepInEx.",
   "reddequs_command_debug_dream_help": "dream enter | exit | status | list | recover | create (диагностика в BepInEx LogOutput.log; enter/list требуют DreamDebugMode на сервере).",
-  "reddequs_command_debug_skill_help": "[ОТЛАДКА] rus_debug level | progress | progression | xp <положительное число> | air on | air off | air status | learn telekinesis (администратор); вывод в журнал BepInEx.",
+  "reddequs_command_debug_skill_help": "[ОТЛАДКА] rus_debug level <abilityId> | progress <abilityId> | progression | xp <abilityId> <положительное число> (abilityId: shift / telekinesis) | air on | air off | air status | learn telekinesis (администратор); вывод в журнал BepInEx.",
   "reddequs_command_runic_bear_denied": "Требуются DebugMode и права администратора сервера.",
   "reddequs_command_runic_bear_help": "sorcery bear spawn [1..10] | sorcery bear remove",
   "reddequs_command_runic_bear_result": "Рунных медведей обработано: {0}",
@@ -12,6 +12,8 @@
   "reddequs_command_runic_deer_result": "Изменено Рунных оленей: {0}. Ноль означает, что подходящие олени или безопасные точки спавна не найдены.",
   "reddequs_message_progression_awakened": "Сядь поудобнее и призови внутреннюю силу, чтобы войти в колдовской транс.",
   "reddequs_message_progression_resources_missing": "Изучение недоступно.",
-  "reddequs_skill_utility_sorcery_description": "Колдовство для решения практических задач.",
-  "reddequs_skill_utility_sorcery_name": "Прикладное колдовство"
+  "reddequs_skill_shift_description": "Мастерство мгновенного перемещения и пространственных искажений.",
+  "reddequs_skill_shift_name": "Прикладное колдовство: Сдвиг",
+  "reddequs_skill_telekinesis_description": "Мастерство перемещения предметов и воздействия на материю силой мысли.",
+  "reddequs_skill_telekinesis_name": "Прикладное колдовство: Телекинез"
 }

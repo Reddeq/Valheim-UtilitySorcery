@@ -1,5 +1,6 @@
 using System;
-using HarmonyLib;
+using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 using ReddeqsUtilitySorcery.Core;
 
@@ -7,17 +8,20 @@ namespace ReddeqsUtilitySorcery.Skills
 {
     public sealed class SkillService
     {
-        private readonly global::Skills.SkillType skillType;
-        internal bool IsSorcerySkill(global::Skills.SkillType type) => type == skillType;
+        private readonly Dictionary<string, global::Skills.SkillType> skillTypes;
+        public global::Skills.SkillType GetSkillType(string abilityId) =>
+            abilityId != null && skillTypes.TryGetValue(abilityId, out var type) ? type : global::Skills.SkillType.None;
+        internal bool IsSkillForAbility(global::Skills.SkillType type, string abilityId) =>
+            type != global::Skills.SkillType.None && GetSkillType(abilityId) == type;
         // No public API exposes the accumulator or changes just one skill. These
         // verified native methods are accessed once through delegates, without patches.
         private static readonly Func<global::Skills, global::Skills.SkillType, global::Skills.Skill> NativeSkill =
             (Func<global::Skills, global::Skills.SkillType, global::Skills.Skill>)Delegate.CreateDelegate(
                 typeof(Func<global::Skills, global::Skills.SkillType, global::Skills.Skill>),
-                AccessTools.Method(typeof(global::Skills), "GetSkill"));
+                typeof(global::Skills).GetMethod("GetSkill", BindingFlags.Instance | BindingFlags.NonPublic));
         private static readonly Func<global::Skills.Skill, float> NativeRequirement =
             (Func<global::Skills.Skill, float>)Delegate.CreateDelegate(typeof(Func<global::Skills.Skill, float>),
-                AccessTools.Method(typeof(global::Skills.Skill), "GetNextLevelRequirement"));
+                typeof(global::Skills.Skill).GetMethod("GetNextLevelRequirement", BindingFlags.Instance | BindingFlags.NonPublic));
         private static readonly double[] Requirements = BuildRequirements();
         private static double[] BuildRequirements()
         {
@@ -32,35 +36,47 @@ namespace ReddeqsUtilitySorcery.Skills
             }
             return values;
         }
-        public global::Skills.Skill GetNativeProgress(Player player) =>
-            PlayerAuthority.IsLocalOwner(player) && player.GetSkills() != null
-                ? NativeSkill(player.GetSkills(), skillType) : null;
+        public global::Skills.Skill GetNativeProgress(Player player, string abilityId)
+        {
+            var type = GetSkillType(abilityId);
+            return type != global::Skills.SkillType.None && PlayerAuthority.IsLocalOwner(player) && player.GetSkills() != null
+                ? NativeSkill(player.GetSkills(), type) : null;
+        }
         public double GetTotalProgress(global::Skills.Skill skill) =>
             SkillProgressMath.Total(skill.m_level, skill.m_accumulator, level => Requirements[level]);
 
-        public SkillService(global::Skills.SkillType skillType)
+        public SkillService(IReadOnlyDictionary<string, global::Skills.SkillType> types)
         {
-            if (skillType == global::Skills.SkillType.None)
-                throw new ArgumentException("A registered skill type is required.", nameof(skillType));
-            this.skillType = skillType;
+            if (types == null) throw new ArgumentNullException(nameof(types));
+            skillTypes = new Dictionary<string, global::Skills.SkillType>(StringComparer.Ordinal);
+            var uniqueTypes = new HashSet<global::Skills.SkillType>();
+            foreach (var entry in types)
+            {
+                if (string.IsNullOrWhiteSpace(entry.Key) || entry.Value == global::Skills.SkillType.None
+                    || !uniqueTypes.Add(entry.Value))
+                    throw new ArgumentException("Each ability requires a distinct registered skill type.", nameof(types));
+                skillTypes.Add(entry.Key, entry.Value);
+            }
         }
 
-        public float GetLevel(Player player)
+        public float GetLevel(Player player, string abilityId)
         {
-            if (!player || player.GetSkills() == null) return 0f;
+            var type = GetSkillType(abilityId);
+            if (type == global::Skills.SkillType.None || !player || player.GetSkills() == null) return 0f;
             // Read the native base level, not a duplicate or equipment-adjusted value.
-            return Mathf.Clamp(player.GetSkills().GetSkillLevel(skillType), 0f, 100f);
+            return Mathf.Clamp(player.GetSkills().GetSkillLevel(type), 0f, 100f);
         }
 
-        public bool AddExperience(Player player, float amount)
+        public bool AddExperience(Player player, string abilityId, float amount)
         {
-            if (!PlayerAuthority.IsLocalOwner(player)
+            var type = GetSkillType(abilityId);
+            if (type == global::Skills.SkillType.None || !PlayerAuthority.IsLocalOwner(player)
                 || player.IsDead() || player.GetSkills() == null
                 || amount <= 0f || float.IsNaN(amount) || float.IsInfinity(amount))
                 return false;
 
             // Preserve Valheim's progression curve, skill modifiers and character saving.
-            player.RaiseSkill(skillType, amount);
+            player.RaiseSkill(type, amount);
             return true;
         }
     }

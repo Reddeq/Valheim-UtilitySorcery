@@ -31,7 +31,7 @@ internal static class InternalIdentifierChecks
         Convention(check, Constants(typeof(SorceryAudioIds)), "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$", "audio registry IDs");
         Convention(check, Constants(typeof(SorceryConfigSections)), "^[A-Z][A-Za-z0-9]*$", "config sections");
         check(AbilityIds.Telekinesis == "telekinesis" && ModifierIds.AirShift == "airShift", "gameplay IDs use the approved exact case");
-        check(ModConstants.SkillId == "reddeq.utilitysorcery.skill.utility_sorcery", "skill uses its dedicated identity namespace");
+        Convention(check, Constants(typeof(SkillIds)), @"^reddeq\.utilitysorcery\.skill\.[a-z_]+$", "ability skill IDs");
 
         var data = new PlayerSorceryData { version = 3 };
         SorceryProgression.FirstAwakening(data);

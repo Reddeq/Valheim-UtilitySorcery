@@ -17,7 +17,7 @@ namespace ReddeqsUtilitySorcery.Debugging
             this.reject = reject;
             this.logger = logger;
             Definition = new AbilityDefinition(reject ? AbilityIds.DebugRejected : AbilityIds.DebugSuccess,
-                SorceryLocalizationKeys.Skills.UtilitySorceryName, SorceryLocalizationKeys.Skills.UtilitySorceryDescription);
+                SorceryLocalizationKeys.UI.TranceTitle, SorceryLocalizationKeys.UI.TranceTitle);
         }
 
         public AbilityResult Validate(AbilityContext context) =>

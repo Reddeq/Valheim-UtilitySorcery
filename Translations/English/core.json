@@ -3,7 +3,7 @@
   "reddequs_command_config_reload_help": "sorcery config reload - reload settings; clients retain server balance. See BepInEx log for details.",
   "reddequs_command_config_reload_success": "Configuration reloaded. See BepInEx log for applied settings and restart warnings.",
   "reddequs_command_debug_dream_help": "dream enter | exit | status | list | recover | create (diagnostics in BepInEx LogOutput.log; enter/list require server DreamDebugMode).",
-  "reddequs_command_debug_skill_help": "[DEBUG] rus_debug level | progress | progression | xp <positive amount> | air on | air off | air status | learn telekinesis (admin); output in BepInEx log.",
+  "reddequs_command_debug_skill_help": "[DEBUG] rus_debug level <abilityId> | progress <abilityId> | progression | xp <abilityId> <positive amount> (abilityId: shift / telekinesis) | air on | air off | air status | learn telekinesis (admin); output in BepInEx log.",
   "reddequs_command_runic_bear_denied": "Requires DebugMode and server administrator rights.",
   "reddequs_command_runic_bear_help": "sorcery bear spawn [1..10] | sorcery bear remove",
   "reddequs_command_runic_bear_result": "Runic bears affected: {0}",
@@ -12,6 +12,8 @@
   "reddequs_command_runic_deer_result": "Runic Deer affected: {0}. Zero means no suitable deer or safe spawn position was found.",
   "reddequs_message_progression_awakened": "The first awakening is permanent. Sit and press the ability key to enter Sorcery Trance.",
   "reddequs_message_progression_resources_missing": "Cannot study: check resources, prerequisites and server settings.",
-  "reddequs_skill_utility_sorcery_description": "Sorcery for solving practical problems.",
-  "reddequs_skill_utility_sorcery_name": "Utility Sorcery"
+  "reddequs_skill_shift_description": "Mastery of instantaneous movement and spatial displacement.",
+  "reddequs_skill_shift_name": "Utility Sorcery: Shift",
+  "reddequs_skill_telekinesis_description": "Mastery of moving objects and manipulating matter through force of will.",
+  "reddequs_skill_telekinesis_name": "Utility Sorcery: Telekinesis"
 }

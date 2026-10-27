@@ -1,3 +1,5 @@
+> Current skill model: every independent ability has its own native Valheim skill unless explicitly specified otherwise. Shift and Telekinesis levels and XP are independent; the previous common skill is no longer registered. No test-save XP migration is performed. Permanent Mark and trance mechanics are unchanged. See [implementation and acceptance checklist](docs/ABILITY_SKILLS.md).
+
 # Reddeq's Utility Sorcery
 
 ![Sorcerer's Mark — mod icon](icon.png)
@@ -18,7 +20,7 @@ Telekinesis stages A–E are implemented in test build **0.3.1**, including serv
 
 Test build **0.3.2** fixes water surfaces blocking Telekinesis capture rays. See [water targeting fix and checks](docs/TELEKINESIS_WATER_FIX.md).
 
-- Native Utility Sorcery skill, permanent ID `reddeq.utilitysorcery.skill.utility_sorcery`.
+- Independent native skills: Shift and Telekinesis; see [registration, XP routes and validation](docs/ABILITY_SKILLS.md). Shift ID `reddeq.utilitysorcery.skill.shift`; Telekinesis ID `reddeq.utilitysorcery.skill.telekinesis`.
 - Shared registry/controller and two configurable actions: G uses, H switches.
 - First production ability `shift`: assign an already learned ability to an available slot before casting.
 - Crosshair targeting, thin visibility rays, surface search, capsule clearance and Air Shift.
@@ -126,7 +128,7 @@ BepInEx creates `BepInEx/config/reddeq.utilitysorcery.cfg`.
 | Debug / EnableCommands | false | Register `rus_debug`, restart required |
 | Debug / AbilityCount | 0 | Additional no-op test abilities (0–2), restart required |
 
-Range and cost interpolate linearly: skill 0/50/100 gives 10/15/20 m and 20/15/10 Eitr.
+Range and cost interpolate linearly using only the native Shift skill: level 0/50/100 gives 10/15/20 m and 20/15/10 Eitr.
 Vanilla world Eitr rate applies to resource consumption, consistently in affordability and spending.
 Enable BepInEx Debug logging as well as Debug.EnableLogging to inspect rejection reasons.
 Input uses Jötunn's normal UI blocking; no per-ability hotkeys.
@@ -180,10 +182,13 @@ Selection and assignments survive character recreation; ordinary ability cooldow
 With Debug.EnableCommands enabled:
 
 ```text
-rus_debug level
-rus_debug progress
+rus_debug level shift
+rus_debug progress shift
 rus_debug progression
-rus_debug xp 1
+rus_debug xp shift 1
+rus_debug level telekinesis
+rus_debug progress telekinesis
+rus_debug xp telekinesis 1
 rus_debug air on
 rus_debug air off
 rus_debug air status
@@ -191,7 +196,7 @@ rus_debug air status
 
 The air commands toggle an already learned modifier and require DebugMode plus administrator rights.
 The old `rus_debug learn telekinesis` command uses the same server authorization as the UI.
-`progress` prints native level, accumulator and converted total XP; `progression` prints character JSON.
+`progress <abilityId>` prints that skill's native level, accumulator and converted total XP; `progression` prints character JSON.
 Output is marked DEBUG in the BepInEx log. Debug metadata/help are developer diagnostics.
 
 See [Milestones 4–6 report](docs/MILESTONES_4_6.md) for review findings, algorithm and limitations.

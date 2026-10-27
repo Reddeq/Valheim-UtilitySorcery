@@ -1,3 +1,5 @@
+> Skill update 27.10.2026: section 4 and ABILITY_SKILLS.md replace the previous shared-skill design. All Shift formulas read Shift level; all Telekinesis formulas read Telekinesis level. Later historical singular-skill references are interpreted per ability.
+
 > Updated for the permanent Mark task. Sections 26–37 and milestones 7–9 replace the former item/equipment design.
 
 # Reddeq's Utility Sorcery — Technical Specification v0.1
@@ -8,7 +10,7 @@ Create a Valheim mod that adds a dedicated **Utility Sorcery** system.
 
 Version 0.1 must include:
 
-- a new `Utility Sorcery` skill;
+- independent native Shift and Telekinesis skills;
 - an extensible ability system;
 - two global gameplay hotkeys:
   - use selected ability;
@@ -60,7 +62,7 @@ ReddeqsUtilitySorcery/
 │   └── ModLogger.cs
 │
 ├── Skills/
-│   ├── UtilitySorcerySkill.cs
+│   ├── AbilitySkills.cs
 │   └── SkillService.cs
 │
 ├── Abilities/
@@ -108,52 +110,20 @@ Do not create unnecessary empty classes in advance. Introduce structure only as 
 
 ---
 
-## 4. Utility Sorcery skill
+## 4. Native ability skills
 
-Create a custom Valheim skill.
+Each independent Utility Sorcery ability has its own native Valheim skill unless explicitly specified otherwise.
 
-Display name:
+- Shift: reddeq.utilitysorcery.skill.shift.
+- Telekinesis: reddeq.utilitysorcery.skill.telekinesis.
+- Register through Jotunn SkillManager with separate SkillTypes, native 0–100 levels, progression curve, saving, death loss and XP modifiers.
+- The old common skill is not registered, including as a hidden compatibility skill. No migration from test-character XP; do not automatically edit/delete saves.
+- AbilitySkills is the registration catalog; SkillService requires an explicit ability ID for level, progress and XP operations. Unknown IDs fail safely.
+- AbilityContext captures the executed definition's ability ID. Sustained sessions and passive effects use their own ability ID independently of selection.
+- Never duplicate native levels or XP in PlayerSorceryData.
+- Preserve current balance/XP values, permanent Mark and trance. No hide-for-XP feature in this task.
 
-```text
-Utility Sorcery
-```
-
-Permanent internal identifier:
-
-```text
-reddeq.utilitysorcery.skill.utility_sorcery
-```
-
-This identifier must not be changed after the first public release.
-
-Skill range:
-
-```text
-0–100
-```
-
-Requirements:
-
-- registered through the proper Jötunn/Valheim custom skill system;
-- displayed in Valheim's normal skill system;
-- saved with the character;
-- gains experience from successful Utility Sorcery ability use;
-- accessed by other systems through a small `SkillService` abstraction.
-
-Abilities must not directly depend on Jötunn `SkillManager`.
-
-Preferred dependency direction:
-
-```text
-Ability
-    ↓
-SkillService
-    ↓
-Jötunn / Valheim skill system
-```
-
-Do not duplicate the Utility Sorcery numeric level in custom persistence if the custom skill system already persists it correctly.
-
+See [skill design, every level consumer, XP routing and validation](ABILITY_SKILLS.md).
 ---
 
 ## 5. Utility Sorcery experience

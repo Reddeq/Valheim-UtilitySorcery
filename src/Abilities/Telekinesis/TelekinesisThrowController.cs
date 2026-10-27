@@ -12,7 +12,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if (!config.Enabled.Value || !PlayerAuthority.IsLocalOwner(player) || !target.CanControl(player)
                 || TelekinesisImpactHandler.Find(target.Body)) return Fail();
-            var level = skills.GetLevel(player);
+            var level = skills.GetLevel(player, AbilityIds.Telekinesis);
             if (target.DistanceTo(player.transform.position) > config.Range(level) + 0.5f) return Fail();
             var cost = TelekinesisBalance.AtSkill(level, config.ThrowEitrAtSkill0.Value, config.ThrowEitrAtSkill100.Value);
             var actualCost = cost * Game.m_eitrRate;
@@ -40,7 +40,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (flight) flight.Stop();
                 throw; // The common ability controller logs this unexpected failure and ends holding.
             }
-            if (config.XPPerThrow.Value > 0) skills.AddExperience(player, config.XPPerThrow.Value);
+            if (config.XPPerThrow.Value > 0) skills.AddExperience(player, AbilityIds.Telekinesis, config.XPPerThrow.Value);
             return AbilityResult.Succeeded();
         }
 
