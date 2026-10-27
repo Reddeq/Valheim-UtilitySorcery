@@ -27,7 +27,21 @@ foreach (var directory in Directory.GetDirectories(translations).Order(StringCom
             foreach (var entry in json.RootElement.EnumerateObject())
             {
                 var context = language + "/" + Path.GetFileName(file) + ": " + entry.Name;
-                if (!Regex.IsMatch(entry.Name, "^(us_|rus_)[A-Za-z0-9_]+$")) Error(context + ": invalid key (no $, use us_; rus_ is retained for compatibility).");
+                var keyMatch = Regex.Match(entry.Name, "^reddequs_(skill|ability|modifier|item|creature|effect|equipment|command|message|ui|dream)_[a-z0-9]+(?:_[a-z0-9]+)*$");
+                if (!keyMatch.Success) Error(context + ": invalid key (use reddequs_<category>_<subject>_<purpose>, lowercase snake_case, no $).");
+                else
+                {
+                    var expectedFile = keyMatch.Groups[1].Value switch
+                    {
+                        "ability" or "modifier" => "abilities.json",
+                        "item" => "items.json",
+                        "creature" => "creatures.json",
+                        "effect" or "dream" => "dreams.json",
+                        "ui" => "ui.json",
+                        _ => "core.json"
+                    };
+                    if (Path.GetFileName(file) != expectedFile) Error(context + ": wrong category file; use " + expectedFile + ".");
+                }
                 if (entry.Value.ValueKind != JsonValueKind.String) { Error(context + ": expected a string value."); continue; }
                 var value = entry.Value.GetString()!;
                 if (!values.TryAdd(entry.Name, value)) Error(context + ": duplicate key in this language.");
@@ -71,13 +85,22 @@ foreach (var (language, values) in languages)
         foreach (var key in english.Keys.Where(key => !values.ContainsKey(key))) Warning("Russian: missing " + key + " (English fallback).");
 }
 var source = Path.Combine(root, "src");
+var catalog = Path.Combine(source, "Localization", "SorceryLocalizationKeys.cs");
+var catalogKeys = new HashSet<string>(StringComparer.Ordinal);
+if (!File.Exists(catalog)) Error("Localization token catalog not found: src/Localization/SorceryLocalizationKeys.cs.");
 if (!Directory.Exists(source)) Error("Source directory not found: " + source);
 else
     foreach (var file in Directory.GetFiles(source, "*.cs", SearchOption.AllDirectories))
-        foreach (Match match in Regex.Matches(File.ReadAllText(file), @"\$(?:us_|rus_)[A-Za-z0-9_]+"))
+        foreach (Match match in Regex.Matches(File.ReadAllText(file), @"\$(?:reddequs_|us_|rus_)[A-Za-z0-9_]+"))
         {
             var key = match.Value[1..];
+            if (!key.StartsWith("reddequs_", StringComparison.Ordinal)) Error(Path.GetRelativePath(root, file) + ": obsolete localization token " + key + ".");
+            if (!string.Equals(Path.GetFullPath(file), catalog, StringComparison.OrdinalIgnoreCase))
+                Error(Path.GetRelativePath(root, file) + ": token literal must be defined in SorceryLocalizationKeys.cs: " + key + ".");
+            else if (!catalogKeys.Add(key)) Error("Duplicate localization catalog token: " + key + ".");
             if (!english.ContainsKey(key)) Error(Path.GetRelativePath(root, file) + ": referenced " + key + " has no English translation.");
         }
+foreach (var key in english.Keys)
+    if (!catalogKeys.Contains(key)) Error("English: " + key + " has no token in SorceryLocalizationKeys.cs.");
 Console.WriteLine($"Localization validation: {errors} error(s), {warnings} warning(s).");
 return errors == 0 ? 0 : 1;

@@ -9,9 +9,9 @@ namespace ReddeqsUtilitySorcery.Core
         private readonly Creatures.RunicDeerDebug deer;
         private readonly Creatures.RunicBearDebug bear;
         public override string Name => ModConstants.ConfigCommand;
-        public override string Help => SorceryLocalization.Translate(SorceryText.ConfigReloadHelp) + "\n"
-            + SorceryLocalization.Translate(Progression.EarlyProgressionIds.DeerCommandHelp) + "\n"
-            + SorceryLocalization.Translate(SorceryText.DebugDreamHelp) + "\n" + SorceryLocalization.Translate(Creatures.RunicBearIds.Help);
+        public override string Help => SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.ConfigReloadHelp) + "\n"
+            + SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.RunicDeerHelp) + "\n"
+            + SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.DebugDreamHelp) + "\n" + SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.RunicBearHelp);
         internal ConfigReloadCommand(ConfigReloadService service, Creatures.RunicDeerDebug deer, Creatures.RunicBearDebug bear)
         { this.service = service; this.deer = deer; this.bear = bear; }
         public override void Run(string[] args)
@@ -24,7 +24,7 @@ namespace ReddeqsUtilitySorcery.Core
                 if (Console.instance) Console.instance.Print(Help);
                 return;
             }
-            var result = service.Reload(true) ? SorceryText.ConfigReloadSuccess : SorceryText.ConfigReloadFailure;
+            var result = service.Reload(true) ? SorceryLocalizationKeys.Commands.ConfigReloadSuccess : SorceryLocalizationKeys.Commands.ConfigReloadFailure;
             if (Console.instance) Console.instance.Print(SorceryLocalization.Translate(result));
         }
     }

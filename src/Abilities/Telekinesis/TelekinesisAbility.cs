@@ -1,10 +1,11 @@
+using ReddeqsUtilitySorcery.Localization;
 namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 {
     internal sealed class TelekinesisAbility : IUtilityAbility
     {
         private readonly TelekinesisConfig config;
         public AbilityDefinition Definition { get; } = new AbilityDefinition(
-            TelekinesisIds.Ability, TelekinesisIds.Name, TelekinesisIds.Description);
+            TelekinesisIds.Ability, SorceryLocalizationKeys.Abilities.TelekinesisName, SorceryLocalizationKeys.Abilities.TelekinesisDescription);
         internal TelekinesisAbility(TelekinesisConfig config) { this.config = config; }
 
         public AbilityResult Validate(AbilityContext context)

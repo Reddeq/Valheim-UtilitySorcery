@@ -959,3 +959,11 @@ But the second most important property is:
 `the project must not become an abstract framework for abilities that do not exist yet`
 
 Build the smallest clean system that satisfies the current gameplay requirements while keeping the known next steps possible.
+
+# Test profile deployment
+
+The user has authorized installing every new successful mod build into the local Test profile.
+Keep `TestProfilePluginPath` configured in ignored `Build.local.props`; never put machine-specific paths into tracked files.
+The `DeployToTestProfile` build target copies the mod DLL and current translation JSON files automatically after successful compilation and Unity synchronization.
+After builds, verify deployment succeeded; do not finish by merely providing a DLL path for manual installation.
+Preserve profile configuration, saves and dependency binaries. Do not launch or restart Valheim unless requested.

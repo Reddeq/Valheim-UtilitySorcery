@@ -140,4 +140,20 @@
     <Copy SourceFiles="@(_UnityAssembly)" DestinationFolder="$(UnityAssembliesPath)" SkipUnchangedFiles="true" />
     <Message Text="CopyToUnity: synchronized @(_UnityAssembly->'%(Filename)%(Extension)', ', ') to $(UnityAssembliesPath)." Importance="high" />
   </Target>
+  <!-- A local opt-in path keeps profile locations out of version control.
+       Run after both compilation and the existing Unity synchronization succeed. -->
+  <Target Name="DeployToTestProfile" AfterTargets="Build" DependsOnTargets="CopyToUnity"
+          Condition="'$(TestProfilePluginPath)' != '' and '$(DesignTimeBuild)' != 'true'">
+    <Error Condition="!Exists('$(TestProfilePluginPath)/../../core/BepInEx.dll')"
+           Text="DeployToTestProfile: TestProfilePluginPath must point to a mod folder under an installed profile's BepInEx/plugins." />
+    <ItemGroup>
+      <_TestProfileTranslation Include="$(MSBuildProjectDirectory)/Translations/**/*.json" />
+    </ItemGroup>
+    <MakeDir Directories="$(TestProfilePluginPath)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(TestProfilePluginPath)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_TestProfileTranslation)"
+          DestinationFiles="@(_TestProfileTranslation->'$(TestProfilePluginPath)/Translations/%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <Message Text="DeployToTestProfile: installed $(TargetFileName) and translations to $(TestProfilePluginPath)." Importance="high" />
+  </Target>
 </Project>

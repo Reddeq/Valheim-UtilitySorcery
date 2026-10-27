@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using ReddeqsUtilitySorcery.Core;
 using System;
 using System.Collections.Generic;
@@ -42,7 +43,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                 if (Creature != null) return;
                 var antler = PrefabManager.Instance.GetPrefab(SorceryPrefabIds.Items.RunicAntler);
                 if (!antler || !PrefabManager.Instance.GetPrefab("Deer")) return;
-                var creatureConfig = new CreatureConfig { Name = EarlyProgressionIds.DeerName };
+                var creatureConfig = new CreatureConfig { Name = SorceryLocalizationKeys.Creatures.RunicDeerName };
                 creatureConfig.AddSpawnConfig(new SpawnConfig { Name = SorceryPrefabIds.Creatures.RunicDeer, Biome = Heightmap.Biome.BlackForest,
                     WorldSpawnEnabled = Config.Enabled.Value, SpawnChance = Config.SpawnChance.Value, SpawnInterval = Config.SpawnInterval.Value,
                     MaxSpawned = Config.MaxSpawned.Value, MinGroupSize = 1, MaxGroupSize = Config.GroupSize.Value,

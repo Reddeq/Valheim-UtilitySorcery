@@ -79,7 +79,7 @@ namespace ReddeqsUtilitySorcery.UI
         private void OnDebugCompleted(Player player, bool success)
         {
             if (player != owner) return;
-            status = success ? null : SorceryText.OperationUnavailable;
+            status = success ? null : SorceryLocalizationKeys.UI.ProgressionOperationUnavailable;
             if (success && abilityPage != null) flashKey = abilityPage + (modifierPage == null ? "" : "/" + modifierPage);
             localizationChanged = true;
         }
@@ -94,7 +94,7 @@ namespace ReddeqsUtilitySorcery.UI
             {
                 if (!IsOpen && !opening && PlayerAuthority.IsLocalOwner(player) && player.IsSitting())
                     Effects.AbilityEffectEvents.Failure(player, persistence.SelectedAbility(player),
-                        AbilityResult.Failed(AbilityFailure.Rejected, SorceryText.TranceLocked));
+                        AbilityResult.Failed(AbilityFailure.Rejected, SorceryLocalizationKeys.UI.TranceLocked));
                 return false;
             }
             opening = true;
@@ -178,8 +178,8 @@ namespace ReddeqsUtilitySorcery.UI
             if (slot.HasValue && assigningAbility != null)
             {
                 if (progression.AssignSlot(owner, slot.Value, assigningAbility))
-                { flashKey = "slot/" + slot.Value; status = TranceText.Assigned; assigningAbility = null; }
-                else status = SorceryText.Unavailable;
+                { flashKey = "slot/" + slot.Value; status = SorceryLocalizationKeys.UI.TranceAssigned; assigningAbility = null; }
+                else status = SorceryLocalizationKeys.UI.ProgressionUnavailable;
             }
             else if (slot == null) assigningAbility = null;
             abilityPage = ability; modifierPage = modifier; slotPage = slot; confirmingMark = false;
@@ -208,8 +208,8 @@ namespace ReddeqsUtilitySorcery.UI
             if (assigningAbility != null)
             {
                 info.Illustration(assets.Rune(assigningAbility), registry.TryGet(assigningAbility, out var a) ? assets.Color(a.Definition) : Color.white);
-                info.Label(TranceText.ChooseSlot, 27); info.Label(TranceText.AssignHint, 20);
-                info.Action(TranceText.Cancel, () => assigningAbility = null);
+                info.Label(SorceryLocalizationKeys.UI.TranceChooseSlot, 27); info.Label(SorceryLocalizationKeys.UI.TranceAssignHint, 20);
+                info.Action(SorceryLocalizationKeys.UI.TranceCancel, () => assigningAbility = null);
             }
             else if (slotId.HasValue)
             {
@@ -217,12 +217,12 @@ namespace ReddeqsUtilitySorcery.UI
                 if (slot == null) return;
                 var filled = registry.TryGet(slot.abilityId, out var assigned);
                 info.Illustration(filled ? assets.Rune(slot.abilityId) : assets.BaseRune, filled ? assets.Color(assigned.Definition) : TranceWidgets.Bronze);
-                info.Label(SorceryLocalization.Format(TranceText.SlotTitle, slot.id), 29);
-                info.Label(filled ? assigned.Definition.NameToken : SorceryText.Empty);
-                if (data.activeSlot == slot.id) info.Label(TranceText.CurrentSlot, 18);
-                if (filled) info.Action(TranceText.Unassign, () =>
-                { status = progression.AssignSlot(owner, slot.id, null) ? TranceText.Removed : SorceryText.Unavailable; flashKey = "slot/" + slot.id; });
-                info.Label(TranceText.ReplaceHint, 19);
+                info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.TranceSlotTitle, slot.id), 29);
+                info.Label(filled ? assigned.Definition.NameToken : SorceryLocalizationKeys.UI.CommonEmpty);
+                if (data.activeSlot == slot.id) info.Label(SorceryLocalizationKeys.UI.TranceCurrentSlot, 18);
+                if (filled) info.Action(SorceryLocalizationKeys.UI.TranceUnassign, () =>
+                { status = progression.AssignSlot(owner, slot.id, null) ? SorceryLocalizationKeys.UI.TranceRemoved : SorceryLocalizationKeys.UI.ProgressionUnavailable; flashKey = "slot/" + slot.id; });
+                info.Label(SorceryLocalizationKeys.UI.TranceReplaceHint, 19);
             }
             else if (abilityId != null && registry.TryGet(abilityId, out var ability))
             {
@@ -237,56 +237,56 @@ namespace ReddeqsUtilitySorcery.UI
                 if (parameter != null) info.Label(definition.NameToken, 18, assets.Color(definition));
                 info.Label(parameter == null ? definition.DescriptionToken : AbilityUI.Description(parameter), 21);
                 info.Separator();
-                info.Label(learned ? SorceryText.Learned : SorceryText.Unlearned, 20);
-                if (learned) info.Label(active ? (parameter == null ? TranceText.InSlot : TranceText.Enabled) : TranceText.Inactive, 19, active ? assets.Color(definition) : (Color?)null);
-                if (parameter != null && !learnedAbility) info.Label(TranceText.RequiresAbility, 19, new Color(0.77f, 0.53f, 0.4f));
+                info.Label(learned ? SorceryLocalizationKeys.UI.AbilityLearned : SorceryLocalizationKeys.UI.AbilityUnlearned, 20);
+                if (learned) info.Label(active ? (parameter == null ? SorceryLocalizationKeys.UI.TranceInSlot : SorceryLocalizationKeys.UI.TranceEnabled) : SorceryLocalizationKeys.UI.TranceInactive, 19, active ? assets.Color(definition) : (Color?)null);
+                if (parameter != null && !learnedAbility) info.Label(SorceryLocalizationKeys.UI.TranceRequiresAbility, 19, new Color(0.77f, 0.53f, 0.4f));
                 if (!learned)
                 {
                     var hasRule = resources.Inspect(owner, abilityId, modifierId, out var required, out var owned, out var prerequisites);
                     displayedOwned = owned;
-                    info.Label(TranceText.UnlockCost, 19);
+                    info.Label(SorceryLocalizationKeys.UI.TranceUnlockCost, 19);
                     if (hasRule)
                     {
-                        info.Label(SorceryLocalization.Format(TranceText.ResourceCount, Localize(resources.ItemName(abilityId, modifierId)), owned, required), 21,
+                        info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.TranceResourceCount, Localize(resources.ItemName(abilityId, modifierId)), owned, required), 21,
                             owned >= required ? new Color(0.56f, 0.73f, 0.6f) : new Color(0.84f, 0.54f, 0.4f));
-                        info.Label(prerequisites ? TranceText.RequirementsMet : TranceText.RequirementsMissing, 18);
-                        if (!CanManageProgression) info.Action(TranceText.Learn, () =>
+                        info.Label(prerequisites ? SorceryLocalizationKeys.UI.TranceRequirementsMet : SorceryLocalizationKeys.UI.TranceRequirementsMissing, 18);
+                        if (!CanManageProgression) info.Action(SorceryLocalizationKeys.UI.TranceLearn, () =>
                         {
                             Purchase(abilityId, modifierId);
                         }, prerequisites && owned >= required);
                     }
-                    else info.Label(TranceText.NoUnlock, 19);
+                    else info.Label(SorceryLocalizationKeys.UI.TranceNoUnlock, 19);
                 }
                 else if (parameter != null && learnedAbility)
-                    info.Action(active ? TranceText.Disable : TranceText.Enable, () =>
+                    info.Action(active ? SorceryLocalizationKeys.UI.TranceDisable : SorceryLocalizationKeys.UI.TranceEnable, () =>
                     {
                         var success = progression.SetModifier(owner, abilityId, modifierId, !active);
-                        status = success ? null : SorceryText.Unavailable;
+                        status = success ? null : SorceryLocalizationKeys.UI.ProgressionUnavailable;
                         if (success) flashKey = abilityId + "/" + modifierId;
                     });
                 else if (parameter == null)
                 {
-                    info.Action(TranceText.Assign, () => { assigningAbility = abilityId; status = null; }, data.slots.Count > 0);
+                    info.Action(SorceryLocalizationKeys.UI.TranceAssign, () => { assigningAbility = abilityId; status = null; }, data.slots.Count > 0);
                     foreach (var slot in data.slots)
-                        if (slot.abilityId == abilityId) info.DetailAction(SorceryLocalization.Format(TranceText.RemoveSlot, slot.id), () =>
-                        { status = progression.AssignSlot(owner, slot.id, null) ? TranceText.Removed : SorceryText.Unavailable; });
-                    if (data.slots.Count == 0) info.Label(TranceText.NoSlots, 19);
+                        if (slot.abilityId == abilityId) info.DetailAction(SorceryLocalization.Format(SorceryLocalizationKeys.UI.TranceRemoveSlot, slot.id), () =>
+                        { status = progression.AssignSlot(owner, slot.id, null) ? SorceryLocalizationKeys.UI.TranceRemoved : SorceryLocalizationKeys.UI.ProgressionUnavailable; });
+                    if (data.slots.Count == 0) info.Label(SorceryLocalizationKeys.UI.TranceNoSlots, 19);
                 }
                 if (parameter == null && definition.Parameters.Count > 0)
                 {
-                    info.Separator(); info.Label(TranceText.Modifiers, 18);
+                    info.Separator(); info.Label(SorceryLocalizationKeys.UI.TranceModifiers, 18);
                     foreach (var p in definition.Parameters)
                     {
-                        var state = !SorceryProgression.ModifierLearned(data, abilityId, p.Id) ? SorceryText.Unlearned
-                            : SorceryProgression.Parameter(data, abilityId, p.Id) ? TranceText.Enabled : TranceText.Inactive;
-                        info.Label(SorceryLocalization.Format(SorceryText.ParameterState, Localize(p.NameToken), Localize(state)), 18);
+                        var state = !SorceryProgression.ModifierLearned(data, abilityId, p.Id) ? SorceryLocalizationKeys.UI.AbilityUnlearned
+                            : SorceryProgression.Parameter(data, abilityId, p.Id) ? SorceryLocalizationKeys.UI.TranceEnabled : SorceryLocalizationKeys.UI.TranceInactive;
+                        info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ParameterState, Localize(p.NameToken), Localize(state)), 18);
                     }
                 }
                 if (CanManageProgression)
                 {
-                    info.Separator(); info.Label(SorceryText.DebugMode, 17);
-                    info.DetailAction(learned ? (parameter == null ? SorceryText.RevokeAbility : SorceryText.RevokeModifier)
-                        : (parameter == null ? SorceryText.GrantAbility : SorceryText.GrantModifier), () =>
+                    info.Separator(); info.Label(SorceryLocalizationKeys.UI.ProgressionDebugMode, 17);
+                    info.DetailAction(learned ? (parameter == null ? SorceryLocalizationKeys.UI.ProgressionRevokeAbility : SorceryLocalizationKeys.UI.ProgressionRevokeModifier)
+                        : (parameter == null ? SorceryLocalizationKeys.UI.ProgressionGrantAbility : SorceryLocalizationKeys.UI.ProgressionGrantModifier), () =>
                         DebugOperation(parameter == null ? (learned ? DebugProgressionOperation.RevokeAbility : DebugProgressionOperation.UnlockAbility)
                         : (learned ? DebugProgressionOperation.RevokeModifier : DebugProgressionOperation.UnlockModifier), abilityId, modifierId ?? ""), parameter == null || learnedAbility || learned);
                 }
@@ -297,7 +297,7 @@ namespace ReddeqsUtilitySorcery.UI
                 else
                 {
                     RenderDebugSlots(data);
-                    info.DetailAction(TranceText.Overview, ReturnToMark);
+                    info.DetailAction(SorceryLocalizationKeys.UI.TranceOverview, ReturnToMark);
                 }
             }
             info.End();
@@ -306,49 +306,49 @@ namespace ReddeqsUtilitySorcery.UI
         {
             var tier = data.highestUnlockedMarkTier;
             info.Illustration(assets.BaseRune, TranceWidgets.Bronze);
-            info.Label(SorceryLocalization.Format(SorceryText.MarkHeading, tier), 26);
-            info.DetailAction(SorceryText.GetMark, () =>
+            info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.MarkHeading, tier), 26);
+            info.DetailAction(SorceryLocalizationKeys.UI.MarkAcquire, () =>
             {
                 status = marks.Acquire(owner, expectedTier: tier);
-                confirmingMark = status == SorceryText.MarkRestoreWarning;
+                confirmingMark = status == SorceryLocalizationKeys.UI.MarkRestoreWarning;
                 confirmingMarkTier = tier;
             });
             if (status != null) info.Label(status, 20);
             if (confirmingMark)
             {
-                info.Label(SorceryText.Cost, 18);
-                info.Label(SorceryLocalization.Format(SorceryText.XpCost, marks.GetMarkCost(owner)), 18);
-                info.DetailAction(SorceryText.Confirm, () =>
+                info.Label(SorceryLocalizationKeys.UI.MarkCost, 18);
+                info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.XpCost, marks.GetMarkCost(owner)), 18);
+                info.DetailAction(SorceryLocalizationKeys.UI.MarkRestoreConfirm, () =>
                 {
                     if (!confirmingMark || confirmingMarkTier != tier) return;
                     confirmingMark = false;
                     status = marks.Acquire(owner, confirmReplacement: true, expectedTier: tier);
                 });
-                info.DetailAction(TranceText.Cancel, () => { confirmingMark = false; status = null; });
+                info.DetailAction(SorceryLocalizationKeys.UI.TranceCancel, () => { confirmingMark = false; status = null; });
             }
             RenderDebugSlots(data);
         }
         private void RenderDebugSlots(PlayerSorceryData data)
         {
             if (!CanManageProgression) return;
-            info.Separator(); info.Label(SorceryText.DebugMode, 17);
-            info.DetailAction(SorceryText.AddSlot, () => DebugOperation(DebugProgressionOperation.AddSlot), data.slots.Count < SorceryProgression.MaximumSlots);
-            info.DetailAction(SorceryText.RemoveSlot, () => DebugOperation(DebugProgressionOperation.RemoveSlot), data.slots.Count > 0);
+            info.Separator(); info.Label(SorceryLocalizationKeys.UI.ProgressionDebugMode, 17);
+            info.DetailAction(SorceryLocalizationKeys.UI.ProgressionAddSlot, () => DebugOperation(DebugProgressionOperation.AddSlot), data.slots.Count < SorceryProgression.MaximumSlots);
+            info.DetailAction(SorceryLocalizationKeys.UI.ProgressionRemoveSlot, () => DebugOperation(DebugProgressionOperation.RemoveSlot), data.slots.Count > 0);
         }
         private void Purchase(string abilityId, string modifierId)
         {
             if (!resources.Inspect(owner, abilityId, modifierId, out var required, out var owned, out var prerequisites))
-            { status = TranceText.NoUnlock; return; }
-            if (!prerequisites) { status = TranceText.RequirementsMissing; return; }
-            if (owned < required) { status = EarlyProgressionIds.Missing; return; }
+            { status = SorceryLocalizationKeys.UI.TranceNoUnlock; return; }
+            if (!prerequisites) { status = SorceryLocalizationKeys.UI.TranceRequirementsMissing; return; }
+            if (owned < required) { status = SorceryLocalizationKeys.Messages.ProgressionResourcesMissing; return; }
             var success = resources.Purchase(owner, abilityId, modifierId);
-            status = success ? TranceText.Learned : SorceryText.Unavailable;
+            status = success ? SorceryLocalizationKeys.UI.TranceLearnSuccess : SorceryLocalizationKeys.UI.ProgressionUnavailable;
             if (success) flashKey = abilityId + (modifierId == null ? "" : "/" + modifierId);
         }
         private void DebugOperation(DebugProgressionOperation operation, string abilityId = "", string modifierId = "")
         {
-            status = TranceText.Pending;
-            if (!progression.RequestDebug(owner, operation, abilityId, modifierId)) status = SorceryText.OperationUnavailable;
+            status = SorceryLocalizationKeys.UI.TrancePending;
+            if (!progression.RequestDebug(owner, operation, abilityId, modifierId)) status = SorceryLocalizationKeys.UI.ProgressionOperationUnavailable;
         }
         internal static string Localize(string token) => SorceryLocalization.Translate(token);
         private void Invoke(Action action)

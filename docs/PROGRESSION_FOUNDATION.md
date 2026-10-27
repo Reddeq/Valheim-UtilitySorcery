@@ -20,7 +20,7 @@
 - `src/Progression/SorceryPersistence.cs` — чтение v1/v2/v3, валидация новых данных, закрытый путь записи, уведомления.
 - `src/Core/ModConfig.cs` — серверный Progression.DebugMode=false.
 - `src/Core/ModConstants.cs`, `ReddeqsUtilitySorcery.csproj` — версия 0.3.4 для согласованной сетевой совместимости.
-- `src/Core/SorceryText.cs` — стабильные токены новых надписей.
+- `src/Localization/SorceryLocalizationKeys.cs` — стабильные токены новых надписей.
 - `src/Input/SorceryInput.cs` — отклонённый вход сидя остаётся отдельным действием без применения способности.
 - `src/UI/SorceryUI.cs` — единый доступ, отсутствие автоматической выдачи, debug-инструменты и обновление открытого меню.
 - `src/UI/AbilityUI.cs` — отдельные изучение/активация модификаторов, отзыв способностей, отображение заблокированного состояния.

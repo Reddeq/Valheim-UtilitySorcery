@@ -1,14 +1,14 @@
 {
-  "rus_blink": "Сдвиг",
-  "rus_blink_description": "Телепортация в направлении взгляда.",
-  "rus_air_blink": "Воздушный сдвиг",
-  "rus_air_blink_description": "Позволяет переместиться в воздух.",
-  "us_telekinesis_name": "Телекинез",
-  "us_telekinesis_description": "Перемещает и бросает физические объекты.",
-  "us_active_defensive_shift": "Активный защитный сдвиг",
-  "us_passive_defensive_shift": "Пассивный защитный сдвиг",
-  "us_active_defensive_shift_description": "Заменяет обычное уклонение на сдвиг, использует эйтр. При отсутствии эйтра активируется обычное уклонение.",
-  "us_passive_defensive_shift_description": "Резервирует часть максимального эйтра, чтобы держать наготове заряд автоматического защитного сдвига.",
-  "us_offensive_shift": "Атакующий сдвиг",
-  "us_offensive_shift_description": "При наведении на существо перемещает за его спину."
+  "reddequs_ability_blink_description": "Телепортация в направлении взгляда.",
+  "reddequs_ability_blink_name": "Сдвиг",
+  "reddequs_ability_telekinesis_description": "Перемещает и бросает физические объекты.",
+  "reddequs_ability_telekinesis_name": "Телекинез",
+  "reddequs_modifier_active_defensive_shift_description": "Заменяет обычное уклонение на сдвиг, использует эйтр. При отсутствии эйтра активируется обычное уклонение.",
+  "reddequs_modifier_active_defensive_shift_name": "Активный защитный сдвиг",
+  "reddequs_modifier_air_blink_description": "Позволяет переместиться в воздух.",
+  "reddequs_modifier_air_blink_name": "Воздушный сдвиг",
+  "reddequs_modifier_offensive_shift_description": "При наведении на существо перемещает за его спину.",
+  "reddequs_modifier_offensive_shift_name": "Атакующий сдвиг",
+  "reddequs_modifier_passive_defensive_shift_description": "Резервирует часть максимального эйтра, чтобы держать наготове заряд автоматического защитного сдвига.",
+  "reddequs_modifier_passive_defensive_shift_name": "Пассивный защитный сдвиг"
 }

@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using ReddeqsUtilitySorcery.Core;
 using System;
 using BepInEx.Logging;
@@ -23,15 +24,15 @@ namespace ReddeqsUtilitySorcery.Items
         {
             try
             {
-                Add(SorceryPrefabIds.Items.RunicAntler, "HardAntler", EarlyProgressionIds.AntlerName, EarlyProgressionIds.AntlerDescription, null);
-                Add(SorceryPrefabIds.Items.RunicClaw, "WolfFang", EarlyProgressionIds.ClawName, EarlyProgressionIds.ClawDescription, null);
-                Add(SorceryPrefabIds.Items.TelekinesisRuneHide, "BjornHide", EarlyProgressionIds.TelekinesisHideName, EarlyProgressionIds.TelekinesisHideDescription,
+                Add(SorceryPrefabIds.Items.RunicAntler, "HardAntler", SorceryLocalizationKeys.Items.RunicAntlerName, SorceryLocalizationKeys.Items.RunicAntlerDescription, null);
+                Add(SorceryPrefabIds.Items.RunicClaw, "WolfFang", SorceryLocalizationKeys.Items.RunicClawName, SorceryLocalizationKeys.Items.RunicClawDescription, null);
+                Add(SorceryPrefabIds.Items.TelekinesisRuneHide, "BjornHide", SorceryLocalizationKeys.Items.TelekinesisRuneHideName, SorceryLocalizationKeys.Items.TelekinesisRuneHideDescription,
                     new ItemConfig { Enabled = true, CraftingStation = config.RuneHideStation.Value, MinStationLevel = 1, Amount = 1,
                         Requirements = new[] { new RequirementConfig("BjornHide", 1), new RequirementConfig(SorceryPrefabIds.Items.RunicClaw, 1) } });
-                Add(SorceryPrefabIds.Items.BlinkRuneHide, "DeerHide", EarlyProgressionIds.HideName, EarlyProgressionIds.HideDescription,
+                Add(SorceryPrefabIds.Items.BlinkRuneHide, "DeerHide", SorceryLocalizationKeys.Items.BlinkRuneHideName, SorceryLocalizationKeys.Items.BlinkRuneHideDescription,
                     new ItemConfig { Enabled = true, CraftingStation = config.RuneHideStation.Value, MinStationLevel = 1, Amount = 1,
                         Requirements = new[] { new RequirementConfig("DeerHide", 1), new RequirementConfig(SorceryPrefabIds.Items.RunicAntler, 1) } });
-                food = Add(SorceryPrefabIds.Items.RunicVenison, "CookedDeerMeat", EarlyProgressionIds.FoodName, EarlyProgressionIds.FoodDescription,
+                food = Add(SorceryPrefabIds.Items.RunicVenison, "CookedDeerMeat", SorceryLocalizationKeys.Items.RunicVenisonName, SorceryLocalizationKeys.Items.RunicVenisonDescription,
                     new ItemConfig { Enabled = true, CraftingStation = "piece_cauldron", MinStationLevel = 1, Amount = 1,
                         Requirements = new[] { new RequirementConfig("CookedDeerMeat", 1), new RequirementConfig(SorceryPrefabIds.Items.RunicAntler, 1) } });
                 ApplyConfiguration();
@@ -49,10 +50,10 @@ namespace ReddeqsUtilitySorcery.Items
             {
                 item.ItemDrop.m_itemData.m_shared.m_maxStackSize = 50;
                 item.ItemDrop.m_itemData.m_shared.m_questItem = false;
-                var icon = icons.Resolve(id);
-                if (icon) item.ItemDrop.m_itemData.m_shared.m_icons = new[] { icon };
-                visuals.Apply(item.ItemPrefab, id);
             }
+            var icon = icons.Resolve(id);
+            if (icon) item.ItemDrop.m_itemData.m_shared.m_icons = new[] { icon };
+            visuals.Apply(item.ItemPrefab, id);
             if (!ItemManager.Instance.AddItem(item)) throw new InvalidOperationException("Item registration rejected: " + id);
             return item;
         }

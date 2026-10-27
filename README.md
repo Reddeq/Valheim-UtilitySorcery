@@ -62,9 +62,9 @@ Unity physics/JSON modules and Harmony already bundled with BepInEx. No download
 1. Set `VALHEIM_INSTALL` to the Valheim root and `BEPINEX_PATH` to the installed BepInEx directory; restart your terminal/IDE. Optionally copy `Build.local.props.example` to ignored `Build.local.props` to adjust `JotunnRelativePath`.
 2. Run `./build.ps1 -RunChecks`.
 3. Output: `bin/Release/netstandard2.1/ReddeqsUtilitySorcery.dll`.
-4. Install only the mod DLL under the desired profile's `BepInEx/plugins`.
+4. For automatic installation, set `TestProfilePluginPath` in ignored `Build.local.props` to the mod folder under the test profile's `BepInEx/plugins`. Each successful mod build copies its DLL and `Translations` there. Otherwise install the DLL and `Translations` manually.
 
-The build does not install the DLL or launch Valheim.
+`DeployToTestProfile` runs after compilation and Unity synchronization succeed, including builds started outside `build.ps1`. Its destination must belong to an installed BepInEx profile. Only the mod DLL and translation JSON files are copied; dependencies, configuration and saves are preserved. File-copy failures fail the build. The build does not launch Valheim; restart a running game to load a new DLL.
 After successful compilation, `CopyToUnity` creates and synchronizes
 `unity/Reddeq-UtilitySorceryAssets/Assets/Assemblies` using `SkipUnchangedFiles=true`.
 The Unity project path is relative to the `.csproj`, independent of a solution or working directory;

@@ -31,6 +31,14 @@
         "assets/textures/telekinezis.png"
       ],
       "prompt": "Composite edit. Image 1 is the actual dark brown Valheim BjornHide bear pelt inventory icon; preserve its irregular bear-hide silhouette, orientation, dark brown fur and painted Valheim inventory style. Image 2 is the exact Telekinesis rune to burn onto its center: two straight vertical legs, with the LEFT upright continuing into a rounded arch across the top to the right upright, like an asymmetrically arched inverted U. Preserve the exact glyph, do not replace with other symbols or add decorations. Burn this rune into the fur: dark subtly charred edges, cool pale blue/cyan glowing grooves integrated with the pelt surface, not a hovering badge. Keep the entire hide visible and dark fur dominant. No extra objects, text, frames or background. Truly transparent background. Single centered square inventory icon, readable at 64x64 pixels."
+    },
+    {
+      "file": "runic_venison.png",
+      "referenceInputs": [
+        "Valheim CookedDeerMeat inventory sprite (deer_meat_cooked)",
+        "assets/icons/items/runic_antler.png"
+      ],
+      "prompt": "Edit target: image 1 is the actual Valheim cooked deer meat (CookedDeerMeat) inventory sprite. Image 2 is the finished Runic Antler icon and is a STYLE/COLOR REFERENCE ONLY. Create the Strange Venison inventory icon: preserve the original cooked deer meat silhouette, angle, warm roasted brown surface, pale exposed bone ends, and recognizable simple painted low-resolution Valheim inventory art. Add magical violet-purple Blink glow tracing the meat's outer edge and a soft purple halo, matching the glow color and strength in image 2. Keep the food itself brown and appetizing, not recolored solid purple. No antler, no rune, no plate, no additional objects, no text or frame. Single centered square game inventory icon with generous transparent padding around the entire glow; readable at 64x64 pixels. Genuinely transparent background."
     }
   ]
 }

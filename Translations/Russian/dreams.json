@@ -1,9 +1,10 @@
 {
-  "rus_dream_exit": "Пробудиться",
-  "rus_dream_busy": "Сновидение занято. Попробуйте позже.",
-  "rus_dream_failed": "Не удалось попасть в сновидение. Выполняется безопасное возвращение.",
-  "rus_dream_invalid": "Здесь нельзя войти в сновидение.",
-  "rus_dream_active": "Вы вошли в сновидение.",
-  "rus_dream_returned": "Вы пробудились.",
-  "rus_dream_denied": "Отладочные команды сновидений отключены на сервере."
+  "reddequs_dream_debug_denied": "Отладочные команды сновидений отключены на сервере.",
+  "reddequs_dream_entry_failed": "Не удалось попасть в сновидение. Выполняется безопасное возвращение.",
+  "reddequs_dream_entry_invalid": "Здесь нельзя войти в сновидение.",
+  "reddequs_dream_exit_action": "Пробудиться",
+  "reddequs_dream_session_busy": "Сновидение занято. Попробуйте позже.",
+  "reddequs_dream_session_entered": "Вы вошли в сновидение.",
+  "reddequs_dream_session_returned": "Вы пробудились.",
+  "reddequs_effect_dreaming_name": "Сонливость"
 }

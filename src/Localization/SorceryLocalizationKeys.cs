@@ -1,0 +1,181 @@
+namespace ReddeqsUtilitySorcery.Localization
+{
+    // Translation tokens only; these are separate from gameplay, protocol and save IDs.
+    public static class SorceryLocalizationKeys
+    {
+        public static class Skills
+        {
+            public const string UtilitySorceryDescription = "$reddequs_skill_utility_sorcery_description";
+            public const string UtilitySorceryName = "$reddequs_skill_utility_sorcery_name";
+        }
+
+        public static class Abilities
+        {
+            public const string BlinkDescription = "$reddequs_ability_blink_description";
+            public const string BlinkName = "$reddequs_ability_blink_name";
+            public const string TelekinesisDescription = "$reddequs_ability_telekinesis_description";
+            public const string TelekinesisName = "$reddequs_ability_telekinesis_name";
+        }
+
+        public static class Modifiers
+        {
+            public const string ActiveDefensiveShiftDescription = "$reddequs_modifier_active_defensive_shift_description";
+            public const string ActiveDefensiveShiftName = "$reddequs_modifier_active_defensive_shift_name";
+            public const string AirBlinkDescription = "$reddequs_modifier_air_blink_description";
+            public const string AirBlinkName = "$reddequs_modifier_air_blink_name";
+            public const string OffensiveShiftDescription = "$reddequs_modifier_offensive_shift_description";
+            public const string OffensiveShiftName = "$reddequs_modifier_offensive_shift_name";
+            public const string PassiveDefensiveShiftDescription = "$reddequs_modifier_passive_defensive_shift_description";
+            public const string PassiveDefensiveShiftName = "$reddequs_modifier_passive_defensive_shift_name";
+        }
+
+        public static class Items
+        {
+            public const string BlinkRuneHideDescription = "$reddequs_item_blink_rune_hide_description";
+            public const string BlinkRuneHideName = "$reddequs_item_blink_rune_hide_name";
+            public const string DreamPotionDescription = "$reddequs_item_dream_potion_description";
+            public const string DreamPotionName = "$reddequs_item_dream_potion_name";
+            public const string RunicAntlerDescription = "$reddequs_item_runic_antler_description";
+            public const string RunicAntlerName = "$reddequs_item_runic_antler_name";
+            public const string RunicClawDescription = "$reddequs_item_runic_claw_description";
+            public const string RunicClawName = "$reddequs_item_runic_claw_name";
+            public const string RunicVenisonDescription = "$reddequs_item_runic_venison_description";
+            public const string RunicVenisonName = "$reddequs_item_runic_venison_name";
+            public const string SorcerersMarkDescription = "$reddequs_item_sorcerers_mark_description";
+            public const string SorcerersMarkName = "$reddequs_item_sorcerers_mark_name";
+            public const string SorcerersPotionDescription = "$reddequs_item_sorcerers_potion_description";
+            public const string SorcerersPotionName = "$reddequs_item_sorcerers_potion_name";
+            public const string TelekinesisRuneHideDescription = "$reddequs_item_telekinesis_rune_hide_description";
+            public const string TelekinesisRuneHideName = "$reddequs_item_telekinesis_rune_hide_name";
+        }
+
+        public static class Creatures
+        {
+            public const string RunicBearDescription = "$reddequs_creature_runic_bear_description";
+            public const string RunicBearName = "$reddequs_creature_runic_bear_name";
+            public const string RunicDeerDescription = "$reddequs_creature_runic_deer_description";
+            public const string RunicDeerName = "$reddequs_creature_runic_deer_name";
+        }
+
+        public static class Effects
+        {
+            public const string DreamingName = "$reddequs_effect_dreaming_name";
+        }
+
+        public static class Equipment
+        {
+            public const string FocusEitrBonus = "$reddequs_equipment_focus_eitr_bonus";
+            public const string SorceryFocusName = "$reddequs_equipment_sorcery_focus_name";
+        }
+
+        public static class Commands
+        {
+            public const string ConfigReloadFailure = "$reddequs_command_config_reload_failure";
+            public const string ConfigReloadHelp = "$reddequs_command_config_reload_help";
+            public const string ConfigReloadSuccess = "$reddequs_command_config_reload_success";
+            public const string DebugDreamHelp = "$reddequs_command_debug_dream_help";
+            public const string DebugSkillHelp = "$reddequs_command_debug_skill_help";
+            public const string RunicBearDenied = "$reddequs_command_runic_bear_denied";
+            public const string RunicBearHelp = "$reddequs_command_runic_bear_help";
+            public const string RunicBearResult = "$reddequs_command_runic_bear_result";
+            public const string RunicDeerDenied = "$reddequs_command_runic_deer_denied";
+            public const string RunicDeerHelp = "$reddequs_command_runic_deer_help";
+            public const string RunicDeerResult = "$reddequs_command_runic_deer_result";
+        }
+
+        public static class Messages
+        {
+            public const string FocusRequired = "$reddequs_message_focus_required";
+            public const string ProgressionAwakened = "$reddequs_message_progression_awakened";
+            public const string ProgressionResourcesMissing = "$reddequs_message_progression_resources_missing";
+        }
+
+        public static class Dreams
+        {
+            public const string DebugDenied = "$reddequs_dream_debug_denied";
+            public const string EntryFailed = "$reddequs_dream_entry_failed";
+            public const string EntryInvalid = "$reddequs_dream_entry_invalid";
+            public const string ExitAction = "$reddequs_dream_exit_action";
+            public const string SessionBusy = "$reddequs_dream_session_busy";
+            public const string SessionEntered = "$reddequs_dream_session_entered";
+            public const string SessionReturned = "$reddequs_dream_session_returned";
+        }
+
+        public static class UI
+        {
+            public const string AbilityLearned = "$reddequs_ui_ability_learned";
+            public const string AbilityLearnFree = "$reddequs_ui_ability_learn_free";
+            public const string AbilitySettings = "$reddequs_ui_ability_settings";
+            public const string AbilityStatus = "$reddequs_ui_ability_status";
+            public const string AbilityUnlearned = "$reddequs_ui_ability_unlearned";
+            public const string ActiveSlotAssignment = "$reddequs_ui_active_slot_assignment";
+            public const string CommonBack = "$reddequs_ui_common_back";
+            public const string CommonClose = "$reddequs_ui_common_close";
+            public const string CommonEmpty = "$reddequs_ui_common_empty";
+            public const string CommonOff = "$reddequs_ui_common_off";
+            public const string CommonOn = "$reddequs_ui_common_on";
+            public const string CommonSlot = "$reddequs_ui_common_slot";
+            public const string MarkAcquire = "$reddequs_ui_mark_acquire";
+            public const string MarkAlreadyOwned = "$reddequs_ui_mark_already_owned";
+            public const string MarkCost = "$reddequs_ui_mark_cost";
+            public const string MarkFirstFree = "$reddequs_ui_mark_first_free";
+            public const string MarkHeading = "$reddequs_ui_mark_heading";
+            public const string MarkInventoryFull = "$reddequs_ui_mark_inventory_full";
+            public const string MarkReceived = "$reddequs_ui_mark_received";
+            public const string MarkRestoreConfirm = "$reddequs_ui_mark_restore_confirm";
+            public const string MarkRestoreWarning = "$reddequs_ui_mark_restore_warning";
+            public const string MarkTier = "$reddequs_ui_mark_tier";
+            public const string MarkUnlockedTier = "$reddequs_ui_mark_unlocked_tier";
+            public const string ParameterState = "$reddequs_ui_parameter_state";
+            public const string ProgressionAddSlot = "$reddequs_ui_progression_add_slot";
+            public const string ProgressionDebugMode = "$reddequs_ui_progression_debug";
+            public const string ProgressionGrantAbility = "$reddequs_ui_progression_grant_ability";
+            public const string ProgressionGrantModifier = "$reddequs_ui_progression_grant_modifier";
+            public const string ProgressionLocked = "$reddequs_ui_progression_locked";
+            public const string ProgressionOperationUnavailable = "$reddequs_ui_progression_operation_unavailable";
+            public const string ProgressionRemoveSlot = "$reddequs_ui_progression_remove_slot";
+            public const string ProgressionResourceCost = "$reddequs_ui_progression_resource_cost";
+            public const string ProgressionRevokeAbility = "$reddequs_ui_progression_revoke_ability";
+            public const string ProgressionRevokeModifier = "$reddequs_ui_progression_revoke_modifier";
+            public const string ProgressionUnavailable = "$reddequs_ui_progression_unavailable";
+            public const string SlotActive = "$reddequs_ui_slot_active";
+            public const string SlotAssignment = "$reddequs_ui_slot_assignment";
+            public const string TranceAbilities = "$reddequs_ui_trance_abilities";
+            public const string TranceAssign = "$reddequs_ui_trance_assign";
+            public const string TranceAssigned = "$reddequs_ui_trance_assigned";
+            public const string TranceAssignHint = "$reddequs_ui_trance_assign_hint";
+            public const string TranceCancel = "$reddequs_ui_trance_cancel";
+            public const string TranceChooseSlot = "$reddequs_ui_trance_choose_slot";
+            public const string TranceCurrentSlot = "$reddequs_ui_trance_current_slot";
+            public const string TranceDisable = "$reddequs_ui_trance_disable";
+            public const string TranceEnable = "$reddequs_ui_trance_enable";
+            public const string TranceEnabled = "$reddequs_ui_trance_enabled";
+            public const string TranceInactive = "$reddequs_ui_trance_inactive";
+            public const string TranceInSlot = "$reddequs_ui_trance_in_slot";
+            public const string TranceIntroduction = "$reddequs_ui_trance_introduction";
+            public const string TranceLearn = "$reddequs_ui_trance_learn";
+            public const string TranceLearnSuccess = "$reddequs_ui_trance_learn_success";
+            public const string TranceLocked = "$reddequs_ui_trance_locked";
+            public const string TranceModifiers = "$reddequs_ui_trance_modifiers";
+            public const string TranceNoSlots = "$reddequs_ui_trance_no_slots";
+            public const string TranceNoUnlock = "$reddequs_ui_trance_no_unlock";
+            public const string TranceOverview = "$reddequs_ui_trance_overview";
+            public const string TrancePending = "$reddequs_ui_trance_pending";
+            public const string TranceRemoved = "$reddequs_ui_trance_removed";
+            public const string TranceRemoveSlot = "$reddequs_ui_trance_remove_slot";
+            public const string TranceReplaceHint = "$reddequs_ui_trance_replace_hint";
+            public const string TranceRequirementsMet = "$reddequs_ui_trance_requirements_met";
+            public const string TranceRequirementsMissing = "$reddequs_ui_trance_requirements_missing";
+            public const string TranceRequiresAbility = "$reddequs_ui_trance_requires_ability";
+            public const string TranceResourceCount = "$reddequs_ui_trance_resource_count";
+            public const string TranceSlotCount = "$reddequs_ui_trance_slot_count";
+            public const string TranceSlots = "$reddequs_ui_trance_slots";
+            public const string TranceSlotTitle = "$reddequs_ui_trance_slot_title";
+            public const string TranceTitle = "$reddequs_ui_trance_title";
+            public const string TranceUnassign = "$reddequs_ui_trance_unassign";
+            public const string TranceUnlockCost = "$reddequs_ui_trance_unlock_cost";
+            public const string XpCost = "$reddequs_ui_xp_cost";
+        }
+
+    }
+}

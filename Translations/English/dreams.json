@@ -1,9 +1,10 @@
 {
-  "rus_dream_exit": "Wake up",
-  "rus_dream_busy": "The dream is busy. Try again later.",
-  "rus_dream_failed": "The dream could not be reached. Recovering to a safe place.",
-  "rus_dream_invalid": "You cannot enter a dream here.",
-  "rus_dream_active": "You have entered a dream.",
-  "rus_dream_returned": "You have awakened.",
-  "rus_dream_denied": "Dream development commands are disabled on this server."
+  "reddequs_dream_debug_denied": "Dream development commands are disabled on this server.",
+  "reddequs_dream_entry_failed": "The dream could not be reached. Recovering to a safe place.",
+  "reddequs_dream_entry_invalid": "You cannot enter a dream here.",
+  "reddequs_dream_exit_action": "Wake up",
+  "reddequs_dream_session_busy": "The dream is busy. Try again later.",
+  "reddequs_dream_session_entered": "You have entered a dream.",
+  "reddequs_dream_session_returned": "You have awakened.",
+  "reddequs_effect_dreaming_name": "Drowsiness"
 }

@@ -6,8 +6,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Blink
     internal sealed class OffensiveShiftConfig
     {
         internal const string Id = "offensiveShift";
-        internal const string Name = "$us_offensive_shift";
-        internal const string Description = "$us_offensive_shift_description";
         internal ConfigEntry<bool> Enabled { get; }
         internal ConfigEntry<bool> TargetingEnabled { get; }
         internal ConfigEntry<int> UnlockCost { get; }

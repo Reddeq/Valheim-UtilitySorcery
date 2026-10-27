@@ -19,3 +19,5 @@ Prefab ID, C#-имя, отображаемое название, ключ лок
 GUID `reddeq.utilitysorcery`, skill ID `reddeq.utility_sorcery`, команды, слот AzuEPI, ability/modifier ID, RPC, ZDO и ключи сохранений меняются только отдельной задачей с анализом совместимости. Предложения по ним: `IDENTIFIER_AUDIT.md`.
 
 До первого публичного релиза старые тестовые prefab ID заменены напрямую, без алиасов и миграторов. Старые тестовые предметы и миры могут работать некорректно. Сохранения автоматически не удаляются. После публичного релиза изменение persistent ID требует отдельной стратегии миграции.
+
+Ключи локализации используют отдельный стандарт `reddequs_<category>_<subject>_<purpose>` (lowercase snake_case), а не prefab-префикс. Все токены определены в `src/Localization/SorceryLocalizationKeys.cs`. Для имён и описаний применяются `_name` и `_description`; см. [LOCALIZATION.md](../LOCALIZATION.md).

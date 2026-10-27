@@ -30,11 +30,11 @@ namespace ReddeqsUtilitySorcery.Creatures
             var player = Player.m_localPlayer;
             if (!PlayerAuthority.IsLocalOwner(player) || !config.DebugMode.Value || !ZNet.instance
                 || !(ZNet.instance.IsServer() || SynchronizationManager.Instance.PlayerIsAdmin) || router == null)
-            { Print(RunicBearIds.Denied); return; }
+            { Print(SorceryLocalizationKeys.Commands.RunicBearDenied); return; }
             var count = 1;
             if (args.Length < 2 || args.Length > 3 || args[0] != "bear" || args[1] != "spawn" && args[1] != "remove"
                 || args.Length == 3 && (args[1] != "spawn" || !int.TryParse(args[2], out count)) || count < 1 || count > 10)
-            { Print(RunicBearIds.Help); return; }
+            { Print(SorceryLocalizationKeys.Commands.RunicBearHelp); return; }
             var packet = new ZPackage(); packet.Write(Guid.NewGuid().ToString("N")); packet.Write(args[1]); packet.Write(count);
             if (ZNet.instance.IsServer())
             {
@@ -100,7 +100,7 @@ namespace ReddeqsUtilitySorcery.Creatures
         private void Reply(long sender, int count)
         {
             if (!this || sender != Server) return;
-            Print(SorceryLocalization.Format(RunicBearIds.Result, count));
+            Print(SorceryLocalization.Format(SorceryLocalizationKeys.Commands.RunicBearResult, count));
         }
         private static void Print(string token) { if (Console.instance) Console.instance.Print(SorceryLocalization.Translate(token)); }
     }

@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using System;
 using System.Reflection;
 using BepInEx.Bootstrap;
@@ -86,7 +87,7 @@ namespace ReddeqsUtilitySorcery.Equipment
                     // Preserve OriginalName as the stable ID. AzuEPI exposes no public
                     // API for a separate label; only this verified model field is set.
                     if (global::Localization.instance != null)
-                        nameField.SetValue(slot, global::Localization.instance.Localize(ModConstants.MarkNameToken));
+                        nameField.SetValue(slot, global::Localization.instance.Localize(SorceryLocalizationKeys.Items.SorcerersMarkName));
                 }
             }
             catch (Exception exception)

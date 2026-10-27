@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using System;
 using Jotunn.Configs;
 using Jotunn.Managers;
@@ -12,8 +13,8 @@ namespace ReddeqsUtilitySorcery.Skills
             var type = SkillManager.Instance.AddSkill(new SkillConfig
             {
                 Identifier = ModConstants.SkillId,
-                Name = ModConstants.SkillNameToken,
-                Description = ModConstants.SkillDescriptionToken,
+                Name = SorceryLocalizationKeys.Skills.UtilitySorceryName,
+                Description = SorceryLocalizationKeys.Skills.UtilitySorceryDescription,
                 IncreaseStep = 1f
             });
             if (type == global::Skills.SkillType.None)

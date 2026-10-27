@@ -7,6 +7,8 @@ namespace ReddeqsUtilitySorcery.UI
 {
     internal static class TranceWidgets
     {
+        private static GameObject buttonClickPrefab;
+        private static bool warnedMissingClick;
         internal static readonly Color Ink = new Color(0.86f, 0.83f, 0.75f);
         internal static readonly Color Bronze = new Color(0.45f, 0.36f, 0.23f);
         internal static RectTransform Rect(string name, Transform parent, Vector2 position, Vector2 size)
@@ -50,8 +52,27 @@ namespace ReddeqsUtilitySorcery.UI
             var colors = button.colors; colors.highlightedColor = new Color(1f, 0.9f, 0.66f); colors.disabledColor = new Color(0.35f, 0.35f, 0.35f); button.colors = colors;
             var text = Text(rect, token, 19, Ink);
             Stretch(text.rectTransform); text.alignment = TextAnchor.MiddleCenter;
+            AddClickSound(button);
             button.onClick.AddListener(() => action());
             return button;
+        }
+        internal static void AddClickSound(Button button)
+        {
+            if (!buttonClickPrefab)
+                buttonClickPrefab = PrefabManager.Cache.GetPrefab<GameObject>(Core.ModConstants.NativeButtonSoundPrefab);
+            if (!buttonClickPrefab)
+            {
+                if (!warnedMissingClick)
+                {
+                    warnedMissingClick = true;
+                    Debug.LogWarning("Utility Sorcery: native menu click prefab is unavailable.");
+                }
+                return;
+            }
+            // Match Jotunn's native button setup. Register before the action callback:
+            // the action may immediately disable/rebuild the button or close the overlay.
+            var sound = button.GetComponent<ButtonSfx>() ?? button.gameObject.AddComponent<ButtonSfx>();
+            sound.m_sfxPrefab = buttonClickPrefab;
         }
         internal static void Clear(Transform root)
         { for (var i = root.childCount - 1; i >= 0; i--) { var obj = root.GetChild(i).gameObject; obj.SetActive(false); UnityEngine.Object.Destroy(obj); } }

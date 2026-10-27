@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Effects;
 using ReddeqsUtilitySorcery.Core;
@@ -15,11 +16,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Blink
         private readonly OffensiveShiftTargetResolver offensive;
         private readonly BlinkTeleport teleport = new BlinkTeleport();
         public AbilityDefinition Definition { get; } = new AbilityDefinition(
-            ModConstants.BlinkId, ModConstants.BlinkNameToken, ModConstants.BlinkDescriptionToken,
-            new AbilityParameterDefinition(ModConstants.AllowAirBlinkParameter, ModConstants.AirBlinkNameToken, ModConstants.AirBlinkDescriptionToken),
-            new AbilityParameterDefinition(DefensiveShiftIds.Active, DefensiveShiftIds.ActiveName, DefensiveShiftIds.ActiveDescription),
-            new AbilityParameterDefinition(DefensiveShiftIds.Passive, DefensiveShiftIds.PassiveName, DefensiveShiftIds.PassiveDescription),
-            new AbilityParameterDefinition(OffensiveShiftConfig.Id, OffensiveShiftConfig.Name, OffensiveShiftConfig.Description));
+            ModConstants.BlinkId, SorceryLocalizationKeys.Abilities.BlinkName, SorceryLocalizationKeys.Abilities.BlinkDescription,
+            new AbilityParameterDefinition(ModConstants.AllowAirBlinkParameter, SorceryLocalizationKeys.Modifiers.AirBlinkName, SorceryLocalizationKeys.Modifiers.AirBlinkDescription),
+            new AbilityParameterDefinition(DefensiveShiftIds.Active, SorceryLocalizationKeys.Modifiers.ActiveDefensiveShiftName, SorceryLocalizationKeys.Modifiers.ActiveDefensiveShiftDescription),
+            new AbilityParameterDefinition(DefensiveShiftIds.Passive, SorceryLocalizationKeys.Modifiers.PassiveDefensiveShiftName, SorceryLocalizationKeys.Modifiers.PassiveDefensiveShiftDescription),
+            new AbilityParameterDefinition(OffensiveShiftConfig.Id, SorceryLocalizationKeys.Modifiers.OffensiveShiftName, SorceryLocalizationKeys.Modifiers.OffensiveShiftDescription));
 
         public BlinkAbility(ModConfig config, SorceryPersistence progression, ManualLogSource logger, BlinkEffectsSystem effects = null,
             OffensiveShiftConfig offensiveConfig = null)

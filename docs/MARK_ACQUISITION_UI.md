@@ -15,7 +15,7 @@
 - `src/Progression/SorceryDataCodec.cs` — совместимое чтение старых сохранений.
 - `src/Progression/SorceryPersistence.cs` — проверка корректности списка уровней.
 - `src/Progression/SorceryProgression.cs` — согласованная миграция самого старого v1.
-- `src/Core/SorceryText.cs` — стабильные токены заголовка и ответов.
+- `src/Localization/SorceryLocalizationKeys.cs` — стабильные токены заголовка и ответов.
 - `Translations/English/ui.json`, `Translations/Russian/ui.json` — EN/RU.
 - `tests/Program.cs` — запуск новых проверок.
 

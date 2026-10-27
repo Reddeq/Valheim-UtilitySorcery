@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using System;
 using System.Collections.Generic;
 using BepInEx.Logging;
@@ -89,7 +90,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if ((op == "enter" || op == "potion" || op == "create" || op == "list")
                     && (!config.Debug.Value || !(sender == ZNet.GetUID() && !ZNet.instance.IsDedicated()
                         || Jotunn.ZNetExtension.IsAdmin(ZNet.instance, sender))))
-                { Reply(sender, "error", id, message: DreamIds.Denied); return; }
+                { Reply(sender, "error", id, message: SorceryLocalizationKeys.Dreams.DebugDenied); return; }
                 if (id.Length > 64) return;
                 var existing = pool?.Journal.sessions.Find(s => s.player == player);
                 if (op == "potion")
@@ -117,8 +118,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 }
                 if (op == "list" || op == "create")
                 {
-                    if (op == "create" && !DreamConfig.RoomCreationEnabled) { Reply(sender, "status", id, message: DreamIds.Denied); return; }
-                    if (!config.Debug.Value) { Reply(sender, "status", id, message: DreamIds.Denied); return; }
+                    if (op == "create" && !DreamConfig.RoomCreationEnabled) { Reply(sender, "status", id, message: SorceryLocalizationKeys.Dreams.DebugDenied); return; }
+                    if (!config.Debug.Value) { Reply(sender, "status", id, message: SorceryLocalizationKeys.Dreams.DebugDenied); return; }
                     if (op == "create" && pool != null) foreach (var room in pool.Instances) pool.EnsureRoom(room);
                     var text = "[Dream] ";
                     if (pool != null) foreach (var r in pool.Instances) text += "slot=" + r.Id + " pos=" + r.Position + " owner=" + r.Owner + " session=" + r.Session + "; ";
@@ -130,21 +131,21 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {
                     if (rate.TryGetValue(sender, out var last) && Time.realtimeSinceStartup - last < 1) return;
                     rate[sender] = Time.realtimeSinceStartup;
-                    if (!DreamConfig.RoomCreationEnabled || !config.Enabled.Value || pool == null || poolFailed) { Reply(sender, "error", id, message: DreamIds.Failed); return; }
+                    if (!DreamConfig.RoomCreationEnabled || !config.Enabled.Value || pool == null || poolFailed) { Reply(sender, "error", id, message: SorceryLocalizationKeys.Dreams.EntryFailed); return; }
                     if (existing != null)
                     {
                         if (existing.request == id && existing.state == DreamState.Entering)
                         { var reused = pool.Instances.Find(r => r.Id == existing.slot); Reply(sender, "enter", id, existing, reused.Room.m_uid); }
-                        else Reply(sender, "error", id, message: DreamIds.Busy);
+                        else Reply(sender, "error", id, message: SorceryLocalizationKeys.Dreams.SessionBusy);
                         return;
                     }
-                    if (acceptedEntries.Contains(sender + ":" + id)) { Reply(sender, "error", id, message: DreamIds.Invalid); return; }
+                    if (acceptedEntries.Contains(sender + ":" + id)) { Reply(sender, "error", id, message: SorceryLocalizationKeys.Dreams.EntryInvalid); return; }
                     var bedId = pkg.ReadZDOID(); var debug = pkg.ReadBool();
                     var origin = character.GetPosition();
-                    if (!DreamManager.Ordinary(origin) || character.GetBool(ZDOVars.s_dead, false)) { Reply(sender, "error", id, message: DreamIds.Invalid); return; }
+                    if (!DreamManager.Ordinary(origin) || character.GetBool(ZDOVars.s_dead, false)) { Reply(sender, "error", id, message: SorceryLocalizationKeys.Dreams.EntryInvalid); return; }
                     if (debug)
                     {
-                        if (!config.Debug.Value) { Reply(sender, "error", id, message: DreamIds.Denied); return; }
+                        if (!config.Debug.Value) { Reply(sender, "error", id, message: SorceryLocalizationKeys.Dreams.DebugDenied); return; }
                     }
                     else
                     {
@@ -152,12 +153,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                         var prefab = bed == null ? null : ZNetScene.instance.GetPrefab(bed.GetPrefab());
                         if (!permits.TryGetValue(player, out var until) || until < Time.realtimeSinceStartup || !prefab || !prefab.GetComponent<Bed>()
                             || Vector3.Distance(bed.GetPosition(), origin) > 5 || (bed.GetLong(ZDOVars.s_owner, 0) != 0 && bed.GetLong(ZDOVars.s_owner, 0) != player))
-                        { Reply(sender, "error", id, message: DreamIds.Invalid); return; }
+                        { Reply(sender, "error", id, message: SorceryLocalizationKeys.Dreams.EntryInvalid); return; }
                     }
                     var created = new DreamSession { id = Guid.NewGuid().ToString("N"), request = id, world = ZNet.instance.GetWorldUID(), player = player,
                         peer = sender, state = DreamState.Entering, origin = origin, fallback = DreamManager.Fallback(), rotation = character.GetRotation(), started = Time.realtimeSinceStartup, potion = !debug };
                     var room = pool.Allocate(created);
-                    if (room == null) { Reply(sender, "error", id, message: DreamIds.Busy); return; }
+                    if (room == null) { Reply(sender, "error", id, message: SorceryLocalizationKeys.Dreams.SessionBusy); return; }
                     acceptedEntries.Add(sender + ":" + id);
                     ZDOMan.instance.ForceSendZDO(sender, room.Room.m_uid);
                     Reply(sender, "enter", id, created, room.Room.m_uid);

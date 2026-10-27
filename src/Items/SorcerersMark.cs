@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using System;
 using BepInEx.Logging;
 using Jotunn.Configs;
@@ -27,8 +28,8 @@ namespace ReddeqsUtilitySorcery.Items
             {
                 var item = new CustomItem(SorceryPrefabIds.Items.SorcerersMark, VisualPrefab, new ItemConfig
                 {
-                    Name = ModConstants.MarkNameToken,
-                    Description = ModConstants.MarkDescriptionToken,
+                    Name = SorceryLocalizationKeys.Items.SorcerersMarkName,
+                    Description = SorceryLocalizationKeys.Items.SorcerersMarkDescription,
                     Amount = 1,
                     Enabled = true,
                     CraftingStation = string.Empty,

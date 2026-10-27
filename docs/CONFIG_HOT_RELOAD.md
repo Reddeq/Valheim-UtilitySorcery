@@ -119,7 +119,7 @@ NaN/Infinity/диапазоны, дубликаты, пропуск сервер
 
 - `src/Plugin.cs` — подключение сервиса, команды и обновление закэшированных систем.
 - `src/Core/ModConfig.cs`, `src/Dreams/DreamConfig.cs` — серверные признаки Jötunn, описание live EnableCommands.
-- `src/Core/ModConstants.cs`, `src/Core/SorceryText.cs` — идентификатор команды и токены.
+- `src/Core/ModConstants.cs`, `src/Localization/SorceryLocalizationKeys.cs` — идентификатор команды и токены.
 - `src/Debugging/DebugSkillCommand.cs` — текущий флаг доступности вместо условной регистрации.
 - `src/Dreams/DreamPotion.cs` — обновление существующего шаблона эффекта.
 - `src/Equipment/SorceryFocusVisualAssets.cs`, `src/Equipment/SorceryFocusVisualController.cs` — обновление fallback-цвета.

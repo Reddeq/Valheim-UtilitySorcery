@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using System;
 using ReddeqsUtilitySorcery.Effects;
 using BepInEx.Logging;
@@ -42,7 +43,7 @@ namespace ReddeqsUtilitySorcery.Abilities
             var state = ValidatePlayer();
             if (!state.Success) { EndSession(); return state; }
             if (!equipment.HasSorceryFocus(player))
-            { EndSession(); return AbilityResult.Failed(AbilityFailure.RequiresFocus, ModConstants.FocusRequiredToken); }
+            { EndSession(); return AbilityResult.Failed(AbilityFailure.RequiresFocus, SorceryLocalizationKeys.Messages.FocusRequired); }
             if (!(session is IAbilityInteractionSession interaction)) return AbilityResult.Failed(AbilityFailure.Rejected);
             try
             {

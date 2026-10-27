@@ -25,24 +25,6 @@ namespace ReddeqsUtilitySorcery.Progression
     }
     internal static class EarlyProgressionIds
     {
-        internal const string ClawName = "$us_runic_claw";
-        internal const string ClawDescription = "$us_runic_claw_description";
-        internal const string TelekinesisHideName = "$us_telekinesis_rune_hide";
-        internal const string TelekinesisHideDescription = "$us_telekinesis_rune_hide_description";
-        internal const string Learn = "$us_resource_learn";
-        internal const string Missing = "$us_resource_missing";
-        internal const string Awakened = "$us_awakened";
-        internal const string DeerName = "$us_runic_deer";
-        internal const string DeerDescription = "$us_runic_deer_description";
-        internal const string AntlerName = "$us_enchanted_antler";
-        internal const string AntlerDescription = "$us_enchanted_antler_description";
-        internal const string HideName = "$us_blink_rune_hide";
-        internal const string HideDescription = "$us_blink_rune_hide_description";
-        internal const string FoodName = "$us_runic_venison";
-        internal const string FoodDescription = "$us_runic_venison_description";
-        internal const string DeerCommandHelp = "$us_deer_command_help";
-        internal const string DeerCommandDenied = "$us_deer_command_denied";
-        internal const string DeerCommandResult = "$us_deer_command_result";
         internal const string AmbientSound = "runic_deer_ambient";
         internal const string BlinkSound = "runic_deer_blink";
         internal const string AmbientResource = "ReddeqsUtilitySorcery.Assets.runic_deer_ambient.wav";

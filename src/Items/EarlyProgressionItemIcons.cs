@@ -27,6 +27,7 @@ namespace ReddeqsUtilitySorcery.Items
             switch (itemId)
             {
                 case SorceryPrefabIds.Items.RunicAntler: file = "runic_antler.png"; break;
+                case SorceryPrefabIds.Items.RunicVenison: file = "runic_venison.png"; break;
                 case SorceryPrefabIds.Items.RunicClaw: file = "runic_claw.png"; break;
                 case SorceryPrefabIds.Items.BlinkRuneHide: file = "blink_rune_hide.png"; break;
                 case SorceryPrefabIds.Items.TelekinesisRuneHide: file = "telekinesis_rune_hide.png"; break;

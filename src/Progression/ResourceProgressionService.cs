@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using System;
 using System.Collections.Generic;
 using BepInEx.Logging;
@@ -52,7 +53,7 @@ namespace ReddeqsUtilitySorcery.Progression
             ? requirements.Find(r => r.Ability == ability && r.Modifier == modifier)?.Amount() ?? 0 : 0;
         internal string ItemName(string ability, string modifier = null) =>
             requirements.Find(r => r.Ability == ability && r.Modifier == modifier)?.Item == SorceryPrefabIds.Items.TelekinesisRuneHide
-                ? EarlyProgressionIds.TelekinesisHideName : EarlyProgressionIds.HideName;
+                ? SorceryLocalizationKeys.Items.TelekinesisRuneHideName : SorceryLocalizationKeys.Items.BlinkRuneHideName;
         // Read-only quote from the same rule used by Purchase; UI never duplicates item IDs or costs.
         internal bool Inspect(Player player, string ability, string modifier, out int required, out int owned, out bool prerequisites)
         {

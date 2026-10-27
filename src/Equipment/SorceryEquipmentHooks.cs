@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using System;
 using BepInEx.Logging;
 using UnityEngine;
@@ -215,8 +216,8 @@ namespace ReddeqsUtilitySorcery.Equipment
             private static void Postfix(ItemDrop.ItemData item, ref string __result)
             {
                 if (Service == null || !Service.TryGetStats(item, out var stats)) return;
-                __result += "\n\n" + global::Localization.instance.Localize(ModConstants.FocusNameToken)
-                    + "\n" + ReddeqsUtilitySorcery.Localization.SorceryLocalization.Format(ModConstants.FocusEitrToken, stats.MaxEitrBonus);
+                __result += "\n\n" + global::Localization.instance.Localize(SorceryLocalizationKeys.Equipment.SorceryFocusName)
+                    + "\n" + ReddeqsUtilitySorcery.Localization.SorceryLocalization.Format(SorceryLocalizationKeys.Equipment.FocusEitrBonus, stats.MaxEitrBonus);
             }
         }
     }

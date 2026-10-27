@@ -1043,7 +1043,7 @@ Then:
 A localized failure message may be shown, e.g.:
 
 ```text
-$rus_sorcery_requires_focus
+$reddequs_message_focus_required
 ```
 
 ---

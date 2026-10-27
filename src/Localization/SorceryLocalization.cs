@@ -39,7 +39,7 @@ namespace ReddeqsUtilitySorcery.Localization
             else Report("console-api", "Console command registry unavailable; localized help will refresh on console recreation.");
 
             // Inspect token constants once per language refresh, never in gameplay loops.
-            foreach (var type in new[] { typeof(Core.ModConstants), typeof(Core.SorceryText), typeof(Dreams.DreamIds), typeof(Progression.EarlyProgressionIds) })
+            foreach (var type in typeof(SorceryLocalizationKeys).GetNestedTypes(BindingFlags.Public))
                 foreach (var field in type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
                     if (field.IsLiteral && field.FieldType == typeof(string)
                         && field.GetRawConstantValue() is string token && token.StartsWith("$", StringComparison.Ordinal)

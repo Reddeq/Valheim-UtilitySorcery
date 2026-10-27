@@ -29,7 +29,8 @@ namespace ReddeqsUtilitySorcery.Items
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null
                 || (ZNet.instance && ZNet.instance.IsDedicated())) return;
-            var blink = itemId == SorceryPrefabIds.Items.RunicAntler || itemId == SorceryPrefabIds.Items.BlinkRuneHide;
+            var blink = itemId == SorceryPrefabIds.Items.RunicAntler || itemId == SorceryPrefabIds.Items.BlinkRuneHide
+                || itemId == SorceryPrefabIds.Items.RunicVenison;
             var hide = itemId == SorceryPrefabIds.Items.BlinkRuneHide || itemId == SorceryPrefabIds.Items.TelekinesisRuneHide;
             if (!blink && !hide && itemId != SorceryPrefabIds.Items.RunicClaw) return;
             try
@@ -61,7 +62,7 @@ namespace ReddeqsUtilitySorcery.Items
                         if (hide) BrandHide(material, glyph, palette.Primary);
                         else
                         {
-                            // Keep the bone/horn texture; gentle emission provides self-illumination.
+                            // Keep the native surface texture; gentle emission provides self-illumination.
                             material.SetTexture("_EmissionMap", Texture2D.whiteTexture);
                             material.SetColor("_EmissionColor", palette.Primary * 0.22f);
                             if (material.HasProperty("_Color"))

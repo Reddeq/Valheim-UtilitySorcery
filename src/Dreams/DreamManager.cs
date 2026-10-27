@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using System;
 using System.Collections.Generic;
 using BepInEx.Logging;
@@ -113,7 +114,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 log.LogWarning("[Dream] Request timeout: " + pending);
                 pending = null;
                 if (session != null || InDreamRegion(player.transform.position)) BeginReturn();
-                else { state = DreamState.None; Teleport.Release(); Message(DreamIds.Failed); }
+                else { state = DreamState.None; Teleport.Release(); Message(SorceryLocalizationKeys.Dreams.EntryFailed); }
             }
             if (Time.realtimeSinceStartup > nextRetry)
             {
@@ -167,17 +168,17 @@ namespace ReddeqsUtilitySorcery.Dreams
                 Teleport.Release();
                 state = DreamState.None; pending = null; session = null;
                 completed = id; Send("returned", id);
-                Message(DreamIds.Returned);
+                Message(SorceryLocalizationKeys.Dreams.SessionReturned);
                 log.LogInfo("[Dream] Return completed: " + id);
             }
         }
         internal bool RequestBed(Bed bed, Player player)
         {
             if (!AllowsDevelopmentEntry || !config.Enabled.Value || !PlayerAuthority.IsLocalOwner(player)) return false;
-            if (state != DreamState.None) { Message(DreamIds.Busy); return true; }
-            if (!bed || player.IsDead() || player.IsTeleporting() || player.IsAttached() || player.InCutscene()) { Message(DreamIds.Invalid); return true; }
+            if (state != DreamState.None) { Message(SorceryLocalizationKeys.Dreams.SessionBusy); return true; }
+            if (!bed || player.IsDead() || player.IsTeleporting() || player.IsAttached() || player.InCutscene()) { Message(SorceryLocalizationKeys.Dreams.EntryInvalid); return true; }
             var view = bed.GetComponent<ZNetView>();
-            if (!view || !view.IsValid()) { Message(DreamIds.Invalid); return true; }
+            if (!view || !view.IsValid()) { Message(SorceryLocalizationKeys.Dreams.EntryInvalid); return true; }
             requestedBed = bed;
             RequestEnter(view.GetZDO().m_uid, false);
             return true;
@@ -185,7 +186,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void RequestEnter(ZDOID bed, bool debug)
         {
             if (!AllowsDevelopmentEntry) return;
-            if (!local || local.IsDead() || local.IsTeleporting() || local.IsAttached() || local.InCutscene() || state != DreamState.None || pending != null || completed != null) { Message(DreamIds.Busy); return; }
+            if (!local || local.IsDead() || local.IsTeleporting() || local.IsAttached() || local.InCutscene() || state != DreamState.None || pending != null || completed != null) { Message(SorceryLocalizationKeys.Dreams.SessionBusy); return; }
             if (debug) requestedBed = null;
             state = DreamState.Preparing;
             pending = Guid.NewGuid().ToString("N");
@@ -211,7 +212,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (!local || state == DreamState.Returning) return;
             if (session != null || InDreamRegion(local.transform.position)) BeginReturn();
-            else Message(DreamIds.Invalid);
+            else Message(SorceryLocalizationKeys.Dreams.EntryInvalid);
         }
         private void BeginReturn()
         {
@@ -255,7 +256,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             fallback += new Vector3(Mathf.Cos(offsetIndex) * 3, 0, Mathf.Sin(offsetIndex) * 3);
             if (DreamTeleportService.SafeSurface(fallback, out var safeFallback)) fallback = safeFallback;
             StartReturn(fallback);
-            if (returnAttempt == 9) Message(DreamIds.Failed);
+            if (returnAttempt == 9) Message(SorceryLocalizationKeys.Dreams.EntryFailed);
         }
         private bool InDreamRegion(Vector3 position)
         {
@@ -347,7 +348,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     local.m_customData[DreamIds.Data] = JsonUtility.ToJson(session);
                     if (session.potion) local.GetSEMan().RemoveStatusEffect(SorceryPrefabIds.Effects.Dreaming.GetStableHashCode());
                     Teleport.Release();
-                    Message(DreamIds.Active);
+                    Message(SorceryLocalizationKeys.Dreams.SessionEntered);
                 }
             }
             catch (Exception error) { log.LogError("[Dream] Client response failed: " + error); if (session != null) BeginReturn(); }

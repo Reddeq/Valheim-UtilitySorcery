@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using System;
 using BepInEx.Logging;
 using HarmonyLib;
@@ -27,8 +28,8 @@ namespace ReddeqsUtilitySorcery.Items
             {
                 var item = new CustomItem(SorceryPrefabIds.Items.SorcerersPotion, "MeadHealthMinor", new ItemConfig
                 {
-                    Name = ModConstants.PotionNameToken,
-                    Description = ModConstants.PotionDescriptionToken,
+                    Name = SorceryLocalizationKeys.Items.SorcerersPotionName,
+                    Description = SorceryLocalizationKeys.Items.SorcerersPotionDescription,
                     Amount = 1,
                     Enabled = true,
                     CraftingStation = "piece_cauldron",

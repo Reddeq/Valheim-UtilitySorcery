@@ -7,7 +7,6 @@ namespace ReddeqsUtilitySorcery.Creatures
     {
         internal const string Cave = "BearCave", NativeSleeping = "Bjorn_sleeping";
         internal const string Slam = "bjorn_slam";
-        internal const string Name = "$us_runic_bear", Help = "$us_bear_command_help", Denied = "$us_bear_command_denied", Result = "$us_bear_command_result";
         internal const string Roll = "us.runic_bear.roll.v1", Debug = "us.runic_bear.debug", State = "us.runic_bear.ring.v1", Cooldown = "us.runic_bear.ready";
         internal const string StateSerial = "us.runic_bear.ring.serial";
         internal const string StateRpc = "US_BearRingState", AckRpc = "US_BearRingAck", CommandRpc = "US_BearDebug", ReplyRpc = "US_BearDebugReply";

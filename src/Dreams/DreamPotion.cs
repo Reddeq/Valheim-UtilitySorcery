@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using System;
 using BepInEx.Logging;
 using HarmonyLib;
@@ -24,13 +25,13 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 var item = new CustomItem(SorceryPrefabIds.Items.DreamPotion, "MeadHealthMinor", new ItemConfig
                 {
-                    Name = DreamIds.PotionName, Description = DreamIds.PotionDescription, Amount = 1, Enabled = config.RecipeEnabled.Value,
+                    Name = SorceryLocalizationKeys.Items.DreamPotionName, Description = SorceryLocalizationKeys.Items.DreamPotionDescription, Amount = 1, Enabled = config.RecipeEnabled.Value,
                     CraftingStation = "", MinStationLevel = 1, Requirements = new[] { new RequirementConfig("Resin", 1, 0, false) }
                 });
                 var shared = item.ItemDrop.m_itemData.m_shared;
                 effect = ScriptableObject.CreateInstance<StatusEffect>();
-                effect.name = SorceryPrefabIds.Effects.Dreaming; effect.m_name = DreamIds.EffectName;
-                effect.m_tooltip = DreamIds.PotionDescription;
+                effect.name = SorceryPrefabIds.Effects.Dreaming; effect.m_name = SorceryLocalizationKeys.Effects.DreamingName;
+                effect.m_tooltip = SorceryLocalizationKeys.Items.DreamPotionDescription;
                 effect.m_icon = shared.m_icons[0]; effect.m_ttl = config.Duration.Value;
                 if (!ItemManager.Instance.AddStatusEffect(new CustomStatusEffect(effect, false))) throw new InvalidOperationException("Dream effect registration rejected.");
                 shared.m_consumeStatusEffect = effect;

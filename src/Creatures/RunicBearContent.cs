@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using System;
 using System.Collections.Generic;
 using BepInEx.Logging;
@@ -91,7 +92,7 @@ namespace ReddeqsUtilitySorcery.Creatures
         }
         private static CustomCreature Create(string id, string source, GameObject claw)
         {
-            var creature = new CustomCreature(id, source, new CreatureConfig { Name = RunicBearIds.Name });
+            var creature = new CustomCreature(id, source, new CreatureConfig { Name = SorceryLocalizationKeys.Creatures.RunicBearName });
             var drops = creature.Prefab.GetComponent<CharacterDrop>();
             drops.m_drops = new List<CharacterDrop.Drop>(drops.m_drops);
             drops.m_drops.Add(new CharacterDrop.Drop { m_prefab = claw, m_amountMin = 1, m_amountMax = 1, m_chance = 1,

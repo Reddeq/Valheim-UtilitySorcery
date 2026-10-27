@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using System;
 using UnityEngine;
 using UnityEngine.UI;
@@ -53,7 +54,7 @@ namespace ReddeqsUtilitySorcery.UI
             notice.rectTransform.anchorMin = notice.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             notice.rectTransform.anchoredPosition = new Vector2(0, -211); notice.rectTransform.sizeDelta = new Vector2(400, 58);
             actions = TranceWidgets.Rect("Actions", root, new Vector2(0, -326), new Vector2(400, 154));
-            var button = TranceWidgets.Button(root, Core.SorceryText.Close, () => invoke(close), true, assets.Get("buttons/action.png"));
+            var button = TranceWidgets.Button(root, SorceryLocalizationKeys.UI.CommonClose, () => invoke(close), true, assets.Get("buttons/action.png"));
             button.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -388);
             button.GetComponent<RectTransform>().sizeDelta = new Vector2(400, 30);
         }

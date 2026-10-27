@@ -101,7 +101,7 @@ Statically verified expected outcomes with default bonus:
 
 Controller checks HasSorceryFocus after selected ability lookup and before cooldown, cost, target search and spending.
 It rechecks Focus after ability validation before reserving Eitr.
-Missing Focus returns RequiresFocus and the input layer displays $rus_sorcery_requires_focus.
+Missing Focus returns RequiresFocus and the input layer displays $reddequs_message_focus_required.
 No teleport, spend, cooldown or XP occurs. SelectedAbilityId is unchanged after unequip.
 The check applies to every registered ability, including opted-in debug abilities.
 Blink has no Mark-specific branches.

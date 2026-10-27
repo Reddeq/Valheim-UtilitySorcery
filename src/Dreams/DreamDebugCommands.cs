@@ -1,10 +1,11 @@
+using ReddeqsUtilitySorcery.Localization;
 using Jotunn.Entities;
 namespace ReddeqsUtilitySorcery.Dreams
 {
     internal sealed class DreamDebugCommands : ConsoleCommand
     {
         public override string Name => "sorcery";
-        public override string Help => Localization.SorceryLocalization.Translate(Core.SorceryText.DebugDreamHelp);
+        public override string Help => Localization.SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.DebugDreamHelp);
         public override void Run(string[] args)
         {
             var manager = DreamManager.Current;

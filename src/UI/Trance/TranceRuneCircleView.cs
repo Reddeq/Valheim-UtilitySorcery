@@ -125,7 +125,11 @@ namespace ReddeqsUtilitySorcery.UI
             var button = root.gameObject.AddComponent<Button>(); button.targetGraphic = face; button.transition = Selectable.Transition.None;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             button.interactable = interactable;
-            if (interactable) button.onClick.AddListener(() => invoke(select));
+            if (interactable)
+            {
+                TranceWidgets.AddClickSound(button);
+                button.onClick.AddListener(() => invoke(select));
+            }
             var node = root.gameObject.AddComponent<TranceNodeView>();
             node.Initialize(glow, rim, selection, color, active, selected, preview);
             if (flash) node.Flash();

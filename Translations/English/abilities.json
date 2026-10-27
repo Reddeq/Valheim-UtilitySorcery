@@ -1,14 +1,14 @@
 {
-  "rus_blink": "Shift",
-  "rus_blink_description": "Teleportation in the direction you are looking.",
-  "rus_air_blink": "Air Shift",
-  "rus_air_blink_description": "Allows teleportation into the air.",
-  "us_telekinesis_name": "Telekinesis",
-  "us_telekinesis_description": "Moves and throws physical objects.",
-  "us_active_defensive_shift": "Active Defensive Shift",
-  "us_passive_defensive_shift": "Passive Defensive Shift",
-  "us_active_defensive_shift_description": "Replaces the normal dodge with a Shift, consuming Eitr. If there is no Eitr, the normal dodge is used.",
-  "us_passive_defensive_shift_description": "Reserves part of your maximum Eitr to keep a charge of automatic Defensive Shift ready.",
-  "us_offensive_shift": "Offensive Shift",
-  "us_offensive_shift_description": "Teleports you behind a creature when you aim at it."
+  "reddequs_ability_blink_description": "Teleportation in the direction you are looking.",
+  "reddequs_ability_blink_name": "Shift",
+  "reddequs_ability_telekinesis_description": "Moves and throws physical objects.",
+  "reddequs_ability_telekinesis_name": "Telekinesis",
+  "reddequs_modifier_active_defensive_shift_description": "Replaces the normal dodge with a Shift, consuming Eitr. If there is no Eitr, the normal dodge is used.",
+  "reddequs_modifier_active_defensive_shift_name": "Active Defensive Shift",
+  "reddequs_modifier_air_blink_description": "Allows teleportation into the air.",
+  "reddequs_modifier_air_blink_name": "Air Shift",
+  "reddequs_modifier_offensive_shift_description": "Teleports you behind a creature when you aim at it.",
+  "reddequs_modifier_offensive_shift_name": "Offensive Shift",
+  "reddequs_modifier_passive_defensive_shift_description": "Reserves part of your maximum Eitr to keep a charge of automatic Defensive Shift ready.",
+  "reddequs_modifier_passive_defensive_shift_name": "Passive Defensive Shift"
 }

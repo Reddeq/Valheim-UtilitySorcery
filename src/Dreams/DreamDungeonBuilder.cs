@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using ReddeqsUtilitySorcery.Core;
 using System;
 using BepInEx.Logging;
@@ -89,7 +90,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     public sealed class DreamExit : MonoBehaviour, Hoverable, Interactable
     {
         public float GetHoverOffset() => 0f;
-        public string GetHoverName() => global::Localization.instance.Localize(DreamIds.Exit);
+        public string GetHoverName() => global::Localization.instance.Localize(SorceryLocalizationKeys.Dreams.ExitAction);
         public string GetHoverText() => GetHoverName() + "\n[<color=yellow><b>$KEY_Use</b></color>] " + GetHoverName();
         public bool Interact(Humanoid user, bool hold, bool alt)
         {

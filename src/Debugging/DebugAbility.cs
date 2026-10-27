@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Abilities;
 using ReddeqsUtilitySorcery.Core;
@@ -18,7 +19,7 @@ namespace ReddeqsUtilitySorcery.Debugging
             this.reject = reject;
             this.logger = logger;
             Definition = new AbilityDefinition(reject ? RejectedId : SuccessId,
-                ModConstants.SkillNameToken, ModConstants.SkillDescriptionToken);
+                SorceryLocalizationKeys.Skills.UtilitySorceryName, SorceryLocalizationKeys.Skills.UtilitySorceryDescription);
         }
 
         public AbilityResult Validate(AbilityContext context) =>

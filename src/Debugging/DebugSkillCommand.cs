@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Localization;
 using System.Globalization;
 using BepInEx.Logging;
 using Jotunn.Entities;
@@ -15,7 +16,7 @@ namespace ReddeqsUtilitySorcery.Debugging
         private readonly ManualLogSource logger;
         private readonly System.Func<bool> enabled;
         public override string Name => "rus_debug";
-        public override string Help => Localization.SorceryLocalization.Translate(Core.SorceryText.DebugSkillHelp);
+        public override string Help => Localization.SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.DebugSkillHelp);
 
         public DebugSkillCommand(SkillService skills, ManualLogSource logger, SorceryPersistence progression, ProgressionService service, System.Func<bool> enabled)
         {
