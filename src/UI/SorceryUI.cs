@@ -35,6 +35,7 @@ namespace ReddeqsUtilitySorcery.UI
         private static int lastCloseFrame = -1;
         private string abilityPage;
         private bool confirmingMark;
+        private int confirmingMarkTier;
         private string modifierPage, assigningAbility, flashKey;
         private int? slotPage;
         private TranceAssetRegistry assets;
@@ -126,6 +127,7 @@ namespace ReddeqsUtilitySorcery.UI
             DestroyFadingOverlay();
             overlay = new GameObject("UtilitySorceryTrance", typeof(RectTransform), typeof(Image));
             overlay.layer = GUIManager.UILayer;
+            overlay.AddComponent<TranceBackgroundClick>().Initialize(() => Invoke(ReturnToMark));
             var rect = overlay.GetComponent<RectTransform>();
             rect.SetParent(GUIManager.CustomGUIFront.transform, false);
             rect.anchorMin = Vector2.zero;
@@ -142,6 +144,7 @@ namespace ReddeqsUtilitySorcery.UI
             lastDebugPermission = CanManageProgression;
             var data = persistence.Snapshot(owner);
             if (data == null || data.version != 3) { Close(); return; }
+            if (confirmingMark && confirmingMarkTier != data.highestUnlockedMarkTier) { confirmingMark = false; status = null; }
             if (assigningAbility != null && (SorceryProgression.FindAbility(data, assigningAbility) == null || data.slots.Count == 0)) assigningAbility = null;
             if (slotPage.HasValue && !data.slots.Exists(s => s.id == slotPage)) slotPage = null;
             if (!panel)
@@ -181,6 +184,12 @@ namespace ReddeqsUtilitySorcery.UI
             else if (slot == null) assigningAbility = null;
             abilityPage = ability; modifierPage = modifier; slotPage = slot; confirmingMark = false;
         }
+        private void ReturnToMark()
+        {
+            abilityPage = modifierPage = assigningAbility = null;
+            slotPage = null; confirmingMark = false; confirmingMarkTier = 0;
+            status = flashKey = null;
+        }
         private void Preview(string ability, string modifier, int? slot, bool hover)
         {
             if (!IsOpen || rebuilding || assigningAbility != null) return;
@@ -194,7 +203,8 @@ namespace ReddeqsUtilitySorcery.UI
             if (data == null) return;
             displayedAbility = abilityId; displayedModifier = modifierId; displayedSlot = slotId;
             resources.Inspect(owner, abilityId, modifierId, out _, out displayedOwned, out _);
-            info.Begin(abilityId + "/" + modifierId + "/" + slotId + "/" + confirmingMark, status);
+            var overview = abilityId == null && !slotId.HasValue;
+            info.Begin(abilityId + "/" + modifierId + "/" + slotId + "/" + confirmingMark, overview ? null : status);
             if (assigningAbility != null)
             {
                 info.Illustration(assets.Rune(assigningAbility), registry.TryGet(assigningAbility, out var a) ? assets.Color(a.Definition) : Color.white);
@@ -281,41 +291,49 @@ namespace ReddeqsUtilitySorcery.UI
                         : (learned ? DebugProgressionOperation.RevokeModifier : DebugProgressionOperation.UnlockModifier), abilityId, modifierId ?? ""), parameter == null || learnedAbility || learned);
                 }
             }
-            else
-            {
-                info.Illustration(assets.BaseRune, TranceWidgets.Bronze);
-                info.Label(SorceryText.Title, 30); info.Label(TranceText.Introduction, 21);
-                info.Label(SorceryLocalization.Format(TranceText.SlotCount, data.slots.Count), 20);
-                if (data.slots.Count == 0) info.Label(TranceText.NoSlots, 19);
-            }
             if (assigningAbility == null)
             {
-                info.Separator(); info.Label(ModConstants.MarkNameToken, 22);
-                info.Label(SorceryLocalization.Format(SorceryText.MarkTier, data.highestUnlockedMarkTier), 18);
-                info.Label(data.firstMarkClaimed ? SorceryText.Cost : SorceryText.Free, 18);
-                if (data.firstMarkClaimed) info.Label(SorceryLocalization.Format(SorceryText.XpCost, marks.GetMarkCost(owner)), 18);
-                if (confirmingMark)
+                if (overview) RenderMark(data);
+                else
                 {
-                    info.DetailAction(SorceryText.Confirm, () =>
-                    { if (!confirmingMark) return; confirmingMark = false; status = marks.Acquire(owner); });
-                    info.DetailAction(TranceText.Cancel, () => confirmingMark = false);
+                    RenderDebugSlots(data);
+                    info.DetailAction(TranceText.Overview, ReturnToMark);
                 }
-                else info.DetailAction(SorceryText.GetMark, () =>
-                {
-                    var rejection = marks.CanAcquireMark(owner);
-                    if (rejection != null) status = rejection;
-                    else if (persistence.Snapshot(owner).firstMarkClaimed) confirmingMark = true;
-                    else status = marks.Acquire(owner);
-                });
-                if (CanManageProgression)
-                {
-                    info.Separator(); info.Label(SorceryText.DebugMode, 17);
-                    info.DetailAction(SorceryText.AddSlot, () => DebugOperation(DebugProgressionOperation.AddSlot), data.slots.Count < SorceryProgression.MaximumSlots);
-                    info.DetailAction(SorceryText.RemoveSlot, () => DebugOperation(DebugProgressionOperation.RemoveSlot), data.slots.Count > 0);
-                }
-                info.DetailAction(TranceText.Overview, () => { abilityPage = modifierPage = null; slotPage = null; status = null; });
             }
             info.End();
+        }
+        private void RenderMark(PlayerSorceryData data)
+        {
+            var tier = data.highestUnlockedMarkTier;
+            info.Illustration(assets.BaseRune, TranceWidgets.Bronze);
+            info.Label(SorceryLocalization.Format(SorceryText.MarkHeading, tier), 26);
+            info.DetailAction(SorceryText.GetMark, () =>
+            {
+                status = marks.Acquire(owner, expectedTier: tier);
+                confirmingMark = status == SorceryText.MarkRestoreWarning;
+                confirmingMarkTier = tier;
+            });
+            if (status != null) info.Label(status, 20);
+            if (confirmingMark)
+            {
+                info.Label(SorceryText.Cost, 18);
+                info.Label(SorceryLocalization.Format(SorceryText.XpCost, marks.GetMarkCost(owner)), 18);
+                info.DetailAction(SorceryText.Confirm, () =>
+                {
+                    if (!confirmingMark || confirmingMarkTier != tier) return;
+                    confirmingMark = false;
+                    status = marks.Acquire(owner, confirmReplacement: true, expectedTier: tier);
+                });
+                info.DetailAction(TranceText.Cancel, () => { confirmingMark = false; status = null; });
+            }
+            RenderDebugSlots(data);
+        }
+        private void RenderDebugSlots(PlayerSorceryData data)
+        {
+            if (!CanManageProgression) return;
+            info.Separator(); info.Label(SorceryText.DebugMode, 17);
+            info.DetailAction(SorceryText.AddSlot, () => DebugOperation(DebugProgressionOperation.AddSlot), data.slots.Count < SorceryProgression.MaximumSlots);
+            info.DetailAction(SorceryText.RemoveSlot, () => DebugOperation(DebugProgressionOperation.RemoveSlot), data.slots.Count > 0);
         }
         private void Purchase(string abilityId, string modifierId)
         {

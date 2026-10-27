@@ -1,0 +1,71 @@
+using System;
+using System.IO;
+using System.Text;
+using ReddeqsUtilitySorcery.Audio;
+using ReddeqsUtilitySorcery.Core;
+
+internal static class TranceAudioChecks
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        using (var stream = typeof(ModConstants).Assembly.GetManifestResourceStream(ModConstants.TranceAmbientResource))
+        using (var memory = new MemoryStream())
+        {
+            check(stream != null, "trance ambient WAV exists in the production assembly");
+            stream.CopyTo(memory);
+            var pcm = WavPcm16.Decode(memory.ToArray());
+            check(pcm.Channels == 2 && pcm.SampleRate == 48000 && pcm.Samples.Length == 6002018,
+                "original PCM24 stereo trance recording decodes without re-encoding");
+            check(Array.TrueForAll(pcm.Samples, sample => !float.IsNaN(sample) && Math.Abs(sample) <= 1),
+                "PCM24 trance recording produces finite normalized samples");
+            var loop = TranceAudioLoop.Prepare(pcm.Samples, pcm.Channels, pcm.SampleRate, TranceAudioLoop.CrossfadeSeconds);
+            check(loop.Length == pcm.Samples.Length - 28800 * 2, "trance loop overlaps exactly 0.6 seconds of stereo audio");
+            check(Array.TrueForAll(loop, sample => !float.IsNaN(sample) && Math.Abs(sample) <= 1),
+                "linear crossfade never adds clipping or invalid samples");
+            var before = 0f;
+            foreach (var sample in loop) before = Math.Max(before, Math.Abs(sample));
+            TranceAudioLoop.Normalize(loop);
+            var after = 0f;
+            foreach (var sample in loop) after = Math.Max(after, Math.Abs(sample));
+            check(before < 0.3f && Math.Abs(after - 0.8f) < 0.00001f,
+                "quiet production trance recording gains audible headroom before menu-volume attenuation");
+            check(Array.TrueForAll(loop, sample => !float.IsNaN(sample) && Math.Abs(sample) <= 0.80001f),
+                "normalized trance loop retains safe peak headroom without clipping");
+            System.Console.WriteLine("INFO: trance recording length=" + pcm.Samples.Length / 2.0 / 48000 + "s; prepared loop=" + loop.Length / 2.0 / 48000 + "s");
+        }
+        check(TranceAudioLoop.Normalize(new float[4])[0] == 0, "normalizing digital silence never divides by zero");
+        var tiny = TranceAudioLoop.Normalize(new[] { 0.00001f, -0.00001f });
+        check(Math.Abs(tiny[0] - 0.00008f) < 0.0000001f, "normalization caps amplification of nearly silent noise");
+        var extremes = WavPcm16.Decode(Extremes24());
+        check(extremes.Samples.Length == 3 && extremes.Samples[0] == -1 && extremes.Samples[1] == 0
+            && extremes.Samples[2] == 8388607f / 8388608f, "PCM24 sign extension, zero and positive extreme decode correctly");
+        var input = new float[24];
+        for (var i = 0; i < 12; i++) { input[i*2] = (i - 6) / 12f; input[i*2+1] = -input[i*2]; }
+        var original = (float[])input.Clone();
+        var prepared = TranceAudioLoop.Prepare(input, 2, 10, 0.3f);
+        check(prepared.Length == 18 && prepared[0] == input[6] && prepared[12] == input[18]
+            && prepared[16] == input[4], "loop rotates the head and joins both crossfade boundaries to adjacent source frames");
+        check(Math.Abs(prepared[16] - prepared[0]) < Math.Abs(input[22] - input[0]),
+            "prepared loop removes the large artificial tail-to-head jump");
+        var stereo = true; var unchanged = true;
+        for (var i = 0; i < prepared.Length; i += 2) stereo &= Math.Abs(prepared[i] + prepared[i+1]) < 0.00001;
+        for (var i = 0; i < input.Length; i++) unchanged &= input[i] == original[i];
+        check(stereo && unchanged, "crossfade preserves stereo separation and does not mutate source samples");
+        check(TranceAudioLoop.Prepare(new float[2], 2, 48000, 0.6f).Length == 2,
+            "very short audio safely bypasses overlap");
+        var bounded = TranceAudioLoop.Prepare(input, 2, 48000, 100);
+        check(bounded.Length > 0 && bounded.Length % 2 == 0, "excessive overlap is bounded to complete stereo frames");
+    }
+    private static byte[] Extremes24()
+    {
+        using (var memory = new MemoryStream())
+        using (var writer = new BinaryWriter(memory, Encoding.ASCII, true))
+        {
+            writer.Write(Encoding.ASCII.GetBytes("RIFF")); writer.Write(46u); writer.Write(Encoding.ASCII.GetBytes("WAVEfmt "));
+            writer.Write(16u); writer.Write((ushort)1); writer.Write((ushort)1); writer.Write(48000u); writer.Write(144000u);
+            writer.Write((ushort)3); writer.Write((ushort)24); writer.Write(Encoding.ASCII.GetBytes("data")); writer.Write(9u);
+            writer.Write(new byte[] { 0,0,128, 0,0,0, 255,255,127, 0 });
+            return memory.ToArray();
+        }
+    }
+}

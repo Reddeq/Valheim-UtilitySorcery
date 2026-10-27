@@ -28,14 +28,18 @@ internal static class Program
 
     private static void Main()
     {
+        PrefabIdChecks.Run(Check);
         TranceLayoutChecks.Run(Check);
         ConfigReloadChecks.Run(Check);
         ProgressionFoundationChecks.Run(Check);
+        MarkClaimChecks.Run(Check);
         EarlyProgressionChecks.Run(Check);
         RunicBearChecks.Run(Check);
         TelekineticBindingsChecks.Run(Check);
         DefensiveShiftChecks.Run(Check);
+        PassiveIndicatorChecks.Run(Check);
         OffensiveShiftChecks.Run(Check);
+        TranceAudioChecks.Run(Check);
         AudioChecks.Run(Check);
         EffectsChecks.Run(Check);
         MarkReactionChecks.Run(Check);

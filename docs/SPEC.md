@@ -912,7 +912,7 @@ Sorcerer's Mark
 Stable prefab/internal ID should be chosen and centralized, for example:
 
 ```text
-Reddeq_SorcerersMark
+ReddeqUS_SorcerersMark
 ```
 
 The Mark:

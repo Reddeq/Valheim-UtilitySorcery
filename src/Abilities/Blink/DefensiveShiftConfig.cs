@@ -46,6 +46,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Blink
         internal const string ActiveDescription = "$us_active_defensive_shift_description";
         internal const string PassiveDescription = "$us_passive_defensive_shift_description";
         internal const string EffectsRpc = "reddeq.utility_sorcery.defensive_shift_fx";
+        internal const string IndicatorStateKey = "reddeq.utility_sorcery.passive_shift_indicator";
         internal const string CooldownKey = "reddeq.utility_sorcery.defensive_shift_ready";
         internal const string ImmunityUntilKey = "reddeq.utility_sorcery.defensive_shift_immunity_until";
     }

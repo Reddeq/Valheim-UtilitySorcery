@@ -305,7 +305,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (op == "complete") { if (completed == id) completed = null; return; }
                 if (op == "permit")
                 {
-                    var effect = local.GetSEMan().GetStatusEffects().Find(s => s.name == DreamIds.Effect);
+                    var effect = local.GetSEMan().GetStatusEffects().Find(s => s.name == SorceryPrefabIds.Effects.Dreaming);
                     if (effect && float.TryParse(message, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var duration)) effect.m_ttl = duration;
                     return;
                 }
@@ -345,7 +345,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {
                     state = DreamState.Active; session.state = state;
                     local.m_customData[DreamIds.Data] = JsonUtility.ToJson(session);
-                    if (session.potion) local.GetSEMan().RemoveStatusEffect(DreamIds.Effect.GetStableHashCode());
+                    if (session.potion) local.GetSEMan().RemoveStatusEffect(SorceryPrefabIds.Effects.Dreaming.GetStableHashCode());
                     Teleport.Release();
                     Message(DreamIds.Active);
                 }

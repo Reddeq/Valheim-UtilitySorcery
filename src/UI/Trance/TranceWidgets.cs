@@ -33,7 +33,8 @@ namespace ReddeqsUtilitySorcery.UI
             var obj = GUIManager.Instance.CreateText(SorceryUI.Localize(token), parent,
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero,
                 GUIManager.Instance.AveriaSerif, size, color, false, Color.black, 400, 40, false);
-            var text = obj.GetComponent<Text>(); text.raycastTarget = false;
+            // Preserve text as a hit target so backdrop clicks only reset empty space.
+            var text = obj.GetComponent<Text>(); text.raycastTarget = true;
             text.alignment = TextAnchor.UpperLeft; text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Overflow;
             return text;

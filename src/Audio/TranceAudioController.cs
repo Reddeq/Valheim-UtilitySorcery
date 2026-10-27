@@ -1,0 +1,153 @@
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.UI;
+using UnityEngine;
+using UnityEngine.Audio;
+
+namespace ReddeqsUtilitySorcery.Audio
+{
+    // Client-only menu audio outlives individual overlays so normal exits can fade out.
+    internal sealed class TranceAudioController : MonoBehaviour
+    {
+        // Verified in AudioMan.SetSFXVolume: world and GUI use separate exposed parameters.
+        // Write only SfxVol; AudioMan.SetSFXVolume would also attenuate interface feedback.
+        private const string WorldVolumeParameter = "SfxVol";
+        private SorceryUI screen;
+        private SorceryAudioRegistry registry;
+        private AudioSource source;
+        private ConfigEntry<bool> ambientEnabled;
+        private ConfigEntry<float> volume, transitionSeconds, worldVolume;
+        private ManualLogSource log;
+        private AudioMixer mixer;
+        private AudioMan routedAudio;
+        private AudioMixerGroup guiGroup;
+        private bool warnedRouting, reportPlayback;
+        private float reportAt;
+        private float baselineDb, appliedDb, blend;
+        private bool active, ownsVolume, warnedMixer;
+
+        internal void Initialize(SorceryUI screen, ConfigFile config, ManualLogSource log)
+        {
+            this.screen = screen; this.log = log;
+            ambientEnabled = config.Bind("TranceAudio", "Enabled", true, "Enable client-local trance ambience.");
+            volume = config.Bind("TranceAudio", "Volume", 0.12f,
+                new ConfigDescription("Quiet whisper volume relative to the native GUI sound channel.", new AcceptableValueRange<float>(0f, 1f)));
+            transitionSeconds = config.Bind("TranceAudio", "TransitionSeconds", 1.5f,
+                new ConfigDescription("Fade-in, fade-out and world-volume transition duration.", new AcceptableValueRange<float>(1f, 2f)));
+            worldVolume = config.Bind("TranceAudio", "WorldVolume", 0.55f,
+                new ConfigDescription("Fraction of world SFX volume retained in trance; GUI sounds are unchanged.", new AcceptableValueRange<float>(0.05f, 1f)));
+            registry = new SorceryAudioRegistry(log);
+            registry.Register(ModConstants.TranceAmbientSound, ModConstants.TranceAmbientResource,
+                pcm => TranceAudioLoop.Normalize(TranceAudioLoop.Prepare(pcm.Samples, pcm.Channels, pcm.SampleRate, TranceAudioLoop.CrossfadeSeconds)));
+            var clip = registry.Resolve(ModConstants.TranceAmbientSound);
+            if (!clip) { enabled = false; return; }
+            var root = new GameObject("SorceryTranceMenuAudio");
+            root.transform.SetParent(transform, false);
+            source = root.AddComponent<AudioSource>();
+            source.playOnAwake = false; source.loop = true; source.clip = clip;
+            source.spatialBlend = 0; source.dopplerLevel = 0; source.volume = 0;
+            source.ignoreListenerPause = true; source.priority = 32;
+            source.bypassEffects = true; source.bypassListenerEffects = true;
+            source.bypassReverbZones = true; source.reverbZoneMix = 0;
+            screen.TranceStarted += Enter;
+            screen.TranceEnded += Exit;
+        }
+        private void Enter(Player player)
+        {
+            if (!isActiveAndEnabled) return;
+            active = true; reportPlayback = true; reportAt = Time.unscaledTime + transitionSeconds.Value + 0.1f;
+        }
+        private void Exit() => active = false;
+        private void LateUpdate()
+        {
+            if (!source) { RestoreWorld(); return; }
+            if (!screen) active = false;
+            var shouldPlay = active && screen && screen.IsOpen && ambientEnabled.Value;
+            var audio = AudioMan.instance;
+            var nativeGain = RouteMenuAudio(audio);
+            if (shouldPlay && !source.isPlaying) { source.volume = 0; source.Play(); }
+            blend = Mathf.MoveTowards(blend, shouldPlay ? 1 : 0, Time.unscaledDeltaTime / transitionSeconds.Value);
+            var strength = Mathf.SmoothStep(0, 1, blend);
+            source.volume = volume.Value * strength * nativeGain;
+            DuckWorld(audio ? audio.m_masterMixer : null, strength);
+            if (blend == 0 && source.isPlaying) source.Stop();
+            if (reportPlayback && Time.unscaledTime >= reportAt)
+            {
+                reportPlayback = false;
+                if (shouldPlay) log.LogInfo("Trance ambience: playing=" + source.isPlaying + "; sample=" + source.timeSamples
+                    + "; volume=" + source.volume + "; route=" + (guiGroup ? guiGroup.name : "direct GUI-volume fallback")
+                    + "; listenerVolume=" + AudioListener.volume + "; listenerPaused=" + AudioListener.pause);
+            }
+        }
+        private float RouteMenuAudio(AudioMan audio)
+        {
+            if (!audio) return 0;
+            if (routedAudio != audio)
+            {
+                routedAudio = audio; guiGroup = audio.m_guiMixer;
+                if (!guiGroup && audio.m_masterMixer)
+                {
+                    // If the public m_guiMixer reference is unassigned, resolve the actual
+                    // mixer groups once per AudioMan, never through scene-wide searches.
+                    foreach (var group in audio.m_masterMixer.FindMatchingGroups(string.Empty))
+                        if (group && group.name.IndexOf("gui", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        { guiGroup = group; break; }
+                }
+            }
+            if (source.outputAudioMixerGroup != guiGroup) source.outputAudioMixerGroup = guiGroup;
+            if (guiGroup) return 1;
+            if (!warnedRouting)
+            {
+                warnedRouting = true;
+                log.LogWarning("Trance GUI mixer group unavailable; using a non-spatial dry source with native GuiVol attenuation.");
+            }
+            // A missing routing reference must not silently disable the entire ambience.
+            // GuiVol is verified in AudioMan.SetSFXVolume; the user's mute still applies.
+            if (!audio.m_masterMixer || !audio.m_masterMixer.GetFloat("GuiVol", out var db)) return 0;
+            return db <= -80 ? 0 : Mathf.Clamp01(Mathf.Pow(10, db / 20));
+        }
+        private void DuckWorld(AudioMixer current, float strength)
+        {
+            if (mixer != current) RestoreWorld();
+            if (strength <= 0) { RestoreWorld(); return; }
+            if (!current) return;
+            if (!ownsVolume)
+            {
+                if (!current.GetFloat(WorldVolumeParameter, out baselineDb))
+                {
+                    if (!warnedMixer) { warnedMixer = true; log.LogWarning("Trance world attenuation unavailable: SfxVol was not exposed by the native mixer."); }
+                    return;
+                }
+                mixer = current; appliedDb = baselineDb; ownsVolume = true;
+            }
+            if (!mixer.GetFloat(WorldVolumeParameter, out var observed)) return;
+            // Respect another mod or the game changing volume during the transition.
+            // Never repeatedly multiply an already attenuated value or save PlayerPrefs.
+            if (Mathf.Abs(observed - appliedDb) > 0.01f) baselineDb = observed;
+            var desired = Mathf.Max(-80, baselineDb + 20 * Mathf.Log10(Mathf.Lerp(1, worldVolume.Value, strength)));
+            if (Mathf.Abs(desired - observed) > 0.001f && !mixer.SetFloat(WorldVolumeParameter, desired))
+            { RestoreWorld(); return; }
+            appliedDb = desired;
+        }
+        private void RestoreWorld()
+        {
+            if (ownsVolume && mixer && mixer.GetFloat(WorldVolumeParameter, out var current)
+                && Mathf.Abs(current - appliedDb) <= 0.01f) mixer.SetFloat(WorldVolumeParameter, baselineDb);
+            ownsVolume = false; mixer = null;
+        }
+        private void OnDisable()
+        {
+            active = false; blend = 0;
+            if (source) { source.Stop(); source.volume = 0; }
+            RestoreWorld();
+        }
+        private void OnDestroy()
+        {
+            if (screen != null) { screen.TranceStarted -= Enter; screen.TranceEnded -= Exit; }
+            OnDisable();
+            if (source) Destroy(source.gameObject);
+            registry?.Dispose();
+        }
+    }
+}

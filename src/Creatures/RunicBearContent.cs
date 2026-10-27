@@ -46,17 +46,17 @@ namespace ReddeqsUtilitySorcery.Creatures
         private void Register()
         {
             if (Creature != null) return;
-            var claw = PrefabManager.Instance.GetPrefab(EarlyProgressionIds.Claw);
+            var claw = PrefabManager.Instance.GetPrefab(SorceryPrefabIds.Items.RunicClaw);
             if (!claw || !PrefabManager.Instance.GetPrefab("Bjorn") || !PrefabManager.Instance.GetPrefab(RunicBearIds.NativeSleeping)) return;
             try
             {
-                Creature = Create(RunicBearIds.Bear, "Bjorn", claw);
-                SleepingCreature = Create(RunicBearIds.Sleeping, RunicBearIds.NativeSleeping, claw);
+                Creature = Create(SorceryPrefabIds.Creatures.RunicBear, "Bjorn", claw);
+                SleepingCreature = Create(SorceryPrefabIds.Creatures.RunicBearSleeping, RunicBearIds.NativeSleeping, claw);
                 // Copy only the native resource's mesh/renderers, never ItemDrop, collider or ZNetView.
                 var nativeStone = PrefabManager.Instance.GetPrefab("Stone");
                 if (nativeStone)
                 {
-                    Stone = new GameObject(RunicBearIds.Stone); Stone.SetActive(false);
+                    Stone = new GameObject(SorceryPrefabIds.World.RunicBearStone); Stone.SetActive(false);
                     Stone.transform.SetParent(Creature.Prefab.transform.parent, false);
                     foreach (var renderer in nativeStone.GetComponentsInChildren<MeshRenderer>(true))
                     {

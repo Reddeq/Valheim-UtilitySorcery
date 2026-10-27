@@ -28,6 +28,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Blink
         private float nextPassiveDiagnostic;
         private string lastPassiveDiagnostic;
         internal bool ReserveAvailable;
+        internal void PublishReserveState(bool selected)
+        {
+            if (!view || !view.IsValid() || !PlayerAuthority.IsLocalOwner(player)) return;
+            var state = !selected ? Equipment.PassiveEffectState.Disabled
+                : ReserveAvailable ? Equipment.PassiveEffectState.Ready : Equipment.PassiveEffectState.Unavailable;
+            var zdo = view.GetZDO();
+            if (zdo.GetInt(DefensiveShiftIds.IndicatorStateKey, 0) != (int)state)
+                zdo.Set(DefensiveShiftIds.IndicatorStateKey, (int)state);
+        }
         // Do not expose this clock as Player.InDodge: Humanoid.IsBlocking uses that
         // method to drop the shield/combat stance. Only queue handling and the native
         // immunity cache need our separate defensive state.
@@ -45,6 +54,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Blink
             var saved = data != null && data.passiveDefensiveShiftCooldownWorld == ZNet.instance.GetWorldUID()
                 ? data.passiveDefensiveShiftCooldownUntil : 0;
             ready = Math.Max(saved, view.GetZDO().GetLong(DefensiveShiftIds.CooldownKey, 0) / (double)TimeSpan.TicksPerSecond);
+            // Publish the restored gameplay deadline too, so late observers see the
+            // same cooldown without loading another player's progression data.
+            if (PlayerAuthority.IsLocalOwner(player))
+                view.GetZDO().Set(DefensiveShiftIds.CooldownKey, (long)(ready * TimeSpan.TicksPerSecond));
         }
         internal bool UpdateDodge(float dt)
         {
@@ -153,7 +166,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Blink
         internal void Shutdown()
         {
             if (stopped) return;
-            stopped = true; CancelDodge();
+            stopped = true; CancelDodge(); PublishReserveState(false);
             if (player) player.m_onDeath -= Death;
         }
         private void OnDisable() => CancelDodge();

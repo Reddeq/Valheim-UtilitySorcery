@@ -75,6 +75,7 @@ namespace ReddeqsUtilitySorcery.Effects
             vfx.PlayDefensive(origin, destination, passive);
             try
             {
+                if (passive && player) player.GetComponent<SorceryFocusVisualController>()?.FlashPassiveShift();
                 if (player && abilities.TryGet(ModConstants.BlinkId, out var ability))
                     player.GetComponent<SorceryFocusVisualController>()?.StartInstantAbilityVisual(ability.Definition);
             }

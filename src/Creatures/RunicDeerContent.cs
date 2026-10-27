@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Core;
 using System;
 using System.Collections.Generic;
 using BepInEx.Logging;
@@ -39,14 +40,14 @@ namespace ReddeqsUtilitySorcery.Creatures
             try
             {
                 if (Creature != null) return;
-                var antler = PrefabManager.Instance.GetPrefab(EarlyProgressionIds.Antler);
+                var antler = PrefabManager.Instance.GetPrefab(SorceryPrefabIds.Items.RunicAntler);
                 if (!antler || !PrefabManager.Instance.GetPrefab("Deer")) return;
                 var creatureConfig = new CreatureConfig { Name = EarlyProgressionIds.DeerName };
-                creatureConfig.AddSpawnConfig(new SpawnConfig { Name = EarlyProgressionIds.Deer, Biome = Heightmap.Biome.BlackForest,
+                creatureConfig.AddSpawnConfig(new SpawnConfig { Name = SorceryPrefabIds.Creatures.RunicDeer, Biome = Heightmap.Biome.BlackForest,
                     WorldSpawnEnabled = Config.Enabled.Value, SpawnChance = Config.SpawnChance.Value, SpawnInterval = Config.SpawnInterval.Value,
                     MaxSpawned = Config.MaxSpawned.Value, MinGroupSize = 1, MaxGroupSize = Config.GroupSize.Value,
                     MinLevel = 1, MaxLevel = 1, HuntPlayer = false, MinAltitude = 0.5f, MaxTilt = 35 });
-                var creature = new CustomCreature(EarlyProgressionIds.Deer, "Deer", creatureConfig);
+                var creature = new CustomCreature(SorceryPrefabIds.Creatures.RunicDeer, "Deer", creatureConfig);
                 var drops = creature.Prefab.GetComponent<CharacterDrop>();
                 drops.m_drops = new List<CharacterDrop.Drop>(drops.m_drops);
                 drops.m_drops.Add(new CharacterDrop.Drop { m_prefab = antler, m_amountMin = 1, m_amountMax = 1,
@@ -56,7 +57,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                 creature.Prefab.AddComponent<RunicDeerPresentation>();
                 if (!CreatureManager.Instance.AddCreature(creature)) throw new InvalidOperationException("Runic Deer registration rejected.");
                 Creature = creature;
-                Log.LogInfo("Registered US_RunicDeer, native Deer model/stats/AI/drops; natural biome Black Forest only.");
+                Log.LogInfo("Registered " + SorceryPrefabIds.Creatures.RunicDeer + ", native Deer model/stats/AI/drops; natural biome Black Forest only.");
             }
             catch (Exception error) { Log.LogError("Runic Deer registration failed: " + error); }
         }

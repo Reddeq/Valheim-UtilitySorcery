@@ -17,6 +17,7 @@
       <HintPath>$(ValheimManagedPath)/UnityEngine.CoreModule.dll</HintPath>
     </Reference>
     <ProjectReference Include="../ReddeqsUtilitySorcery.csproj" />
+    <Compile Include="../src/Audio/TranceAudioLoop.cs" Link="TranceAudioLoop.cs" />
     <Compile Include="../src/UI/Trance/TranceLayout.cs" Link="TranceLayout.cs" />
     <Compile Include="../src/Equipment/InventoryRecoveryLayout.cs" Link="InventoryRecoveryLayout.cs" />
     <Compile Include="../src/Core/ConfigReloadValidation.cs" Link="ConfigReloadValidation.cs" />
@@ -24,6 +25,8 @@
     <Compile Include="../src/Creatures/TelekineticBindingsState.cs" Link="TelekineticBindingsState.cs" />
     <Compile Include="../src/Abilities/Blink/DefensiveShiftRules.cs" Link="DefensiveShiftRules.cs" />
     <Compile Include="../src/Abilities/Blink/DefensiveDodgeClock.cs" Link="DefensiveDodgeClock.cs" />
+    <Compile Include="../src/Equipment/PassiveShiftIndicatorState.cs" Link="PassiveShiftIndicatorState.cs" />
+    <Compile Include="../src/Equipment/PassiveIndicatorConfig.cs" Link="PassiveIndicatorConfig.cs" />
     <Compile Include="../src/Abilities/Blink/OffensiveShiftRules.cs" Link="OffensiveShiftRules.cs" />
   </ItemGroup>
 </Project>

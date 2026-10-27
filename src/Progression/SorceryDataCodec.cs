@@ -35,6 +35,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 data.abilities = new AbilityModifiers();
                 repaired = true;
             }
+            if (data != null && (data.version == 2 || data.version == 3)) SorceryMarkClaims.Migrate(data);
             return data;
         }
         public static PlayerSorceryData Copy(PlayerSorceryData data) => Deserialize(Serialize(data), out _);

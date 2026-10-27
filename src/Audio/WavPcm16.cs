@@ -13,6 +13,7 @@ namespace ReddeqsUtilitySorcery.Audio
         { Samples = samples; Channels = channels; SampleRate = rate; }
     }
 
+    // Retain the existing public decoder/type names; samples are normalized floats for both PCM16 and PCM24.
     public static class WavPcm16
     {
         public static Pcm16AudioData Decode(byte[] bytes)
@@ -24,7 +25,7 @@ namespace ReddeqsUtilitySorcery.Audio
                 long end = 8L + reader.ReadUInt32();
                 if (end > bytes.Length || end < 12 || FourCC(reader) != "WAVE")
                     throw new InvalidDataException("Invalid WAVE container.");
-                int channels = 0, rate = 0, align = 0;
+                int channels = 0, rate = 0, align = 0, bytesPerSample = 0;
                 byte[] data = null;
                 var foundFormat = false;
                 while (reader.BaseStream.Position + 8 <= end)
@@ -42,9 +43,10 @@ namespace ReddeqsUtilitySorcery.Audio
                         var byteRate = reader.ReadUInt32();
                         align = reader.ReadUInt16();
                         var bits = reader.ReadUInt16();
+                        bytesPerSample = bits / 8;
                         if (channels < 1 || channels > 2 || sampleRate < 8000 || sampleRate > 192000
-                            || bits != 16 || align != channels * 2 || byteRate != sampleRate * align)
-                            throw new InvalidDataException("Unsupported PCM16 format.");
+                            || (bits != 16 && bits != 24) || align != channels * bytesPerSample || byteRate != sampleRate * align)
+                            throw new InvalidDataException("Unsupported PCM16/PCM24 format.");
                         rate = (int)sampleRate;
                         foundFormat = true;
                     }
@@ -58,9 +60,17 @@ namespace ReddeqsUtilitySorcery.Audio
                 }
                 if (!foundFormat || data == null || data.Length == 0 || data.Length % align != 0)
                     throw new InvalidDataException("Missing or misaligned PCM16 samples.");
-                var samples = new float[data.Length / 2];
+                var samples = new float[data.Length / bytesPerSample];
                 for (var i = 0; i < samples.Length; ++i)
-                    samples[i] = (short)(data[i * 2] | (data[i * 2 + 1] << 8)) / 32768f;
+                {
+                    var offset = i * bytesPerSample;
+                    if (bytesPerSample == 2) samples[i] = (short)(data[offset] | data[offset + 1] << 8) / 32768f;
+                    else
+                    {
+                        var value = data[offset] | data[offset + 1] << 8 | data[offset + 2] << 16;
+                        samples[i] = (value << 8 >> 8) / 8388608f;
+                    }
+                }
                 return new Pcm16AudioData(samples, channels, rate);
             }
         }

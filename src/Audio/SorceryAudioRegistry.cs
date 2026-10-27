@@ -12,7 +12,7 @@ namespace ReddeqsUtilitySorcery.Audio
         private readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>(StringComparer.Ordinal);
         private readonly ManualLogSource log;
         internal SorceryAudioRegistry(ManualLogSource log) { this.log = log; }
-        internal void Register(string id, string resource = null)
+        internal void Register(string id, string resource = null, Func<Pcm16AudioData, float[]> prepare = null)
         {
             if (clips.ContainsKey(id)) throw new InvalidOperationException("Duplicate sorcery sound: " + id);
             AudioClip clip = null;
@@ -26,8 +26,9 @@ namespace ReddeqsUtilitySorcery.Audio
                     {
                         stream.CopyTo(buffer);
                         var pcm = WavPcm16.Decode(buffer.ToArray());
-                        clip = AudioClip.Create(id, pcm.Samples.Length / pcm.Channels, pcm.Channels, pcm.SampleRate, false);
-                        if (!clip.SetData(pcm.Samples, 0)) throw new InvalidDataException("AudioClip rejected PCM: " + id);
+                        var samples = prepare != null ? prepare(pcm) : pcm.Samples;
+                        clip = AudioClip.Create(id, samples.Length / pcm.Channels, pcm.Channels, pcm.SampleRate, false);
+                        if (!clip.SetData(samples, 0)) throw new InvalidDataException("AudioClip rejected PCM: " + id);
                         log.LogInfo("Loaded sorcery audio: " + id);
                     }
                 }

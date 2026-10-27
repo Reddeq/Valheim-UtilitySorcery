@@ -20,6 +20,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src/**/*.cs" />
+    <EmbeddedResource Include="assets/icons/items/*.png" LogicalName="ReddeqsUtilitySorcery.ItemIcons.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="assets/audio/trance_ambient.wav" LogicalName="ReddeqsUtilitySorcery.Assets.trance_ambient.wav" />
     <EmbeddedResource Include="assets/ui/trance/**/*.png" LogicalName="$([System.String]::Copy('ReddeqsUtilitySorcery.Trance.%(RecursiveDir)%(Filename)%(Extension)').Replace('\','.').Replace('/','.'))" />
     <EmbeddedResource Include="assets/audio/runic_deer_ambient.wav" LogicalName="ReddeqsUtilitySorcery.Assets.runic_deer_ambient.wav" Condition="Exists('assets/audio/runic_deer_ambient.wav')" />
     <EmbeddedResource Include="assets/audio/runic_deer_blink.wav" LogicalName="ReddeqsUtilitySorcery.Assets.runic_deer_blink.wav" Condition="Exists('assets/audio/runic_deer_blink.wav')" />

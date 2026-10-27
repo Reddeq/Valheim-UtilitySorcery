@@ -25,7 +25,7 @@ namespace ReddeqsUtilitySorcery.Items
             if (registered) return;
             try
             {
-                var item = new CustomItem(ModConstants.SorcerersPotionPrefab, "MeadHealthMinor", new ItemConfig
+                var item = new CustomItem(SorceryPrefabIds.Items.SorcerersPotion, "MeadHealthMinor", new ItemConfig
                 {
                     Name = ModConstants.PotionNameToken,
                     Description = ModConstants.PotionDescriptionToken,
@@ -66,7 +66,7 @@ namespace ReddeqsUtilitySorcery.Items
         {
             private static bool Prefix(Player __instance, Inventory inventory, ItemDrop.ItemData item, ref bool __result)
             {
-                if (item?.m_dropPrefab == null || item.m_dropPrefab.name != ModConstants.SorcerersPotionPrefab) return true;
+                if (item?.m_dropPrefab == null || item.m_dropPrefab.name != SorceryPrefabIds.Items.SorcerersPotion) return true;
                 __result = inventory == __instance.GetInventory() && progression != null && progression.Awaken(__instance, item);
                 return false;
             }

@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Core;
 using System;
 using BepInEx.Logging;
 using Jotunn.Entities;
@@ -21,7 +22,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 // One immutable network root includes every collider and the exit.
                 // Clients instantiate the same registered hierarchy from this ZDO.
-                var root = PrefabManager.Instance.CreateEmptyPrefab(DreamIds.Room, true);
+                var root = PrefabManager.Instance.CreateEmptyPrefab(SorceryPrefabIds.World.DreamRoom, true);
                 // Jotunn 2.30.2 CreateEmptyPrefab returns a primitive cube.
                 // Remove its placeholder collider/rendering before constructing the room.
                 UnityEngine.Object.DestroyImmediate(root.GetComponent<Collider>());
@@ -50,7 +51,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 light.intensity = 2;
                 root.AddComponent<DreamRoom>();
                 PrefabManager.Instance.AddPrefab(new CustomPrefab(root, false));
-                if (PrefabManager.Instance.GetPrefab(DreamIds.Room) != root) throw new InvalidOperationException("Room prefab was not registered.");
+                if (PrefabManager.Instance.GetPrefab(SorceryPrefabIds.World.DreamRoom) != root) throw new InvalidOperationException("Room prefab was not registered.");
                 Registered = true;
                 log.LogInfo("[Dream] Registered network room and exit.");
             }

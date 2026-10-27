@@ -125,7 +125,7 @@ continues. A's equipped Focus can neither give B capacity nor satisfy B's cast r
 
 ## Cosmetic state and lifecycle
 
-Stable ZDO key remains `reddeq.utilitysorcery.focus_visual`; value is `Reddeq_SorcerersMark` or empty.
+Stable ZDO key remains `reddeq.utilitysorcery.focus_visual`; value is `ReddeqUS_SorcerersMark` or empty.
 Only the character's local network owner writes changed values. No quality, durability, item JSON,
 inventory or GameObject is transmitted. ZDO is cosmetic output and never grants gameplay access.
 

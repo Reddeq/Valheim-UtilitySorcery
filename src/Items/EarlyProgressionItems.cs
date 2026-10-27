@@ -1,13 +1,12 @@
+using ReddeqsUtilitySorcery.Core;
 using System;
 using BepInEx.Logging;
 using Jotunn.Configs;
 using Jotunn.Entities;
 using Jotunn.Managers;
 using ReddeqsUtilitySorcery.Progression;
+using ReddeqsUtilitySorcery.Effects;
 using ReddeqsUtilitySorcery.Equipment;
-using ReddeqsUtilitySorcery.Abilities.Telekinesis;
-using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace ReddeqsUtilitySorcery.Items
 {
@@ -16,34 +15,25 @@ namespace ReddeqsUtilitySorcery.Items
         private readonly EarlyProgressionConfig config;
         private readonly ManualLogSource log;
         private CustomItem food;
-        private readonly MarkRuneManager runes;
-        private Sprite telekinesisIcon;
-        internal EarlyProgressionItems(EarlyProgressionConfig config, ManualLogSource log, MarkRuneManager runes)
-        { this.config = config; this.log = log; this.runes = runes; PrefabManager.OnVanillaPrefabsAvailable += Register; }
+        private readonly EarlyProgressionItemIcons icons;
+        private readonly EarlyProgressionItemVisuals visuals;
+        internal EarlyProgressionItems(EarlyProgressionConfig config, ManualLogSource log, SorceryEffectRegistry effects, MarkRuneManager runes)
+        { this.config = config; this.log = log; icons = new EarlyProgressionItemIcons(log); visuals = new EarlyProgressionItemVisuals(log, effects, runes); PrefabManager.OnVanillaPrefabsAvailable += Register; }
         private void Register()
         {
             try
             {
-                Add(EarlyProgressionIds.Antler, "HardAntler", EarlyProgressionIds.AntlerName, EarlyProgressionIds.AntlerDescription, null);
-                Add(EarlyProgressionIds.Claw, "WolfFang", EarlyProgressionIds.ClawName, EarlyProgressionIds.ClawDescription, null);
-                var hide = Add(EarlyProgressionIds.TelekinesisHide, "BjornHide", EarlyProgressionIds.TelekinesisHideName, EarlyProgressionIds.TelekinesisHideDescription,
+                Add(SorceryPrefabIds.Items.RunicAntler, "HardAntler", EarlyProgressionIds.AntlerName, EarlyProgressionIds.AntlerDescription, null);
+                Add(SorceryPrefabIds.Items.RunicClaw, "WolfFang", EarlyProgressionIds.ClawName, EarlyProgressionIds.ClawDescription, null);
+                Add(SorceryPrefabIds.Items.TelekinesisRuneHide, "BjornHide", EarlyProgressionIds.TelekinesisHideName, EarlyProgressionIds.TelekinesisHideDescription,
                     new ItemConfig { Enabled = true, CraftingStation = config.RuneHideStation.Value, MinStationLevel = 1, Amount = 1,
-                        Requirements = new[] { new RequirementConfig("BjornHide", 1), new RequirementConfig(EarlyProgressionIds.Claw, 1) } });
-                if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
-                {
-                    var texture = runes.Resolve(TelekinesisIds.Ability);
-                    if (texture)
-                    {
-                        telekinesisIcon = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), Vector2.one * 0.5f);
-                        hide.ItemDrop.m_itemData.m_shared.m_icons = new[] { telekinesisIcon };
-                    }
-                }
-                Add(EarlyProgressionIds.RuneHide, "DeerHide", EarlyProgressionIds.HideName, EarlyProgressionIds.HideDescription,
+                        Requirements = new[] { new RequirementConfig("BjornHide", 1), new RequirementConfig(SorceryPrefabIds.Items.RunicClaw, 1) } });
+                Add(SorceryPrefabIds.Items.BlinkRuneHide, "DeerHide", EarlyProgressionIds.HideName, EarlyProgressionIds.HideDescription,
                     new ItemConfig { Enabled = true, CraftingStation = config.RuneHideStation.Value, MinStationLevel = 1, Amount = 1,
-                        Requirements = new[] { new RequirementConfig("DeerHide", 1), new RequirementConfig(EarlyProgressionIds.Antler, 1) } });
-                food = Add(EarlyProgressionIds.Food, "CookedDeerMeat", EarlyProgressionIds.FoodName, EarlyProgressionIds.FoodDescription,
+                        Requirements = new[] { new RequirementConfig("DeerHide", 1), new RequirementConfig(SorceryPrefabIds.Items.RunicAntler, 1) } });
+                food = Add(SorceryPrefabIds.Items.RunicVenison, "CookedDeerMeat", EarlyProgressionIds.FoodName, EarlyProgressionIds.FoodDescription,
                     new ItemConfig { Enabled = true, CraftingStation = "piece_cauldron", MinStationLevel = 1, Amount = 1,
-                        Requirements = new[] { new RequirementConfig("CookedDeerMeat", 1), new RequirementConfig(EarlyProgressionIds.Antler, 1) } });
+                        Requirements = new[] { new RequirementConfig("CookedDeerMeat", 1), new RequirementConfig(SorceryPrefabIds.Items.RunicAntler, 1) } });
                 ApplyConfiguration();
             }
             catch (Exception error) { log.LogError("Early progression item registration failed: " + error); }
@@ -55,10 +45,13 @@ namespace ReddeqsUtilitySorcery.Items
             recipe = recipe ?? new ItemConfig { Enabled = false, Requirements = Array.Empty<RequirementConfig>() };
             recipe.Name = name; recipe.Description = description;
             var item = new CustomItem(id, source, recipe);
-            if (id != EarlyProgressionIds.Food)
+            if (id != SorceryPrefabIds.Items.RunicVenison)
             {
                 item.ItemDrop.m_itemData.m_shared.m_maxStackSize = 50;
                 item.ItemDrop.m_itemData.m_shared.m_questItem = false;
+                var icon = icons.Resolve(id);
+                if (icon) item.ItemDrop.m_itemData.m_shared.m_icons = new[] { icon };
+                visuals.Apply(item.ItemPrefab, id);
             }
             if (!ItemManager.Instance.AddItem(item)) throw new InvalidOperationException("Item registration rejected: " + id);
             return item;
@@ -71,6 +64,6 @@ namespace ReddeqsUtilitySorcery.Items
             shared.m_foodEitr = config.FoodEitr.Value; shared.m_foodBurnTime = config.FoodDuration.Value;
         }
         public void Dispose()
-        { PrefabManager.OnVanillaPrefabsAvailable -= Register; if (telekinesisIcon) UnityEngine.Object.Destroy(telekinesisIcon); }
+        { PrefabManager.OnVanillaPrefabsAvailable -= Register; icons.Dispose(); visuals.Dispose(); }
     }
 }

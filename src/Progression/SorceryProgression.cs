@@ -143,6 +143,7 @@ namespace ReddeqsUtilitySorcery.Progression
             data.abilities = new AbilityModifiers { blink = new BlinkModifierState { allowAirBlink = enabled } };
             data.initiated = false;
             data.firstMarkClaimed = false;
+            data.claimedMarkTiers = new System.Collections.Generic.List<int>();
             data.highestUnlockedMarkTier = 0;
             data.activeSlot = 1;
             data.version = 2;

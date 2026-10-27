@@ -16,9 +16,9 @@
   "rus_get_mark": "Acquire Mark",
   "rus_first_mark_free": "First Mark: free",
   "rus_mark_cost": "Cost: −10% of total Utility Sorcery skill progress",
-  "rus_confirm_mark": "Confirm acquisition and pay",
+  "rus_confirm_mark": "Restore Mark and pay",
   "rus_inventory_full": "Inventory full. No progress was spent.",
-  "rus_mark_received": "Sorcerer's Mark added to your inventory.",
+  "rus_mark_received": "Sorcerer's Mark received",
   "rus_progression_unavailable": "Action unavailable. Check character state and mod log.",
   "rus_active_slot": "active",
   "us_ui_ability_status": "{0}: {1}",
@@ -48,7 +48,7 @@
   "us_trance_resource_count": "{0}: {1} / {2}",
   "us_trance_assign": "Assign to slot",
   "us_trance_in_slot": "Assigned to a slot",
-  "us_trance_overview": "Trance overview",
+  "us_trance_overview": "Sorcerer's Mark",
   "us_trance_choose_slot": "Choose an ability slot",
   "us_trance_introduction": "Explore the runes to the left. Hover to inspect; click to select. Learning and activation are separate actions. The outer pale ring marks selection; a diamond marks your current gameplay slot. Drag the diagram when it exceeds this window.",
   "us_trance_learn": "Learn",
@@ -66,5 +66,8 @@
   "us_trance_cancel": "Cancel",
   "us_trance_inactive": "Inactive",
   "us_trance_slot_count": "Unlocked ability slots: {0}",
-  "us_trance_enable": "Activate"
+  "us_trance_enable": "Activate",
+  "us_mark_heading": "SORCERER'S MARK LV. {0}",
+  "us_mark_already_owned": "You don't need this",
+  "us_mark_restore_warning": "Restoring a lost Mark will cost you"
 }

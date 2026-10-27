@@ -25,7 +25,7 @@ namespace ReddeqsUtilitySorcery.Items
             if (registered) return;
             try
             {
-                var item = new CustomItem(ModConstants.SorcerersMarkPrefab, VisualPrefab, new ItemConfig
+                var item = new CustomItem(SorceryPrefabIds.Items.SorcerersMark, VisualPrefab, new ItemConfig
                 {
                     Name = ModConstants.MarkNameToken,
                     Description = ModConstants.MarkDescriptionToken,
@@ -51,10 +51,10 @@ namespace ReddeqsUtilitySorcery.Items
                 shared.m_equipStatusEffect = null;
                 shared.m_setStatusEffect = null;
                 if (!ItemManager.Instance.AddItem(item))
-                    throw new InvalidOperationException("Jotunn rejected " + ModConstants.SorcerersMarkPrefab);
+                    throw new InvalidOperationException("Jotunn rejected " + SorceryPrefabIds.Items.SorcerersMark);
                 registered = true;
                 PrefabManager.OnVanillaPrefabsAvailable -= Register;
-                logger.LogInfo("Registered " + ModConstants.SorcerersMarkPrefab + "; Tier 1 acquisition through Sorcery progression UI.");
+                logger.LogInfo("Registered " + SorceryPrefabIds.Items.SorcerersMark + "; Tier 1 acquisition through Sorcery progression UI.");
             }
             catch (Exception exception)
             {

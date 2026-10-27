@@ -29,7 +29,7 @@ SHA256: 6b0ff7c3c16b09d97ac7bbdd54c33ae3a8dc4d26aa91ac6e5f6f96d22f7ad57e.
 
 ## Rendering
 
-Inactive local template ID remains Reddeq_SorcerersMark_Visual.
+Inactive local template ID remains ReddeqUS_SorcerersMarkVisual.
 Each instance root is named SorcerersMarkVisual, with RuneQuad and Glow mesh children.
 Both share one unit quad mesh, one PNG Texture2D and one material. No Collider/Rigidbody/ZNetView/ItemDrop exists.
 Texture loading uses the real ImageConversion.LoadImage API, preserving PNG alpha;

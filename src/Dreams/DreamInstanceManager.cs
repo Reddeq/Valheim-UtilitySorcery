@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Core;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -32,7 +33,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             foreach (var session in Journal.sessions) { session.state = DreamState.Returning; session.slot = -1; }
             var rooms = new List<ZDO>();
             int cursor = 0;
-            while (!ZDOMan.instance.GetAllZDOsWithPrefabIterative(DreamIds.Room, rooms, ref cursor)) { }
+            while (!ZDOMan.instance.GetAllZDOsWithPrefabIterative(SorceryPrefabIds.World.DreamRoom, rooms, ref cursor)) { }
             foreach (var zdo in rooms)
             {
                 var id = zdo.GetInt(DreamIds.Slot, -1);
@@ -54,7 +55,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (other.Id != room.Id && Vector2.Distance(new Vector2(room.Position.x, room.Position.z), new Vector2(other.Position.x, other.Position.z)) < 256)
                         throw new InvalidDataException("Dream slots must have at least 256m horizontal separation.");
                 foreach (var other in objects(ZDOMan.instance).Values)
-                    if (other.GetPrefab() != DreamIds.Room.GetStableHashCode() && Vector3.Distance(other.GetPosition(), room.Position) < room.Size + 32)
+                    if (other.GetPrefab() != SorceryPrefabIds.World.DreamRoom.GetStableHashCode() && Vector3.Distance(other.GetPosition(), room.Position) < room.Size + 32)
                         throw new InvalidDataException("Foreign network geometry occupies Dream slot " + room.Id);
             }
             Save();
@@ -80,13 +81,13 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void EnsureRoom(DreamInstance room)
         {
             if (room.Room != null && ZDOMan.instance.GetZDO(room.Room.m_uid) == room.Room
-                && room.Room.GetPrefab() == DreamIds.Room.GetStableHashCode() && room.Room.GetInt(DreamIds.Slot, -1) == room.Id) return;
+                && room.Room.GetPrefab() == SorceryPrefabIds.World.DreamRoom.GetStableHashCode() && room.Room.GetInt(DreamIds.Slot, -1) == room.Id) return;
             // Last boundary before world mutation; callers must reject normal entry/create requests first.
             if (!DreamConfig.RoomCreationEnabled) throw new InvalidOperationException("Dream room creation is disabled in main builds.");
             // Create the actual persistent ZDO on the authority, even when the dedicated
             // server has not loaded this zone. ZNetScene instantiates it on each peer.
-            var zdo = ZDOMan.instance.CreateNewZDO(room.Position, DreamIds.Room.GetStableHashCode());
-            zdo.SetPrefab(DreamIds.Room.GetStableHashCode());
+            var zdo = ZDOMan.instance.CreateNewZDO(room.Position, SorceryPrefabIds.World.DreamRoom.GetStableHashCode());
+            zdo.SetPrefab(SorceryPrefabIds.World.DreamRoom.GetStableHashCode());
             zdo.Persistent = true;
             zdo.SetType(ZDO.ObjectType.Solid);
             zdo.SetRotation(Quaternion.identity);

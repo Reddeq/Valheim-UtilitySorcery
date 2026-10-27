@@ -34,11 +34,11 @@ namespace ReddeqsUtilitySorcery.Progression
             TranceAccessService access, EarlyProgressionConfig config, ManualLogSource log)
         {
             this.persistence = persistence; this.progression = progression; this.access = access; this.config = config; this.log = log;
-            Register(new Requirement { Ability = ModConstants.BlinkId, Item = EarlyProgressionIds.RuneHide, Amount = () => config.BlinkCost.Value });
+            Register(new Requirement { Ability = ModConstants.BlinkId, Item = SorceryPrefabIds.Items.BlinkRuneHide, Amount = () => config.BlinkCost.Value });
             Register(new Requirement { Ability = Abilities.Telekinesis.TelekinesisIds.Ability,
-                Item = EarlyProgressionIds.TelekinesisHide, Amount = () => 1 });
+                Item = SorceryPrefabIds.Items.TelekinesisRuneHide, Amount = () => 1 });
             Register(new Requirement { Ability = ModConstants.BlinkId, Modifier = ModConstants.AllowAirBlinkParameter,
-                Item = EarlyProgressionIds.RuneHide, Amount = () => config.AirBlinkCost.Value,
+                Item = SorceryPrefabIds.Items.BlinkRuneHide, Amount = () => config.AirBlinkCost.Value,
                 Prerequisite = data => SorceryProgression.FindAbility(data, ModConstants.BlinkId) != null });
         }
         internal void Register(Requirement requirement)
@@ -51,7 +51,7 @@ namespace ReddeqsUtilitySorcery.Progression
         internal int Cost(string ability, string modifier = null) => config.ResourceRequirementsEnabled.Value
             ? requirements.Find(r => r.Ability == ability && r.Modifier == modifier)?.Amount() ?? 0 : 0;
         internal string ItemName(string ability, string modifier = null) =>
-            requirements.Find(r => r.Ability == ability && r.Modifier == modifier)?.Item == EarlyProgressionIds.TelekinesisHide
+            requirements.Find(r => r.Ability == ability && r.Modifier == modifier)?.Item == SorceryPrefabIds.Items.TelekinesisRuneHide
                 ? EarlyProgressionIds.TelekinesisHideName : EarlyProgressionIds.HideName;
         // Read-only quote from the same rule used by Purchase; UI never duplicates item IDs or costs.
         internal bool Inspect(Player player, string ability, string modifier, out int required, out int owned, out bool prerequisites)
@@ -79,9 +79,9 @@ namespace ReddeqsUtilitySorcery.Progression
         internal bool Awaken(Player player, ItemDrop.ItemData potion)
         {
             if (!PlayerAuthority.IsLocalOwner(player) || !PlayerAuthority.IsWorldReady || player.IsDead()
-                || potion?.m_dropPrefab?.name != ModConstants.SorcerersPotionPrefab || !persistence.CanWrite(player)
+                || potion?.m_dropPrefab?.name != SorceryPrefabIds.Items.SorcerersPotion || !persistence.CanWrite(player)
                 || persistence.Snapshot(player).FirstAwakeningCompleted) return false;
-            return Spend(player, ModConstants.SorcerersPotionPrefab, 1,
+            return Spend(player, SorceryPrefabIds.Items.SorcerersPotion, 1,
                 () => persistence.Update(player, SorceryProgression.FirstAwakening), potion);
         }
         private bool Spend(Player player, string itemId, int amount, Func<bool> grant, ItemDrop.ItemData exact = null)

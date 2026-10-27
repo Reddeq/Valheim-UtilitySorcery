@@ -210,4 +210,23 @@ Blink sound: embedded `assets/audio/blink.wav`, spatial playback at the starting
 
 Blink VFX: two programmatic purple particle bursts, sharing one owner-validated event with the departure sound. Configure `[VFX]`; see [settings, lifecycle and manual tests](docs/BLINK_VFX.md).
 
+Passive defensive Shift indicator: a small violet orb circles the existing Mark, showing readiness, cooldown and insufficient maximum Eitr. Configure client-local [PassiveIndicators]; see [architecture, settings and manual checks](docs/PASSIVE_INDICATORS.md).
+
 Mark ability reaction: successful Blink pulses the equipped rune for one second; ability metadata can specify its own activation colour. Configure `[MarkAbilityReaction]`; see [reaction API, settings and tests](docs/MARK_ABILITY_REACTION.md).
+
+Content IDs use the `ReddeqUS_` prefix and are centralized in `src/Core/SorceryPrefabIds.cs`.
+See [naming conventions](docs/NAMING_CONVENTIONS.md), the [rename table, validation and manual checklist](docs/PREFAB_ID_UNIFICATION.md), and the [audit of other identifier categories](docs/IDENTIFIER_AUDIT.md).
+Old test items/world objects using previous prefab IDs may no longer load correctly. No aliases, migrations or automatic save deletion are provided.
+
+Console item checks (with the vanilla `spawn` command enabled):
+
+```text
+spawn ReddeqUS_RunicAntler 1
+spawn ReddeqUS_BlinkRuneHide 1
+spawn ReddeqUS_RunicClaw 1
+spawn ReddeqUS_TelekinesisRuneHide 1
+spawn ReddeqUS_RunicVenison 1
+spawn ReddeqUS_SorcerersPotion 1
+spawn ReddeqUS_DreamPotion 1
+spawn ReddeqUS_SorcerersMark 1
+```

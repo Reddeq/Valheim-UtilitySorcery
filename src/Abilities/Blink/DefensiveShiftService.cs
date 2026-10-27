@@ -52,6 +52,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Blink
                 && !player.IsDead() && Equipment.HasSorceryFocus(player);
             var controller = Controller(player);
             controller.ReserveAvailable = selected && eitr >= reserve;
+            controller.PublishReserveState(selected);
             eitr = DefensiveShiftRules.AvailableMaximum(eitr, reserve, selected);
         }
         public void Dispose()

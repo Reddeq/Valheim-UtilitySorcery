@@ -76,7 +76,7 @@ These load/death/transfer behaviors have been statically reviewed and require ga
 
 ## Classification and Eitr
 
-Stable production prefab ID from SPEC: Reddeq_SorcerersMark.
+Stable production prefab ID from SPEC: ReddeqUS_SorcerersMark.
 Registry maps that ID to a stat provider; localized names and object-name heuristics are not used for classification.
 Utils.GetPrefabName resolves the native ItemData.m_dropPrefab identity.
 Amber supplies only a temporary vanilla appearance/icon. The item type is neutral Misc, stack/quality cap 1,
@@ -112,7 +112,7 @@ Current Eitr is initially unchanged on equip and must regenerate normally.
 ## Recipe and multiplayer
 
 Registration uses PrefabManager.OnVanillaPrefabsAvailable, the verified current Jotunn event.
-CustomItem(Reddeq_SorcerersMark, Amber, ItemConfig) is submitted via ItemManager.AddItem.
+CustomItem(ReddeqUS_SorcerersMark, Amber, ItemConfig) is submitted via ItemManager.AddItem.
 ItemConfig specifies output Amount=1, Enabled=true, empty CraftingStation/RepairStation,
 and RequirementConfig(Resin,1,0,false). Jotunn GetRecipe leaves its station reference null.
 Thus native inventory crafting requires 1 Resin and no station; ordinary material discovery rules still apply.

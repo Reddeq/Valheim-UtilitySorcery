@@ -14,6 +14,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         private readonly AbilityVisualReactionState reaction = new AbilityVisualReactionState();
         internal readonly MarkVisualController MarkState = new MarkVisualController();
         internal Transform EffectAnchor => markVisual ? markVisual.transform : null;
+        private PassiveShiftIndicatorAdapter passiveShift;
         private string selectedVisual;
         private bool selectionInitialized;
         internal void ApplyConfiguration()
@@ -43,6 +44,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             UnsubscribeSelection();
             player = owner;
             view = owner.GetComponent<ZNetView>();
+            passiveShift = new PassiveShiftIndicatorAdapter(owner, view);
             equipmentVisuals = owner.GetComponentInChildren<VisEquipment>(true);
             equipment = service;
             definitions = registry;
@@ -64,6 +66,12 @@ namespace ReddeqsUtilitySorcery.Equipment
             MarkState.Flash(palette?.Flash ?? ability.ActivationColor ?? assets.ReactionSettings.ActiveColor.Value, Time.time, duration ?? 0.2f);
         }
 
+        internal void FlashPassiveShift()
+        {
+            Refresh();
+            markVisual?.PassiveIndicators?.Flash(Abilities.Blink.DefensiveShiftIds.Passive);
+        }
+
         internal void StartInstantAbilityVisual(AbilityDefinition ability) =>
             StartAbilityVisual(ability, assets.ReactionSettings.InstantDuration.Value);
 
@@ -79,7 +87,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         // Cosmetic failure never propagates into equip, load, or ability gameplay.
         internal void Refresh()
         {
-            try { RefreshState(); }
+            try { RefreshState(); passiveShift?.Refresh(markVisual ? markVisual.PassiveIndicators : null); }
             catch (Exception exception)
             {
                 ClearVisual();
@@ -261,6 +269,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         private void ClearVisual()
         {
             reaction.Clear();
+            if (markVisual) markVisual.ReleasePassiveIndicators();
             MarkState.Hold(false, Time.time, (assets?.EffectSettings.HoldBrightness.Value ?? 2f));
             if (instance)
             {
@@ -285,6 +294,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             UnsubscribeSelection();
             ClearVisual();
             player = null;
+            passiveShift = null;
             view = null;
             equipmentVisuals = null;
             bodyModel = null;

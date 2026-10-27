@@ -53,6 +53,10 @@ namespace ReddeqsUtilitySorcery.Progression
                 || data.passiveDefensiveShiftCooldownUntil < 0) throw new FormatException("Invalid defensive Shift cooldown.");
             if (data.slots == null || data.learnedAbilities == null || data.learnedModifiers == null || data.abilities?.blink == null)
                 throw new FormatException("Incomplete progression data.");
+            if (data.claimedMarkTiers == null) throw new FormatException("Missing Mark claim history.");
+            var claimedTiers = new HashSet<int>();
+            foreach (var tier in data.claimedMarkTiers)
+                if (tier < 1 || !claimedTiers.Add(tier)) throw new FormatException("Invalid Mark claim history.");
             var slots = new HashSet<int>();
             foreach (var slot in data.slots)
                 if (slot == null || slot.id < 1 || !slots.Add(slot.id)) throw new FormatException("Invalid slots.");

@@ -25,16 +25,10 @@ namespace ReddeqsUtilitySorcery.Progression
     }
     internal static class EarlyProgressionIds
     {
-        internal const string Antler = "US_EnchantedAntler";
-        internal const string Claw = "US_RunicClaw";
-        internal const string TelekinesisHide = "US_TelekinesisRuneHide";
         internal const string ClawName = "$us_runic_claw";
         internal const string ClawDescription = "$us_runic_claw_description";
         internal const string TelekinesisHideName = "$us_telekinesis_rune_hide";
         internal const string TelekinesisHideDescription = "$us_telekinesis_rune_hide_description";
-        internal const string RuneHide = "US_BlinkRuneHide";
-        internal const string Food = "US_RunicVenison";
-        internal const string Deer = "US_RunicDeer";
         internal const string Learn = "$us_resource_learn";
         internal const string Missing = "$us_resource_missing";
         internal const string Awakened = "$us_awakened";

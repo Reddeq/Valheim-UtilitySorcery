@@ -22,6 +22,8 @@ namespace ReddeqsUtilitySorcery.Progression
         public bool initiated;
         [DataMember]
         public bool firstMarkClaimed;
+        // Additive v3 field. The legacy boolean remains the tier-1 compatibility flag.
+        [DataMember] public List<int> claimedMarkTiers = new List<int>();
         [DataMember]
         public int highestUnlockedMarkTier;
         [DataMember]

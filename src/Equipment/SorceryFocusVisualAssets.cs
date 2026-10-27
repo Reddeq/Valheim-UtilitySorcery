@@ -29,6 +29,8 @@ namespace ReddeqsUtilitySorcery.Equipment
         internal SorceryPersistence Progression { get; }
         private Material material;
         private Mesh mesh;
+        internal PassiveIndicatorConfig PassiveSettings { get; }
+        internal SorceryParticles PassiveParticles { get; }
 
         internal SorceryFocusVisualAssets(ManualLogSource logger, ConfigFile config, SorceryPersistence progression, SorceryEffectRegistry effects, SorceryEffectConfig effectSettings)
         {
@@ -38,12 +40,14 @@ namespace ReddeqsUtilitySorcery.Equipment
             EffectSettings = effectSettings;
             Runes = new MarkRuneManager(logger);
             settings = new SorcerersMarkVisualConfig(config);
+            PassiveSettings = new PassiveIndicatorConfig(config);
+            PassiveParticles = new SorceryParticles(logger);
             ReactionSettings = new MarkAbilityReactionConfig(config);
             PrefabManager.OnVanillaPrefabsAvailable += CreateRune;
         }
 
         public GameObject GetPrefab(string id) =>
-            id == ModConstants.SorcerersMarkVisualPrefab ? markTemplate : null;
+            id == SorceryPrefabIds.World.SorcerersMarkVisual ? markTemplate : null;
 
         internal void ConfigureInstance(GameObject instance, Player owner = null, AbilityVisualReactionState reaction = null, MarkVisualController state = null)
         {
@@ -51,6 +55,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             if (rune)
             {
                 rune.Initialize(settings, ReactionSettings, owner, reaction, state, EffectSettings);
+                rune.InitializePassiveIndicators(PassiveSettings, PassiveParticles);
                 rune.SetRune(Runes.Resolve(Progression.SelectedAbility(owner)));
             }
         }
@@ -90,7 +95,7 @@ namespace ReddeqsUtilitySorcery.Equipment
                 mesh.RecalculateBounds();
                 mesh.UploadMeshData(true);
 
-                markTemplate = new GameObject(ModConstants.SorcerersMarkVisualPrefab);
+                markTemplate = new GameObject(SorceryPrefabIds.World.SorcerersMarkVisual);
                 markTemplate.SetActive(false);
                 UnityEngine.Object.DontDestroyOnLoad(markTemplate);
                 AddPlane("RuneQuad", Vector3.zero, 1);
@@ -137,6 +142,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         {
             PrefabManager.OnVanillaPrefabsAvailable -= CreateRune;
             ReleaseResources();
+            PassiveParticles.Dispose();
         }
     }
 }

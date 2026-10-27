@@ -40,6 +40,7 @@ namespace ReddeqsUtilitySorcery
         private DreamManager dreams;
         private DreamPotion dreamPotion;
         private SorceryUI sorceryUI;
+        private Audio.TranceAudioController tranceAudio;
         private ProgressionDebugNetwork progressionDebug;
         private SorceryFocusVisualAssets focusVisualAssets;
         private ConfigReloadService configReload;
@@ -72,9 +73,9 @@ namespace ReddeqsUtilitySorcery
                 blinkEffects = new BlinkEffectsSystem(config, Logger, abilities);
                 var skills = UtilitySorcerySkill.Register();
                 var focuses = new SorceryFocusRegistry();
-                focuses.Register(ModConstants.SorcerersMarkPrefab,
+                focuses.Register(SorceryPrefabIds.Items.SorcerersMark,
                     () => new SorceryFocusStats(config.SorcerersMarkEitrBonus.Value),
-                    new SorceryFocusVisualDefinition(ModConstants.SorcerersMarkVisualPrefab,
+                    new SorceryFocusVisualDefinition(SorceryPrefabIds.World.SorcerersMarkVisual,
                         // The T1 component applies configurable floating offset and size.
                         Vector3.zero, Vector3.zero, Vector3.one));
                 var equipment = new SorceryEquipmentService(focuses);
@@ -102,18 +103,18 @@ namespace ReddeqsUtilitySorcery
                 foreach (var id in new[] { DefensiveShiftIds.Active, DefensiveShiftIds.Passive })
                     resources.Register(new ResourceProgressionService.Requirement
                     {
-                        Ability = ModConstants.BlinkId, Modifier = id, Item = EarlyProgressionIds.RuneHide,
+                        Ability = ModConstants.BlinkId, Modifier = id, Item = SorceryPrefabIds.Items.BlinkRuneHide,
                         Amount = id == DefensiveShiftIds.Active ? () => defenseConfig.ActiveDefensiveShiftUnlockCost.Value
                             : () => defenseConfig.PassiveDefensiveShiftUnlockCost.Value,
                         Prerequisite = data => SorceryProgression.FindAbility(data, ModConstants.BlinkId) != null
                     });
                 resources.Register(new ResourceProgressionService.Requirement
                 {
-                    Ability = ModConstants.BlinkId, Modifier = OffensiveShiftConfig.Id, Item = EarlyProgressionIds.RuneHide,
+                    Ability = ModConstants.BlinkId, Modifier = OffensiveShiftConfig.Id, Item = SorceryPrefabIds.Items.BlinkRuneHide,
                     Amount = () => offensiveConfig.UnlockCost.Value,
                     Prerequisite = data => SorceryProgression.FindAbility(data, ModConstants.BlinkId) != null
                 });
-                earlyItems = new EarlyProgressionItems(earlyConfig, Logger, focusVisualAssets.Runes);
+                earlyItems = new EarlyProgressionItems(earlyConfig, Logger, effectRegistry, focusVisualAssets.Runes);
                 runicDeer = new RunicDeerContent(deerConfig, Logger, blinkEffects);
                 runicBear = new RunicBearContent(bearConfig, Logger, effectRegistry, () => config.DebugMode.Value);
                 deerDebug = gameObject.AddComponent<RunicDeerDebug>();
@@ -133,6 +134,8 @@ namespace ReddeqsUtilitySorcery
                     sorceryEffects.Initialize(effectSettings, effectRegistry, Logger);
                     sorceryUI = gameObject.AddComponent<SorceryUI>();
                     sorceryUI.Initialize(progression, abilities, new SorceryMarkService(progression, skills, Logger), access, progressionService, resources, Logger, effectRegistry);
+                    tranceAudio = gameObject.AddComponent<Audio.TranceAudioController>();
+                    tranceAudio.Initialize(sorceryUI, Config, Logger);
                     input = gameObject.AddComponent<SorceryInput>();
                     input.Initialize(config, abilities, skills, equipment, progression, sorceryUI, Logger);
                 }
@@ -175,6 +178,7 @@ namespace ReddeqsUtilitySorcery
                 input.enabled = false;
                 Destroy(input);
             }
+            if (tranceAudio) { tranceAudio.enabled = false; Destroy(tranceAudio); }
             if (sorceryUI) { sorceryUI.Close(); Destroy(sorceryUI); }
             if (progressionDebug) { progressionDebug.enabled = false; Destroy(progressionDebug); }
             potion?.Dispose();

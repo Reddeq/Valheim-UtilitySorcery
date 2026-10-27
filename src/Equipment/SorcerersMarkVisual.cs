@@ -24,6 +24,12 @@ namespace ReddeqsUtilitySorcery.Equipment
         private Vector3 basePosition;
         private Vector3 baseScale;
         private Quaternion baseRotation;
+        internal PassiveEffectOrbitController PassiveIndicators { get; private set; }
+        internal void InitializePassiveIndicators(PassiveIndicatorConfig settings, SorceryParticles particles)
+        {
+            PassiveIndicators?.Dispose();
+            PassiveIndicators = new PassiveEffectOrbitController(transform, settings, particles);
+        }
 
         internal void Initialize(SorcerersMarkVisualConfig settings, MarkAbilityReactionConfig reactionConfig = null,
             Player owner = null, AbilityVisualReactionState reaction = null, MarkVisualController state = null, SorceryEffectConfig effects = null)
@@ -60,7 +66,11 @@ namespace ReddeqsUtilitySorcery.Equipment
             value.y / Mathf.Max(0.0001f, Mathf.Abs(scale.y)),
             value.z / Mathf.Max(0.0001f, Mathf.Abs(scale.z)));
 
-        private void LateUpdate() => UpdateAppearance();
+        private void LateUpdate()
+        {
+            UpdateAppearance();
+            PassiveIndicators?.Render();
+        }
 
         private void UpdateAppearance()
         {
@@ -105,10 +115,17 @@ namespace ReddeqsUtilitySorcery.Equipment
             glowTransform.localScale = Vector3.one * config.GlowScale.Value;
         }
 
+        internal void ReleasePassiveIndicators()
+        {
+            PassiveIndicators?.Dispose();
+            PassiveIndicators = null;
+        }
+
         private void OnDisable() => reaction?.Clear();
 
         private void OnDestroy()
         {
+            ReleasePassiveIndicators();
             // The controller owns this timeline. Deferred destruction of an old
             // visual must not clear a reaction already started on its replacement.
             reaction = null;

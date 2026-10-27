@@ -13,7 +13,6 @@ namespace ReddeqsUtilitySorcery.Core
         public const string UseAbility = "UseAbility";
         public const string SwitchAbility = "SwitchAbility";
         public const string AllowAirBlinkParameter = "allowAirBlink";
-        public const string SorcerersPotionPrefab = "Reddeq_SorcerersPotion";
         public const string PotionNameToken = "$rus_sorcerers_potion";
         public const string PotionDescriptionToken = "$rus_sorcerers_potion_description";
         public const string SelectedVisualZdoKey = "reddeq.utilitysorcery.selected_visual";
@@ -30,6 +29,8 @@ namespace ReddeqsUtilitySorcery.Core
         public const string TelekinesisLoopSound = "telekinezis_loop";
         public const string TelekinesisLoopSoundResource = "ReddeqsUtilitySorcery.Assets.telekinezis_loop.wav";
         public const string BlinkCastSound = "blink_cast";
+        public const string TranceAmbientSound = "trance_ambient";
+        public const string TranceAmbientResource = "ReddeqsUtilitySorcery.Assets.trance_ambient.wav";
         public const string TranceMistSourcePrefab = "vfx_mistlands_mist";
         public const string BlinkId = "blink";
         public const string BlinkNameToken = "$rus_blink";
@@ -41,11 +42,9 @@ namespace ReddeqsUtilitySorcery.Core
         public const string BlinkSoundRpc = "RUS_BlinkSound";
         public const string BlinkRuneTextureResource = "ReddeqsUtilitySorcery.Assets.shift.png";
         public const string MarkRuneTextureResource = "ReddeqsUtilitySorcery.Assets.sorcerersmark_T1.png";
-        public const string SorcerersMarkVisualPrefab = "Reddeq_SorcerersMark_Visual";
         public const string FocusVisualZdoKey = "reddeq.utilitysorcery.focus_visual";
         public const string AzuEpiGuid = "Azumatt.AzuExtendedPlayerInventory";
         public const string AzuEpiMarkSlot = "SorcerersMark";
-        public const string SorcerersMarkPrefab = "Reddeq_SorcerersMark";
         public const string MarkNameToken = "$rus_sorcerers_mark";
         public const string MarkDescriptionToken = "$rus_sorcerers_mark_description";
         public const string FocusNameToken = "$rus_sorcery_focus";

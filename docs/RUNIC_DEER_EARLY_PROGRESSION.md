@@ -44,9 +44,9 @@
 
 ## Рунный олень
 
-`CustomCreature(US_RunicDeer, Deer, CreatureConfig)` использует настоящий ванильный prefab.
+`CustomCreature(ReddeqUS_RunicDeer, Deer, CreatureConfig)` использует настоящий ванильный prefab.
 Модель, анимации, здоровье, скорость, AnimalAI и отсутствие собственных атак сохраняются.
-Обычный Deer не изменяется. В клонированную таблицу добычи добавлен ровно один `US_EnchantedAntler`:
+Обычный Deer не изменяется. В клонированную таблицу добычи добавлен ровно один `ReddeqUS_RunicAntler`:
 вероятность 1, количество 1, без множителей уровня/числа игроков/масштабирования добычи.
 Остальные записи ванильного оленя сохранены.
 
@@ -122,10 +122,10 @@ Projectile. Все сигнатуры, порядок backstab/SEMan в RPC_Dama
 
 | Предмет | ID | Получение / рецепт |
 | --- | --- | --- |
-| Зелье колдуна | прежний `Reddeq_SorcerersPotion` | Котёл 1: HardAntler ×1, TrophyDeer ×1, Dandelion ×1, Thistle ×1 |
-| Заколдованный рог | `US_EnchantedAntler` | Один с Рунного оленя; обычный передаваемый материал, stack 50 |
-| Шкура с руной Сдвига | `US_BlinkRuneHide` | Верстак 1: DeerHide ×1 + US_EnchantedAntler ×1 → 1 |
-| Руническая оленина | `US_RunicVenison` | Котёл 1: CookedDeerMeat ×1 + US_EnchantedAntler ×1 → 1 |
+| Зелье колдуна | `ReddeqUS_SorcerersPotion` | Котёл 1: HardAntler ×1, TrophyDeer ×1, Dandelion ×1, Thistle ×1 |
+| Заколдованный рог | `ReddeqUS_RunicAntler` | Один с Рунного оленя; обычный передаваемый материал, stack 50 |
+| Шкура с руной Сдвига | `ReddeqUS_BlinkRuneHide` | Верстак 1: DeerHide ×1 + ReddeqUS_RunicAntler ×1 → 1 |
+| Руническая оленина | `ReddeqUS_RunicVenison` | Котёл 1: CookedDeerMeat ×1 + ReddeqUS_RunicAntler ×1 → 1 |
 
 Ванильные ID проверены в установленном SoftRef manifest_extended, затем проверяются при регистрации.
 Рог не привязан к убийце, расходуется штатным крафтом и передаётся/хранится как обычный предмет.
@@ -182,7 +182,7 @@ sorcery deer spawn 3
 sorcery deer remove
 ```
 
-Spawn: от 1 до 10, один и тот же настоящий US_RunicDeer, безопасные точки перед игроком, любой биом для тестов.
+Spawn: от 1 до 10, один и тот же настоящий ReddeqUS_RunicDeer, безопасные точки перед игроком, любой биом для тестов.
 Remove: только помеченные debug_spawn олени в радиусе 20 м; native Destroy без убийства и выпадения добычи.
 Проверяются актуальные Progression.DebugMode, серверный admin list, реальный sender и его character owner.
 Клиент не передаёт произвольную позицию/prefab/право администратора. Повторный request ID не выполняется дважды;

@@ -19,6 +19,9 @@ namespace ReddeqsUtilitySorcery.Core
         internal const string AbilityStatus = "$us_ui_ability_status";
         internal const string SlotAssignment = "$us_ui_slot_assignment";
         internal const string ActiveSlotAssignment = "$us_ui_active_slot_assignment";
+        internal const string MarkHeading = "$us_mark_heading";
+        internal const string MarkAlreadyOwned = "$us_mark_already_owned";
+        internal const string MarkRestoreWarning = "$us_mark_restore_warning";
         internal const string MarkTier = "$us_ui_mark_tier";
         internal const string ParameterState = "$us_ui_parameter_state";
         internal const string DebugSkillHelp = "$us_debug_skill_help";
