@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Core;
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
@@ -6,14 +7,6 @@ using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Creatures
 {
-    internal static class RunicDeerIds
-    {
-        internal const string AttackBeginRpc = "US_RunicDeer_AttackBegin";
-        internal const string BlinkRpc = "US_RunicDeer_Blink";
-        internal const string DebugSpawnKey = "us.runic_deer.debug_spawn";
-        internal const string CommandRpc = "US_RunicDeer_DebugCommand";
-        internal const string CommandReplyRpc = "US_RunicDeer_DebugReply";
-    }
     [DisallowMultipleComponent]
     internal sealed class RunicDeerDamageController : MonoBehaviour
     {
@@ -23,17 +16,17 @@ namespace ReddeqsUtilitySorcery.Creatures
         private ZNetView view;
         private BaseAI ai;
         private Character deer;
-        private RunicDeerBlink blink;
+        private RunicDeerShift shift;
         private long owner;
         internal int PermittedDamageDepth;
         private void Awake()
         {
             view = GetComponent<ZNetView>(); ai = GetComponent<BaseAI>(); deer = GetComponent<Character>();
-            if (view && view.IsValid()) view.Register<ZDOID>(RunicDeerIds.AttackBeginRpc, ReceiveAttack);
+            if (view && view.IsValid()) view.Register<ZDOID>(SorceryRpcIds.RunicDeer.AttackBegin, ReceiveAttack);
         }
         private void OnEnable() => Instances.Add(this);
         private void OnDisable() { Instances.Remove(this); attacks.Clear(); }
-        private void OnDestroy() { if (view) view.Unregister(RunicDeerIds.AttackBeginRpc); }
+        private void OnDestroy() { if (view) view.Unregister(SorceryRpcIds.RunicDeer.AttackBegin); }
         private void RefreshOwner()
         {
             var current = view.GetZDO().GetOwner();
@@ -43,7 +36,7 @@ namespace ReddeqsUtilitySorcery.Creatures
         {
             if (!view || !view.IsValid() || !player || Vector3.Distance(player.transform.position, transform.position) > 12) return;
             if (view.IsOwner()) Record(player);
-            else view.InvokeRPC(RunicDeerIds.AttackBeginRpc, player.GetZDOID());
+            else view.InvokeRPC(SorceryRpcIds.RunicDeer.AttackBegin, player.GetZDOID());
         }
         private void ReceiveAttack(long sender, ZDOID id)
         {
@@ -86,8 +79,8 @@ namespace ReddeqsUtilitySorcery.Creatures
                     && Mathf.Approximately(hit.m_backstabBonus, weapon.m_shared.m_backstabBonus);
             }
             if (hidden) return true;
-            if (!blink) blink = GetComponent<RunicDeerBlink>();
-            if (blink) blink.TryEvade(attacker ? attacker.transform.position : hit.m_point - hit.m_dir * 2, melee);
+            if (!shift) shift = GetComponent<RunicDeerShift>();
+            if (shift) shift.TryEvade(attacker ? attacker.transform.position : hit.m_point - hit.m_dir * 2, melee);
             return false; // Immunity is independent from cooldowns and destination availability.
         }
         internal static bool MeleeWeapon(ItemDrop.ItemData item)
@@ -140,7 +133,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                 var controller = __instance.GetComponent<RunicDeerDamageController>();
                 if (!controller || controller.PermittedDamageDepth > 0) return true;
                 var view = controller.view;
-                if (view && view.IsValid() && view.IsOwner()) controller.GetComponent<RunicDeerBlink>()?.TryEvade(hit.m_point, false);
+                if (view && view.IsValid() && view.IsOwner()) controller.GetComponent<RunicDeerShift>()?.TryEvade(hit.m_point, false);
                 return false;
             }
         }

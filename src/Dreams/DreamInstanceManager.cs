@@ -36,11 +36,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             while (!ZDOMan.instance.GetAllZDOsWithPrefabIterative(SorceryPrefabIds.World.DreamRoom, rooms, ref cursor)) { }
             foreach (var zdo in rooms)
             {
-                var id = zdo.GetInt(DreamIds.Slot, -1);
+                var id = zdo.GetInt(SorceryZdoKeys.Dream.Slot, -1);
                 if (id < 0 || Instances.Exists(r => r.Id == id)) throw new InvalidDataException("Duplicate/invalid Dream room slot: " + id);
-                Instances.Add(new DreamInstance { Id = id, Position = zdo.GetPosition(), Size = zdo.GetFloat(DreamIds.Size, 16), Room = zdo });
-                zdo.Set(DreamIds.Session, "");
-                zdo.Set(DreamIds.Owner, 0L);
+                Instances.Add(new DreamInstance { Id = id, Position = zdo.GetPosition(), Size = zdo.GetFloat(SorceryZdoKeys.Dream.Size, 16), Room = zdo });
+                zdo.Set(SorceryZdoKeys.Dream.Session, "");
+                zdo.Set(SorceryZdoKeys.Dream.Owner, 0L);
             }
             // Existing ZDO coordinates win over edited config. Moving an existing room
             // would move its saved collider out from under reconnecting characters.
@@ -70,8 +70,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             session.destination = room.Position + Vector3.up * 0.15f;
             room.Owner = session.player;
             room.Session = session.id;
-            room.Room.Set(DreamIds.Owner, session.player);
-            room.Room.Set(DreamIds.Session, session.id);
+            room.Room.Set(SorceryZdoKeys.Dream.Owner, session.player);
+            room.Room.Set(SorceryZdoKeys.Dream.Session, session.id);
             Journal.sessions.Add(session);
             try { Save(); }
             catch { Journal.sessions.Remove(session); Release(room); throw; }
@@ -81,7 +81,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void EnsureRoom(DreamInstance room)
         {
             if (room.Room != null && ZDOMan.instance.GetZDO(room.Room.m_uid) == room.Room
-                && room.Room.GetPrefab() == SorceryPrefabIds.World.DreamRoom.GetStableHashCode() && room.Room.GetInt(DreamIds.Slot, -1) == room.Id) return;
+                && room.Room.GetPrefab() == SorceryPrefabIds.World.DreamRoom.GetStableHashCode() && room.Room.GetInt(SorceryZdoKeys.Dream.Slot, -1) == room.Id) return;
             // Last boundary before world mutation; callers must reject normal entry/create requests first.
             if (!DreamConfig.RoomCreationEnabled) throw new InvalidOperationException("Dream room creation is disabled in main builds.");
             // Create the actual persistent ZDO on the authority, even when the dedicated
@@ -91,8 +91,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             zdo.Persistent = true;
             zdo.SetType(ZDO.ObjectType.Solid);
             zdo.SetRotation(Quaternion.identity);
-            zdo.Set(DreamIds.Slot, room.Id);
-            zdo.Set(DreamIds.Size, room.Size);
+            zdo.Set(SorceryZdoKeys.Dream.Slot, room.Id);
+            zdo.Set(SorceryZdoKeys.Dream.Size, room.Size);
             room.Room = zdo;
             log.LogInfo("[Dream] Created network room slot=" + room.Id + " zdo=" + zdo.m_uid);
         }
@@ -102,8 +102,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             log.LogInfo("[Dream] Released slot=" + room.Id + " session=" + room.Session);
             room.Owner = 0;
             room.Session = "";
-            room.Room?.Set(DreamIds.Owner, 0L);
-            room.Room?.Set(DreamIds.Session, "");
+            room.Room?.Set(SorceryZdoKeys.Dream.Owner, 0L);
+            room.Room?.Set(SorceryZdoKeys.Dream.Session, "");
         }
         internal void Retire(DreamSession session, bool completed)
         {

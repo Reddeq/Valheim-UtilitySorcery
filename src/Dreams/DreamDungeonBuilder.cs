@@ -82,7 +82,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             var view = GetComponent<ZNetView>();
             if (!view || !view.IsValid()) return;
             Data = view.GetZDO();
-            var size = Mathf.Clamp(Data.GetFloat(DreamIds.Size, 16), 8, 32);
+            var size = Mathf.Clamp(Data.GetFloat(SorceryZdoKeys.Dream.Size, 16), 8, 32);
             transform.Find("Geometry").localScale = new Vector3(size / 16, 1, size / 16);
             Ready = GetComponentsInChildren<Collider>().Length == 6;
         }

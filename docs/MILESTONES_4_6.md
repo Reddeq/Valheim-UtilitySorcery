@@ -1,5 +1,7 @@
 # Milestones 4–6 implementation report
 
+Исторический отчёт этапа. Текущие внутренние ID и имена конфигурации см. в [итоговой унификации](INTERNAL_IDENTIFIER_UNIFICATION.md) и [соглашениях](NAMING_CONVENTIONS.md). Старые значения ниже не являются действующими алиасами.
+
 ## Review performed before editing
 
 Read AGENTS.md and the complete specification in docs/SPEC.md (no root SPEC.md exists).
@@ -13,7 +15,7 @@ project sources/docs; existing work was preserved without committing or staging.
 - Controller: explicit validate/execute results and local ownership/lifecycle guards; lacked the
   resource/cooldown/XP machinery required now.
 - Input: uses Jötunn-mutated names, UI gating and current-player attachment; no remote inputs.
-- Config/localization: focused and consistent; extended with Blink values and EN/RU tokens.
+- Config/localization: focused and consistent; extended with Shift values and EN/RU tokens.
 - No blocking architectural defect required a rewrite. IUtilityAbility, registry, skill APIs and
   existing stable identifiers remain unchanged.
 
@@ -23,8 +25,8 @@ Added optional IAbilityCastSettings with immutable per-cast costs, cooldown and 
 Existing abilities still default to zero effects. AbilityContext holds a single-use prepared
 execution delegate so target results never leak between players or casts. The controller owns
 generic Eitr reservation/refund, cooldowns and successful-cast XP. Attached players are rejected.
-Input adds optional debug failure logging; Plugin registers Blink first and shares progression
-with the debug command. No Blink-specific controller branch.
+Input adds optional debug failure logging; Plugin registers Shift first and shares progression
+with the debug command. No Shift-specific controller branch.
 
 ## Exact targeting algorithm
 
@@ -36,17 +38,17 @@ with the debug command. No Blink-specific controller branch.
 4. Intersect the ray with a search envelope of radius range + probe depth around the original
    player pivot. Clip the far parameter at the first non-self collision minus the contact margin.
 5. Sample far to near at max(radius / 2, interval / 128), at most 129 candidates.
-6. At each sample cast down at most BlinkProbeDepth (default 4 m). Only the first non-self collision
+6. At each sample cast down at most ShiftProbeDepth (default 4 m). Only the first non-self collision
    is considered, including invalid/dynamic obstructions; never continue through it to a lower floor.
 7. Require terrain/static_solid/piece layer, no Character/ItemDrop/Projectile ancestry, no attached
-   Rigidbody, and a normal within BlinkMaxSlope (default 45 degrees; tiny normal rounding tolerance).
+   Rigidbody, and a normal within ShiftMaxSlope (default 45 degrees; tiny normal rounding tolerance).
    These names were verified in installed Valheim layer-mask construction. Moving supports are rejected.
 8. Compute the pivot so the lower sphere clears the support plane:
    destination = hit.point - worldCentreOffset;
    destination.y += halfSegment + (radius + contactMargin) / normal.y.
 9. Validate finite configured range, actual squared pivot-to-pivot distance <= range squared,
    minimum displacement of one radius, loaded destination area and complete capsule clearance.
-10. Return the first valid surface. Only after all surface candidates fail, and Air Blink is enabled,
+10. Return the first valid surface. Only after all surface candidates fail, and Air Shift is enabled,
     run a separate far-to-near air pass, placing the capsule centre on the ray and applying the
     identical range/clearance checks. Otherwise return an explicit failure.
 
@@ -78,10 +80,10 @@ cast fails when no valid candidate remains.
 - Defaults: cooldown 0 seconds, skill gain 1 (temporary configurable value).
 - No Focus gate yet: the requested scope explicitly defers Milestones 7–9.
 
-Air Blink JSON uses version 1 and abilities.blink.allowAirBlink under the stable custom-data key
+Air Shift JSON uses version 1 and abilities.shift.allowAirShift under the stable custom-data key
 reddeq.utilitysorcery.progression. Default is false. No native skill level is copied.
 rus_debug air on/off modifies character data; status reads saved state.
-AllowAirBlinkDebug is a temporary OR override, never the stored source of truth.
+AllowAirShiftDebug is a temporary OR override, never the stored source of truth.
 Unknown/corrupt versions remain untouched and locked; weak per-player caching avoids stale-player
 ownership and repetitive read logging. Serialization and save/reload still need an in-game check.
 Only the modifier is persisted now; selection and cooldown persistence were not expanded.
@@ -98,7 +100,7 @@ Inspected installed assembly_valheim/assembly_utils IL using installed Mono.Ceci
 - Character.IsOnGround and GetRelativePosition explain why contact and platform state need resetting.
 - Player.m_customData is saved/loaded by native character persistence.
 
-BlinkTeleport validates ownership, network view, loaded area and player state. It settles first-owner
+ShiftTeleport validates ownership, network view, loaded area and player state. It settles first-owner
 sync and rejects if that changed the captured source position. It moves Rigidbody and transform,
 zeros velocities, resets contact/liquid/fall state, wakes the body, synchronizes Unity transforms and
 calls SyncNow again. Existing rotation is preserved. Air destinations immediately resume gravity.
@@ -125,12 +127,12 @@ the checklist in VALIDATION.md; automated checks do not simulate them.
 
 - src/Abilities/AbilityCastSettings.cs
 - src/Abilities/AbilityCooldowns.cs
-- src/Abilities/Blink/BlinkAbility.cs
-- src/Abilities/Blink/BlinkBalance.cs
-- src/Abilities/Blink/BlinkTargetResolver.cs
-- src/Abilities/Blink/BlinkDestinationValidator.cs
-- src/Abilities/Blink/BlinkTargetResult.cs
-- src/Abilities/Blink/BlinkTeleport.cs
+- src/Abilities/Shift/ShiftAbility.cs
+- src/Abilities/Shift/ShiftBalance.cs
+- src/Abilities/Shift/ShiftTargetResolver.cs
+- src/Abilities/Shift/ShiftDestinationValidator.cs
+- src/Abilities/Shift/ShiftTargetResult.cs
+- src/Abilities/Shift/ShiftTeleport.cs
 - src/Progression/PlayerSorceryData.cs
 - src/Progression/SorceryPersistence.cs
 - docs/MILESTONES_4_6.md
@@ -159,9 +161,9 @@ World Eitr rate remains native; the specified cost endpoints describe the normal
 The spec does not prescribe numerical probe depth, slope, XP or search sampling: defaults are
 4 m, 45 degrees, 1 native skill gain and bounded half-radius sampling. Negligible moves below one
 capsule radius are rejected to avoid stationary XP farming.
-Only Air Blink persistence is introduced, as requested; selected ability persistence remains deferred.
+Only Air Shift persistence is introduced, as requested; selected ability persistence remains deferred.
 Immediate teleport uses native replication with Unity movement because the public portal API cannot
-satisfy Air Blink. Internal member access creates a game-version compatibility point, documented above.
+satisfy Air Shift. Internal member access creates a game-version compatibility point, documented above.
 
 Next milestone: 7, Sorcery Focus, only after gameplay validation and a separate request.
 This task stops at Milestones 4–6.
@@ -183,13 +185,13 @@ and this report. Created: GameplayShortcut.cs. No specification deviation or nex
 Release build succeeds, 58 checks pass, including 10 input regressions. The same two pre-existing
 MSB3277 warnings remain. Valheim runtime checks for movement, UI gating and remapping remain required.
 
-## Follow-up: upward Air Blink from a supporting surface
+## Follow-up: upward Air Shift from a supporting surface
 
 The original global surface pass searched back to the caster and found the starting floor,
 preventing ascent even when the desired air destination was above it. The latest user instruction
-clarifies that standing on flat terrain must allow Air Blink upward.
+clarifies that standing on flat terrain must allow Air Shift upward.
 
-Added BlinkSurfacePolicy.cs and applied it before validating surface candidates. When Air Blink
+Added ShiftSurfacePolicy.cs and applied it before validating surface candidates. When Air Shift
 is enabled and camera-ray direction.y > 0, support must be above the original capsule bottom
 plus the real Unity contact margin. Same-level/lower ground cannot intercept an upward cast.
 Elevated roofs retain priority across the surface pass. Horizontal/downward aiming and Air off
@@ -199,8 +201,8 @@ Range, obstruction, clearance, resources, persistence and networking are unchang
 This refines SPEC surface-first to mean suitable supports in the requested direction; it is
 authorised by the user correction. No new balance/config value or progression change is introduced.
 
-Created: src/Abilities/Blink/BlinkSurfacePolicy.cs.
-Changed: BlinkTargetResolver.cs, tests/Program.cs, README.md, VALIDATION.md and this report.
+Created: src/Abilities/Shift/ShiftSurfacePolicy.cs.
+Changed: ShiftTargetResolver.cs, tests/Program.cs, README.md, VALIDATION.md and this report.
 Real Release build succeeded; 67 checks passed, including 9 ascent/surface-priority regressions.
 The same two pre-existing MSB3277 warnings remain; no new errors/warnings.
 Runtime tests: flat ground and roof ascent while stationary/moving; slight/steep upward aim;

@@ -23,7 +23,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private TelekinesisItemImpact itemSnapshot;
         private double heldSeconds;
         internal double EitrSpent { get; private set; }
-        public string AbilityId => TelekinesisIds.Ability;
+        public string AbilityId => AbilityIds.Telekinesis;
         public bool CapturesScroll => !ended && physics != null && !launchRequested;
 
         internal TelekinesisSession(AbilityContext context, TelekinesisConfig config, TelekinesisTargetAdapter target)

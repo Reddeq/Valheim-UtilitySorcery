@@ -29,7 +29,7 @@ namespace ReddeqsUtilitySorcery.Items
                 Add(SorceryPrefabIds.Items.TelekinesisRuneHide, "BjornHide", SorceryLocalizationKeys.Items.TelekinesisRuneHideName, SorceryLocalizationKeys.Items.TelekinesisRuneHideDescription,
                     new ItemConfig { Enabled = true, CraftingStation = config.RuneHideStation.Value, MinStationLevel = 1, Amount = 1,
                         Requirements = new[] { new RequirementConfig("BjornHide", 1), new RequirementConfig(SorceryPrefabIds.Items.RunicClaw, 1) } });
-                Add(SorceryPrefabIds.Items.BlinkRuneHide, "DeerHide", SorceryLocalizationKeys.Items.BlinkRuneHideName, SorceryLocalizationKeys.Items.BlinkRuneHideDescription,
+                Add(SorceryPrefabIds.Items.ShiftRuneHide, "DeerHide", SorceryLocalizationKeys.Items.ShiftRuneHideName, SorceryLocalizationKeys.Items.ShiftRuneHideDescription,
                     new ItemConfig { Enabled = true, CraftingStation = config.RuneHideStation.Value, MinStationLevel = 1, Amount = 1,
                         Requirements = new[] { new RequirementConfig("DeerHide", 1), new RequirementConfig(SorceryPrefabIds.Items.RunicAntler, 1) } });
                 food = Add(SorceryPrefabIds.Items.RunicVenison, "CookedDeerMeat", SorceryLocalizationKeys.Items.RunicVenisonName, SorceryLocalizationKeys.Items.RunicVenisonDescription,

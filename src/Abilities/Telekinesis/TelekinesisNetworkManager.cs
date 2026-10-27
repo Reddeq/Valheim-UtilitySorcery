@@ -41,8 +41,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     ResetWorld(); router = ZRoutedRpc.instance;
                     TelekinesisPermissions.Initialize();
                     if (ZNet.instance.IsServer()) { epoch = Guid.NewGuid().ToString("N"); server = new TelekinesisServer(this); }
-                    router.Register<ZPackage>(TelekinesisNetworkIds.Request, ReceiveRequest);
-                    router.Register<ZPackage>(TelekinesisNetworkIds.Reply, ReceiveReply);
+                    router.Register<ZPackage>(SorceryRpcIds.Telekinesis.Request, ReceiveRequest);
+                    router.Register<ZPackage>(SorceryRpcIds.Telekinesis.Reply, ReceiveReply);
                     nextHello = 0;
                 }
                 server?.Tick();
@@ -82,7 +82,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var controller = player ? player.GetComponent<AbilityController>() : null;
             return PlayerAuthority.IsWorldReady && PlayerAuthority.IsLocalOwner(player) && !player.IsDead()
                 && !player.IsTeleporting() && !player.InCutscene() && controller && controller.isActiveAndEnabled
-                && controller.SelectedAbilityId == TelekinesisIds.Ability && SorceryEquipmentHooks.Service.HasSorceryFocus(player);
+                && controller.SelectedAbilityId == AbilityIds.Telekinesis && SorceryEquipmentHooks.Service.HasSorceryFocus(player);
         }
         internal TelekinesisLease Get(string id) => id != null && Leases.TryGetValue(id, out var lease) ? lease : null;
         internal static TelekinesisLease Locked(ZDOID id)
@@ -126,7 +126,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if (router == null || peer == 0 && !reply) return;
             var p = new ZPackage(); p.Write((int)op); p.Write(epoch ?? ""); p.Write(id); write?.Invoke(p);
-            router.InvokeRoutedRPC(peer, reply ? TelekinesisNetworkIds.Reply : TelekinesisNetworkIds.Request, p);
+            router.InvokeRoutedRPC(peer, reply ? SorceryRpcIds.Telekinesis.Reply : SorceryRpcIds.Telekinesis.Request, p);
         }
         private void ReceiveRequest(long sender, ZPackage p)
         {

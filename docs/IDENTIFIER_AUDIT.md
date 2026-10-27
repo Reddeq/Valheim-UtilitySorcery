@@ -1,38 +1,39 @@
-# Аудит остальных идентификаторов
+# Аудит внутренних идентификаторов после унификации
 
-Последующее обновление: ключи локализации отдельно унифицированы в `reddequs_*`; прежние примеры ниже описывают состояние на момент этого отчёта. Актуальные правила — [LOCALIZATION.md](../LOCALIZATION.md), таблица — [отчёт унификации локализации](LOCALIZATION_KEY_UNIFICATION.md).
+Обновлено 27.10.2026. Рекомендации предыдущего аудита по ability/modifier ID, RPC, ZDO, Player custom data, skill, config и ассетам выполнены. Полная таблица — [INTERNAL_IDENTIFIER_UNIFICATION.md](INTERNAL_IDENTIFIER_UNIFICATION.md), текущие правила — [NAMING_CONVENTIONS.md](NAMING_CONVENTIONS.md).
 
-Аудит после унификации prefab ID, 27.10.2026. Перечисленные ниже значения **не изменены**. Предложения — материал для отдельной задачи, а не утверждённая схема миграции. Префикс `ReddeqUS_` здесь автоматически не применяется.
+## Что выяснилось при проверке контекста
 
-| Текущий идентификатор | Назначение | Предлагаемое соглашение | Нужно ли переименовывать | Риски и компоненты |
-|---|---|---|---|---|
-| `reddeq.utilitysorcery` | BepInEx GUID | Сохранить навсегда | Нет | Зависимости, конфиг, Harmony, отладочные RPC |
-| `reddeq.utility_sorcery` | Jötunn skill ID | Сохранить навсегда | Нет | От строки зависит числовой skill ID и сохранённый опыт |
-| `sorcery`, `rus_debug` | Консольные команды | Сохранить текущие имена; документировать отдельно | Нет | Пользовательские команды и инструкции |
-| `SorcerersMark` | Зарегистрированный слот AzuEPI | Сохранить интеграционный ключ | Нет | Сторонняя интеграция и восстановление экипировки |
-| `blink`, `Telekinesis` | ID способностей | Для будущих ID — lowercase/snake_case; существующий `Telekinesis` рассмотреть отдельно | Не обязательно; разный регистр зафиксирован | Registry использует ordinal comparison; JSON, слоты, UI, эффекты и сеть зависят от точного значения. В тестовых данных также встречается `telekinesis`: проверить намеренность отдельно |
-| `allowAirBlink`, `activeDefensiveShift`, `passiveDefensiveShift`, `offensiveShift` | Модификаторы/параметры | Сохранить lowerCamelCase | Нет | JSON прогрессии, resource requirements, конфиг, UI и параметры способностей |
-| `$rus_*`, `$us_*` | Локализация | Новые JSON-ключи `us_<subject>_<property>`, обращения с `$`; старые оставить | Косметически, низкий приоритет | EN/RU, SorceryText, Core/Progression/Dream IDs, Trance UI; обязательна проверка обеих локалей |
-| `$rus_dream_potion_desc`, `$rus_dream_drowsy`, `$us_telekinesis_name`, `$rus_blink` | Разные суффиксы локализации | В новых ключах `_name`/`_description`; старые отдельно | Не требуется для работоспособности | Описания/подсказки/информационная панель; нельзя менять только один язык |
-| `RUS_BlinkEffects_v1`, `RUS_BlinkSound` | Эффекты и старый принимаемый путь Blink audio | Для новых RPC рассмотреть `<pluginGuid>.<feature>.<action>.vN`; прежние сохранить | Только отдельное изменение протокола | ZNetView RPC; отправители/получатели и клиенты разных версий; legacy BlinkSound поддерживается намеренно |
-| `US_RunicDeer_AttackBegin`, `US_RunicDeer_Blink`, `US_RunicDeer_DebugCommand`, `US_RunicDeer_DebugReply` | RPC оленя и его debug-команд | Та же схема новых RPC | Низкий приоритет | Это сетевые ключи, а не оставшиеся старые prefab ID; меняются согласованно на всех peers |
-| `US_BearRingState`, `US_BearRingAck`, `US_BearDebug`, `US_BearDebugReply` | RPC каменного кольца/отладки медведя | Та же схема новых RPC | Низкий приоритет | Подтверждение телеграфа, урон и debug-команды; смешанные версии |
-| `RUS_DreamRequest_v1`, `RUS_DreamReply_v1` | RPC сновидений | Та же схема новых RPC | Низкий приоритет | Вход, выход, ответы сервера, сетевые пакеты |
-| `reddeq.us.telekinesis.request.v1`, `reddeq.us.telekinesis.reply.v1`, `reddeq.us.telekinesis.commit.v1` | RPC телекинеза | Использовать полный plugin GUID для новых RPC | Не обязательно | Authority, ownership transfer, lease; версии протокола |
-| `reddeq.utilitysorcery.progression.debug.request`, `reddeq.utilitysorcery.progression.debug.reply` | RPC отладки прогрессии | Новым протоколам добавлять `.vN` | Не сейчас | Уже строятся из GUID; авторизация отладки |
-| `reddeq.utility_sorcery.defensive_shift_fx` | RPC Defensive Shift | Унифицировать только при следующей версии протокола | Не сейчас | Отличается корень `utility_sorcery`; локальные/удалённые VFX |
-| `reddeq.utilitysorcery.selected_visual`, `reddeq.utilitysorcery.focus_visual` | Реплицируемое состояние визуалов | Новые ZDO keys: `<pluginGuid>.<feature>.<field>` | Нет | Ключи сохранены; значения focus prefab автоматически используют новый ID |
-| `reddeq.utility_sorcery.passive_shift_indicator`, `reddeq.utility_sorcery.defensive_shift_ready`, `reddeq.utility_sorcery.defensive_shift_immunity_until` | Индикатор/кулдаун/иммунитет | Та же схема новых ZDO keys | Только с отдельным анализом | ZDO stable hash, серверное время, UI, состояние между владельцами |
-| `us.runic_deer.debug_spawn` | Метка debug-оленя | Та же схема новых ZDO keys | Нет необходимости сейчас | Debug cleanup должен находить существующие объекты |
-| `us.runic_bear.roll.v1`, `us.runic_bear.debug`, `us.runic_bear.ring.v1`, `us.runic_bear.ready`, `us.runic_bear.ring.serial` | Выбор замены медведя, debug, кольцо и кулдаун | Та же схема новых ZDO keys, версии только у схем данных | Не автоматически | Повторный бросок спавна, состояния боевой атаки и удаления debug-существ |
-| `rus_dream_slot`, `rus_dream_size`, `rus_dream_session`, `rus_dream_owner` | ZDO комнаты | Та же схема новых ZDO keys | Низкий приоритет | DreamInstanceManager, builder, server, восстановление комнат |
-| `reddeq.utilitysorcery.progression`, `reddeq.utilitysorcery.dream.v1` | Данные персонажа | Корень GUID + назначение; версия структуры явная | Нет | JSON, Player custom data, persistence hooks; сохранённая прогрессия не дублируется |
-| `AntlerName`, `FoodName`, `RuneHideStation`, `DreamIds.Data`, `RunicBearIds.State` | Общие C#-имена в локальном контексте | Для нового кода — `RunicAntlerName`, `RunicVenisonName`, `BlinkRuneHideStation`, `PlayerDataKey`, `RingStateKey` | Опциональный локальный cleanup | Чисто C# rename обычно безопасен; строковые config/save keys при этом не менять |
-| `ModConstants`, `EarlyProgressionIds`, `RunicBearIds`, `DreamIds` | Смешанные категории констант | Prefab ID уже выделены; остальное группировать только при реальной необходимости | Большой рефакторинг не нужен | Избежать новых слоёв и несвязанных перемещений; vanilla IDs остаются отдельно |
-| `telekinezis.png`, `telekinezis_*.wav`, `sorcerersmark_T1.png`, `shift.png`, `runic_antler.png` | Файлы и embedded resources | Для новых ассетов английский snake_case; ресурсный путь отражает файл | Старые пути переименовывать необязательно | csproj LogicalName, runtime load, промпты/генераторы, Unity meta/GUID, материалы |
-| `ability_error`, `ability_switch`, `telekinesis_grab`, `telekinezis_loop`, `runic_bear_cast_start` | Внутренние audio registry IDs | Новые имена — английский snake_case с единым написанием `telekinesis` | Только опциональная правка `telekinezis_loop` | Audio registration/lookup; не путать registry ID с WAV-путём |
-| `assets`, `Translations/English`, `Translations/Russian`, `src/UI/Trance` | Каталоги | Сохранить существующее разделение ассетов, локализации и C# | Нет | Build globs, загрузка переводов и Unity workflow |
+- TelekinesisNetworkIds.Commit фактически был ZDO-маркером завершённого lease, а не RPC. Теперь это SorceryZdoKeys.Telekinesis.CommittedLease. Повторное применение операции блокируется по прежним правилам.
+- У Метки существовали две локальные секции визуала; они объединены в SorcerersMarkVisual без конфликтов полей.
+- Локальные эффекты оленя отделены в RunicDeerVisual; серверные флаги эффектов медведя сохранили исходные server/admin tags.
+- Неиспользуемый AllowAirShiftDebug имел только объявление и Bind, ни одного потребителя; удалён. Действующая debug-команда air и изучаемый airShift сохранены.
+- Поле airShiftEnabled отделено от Modifier ID airShift и от общего AbilityParameterState.enabled.
+- Старые структурные миграции прогрессии сохраняются с обновлёнными именами: их функциональное покрытие не удалено. Чтения прежних save keys, RPC или алиасов старых ID нет.
 
-Системные кости персонажа, `attach_bed`, ванильный `pu_id`, API-поля/методы, имена ванильных ресурсов и GUID сторонних модов не являются кандидатами на переименование.
+## Идентификаторы, оставленные намеренно
 
-Рекомендуемый следующий этап: выполнить игровую приёмку новых prefab ID, затем отдельной задачей согласовать регистр ability ID `Telekinesis` и единый стандарт **новых** RPC/ZDO/localization keys. Массовая миграция старых ключей ради косметики сейчас не нужна.
+| Идентификатор/категория | Причина |
+|---|---|
+| reddeq.utilitysorcery | BepInEx GUID, основа зависимостей/конфига/Harmony |
+| SorcerersMark, Azumatt.AzuExtendedPlayerInventory | Внешний слот и GUID интеграции |
+| sorcery, rus_debug | Имена команд не входят в переименование |
+| Deer, Bjorn, Bjorn_sleeping, BearCave, bjorn_slam, Stone и прочие vanilla ID | Оригинальные игровые ресурсы/анимации |
+| pu_id, ZDOVars.*, attach_bed, SfxVol, GuiVol, имена костей | Vanilla save/API/audio contracts |
+| ReddeqUS_* | Уже унифицированные prefab/status ID |
+| reddequs_* | Уже унифицированные ключи локализации; исправлен только аргумент команды learn telekinesis в EN/RU справке |
+| Telekinesis в именах C#-типов, namespace, UI-текстах | Это отображаемые названия/C#-идентификаторы, а не gameplay ID |
+| UtilitySorceryDreams/<world>.json | Действующий журнал мира; внутри есть version=1. Пути пользовательских журналов не менялись |
+| Структуры progress v1/v2/v3 и Dream v1 | Явная версия внутри документа; сохранена текущая логика и тесты |
+| Версия плагина 0.5.3 | Изменение release version не запрашивалось |
+
+## Ограничения, не маскируемые тестами
+
+- Остались два прежних предупреждения MSB3277 (System.Net.Http, System.IO.Compression). Эта задача их не подавляет.
+- runic_deer_shift.wav отсутствовал до задачи и остаётся необязательной записью с прежним fallback. Переименованные ресурсы доступны; заглушки не добавлялись.
+- telekinesis_throw.wav — сохранённый альтернативный исходник; фактический звук способности использует telekinesis_throw_last.wav. Содержимое обоих сохранено.
+- Система создания сновидений отключена в основной ветке до этой задачи; переименование не включает её автоматически. Проверить полный вход/создание комнаты можно только в разрешённой dream-development сборке; recovery-код остаётся.
+- Нативный runtime Shift/Player и реальную регистрацию навыка нельзя подтвердить .NET-консольными тестами. Для сетевых/физических сценариев требуется Valheim; тестовый инструментарий игры не подключён.
+- Описания config сохранены дословно, включая историческое упоминание DreamDebugMode в одной строке. Это текст справки, а не действующий ключ; актуальный ключ DreamSystem.DebugMode.
+
+Следующий этап — игровая приёмка, а не новое массовое переименование. Имена остальных категорий соответствуют действующим соглашениям.

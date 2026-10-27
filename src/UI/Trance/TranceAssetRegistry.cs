@@ -19,9 +19,9 @@ namespace ReddeqsUtilitySorcery.UI
         { this.log = log; this.effects = effects; }
         internal Color Color(AbilityDefinition definition) => effects.Resolve(definition.Id)?.Primary
             ?? definition.ActivationColor ?? new Color(0.7f, 0.7f, 0.8f);
-        internal Sprite BaseRune => Load("runes/berkano.png", ModConstants.MarkRuneTextureResource);
+        internal Sprite BaseRune => Load("runes/berkano.png", SorceryAssets.Textures.SorcerersMarkRune);
         internal Sprite Rune(string id) => Load("runes/" + Safe(id) + ".png", effects.Resolve(id)?.RuneResource) ?? BaseRune;
-        internal Sprite Modifier(string ability, string id) => Get("modifiers/" + Safe(ability) + "/" + Safe(id) + ".png") ?? Get("modifiers/unknown.png");
+        internal Sprite Modifier(string ability, string id) => Get("modifiers/" + Safe(ability) + "/" + SorceryAssets.ModifierTextureFile(Safe(id))) ?? Get("modifiers/unknown.png");
         internal Sprite Get(string file) => Load(file, "ReddeqsUtilitySorcery.Trance." + file.Replace('/', '.'));
         private static string Safe(string id)
         {

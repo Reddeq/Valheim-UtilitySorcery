@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Core;
 using System;
 using System.Collections.Generic;
 using BepInEx.Configuration;
@@ -32,6 +33,6 @@ namespace ReddeqsUtilitySorcery.Effects
             Volume = Number(file, "SfxVolume", 0.7f, 0f, 1f);
         }
         private static ConfigEntry<float> Number(ConfigFile file, string key, float value, float min, float max) =>
-            file.Bind("SorceryEffects", key, value, new ConfigDescription("Client-local cosmetic setting.", new AcceptableValueRange<float>(min, max)));
+            file.Bind(SorceryConfigSections.SorceryEffects, key, value, new ConfigDescription("Client-local cosmetic setting.", new AcceptableValueRange<float>(min, max)));
     }
 }

@@ -44,7 +44,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             character = null;
             return Config.Enabled.Value && Identity(lease.Peer, out character, out var player) && player == lease.PlayerId
                 && character.m_uid == lease.Character && character.GetFloat(ZDOVars.s_health, 0) > 0
-                && SorceryEquipmentHooks.Service.IsFocusId(character.GetString(ModConstants.FocusVisualZdoKey, ""));
+                && SorceryEquipmentHooks.Service.IsFocusId(character.GetString(SorceryZdoKeys.SorcerersMark.FocusVisual, ""));
         }
         internal void Receive(long peer, TelekinesisMessage op, string id, ZPackage p)
         {
@@ -223,13 +223,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private void Commit(TelekinesisLease lease, float damage)
         {
             var zdo = ZDOMan.instance.GetZDO(lease.Object);
-            if (zdo == null || !zdo.IsOwner() || zdo.GetString(TelekinesisNetworkIds.Commit, "") == lease.Id) return;
+            if (zdo == null || !zdo.IsOwner() || zdo.GetString(SorceryZdoKeys.Telekinesis.CommittedLease, "") == lease.Id) return;
             var data = TelekinesisNetworkObject.Item(zdo);
             if (data == null) return;
             var destroy = TelekinesisItemImpact.Apply(data, damage, Config);
             lease.Destroyed = destroy;
             if (destroy) data.m_stack = 0; // Replicas cannot pick up a drop awaiting native destroy delivery.
-            zdo.Set(TelekinesisNetworkIds.Commit, lease.Id);
+            zdo.Set(SorceryZdoKeys.Telekinesis.CommittedLease, lease.Id);
             ItemDrop.SaveToZDO(data, zdo);
             var obj = ZNetScene.instance.FindInstance(lease.Object);
             if (obj && obj.GetComponent<ItemDrop>()) ItemDrop.LoadFromZDO(obj.GetComponent<ItemDrop>().m_itemData, zdo);

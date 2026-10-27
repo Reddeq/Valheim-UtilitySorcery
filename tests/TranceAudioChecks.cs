@@ -8,7 +8,7 @@ internal static class TranceAudioChecks
 {
     internal static void Run(Action<bool, string> check)
     {
-        using (var stream = typeof(ModConstants).Assembly.GetManifestResourceStream(ModConstants.TranceAmbientResource))
+        using (var stream = typeof(ModConstants).Assembly.GetManifestResourceStream(SorceryAssets.Audio.TranceAmbient))
         using (var memory = new MemoryStream())
         {
             check(stream != null, "trance ambient WAV exists in the production assembly");

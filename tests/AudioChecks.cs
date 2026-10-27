@@ -10,18 +10,18 @@ internal static class AudioChecks
     internal static void Run(Action<bool, string> check)
     {
         byte[] embedded;
-        using (var stream = typeof(ModConstants).Assembly.GetManifestResourceStream(ModConstants.BlinkSoundResource))
+        using (var stream = typeof(ModConstants).Assembly.GetManifestResourceStream(SorceryAssets.Audio.Shift))
         using (var memory = new MemoryStream())
         {
-            check(stream != null, "Blink WAV exists in the actual mod DLL");
+            check(stream != null, "Shift WAV exists in the actual mod DLL");
             stream.CopyTo(memory);
             embedded = memory.ToArray();
         }
         var decoded = WavPcm16.Decode(embedded);
         check(decoded.Channels == 1 && decoded.SampleRate == 44100 && decoded.Samples.Length == 40512,
-            "embedded Blink WAV decodes as 44100 Hz mono with original frame count");
+            "embedded Shift WAV decodes as 44100 Hz mono with original frame count");
         check(Array.TrueForAll(decoded.Samples, sample => !float.IsNaN(sample) && sample >= -1f && sample <= 1f),
-            "embedded Blink samples are finite normalized PCM");
+            "embedded Shift samples are finite normalized PCM");
         var extremes = WavPcm16.Decode(MakeWave());
         check(extremes.Samples.Length == 3 && extremes.Samples[0] == -1f && extremes.Samples[1] == 0f
             && extremes.Samples[2] == 32767f / 32768f, "PCM16 signs, scale and odd unknown chunk padding decode correctly");
@@ -33,15 +33,15 @@ internal static class AudioChecks
         check(Rejected(MakeWave(bits: 8)), "non-16-bit WAV is rejected");
         check(Rejected(MakeWave(includeData: false)), "WAV without sample data is rejected");
 
-        check(BlinkSoundValidation.Accept(10, 10, new Vector3(0, 0, 0), new Vector3(20, 0, 0), 20),
+        check(ShiftSoundValidation.Accept(10, 10, new Vector3(0, 0, 0), new Vector3(20, 0, 0), 20),
             "owner sound accepts preserved origin after teleport");
-        check(!BlinkSoundValidation.Accept(11, 10, default, default, 20), "sound rejects another character sender");
-        check(!BlinkSoundValidation.Accept(0, 0, default, default, 20), "sound rejects zero sender");
-        check(!BlinkSoundValidation.Accept(10, 10, new Vector3(float.NaN, 0, 0), default, 20),
+        check(!ShiftSoundValidation.Accept(11, 10, default, default, 20), "sound rejects another character sender");
+        check(!ShiftSoundValidation.Accept(0, 0, default, default, 20), "sound rejects zero sender");
+        check(!ShiftSoundValidation.Accept(10, 10, new Vector3(float.NaN, 0, 0), default, 20),
             "sound rejects non-finite origin");
-        check(!BlinkSoundValidation.Accept(10, 10, new Vector3(1000, 0, 0), default, 20),
+        check(!ShiftSoundValidation.Accept(10, 10, new Vector3(1000, 0, 0), default, 20),
             "sound rejects implausibly remote origin");
-        check(!BlinkSoundValidation.Accept(10, 10, default, default, float.PositiveInfinity),
+        check(!ShiftSoundValidation.Accept(10, 10, default, default, float.PositiveInfinity),
             "sound rejects non-finite configured range");
     }
 

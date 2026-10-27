@@ -1,0 +1,125 @@
+using System;
+using BepInEx.Logging;
+using ReddeqsUtilitySorcery.Audio;
+using ReddeqsUtilitySorcery.Abilities;
+using ReddeqsUtilitySorcery.Equipment;
+using ReddeqsUtilitySorcery.Core;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Effects
+{
+    // One successful Shift event drives both independent cosmetic systems.
+    internal sealed class ShiftEffectsSystem : IDisposable
+    {
+        private readonly ModConfig config;
+        private readonly AbilityRegistry abilities;
+        private readonly ManualLogSource logger;
+        private readonly ShiftAudioSystem audio;
+        private readonly ShiftVfxSystem vfx;
+        private bool disposed;
+        internal float MaximumShiftRange => Mathf.Max(config.ShiftBaseDistance.Value, config.ShiftMaxDistance.Value);
+        internal float MaximumDefensiveRange
+        {
+            get
+            {
+                var defense = Abilities.Shift.DefensiveShiftService.Current?.Config;
+                return defense == null ? 10 : Mathf.Max(defense.ActiveDefensiveShiftDistance.Value,
+                    Mathf.Max(defense.PassiveDefensiveShiftMinDistance.Value, defense.PassiveDefensiveShiftMaxDistance.Value));
+            }
+        }
+
+        internal ShiftEffectsSystem(ModConfig config, ManualLogSource logger, AbilityRegistry abilities)
+        {
+            this.config = config;
+            this.abilities = abilities;
+            this.logger = logger;
+            audio = new ShiftAudioSystem(config, logger);
+            vfx = new ShiftVfxSystem(config, logger);
+            ShiftEffectsEmitter.System = this;
+        }
+
+        internal void AttachPlayer(Player player)
+        {
+            try { if (!disposed) ShiftEffectsEmitter.Attach(player); }
+            catch (Exception exception) { logger.LogWarning("Shift effects receiver unavailable; gameplay is unaffected: " + exception); }
+        }
+
+        internal void Emit(Player player, Vector3 origin, Vector3 destination)
+        {
+            try
+            {
+                if (disposed || !PlayerAuthority.IsLocalOwner(player)) return;
+                var emitter = ShiftEffectsEmitter.Attach(player);
+                if (emitter) emitter.Broadcast(origin, destination);
+            }
+            catch (Exception exception) { logger.LogWarning("Shift effects event failed; cast succeeded: " + exception); }
+        }
+
+        internal void PlaySound(Vector3 origin)
+        {
+            if (!disposed) audio.PlayShift(origin);
+        }
+        internal void EmitDefensive(Player player, Vector3 origin, Vector3 destination, bool passive)
+        {
+            try
+            {
+                if (disposed || !PlayerAuthority.IsLocalOwner(player)) return;
+                ShiftEffectsEmitter.Attach(player)?.BroadcastDefensive(origin, destination, passive);
+            }
+            catch (Exception error) { logger.LogWarning("Defensive Shift effects failed; gameplay succeeded: " + error); }
+        }
+        internal void PlayDefensive(Player player, Vector3 origin, Vector3 destination, bool passive)
+        {
+            if (disposed) return;
+            audio.PlayShift(origin);
+            vfx.PlayDefensive(origin, destination, passive);
+            try
+            {
+                if (passive && player) player.GetComponent<SorceryFocusVisualController>()?.FlashPassiveShift();
+                if (player && abilities.TryGet(AbilityIds.Shift, out var ability))
+                    player.GetComponent<SorceryFocusVisualController>()?.StartInstantAbilityVisual(ability.Definition);
+            }
+            catch (Exception error) { logger.LogWarning("Defensive Shift Mark reaction failed: " + error); }
+        }
+        // Deer Shift shares the player's sound asset, spatial playback and audio settings.
+        internal void PlayCreatureShift(Vector3 origin, Vector3 destination)
+        {
+            if (disposed) return;
+            audio.PlayShift(origin);
+            vfx.PlayShiftDepartureVfx(origin);
+            vfx.PlayShiftArrivalVfx(destination);
+        }
+
+        internal void Play(Player player, Vector3 origin, Vector3 destination)
+        {
+            if (disposed) return;
+            // Each system contains its own failure handling; muted/missing audio
+            // must not suppress VFX and failed VFX must not suppress the sound.
+            audio.PlayShift(origin);
+            vfx.PlayShiftDepartureVfx(origin);
+            vfx.PlayShiftArrivalVfx(destination);
+            try
+            {
+                if (player && abilities.TryGet(AbilityIds.Shift, out var ability))
+                    player.GetComponent<SorceryFocusVisualController>()?.StartInstantAbilityVisual(ability.Definition);
+            }
+            catch (Exception exception) { logger.LogWarning("Mark ability reaction failed; Shift succeeded: " + exception); }
+
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            if (ShiftEffectsEmitter.System == this) ShiftEffectsEmitter.System = null;
+            foreach (var emitter in UnityEngine.Object.FindObjectsByType<ShiftEffectsEmitter>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                emitter.Detach();
+                UnityEngine.Object.Destroy(emitter);
+            }
+            audio.Dispose();
+            vfx.Dispose();
+        }
+    }
+}

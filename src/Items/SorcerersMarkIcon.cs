@@ -22,7 +22,7 @@ namespace ReddeqsUtilitySorcery.Items
             try
             {
                 byte[] png;
-                using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ModConstants.MarkRuneTextureResource))
+                using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(SorceryAssets.Textures.SorcerersMarkRune))
                 using (var buffer = new MemoryStream())
                 {
                     if (stream == null) throw new InvalidOperationException("Embedded rune PNG is missing.");

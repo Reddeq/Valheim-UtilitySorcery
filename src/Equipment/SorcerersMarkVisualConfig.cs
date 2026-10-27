@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Core;
 using BepInEx.Configuration;
 using UnityEngine;
 
@@ -5,7 +6,7 @@ namespace ReddeqsUtilitySorcery.Equipment
 {
     internal sealed class SorcerersMarkVisualConfig
     {
-        private const string Section = "SorcerersMarkVisual";
+        private const string Section = SorceryConfigSections.SorcerersMarkVisual;
         internal ConfigEntry<float> MarkOffsetX { get; }
         internal ConfigEntry<float> MarkOffsetY { get; }
         internal ConfigEntry<float> MarkOffsetZ { get; }
@@ -23,14 +24,14 @@ namespace ReddeqsUtilitySorcery.Equipment
         internal SorcerersMarkVisualConfig(ConfigFile file)
         {
             // Retire the old hand-relative Offset; keeping its saved value would place the rune in the chest.
-            const string placement = "Sorcerers Mark Visual";
-            MarkOffsetX = file.Bind(placement, "MarkOffsetX", -0.38f,
+            const string placement = SorceryConfigSections.SorcerersMarkVisual;
+            MarkOffsetX = file.Bind(placement, "OffsetX", -0.38f,
                 "Metres along upper-torso local X: negative is left. Client-local; applies live after config reload.");
-            MarkOffsetY = file.Bind(placement, "MarkOffsetY", 0.19f,
+            MarkOffsetY = file.Bind(placement, "OffsetY", 0.19f,
                 "Metres along upper-torso local Y: positive is up. Default places the rune above the left shoulder.");
-            MarkOffsetZ = file.Bind(placement, "MarkOffsetZ", -0.12f,
+            MarkOffsetZ = file.Bind(placement, "OffsetZ", -0.12f,
                 "Metres along upper-torso local Z: negative is behind the character, toward the usual third-person camera.");
-            MarkScale = file.Bind(placement, "MarkScale", 1f,
+            MarkScale = file.Bind(placement, "Scale", 1f,
                 new ConfigDescription("Rune size multiplier, including glow and cast pulses. Applies live after config reload.",
                     new AcceptableValueRange<float>(0.1f, 5f)));
             Rotation = file.Bind(Section, "Rotation", Vector3.zero,

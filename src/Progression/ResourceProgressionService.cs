@@ -35,12 +35,12 @@ namespace ReddeqsUtilitySorcery.Progression
             TranceAccessService access, EarlyProgressionConfig config, ManualLogSource log)
         {
             this.persistence = persistence; this.progression = progression; this.access = access; this.config = config; this.log = log;
-            Register(new Requirement { Ability = ModConstants.BlinkId, Item = SorceryPrefabIds.Items.BlinkRuneHide, Amount = () => config.BlinkCost.Value });
-            Register(new Requirement { Ability = Abilities.Telekinesis.TelekinesisIds.Ability,
+            Register(new Requirement { Ability = AbilityIds.Shift, Item = SorceryPrefabIds.Items.ShiftRuneHide, Amount = () => config.ShiftCost.Value });
+            Register(new Requirement { Ability = AbilityIds.Telekinesis,
                 Item = SorceryPrefabIds.Items.TelekinesisRuneHide, Amount = () => 1 });
-            Register(new Requirement { Ability = ModConstants.BlinkId, Modifier = ModConstants.AllowAirBlinkParameter,
-                Item = SorceryPrefabIds.Items.BlinkRuneHide, Amount = () => config.AirBlinkCost.Value,
-                Prerequisite = data => SorceryProgression.FindAbility(data, ModConstants.BlinkId) != null });
+            Register(new Requirement { Ability = AbilityIds.Shift, Modifier = ModifierIds.AirShift,
+                Item = SorceryPrefabIds.Items.ShiftRuneHide, Amount = () => config.AirShiftCost.Value,
+                Prerequisite = data => SorceryProgression.FindAbility(data, AbilityIds.Shift) != null });
         }
         internal void Register(Requirement requirement)
         {
@@ -53,7 +53,7 @@ namespace ReddeqsUtilitySorcery.Progression
             ? requirements.Find(r => r.Ability == ability && r.Modifier == modifier)?.Amount() ?? 0 : 0;
         internal string ItemName(string ability, string modifier = null) =>
             requirements.Find(r => r.Ability == ability && r.Modifier == modifier)?.Item == SorceryPrefabIds.Items.TelekinesisRuneHide
-                ? SorceryLocalizationKeys.Items.TelekinesisRuneHideName : SorceryLocalizationKeys.Items.BlinkRuneHideName;
+                ? SorceryLocalizationKeys.Items.TelekinesisRuneHideName : SorceryLocalizationKeys.Items.ShiftRuneHideName;
         // Read-only quote from the same rule used by Purchase; UI never duplicates item IDs or costs.
         internal bool Inspect(Player player, string ability, string modifier, out int required, out int owned, out bool prerequisites)
         {

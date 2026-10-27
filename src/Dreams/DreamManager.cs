@@ -40,7 +40,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             // Preview models explicitly disable networking and must never be frozen.
             if (!player.GetComponent<ZNetView>() || !player.GetComponent<ZNetView>().IsValid() || !player.IsOwner()) return;
-            if (player.m_customData.ContainsKey(DreamIds.Data) || InDreamRegion(player.transform.position)) Teleport.Protect(player);
+            if (player.m_customData.ContainsKey(SorcerySaveKeys.Dream) || InDreamRegion(player.transform.position)) Teleport.Protect(player);
         }
         private void Update()
         {
@@ -55,8 +55,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 ResetWorld();
                 router = ZRoutedRpc.instance;
                 server = new DreamServer(config, log, builder, router);
-                router.Register<ZPackage>(DreamIds.Rpc, server.Receive);
-                router.Register<ZPackage>(DreamIds.Reply, Response);
+                router.Register<ZPackage>(SorceryRpcIds.Dream.Request, server.Receive);
+                router.Register<ZPackage>(SorceryRpcIds.Dream.Reply, Response);
                 log.LogInfo("[Dream] RPC handlers bound for world " + ZNet.instance.GetWorldUID());
             }
             Teleport.Tick();
@@ -92,7 +92,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 bedEntry.Stop(); requestedBed = null;
                 local = player;
                 session = null;
-                if (player.m_customData.TryGetValue(DreamIds.Data, out var json))
+                if (player.m_customData.TryGetValue(SorcerySaveKeys.Dream, out var json))
                 {
                     try
                     {
@@ -158,11 +158,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                 // Return is complete locally even if the server disappeared. Durable
                 // server recovery records are retired by the next authenticated hello.
                 var id = session?.id ?? "";
-                player.m_customData.Remove(DreamIds.Data);
+                player.m_customData.Remove(SorcerySaveKeys.Dream);
                 try { PersistCharacter(player); }
                 catch (Exception error)
                 {
-                    player.m_customData[DreamIds.Data] = JsonUtility.ToJson(session);
+                    player.m_customData[SorcerySaveKeys.Dream] = JsonUtility.ToJson(session);
                     log.LogError("[Dream] Return completed but recovery marker could not be cleared on disk: " + error);
                 }
                 Teleport.Release();
@@ -226,7 +226,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (session == null)
                 session = new DreamSession { world = ZNet.instance.GetWorldUID(), player = local.GetPlayerID(), id = Guid.NewGuid().ToString("N"), origin = Fallback(), fallback = Fallback(), rotation = Quaternion.identity };
             session.state = DreamState.Returning;
-            local.m_customData[DreamIds.Data] = JsonUtility.ToJson(session);
+            local.m_customData[SorcerySaveKeys.Dream] = JsonUtility.ToJson(session);
             try { PersistCharacter(local); }
             catch (Exception error) { log.LogError("[Dream] Recovery save failed; returning using server record: " + error); }
             Send("exit", session.id);
@@ -292,7 +292,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (router == null || !ZNet.instance) return;
             long target = ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance.GetServerPeer()?.m_uid ?? 0;
-            if (target != 0) router.InvokeRoutedRPC(target, DreamIds.Rpc, pkg);
+            if (target != 0) router.InvokeRoutedRPC(target, SorceryRpcIds.Dream.Request, pkg);
         }
         private void Response(long sender, ZPackage pkg)
         {
@@ -331,7 +331,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     // Improve the authoritative return position only locally using loaded
                     // colliders. The server retains its independently derived safe origin.
                     if (DreamTeleportService.SafeSurface(session.origin, out var safe)) session.origin = safe;
-                    local.m_customData[DreamIds.Data] = JsonUtility.ToJson(session);
+                    local.m_customData[SorcerySaveKeys.Dream] = JsonUtility.ToJson(session);
                     PersistCharacter(local);
                     state = DreamState.Entering;
                     if (session.potion)
@@ -345,7 +345,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 else if (op == "active" && session != null && session.id == id)
                 {
                     state = DreamState.Active; session.state = state;
-                    local.m_customData[DreamIds.Data] = JsonUtility.ToJson(session);
+                    local.m_customData[SorcerySaveKeys.Dream] = JsonUtility.ToJson(session);
                     if (session.potion) local.GetSEMan().RemoveStatusEffect(SorceryPrefabIds.Effects.Dreaming.GetStableHashCode());
                     Teleport.Release();
                     Message(SorceryLocalizationKeys.Dreams.SessionEntered);

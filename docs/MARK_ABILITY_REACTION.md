@@ -1,5 +1,7 @@
 # Sorcerer's Mark ability reaction
 
+Исторический отчёт этапа. Текущие внутренние ID и имена конфигурации см. в [итоговой унификации](INTERNAL_IDENTIFIER_UNIFICATION.md) и [соглашениях](NAMING_CONVENTIONS.md). Старые значения ниже не являются действующими алиасами.
+
 ## Behavior
 
 Idle keeps the existing configurable rune colour, glow, configurable shoulder offset, size,
@@ -10,8 +12,8 @@ All values are computed from the current idle settings each frame, so colour,
 brightness and scale cannot accumulate across casts. The existing shared
 unlit material is unchanged; each player's renderers use MaterialPropertyBlock.
 
-Blink starts a one-second reaction only from the existing successful,
-owner-validated Blink event. The one second includes a 0.1 s smooth attack and
+Shift starts a one-second reaction only from the existing successful,
+owner-validated Shift event. The one second includes a 0.1 s smooth attack and
 0.2 s smooth release. It is independent of teleport particles and sound length,
 and still starts when either/both of those effects are locally disabled.
 Failed casts never reach this event. No teleport/resource/cooldown/modifier,
@@ -28,8 +30,8 @@ new AbilityDefinition(id, nameToken, descriptionToken, activationColor, paramete
 ```
 
 Explicit ability colours override the configured MarkAbilityActiveColor fallback.
-Blink currently uses the fallback, initially #B266FF, so changing this config
-also changes Blink's reaction. Future abilities may independently declare
+Shift currently uses the fallback, initially #B266FF, so changing this config
+also changes Shift's reaction. Future abilities may independently declare
 their colours without changes to the rune component or equipment controller.
 
 Overlapping abilities share one reaction timeline per character. The most
@@ -54,7 +56,7 @@ A future ability must call start/stop from its real, validated lifecycle,
 including interruption. No fake sustained ability events, new abilities or
 unused networking endpoints have been added. Network integration for a future
 sustained ability must carry its genuine start/stop through that ability's
-validated event; this change only wires the existing Blink event.
+validated event; this change only wires the existing Shift event.
 
 Unequip, visual replacement, controller disable/destruction and rune disable
 clear all reactions. Death clears them in the existing rune LateUpdate.
@@ -66,7 +68,7 @@ clears the timeline; re-enabling does not resurrect an old held reaction.
 
 ## Multiplayer
 
-RUS_BlinkEffects_v1 retains its ID and two-position payload. The receiving
+RUS_ShiftEffects_v1 retains its ID and two-position payload. The receiving
 component caches its actual Player, validates sender ownership and positional
 plausibility as before, then uses that player's focus visual controller.
 The ability definition is resolved locally through AbilityRegistry; no arbitrary
@@ -104,8 +106,8 @@ Changed:
 - src/Equipment/SorceryFocusVisualAssets.cs
 - src/Equipment/SorceryFocusVisualController.cs
 - src/Equipment/SorcerersMarkVisual.cs
-- src/Effects/BlinkEffectsSystem.cs
-- src/Effects/BlinkEffectsEmitter.cs
+- src/Effects/ShiftEffectsSystem.cs
+- src/Effects/ShiftEffectsEmitter.cs
 - src/Plugin.cs
 - tests/Program.cs
 - README.md
@@ -121,9 +123,9 @@ Two existing MSB3277 conflicts remain (System.Net.Http and System.IO.Compression
 No new compiler warnings or errors.
 
 No specification deviations in gameplay. The explicit requested reaction is
-added despite the original core spec deferring custom effects. Blink cosmetics
+added despite the original core spec deferring custom effects. Shift cosmetics
 continue to publish immediately after successful teleport in the same frame,
-as explained in BLINK_AUDIO.md and BLINK_VFX.md, rather than before an execution
+as explained in SHIFT_AUDIO.md and SHIFT_VFX.md, rather than before an execution
 that could still fail.
 
 ## Required Valheim acceptance
@@ -131,10 +133,10 @@ that could still fail.
 1. Install the DLL on participating clients/server and restart. Equip the Mark.
    Verify unchanged Idle offset, bob, size, tint and weak glow, including the
    character selection preview.
-2. Cast ground and Air Blink: purple transition over 0.1 s, brighter glow and
+2. Cast ground and Air Shift: purple transition over 0.1 s, brighter glow and
    subtle pulse, complete return to the configured Idle within 1 s.
 3. Test low Eitr, missing Focus, invalid target and cooldown: no reaction.
-4. Repeat Blink before reaction finishes: no duplicates, colour/scale jumps or
+4. Repeat Shift before reaction finishes: no duplicates, colour/scale jumps or
    stuck brightness. Disable sound and teleport VFX independently: reaction
    must still work.
 5. Unequip during reaction, change focus, die/respawn and reconnect: no stale

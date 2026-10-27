@@ -1,5 +1,7 @@
 # Орбитальные индикаторы пассивных эффектов
 
+Исторический отчёт этапа. Текущие внутренние ID и имена конфигурации см. в [итоговой унификации](INTERNAL_IDENTIFIER_UNIFICATION.md) и [соглашениях](NAMING_CONVENTIONS.md). Старые значения ниже не являются действующими алиасами.
+
 ## Реализация
 
 Единственная существующая Метка остается владельцем визуала. После обновления
@@ -29,7 +31,7 @@ PassiveShiftIndicatorAdapter читает только готовые сетев
 
 Обычная яркость плавно восстанавливается примерно за полсекунды. Вспышка длится
 0,2 секунды и приходит из существующего проверенного события успешного пассивного
-Сдвига BlinkEffectsSystem.PlayDefensive(passive: true). Провал поиска точки,
+Сдвига ShiftEffectsSystem.PlayDefensive(passive: true). Провал поиска точки,
 обычный и активный защитный Сдвиг ее не вызывают. Нового предотвращения урона,
 телепортации, звука, HUD или сообщения нет.
 
@@ -101,11 +103,11 @@ Enabled=false не отключает защиту, резерв и сетеву
 
 Изменены:
 
-- src/Abilities/Blink/DefensiveShiftConfig.cs — стабильный ключ ZDO.
-- src/Abilities/Blink/DefensiveShiftController.cs — публикация готовых фактов и
+- src/Abilities/Shift/DefensiveShiftConfig.cs — стабильный ключ ZDO.
+- src/Abilities/Shift/DefensiveShiftController.cs — публикация готовых фактов и
   восстановленного срока, очистка опубликованного состояния при завершении.
-- src/Abilities/Blink/DefensiveShiftService.cs — публикация результата резерва.
-- src/Effects/BlinkEffectsSystem.cs — вспышка из существующего успешного события.
+- src/Abilities/Shift/DefensiveShiftService.cs — публикация результата резерва.
+- src/Effects/ShiftEffectsSystem.cs — вспышка из существующего успешного события.
 - src/Equipment/SorcerersMarkVisual.cs — владение орбитой и обновление после Метки.
 - src/Equipment/SorceryFocusVisualAssets.cs — конфигурация и общие ресурсы.
 - src/Equipment/SorceryFocusVisualController.cs — адаптер состояния и очистка.

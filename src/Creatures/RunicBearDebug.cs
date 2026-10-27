@@ -22,8 +22,8 @@ namespace ReddeqsUtilitySorcery.Creatures
             if (!ZNet.instance || !ZNetScene.instance || ZRoutedRpc.instance == null) { router = null; next.Clear(); handled.Clear(); return; }
             if (router == ZRoutedRpc.instance) return;
             router = ZRoutedRpc.instance; next.Clear(); handled.Clear();
-            router.Register<ZPackage>(RunicBearIds.CommandRpc, Receive);
-            router.Register<int>(RunicBearIds.ReplyRpc, Reply);
+            router.Register<ZPackage>(SorceryRpcIds.RunicBear.DebugRequest, Receive);
+            router.Register<int>(SorceryRpcIds.RunicBear.DebugReply, Reply);
         }
         internal void Run(string[] args)
         {
@@ -43,7 +43,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                 packet.SetPos(0);
                 Receive(ZNet.GetUID(), packet);
             }
-            else router.InvokeRoutedRPC(Server, RunicBearIds.CommandRpc, packet);
+            else router.InvokeRoutedRPC(Server, SorceryRpcIds.RunicBear.DebugRequest, packet);
         }
         private void Receive(long sender, ZPackage packet)
         {
@@ -73,7 +73,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                         var instance = Instantiate(content.Creature.Prefab, position, player.GetRotation());
                         var view = instance.GetComponent<ZNetView>();
                         if (!view || !view.IsValid()) { Destroy(instance); continue; }
-                        view.GetZDO().Set(RunicBearIds.Debug, true); changed++;
+                        view.GetZDO().Set(SorceryZdoKeys.RunicBear.DebugSpawn, true); changed++;
                     }
                 }
                 else
@@ -83,7 +83,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                     {
                         if (!bear || Vector3.Distance(bear.transform.position, player.GetPosition()) > 20) continue;
                         var view = bear.GetComponent<ZNetView>();
-                        if (view && view.IsValid() && view.GetZDO().GetBool(RunicBearIds.Debug, false)) remove.Add(view);
+                        if (view && view.IsValid() && view.GetZDO().GetBool(SorceryZdoKeys.RunicBear.DebugSpawn, false)) remove.Add(view);
                     }
                     foreach (var view in remove)
                     {
@@ -93,7 +93,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                     }
                 }
                 if (host) Reply(sender, changed);
-                else router.InvokeRoutedRPC(sender, RunicBearIds.ReplyRpc, changed);
+                else router.InvokeRoutedRPC(sender, SorceryRpcIds.RunicBear.DebugReply, changed);
             }
             catch (Exception error) { content.Log.LogWarning("Runic Bear debug request failed: " + error); }
         }

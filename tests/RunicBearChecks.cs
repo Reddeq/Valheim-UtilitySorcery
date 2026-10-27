@@ -55,7 +55,7 @@ internal static class RunicBearChecks
         var progression = new PlayerSorceryData { version = 3, TranceUnlocked = true };
         SorceryProgression.AddSlot(progression);
         check(SorceryProgression.Learn(progression, "telekinesis") && progression.slots.Count == 1
-            && SorceryProgression.FindAbility(progression, "blink") == null, "Telekinesis learning has no Blink prerequisite and creates no extra slot");
+            && SorceryProgression.FindAbility(progression, "shift") == null, "Telekinesis learning has no Shift prerequisite and creates no extra slot");
         var copy = SorceryDataCodec.Copy(progression);
         check(SorceryProgression.FindAbility(copy, "telekinesis") != null, "existing Telekinesis unlock survives save roundtrip");
         var slam = new StoneRingState { Phase = 1, CastTime = 1, Lifetime = 3 };

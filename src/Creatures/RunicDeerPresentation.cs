@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Core;
 using System;
 using ReddeqsUtilitySorcery.Effects;
 using ReddeqsUtilitySorcery.Progression;
@@ -13,11 +14,11 @@ namespace ReddeqsUtilitySorcery.Creatures
         private Transform head;
         private ParticleSystem particles;
         private AudioSource audioSource;
-        private float nextParticles, nextSound, nextBlink;
+        private float nextParticles, nextSound, nextShift;
         private void Awake()
         {
             view = GetComponent<ZNetView>(); deer = GetComponent<Character>();
-            if (view && view.IsValid()) view.Register<Vector3, Vector3>(RunicDeerIds.BlinkRpc, ReceiveBlink);
+            if (view && view.IsValid()) view.Register<Vector3, Vector3>(SorceryRpcIds.RunicDeer.Shift, ReceiveShift);
         }
         private void Start()
         {
@@ -50,7 +51,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                 }
             }
             if (Time.time >= nextSound)
-            { nextSound = Time.time + UnityEngine.Random.Range(12f, 24f); PlaySound(EarlyProgressionIds.AmbientSound); }
+            { nextSound = Time.time + UnityEngine.Random.Range(12f, 24f); PlaySound(SorceryAudioIds.RunicDeerAmbient); }
         }
         private void PlaySound(string id)
         {
@@ -63,17 +64,17 @@ namespace ReddeqsUtilitySorcery.Creatures
             audioSource.maxDistance = content.Config.SoundDistance.Value;
             audioSource.PlayOneShot(clip);
         }
-        private void ReceiveBlink(long sender, Vector3 origin, Vector3 destination)
+        private void ReceiveShift(long sender, Vector3 origin, Vector3 destination)
         {
             var content = RunicDeerContent.Current;
-            if (content == null || !view || !view.IsValid() || Time.time < nextBlink
-                || !BlinkEffectsValidation.Accept(sender, view.GetZDO().GetOwner(), origin, destination, view.GetZDO().GetPosition(), 10)) return;
-            nextBlink = Time.time + 0.15f;
+            if (content == null || !view || !view.IsValid() || Time.time < nextShift
+                || !ShiftEffectsValidation.Accept(sender, view.GetZDO().GetOwner(), origin, destination, view.GetZDO().GetPosition(), 10)) return;
+            nextShift = Time.time + 0.15f;
             if (content.Particles != null)
                 for (var i = 0; i < 12; i++)
                     SorceryParticles.Emit(particles, origin + Vector3.up + content.Particles.RandomDirection() * 0.5f,
                         content.Particles.RandomDirection() * 0.4f, Violet, 0.35f, 0.06f);
-            content.BlinkEffects.PlayCreatureBlink(origin, destination);
+            content.ShiftEffects.PlayCreatureShift(origin, destination);
         }
         internal void Shutdown()
         {
@@ -82,6 +83,6 @@ namespace ReddeqsUtilitySorcery.Creatures
             if (audioSource) { audioSource.Stop(); Destroy(audioSource); audioSource = null; }
         }
         private void OnDisable() => Shutdown();
-        private void OnDestroy() { Shutdown(); if (view) view.Unregister(RunicDeerIds.BlinkRpc); }
+        private void OnDestroy() { Shutdown(); if (view) view.Unregister(SorceryRpcIds.RunicDeer.Shift); }
     }
 }

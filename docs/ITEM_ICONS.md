@@ -3,7 +3,7 @@
 Созданы четыре прозрачные PNG 128×128 в `assets/icons/items/`:
 
 - `runic_antler.png`: оригинальный игровой HardAntler с фиолетовым свечением сдвига.
-- `blink_rune_hide.png`: DeerHide с выжженным фиолетовым символом из `shift.png`.
+- `shift_rune_hide.png`: DeerHide с выжженным фиолетовым символом из `shift.png`.
 - `runic_claw.png`: оригинальный одиночный WolfClaw с голубым свечением телекинеза.
 - `telekinesis_rune_hide.png`: BjornHide с выжженным голубым символом из `telekinezis.png`.
 

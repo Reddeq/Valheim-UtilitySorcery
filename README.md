@@ -4,7 +4,7 @@
 
 The mod's `icon.png` is the 256×256 Sorcerer's Mark inventory rune, exported with the same glow and colours as the in-game icon (`SorcerersMarkIconPixels`). Include it at the root of distribution packages.
 
-**0.5.2** adds Telekinetic Bindings to the selected Stone Ring target: ordinary walking/running slows by 90%, with cyan foot particles/glow. Blink and native dodge keep their existing behavior. See [implementation, networking and required live checks](docs/TELEKINETIC_BINDINGS.md). All participants need 0.5.2.
+**0.5.2** adds Telekinetic Bindings to the selected Stone Ring target: ordinary walking/running slows by 90%, with cyan foot particles/glow. Shift and native dodge keep their existing behavior. See [implementation, networking and required live checks](docs/TELEKINETIC_BINDINGS.md). All participants need 0.5.2.
 
 **0.5.1** replaces the bear's floating rune with continuous cyan paw particles, brightens the stones, uses player Telekinesis audio and combines the ring with the native Bjorn ground slam. See [changes and live checks](docs/RUNIC_BEAR_PRESENTATION.md).
 
@@ -18,10 +18,10 @@ Telekinesis stages A–E are implemented in test build **0.3.1**, including serv
 
 Test build **0.3.2** fixes water surfaces blocking Telekinesis capture rays. See [water targeting fix and checks](docs/TELEKINESIS_WATER_FIX.md).
 
-- Native Utility Sorcery skill, permanent ID `reddeq.utility_sorcery`.
+- Native Utility Sorcery skill, permanent ID `reddeq.utilitysorcery.skill.utility_sorcery`.
 - Shared registry/controller and two configurable actions: G uses, H switches.
-- First production ability `blink`: assign an already learned ability to an available slot before casting.
-- Crosshair targeting, thin visibility rays, surface search, capsule clearance and Air Blink.
+- First production ability `shift`: assign an already learned ability to an available slot before casting.
+- Crosshair targeting, thin visibility rays, surface search, capsule clearance and Air Shift.
 - English/Russian localization; debug tools disabled by default.
 
 Sorcery Focus occupies a separate logical slot, with native inventory equip indication.
@@ -34,10 +34,10 @@ Only administrators and the local host can grant/revoke abilities, modifiers and
 No Focus, learned ability, potion or Eitr is required. Standing uses the selected ability as before.
 The menu closes on Esc, its close button, standing up, death or teleportation.
 Runic Deer naturally spawn rarely in Black Forest. Only a genuine hidden player melee hit can harm them;
-other damage is blocked independently from their defensive Blink. They retain normal Deer stats and drops,
+other damage is blocked independently from their defensive Shift. They retain normal Deer stats and drops,
 plus exactly one transferable Enchanted Antler. Live AI/ownership/physics validation remains required.
-Craft one Blink Rune Hide from Deer Hide + Enchanted Antler at a workbench. Study Blink in trance for one hide,
-then study Air Blink for three hides. Switching a learned modifier on/off costs nothing.
+Craft one Shift Rune Hide from Deer Hide + Enchanted Antler at a workbench. Study Shift in trance for one hide,
+then study Air Shift for three hides. Switching a learned modifier on/off costs nothing.
 Runic Venison (cauldron: Cooked Deer Meat + Enchanted Antler) is native food with a modest 15 Eitr by default.
 Dream Potion keeps its old ID and saved items; its recipe is disabled by default and ordinary dream entry is blocked.
 Main builds also disable new Dream rooms and development entry, including administrator commands and old enabled configs.
@@ -101,30 +101,29 @@ BepInEx creates `BepInEx/config/reddeq.utilitysorcery.cfg`.
 | --- | --- | --- |
 | Progression / DebugMode | false | Server-synchronized trance bypass and administrator progression tools; sitting required |
 | Progression / ResourceRequirementsEnabled | true | Enable paid learning; false locks it rather than making it free |
-| Progression / BlinkRuneHideCost | 1 | Rune hides to learn Blink |
-| Progression / AirBlinkRuneHideCost | 3 | Rune hides to learn Air Blink after Blink |
+| Progression / ShiftRuneHideCost | 1 | Rune hides to learn Shift |
+| Progression / AirShiftRuneHideCost | 3 | Rune hides to learn Air Shift after Shift |
 | Progression / RuneHideCraftingStation | piece_workbench | Rune hide station; restart required |
-| Runic Deer / RunicDeerEnabled | true | Natural Black Forest spawning |
-| Runic Deer / RunicDeerSpawnChance | 5 | Percent per native spawn attempt; provisional balance |
-| Runic Deer / RunicDeerSpawnInterval | 600 | Seconds between spawn attempts |
-| Runic Deer / RunicDeerMaxSpawned | 2 | Native nearby population cap |
-| Runic Deer / RunicDeerGroupSize | 1 | Maximum natural group size |
-| Runic Deer / RunicDeerBlinkDistance | 10 | Maximum actual teleport displacement, metres |
-| Runic Deer / RunicDeerMeleeCooldown | 5 | Player melee Blink interval; immunity is continuous |
+| RunicDeer / Enabled | true | Natural Black Forest spawning |
+| RunicDeer / SpawnChance | 5 | Percent per native spawn attempt; provisional balance |
+| RunicDeer / SpawnInterval | 600 | Seconds between spawn attempts |
+| RunicDeer / MaxSpawned | 2 | Native nearby population cap |
+| RunicDeer / GroupSize | 1 | Maximum natural group size |
+| RunicDeer / ShiftDistance | 10 | Maximum actual teleport displacement, metres |
+| RunicDeer / MeleeCooldown | 5 | Player melee Shift interval; immunity is continuous |
 | Food / RunicVenisonEitr | 15 | Native food Eitr stat |
-| Dream System / DreamPotionRecipeEnabled | false | Recipe registration; restart required |
+| DreamSystem / PotionRecipeEnabled | false | Recipe registration; restart required |
 | Equipment / SorcerersMarkEitrBonus | 20 | Maximum Eitr capacity from Mark; never refills current Eitr |
 | Input / UseAbility | G | Cast selected ability |
 | Input / SwitchAbility | H | Cycle assigned, learned abilities in slot order |
-| Blink / BlinkBaseDistance | 10 | Range at skill 0, metres |
-| Blink / BlinkMaxDistance | 20 | Range at skill 100 |
-| Blink / BlinkBaseEitrCost | 20 | Cost at skill 0 |
-| Blink / BlinkMinEitrCost | 10 | Cost at skill 100 |
-| Blink / BlinkCooldown | 0 | Seconds after success |
-| Blink / BlinkSkillGain | 1 | Temporary native skill gain after success |
-| Blink / BlinkProbeDepth | 4 | Maximum downward probe, metres |
-| Blink / BlinkMaxSlope | 45 | Maximum support slope, degrees |
-| Debug / AllowAirBlinkDebug | false | Legacy entry; ignored by gameplay. Use the character UI toggle |
+| Shift / BaseDistance | 10 | Range at skill 0, metres |
+| Shift / MaxDistance | 20 | Range at skill 100 |
+| Shift / BaseEitrCost | 20 | Cost at skill 0 |
+| Shift / MinEitrCost | 10 | Cost at skill 100 |
+| Shift / Cooldown | 0 | Seconds after success |
+| Shift / SkillGain | 1 | Temporary native skill gain after success |
+| Shift / ProbeDepth | 4 | Maximum downward probe, metres |
+| Shift / MaxSlope | 45 | Maximum support slope, degrees |
 | Debug / EnableLogging | false | Cast failures and owner/spend/XP counters at Debug log level |
 | Debug / EnableCommands | false | Register `rus_debug`, restart required |
 | Debug / AbilityCount | 0 | Additional no-op test abilities (0–2), restart required |
@@ -147,12 +146,12 @@ reserves Eitr and executes. Only successful execution starts cooldown and grants
 Rejected execution restores both the actual Eitr amount and the previous regeneration timer.
 
 The camera centre ray is sampled far to near, clipped at the first obstruction.
-Third-person camera offset does not consume Blink range; visibility from the eye to the ray is
+Third-person camera offset does not consume Shift range; visibility from the eye to the ray is
 checked to prevent camera peeking through geometry. Downward probes consider only the first
 collision, with static support/component and slope checks. Complete the surface pass before air
 fallback. The final player pivot must be inside the real player-origin range sphere.
 Only the destination is tested with the character's full capsule; no capsule sweep blocks windows.
-With Air Blink enabled and an upward aim, only surfaces above the starting feet count as suitable:
+With Air Shift enabled and an upward aim, only surfaces above the starting feet count as suitable:
 the current floor or lower ground cannot pull an ascent back down. Elevated roofs retain priority.
 Horizontal/downward aim and surface-only mode retain their normal ground search.
 
@@ -163,19 +162,19 @@ A capsule-radius minimum displacement prevents casting repeatedly onto the same 
 ## Teleport and persistence
 
 The installed `Player.TeleportTo` is a delayed portal operation that requires a floor and may roll back.
-Blink instead moves the owning player's Rigidbody and transform synchronously, resets contact/fall
+Shift instead moves the owning player's Rigidbody and transform synchronously, resets contact/fall
 state, and uses vanilla `ZSyncTransform.SyncNow` to update the ZDO. No custom RPC or Harmony patch.
 Cached Harmony accessors reset non-public state where no public API exists; game updates need
-verification of those member names. Air Blink falls normally after arriving.
+verification of those member names. Air Shift falls normally after arriving.
 
 Character initiation, trance unlock, slots, learned abilities, modifier ownership/settings and Mark rewards are version 3 JSON in `Player.m_customData`, under
 `reddeq.utilitysorcery.progression`. Valheim saves it with the character. Skill level remains native.
 Malformed/unsupported data is preserved and unlocks fail closed, with one read error per unchanged payload; reloading changed character JSON invalidates the cache.
-Version 1 Air Blink data migrates without automatically learning Blink or claiming rewards.
+Version 1 Air Shift data migrates without automatically learning Shift or claiming rewards.
 Version 2 upgrades retain all existing progress and default to locked trance. Both enabled and disabled
 saved parameters become learned modifiers. Slot IDs are preserved; new debug additions are capped at three.
 0.4.0 adds optional `FirstAwakeningCompleted` (old saves default false), alongside the existing trance flag.
-First awakening preserves existing slots and never learns Blink automatically.
+First awakening preserves existing slots and never learns Shift automatically.
 Version 0.2.1 uses the standard .NET JSON serializer and repairs the scalar-only initiation saves
 written by 0.2.0 without resetting the free Mark claim. See the progression report for details.
 Selection and assignments survive character recreation; cooldowns remain runtime-only.
@@ -194,7 +193,6 @@ rus_debug air status
 
 The air commands toggle an already learned modifier and require DebugMode plus administrator rights.
 The old `rus_debug learn telekinesis` command uses the same server authorization as the UI.
-`AllowAirBlinkDebug` is retained but ignored.
 `progress` prints native level, accumulator and converted total XP; `progression` prints character JSON.
 Output is marked DEBUG in the BepInEx log. Debug metadata/help are developer diagnostics.
 
@@ -204,15 +202,15 @@ Milestone 10 ownership/lifecycle review and fixes are complete in code. Live two
 
 Character visual details: [Focus visual report](docs/FOCUS_VISUAL.md).
 
-T1 runes: embedded `assets/textures/sorcerersmark_T1.png` and `assets/textures/shift.png`, no AssetBundle required. Configure shoulder offsets and size multiplier in `[Sorcerers Mark Visual]`; existing colour/glow/bob settings remain in `[SorcerersMarkVisual]`. See [dynamic runes, configuration and tests](docs/DYNAMIC_MARK_RUNES.md).
+T1 runes: embedded `assets/textures/sorcerers_mark_t1.png` and `assets/textures/shift.png`, no AssetBundle required. Configure placement, size, colour, glow and bob in `[SorcerersMarkVisual]`. See [dynamic runes, configuration and tests](docs/DYNAMIC_MARK_RUNES.md).
 
-Blink sound: embedded `assets/audio/blink.wav`, spatial playback at the starting point and native player RPC replication. Configure `[Audio]`; see [audio implementation, settings and manual tests](docs/BLINK_AUDIO.md).
+Shift sound: embedded `assets/audio/shift.wav`, spatial playback at the starting point and native player RPC replication. Configure `[Audio]`; see [audio implementation, settings and manual tests](docs/SHIFT_AUDIO.md).
 
-Blink VFX: two programmatic purple particle bursts, sharing one owner-validated event with the departure sound. Configure `[VFX]`; see [settings, lifecycle and manual tests](docs/BLINK_VFX.md).
+Shift VFX: two programmatic purple particle bursts, sharing one owner-validated event with the departure sound. Configure `[VFX]`; see [settings, lifecycle and manual tests](docs/SHIFT_VFX.md).
 
 Passive defensive Shift indicator: a small violet orb circles the existing Mark, showing readiness, cooldown and insufficient maximum Eitr. Configure client-local [PassiveIndicators]; see [architecture, settings and manual checks](docs/PASSIVE_INDICATORS.md).
 
-Mark ability reaction: successful Blink pulses the equipped rune for one second; ability metadata can specify its own activation colour. Configure `[MarkAbilityReaction]`; see [reaction API, settings and tests](docs/MARK_ABILITY_REACTION.md).
+Mark ability reaction: successful Shift pulses the equipped rune for one second; ability metadata can specify its own activation colour. Configure `[MarkAbilityReaction]`; see [reaction API, settings and tests](docs/MARK_ABILITY_REACTION.md).
 
 Content IDs use the `ReddeqUS_` prefix and are centralized in `src/Core/SorceryPrefabIds.cs`.
 See [naming conventions](docs/NAMING_CONVENTIONS.md), the [rename table, validation and manual checklist](docs/PREFAB_ID_UNIFICATION.md), and the [audit of other identifier categories](docs/IDENTIFIER_AUDIT.md).
@@ -222,7 +220,7 @@ Console item checks (with the vanilla `spawn` command enabled):
 
 ```text
 spawn ReddeqUS_RunicAntler 1
-spawn ReddeqUS_BlinkRuneHide 1
+spawn ReddeqUS_ShiftRuneHide 1
 spawn ReddeqUS_RunicClaw 1
 spawn ReddeqUS_TelekinesisRuneHide 1
 spawn ReddeqUS_RunicVenison 1
@@ -230,3 +228,8 @@ spawn ReddeqUS_SorcerersPotion 1
 spawn ReddeqUS_DreamPotion 1
 spawn ReddeqUS_SorcerersMark 1
 ```
+Internal IDs now follow [the final naming conventions](docs/NAMING_CONVENTIONS.md). See [all internal renames, validation and multiplayer acceptance](docs/INTERNAL_IDENTIFIER_UNIFICATION.md). Old test characters/worlds/configs are not migrated; update every client and server together. Local Runic Deer visuals use [RunicDeerVisual].
+
+A portable subset of current configuration defaults is available in [config_example.cfg](docs/config_example.cfg); automated checks parse it with the real reload preflight.
+
+The teleport ability is named Shift consistently throughout the project; see the [rename and validation report](docs/SHIFT_RENAME.md).

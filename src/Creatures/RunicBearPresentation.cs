@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Effects;
 using UnityEngine;
 
@@ -67,15 +68,15 @@ namespace ReddeqsUtilitySorcery.Creatures
                 }
                 if (state.Phase == 1 || RunicBearCombat.Now < state.Launch)
                 {
-                    Play(RunicBearIds.StartSound);
-                    var clip = RunicBearContent.Current.Audio.Resolve(RunicBearIds.HoldSound);
+                    Play(SorceryAudioIds.RunicBearCastStart);
+                    var clip = RunicBearContent.Current.Audio.Resolve(SorceryAudioIds.RunicBearCastHold);
                     if (clip) { loop.clip = clip; loop.Play(); }
                 }
             }
             var newStops = state.Stopped & ~previousStopped;
             if (newStops != 0)
             {
-                Play(RunicBearIds.HitSound);
+                Play(SorceryAudioIds.RunicBearHit);
                 for (var i = 0; i < stones.Length; i++)
                     if ((newStops & (1 << i)) != 0 && stones[i])
                         for (var j = 0; j < 18; j++)
@@ -89,7 +90,7 @@ namespace ReddeqsUtilitySorcery.Creatures
         private void LaunchFeedback()
         {
             if (ring == null || ring.Phase != 2 || RunicBearCombat.Now < ring.Launch || launched) return;
-            launched = true; if (loop) loop.Stop(); Play(RunicBearIds.LaunchSound);
+            launched = true; if (loop) loop.Stop(); Play(SorceryAudioIds.RunicBearLaunch);
         }
         private void Update()
         {

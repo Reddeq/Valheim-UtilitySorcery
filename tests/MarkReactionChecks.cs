@@ -11,18 +11,18 @@ internal static class MarkReactionChecks
         var green = new Color(0.2f, 1f, 0.3f, 1f);
         var state = new AbilityVisualReactionState();
         check(state.Sample(0f).Weight == 0f, "Mark starts idle");
-        state.Start("blink", violet, 0f, 1f);
+        state.Start("shift", violet, 0f, 1f);
         check(state.Sample(0f).Weight == 0f, "Mark reaction has no initial intensity jump");
         check(Near(state.Sample(0.05f).Weight, 0.5f), "Mark attack smoothly reaches half strength");
         check(Near(state.Sample(0.1f).Weight, 1f), "Mark attack completes in 0.1 seconds");
         check(Near(state.Sample(0.8f).Weight, 1f), "one-second instant reaction includes full active phase");
         var fading = state.Sample(0.9f).Weight;
         check(Near(fading, 0.5f), "instant reaction includes 0.2 second release");
-        state.Start("blink", violet, 0.9f, 1f);
-        check(Near(state.Sample(0.9f).Weight, fading), "repeated Blink continues smoothly during release");
+        state.Start("shift", violet, 0.9f, 1f);
+        check(Near(state.Sample(0.9f).Weight, fading), "repeated Shift continues smoothly during release");
         check(Near(state.Sample(1f).Weight, 1f) && state.Sample(1.9f).Weight == 0f,
-            "repeated Blink refreshes its end time without concurrent tracks");
-        state.Start("blink", violet, 2f, 1f);
+            "repeated Shift refreshes its end time without concurrent tracks");
+        state.Start("shift", violet, 2f, 1f);
         check(state.Sample(5f).Weight == 0f, "instant reaction expires even without intermediate frame samples");
 
         state.Start("held-a", violet, 10f);
@@ -39,9 +39,9 @@ internal static class MarkReactionChecks
         state.Stop("unknown", 102f);
         check(state.Sample(102f).Weight == 0f, "stopping unknown ability is harmless");
 
-        state.Start("blink", violet, 110f, 1f);
+        state.Start("shift", violet, 110f, 1f);
         var before = state.Sample(110.9f).Weight;
-        state.Stop("blink", 110.9f);
+        state.Stop("shift", 110.9f);
         check(Near(state.Sample(110.9f).Weight, before) && state.Sample(111f).Weight == 0f,
             "stopping an instant release preserves continuity and original deadline");
         state.Start("held", violet, 120f);

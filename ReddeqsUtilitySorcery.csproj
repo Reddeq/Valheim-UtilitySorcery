@@ -24,14 +24,14 @@
     <EmbeddedResource Include="assets/audio/trance_ambient.wav" LogicalName="ReddeqsUtilitySorcery.Assets.trance_ambient.wav" />
     <EmbeddedResource Include="assets/ui/trance/**/*.png" LogicalName="$([System.String]::Copy('ReddeqsUtilitySorcery.Trance.%(RecursiveDir)%(Filename)%(Extension)').Replace('\','.').Replace('/','.'))" />
     <EmbeddedResource Include="assets/audio/runic_deer_ambient.wav" LogicalName="ReddeqsUtilitySorcery.Assets.runic_deer_ambient.wav" Condition="Exists('assets/audio/runic_deer_ambient.wav')" />
-    <EmbeddedResource Include="assets/audio/runic_deer_blink.wav" LogicalName="ReddeqsUtilitySorcery.Assets.runic_deer_blink.wav" Condition="Exists('assets/audio/runic_deer_blink.wav')" />
+    <EmbeddedResource Include="assets/audio/runic_deer_shift.wav" LogicalName="ReddeqsUtilitySorcery.Assets.runic_deer_shift.wav" Condition="Exists('assets/audio/runic_deer_shift.wav')" />
     <None Update="Translations/**/*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="assets/audio/error.wav" LogicalName="ReddeqsUtilitySorcery.Assets.error.wav" Condition="Exists('assets/audio/error.wav')" />
     <EmbeddedResource Include="assets/audio/rune_change.wav" LogicalName="ReddeqsUtilitySorcery.Assets.rune_change.wav" Condition="Exists('assets/audio/rune_change.wav')" />
-    <EmbeddedResource Include="assets/audio/telekinezis_loop.wav" LogicalName="ReddeqsUtilitySorcery.Assets.telekinezis_loop.wav" Condition="Exists('assets/audio/telekinezis_loop.wav')" />
-    <EmbeddedResource Include="assets/audio/telekinezis_grab.wav" LogicalName="ReddeqsUtilitySorcery.Assets.telekinezis_grab.wav" Condition="Exists('assets/audio/telekinezis_grab.wav')" />
-    <EmbeddedResource Include="assets/audio/telekinezis_throw_last.wav" LogicalName="ReddeqsUtilitySorcery.Assets.telekinezis_throw_last.wav" Condition="Exists('assets/audio/telekinezis_throw_last.wav')" />
-    <EmbeddedResource Include="assets/audio/blink.wav" LogicalName="ReddeqsUtilitySorcery.Assets.blink.wav" />
+    <EmbeddedResource Include="assets/audio/telekinesis_loop.wav" LogicalName="ReddeqsUtilitySorcery.Assets.telekinesis_loop.wav" Condition="Exists('assets/audio/telekinesis_loop.wav')" />
+    <EmbeddedResource Include="assets/audio/telekinesis_grab.wav" LogicalName="ReddeqsUtilitySorcery.Assets.telekinesis_grab.wav" Condition="Exists('assets/audio/telekinesis_grab.wav')" />
+    <EmbeddedResource Include="assets/audio/telekinesis_throw_last.wav" LogicalName="ReddeqsUtilitySorcery.Assets.telekinesis_throw_last.wav" Condition="Exists('assets/audio/telekinesis_throw_last.wav')" />
+    <EmbeddedResource Include="assets/audio/shift.wav" LogicalName="ReddeqsUtilitySorcery.Assets.shift.wav" />
     <Reference Include="UnityEngine.ParticleSystemModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.ParticleSystemModule.dll</HintPath>
       <Private>false</Private>
@@ -40,8 +40,8 @@
       <HintPath>$(ValheimManagedPath)/UnityEngine.AudioModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <EmbeddedResource Include="assets/textures/sorcerersmark_T1.png" LogicalName="ReddeqsUtilitySorcery.Assets.sorcerersmark_T1.png" Condition="Exists('assets/textures/sorcerersmark_T1.png')" />
-    <EmbeddedResource Include="assets/textures/telekinezis.png" LogicalName="ReddeqsUtilitySorcery.Assets.telekinezis.png" Condition="Exists('assets/textures/telekinezis.png')" />
+    <EmbeddedResource Include="assets/textures/sorcerers_mark_t1.png" LogicalName="ReddeqsUtilitySorcery.Assets.sorcerers_mark_t1.png" Condition="Exists('assets/textures/sorcerers_mark_t1.png')" />
+    <EmbeddedResource Include="assets/textures/telekinesis.png" LogicalName="ReddeqsUtilitySorcery.Assets.telekinesis.png" Condition="Exists('assets/textures/telekinesis.png')" />
     <EmbeddedResource Include="assets/textures/shift.png" LogicalName="ReddeqsUtilitySorcery.Assets.shift.png" Condition="Exists('assets/textures/shift.png')" />
     <Reference Include="UnityEngine.ImageConversionModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.ImageConversionModule.dll</HintPath>

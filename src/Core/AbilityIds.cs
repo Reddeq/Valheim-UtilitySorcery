@@ -1,0 +1,19 @@
+namespace ReddeqsUtilitySorcery.Core
+{
+    public static class AbilityIds
+    {
+        public const string Shift = "shift";
+        public const string Telekinesis = "telekinesis";
+        // Debug-only abilities are registered only when explicitly enabled.
+        public const string DebugSuccess = "debug_success";
+        public const string DebugRejected = "debug_rejected";
+    }
+
+    public static class ModifierIds
+    {
+        public const string AirShift = "airShift";
+        public const string ActiveDefensiveShift = "activeDefensiveShift";
+        public const string PassiveDefensiveShift = "passiveDefensiveShift";
+        public const string OffensiveShift = "offensiveShift";
+    }
+}

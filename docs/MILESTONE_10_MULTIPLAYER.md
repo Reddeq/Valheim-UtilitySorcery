@@ -1,5 +1,7 @@
 # Milestone 10 — Multiplayer validation
 
+Исторический отчёт этапа. Текущие внутренние ID и имена конфигурации см. в [итоговой унификации](INTERNAL_IDENTIFIER_UNIFICATION.md) и [соглашениях](NAMING_CONVENTIONS.md). Старые значения ниже не являются действующими алиасами.
+
 Status: code review, targeted fixes, real Release build and automated checks completed.
 Live single-player, two-client and dedicated-server acceptance remains **NOT RUN**.
 This report does not certify latency behavior or claim that multiplayer sessions were executed.
@@ -12,8 +14,8 @@ Created:
 
 Changed:
 - `src/Abilities/AbilityController.cs`
-- `src/Abilities/Blink/BlinkTargetResolver.cs`
-- `src/Abilities/Blink/BlinkTeleport.cs`
+- `src/Abilities/Shift/ShiftTargetResolver.cs`
+- `src/Abilities/Shift/ShiftTeleport.cs`
 - `src/Core/ModConfig.cs`
 - `src/Equipment/SorceryEquipmentService.cs`
 - `src/Equipment/SorceryEquipmentHooks.cs`
@@ -29,7 +31,7 @@ Changed:
 - `docs/VALIDATION.md`
 
 No new gameplay, RPCs, dependencies, Harmony patch targets or persistent identifiers.
-Balance, recipe, skill curve, surface/window/roof targeting, Air Blink behavior and asset workflow remain unchanged.
+Balance, recipe, skill curve, surface/window/roof targeting, Air Shift behavior and asset workflow remain unchanged.
 
 ## Review findings and fixes
 
@@ -51,7 +53,7 @@ Balance, recipe, skill curve, surface/window/roof targeting, Air Blink behavior 
 4. **Resolver/teleport relied on upstream guards.** Both now reject invalid/nonlocal/unowned calls before
    camera, collider or body access. World respawn/shutdown gates protect input and execution. Existing
    dead/attached/cutscene/portal checks remain. Refunds cannot mutate a Player after ownership loss.
-5. **Progression cache could remain stale on the same Player object.** Cached Air Blink data is now
+5. **Progression cache could remain stale on the same Player object.** Cached Air Shift data is now
    compared against the actual character JSON. A changed payload is re-read; malformed/future data
    is preserved and fails closed, logging once for an unchanged payload. No format/key changes.
 6. **Load finalization looked up a slot again.** The existing Player.Load hook now pairs BeginLoad and
@@ -68,8 +70,8 @@ Balance, recipe, skill curve, surface/window/roof targeting, Air Blink behavior 
 | --- | --- | --- | --- |
 | Utility Sorcery | Caster's client, SkillService owner guard | Native Skills save, Jotunn custom ID | No duplicate XP processing |
 | Selection / cooldown | One AbilityController on owned local Player | Runtime only, see limitation below | No synchronization needed |
-| Blink target / Air choice | Caster, one resolver invocation during actual cast validation | Air modifier in version-1 m_customData JSON | Never replay physics on a remote representation |
-| Blink position | Caster changes Rigidbody and transform | Vanilla character/world lifecycle | ZSyncTransform -> ZDO position/velocity -> remote ZSyncTransform |
+| Shift target / Air choice | Caster, one resolver invocation during actual cast validation | Air modifier in version-1 m_customData JSON | Never replay physics on a remote representation |
+| Shift position | Caster changes Rigidbody and transform | Vanilla character/world lifecycle | ZSyncTransform -> ZDO position/velocity -> remote ZSyncTransform |
 | Current Eitr | Caster's native Player resource | Native Player save/load | Vanilla UpdateStats publishes Eitr |
 | Focus / max Eitr | Actual equipped item in local character inventory | Native ItemData.m_equipped and prefab identity | No remote inventory or stat accumulator |
 | Focus cosmetic | Character owner publishes stable ID | Current Player ZDO, derived from item after load | Every representation reads ID and creates at most one local visual |
@@ -96,7 +98,7 @@ BepInEx Mono.Cecil; no guessed API, downloaded dependency or production stub was
 - Player.UseEitr multiplies by Game.m_eitrRate. An owner calls RPC_UseEitr **directly**, once;
   only a non-owner would send an RPC. This mod guards that path and adds no RPC handlers.
 - ZSyncTransform.SyncNow calls OwnerSync. OwnerSync restores ZDO position on first ownership acquisition,
-  so Blink's pre-move SyncNow remains necessary. After moving, it writes the new position and velocity
+  so Shift's pre-move SyncNow remains necessary. After moving, it writes the new position and velocity
   to ZDO. ClientSync/SyncPosition consume the result; remote interpolation and snapping stay vanilla.
   Short jumps may be visually interpolated by vanilla; no custom cosmetic teleport protocol was added.
 - Player.TakeInput handles chat, console, text fields, inventory, menus, minimap, free camera, death,
@@ -115,8 +117,8 @@ Insufficient Eitr, missing Focus and failed targeting return before reservation.
 refunds the actual world-rate-adjusted amount and the prior regeneration timer while the caster remains
 owned and alive as a Unity object. A destroyed/lost-owner object is not mutated during teardown.
 Only success starts that controller's cooldown and calls SkillService.AddExperience once. The shared
-Blink definition holds no prepared target: the execution closure is per AbilityContext and consumed once.
-There is no replicated callback or server-side resource/XP handler to double-process a successful Blink.
+Shift definition holds no prepared target: the execution closure is per AbilityContext and consumed once.
+There is no replicated callback or server-side resource/XP handler to double-process a successful Shift.
 
 Maximum Eitr remains `fresh native food Eitr + current Focus stat`, not `savedMax + bonus` or an event
 accumulator. Reconnect/load recomputes once after native current-Eitr restoration. Removing Focus clamps
@@ -164,8 +166,8 @@ All rows below are code-level conclusions; their live acceptance checkboxes rema
 | Case | Expected code-level outcome |
 | --- | --- |
 | A wears Mark, B does not | A gets +20 capacity/cast permission; B gets neither |
-| A Blinks | One owner execution/spend/XP grant; B consumes native movement state only |
-| A and B Blink together | Separate contexts, resource fields, cooldown dictionaries and native skills |
+| A Shifts | One owner execution/spend/XP grant; B consumes native movement state only |
+| A and B Shift together | Separate contexts, resource fields, cooldown dictionaries and native skills |
 | Failed target / insufficient Eitr / no Focus | No movement, net spend, XP or cooldown |
 | A reconnects | Fresh local component, native equipped flags restored, deterministic +20, no duplicate visual |
 | B joins late / re-enters range | Current ZDO ID produces A's cosmetic without replaying equip |
@@ -187,7 +189,7 @@ All rows below are code-level conclusions; their live acceptance checkboxes rema
 - DLL/PDB, inspection output and build logs stay ignored. The working tree already contained an edited
   README and untracked project files before this task; no commit, reset or unrelated cleanup was done.
 - Existing specification gap is preserved explicitly: selectedAbility is not in version-1 JSON; a new
-  Player selects the first registered ability. With the current single production ability that is Blink.
+  Player selects the first registered ability. With the current single production ability that is Shift.
   Cooldowns are also runtime-only. Temporary input interruption now preserves both; reconnect creates
   fresh runtime state. This milestone does not introduce persisted cooldowns or new progression features.
 - Owner-authoritative behavior is not server-side anti-cheat or config enforcement. Keep matching balance
@@ -212,11 +214,11 @@ Do not mistake vanilla regeneration between observations for an equip refill.
   once: one movement and immediate cost 20 at default world rate. Repeat at a known skill level if desired.
 - [ ] Successful-cast Debug lines identify Player ZDO, network owner, ability, cumulative successes,
   XP-grant calls, actual spent Eitr and controller count. Expect controllers=1 and each positive-gain
-  successful Blink to increment both counters once. Counters reset on new Player creation, not input pause.
+  successful Shift to increment both counters once. Counters reset on new Player creation, not input pause.
   Native skill modifiers affect actual skill progress; XP-grant count measures calls, not numeric levels.
 - [ ] Fail with insufficient Eitr, without Focus, and with no valid destination (ensure no nearer landing
   can succeed). Each leaves position/resource/XP unchanged and starts no cooldown.
-- [ ] Recheck window/roof/slope/blocked-body cases and `rus_debug air on/off/status`; upward Air Blink
+- [ ] Recheck window/roof/slope/blocked-body cases and `rus_debug air on/off/status`; upward Air Shift
   still falls normally and still prefers a suitable elevated roof. Saved Air state survives reconnect.
 
 ### 2. Listen host A + remote client B
@@ -228,11 +230,11 @@ Do not mistake vanilla regeneration between observations for an equip refill.
 - [ ] A casts once while B watches, then B casts while A watches. Compare each caster's log counters:
   one success, one XP grant, one cost. Observer has no cast log for the other Player. Confirm final positions.
 - [ ] Both cast nearly simultaneously and repeatedly. Destinations, Eitr, XP and controllers remain separate.
-  Temporarily set BlinkCooldown=3 on both: A's cooldown cannot block B; return it to 0 afterwards.
+  Temporarily set ShiftCooldown=3 on both: A's cooldown cannot block B; return it to 0 afterwards.
 - [ ] Cast at short and full range while observers watch. Check for return to the old position, lasting
   disagreement or abnormal rubber-banding. Record normal interpolation/latency separately.
 - [ ] With depleted Eitr, rapidly remove/re-equip Mark. It never refills; maximum stays food+20, not +40/+60.
-  Removing at 15/20 with no food clamps to 0/0. Selection stays Blink and casting resumes after re-equip/regen.
+  Removing at 15/20 with no food clamps to 0/0. Selection stays Shift and casting resumes after re-equip/regen.
 - [ ] Chat, console, text entry, inventory, menus, portal, loading, death and attached/seat states block
   inappropriate casts and produce no exceptions. G/H still work with movement keys in normal gameplay.
 
@@ -259,7 +261,7 @@ Do not mistake vanilla regeneration between observations for an equip refill.
 
 - [ ] Start a real headless dedicated server with matching mod/dependencies and no local Player. Check clean
   startup/content registration and absence of input, camera, HUD or rendering exceptions.
-- [ ] Connect both clients. Repeat the asymmetric Focus test, reciprocal and simultaneous Blink, failures,
+- [ ] Connect both clients. Repeat the asymmetric Focus test, reciprocal and simultaneous Shift, failures,
   XP/cost counters, cooldown independence, late join and range-streaming checks from sections 2 and 3.
 - [ ] Restart the dedicated server, reconnect both saved characters and verify one Focus bonus/controller/
   visual each. Repeat one death/respawn and one reconnect sequence on each client.

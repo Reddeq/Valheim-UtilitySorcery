@@ -32,14 +32,14 @@ namespace ReddeqsUtilitySorcery.Effects
             vfx = new AbilityVFXController(particles, config, registry, transform);
             AbilityEffectEvents.Raised += OnEvent;
             audio = new SorceryAudioRegistry(log);
-            audio.Register(ModConstants.AbilityErrorSound, ModConstants.AbilityErrorSoundResource);
-            audio.Register(ModConstants.AbilitySwitchSound, ModConstants.AbilitySwitchSoundResource);
-            audio.Register(ModConstants.TelekinesisGrabSound, ModConstants.TelekinesisGrabSoundResource);
-            audio.Register(ModConstants.TelekinesisThrowSound, ModConstants.TelekinesisThrowSoundResource);
-            audio.Register(ModConstants.TelekinesisReleaseSound);
-            audio.Register(ModConstants.TelekinesisLoopSound, ModConstants.TelekinesisLoopSoundResource);
-            // Existing BlinkAudioSystem already owns blink.wav and its spatial multiplayer event.
-            audio.Register(ModConstants.BlinkCastSound);
+            audio.Register(SorceryAudioIds.AbilityError, SorceryAssets.Audio.AbilityError);
+            audio.Register(SorceryAudioIds.AbilitySwitch, SorceryAssets.Audio.AbilitySwitch);
+            audio.Register(SorceryAudioIds.TelekinesisGrab, SorceryAssets.Audio.TelekinesisGrab);
+            audio.Register(SorceryAudioIds.TelekinesisThrow, SorceryAssets.Audio.TelekinesisThrow);
+            audio.Register(SorceryAudioIds.TelekinesisRelease);
+            audio.Register(SorceryAudioIds.TelekinesisLoop, SorceryAssets.Audio.TelekinesisLoop);
+            // Existing ShiftAudioSystem already owns shift.wav and its spatial multiplayer event.
+            audio.Register(SorceryAudioIds.ShiftCast);
             sfx = new AbilitySFXController(audio, config, gameObject);
         }
         private void OnEvent(AbilityEffectEvent message)
@@ -101,7 +101,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     && remoteViews.TryGetValue(pair.Key, out var view) && view && view.IsValid()
                     && view.GetZDO().GetOwner() == lease.Peer) continue;
                 AbilityEffectEvents.Emit(lease != null && (lease.Phase == TelekinesisPhase.Launched || lease.Phase == TelekinesisPhase.Settling) ? AbilityEffectKind.Thrown : AbilityEffectKind.Released,
-                    pair.Value, TelekinesisIds.Ability);
+                    pair.Value, AbilityIds.Telekinesis);
                 removed.Add(pair.Key);
             }
             foreach (var id in removed) { remote.Remove(id); remoteViews.Remove(id); }
@@ -120,7 +120,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 if (zdo.GetOwner() != lease.Peer || zdo.DataRevision < lease.MinimumRevision) continue;
                 remote.Add(lease.Id, player);
                 remoteViews.Add(lease.Id, view);
-                AbilityEffectEvents.Emit(AbilityEffectKind.Grabbed, player, TelekinesisIds.Ability, body);
+                AbilityEffectEvents.Emit(AbilityEffectKind.Grabbed, player, AbilityIds.Telekinesis, body);
             }
         }
         internal void Shutdown()

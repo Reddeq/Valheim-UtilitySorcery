@@ -8,8 +8,8 @@ No altar, upgrades, second Focus/ability, custom assets, inventory overhaul or c
 - Local input attaches/detaches its controller when the local Player changes; dedicated servers have no input execution.
 - Controller already owns generic affordability, resource reservation/refund, cooldown and successful XP.
   Focus validation fits before those operations and before target resolution.
-- Blink remains unchanged and knows nothing about equipment or Mark's prefab.
-- Native custom skill persistence and versioned Air Blink player JSON remain unchanged.
+- Shift remains unchanged and knows nothing about equipment or Mark's prefab.
+- Native custom skill persistence and versioned Air Shift player JSON remain unchanged.
 - Stable skill, ability, progression and input IDs remain unchanged.
 - Real Valheim and Jotunn assemblies were inspected for native equipment switches, ItemData saving,
   load order, maximum Eitr calculation, regeneration, death/drop flow, UI equipment flag and item registration.
@@ -92,7 +92,7 @@ Statically verified expected outcomes with default bonus:
 - 30/80 -> equip -> 30/100.
 - 15/20 -> remove without food -> 0/0.
 - 50/100 -> remove with food base 80 -> 50/80.
-- Re-equip adds capacity only; it does not recover the Eitr spent on Blink.
+- Re-equip adds capacity only; it does not recover the Eitr spent on Shift.
 - Repeated calculations and reload yield exactly one current definition bonus.
 - Configuration changes are reflected by the next ordinary native food-stat recomputation.
 - Regeneration and current Eitr ZDO writes remain vanilla.
@@ -104,9 +104,9 @@ It rechecks Focus after ability validation before reserving Eitr.
 Missing Focus returns RequiresFocus and the input layer displays $reddequs_message_focus_required.
 No teleport, spend, cooldown or XP occurs. SelectedAbilityId is unchanged after unequip.
 The check applies to every registered ability, including opted-in debug abilities.
-Blink has no Mark-specific branches.
+Shift has no Mark-specific branches.
 
-At default world Eitr rate, full Mark capacity affords one skill-0 Blink or two skill-100 Blinks.
+At default world Eitr rate, full Mark capacity affords one skill-0 Shift or two skill-100 Shifts.
 Current Eitr is initially unchanged on equip and must regenerate normally.
 
 ## Recipe and multiplayer

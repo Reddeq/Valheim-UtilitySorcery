@@ -20,7 +20,7 @@ internal static class MarkClaimChecks
             "all per-tier Mark claims survive the production JSON codec without resetting other fields");
         reload.claimedMarkTiers.Clear();
         check(data.claimedMarkTiers.Count == 2, "claim list snapshots do not alias the original character state");
-        const string old = "{\"version\":3,\"initiated\":true,\"firstMarkClaimed\":true,\"highestUnlockedMarkTier\":2,\"slots\":[],\"learnedAbilities\":[],\"learnedModifiers\":[],\"abilities\":{\"blink\":{\"allowAirBlink\":false}}}";
+        const string old = "{\"version\":3,\"initiated\":true,\"firstMarkClaimed\":true,\"highestUnlockedMarkTier\":2,\"slots\":[],\"learnedAbilities\":[],\"learnedModifiers\":[],\"abilities\":{\"shift\":{\"airShiftEnabled\":false}}}";
         var migrated = SorceryDataCodec.Deserialize(old, out _);
         check(SorceryMarkClaims.HasClaimed(migrated, 1) && !SorceryMarkClaims.HasClaimed(migrated, 2),
             "old global Mark claim migrates only tier 1 even when a later tier is unlocked");

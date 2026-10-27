@@ -40,7 +40,7 @@ namespace ReddeqsUtilitySorcery.Equipment
                 var texture = Load(resource);
                 return texture;
             }
-            return Load(ModConstants.MarkRuneTextureResource);
+            return Load(SorceryAssets.Textures.SorcerersMarkRune);
         }
 
         private Texture2D Load(string resource)

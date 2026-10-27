@@ -3,7 +3,7 @@
   "reddequs_command_config_reload_help": "sorcery config reload — перезагрузить настройки; клиент сохраняет серверный баланс. Подробности в журнале BepInEx.",
   "reddequs_command_config_reload_success": "Конфигурация перезагружена. Примененные настройки и предупреждения о перезапуске — в журнале BepInEx.",
   "reddequs_command_debug_dream_help": "dream enter | exit | status | list | recover | create (диагностика в BepInEx LogOutput.log; enter/list требуют DreamDebugMode на сервере).",
-  "reddequs_command_debug_skill_help": "[ОТЛАДКА] rus_debug level | progress | progression | xp <положительное число> | air on | air off | air status | learn Telekinesis (администратор); вывод в журнал BepInEx.",
+  "reddequs_command_debug_skill_help": "[ОТЛАДКА] rus_debug level | progress | progression | xp <положительное число> | air on | air off | air status | learn telekinesis (администратор); вывод в журнал BepInEx.",
   "reddequs_command_runic_bear_denied": "Требуются DebugMode и права администратора сервера.",
   "reddequs_command_runic_bear_help": "sorcery bear spawn [1..10] | sorcery bear remove",
   "reddequs_command_runic_bear_result": "Рунных медведей обработано: {0}",

@@ -1,7 +1,9 @@
 # Dynamic Mark runes and shoulder attachment
 
+Исторический отчёт этапа. Текущие внутренние ID и имена конфигурации см. в [итоговой унификации](INTERNAL_IDENTIFIER_UNIFICATION.md) и [соглашениях](NAMING_CONVENTIONS.md). Старые значения ниже не являются действующими алиасами.
+
 The Mark now attaches to the player's actual body `Spine2`, outside/above the left shoulder.
-Local selection of stable ID `blink` displays Raidho (`shift.png`); no/unknown selection or an
+Local selection of stable ID `shift` displays Raidho (`shift.png`); no/unknown selection or an
 unavailable ability texture displays Berkana (`sorcerersmark_T1.png`). Selection changes immediately
 through an event emitted only after a committed progression update changes the selected ability ID.
 Modifier updates alone do not emit the event. There is no independent selection store or frame polling.
@@ -15,7 +17,7 @@ name, loaded once with the existing RGBA32/ImageConversion mechanism and release
 Both supplied PNGs are 256x256 eight-bit RGBA, with alpha spanning 0..255; their bytes were not changed.
 The already supplied `assets/textures/shift.png` is now embedded in the DLL.
 Missing shift falls back to Berkana. If Berkana itself is absent, unavailable base states hide both
-planes; an available Blink rune still works. This cannot reproduce a missing base image, but leaves
+planes; an available Shift rune still works. This cannot reproduce a missing base image, but leaves
 Focus equipment, casting and persistence functional. No uncaught asset failure or repeated load/log loop.
 
 Rune changes only replace `_MainTex` in the reusable MaterialPropertyBlock of the existing RuneQuad
@@ -59,11 +61,11 @@ manual file editing alone does not add an automatic file watcher. No re-equippin
 
 ## Multiplayer and scope
 
-Existing Focus-ID ZDO publication/consumption and Blink-effects RPC remain unchanged.
+Existing Focus-ID ZDO publication/consumption and Shift-effects RPC remain unchanged.
 Local owners display their own selected rune; observers display Berkana on remote Marks even when
-those players have Blink selected. Existing successful remote Blink colour/pulse events still work.
+those players have Shift selected. Existing successful remote Shift colour/pulse events still work.
 No new network field/protocol was added, as requested. Dedicated/headless servers create no graphics.
-Equipment, recipes, progression format/rules, Blink gameplay, modifiers and HUD remain unchanged.
+Equipment, recipes, progression format/rules, Shift gameplay, modifiers and HUD remain unchanged.
 The only progression-system addition is a non-persistent cosmetic selection notification.
 
 ## Changed files
@@ -85,7 +87,7 @@ remain, with no new warnings. Real Player.prefab skeleton/scale and PNG alpha we
 No live Valheim rendering, asset-failure injection or multiplayer session was performed.
 
 Complete the ten dynamic-rune checks in [VALIDATION.md](VALIDATION.md#dynamic-mark-runes): equip,
-empty/Blink/unknown selection, cast reaction, switching/modifiers, re-equipping, live config updates,
+empty/Shift/unknown selection, cast reaction, switching/modifiers, re-equipping, live config updates,
 movement/weapons/shield, death/reconnect and dedicated-server observation. Include male/female
 models, camera transitions and absence of duplicate objects. Next milestone: in-game acceptance and
 default shoulder-position tuning, before any new gameplay feature.

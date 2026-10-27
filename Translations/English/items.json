@@ -1,6 +1,4 @@
 {
-  "reddequs_item_blink_rune_hide_description": "Bring this hide into Sorcery Trance to study Blink or Air Blink. Crafting alone does not teach an ability.",
-  "reddequs_item_blink_rune_hide_name": "Hide of the Blink Rune",
   "reddequs_item_dream_potion_description": "Temporarily unavailable. Preserved for future dreams; ordinary use is disabled.",
   "reddequs_item_dream_potion_name": "Dream potion",
   "reddequs_item_runic_antler_description": "A Runic Deer antler filled with quiet magic. Consumed in crafting.",
@@ -9,9 +7,11 @@
   "reddequs_item_runic_claw_name": "Runic Claw",
   "reddequs_item_runic_venison_description": "Venison infused with a runic antler. A modest source of Eitr.",
   "reddequs_item_runic_venison_name": "Runic Venison",
+  "reddequs_item_shift_rune_hide_description": "Bring this hide into Sorcery Trance to study Shift or Air Shift. Crafting alone does not teach an ability.",
+  "reddequs_item_shift_rune_hide_name": "Hide of the Shift Rune",
   "reddequs_item_sorcerers_mark_description": "It burns a little.",
   "reddequs_item_sorcerers_mark_name": "Sorcerer's Mark",
-  "reddequs_item_sorcerers_potion_description": "Drink once to permanently awaken Sorcery Trance and gain the first ability slot if none exists. Does not teach Blink. Repeated use is blocked.",
+  "reddequs_item_sorcerers_potion_description": "Drink once to permanently awaken Sorcery Trance and gain the first ability slot if none exists. Does not teach Shift. Repeated use is blocked.",
   "reddequs_item_sorcerers_potion_name": "Sorcerer's Potion",
   "reddequs_item_telekinesis_rune_hide_description": "Use in Trance to learn Telekinesis.",
   "reddequs_item_telekinesis_rune_hide_name": "Telekinesis Rune Hide"

@@ -45,7 +45,7 @@ namespace ReddeqsUtilitySorcery.Audio
         {
             // UI feedback and errors belong exclusively to the initiating player.
             if (!message.Player || message.Player != Player.m_localPlayer) return;
-            if (message.AbilityId == TelekinesisIds.Ability)
+            if (message.AbilityId == AbilityIds.Telekinesis)
             {
                 if (message.Kind == AbilityEffectKind.Grabbed) StartHolding(message.Player, message.Body);
                 else if (message.Kind == AbilityEffectKind.Released || message.Kind == AbilityEffectKind.Thrown
@@ -57,11 +57,11 @@ namespace ReddeqsUtilitySorcery.Audio
             {
                 case AbilityEffectKind.Failed:
                     if (Time.unscaledTime < nextError) return;
-                    nextError = Time.unscaledTime + 0.4f; id = ModConstants.AbilityErrorSound; break;
-                case AbilityEffectKind.Selected: id = ModConstants.AbilitySwitchSound; break;
-                case AbilityEffectKind.Grabbed: id = ModConstants.TelekinesisGrabSound; break;
-                case AbilityEffectKind.Thrown: id = ModConstants.TelekinesisThrowSound; break;
-                case AbilityEffectKind.Released: id = ModConstants.TelekinesisReleaseSound; break;
+                    nextError = Time.unscaledTime + 0.4f; id = SorceryAudioIds.AbilityError; break;
+                case AbilityEffectKind.Selected: id = SorceryAudioIds.AbilitySwitch; break;
+                case AbilityEffectKind.Grabbed: id = SorceryAudioIds.TelekinesisGrab; break;
+                case AbilityEffectKind.Thrown: id = SorceryAudioIds.TelekinesisThrow; break;
+                case AbilityEffectKind.Released: id = SorceryAudioIds.TelekinesisRelease; break;
                 default: return;
             }
             var clip = registry.Resolve(id);
@@ -78,7 +78,7 @@ namespace ReddeqsUtilitySorcery.Audio
         {
             if (holdingPlayer == player && heldBody == body && holdSource && holdSource.isPlaying) return;
             StopHolding();
-            var clip = registry.Resolve(ModConstants.TelekinesisLoopSound);
+            var clip = registry.Resolve(SorceryAudioIds.TelekinesisLoop);
             if (!holdSource || !clip || !body) return;
             holdingPlayer = player;
             heldBody = body;

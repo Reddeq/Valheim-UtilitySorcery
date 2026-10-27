@@ -1,5 +1,7 @@
 # Унификация игровых идентификаторов перед релизом
 
+Исторический отчёт этапа. Текущие внутренние ID и имена конфигурации см. в [итоговой унификации](INTERNAL_IDENTIFIER_UNIFICATION.md) и [соглашениях](NAMING_CONVENTIONS.md). Старые значения ниже не являются действующими алиасами.
+
 Последующее обновление: ключи локализации отдельно унифицированы в `reddequs_*`; прежние примеры ниже описывают состояние на момент этого отчёта. Актуальные правила — [LOCALIZATION.md](../LOCALIZATION.md), таблица — [отчёт унификации локализации](LOCALIZATION_KEY_UNIFICATION.md).
 
 Выполнено 27.10.2026. Все 15 собственных игровых ID собраны в `src/Core/SorceryPrefabIds.cs`. Строки определены по одному разу; старых регистраций и промежуточных алиасов нет. Уточнение пользователя учтено: **RunicAntler**, а не EnchantedAntler. Отображаемые названия предметов, переводы, рецепты, баланс и способы получения не менялись.
@@ -9,7 +11,7 @@
 | Старый ID | Новый ID | Категория |
 |---|---|---|
 | `US_EnchantedAntler` | `ReddeqUS_RunicAntler` | Items.RunicAntler |
-| `US_BlinkRuneHide` | `ReddeqUS_BlinkRuneHide` | Items.BlinkRuneHide |
+| `US_ShiftRuneHide` | `ReddeqUS_ShiftRuneHide` | Items.ShiftRuneHide |
 | `US_RunicClaw` | `ReddeqUS_RunicClaw` | Items.RunicClaw |
 | `US_TelekinesisRuneHide` | `ReddeqUS_TelekinesisRuneHide` | Items.TelekinesisRuneHide |
 | `US_RunicVenison` | `ReddeqUS_RunicVenison` | Items.RunicVenison |
@@ -101,7 +103,7 @@
 
 ## Оставшиеся старые имена
 
-В активном коде мода старых prefab/status ID нет. Старые значения присутствуют в таблице выше и списке запрещённых литералов теста как контроль регрессий. Имена с US_/RUS_ в RPC намеренно сохранены: US_RunicDeer_AttackBegin, US_RunicDeer_Blink, US_RunicDeer_DebugCommand, US_RunicDeer_DebugReply; US_BearRingState, US_BearRingAck, US_BearDebug, US_BearDebugReply; RUS_BlinkEffects_v1, RUS_BlinkSound; RUS_DreamRequest_v1, RUS_DreamReply_v1.
+В активном коде мода старых prefab/status ID нет. Старые значения присутствуют в таблице выше и списке запрещённых литералов теста как контроль регрессий. Имена с US_/RUS_ в RPC намеренно сохранены: US_RunicDeer_AttackBegin, US_RunicDeer_Shift, US_RunicDeer_DebugCommand, US_RunicDeer_DebugReply; US_BearRingState, US_BearRingAck, US_BearDebug, US_BearDebugReply; RUS_ShiftEffects_v1, RUS_ShiftSound; RUS_DreamRequest_v1, RUS_DreamReply_v1.
 
 `us_enchanted_antler` и соответствующий description token остаются ключами локализации. Имена файлов, ресурсные пути, ability/modifier ID, ключи сохранений/ZDO, интеграционные ID и ванильные имена не относятся к prefab namespace. Подробные предложения, необходимость изменений и риски перечислены в [аудите](IDENTIFIER_AUDIT.md).
 
@@ -110,8 +112,8 @@
 Использовать новый тестовый мир/персонажа и одинаковую сборку клиента/сервера. Старые тестовые сохранения не удалять.
 
 1. Проверить отсутствие registration errors в логе. Создать все восемь предметов командами из README; проверить отображение названий/описаний на EN и RU, иконки и отсутствие дублей/старых регистраций в ItemManager/ObjectDB/ZNetScene.
-2. Создать Blink Rune Hide из DeerHide + RunicAntler и Telekinesis Rune Hide из BjornHide + RunicClaw. Проверить станцию/количество/расход. Создать оленину из CookedDeerMeat + RunicAntler. Проверить зелье колдуна на котле с прежними ингредиентами и первое/повторное употребление.
-3. Проверить изучение Blink, Air Blink, Defensive/Offensive Shift и Telekinesis: нужные шкуры отображаются в Trance UI, расходуются ровно по прежним правилам; отсутствие ресурсов корректно блокирует действие.
+2. Создать Shift Rune Hide из DeerHide + RunicAntler и Telekinesis Rune Hide из BjornHide + RunicClaw. Проверить станцию/количество/расход. Создать оленину из CookedDeerMeat + RunicAntler. Проверить зелье колдуна на котле с прежними ингредиентами и первое/повторное употребление.
+3. Проверить изучение Shift, Air Shift, Defensive/Offensive Shift и Telekinesis: нужные шкуры отображаются в Trance UI, расходуются ровно по прежним правилам; отсутствие ресурсов корректно блокирует действие.
 4. Экипировать Метку вместе с Utility, проверить визуал и +20 max Eitr при стандартном конфиге без пополнения current Eitr. Снять Метку: current Eitr ограничен новым максимумом, выбранная способность сохранена. Повторить с AzuEPI/без него, перелогиниться и перезагрузить персонажа; проверить восстановление реального предмета.
 5. `spawn ReddeqUS_RunicDeer 1`, `spawn ReddeqUS_RunicBear 1`, `spawn ReddeqUS_RunicBearSleeping 1`: проверить поведение, атаки, анимации, эффекты, прежний ванильный дроп и дополнительный рог/коготь. Проверить debug spawn/cleanup. В естественном мире — олень в Чёрном лесу, замена только соответствующего спящего медведя в BearCave; обычные Deer/Bjorn не меняются.
 6. Создать/употребить DreamPotion, проверить эффект ReddeqUS_SE_Dreaming, кровать, вход/выход, подготовку комнаты, сохранение и повторный вход после перезапуска. Проверить обнаружение комнат по новому prefab stable hash без дублей.

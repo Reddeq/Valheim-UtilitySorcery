@@ -1,10 +1,11 @@
+using ReddeqsUtilitySorcery.Core;
 using System;
 using System.Collections.Generic;
 using BepInEx.Configuration;
 using ReddeqsUtilitySorcery.Input;
 using UnityEngine;
 using ReddeqsUtilitySorcery.Abilities;
-using ReddeqsUtilitySorcery.Abilities.Blink;
+using ReddeqsUtilitySorcery.Abilities.Shift;
 using ReddeqsUtilitySorcery.Progression;
 
 // Tests use the real compiled mod; no Valheim/Jotunn/Unity stand-ins.
@@ -28,6 +29,8 @@ internal static class Program
 
     private static void Main()
     {
+        ShiftNamingChecks.Run(Check);
+        InternalIdentifierChecks.Run(Check);
         PrefabIdChecks.Run(Check);
         TranceLayoutChecks.Run(Check);
         ConfigReloadChecks.Run(Check);
@@ -84,43 +87,43 @@ internal static class Program
         Check(!AbilityResult.Failed(AbilityFailure.Rejected).Success
             && AbilityResult.Failed(AbilityFailure.Rejected).Failure == AbilityFailure.Rejected, "explicit rejection");
         Throws<ArgumentException>(() => AbilityResult.Failed(AbilityFailure.None), "failure cannot use success reason");
-        Check(BlinkBalance.Interpolate(0f, 10f, 20f) == 10f, "skill 0 range is 10 m");
-        Check(BlinkBalance.Interpolate(50f, 10f, 20f) == 15f, "skill 50 range is 15 m");
-        Check(BlinkBalance.Interpolate(100f, 10f, 20f) == 20f, "skill 100 range is 20 m");
-        Check(BlinkBalance.Interpolate(0f, 20f, 10f) == 20f, "skill 0 cost is 20 Eitr");
-        Check(BlinkBalance.Interpolate(50f, 20f, 10f) == 15f, "skill 50 cost is 15 Eitr");
-        Check(BlinkBalance.Interpolate(100f, 20f, 10f) == 10f, "skill 100 cost is 10 Eitr");
-        Check(BlinkBalance.Interpolate(25f, 20f, 10f) == 17.5f, "fractional cost remains a float");
-        Check(BlinkBalance.Interpolate(-10f, 10f, 20f) == 10f, "negative skill clamps to zero");
-        Check(BlinkBalance.Interpolate(110f, 10f, 20f) == 20f, "over-cap skill clamps to 100");
-        Check(BlinkBalance.Interpolate(50f, 4f, 8f) == 6f, "custom balance endpoints are used");
-        Throws<ArgumentOutOfRangeException>(() => BlinkBalance.Interpolate(float.NaN, 10f, 20f), "invalid skill rejected");
-        Throws<ArgumentOutOfRangeException>(() => BlinkBalance.Interpolate(0f, float.NaN, 20f), "invalid config rejected");
+        Check(ShiftBalance.Interpolate(0f, 10f, 20f) == 10f, "skill 0 range is 10 m");
+        Check(ShiftBalance.Interpolate(50f, 10f, 20f) == 15f, "skill 50 range is 15 m");
+        Check(ShiftBalance.Interpolate(100f, 10f, 20f) == 20f, "skill 100 range is 20 m");
+        Check(ShiftBalance.Interpolate(0f, 20f, 10f) == 20f, "skill 0 cost is 20 Eitr");
+        Check(ShiftBalance.Interpolate(50f, 20f, 10f) == 15f, "skill 50 cost is 15 Eitr");
+        Check(ShiftBalance.Interpolate(100f, 20f, 10f) == 10f, "skill 100 cost is 10 Eitr");
+        Check(ShiftBalance.Interpolate(25f, 20f, 10f) == 17.5f, "fractional cost remains a float");
+        Check(ShiftBalance.Interpolate(-10f, 10f, 20f) == 10f, "negative skill clamps to zero");
+        Check(ShiftBalance.Interpolate(110f, 10f, 20f) == 20f, "over-cap skill clamps to 100");
+        Check(ShiftBalance.Interpolate(50f, 4f, 8f) == 6f, "custom balance endpoints are used");
+        Throws<ArgumentOutOfRangeException>(() => ShiftBalance.Interpolate(float.NaN, 10f, 20f), "invalid skill rejected");
+        Throws<ArgumentOutOfRangeException>(() => ShiftBalance.Interpolate(0f, float.NaN, 20f), "invalid config rejected");
         Check(default(AbilityCastSettings).EitrCost == 0f && default(AbilityCastSettings).SkillGain == 0f,
             "existing abilities retain zero resource and XP effects");
         Throws<ArgumentOutOfRangeException>(() => new AbilityCastSettings(-1f, 0f, 0f), "negative resource cost rejected");
         Throws<ArgumentOutOfRangeException>(() => new AbilityCastSettings(0f, float.NaN, 0f), "NaN cooldown rejected");
         Throws<ArgumentOutOfRangeException>(() => new AbilityCastSettings(0f, 0f, float.PositiveInfinity), "infinite XP rejected");
         var cooldowns = new AbilityCooldowns();
-        Check(cooldowns.IsReady("blink", 10f), "new ability is ready");
-        cooldowns.Start("blink", 10f, 2f);
-        Check(!cooldowns.IsReady("blink", 11.99f), "cooldown prevents early reuse");
-        Check(cooldowns.IsReady("blink", 12f), "cooldown expires at exact boundary");
+        Check(cooldowns.IsReady("shift", 10f), "new ability is ready");
+        cooldowns.Start("shift", 10f, 2f);
+        Check(!cooldowns.IsReady("shift", 11.99f), "cooldown prevents early reuse");
+        Check(cooldowns.IsReady("shift", 12f), "cooldown expires at exact boundary");
         Check(cooldowns.IsReady("other", 10f), "cooldown is isolated by ability ID");
         var otherPlayerCooldowns = new AbilityCooldowns();
-        Check(otherPlayerCooldowns.IsReady("blink", 11f), "Player A cooldown does not block Player B Blink");
-        otherPlayerCooldowns.Start("blink", 11f, 5f);
-        Check(cooldowns.IsReady("blink", 12f) && !otherPlayerCooldowns.IsReady("blink", 12f),
+        Check(otherPlayerCooldowns.IsReady("shift", 11f), "Player A cooldown does not block Player B Shift");
+        otherPlayerCooldowns.Start("shift", 11f, 5f);
+        Check(cooldowns.IsReady("shift", 12f) && !otherPlayerCooldowns.IsReady("shift", 12f),
             "simultaneous players retain independent cooldown end times");
-        cooldowns.Start("blink", 12f, 0f);
-        Check(!otherPlayerCooldowns.IsReady("blink", 12f), "Player A recast cannot reset Player B cooldown");
-        Check(new AbilityCooldowns().IsReady("blink", 0f), "new character lifetime has no stale cooldown");
-        Check(cooldowns.IsReady("blink", 12f), "zero cooldown allows immediate reuse");
+        cooldowns.Start("shift", 12f, 0f);
+        Check(!otherPlayerCooldowns.IsReady("shift", 12f), "Player A recast cannot reset Player B cooldown");
+        Check(new AbilityCooldowns().IsReady("shift", 0f), "new character lifetime has no stale cooldown");
+        Check(cooldowns.IsReady("shift", 12f), "zero cooldown allows immediate reuse");
         var firstCharacter = new PlayerSorceryData { version = 1 };
         var secondCharacter = new PlayerSorceryData { version = 1 };
-        Check(!firstCharacter.abilities.blink.allowAirBlink, "Air Blink defaults locked");
-        firstCharacter.abilities.blink.allowAirBlink = true;
-        Check(!secondCharacter.abilities.blink.allowAirBlink, "modifier objects are not shared by characters");
+        Check(!firstCharacter.abilities.shift.airShiftEnabled, "Air Shift defaults locked");
+        firstCharacter.abilities.shift.airShiftEnabled = true;
+        Check(!secondCharacter.abilities.shift.airShiftEnabled, "modifier objects are not shared by characters");
         Check(new PlayerSorceryData().version == 0, "missing serialized version cannot silently become version 1");
         var down = new HashSet<KeyCode> { KeyCode.G };
         var held = new HashSet<KeyCode> { KeyCode.G, KeyCode.W, KeyCode.LeftShift, KeyCode.Mouse1 };
@@ -144,24 +147,24 @@ internal static class Program
         down.Add(KeyCode.H);
         Check(GameplayShortcut.IsDown(new KeyboardShortcut(KeyCode.H), down.Contains, held.Contains), "switch ability also works during movement");
         Check(!GameplayShortcut.IsDown(KeyboardShortcut.Empty, down.Contains, held.Contains), "unbound shortcut remains disabled");
-        Check(!BlinkSurfacePolicy.IsSuitable(true, 1f, 0.01f, 0f, 0.01f),
-            "upward Air Blink from flat ground does not select the starting floor");
-        Check(!BlinkSurfacePolicy.IsSuitable(true, 0.1f, 0f, 0f, 0.01f),
-            "even a slight upward Air Blink ignores same-level ground");
-        Check(!BlinkSurfacePolicy.IsSuitable(true, 0.5f, 5f, 2f, 0.01f),
-            "upward Air Blink does not snap onto lower ground");
-        Check(BlinkSurfacePolicy.IsSuitable(true, 0.5f, 0f, 3f, 0.01f),
-            "reachable elevated roof retains priority during upward Air Blink");
-        Check(!BlinkSurfacePolicy.IsSuitable(true, 1f, 3.01f, 3f, 0.01f),
-            "upward Air Blink can depart a roof without selecting it again");
-        Check(!BlinkSurfacePolicy.IsSuitable(true, 0.5f, 0f, 0.005f, 0.01f),
+        Check(!ShiftSurfacePolicy.IsSuitable(true, 1f, 0.01f, 0f, 0.01f),
+            "upward Air Shift from flat ground does not select the starting floor");
+        Check(!ShiftSurfacePolicy.IsSuitable(true, 0.1f, 0f, 0f, 0.01f),
+            "even a slight upward Air Shift ignores same-level ground");
+        Check(!ShiftSurfacePolicy.IsSuitable(true, 0.5f, 5f, 2f, 0.01f),
+            "upward Air Shift does not snap onto lower ground");
+        Check(ShiftSurfacePolicy.IsSuitable(true, 0.5f, 0f, 3f, 0.01f),
+            "reachable elevated roof retains priority during upward Air Shift");
+        Check(!ShiftSurfacePolicy.IsSuitable(true, 1f, 3.01f, 3f, 0.01f),
+            "upward Air Shift can depart a roof without selecting it again");
+        Check(!ShiftSurfacePolicy.IsSuitable(true, 0.5f, 0f, 0.005f, 0.01f),
             "contact-height jitter does not make the starting floor an elevated target");
-        Check(BlinkSurfacePolicy.IsSuitable(false, 0.5f, 0f, 0f, 0.01f),
-            "surface-only Blink keeps its existing ground fallback");
-        Check(BlinkSurfacePolicy.IsSuitable(true, 0f, 0f, 0f, 0.01f),
-            "horizontal Air Blink still prefers ordinary ground");
-        Check(BlinkSurfacePolicy.IsSuitable(true, -0.5f, 5f, 0f, 0.01f),
-            "downward Air Blink still prefers lower supporting surfaces");
+        Check(ShiftSurfacePolicy.IsSuitable(false, 0.5f, 0f, 0f, 0.01f),
+            "surface-only Shift keeps its existing ground fallback");
+        Check(ShiftSurfacePolicy.IsSuitable(true, 0f, 0f, 0f, 0.01f),
+            "horizontal Air Shift still prefers ordinary ground");
+        Check(ShiftSurfacePolicy.IsSuitable(true, -0.5f, 5f, 0f, 0.01f),
+            "downward Air Shift still prefers lower supporting surfaces");
         var focuses = new ReddeqsUtilitySorcery.Equipment.SorceryFocusRegistry();
         Check(!focuses.TryGetStats("missing", out _), "unknown prefab cannot satisfy Focus classification");
         Check(!focuses.TryGetStats(null, out _), "null prefab is not a Focus");
@@ -197,8 +200,8 @@ internal static class Program
         Throws<ArgumentException>(() => new ReddeqsUtilitySorcery.Equipment.SorceryFocusVisualDefinition("",
             Vector3.zero, Vector3.zero, Vector3.one), "empty visual prefab ID is rejected");
         foreach (var resource in new[] {
-            ReddeqsUtilitySorcery.Core.ModConstants.MarkRuneTextureResource,
-            ReddeqsUtilitySorcery.Core.ModConstants.BlinkRuneTextureResource })
+            ReddeqsUtilitySorcery.Core.SorceryAssets.Textures.SorcerersMarkRune,
+            ReddeqsUtilitySorcery.Core.SorceryAssets.Textures.ShiftRune })
         using (var embedded = typeof(ReddeqsUtilitySorcery.Core.ModConstants).Assembly.GetManifestResourceStream(resource))
         {
             Check(embedded != null, resource + " is embedded in the actual mod DLL");
@@ -232,21 +235,21 @@ internal static class Program
         var a = new PlayerSorceryData { version = 2 };
         var b = new PlayerSorceryData { version = 2 };
         Check(SorceryProgression.Selected(a) == null, "uninitiated character cannot cast");
-        Check(!SorceryProgression.Learn(a, "blink"), "learning requires initiation");
+        Check(!SorceryProgression.Learn(a, "shift"), "learning requires initiation");
         Check(SorceryProgression.Initiate(a) && a.slots.Count == 1 && a.highestUnlockedMarkTier == 1,
             "initiation opens only Slot 1 and Tier 1");
-        Check(!a.firstMarkClaimed && a.learnedAbilities.Count == 0, "initiation does not automatically give Mark or learn Blink");
+        Check(!a.firstMarkClaimed && a.learnedAbilities.Count == 0, "initiation does not automatically give Mark or learn Shift");
         Check(SorceryProgression.Initiate(a) && a.slots.Count == 1, "reopening cannot duplicate slots");
-        Check(!SorceryProgression.Assign(a, 1, "blink"), "unlearned ability cannot be assigned");
-        Check(SorceryProgression.Learn(a, "blink") && !SorceryProgression.Learn(a, "blink"), "learning is idempotent");
+        Check(!SorceryProgression.Assign(a, 1, "shift"), "unlearned ability cannot be assigned");
+        Check(SorceryProgression.Learn(a, "shift") && !SorceryProgression.Learn(a, "shift"), "learning is idempotent");
         Check(SorceryProgression.Selected(a) == null, "learning alone does not select an ability");
-        Check(SorceryProgression.Assign(a, 1, "blink") && SorceryProgression.Selected(a) == "blink", "assigned learned ability becomes usable");
-        Check(!SorceryProgression.SetParameter(b, "blink", "allowAirBlink", true), "unlearned modifiers cannot be changed");
-        Check(!SorceryProgression.SetParameter(a, "blink", "allowAirBlink", true), "learning an ability does not grant its modifier");
-        Check(SorceryProgression.LearnModifier(a, "blink", "allowAirBlink"), "modifier learning is separate from activation");
-        Check(SorceryProgression.SetParameter(a, "blink", "allowAirBlink", true)
-            && SorceryProgression.Parameter(a, "blink", "allowAirBlink"), "learned parameter can be enabled");
-        Check(!b.initiated && b.slots.Count == 0 && !SorceryProgression.Parameter(b, "blink", "allowAirBlink"),
+        Check(SorceryProgression.Assign(a, 1, "shift") && SorceryProgression.Selected(a) == "shift", "assigned learned ability becomes usable");
+        Check(!SorceryProgression.SetParameter(b, "shift", "airShift", true), "unlearned modifiers cannot be changed");
+        Check(!SorceryProgression.SetParameter(a, "shift", "airShift", true), "learning an ability does not grant its modifier");
+        Check(SorceryProgression.LearnModifier(a, "shift", "airShift"), "modifier learning is separate from activation");
+        Check(SorceryProgression.SetParameter(a, "shift", "airShift", true)
+            && SorceryProgression.Parameter(a, "shift", "airShift"), "learned parameter can be enabled");
+        Check(!b.initiated && b.slots.Count == 0 && !SorceryProgression.Parameter(b, "shift", "airShift"),
             "player A cannot change player B progression");
         a.firstMarkClaimed = true;
         SorceryProgression.Initiate(a);
@@ -254,28 +257,28 @@ internal static class Program
         var json = SorceryDataCodec.Serialize(a);
         var restored = SorceryDataCodec.Deserialize(json, out var repaired);
         Check(restored.version == 2 && restored.initiated && restored.firstMarkClaimed
-            && restored.highestUnlockedMarkTier == 1 && SorceryProgression.Selected(restored) == "blink"
-            && SorceryProgression.Parameter(restored, "blink", "allowAirBlink"), "all progression model fields round-trip through JSON");
-        Check(SorceryProgression.SetParameter(restored, "blink", "allowAirBlink", false)
-            && !SorceryProgression.Parameter(restored, "blink", "allowAirBlink"), "modifier OFF is explicit and persists");
+            && restored.highestUnlockedMarkTier == 1 && SorceryProgression.Selected(restored) == "shift"
+            && SorceryProgression.Parameter(restored, "shift", "airShift"), "all progression model fields round-trip through JSON");
+        Check(SorceryProgression.SetParameter(restored, "shift", "airShift", false)
+            && !SorceryProgression.Parameter(restored, "shift", "airShift"), "modifier OFF is explicit and persists");
         Check(SorceryProgression.Assign(restored, 1, null) && SorceryProgression.Selected(restored) == null,
             "emptying a slot disables casting without forgetting the learned ability");
         var legacy = new PlayerSorceryData { version = 1 };
-        legacy.abilities.blink.allowAirBlink = true;
+        legacy.abilities.shift.airShiftEnabled = true;
         SorceryProgression.MigrateVersionOne(legacy);
         Check(legacy.version == 2 && !legacy.initiated && !legacy.firstMarkClaimed, "v1 migration requires new initiation and keeps reward unclaimed");
         SorceryProgression.Initiate(legacy);
-        SorceryProgression.Learn(legacy, "blink");
-        Check(SorceryProgression.Parameter(legacy, "blink", "allowAirBlink"), "legacy Air Blink survives migration and learning");
+        SorceryProgression.Learn(legacy, "shift");
+        Check(SorceryProgression.Parameter(legacy, "shift", "airShift"), "legacy Air Shift survives migration and learning");
         a.slots.Add(new AbilitySlotState { id = 3, abilityId = "second" });
         a.slots.Add(new AbilitySlotState { id = 2 });
         SorceryProgression.Learn(a, "second");
         Check(SorceryProgression.Switch(a) && a.activeSlot == 3 && SorceryProgression.Switch(a) && a.activeSlot == 1,
             "slot switching is deterministic and skips empty slots");
-        Check(SorceryProgression.LearnModifier(a, "blink", "second_parameter")
-            && SorceryProgression.SetParameter(a, "blink", "second_parameter", true)
-            && SorceryProgression.Parameter(a, "blink", "allowAirBlink")
-            && SorceryProgression.Parameter(a, "blink", "second_parameter"), "one ability supports independent parameters");
+        Check(SorceryProgression.LearnModifier(a, "shift", "second_parameter")
+            && SorceryProgression.SetParameter(a, "shift", "second_parameter", true)
+            && SorceryProgression.Parameter(a, "shift", "airShift")
+            && SorceryProgression.Parameter(a, "shift", "second_parameter"), "one ability supports independent parameters");
         Func<int, double> requirement = level => Math.Pow(level + 1, 1.5) * 0.5 + 0.5;
         for (var level = 0; level <= 100; level++)
         {
@@ -293,11 +296,11 @@ internal static class Program
         Check(recoveredPayload && recovered.slots.Count == 1 && recovered.slots[0].id == 1
             && recovered.initiated && !recovered.firstMarkClaimed && recovered.highestUnlockedMarkTier == 1,
             "exact observed Unity save recovers initiation without changing reward claim");
-        Check(SorceryProgression.Learn(recovered, "blink") && SorceryProgression.Assign(recovered, 1, "blink"),
-            "recovered character can learn and assign Blink");
+        Check(SorceryProgression.Learn(recovered, "shift") && SorceryProgression.Assign(recovered, 1, "shift"),
+            "recovered character can learn and assign Shift");
         recovered.firstMarkClaimed = true;
         var recoveredReload = SorceryDataCodec.Copy(recovered);
-        Check(recoveredReload.firstMarkClaimed && SorceryProgression.Selected(recoveredReload) == "blink",
+        Check(recoveredReload.firstMarkClaimed && SorceryProgression.Selected(recoveredReload) == "shift",
             "production codec preserves learned slot and free Mark claim across reload");
         var claimedPayload = brokenPayload.Replace("\"firstMarkClaimed\":false", "\"firstMarkClaimed\":true");
         var claimedRecovery = SorceryDataCodec.Deserialize(claimedPayload, out var recoveredClaimed);
@@ -305,16 +308,16 @@ internal static class Program
         var copy = SorceryDataCodec.Copy(a);
         copy.slots[0].abilityId = null;
         copy.learnedAbilities[0].parameters[0].enabled = false;
-        Check(a.slots[0].abilityId == "blink" && SorceryProgression.Parameter(a, "blink", "allowAirBlink"),
+        Check(a.slots[0].abilityId == "shift" && SorceryProgression.Parameter(a, "shift", "airShift"),
             "production snapshot isolates nested lists and modifier state");
         Check(json.Contains("\"slots\"") && json.Contains("\"learnedAbilities\"") && json.Contains("\"parameters\""),
             "production serialized JSON actually includes nested progression fields");
         var legacyReload = SorceryDataCodec.Copy(new PlayerSorceryData { version = 1,
-            abilities = new AbilityModifiers { blink = new BlinkModifierState { allowAirBlink = true } } });
+            abilities = new AbilityModifiers { shift = new ShiftModifierState { airShiftEnabled = true } } });
         SorceryProgression.MigrateVersionOne(legacyReload);
         SorceryProgression.Initiate(legacyReload);
-        SorceryProgression.Learn(legacyReload, "blink");
-        Check(SorceryProgression.Parameter(legacyReload, "blink", "allowAirBlink"), "production codec retains original v1 modifier field path");
+        SorceryProgression.Learn(legacyReload, "shift");
+        Check(SorceryProgression.Parameter(legacyReload, "shift", "airShift"), "production codec retains the versioned Air Shift boolean state");
         var fractional = ReddeqsUtilitySorcery.Skills.SkillProgressMath.Total(23.7f, 2.5f, requirement);
         ReddeqsUtilitySorcery.Skills.SkillProgressMath.Decode(fractional * 0.9, requirement, out var reducedLevel, out var reducedAccumulator);
         Check(Math.Abs(ReddeqsUtilitySorcery.Skills.SkillProgressMath.Total(reducedLevel, reducedAccumulator, requirement) / fractional - 0.9) < 0.000001,

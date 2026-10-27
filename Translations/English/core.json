@@ -3,7 +3,7 @@
   "reddequs_command_config_reload_help": "sorcery config reload - reload settings; clients retain server balance. See BepInEx log for details.",
   "reddequs_command_config_reload_success": "Configuration reloaded. See BepInEx log for applied settings and restart warnings.",
   "reddequs_command_debug_dream_help": "dream enter | exit | status | list | recover | create (diagnostics in BepInEx LogOutput.log; enter/list require server DreamDebugMode).",
-  "reddequs_command_debug_skill_help": "[DEBUG] rus_debug level | progress | progression | xp <positive amount> | air on | air off | air status | learn Telekinesis (admin); output in BepInEx log.",
+  "reddequs_command_debug_skill_help": "[DEBUG] rus_debug level | progress | progression | xp <positive amount> | air on | air off | air status | learn telekinesis (admin); output in BepInEx log.",
   "reddequs_command_runic_bear_denied": "Requires DebugMode and server administrator rights.",
   "reddequs_command_runic_bear_help": "sorcery bear spawn [1..10] | sorcery bear remove",
   "reddequs_command_runic_bear_result": "Runic bears affected: {0}",

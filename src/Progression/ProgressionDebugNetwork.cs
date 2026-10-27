@@ -10,8 +10,6 @@ namespace ReddeqsUtilitySorcery.Progression
     // Server authorizes a specific debug operation; only its requesting character commits it.
     internal sealed class ProgressionDebugNetwork : MonoBehaviour
     {
-        private const string RequestRpc = ModConstants.PluginGuid + ".progression.debug.request";
-        private const string ReplyRpc = ModConstants.PluginGuid + ".progression.debug.reply";
         private ModConfig config;
         private ProgressionService service;
         private ManualLogSource logger;
@@ -34,8 +32,8 @@ namespace ReddeqsUtilitySorcery.Progression
             if (router != ZRoutedRpc.instance)
             {
                 ClearPending(); nextRequest.Clear(); router = ZRoutedRpc.instance;
-                router.Register<ZPackage>(RequestRpc, ReceiveRequest);
-                router.Register<ZPackage>(ReplyRpc, ReceiveReply);
+                router.Register<ZPackage>(SorceryRpcIds.ProgressionDebug.Request, ReceiveRequest);
+                router.Register<ZPackage>(SorceryRpcIds.ProgressionDebug.Reply, ReceiveReply);
             }
             if (pendingId != null && (Time.realtimeSinceStartup >= deadline || !service.CanDebug(pendingPlayer)
                 || pendingPlayer.GetZDOID() != pendingCharacter || Server != pendingServer))
@@ -52,11 +50,11 @@ namespace ReddeqsUtilitySorcery.Progression
             pendingPlayer = player; pendingCharacter = player.GetZDOID(); pendingServer = Server;
             pendingId = Guid.NewGuid().ToString("N"); pendingOperation = operation;
             pendingAbility = ability; pendingModifier = modifier; deadline = Time.realtimeSinceStartup + 10f;
-            player.m_customData.TryGetValue(ModConstants.PlayerDataKey, out pendingSave);
+            player.m_customData.TryGetValue(SorcerySaveKeys.Progression, out pendingSave);
             var package = new ZPackage();
             package.Write(pendingId); package.Write(pendingCharacter); package.Write((int)operation);
             package.Write(ability); package.Write(modifier);
-            router.InvokeRoutedRPC(pendingServer, RequestRpc, package);
+            router.InvokeRoutedRPC(pendingServer, SorceryRpcIds.ProgressionDebug.Request, package);
             return true;
         }
         private void ReceiveRequest(long sender, ZPackage package)
@@ -79,7 +77,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 var allowed = config.DebugMode.Value && Jotunn.ZNetExtension.IsAdmin(ZNet.instance, sender)
                     && zdo != null && zdo.GetOwner() == sender && service.ValidOperation(operation, ability, modifier);
                 var reply = new ZPackage(); reply.Write(id); reply.Write(allowed);
-                router.InvokeRoutedRPC(sender, ReplyRpc, reply);
+                router.InvokeRoutedRPC(sender, SorceryRpcIds.ProgressionDebug.Reply, reply);
             }
             catch (Exception error) { logger.LogWarning("Malformed progression debug request from peer " + sender + ": " + error.Message); }
         }
@@ -94,7 +92,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 var valid = allowed && Time.realtimeSinceStartup < deadline && service.CanDebug(player)
                     && player.GetZDOID() == pendingCharacter;
                 if (valid)
-                { player.m_customData.TryGetValue(ModConstants.PlayerDataKey, out var saved); valid = saved == pendingSave; }
+                { player.m_customData.TryGetValue(SorcerySaveKeys.Progression, out var saved); valid = saved == pendingSave; }
                 ClearPending(); // Consume before commit: duplicate or delayed replies cannot grant twice.
                 service.CompleteDebug(player, operation, ability, modifier, valid);
             }

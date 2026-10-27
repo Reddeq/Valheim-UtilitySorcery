@@ -1,23 +1,51 @@
 # Соглашения об именовании Utility Sorcery
 
-Единственный источник собственных игровых ID — `src/Core/SorceryPrefabIds.cs`:
+Стандарт перед первым публичным релизом:
 
-- `Items`: предметы инвентаря, например `ReddeqUS_RunicAntler`, `ReddeqUS_SorcerersMark`.
-- `Creatures`: существа и варианты, например `ReddeqUS_RunicBearSleeping`.
-- `World`: сетевые объекты и именованные локальные шаблоны, например `ReddeqUS_DreamRoom`, `ReddeqUS_SorcerersMarkVisual`.
-- `Effects`: StatusEffect, например `ReddeqUS_SE_Dreaming`.
+| Категория | Формат | Пример |
+|---|---|---|
+| Prefab ID | `ReddeqUS_PascalCase` | `ReddeqUS_RunicAntler` |
+| StatusEffect ID | `ReddeqUS_SE_PascalCase` | `ReddeqUS_SE_Dreaming` |
+| Ability ID | `lowercase_snake_case` | `telekinesis` |
+| Modifier ID | `lowerCamelCase` | `airShift` |
+| RPC | `reddeq.utilitysorcery.rpc.<feature>.<action>.v1` | `reddeq.utilitysorcery.rpc.shift.effects.v1` |
+| ZDO | `reddeq.utilitysorcery.zdo.<feature>.<field>` | `reddeq.utilitysorcery.zdo.runic_bear.cooldown` |
+| Player custom data | `reddeq.utilitysorcery.save.<domain>` | `reddeq.utilitysorcery.save.progression` |
+| Skill ID | `reddeq.utilitysorcery.skill.<skill>` | `reddeq.utilitysorcery.skill.utility_sorcery` |
+| Localization | `reddequs_<category>_<subject>_<purpose>` | `reddequs_item_runic_antler_name` |
+| Config section / entry | `PascalCase` без пробелов | `[RunicDeer] SpawnChance` |
+| Audio registry ID | `lowercase_snake_case` | `telekinesis_loop` |
+| Asset filename | `lowercase_snake_case.ext` | `active_defensive_shift.png` |
 
-Формат префаба: `ReddeqUS_<DescriptiveName>`. Формат StatusEffect: `ReddeqUS_SE_<EffectName>`.
-После префикса — английское описательное имя PascalCase. Допустимы только латинские буквы, цифры и `_`; номер версии в обычный ID не включается. C#-константа описывает сущность: `RunicAntler`, `BlinkRuneHide`, `TelekinesisRuneHide`, `RunicVenison`.
+У RPC версия обозначает схему сообщения: при несовместимом изменении менять её осознанно. Для простых ZDO-полей версия не нужна; бинарное состояние каменного кольца — `ring_state.v1`. Версии Player JSON хранятся внутри документов: прогрессия v3, DreamSession/DreamJournal v1; ключ сохранения не содержит версию.
 
-Регистрация, рецепты, проверки предметов, добыча, прогрессия, визуалы и ZDO prefab hash используют эти константы напрямую. Новые строковые копии и промежуточные алиасы в других классах не добавляются. Различные ID должны иметь различные Valheim stable hash. Для нового контента обновлять проверки каталога в `tests/PrefabIdChecks.cs`.
+## Авторитетные определения
 
-Исходные ванильные prefab ID (`Deer`, `Bjorn`, `Bjorn_sleeping`, `BearCave`, материалы и эффекты) сохраняются. Локальные дочерние GameObject без внешнего ID можно называть по их роли (`Geometry`, `Floor`, `MistCloud`). Локальный шаблон не становится сетевым префабом только из-за префикса.
+- `src/Core/SorceryPrefabIds.cs`: Items, Creatures, Effects, World. Уже унифицированные значения не менялись.
+- `src/Localization/SorceryLocalizationKeys.cs`: все токены локализации. Значения ключей не менялись; правила EN/RU и распределение JSON — в LOCALIZATION.md.
+- `src/Core/AbilityIds.cs`: AbilityIds и ModifierIds. DebugSuccess/DebugRejected включаются только через debug-конфиг.
+- `src/Core/SorceryRpcIds.cs`: группы Shift, DefensiveShift, RunicDeer, RunicBear, Telekinesis, Dream, ProgressionDebug.
+- `src/Core/SorceryZdoKeys.cs`: тематические ZDO-группы и SorcerySaveKeys.
+- `src/Core/SorceryConfigSections.cs`: секции конфигурации; имена параметров задаются соответствующими config-классами. Bind, hot reload и тесты должны ссылаться на те же определения.
+- `src/Core/SorceryAssets.cs`: SorceryAudioIds и SorceryAssets.Audio/Textures/Modifiers. Runtime resource name и audio registry ID — разные сущности.
+- ModConstants содержит общие идентификаторы плагина, навыка, ввода, ванильных источников и интеграции, а не все строки проекта.
 
-Prefab ID, C#-имя, отображаемое название, ключ локализации, ресурсный путь, RPC и ключ сохранения — разные пространства имён. Изменение prefab ID не требует переименовывать остальные. Отображаемые имена и описания задаются локализацией; имена PNG/WAV и их embedded resource paths сохраняются.
+Регистрации, отправка, отписка, Get/Set и stable hash используют константы. Не дублировать протокольные/сохраняемые строки в потребителях. Не использовать один ключ для разных сообщений в одном пространстве регистрации. Уникальность имён и Valheim stable hash проверяется автоматически.
 
-GUID `reddeq.utilitysorcery`, skill ID `reddeq.utility_sorcery`, команды, слот AzuEPI, ability/modifier ID, RPC, ZDO и ключи сохранений меняются только отдельной задачей с анализом совместимости. Предложения по ним: `IDENTIFIER_AUDIT.md`.
+`airShift` — изучаемый ID; `enabled` в записи параметра — его состояние. Отдельное раннее булево поле JSON называется `abilities.shift.airShiftEnabled`. Оно не является ещё одним Modifier ID. Сохранённые алгоритмы структурных миграций v1/v2 не создают алиасов старых ключей.
 
-До первого публичного релиза старые тестовые prefab ID заменены напрямую, без алиасов и миграторов. Старые тестовые предметы и миры могут работать некорректно. Сохранения автоматически не удаляются. После публичного релиза изменение persistent ID требует отдельной стратегии миграции.
+Имена PNG модификаторов сопоставляются с lowerCamelCase ID явным методом SorceryAssets.ModifierTextureFile. Генератор assets и loader должны использовать одно имя; переименование не требует перегенерации изображения.
 
-Ключи локализации используют отдельный стандарт `reddequs_<category>_<subject>_<purpose>` (lowercase snake_case), а не prefab-префикс. Все токены определены в `src/Localization/SorceryLocalizationKeys.cs`. Для имён и описаний применяются `_name` и `_description`; см. [LOCALIZATION.md](../LOCALIZATION.md).
+## Конфигурация
+
+RunicDeer содержит серверный спавн/поведение; RunicDeerVisual — локальные ParticleIntensity/SoundDistance. SorcerersMarkVisual объединяет локальное размещение и внешний вид Метки. Vfx, Audio, SorceryEffects, PassiveIndicators, TranceAudio остаются косметическими группами. Исходные server/admin tags и client-local ограничения не меняются при переименовании. Серверные переключатели эффектов RunicBear сохраняют прежнюю серверную принадлежность.
+
+Не повторять имя всей секции в каждом ключе без необходимости: `[Shift] BaseDistance`, `[RunicDeer] SpawnChance`. Имена отдельных подмеханик сохраняют контекст: ActiveDefensiveShiftDistance, StoneRingMinDistance. Значения по умолчанию, диапазоны, описания и timing горячей перезагрузки сохраняются.
+
+## Исключения и совместимость
+
+Не переименовывать ванильные prefab/ZDO/API/кости, GUID плагина и сторонних модов, внешний слот AzuEPI SorcerersMark. Команды sorcery и rus_debug сохранены. Внутренние GameObject без внешнего ID именуются по роли. C#-типы/неймспейсы не обязаны повторять регистр gameplay ID. Reference art и служебные Unity-файлы не являются собственными runtime-ассетами.
+
+Совместимость старых тестовых ID/конфигов не поддерживается. Алиасов/дублирующих регистраций нет; сохранения, миры и пользовательский cfg не удаляются. DLL и переводы обновляются вместе на сервере и всех клиентах. После первого публичного релиза изменение persistent ID потребует отдельной стратегии миграции.
+
+Полные таблицы, результаты и игровые сценарии: [INTERNAL_IDENTIFIER_UNIFICATION.md](INTERNAL_IDENTIFIER_UNIFICATION.md).

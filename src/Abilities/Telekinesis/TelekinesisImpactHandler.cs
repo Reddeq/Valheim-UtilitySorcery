@@ -75,7 +75,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         private bool Valid() => active && config.Enabled.Value && PlayerAuthority.IsWorldReady
             && PlayerAuthority.IsLocalOwner(player) && !player.IsDead() && !player.IsTeleporting() && !player.InCutscene()
-            && controller && controller.isActiveAndEnabled && controller.SelectedAbilityId == TelekinesisIds.Ability
+            && controller && controller.isActiveAndEnabled && controller.SelectedAbilityId == AbilityIds.Telekinesis
             && SorceryEquipmentHooks.Service != null && SorceryEquipmentHooks.Service.HasSorceryFocus(player)
             && target.CanControl(player) && target.View.GetZDO().m_uid == objectId && target.View.GetZDO().GetOwner() == ownerId
             && item.Unchanged && Time.time - startedAt < config.ProjectileLifetime.Value

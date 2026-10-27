@@ -1,5 +1,7 @@
 # Унификация ключей локализации
 
+Исторический отчёт этапа. Текущие внутренние ID и имена конфигурации см. в [итоговой унификации](INTERNAL_IDENTIFIER_UNIFICATION.md) и [соглашениях](NAMING_CONVENTIONS.md). Старые значения ниже не являются действующими алиасами.
+
 Выполнено 27.10.2026 по отдельному запросу пользователя. Все 130 ключей каждого языка переведены на `reddequs_<category>_<subject>_<purpose>` в lowercase snake_case. Вызовы в коде используют `SorceryLocalizationKeys`, сгруппированные по предметам, способностям, модификаторам, существам, сообщениям, командам, экипировке, UI и сновидениям. Имена/описания используют `_name`/`_description`. У рога в ключах используется RunicAntler/runic_antler.
 
 Старые классы, содержащие только токены (SorceryText и TranceText), удалены. Из смешанных классов удалены только константы локализации; gameplay ID и другие значения сохранены. Проверка обязательных английских токенов при обновлении языка теперь обходит весь каталог, включая существ и модификаторы, а не прежний неполный список классов.
@@ -16,9 +18,9 @@
 
 ## Изменены
 - `src/Abilities/AbilityController.cs`
-- `src/Abilities/Blink/BlinkAbility.cs`
-- `src/Abilities/Blink/DefensiveShiftConfig.cs`
-- `src/Abilities/Blink/OffensiveShiftConfig.cs`
+- `src/Abilities/Shift/ShiftAbility.cs`
+- `src/Abilities/Shift/DefensiveShiftConfig.cs`
+- `src/Abilities/Shift/OffensiveShiftConfig.cs`
 - `src/Abilities/Telekinesis/TelekinesisAbility.cs`
 - `src/Abilities/Telekinesis/TelekinesisIds.cs`
 - `src/Core/ConfigReloadCommand.cs`
@@ -99,11 +101,11 @@
 |---|---|
 | `rus_abilities` | `reddequs_ui_trance_abilities` |
 | `rus_active_slot` | `reddequs_ui_slot_active` |
-| `rus_air_blink` | `reddequs_modifier_air_blink_name` |
-| `rus_air_blink_description` | `reddequs_modifier_air_blink_description` |
+| `rus_air_shift` | `reddequs_modifier_air_shift_name` |
+| `rus_air_shift_description` | `reddequs_modifier_air_shift_description` |
 | `rus_back` | `reddequs_ui_common_back` |
-| `rus_blink` | `reddequs_ability_blink_name` |
-| `rus_blink_description` | `reddequs_ability_blink_description` |
+| `rus_shift` | `reddequs_ability_shift_name` |
+| `rus_shift_description` | `reddequs_ability_shift_description` |
 | `rus_close` | `reddequs_ui_common_close` |
 | `rus_confirm_mark` | `reddequs_ui_mark_restore_confirm` |
 | `rus_dream_active` | `reddequs_dream_session_entered` |
@@ -148,8 +150,8 @@
 | `us_bear_command_denied` | `reddequs_command_runic_bear_denied` |
 | `us_bear_command_help` | `reddequs_command_runic_bear_help` |
 | `us_bear_command_result` | `reddequs_command_runic_bear_result` |
-| `us_blink_rune_hide` | `reddequs_item_blink_rune_hide_name` |
-| `us_blink_rune_hide_description` | `reddequs_item_blink_rune_hide_description` |
+| `us_shift_rune_hide` | `reddequs_item_shift_rune_hide_name` |
+| `us_shift_rune_hide_description` | `reddequs_item_shift_rune_hide_description` |
 | `us_config_reload_failure` | `reddequs_command_config_reload_failure` |
 | `us_config_reload_help` | `reddequs_command_config_reload_help` |
 | `us_config_reload_success` | `reddequs_command_config_reload_success` |

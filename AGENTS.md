@@ -87,9 +87,9 @@ Examples:
 
 If asked to implement the ability framework:
 
-Do not implement Blink gameplay automatically.
+Do not implement Shift gameplay automatically.
 
-If asked to implement Blink:
+If asked to implement Shift:
 
 Do not automatically implement the Sorcery Altar.
 
@@ -211,7 +211,7 @@ Suggested examples:
 
 `ReddeqsUtilitySorcery.Abilities`
 
-`ReddeqsUtilitySorcery.Abilities.Blink`
+`ReddeqsUtilitySorcery.Abilities.Shift`
 
 `ReddeqsUtilitySorcery.Equipment`
 
@@ -239,7 +239,7 @@ It may:
 
 It should not contain:
 
-- Blink targeting logic;
+- Shift targeting logic;
 - progression calculations;
 - equipment mechanics;
 - large Harmony patches;
@@ -277,7 +277,7 @@ Once released publicly, do not change persistent identifiers without an explicit
 
 Permanent skill identifier:
 
-`reddeq.utility_sorcery`
+`reddeq.utilitysorcery.skill.utility_sorcery`
 
 Do not change this identifier.
 
@@ -328,12 +328,12 @@ The ability system must support:
 
 A concrete ability should own its ability-specific behavior.
 
-For example Blink may own:
+For example Shift may own:
 
 - target resolution;
 - destination validation;
 - teleport execution;
-- Blink-specific modifiers.
+- Shift-specific modifiers.
 
 A concrete ability should not own:
 
@@ -362,24 +362,24 @@ Do not spend Eitr merely because the player pressed the button.
 
 ---
 
-# Blink
+# Shift
 
 Stable ability ID:
 
-`blink`
+`shift`
 
-Blink is a teleport, not a dash.
+Shift is a teleport, not a dash.
 
 Do not treat the player's physical capsule as needing to travel along the entire path.
 
-Blink targeting must distinguish:
+Shift targeting must distinguish:
 
 1. line/path visibility for the teleport;
 2. destination validity for the player.
 
 This distinction is intentional and must be preserved.
 
-Blink must therefore be capable of travelling through narrow real openings such as windows if:
+Shift must therefore be capable of travelling through narrow real openings such as windows if:
 
 - the ray/path is unobstructed;
 - the destination itself is valid.
@@ -388,13 +388,13 @@ Do not replace this behavior with a full-player capsule cast through the entire 
 
 ---
 
-# Blink destination
+# Shift destination
 
-Blink target resolution should be separate from actual teleport execution.
+Shift target resolution should be separate from actual teleport execution.
 
 Prefer a result object conceptually similar to:
 
-`BlinkTargetResult`
+`ShiftTargetResult`
 
 with data such as:
 
@@ -414,9 +414,9 @@ This separation will later support:
 
 ---
 
-# Blink progression
+# Shift progression
 
-Blink distance scales linearly with Utility Sorcery:
+Shift distance scales linearly with Utility Sorcery:
 
 Skill 0:
 
@@ -430,7 +430,7 @@ Formula:
 
 `distance = 10 + 10 * (skill / 100)`
 
-Blink Eitr cost scales linearly:
+Shift Eitr cost scales linearly:
 
 Skill 0:
 
@@ -450,9 +450,9 @@ Balance values should be configurable rather than duplicated as constants inside
 
 ---
 
-# Blink surface behavior
+# Shift surface behavior
 
-Without the Air Blink modifier, Blink requires a valid surface.
+Without the Air Shift modifier, Shift requires a valid surface.
 
 Valid targets may include:
 
@@ -474,21 +474,21 @@ A wall must not be interpreted as valid ground.
 
 Validate surface slope/normal.
 
-Blink should be capable of selecting a roof or elevated surface even when the aim ray passes slightly above it.
+Shift should be capable of selecting a roof or elevated surface even when the aim ray passes slightly above it.
 
 Use an appropriate downward surface search/probe from candidate aim positions.
 
-The final actual destination distance must not exceed Blink range.
+The final actual destination distance must not exceed Shift range.
 
 Do not validate range only along the camera ray.
 
 ---
 
-# Air Blink modifier
+# Air Shift modifier
 
-The first Blink modifier is:
+The first Shift modifier is:
 
-`AllowAirBlink`
+`airShift`
 
 Default:
 
@@ -503,9 +503,9 @@ Behavior:
 
 `surface-first -> air-fallback`
 
-Do not make Air Blink cause the player to hover above valid roofs simply because the crosshair is above the roof.
+Do not make Air Shift cause the player to hover above valid roofs simply because the crosshair is above the roof.
 
-Modifier state belongs to player progression data, not to hardcoded Blink configuration.
+Modifier state belongs to player progression data, not to hardcoded Shift configuration.
 
 Until the altar exists, a debug/config mechanism may be used for testing.
 
@@ -523,7 +523,7 @@ Preferred flow:
 
 `AbilityController -> SorceryEquipmentService -> HasSorceryFocus`
 
-This allows future focus items to work without modifying Blink.
+This allows future focus items to work without modifying Shift.
 
 ---
 
@@ -563,7 +563,7 @@ Initial property:
 
 This bonus belongs to the focus item's stats.
 
-Do not hardcode "+20" inside AbilityController or Blink.
+Do not hardcode "+20" inside AbilityController or Shift.
 
 The architecture should allow future focus items to define different properties.
 
@@ -603,10 +603,10 @@ Removing Sorcery Focus disables ability use but does not clear the selected abil
 
 Example:
 
-`Selected ability = Blink`
+`Selected ability = Shift`
 `Focus = none`
 
-Blink remains selected but unavailable.
+Shift remains selected but unavailable.
 
 After equipping a valid focus again, the selected ability becomes usable automatically.
 
@@ -621,10 +621,10 @@ Conceptually:
 ```json
 {
   "version": 1,
-  "selectedAbility": "blink",
+  "selectedAbility": "shift",
   "abilities": {
-    "blink": {
-      "allowAirBlink": false
+    "shift": {
+      "airShiftEnabled": false
     }
   }
 }
@@ -724,7 +724,7 @@ Especially avoid:
 - physics queries every frame when only needed on cast;
 - reflection inside gameplay loops.
 
-Blink physics queries should occur when resolving a Blink cast, not continuously unless future visual targeting explicitly requires continuous preview.
+Shift physics queries should occur when resolving a Shift cast, not continuously unless future visual targeting explicitly requires continuous preview.
 
 Cache stable references when safe.
 
@@ -798,13 +798,13 @@ Do not expose every internal constant as a config option.
 
 Good candidates include:
 
-- Blink minimum/base distance;
-- Blink maximum distance;
-- Blink Eitr cost endpoints;
-- Blink cooldown;
-- Blink skill gain;
+- Shift minimum/base distance;
+- Shift maximum distance;
+- Shift Eitr cost endpoints;
+- Shift cooldown;
+- Shift skill gain;
 - Sorcerer's Mark Eitr bonus;
-- debug-only Air Blink toggle where still needed.
+- debug-only Air Shift toggle where still needed.
 
 Gameplay code should not contain duplicated balance magic numbers.
 
@@ -818,7 +818,7 @@ Examples:
 
 - add Utility Sorcery XP;
 - inspect Utility Sorcery level;
-- toggle Air Blink before altar implementation.
+- toggle Air Shift before altar implementation.
 
 Debug functionality must:
 

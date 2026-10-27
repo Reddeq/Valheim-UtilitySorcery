@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Localization;
 namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 {
@@ -5,7 +6,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     {
         private readonly TelekinesisConfig config;
         public AbilityDefinition Definition { get; } = new AbilityDefinition(
-            TelekinesisIds.Ability, SorceryLocalizationKeys.Abilities.TelekinesisName, SorceryLocalizationKeys.Abilities.TelekinesisDescription);
+            AbilityIds.Telekinesis, SorceryLocalizationKeys.Abilities.TelekinesisName, SorceryLocalizationKeys.Abilities.TelekinesisDescription);
         internal TelekinesisAbility(TelekinesisConfig config) { this.config = config; }
 
         public AbilityResult Validate(AbilityContext context)

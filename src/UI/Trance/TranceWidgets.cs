@@ -44,15 +44,20 @@ namespace ReddeqsUtilitySorcery.UI
         internal static Button Button(Transform parent, string token, Action action, bool enabled, Sprite background)
         {
             var rect = Rect("Action", parent, Vector2.zero, new Vector2(400, 44));
+            // Configure interactability and colours before OnEnable applies the first tint.
+            rect.gameObject.SetActive(false);
             var image = rect.gameObject.AddComponent<Image>(); image.sprite = background;
             image.color = new Color(0.7f, 0.63f, 0.48f);
             var button = rect.gameObject.AddComponent<Button>(); button.targetGraphic = image;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             button.interactable = enabled;
-            var colors = button.colors; colors.highlightedColor = new Color(1f, 0.9f, 0.66f); colors.disabledColor = new Color(0.35f, 0.35f, 0.35f); button.colors = colors;
+            var colors = button.colors; colors.highlightedColor = new Color(1f, 0.9f, 0.66f); colors.disabledColor = new Color(0.35f, 0.35f, 0.35f);
+            colors.fadeDuration = 0; button.colors = colors;
             var text = Text(rect, token, 19, Ink);
             Stretch(text.rectTransform); text.alignment = TextAnchor.MiddleCenter;
             AddClickSound(button);
+            // Enable native ButtonSfx before adding the action, preserving sound-first order.
+            rect.gameObject.SetActive(true);
             button.onClick.AddListener(() => action());
             return button;
         }

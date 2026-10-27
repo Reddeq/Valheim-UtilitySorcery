@@ -21,7 +21,7 @@ Changed:
 - tests/Program.cs — checks that the compiled DLL contains the PNG with correct metadata.
 - README.md, docs/VALIDATION.md, docs/FOCUS_VISUAL.md — current behavior and manual checklist.
 
-Existing assets/textures/sorcerersmark_T1.png is used in place; its bytes were not modified.
+Existing assets/textures/sorcerers_mark_t1.png is used in place; its bytes were not modified.
 Manifest resource: ReddeqsUtilitySorcery.Assets.sorcerersmark_T1.png.
 PNG: 256x256, eight-bit RGBA, transparent alpha range 0..255, 4884 bytes.
 Extracting it from the built DLL gave byte-for-byte equality with the original.
@@ -118,7 +118,7 @@ No live Valheim/Unity GPU tests were performed. Required checks:
 6. Test logout/login, world changes, death/respawn, Mark drop/removal and missing-camera transitions.
 7. Host and remote client observe equip/remove independently. Test late join, reconnect and
    streaming a remote character out/in; dedicated server must not initialize graphics.
-8. Confirm Focus bonus and Blink still work if cosmetic assets cannot be created.
+8. Confirm Focus bonus and Shift still work if cosmetic assets cannot be created.
 
 Scope deviation: none. Supplied texture location was retained instead of creating a duplicate under Assets.
 Next work is in-game visual/multiplayer validation; no other tiers or sorcery mechanics were implemented.

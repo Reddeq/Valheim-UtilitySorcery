@@ -163,7 +163,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             private static void Postfix(Player __instance, ref float eitr)
             {
                 if (Service != null) eitr += Service.GetMaxEitrBonus(__instance);
-                Abilities.Blink.DefensiveShiftService.Current?.ApplyReserve(__instance, ref eitr);
+                Abilities.Shift.DefensiveShiftService.Current?.ApplyReserve(__instance, ref eitr);
             }
         }
 

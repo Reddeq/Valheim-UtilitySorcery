@@ -1,5 +1,7 @@
 # Runic Deer & Early Progression — 0.4.0
 
+Исторический отчёт этапа. Текущие внутренние ID и имена конфигурации см. в [итоговой унификации](INTERNAL_IDENTIFIER_UNIFICATION.md) и [соглашениях](NAMING_CONVENTIONS.md). Старые значения ниже не являются действующими алиасами.
+
 Реализована цепочка: котёл → Зелье колдуна → персональное пробуждение → Рунный олень →
 Заколдованный рог → руническая шкура → изучение Сдвига/Воздушного сдвига в существующем трансе.
 Дата: 14 октября 2026. Проверки непосредственно в Valheim не выполнялись.
@@ -14,7 +16,7 @@
 - `src/Creatures/RunicDeerConfig.cs` — конфигурация существа.
 - `src/Creatures/RunicDeerContent.cs` — Jötunn prefab, спавн, добыча и общие косметические ресурсы.
 - `src/Creatures/RunicDeerDamageController.cs` — авторитетная проверка попадания и начала атаки.
-- `src/Creatures/RunicDeerBlink.cs` — защитный/беговой Сдвиг, отдельные ограничения частоты.
+- `src/Creatures/RunicDeerShift.cs` — защитный/беговой Сдвиг, отдельные ограничения частоты.
 - `src/Creatures/RunicDeerDestination.cs` — поверхность, реальная капсула, вода и конечная дистанция.
 - `src/Creatures/RunicDeerProjectileProbe.cs` — пространственный индекс летящих снарядов.
 - `src/Creatures/RunicDeerRules.cs` — чистый расчёт прогнозируемого попадания.
@@ -32,7 +34,7 @@
 - `src/Core/ConfigReloadCommand.cs` — единственный маршрутизатор sorcery для config/deer/dream вместо конфликтующих регистраций.
 - `src/Core/ConfigReloadValidation.cs` — классификация параметров рецептов, требующих перезапуска.
 - `src/Core/ModConstants.cs`, `ReddeqsUtilitySorcery.csproj` — версия 0.4.0 и условное встраивание пользовательского аудио.
-- `src/Effects/BlinkEffectsSystem.cs` — переиспользование VFX для существа без звука игрока.
+- `src/Effects/ShiftEffectsSystem.cs` — переиспользование VFX для существа без звука игрока.
 - `src/Localization/SorceryLocalization.cs` — проверка новых токенов прежним механизмом.
 - `src/Plugin.cs` — композиция и завершение систем, подключение к прежнему hot reload.
 - `Translations/English/items.json`, `Translations/Russian/items.json` — новые тексты и актуальные описания зелий.
@@ -102,7 +104,7 @@ Projectile. Все сигнатуры, порядок backstab/SEMan в RPC_Dama
 Перемещение обновляет Rigidbody и Transform, сбрасывает контакт/жидкость/падение, затем вызывает native ZSyncTransform.SyncNow.
 При сбое предусмотрен откат позиции/скорости и диагностика. Старые связи с движущейся платформой очищаются.
 Передаются обычные позиционные ZDO-данные; отдельный owner-authenticated RPC обслуживает только VFX/SFX.
-Косметический пакет проверяется существующим BlinkEffectsValidation. Удалённые клиенты не выбирают точку за владельца.
+Косметический пакет проверяется существующим ShiftEffectsValidation. Удалённые клиенты не выбирают точку за владельца.
 
 Пока AnimalAI уже тревожится и действительно чувствует свою цель рядом, дополнительная попытка отступления возможна
 раз в восемь секунд. Одного присутствия незамеченного игрока недостаточно.
@@ -124,7 +126,7 @@ Projectile. Все сигнатуры, порядок backstab/SEMan в RPC_Dama
 | --- | --- | --- |
 | Зелье колдуна | `ReddeqUS_SorcerersPotion` | Котёл 1: HardAntler ×1, TrophyDeer ×1, Dandelion ×1, Thistle ×1 |
 | Заколдованный рог | `ReddeqUS_RunicAntler` | Один с Рунного оленя; обычный передаваемый материал, stack 50 |
-| Шкура с руной Сдвига | `ReddeqUS_BlinkRuneHide` | Верстак 1: DeerHide ×1 + ReddeqUS_RunicAntler ×1 → 1 |
+| Шкура с руной Сдвига | `ReddeqUS_ShiftRuneHide` | Верстак 1: DeerHide ×1 + ReddeqUS_RunicAntler ×1 → 1 |
 | Руническая оленина | `ReddeqUS_RunicVenison` | Котёл 1: CookedDeerMeat ×1 + ReddeqUS_RunicAntler ×1 → 1 |
 
 Ванильные ID проверены в установленном SoftRef manifest_extended, затем проверяются при регистрации.
@@ -197,9 +199,9 @@ Remove: только помеченные debug_spawn олени в радиус
 Нового watcher нет. Обычный клиент не меняет серверные настройки локальным cfg.
 
 - Runic Deer: enabled/chance/interval/max/group применяются к зарегистрированному native SpawnData сразу.
-- BlinkDistance (1–10) и MeleeCooldown читаются при следующей попытке; иммунитет не отключается настройкой спавна.
+- ShiftDistance (1–10) и MeleeCooldown читаются при следующей попытке; иммунитет не отключается настройкой спавна.
 - ParticleIntensity и SoundDistance — локальные косметические значения, действуют на следующий эффект.
-- Progression.ResourceRequirementsEnabled/BlinkRuneHideCost/AirBlinkRuneHideCost — следующая операция изучения,
+- Progression.ResourceRequirementsEnabled/ShiftRuneHideCost/AirShiftRuneHideCost — следующая операция изучения,
   с обновлением открытого меню.
 - Food — живое обновление native шаблона; пищевые эффекты проверять по штатным правилам Valheim.
 - RuneHideCraftingStation и DreamPotionRecipeEnabled — перезапуск для повторной регистрации рецепта;
@@ -214,7 +216,7 @@ Remove: только помеченные debug_spawn олени в радиус
 Пользовательские звуки ещё не предоставлены:
 
 - `assets/audio/runic_deer_ambient.wav` → `runic_deer_ambient`.
-- `assets/audio/runic_deer_blink.wav` → `runic_deer_blink`.
+- `assets/audio/runic_deer_shift.wav` → `runic_deer_shift`.
 
 Их можно добавить перед сборкой: csproj включает их только при наличии, существующий WAV PCM16 загрузчик
 регистрирует доступные ресурсы. При отсутствии файлов слоты остаются пустыми без ошибок и без подстановки звука.
@@ -283,13 +285,13 @@ runtime/сетевые проблемы до расширения системы
 
 ## Обновление 0.4.2 — общий звук Сдвига
 
-По запросу пользователя Сдвиг оленя теперь вызывает тот же BlinkAudioSystem.PlayBlink(origin), что и Сдвиг игрока.
-Используются существующий blink.wav, пространственное воспроизведение из точки отправления и общие настройки
-BlinkSoundEnabled/Volume/Pitch/MinDistance/MaxDistance. Отдельный runic_deer_blink.wav больше не требуется для этого эффекта.
+По запросу пользователя Сдвиг оленя теперь вызывает тот же ShiftAudioSystem.PlayShift(origin), что и Сдвиг игрока.
+Используются существующий shift.wav, пространственное воспроизведение из точки отправления и общие настройки
+ShiftSoundEnabled/Volume/Pitch/MinDistance/MaxDistance. Отдельный runic_deer_shift.wav больше не требуется для этого эффекта.
 Прежний дополнительный вызов звука оленя убран, чтобы не воспроизводить два звука на один сетевой Сдвиг.
 Пассивный звон остаётся отдельным необязательным пользовательским ассетом.
 
-Новых файлов нет. Изменены src/Effects/BlinkEffectsSystem.cs, src/Creatures/RunicDeerPresentation.cs,
+Новых файлов нет. Изменены src/Effects/ShiftEffectsSystem.cs, src/Creatures/RunicDeerPresentation.cs,
 src/Core/ModConstants.cs, ReddeqsUtilitySorcery.csproj и этот отчёт. Версия 0.4.2, отклонений от запроса нет.
 Release-сборка успешна: 0 ошибок, два прежних MSB3277 для System.Net.Http и System.IO.Compression.
 Новые тесты для этой небольшой замены аудиовызова не добавлялись. DLL в игровой профиль не копировалась.

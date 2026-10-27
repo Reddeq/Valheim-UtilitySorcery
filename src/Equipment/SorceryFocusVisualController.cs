@@ -69,7 +69,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         internal void FlashPassiveShift()
         {
             Refresh();
-            markVisual?.PassiveIndicators?.Flash(Abilities.Blink.DefensiveShiftIds.Passive);
+            markVisual?.PassiveIndicators?.Flash(ModifierIds.PassiveDefensiveShift);
         }
 
         internal void StartInstantAbilityVisual(AbilityDefinition ability) =>
@@ -132,10 +132,10 @@ namespace ReddeqsUtilitySorcery.Equipment
                     var slot = equipment.Slot(player);
                     if (slot == null || slot.Loading) return;
                     focusId = equipment.GetFocusId(slot.Current) ?? string.Empty;
-                    if (zdo.GetString(ModConstants.FocusVisualZdoKey, string.Empty) != focusId)
-                        zdo.Set(ModConstants.FocusVisualZdoKey, focusId);
+                    if (zdo.GetString(SorceryZdoKeys.SorcerersMark.FocusVisual, string.Empty) != focusId)
+                        zdo.Set(SorceryZdoKeys.SorcerersMark.FocusVisual, focusId);
                 }
-                else focusId = zdo.GetString(ModConstants.FocusVisualZdoKey, string.Empty);
+                else focusId = zdo.GetString(SorceryZdoKeys.SorcerersMark.FocusVisual, string.Empty);
             }
 
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null
@@ -224,9 +224,9 @@ namespace ReddeqsUtilitySorcery.Equipment
                 var zdo = view.GetZDO();
                 if (PlayerAuthority.IsLocalOwner(player))
                 {
-                    if (zdo.GetString(ModConstants.SelectedVisualZdoKey, "") != (id ?? "")) zdo.Set(ModConstants.SelectedVisualZdoKey, id ?? "");
+                    if (zdo.GetString(SorceryZdoKeys.SorcerersMark.SelectedVisual, "") != (id ?? "")) zdo.Set(SorceryZdoKeys.SorcerersMark.SelectedVisual, id ?? "");
                 }
-                else id = zdo.GetString(ModConstants.SelectedVisualZdoKey, "");
+                else id = zdo.GetString(SorceryZdoKeys.SorcerersMark.SelectedVisual, "");
             }
             if (selectionInitialized && id == selectedVisual) return;
             selectionInitialized = true;

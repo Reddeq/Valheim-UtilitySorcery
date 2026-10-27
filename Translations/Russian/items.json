@@ -1,6 +1,4 @@
 {
-  "reddequs_item_blink_rune_hide_description": "Если обмотаться этими шкурами и войти в колдовской транс, можно открыть новые знания. Наверное.",
-  "reddequs_item_blink_rune_hide_name": "Шкура с руной сдвига",
   "reddequs_item_dream_potion_description": "Временно недоступно. Сохранено для будущих сновидений; обычное употребление отключено.",
   "reddequs_item_dream_potion_name": "Сонное зелье",
   "reddequs_item_runic_antler_description": "Рог рунного оленя. Иногда оказывается не там, где его оставили в прошлый раз.",
@@ -9,6 +7,8 @@
   "reddequs_item_runic_claw_name": "Рунный коготь",
   "reddequs_item_runic_venison_description": "Оленина, приправленная порошком из рунного рога. Даёт небольшой запас эйтра.",
   "reddequs_item_runic_venison_name": "Странная оленина",
+  "reddequs_item_shift_rune_hide_description": "Если обмотаться этими шкурами и войти в колдовской транс, можно открыть новые знания. Наверное.",
+  "reddequs_item_shift_rune_hide_name": "Шкура с руной сдвига",
   "reddequs_item_sorcerers_mark_description": "Немного жжется.",
   "reddequs_item_sorcerers_mark_name": "Метка колдуна",
   "reddequs_item_sorcerers_potion_description": "Лучше не злоупотреблять.",

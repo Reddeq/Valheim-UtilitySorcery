@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using BepInEx.Configuration;
+using ReddeqsUtilitySorcery.Abilities;
+using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Progression;
+
+internal static class InternalIdentifierChecks
+{
+    private static IEnumerable<string> Constants(Type type) => type.GetFields(BindingFlags.Public | BindingFlags.Static)
+        .Where(f => f.IsLiteral && f.FieldType == typeof(string)).Select(f => (string)f.GetRawConstantValue());
+    private static string[] GroupedConstants(Type type) => type.GetNestedTypes(BindingFlags.Public).SelectMany(Constants).ToArray();
+    private static void Convention(Action<bool, string> check, IEnumerable<string> values, string pattern, string category)
+    {
+        var ids = values.ToArray();
+        check(ids.All(id => Regex.IsMatch(id, pattern)), category + " follow their naming convention");
+        check(ids.Distinct(StringComparer.Ordinal).Count() == ids.Length, category + " are unique");
+        check(ids.Select(id => id.GetStableHashCode()).Distinct().Count() == ids.Length, category + " have distinct real Valheim stable hashes");
+    }
+    internal static void Run(Action<bool, string> check)
+    {
+        Convention(check, Constants(typeof(AbilityIds)), "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$", "ability IDs");
+        Convention(check, Constants(typeof(ModifierIds)), "^[a-z][A-Za-z0-9]*$", "Shift modifier IDs");
+        Convention(check, GroupedConstants(typeof(SorceryRpcIds)), @"^reddeq\.utilitysorcery\.rpc\.[a-z_]+\.[a-z_]+\.v1$", "RPC IDs");
+        Convention(check, GroupedConstants(typeof(SorceryZdoKeys)), @"^reddeq\.utilitysorcery\.zdo\.[a-z_]+\.[a-z_]+(?:\.v1)?$", "ZDO keys");
+        Convention(check, Constants(typeof(SorcerySaveKeys)), @"^reddeq\.utilitysorcery\.save\.[a-z_]+$", "player save keys");
+        Convention(check, Constants(typeof(SorceryAudioIds)), "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$", "audio registry IDs");
+        Convention(check, Constants(typeof(SorceryConfigSections)), "^[A-Z][A-Za-z0-9]*$", "config sections");
+        check(AbilityIds.Telekinesis == "telekinesis" && ModifierIds.AirShift == "airShift", "gameplay IDs use the approved exact case");
+        check(ModConstants.SkillId == "reddeq.utilitysorcery.skill.utility_sorcery", "skill uses its dedicated identity namespace");
+
+        var data = new PlayerSorceryData { version = 3 };
+        SorceryProgression.FirstAwakening(data);
+        SorceryProgression.Learn(data, AbilityIds.Shift);
+        SorceryProgression.Learn(data, AbilityIds.Telekinesis);
+        foreach (var modifier in Constants(typeof(ModifierIds)))
+        {
+            check(SorceryProgression.LearnModifier(data, AbilityIds.Shift, modifier), "learn distinct Shift modifier: " + modifier);
+            check(!SorceryProgression.LearnModifier(data, AbilityIds.Shift, modifier), "duplicate modifier cannot create a second ownership record: " + modifier);
+            SorceryProgression.SetParameter(data, AbilityIds.Shift, modifier, true);
+        }
+        SorceryProgression.Assign(data, 1, AbilityIds.Telekinesis);
+        var json = SorceryDataCodec.Serialize(data);
+        var restored = SorceryDataCodec.Deserialize(json, out var repaired);
+        check(!repaired && restored.version == 3 && SorceryProgression.Selected(restored) == AbilityIds.Telekinesis,
+            "current progression roundtrip retains canonical selected Telekinesis without repair");
+        check(restored.learnedAbilities.Count == 2 && SorceryProgression.FindAbility(restored, "Telekinesis") == null,
+            "roundtrip does not introduce a second differently cased Telekinesis");
+        foreach (var modifier in Constants(typeof(ModifierIds)))
+            check(SorceryProgression.ModifierLearned(restored, AbilityIds.Shift, modifier)
+                && SorceryProgression.Parameter(restored, AbilityIds.Shift, modifier), "canonical modifier ownership and enabled state survive serialization: " + modifier);
+        SorceryProgression.SetParameter(restored, AbilityIds.Shift, ModifierIds.AirShift, false);
+        check(!SorceryProgression.Parameter(SorceryDataCodec.Copy(restored), AbilityIds.Shift, ModifierIds.AirShift),
+            "airShift OFF persists independently of its modifier ID");
+        check(!json.Contains("allowAirShift", StringComparison.Ordinal) && json.Contains("\"airShift\"", StringComparison.Ordinal),
+            "new progression serializes canonical modifier IDs only");
+        var booleanData = new PlayerSorceryData { version = 1 };
+        booleanData.abilities.shift.airShiftEnabled = true;
+        check(SorceryDataCodec.Copy(booleanData).abilities.shift.airShiftEnabled, "Air Shift boolean field has a separate serializable name");
+
+        var assembly = typeof(ModConstants).Assembly;
+        // Shift's constructor binds native Player teleport fields, so only its source metadata is audited below.
+        // Telekinesis metadata can be constructed without a Unity scene.
+        var telekinesis = (IUtilityAbility)Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisAbility", true),
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new object[] { null }, null);
+        var registry = new AbilityRegistry(_ => { });
+        registry.Register(telekinesis);
+        check(registry.OrderedIds.SequenceEqual(new[] { AbilityIds.Telekinesis })
+            && registry.TryGet(AbilityIds.Telekinesis, out _) && !registry.TryGet("Telekinesis", out _), "real ability registry has one Telekinesis and deterministic canonical cycling");
+
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "ReddeqsUtilitySorcery.csproj"))) root = root.Parent;
+        if (root == null) throw new InvalidOperationException("Repository root not found for identifier audit.");
+        var shiftSource = File.ReadAllText(Path.Combine(root.FullName, "src", "Abilities", "Shift", "ShiftAbility.cs"));
+        check(Regex.Matches(shiftSource, @"new AbilityParameterDefinition\(ModifierIds\.(\w+)").Select(m => m.Groups[1].Value)
+            .SequenceEqual(new[] { "AirShift", "ActiveDefensiveShift", "PassiveDefensiveShift", "OffensiveShift" }),
+            "actual Shift source registers exactly the four canonical modifier constants");
+        var sources = Directory.GetFiles(Path.Combine(root.FullName, "src"), "*.cs", SearchOption.AllDirectories);
+        var registrations = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var file in sources)
+        {
+            var source = File.ReadAllText(file);
+            check(!Regex.IsMatch(source, "\"(?:US_[A-Za-z0-9_]*|RUS_[A-Za-z0-9_]*|rus_dream_[a-z_]+|allowAirShift|telekinezis_loop)\"|\"(?:us\\.runic_|reddeq\\.us\\.|reddeq\\.utility_sorcery)"),
+                "no obsolete active internal IDs: " + Path.GetRelativePath(root.FullName, file));
+            if (Regex.IsMatch(source, "\"reddeq\\.utilitysorcery\\.(?:rpc|zdo|save)\\."))
+                check(Path.GetFileName(file) is "SorceryRpcIds.cs" or "SorceryZdoKeys.cs", "protocol/storage literals have a single catalog: " + Path.GetFileName(file));
+            foreach (Match match in Regex.Matches(source, @"\bRegister(?:<[^>]+>)?\(\s*(SorceryRpcIds\.\w+\.\w+)\s*,"))
+                registrations[match.Groups[1].Value] = registrations.GetValueOrDefault(match.Groups[1].Value) + 1;
+        }
+        var allSource = string.Join("\n", sources.Select(File.ReadAllText));
+        check(Regex.Matches(allSource, @"SkillManager\.Instance\.AddSkill\(").Count == 1, "exactly one native custom skill registration site");
+        check(Regex.Matches(allSource, @"new ShiftAbility\(").Count == 1 && Regex.Matches(allSource, @"new TelekinesisAbility\(").Count == 1,
+            "one registration construction site per production ability");
+        foreach (var group in typeof(SorceryRpcIds).GetNestedTypes())
+            foreach (var field in group.GetFields())
+                check(registrations.GetValueOrDefault("SorceryRpcIds." + group.Name + "." + field.Name) == 1,
+                    "one handler registration site for " + group.Name + "." + field.Name);
+
+        foreach (var resource in Constants(typeof(SorceryAssets.Audio)).Concat(Constants(typeof(SorceryAssets.Textures))))
+        {
+            // This recording was already optional and absent in the repository before renaming.
+            if (resource == SorceryAssets.Audio.RunicDeerShift) continue;
+            using var stream = assembly.GetManifestResourceStream(resource);
+            check(stream != null && stream.Length > 0, "renamed runtime resource resolves in the compiled DLL: " + resource);
+        }
+        foreach (var modifier in Constants(typeof(ModifierIds)))
+        {
+            var name = SorceryAssets.ModifierTextureFile(modifier);
+            check(Regex.IsMatch(name, "^[a-z0-9]+(?:_[a-z0-9]+)*\\.png$") && File.Exists(Path.Combine(root.FullName, "assets", "ui", "trance", "modifiers", AbilityIds.Shift, name)),
+                "modifier ID resolves to its snake_case asset: " + modifier);
+            using var stream = assembly.GetManifestResourceStream("ReddeqsUtilitySorcery.Trance.modifiers.shift." + name);
+            check(stream != null, "modifier asset is actually embedded: " + modifier);
+        }
+        foreach (var file in Directory.GetFiles(Path.Combine(root.FullName, "assets"), "*", SearchOption.AllDirectories)
+            .Where(f => Path.GetExtension(f) is ".png" or ".wav"))
+            check(Regex.IsMatch(Path.GetFileName(file), "^[a-z0-9]+(?:_[a-z0-9]+)*\\.(?:png|wav)$"), "asset filename convention: " + Path.GetFileName(file));
+        ConfigDefinitions(check, assembly, root.FullName);
+    }
+
+    private static void ConfigDefinitions(Action<bool, string> check, Assembly assembly, string root)
+    {
+        var path = Path.Combine(root, ".tools", "identifier-config-check-" + Guid.NewGuid().ToString("N") + ".cfg");
+        var config = new ConfigFile(path, false) { SaveOnConfigSet = false };
+        foreach (var name in new[] { "Core.ModConfig", "Progression.EarlyProgressionConfig", "Creatures.RunicDeerConfig", "Creatures.RunicBearConfig",
+            "Dreams.DreamConfig", "Equipment.SorcerersMarkVisualConfig", "Equipment.MarkAbilityReactionConfig", "Equipment.PassiveIndicatorConfig",
+            "Abilities.Shift.DefensiveShiftConfig", "Abilities.Shift.OffensiveShiftConfig", "Abilities.Telekinesis.TelekinesisConfig", "Effects.SorceryEffectConfig" })
+            Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery." + name, true), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                null, new object[] { config }, null);
+        foreach (var pair in config)
+        {
+            check(Regex.IsMatch(pair.Key.Section, "^[A-Z][A-Za-z0-9]*$") && Regex.IsMatch(pair.Key.Key, "^[A-Z][A-Za-z0-9]*$"),
+                "actual bound config definition follows PascalCase: " + pair.Key);
+            check(ConfigReloadValidation.Valid(pair.Value, pair.Value.DefaultValue), "real config default lies in its unchanged acceptable range: " + pair.Key);
+        }
+        check(config[new ConfigDefinition(SorceryConfigSections.RunicDeer, "SpawnChance")].DefaultValue.Equals(5f), "actual RunicDeer SpawnChance default is preserved");
+        check(config[new ConfigDefinition(SorceryConfigSections.Shift, "BaseDistance")].DefaultValue.Equals(10f), "actual Shift base distance default is preserved");
+        bool AdminOnly(ConfigEntryBase entry) => entry.Description.Tags.Any(tag => tag != null
+            && (tag.GetType().GetField("IsAdminOnly")?.GetValue(tag) ?? tag.GetType().GetProperty("IsAdminOnly")?.GetValue(tag)) is true);
+        check(AdminOnly(config[new ConfigDefinition(SorceryConfigSections.RunicDeer, "SpawnChance")])
+            && AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Shift, "BaseDistance")]), "server balance retains its admin-only synchronization tags");
+        check(!AdminOnly(config[new ConfigDefinition(SorceryConfigSections.RunicDeerVisual, "ParticleIntensity")])
+            && !AdminOnly(config[new ConfigDefinition(SorceryConfigSections.SorcerersMarkVisual, "OffsetX")]), "client-local visual settings remain separate from server balance");
+        check(ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.DreamSystem, "RoomSize")) == ConfigApplyTiming.Restart
+            && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.DreamSystem, "PotionDuration")) == ConfigApplyTiming.NextAction,
+            "renamed Dream config retains layout and potion reload policies");
+        check(ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.MarkAbilityReaction, "InstantDuration")) == ConfigApplyTiming.NextAction
+            && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.MarkAbilityReaction, "ActiveColor")) == ConfigApplyTiming.NextAction
+            && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.RunicDeerVisual, "ParticleIntensity")) == ConfigApplyTiming.Immediate,
+            "reaction timing and local visual reload policies survive renamed definitions");
+        var example = ConfigReloadValidation.Parse(File.ReadAllText(Path.Combine(root, "docs", "config_example.cfg")), config, _ => true);
+        check(example.Count == 41 && example.All(pair => pair.Value.Equals(config[pair.Key].DefaultValue)),
+            "portable cfg example parses through the real preflight and contains only current defaults");
+    }
+}

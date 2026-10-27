@@ -8,8 +8,6 @@ namespace ReddeqsUtilitySorcery.Debugging
     // Explicitly opt-in no-ops. Never grant XP, consume resources or change the world.
     internal sealed class DebugAbility : IUtilityAbility
     {
-        public const string SuccessId = "debug.success";
-        public const string RejectedId = "debug.rejected";
         private readonly bool reject;
         private readonly ManualLogSource logger;
         public AbilityDefinition Definition { get; }
@@ -18,7 +16,7 @@ namespace ReddeqsUtilitySorcery.Debugging
         {
             this.reject = reject;
             this.logger = logger;
-            Definition = new AbilityDefinition(reject ? RejectedId : SuccessId,
+            Definition = new AbilityDefinition(reject ? AbilityIds.DebugRejected : AbilityIds.DebugSuccess,
                 SorceryLocalizationKeys.Skills.UtilitySorceryName, SorceryLocalizationKeys.Skills.UtilitySorceryDescription);
         }
 

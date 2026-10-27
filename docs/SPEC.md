@@ -11,11 +11,11 @@ Version 0.1 must include:
 - two global gameplay hotkeys:
   - use selected ability;
   - switch selected ability;
-- the first ability: `Blink`;
+- the first ability: `Shift`;
 - the first required magical focus: `Sorcerer's Mark / Метка колдуна`;
 - a separate equipment slot: `Sorcery Focus`;
 - a basic ability modifier system;
-- the first Blink modifier: the ability to Blink directly into the air;
+- the first Shift modifier: the ability to Shift directly into the air;
 - architecture prepared for future Sorcery Altar upgrades and progression.
 
 Main architectural requirement:
@@ -69,12 +69,12 @@ ReddeqsUtilitySorcery/
 │   ├── AbilityContext.cs
 │   ├── AbilityResult.cs
 │   │
-│   └── Blink/
-│       ├── BlinkAbility.cs
-│       ├── BlinkTargetResolver.cs
-│       ├── BlinkDestinationValidator.cs
-│       ├── BlinkModifierState.cs
-│       └── BlinkDefinition.cs
+│   └── Shift/
+│       ├── ShiftAbility.cs
+│       ├── ShiftTargetResolver.cs
+│       ├── ShiftDestinationValidator.cs
+│       ├── ShiftModifierState.cs
+│       └── ShiftDefinition.cs
 │
 ├── Input/
 │   └── SorceryInput.cs
@@ -119,7 +119,7 @@ Utility Sorcery
 Permanent internal identifier:
 
 ```text
-reddeq.utility_sorcery
+reddeq.utilitysorcery.skill.utility_sorcery
 ```
 
 This identifier must not be changed after the first public release.
@@ -158,7 +158,7 @@ Do not duplicate the Utility Sorcery numeric level in custom persistence if the 
 
 Experience is awarded only after a successful ability cast.
 
-For Blink:
+For Shift:
 
 ```text
 successful teleport
@@ -171,17 +171,17 @@ Do not grant XP if:
 - no Sorcery Focus is equipped;
 - there is not enough Eitr;
 - there is no valid destination;
-- Blink was not executed;
+- Shift was not executed;
 - casting was interrupted or rejected;
 - the player merely pressed the hotkey.
 
-Blink XP gain must be configurable, e.g.:
+Shift XP gain must be configurable, e.g.:
 
 ```text
-BlinkSkillGain
+SkillGain
 ```
 
-Do not hardcode the value inside `BlinkAbility`.
+Do not hardcode the value inside `ShiftAbility`.
 
 ---
 
@@ -216,7 +216,7 @@ Casts the currently selected ability.
 
 Cycles through abilities currently available to the player.
 
-In v0.1 only Blink exists. `SwitchAbility` should therefore leave Blink selected, but the switching system must already support 0 / 1 / N abilities.
+In v0.1 only Shift exists. `SwitchAbility` should therefore leave Shift selected, but the switching system must already support 0 / 1 / N abilities.
 
 The selected ability must be tracked by stable ability ID rather than only by array index.
 
@@ -224,7 +224,7 @@ The selected ability must be tracked by stable ability ID rather than only by ar
 
 ## 7. Ability framework
 
-Create a minimal, extensible ability framework before implementing Blink.
+Create a minimal, extensible ability framework before implementing Shift.
 
 Logical components:
 
@@ -342,7 +342,7 @@ Responsibilities:
 - ability invocation;
 - successful-cast XP handling.
 
-It must not know Blink targeting internals.
+It must not know Shift targeting internals.
 
 It must not run local input/gameplay logic for remote players.
 
@@ -384,18 +384,18 @@ If the cast cannot be completed:
 
 ---
 
-## 9. Blink
+## 9. Shift
 
 Stable ability ID:
 
 ```text
-blink
+shift
 ```
 
 Display name:
 
 ```text
-Blink
+Shift
 ```
 
 Type:
@@ -406,13 +406,13 @@ short-range directional teleport
 
 The player teleports toward the point/direction indicated by the crosshair.
 
-Blink is a teleport, not a dash.
+Shift is a teleport, not a dash.
 
 ---
 
-## 10. Blink range
+## 10. Shift range
 
-Blink range scales linearly with Utility Sorcery.
+Shift range scales linearly with Utility Sorcery.
 
 At skill 0:
 
@@ -431,7 +431,7 @@ Formula:
 ```text
 t = SkillLevel / 100
 
-BlinkDistance = 10 + 10 * t
+ShiftDistance = 10 + 10 * t
 ```
 
 Examples:
@@ -447,15 +447,15 @@ Skill 100 → 20 m
 Configurable endpoints:
 
 ```text
-BlinkBaseDistance = 10
-BlinkMaxDistance = 20
+BaseDistance = 10
+MaxDistance = 20
 ```
 
 ---
 
-## 11. Blink Eitr cost
+## 11. Shift Eitr cost
 
-Blink cost scales linearly with Utility Sorcery.
+Shift cost scales linearly with Utility Sorcery.
 
 At skill 0:
 
@@ -474,7 +474,7 @@ Formula:
 ```text
 t = SkillLevel / 100
 
-BlinkEitrCost = 20 - 10 * t
+ShiftEitrCost = 20 - 10 * t
 ```
 
 Examples:
@@ -492,15 +492,15 @@ Use floating-point values internally unless the game API requires otherwise.
 Configurable endpoints:
 
 ```text
-BlinkBaseEitrCost = 20
-BlinkMinEitrCost = 10
+BaseEitrCost = 20
+MinEitrCost = 10
 ```
 
 ---
 
-## 12. Blink targeting concept
+## 12. Shift targeting concept
 
-Blink must distinguish between two separate concepts:
+Shift must distinguish between two separate concepts:
 
 ```text
 1. Can the teleport path/line reach the target?
@@ -515,7 +515,7 @@ This distinction is intentional.
 
 ## 13. Narrow openings
 
-Blink must be able to pass through real narrow openings such as windows.
+Shift must be able to pass through real narrow openings such as windows.
 
 Example:
 
@@ -526,9 +526,9 @@ PLAYER ---->| [] |--------> TARGET
             |    |
 ```
 
-If a thin ray/line-of-sight passes through the actual opening, Blink may reach a valid destination beyond it, even if the player capsule would not physically fit through the opening.
+If a thin ray/line-of-sight passes through the actual opening, Shift may reach a valid destination beyond it, even if the player capsule would not physically fit through the opening.
 
-Do not use a full character capsule cast through the entire Blink path.
+Do not use a full character capsule cast through the entire Shift path.
 
 The path and destination checks are separate:
 
@@ -544,7 +544,7 @@ player capsule clearance
 
 ## 14. Solid walls
 
-Blink must not pass through a solid wall.
+Shift must not pass through a solid wall.
 
 Example:
 
@@ -571,10 +571,10 @@ PLAYER -------> X | WALL |
 By default:
 
 ```text
-AllowAirBlink = false
+airShift = false
 ```
 
-Blink must end on a valid supporting surface.
+Shift must end on a valid supporting surface.
 
 Potentially valid surfaces include:
 
@@ -597,7 +597,7 @@ Do not use normal dynamic entities as support surfaces, including:
 
 ## 16. Roofs and elevated surfaces
 
-Blink must support reaching a surface located below the aim line.
+Shift must support reaching a surface located below the aim line.
 
 Example:
 
@@ -617,26 +617,26 @@ The player aims slightly above the roof.
 
 The direct camera ray may not hit the roof.
 
-If the roof is within Blink range and below a valid candidate aim point, the resolver must be able to discover it through a downward probe/search.
+If the roof is within Shift range and below a valid candidate aim point, the resolver must be able to discover it through a downward probe/search.
 
 Expected result:
 
 ```text
-Blink → roof
+Shift → roof
 ```
 
 This behavior is required.
 
 ---
 
-## 17. BlinkTargetResolver
+## 17. ShiftTargetResolver
 
 Target resolution must be separate from actual teleport execution.
 
 Use a result concept similar to:
 
 ```text
-BlinkTargetResult
+ShiftTargetResult
 ```
 
 Possible data:
@@ -650,7 +650,7 @@ FailureReason
 
 The resolver must not move the player while searching.
 
-`BlinkAbility` performs the teleport only after target resolution succeeds.
+`ShiftAbility` performs the teleport only after target resolution succeeds.
 
 This separation should later allow:
 
@@ -663,7 +663,7 @@ This separation should later allow:
 
 ## 18. Farthest valid destination
 
-Blink should prefer the farthest valid destination in the aimed direction.
+Shift should prefer the farthest valid destination in the aimed direction.
 
 Conceptually:
 
@@ -712,16 +712,16 @@ The found surface must then be validated.
 
 ---
 
-## 20. Actual Blink range validation
+## 20. Actual Shift range validation
 
-The final actual destination must be inside Blink range.
+The final actual destination must be inside Shift range.
 
 Do not validate range only along the camera ray.
 
 Example:
 
 ```text
-Max Blink = 10 m
+Max Shift = 10 m
 
 Aim point distance = 9.8 m
 surface lies below the aim point
@@ -736,7 +736,7 @@ Final validation must be equivalent to:
 ```text
 Distance(PlayerOrigin, Destination)
 <=
-CurrentBlinkDistance
+CurrentShiftDistance
 ```
 
 ---
@@ -772,7 +772,7 @@ OverlapCapsule
 
 or an equivalent Valheim/Unity-safe implementation.
 
-Blink must not place the player:
+Shift must not place the player:
 
 - inside a wall;
 - inside the floor;
@@ -783,19 +783,19 @@ Blink must not place the player:
 This logic belongs in something like:
 
 ```text
-BlinkDestinationValidator
+ShiftDestinationValidator
 ```
 
-and not directly inside `BlinkAbility`.
+and not directly inside `ShiftAbility`.
 
 ---
 
-## 23. Air Blink modifier
+## 23. Air Shift modifier
 
-The first Blink modifier is:
+The first Shift modifier is:
 
 ```text
-AllowAirBlink
+airShift
 ```
 
 Default:
@@ -823,22 +823,22 @@ Conceptually:
 
 ```text
 PlayerSorceryData
-    Blink
-        AllowAirBlink
+    Shift
+        airShift
 ```
 
 ---
 
-## 24. Air Blink behavior
+## 24. Air Shift behavior
 
-Air Blink uses:
+Air Shift uses:
 
 ```text
 surface-first
 air-fallback
 ```
 
-Opening Air Blink must not replace normal surface targeting.
+Opening Air Shift must not replace normal surface targeting.
 
 Example:
 
@@ -847,17 +847,17 @@ aim slightly above roof
     ↓
 valid roof found
     ↓
-Blink onto roof
+Shift onto roof
 ```
 
-Even when Air Blink is unlocked.
+Even when Air Shift is unlocked.
 
 Only if no suitable surface exists:
 
 ```text
 surface not found
     ↓
-AllowAirBlink?
+airShift?
 ```
 
 If false:
@@ -870,22 +870,22 @@ If true:
 
 - validate an air destination;
 - ensure the player capsule fits;
-- Blink into the air.
+- Shift into the air.
 
-This prevents Air Blink from causing the player to hover above valid roofs when a normal landing point exists.
+This prevents Air Shift from causing the player to hover above valid roofs when a normal landing point exists.
 
 ---
 
-## 25. Blink cooldown
+## 25. Shift cooldown
 
 The generic ability system must support cooldowns.
 
-Blink's balance cooldown is not yet defined.
+Shift's balance cooldown is not yet defined.
 
 Provide a config entry such as:
 
 ```text
-BlinkCooldown
+Cooldown
 ```
 
 A temporary default of:
@@ -981,7 +981,7 @@ Preferred generic check:
 SorceryEquipmentService.HasSorceryFocus(player)
 ```
 
-Do not hardcode Blink to search for a specific item.
+Do not hardcode Shift to search for a specific item.
 
 ---
 
@@ -1006,7 +1006,7 @@ Exact method names may differ.
 Requirements:
 
 - abilities do not know equipment storage internals;
-- Blink does not inspect raw equipment state directly;
+- Shift does not inspect raw equipment state directly;
 - `AbilityController` uses the service for the generic focus requirement.
 
 ---
@@ -1038,7 +1038,7 @@ Then:
 - do not spend Eitr;
 - do not grant XP;
 - do not start cooldown;
-- do not invoke Blink teleport execution.
+- do not invoke Shift teleport execution.
 
 A localized failure message may be shown, e.g.:
 
@@ -1060,24 +1060,24 @@ Design goal:
 
 ```text
 Utility Sorcery skill 0:
-Blink cost = 20
+Shift cost = 20
 Mark bonus = 20
 
-→ enough for exactly one Blink
+→ enough for exactly one Shift
 ```
 
 At skill 100:
 
 ```text
-Blink cost = 10
+Shift cost = 10
 Mark bonus = 20
 
-→ enough for two Blinks
+→ enough for two Shifts
 ```
 
 The bonus is a property of the focus item.
 
-Do not hardcode `+20` in Blink or `AbilityController`.
+Do not hardcode `+20` in Shift or `AbilityController`.
 
 ---
 
@@ -1105,7 +1105,7 @@ Cooldown modifier
 other focus-specific bonuses
 ```
 
-without requiring changes to Blink.
+without requiring changes to Shift.
 
 ---
 
@@ -1119,7 +1119,7 @@ Disallowed behavior:
 Equip Mark
 → receive 20 current Eitr
 
-Blink
+Shift
 → 0 Eitr
 
 Unequip
@@ -1178,20 +1178,20 @@ Unequipping the Sorcery Focus must not clear the selected ability.
 Example:
 
 ```text
-SelectedAbility = Blink
+SelectedAbility = Shift
 Focus = none
 ```
 
-Blink remains selected but unavailable.
+Shift remains selected but unavailable.
 
 After equipping a valid focus again:
 
 ```text
-SelectedAbility = Blink
+SelectedAbility = Shift
 Focus = Sorcerer's Mark
 ```
 
-Blink becomes usable automatically.
+Shift becomes usable automatically.
 
 The player should not have to reselect the ability.
 
@@ -1212,10 +1212,10 @@ Minimum shape:
 ```json
 {
   "version": 1,
-  "selectedAbility": "blink",
+  "selectedAbility": "shift",
   "abilities": {
-    "blink": {
-      "allowAirBlink": false
+    "shift": {
+      "airShiftEnabled": false
     }
   }
 }
@@ -1265,7 +1265,7 @@ remote client
 dedicated server
 ```
 
-Blink must replicate correctly enough that other players see the player's resulting movement.
+Shift must replicate correctly enough that other players see the player's resulting movement.
 
 Do not create RPCs without an actual synchronization requirement.
 
@@ -1303,8 +1303,8 @@ Minimum localization coverage:
 Utility Sorcery
 Utility Sorcery description
 
-Blink
-Blink description
+Shift
+Shift description
 
 Sorcerer's Mark
 Sorcerer's Mark description
@@ -1313,8 +1313,8 @@ Sorcery Focus
 
 Focus required message
 
-Air Blink
-Air Blink description
+Air Shift
+Air Shift description
 ```
 
 Use stable, consistently prefixed localization tokens.
@@ -1326,19 +1326,18 @@ Use stable, consistently prefixed localization tokens.
 Minimum useful config entries:
 
 ```text
-BlinkBaseDistance = 10
-BlinkMaxDistance = 20
+BaseDistance = 10
+MaxDistance = 20
 
-BlinkBaseEitrCost = 20
-BlinkMinEitrCost = 10
+BaseEitrCost = 20
+MinEitrCost = 10
 
-BlinkCooldown
+Cooldown
 
-BlinkSkillGain
+SkillGain
 
 SorcerersMarkEitrBonus = 20
 
-AllowAirBlinkDebug
 ```
 
 Do not scatter balance magic numbers throughout gameplay code.
@@ -1431,9 +1430,9 @@ input
 → ability invocation path
 ```
 
-Do not implement Blink gameplay yet during this milestone.
+Do not implement Shift gameplay yet during this milestone.
 
-### Milestone 4 — Blink basic targeting
+### Milestone 4 — Shift basic targeting
 
 Implement:
 
@@ -1462,12 +1461,12 @@ window traversal
 roof detection via downward probe
 ```
 
-### Milestone 6 — Air Blink modifier
+### Milestone 6 — Air Shift modifier
 
 Implement:
 
 ```text
-AllowAirBlink
+airShift
 ```
 
 Initially test through debug/config.
@@ -1519,8 +1518,8 @@ Connect the focus requirement to the generic cast pipeline.
 Validate:
 
 ```text
-without Mark → Blink unavailable
-with Mark → Blink available
+without Mark → Shift unavailable
+with Mark → Shift available
 ```
 
 ### Milestone 10 — Multiplayer validation
@@ -1543,13 +1542,13 @@ dedicated server
 - custom skill exists;
 - range is 0–100;
 - skill level persists;
-- Blink grants XP only after successful teleport.
+- Shift grants XP only after successful teleport.
 
 ### Input
 
 - one global `UseAbility` action exists;
 - one global `SwitchAbility` action exists;
-- Blink does not read its own dedicated hotkey.
+- Shift does not read its own dedicated hotkey.
 
 ### Ability framework
 
@@ -1557,25 +1556,25 @@ dedicated server
 - ability selection uses stable IDs;
 - controller safely supports 0 / 1 / N abilities;
 - failed casts are represented explicitly;
-- generic code does not depend on Blink internals.
+- generic code does not depend on Shift internals.
 
-### Blink
+### Shift
 
-- Blink is the first ability;
+- Shift is the first ability;
 - range scales from 10 m to 20 m with Utility Sorcery;
 - Eitr cost scales from 20 to 10;
-- insufficient Eitr prevents Blink;
-- failed Blink does not spend Eitr;
-- Blink moves the player in the crosshair direction;
-- Blink cannot pass through a solid wall;
-- Blink can pass through a real narrow opening such as a window;
-- Blink can land on roofs/elevated surfaces;
-- Blink can find a surface below the direct aim line;
-- the real final destination never exceeds current Blink range;
-- Blink never places the player inside blocking geometry;
+- insufficient Eitr prevents Shift;
+- failed Shift does not spend Eitr;
+- Shift moves the player in the crosshair direction;
+- Shift cannot pass through a solid wall;
+- Shift can pass through a real narrow opening such as a window;
+- Shift can land on roofs/elevated surfaces;
+- Shift can find a surface below the direct aim line;
+- the real final destination never exceeds current Shift range;
+- Shift never places the player inside blocking geometry;
 - a vertical wall is not considered valid ground;
-- without Air Blink a surface is required;
-- with Air Blink a valid air destination is allowed;
+- without Air Shift a surface is required;
+- with Air Shift a valid air destination is allowed;
 - valid surfaces retain priority over air destinations.
 
 ### Sorcerer's Mark
@@ -1592,11 +1591,11 @@ dedicated server
 
 ### Ability requirement
 
-- Blink cannot be used without a valid Sorcery Focus;
+- Shift cannot be used without a valid Sorcery Focus;
 - failed focus requirement does not spend Eitr;
 - no XP is granted;
 - no cooldown starts;
-- removing the focus does not clear the selected Blink;
+- removing the focus does not clear the selected Shift;
 - re-equipping the focus restores ability usability automatically.
 
 ### Multiplayer
@@ -1605,7 +1604,7 @@ dedicated server
 - core systems work for host;
 - core systems work for remote client;
 - core systems work on dedicated server;
-- other players observe Blink movement correctly;
+- other players observe Shift movement correctly;
 - no persistent exception/error spam is introduced.
 
 ---
@@ -1615,7 +1614,7 @@ dedicated server
 When choosing between:
 
 ```text
-implement Blink as quickly as possible
+implement Shift as quickly as possible
 ```
 
 and:

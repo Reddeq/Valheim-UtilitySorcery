@@ -8,7 +8,7 @@ internal static class TelekinesisChecks
 {
     internal static void Run(Action<bool, string> check)
     {
-        check(TelekinesisIds.Ability == "Telekinesis", "Telekinesis retains the requested case-sensitive ID");
+        check(AbilityIds.Telekinesis == "telekinesis", "Telekinesis uses the canonical lowercase ability ID");
         check(TelekinesisBalance.AtSkill(0, 15, 30) == 15 && TelekinesisBalance.AtSkill(100, 15, 30) == 30
             && TelekinesisBalance.AtSkill(50, 15, 30) == 22.5f, "Telekinesis range endpoints and midpoint");
         check(TelekinesisBalance.AtSkill(0, 5, 1) == 5 && TelekinesisBalance.AtSkill(100, 5, 1) == 1
@@ -62,19 +62,19 @@ internal static class TelekinesisChecks
 
         var data = new PlayerSorceryData { version = 2 };
         SorceryProgression.Initiate(data);
-        SorceryProgression.Learn(data, ModConstants.BlinkId);
-        SorceryProgression.Assign(data, 1, ModConstants.BlinkId);
-        var savedBlink = SorceryDataCodec.Serialize(data);
-        check(SorceryProgression.FindAbility(data, TelekinesisIds.Ability) == null, "Existing characters do not automatically learn Telekinesis");
-        check(SorceryProgression.Learn(data, TelekinesisIds.Ability)
-            && !SorceryProgression.Learn(data, TelekinesisIds.Ability), "Explicit Telekinesis learning is idempotent");
-        check(SorceryProgression.Selected(data) == ModConstants.BlinkId, "Learning Telekinesis preserves the assigned Blink slot");
-        SorceryProgression.Assign(data, 1, TelekinesisIds.Ability);
+        SorceryProgression.Learn(data, AbilityIds.Shift);
+        SorceryProgression.Assign(data, 1, AbilityIds.Shift);
+        var savedShift = SorceryDataCodec.Serialize(data);
+        check(SorceryProgression.FindAbility(data, AbilityIds.Telekinesis) == null, "Existing characters do not automatically learn Telekinesis");
+        check(SorceryProgression.Learn(data, AbilityIds.Telekinesis)
+            && !SorceryProgression.Learn(data, AbilityIds.Telekinesis), "Explicit Telekinesis learning is idempotent");
+        check(SorceryProgression.Selected(data) == AbilityIds.Shift, "Learning Telekinesis preserves the assigned Shift slot");
+        SorceryProgression.Assign(data, 1, AbilityIds.Telekinesis);
         var loaded = SorceryDataCodec.Deserialize(SorceryDataCodec.Serialize(data), out _);
-        check(SorceryProgression.Selected(loaded) == TelekinesisIds.Ability
-            && SorceryProgression.FindAbility(loaded, ModConstants.BlinkId) != null, "Telekinesis learning and assignment survive actual codec round trip");
-        loaded = SorceryDataCodec.Deserialize(savedBlink, out _);
-        check(SorceryProgression.Selected(loaded) == ModConstants.BlinkId, "Pre-Telekinesis save still loads unchanged");
+        check(SorceryProgression.Selected(loaded) == AbilityIds.Telekinesis
+            && SorceryProgression.FindAbility(loaded, AbilityIds.Shift) != null, "Telekinesis learning and assignment survive actual codec round trip");
+        loaded = SorceryDataCodec.Deserialize(savedShift, out _);
+        check(SorceryProgression.Selected(loaded) == AbilityIds.Shift, "Pre-Telekinesis save still loads unchanged");
     }
 
     private static Vector3 Acceleration(Vector3 error, Vector3 velocity, float mass, float skill, float dt) =>

@@ -10,8 +10,8 @@ MaterialPropertyBlock, сохраняя крепление к Spine2, полож
 способность. Параллельных корутин нет.
 
 `SorceryEffectRegistry` регистрирует основной, дополнительный и вспышечный цвета,
-а также ресурс руны. Проверок ID Blink/Telekinesis в контроллере цвета нет.
-Фиолетовый Blink: `#A475FF`; голубой Telekinesis: `#55CFFF`.
+а также ресурс руны. Проверок ID Shift/Telekinesis в контроллере цвета нет.
+Фиолетовый Shift: `#A475FF`; голубой Telekinesis: `#55CFFF`.
 Смена цвета занимает 0,25 с; ошибка — 0,4 с; бросок — 0,2 с;
 выход из удержания — 0,25 с; нарастание яркости — 2,5 с.
 
@@ -80,12 +80,12 @@ RPC для этого не добавлены. Локальный бросок �
 | --- | --- | --- |
 | `ability_error` | `assets/audio/error.wav` | SorceryAudioRegistry, PCM16 |
 | `ability_switch` | `assets/audio/rune_change.wav` | SorceryAudioRegistry, PCM16 |
-| `telekinezis_loop` | `assets/audio/telekinezis_loop.wav` | SorceryAudioRegistry, отдельный зацикленный AudioSource при удержании |
-| `telekinesis_grab` | `assets/audio/telekinezis_grab.wav` | Первый звук предоставленного telekinezis_throw.wav |
-| `telekinesis_throw` | `assets/audio/telekinezis_throw_last.wav` | Последний звук предоставленного telekinezis_throw.wav |
-| `blink_cast` | `assets/audio/blink.wav` | Сохранён существующий BlinkAudioSystem и его сетевой пространственный звук |
-| руна Telekinesis | `assets/textures/telekinezis.png` | MarkRuneManager, предоставленная прозрачная PNG Уруз |
-| руна Blink | `assets/textures/shift.png` | Сохранён MarkRuneManager |
+| `telekinezis_loop` | `assets/audio/telekinesis_loop.wav` | SorceryAudioRegistry, отдельный зацикленный AudioSource при удержании |
+| `telekinesis_grab` | `assets/audio/telekinesis_grab.wav` | Первый звук предоставленного telekinezis_throw.wav |
+| `telekinesis_throw` | `assets/audio/telekinesis_throw_last.wav` | Последний звук предоставленного telekinezis_throw.wav |
+| `shift_cast` | `assets/audio/shift.wav` | Сохранён существующий ShiftAudioSystem и его сетевой пространственный звук |
+| руна Telekinesis | `assets/textures/telekinesis.png` | MarkRuneManager, предоставленная прозрачная PNG Уруз |
+| руна Shift | `assets/textures/shift.png` | Сохранён MarkRuneManager |
 
 Никакие звуки и руны не создавались и не подбирались. Проверен формат обоих
 новых звуков: PCM16 stereo, 44100 Hz, по 1 с. Производственный decoder также
@@ -150,7 +150,7 @@ System.IO.Compression; новые предупреждения не подавл
 
 Ручные проверки (обязательны перед приёмкой):
 
-1. Выбрать Blink/Telekinesis, проверить фиолетовый/голубой цвета, правильные руны,
+1. Выбрать Shift/Telekinesis, проверить фиолетовый/голубой цвета, правильные руны,
    переход 0,25 с и всплеск от Метки. Быстро переключать 20–30 раз, повторно
    назначать тот же ID через существующий UI; лишних эффектов быть не должно.
 2. Вызвать ошибки: недостаток эйтра, cooldown, отсутствие Focus, неверная цель,
@@ -230,7 +230,7 @@ AudioSource не исключали ReverbZone/эффекты слушателя
 явно отключены эффекты источника/слушателя и реверберация, pitch равен 1.
 Один голос Stop/Play заменяет предыдущее воспроизведение при новом событии,
 поэтому быстрые ошибки/переключения могут обрезать прежний звук, но не накапливают
-его хвосты. Для BlinkAudioSystem также отключена добавочная обработка;
+его хвосты. Для ShiftAudioSystem также отключена добавочная обработка;
 пространственное затухание, настройки pitch/volume и сетевые события сохранены.
 Исходные WAV и баланс не изменены. Новых файлов не создано; изменены эти два
 аудиокласса и данный отчёт. Отклонений от игрового ТЗ нет.
@@ -243,7 +243,7 @@ Release build успешен, 835 проверок пройдены; остал�
 
 ## Звук удержания Телекинеза
 
-Предоставленный `assets/audio/telekinezis_loop.wav` зарегистрирован с постоянным
+Предоставленный `assets/audio/telekinesis_loop.wav` зарегистрирован с постоянным
 ID `telekinezis_loop` и условно включён в сборку. Формат: PCM16 stereo, 44100 Hz,
 длительность после удаления конечной паузы — 0,776485 с (первоначально 1 с).
 
@@ -274,7 +274,7 @@ server. Проверить отсутствие зависшего звука и
 
 ## Удаление паузы из loop-файла
 
-Из `assets/audio/telekinezis_loop.wav` удалён практически бесшумный конечный
+Из `assets/audio/telekinesis_loop.wav` удалён практически бесшумный конечный
 хвост длительностью 0,208503 с (остаточные значения PCM до 2 единиц исключены).
 Стык сглажен перекрытием исходного хвоста и начала на 15,011 мс. Внутренняя
 часть записи сохранена побитно; последние/первые samples нового цикла идут
@@ -290,7 +290,7 @@ server. Проверить отсутствие зависшего звука и
 
 ## Первый и последний звуки telekinezis_throw
 
-Из предоставленного `assets/audio/telekinezis_throw.wav` с четырьмя резкими
+Из предоставленного `assets/audio/telekinesis_throw.wav` с четырьмя резкими
 звуками выделены:
 
 - `telekinezis_grab.wav`: первый звук, исходный интервал 0–0,184399 с.

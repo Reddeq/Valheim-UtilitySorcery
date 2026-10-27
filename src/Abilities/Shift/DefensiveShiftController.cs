@@ -1,0 +1,183 @@
+using System;
+using HarmonyLib;
+using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.UI;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Abilities.Shift
+{
+    [DisallowMultipleComponent]
+    internal sealed class DefensiveShiftController : MonoBehaviour
+    {
+        private static readonly AccessTools.FieldRef<Player, float> QueueTimer = AccessTools.FieldRefAccess<Player, float>("m_queuedDodgeTimer");
+        private static readonly AccessTools.FieldRef<Player, Vector3> QueueDirection = AccessTools.FieldRefAccess<Player, Vector3>("m_queuedDodgeDir");
+        private static readonly AccessTools.FieldRef<Player, bool> InvincibleCached = AccessTools.FieldRefAccess<Player, bool>("m_dodgeInvincibleCached");
+        private static readonly Action<Player, long, float> SpendEitr = (Action<Player, long, float>)Delegate.CreateDelegate(
+            typeof(Action<Player, long, float>), AccessTools.Method(typeof(Player), "RPC_UseEitr"));
+        private static readonly Action<Player> ClearActions = (Action<Player>)Delegate.CreateDelegate(
+            typeof(Action<Player>), AccessTools.Method(typeof(Player), "ClearActionQueue"));
+        private readonly DefensiveShiftTargetResolver resolver = new DefensiveShiftTargetResolver();
+        private readonly ShiftTeleport teleport = new ShiftTeleport();
+        private readonly DefensiveDodgeClock dodge = new DefensiveDodgeClock();
+        private Player player;
+        private ZNetView view;
+        private DefensiveShiftService service;
+        private double ready;
+        private int lastPassiveFrame = -1;
+        private bool stopped, ownsImmunity;
+        private float nextPassiveDiagnostic;
+        private string lastPassiveDiagnostic;
+        internal bool ReserveAvailable;
+        internal void PublishReserveState(bool selected)
+        {
+            if (!view || !view.IsValid() || !PlayerAuthority.IsLocalOwner(player)) return;
+            var state = !selected ? Equipment.PassiveEffectState.Disabled
+                : ReserveAvailable ? Equipment.PassiveEffectState.Ready : Equipment.PassiveEffectState.Unavailable;
+            var zdo = view.GetZDO();
+            if (zdo.GetInt(SorceryZdoKeys.DefensiveShift.PassiveIndicator, 0) != (int)state)
+                zdo.Set(SorceryZdoKeys.DefensiveShift.PassiveIndicator, (int)state);
+        }
+        // Do not expose this clock as Player.InDodge: Humanoid.IsBlocking uses that
+        // method to drop the shield/combat stance. Only queue handling and the native
+        // immunity cache need our separate defensive state.
+        internal void Initialize(Player owner, DefensiveShiftService services)
+        {
+            player = owner; view = owner.GetComponent<ZNetView>(); service = services;
+            RestoreCooldown();
+            owner.m_onDeath += Death;
+        }
+        internal static double Now => ZNet.instance ? ZNet.instance.GetTime().Ticks / (double)TimeSpan.TicksPerSecond : 0;
+        private void RestoreCooldown()
+        {
+            if (!ZNet.instance || !view || !view.IsValid()) return;
+            var data = service.Progression.Snapshot(player);
+            var saved = data != null && data.passiveDefensiveShiftCooldownWorld == ZNet.instance.GetWorldUID()
+                ? data.passiveDefensiveShiftCooldownUntil : 0;
+            ready = Math.Max(saved, view.GetZDO().GetLong(SorceryZdoKeys.DefensiveShift.Cooldown, 0) / (double)TimeSpan.TicksPerSecond);
+            // Publish the restored gameplay deadline too, so late observers see the
+            // same cooldown without loading another player's progression data.
+            if (PlayerAuthority.IsLocalOwner(player))
+                view.GetZDO().Set(SorceryZdoKeys.DefensiveShift.Cooldown, (long)(ready * TimeSpan.TicksPerSecond));
+        }
+        internal bool UpdateDodge(float dt)
+        {
+            if (stopped || !service.Eligible(player)) { CancelDodge(); return false; }
+            if (dodge.Running)
+            {
+                dodge.Tick(dt);
+                QueueTimer(player) = Mathf.Max(0, QueueTimer(player) - dt);
+                SetImmunity(dodge.Invincible);
+                return true;
+            }
+            if (ownsImmunity) SetImmunity(false);
+            // A previous owner can disappear during immunity. Clear only our stale
+            // state on takeover, before vanilla compares its own cached dodge flag.
+            if (view.GetZDO().GetLong(SorceryZdoKeys.DefensiveShift.ImmunityUntil, 0) != 0) SetImmunity(false);
+            if (QueueTimer(player) - dt <= 0 || !service.Config.ActiveDefensiveShiftEnabled.Value
+                || !service.ModifierEnabled(player, ModifierIds.ActiveDefensiveShift) || SorceryUI.GameplayBlocked
+                || !player.IsOnGround() || player.InAttack() || player.IsEncumbered() || player.InDodge() || player.IsStaggering()) return false;
+            var cost = DefensiveShiftRules.Interpolate(service.Skills.GetLevel(player), service.Config.ActiveDefensiveShiftEitrCostMinSkill.Value,
+                service.Config.ActiveDefensiveShiftEitrCostMaxSkill.Value);
+            // Native HaveEitr uses > rather than >= and UseEitr scales by world rate.
+            // This modifier specifies an exact cost, so use the verified owner debit
+            // method once, without adding ordinary Shift or stamina costs.
+            if (player.GetEitr() < cost || !resolver.TryResolve(player, QueueDirection(player),
+                    service.Config.ActiveDefensiveShiftDistance.Value, service.Balance.ShiftMaxSlope.Value, out var destination)) return false;
+            var origin = player.transform.position;
+            try
+            {
+                if (!teleport.Execute(player, origin, destination).Success) { dodge.Cancel(); return false; }
+            }
+            catch (Exception error) { dodge.Cancel(); service.Log.LogError("Active Defensive Shift execution failed: " + error); return false; }
+            QueueTimer(player) = 0;
+            ClearActions(player);
+            if (cost > 0) SpendEitr(player, 0, cost);
+            dodge.Begin();
+            SetImmunity(true);
+            service.Effects.EmitDefensive(player, origin, destination, false);
+            return true;
+        }
+        private void SetImmunity(bool value)
+        {
+            if (!value && player) InvincibleCached(player) = false;
+            if (!view || !view.IsValid() || !view.IsOwner()) { ownsImmunity = false; return; }
+            InvincibleCached(player) = value;
+            view.GetZDO().Set(ZDOVars.s_dodgeinv, value);
+            view.GetZDO().Set(SorceryZdoKeys.DefensiveShift.ImmunityUntil, value
+                ? (long)((Now + dodge.RemainingImmunity) * TimeSpan.TicksPerSecond) : 0L);
+            ownsImmunity = value;
+        }
+        private void CancelDodge()
+        {
+            dodge.Cancel();
+            if (ownsImmunity) SetImmunity(false);
+        }
+        internal bool TryPrevent(HitData hit)
+        {
+            if (stopped || !service.Eligible(player) || !service.Config.PassiveDefensiveShiftEnabled.Value
+                || !service.ModifierEnabled(player, ModifierIds.PassiveDefensiveShift) || lastPassiveFrame == Time.frameCount) return false;
+            ready = Math.Max(ready, view.GetZDO().GetLong(SorceryZdoKeys.DefensiveShift.Cooldown, 0) / (double)TimeSpan.TicksPerSecond);
+            if (Now < ready || !DefensiveShiftDamagePolicy.Direct(hit)
+                || player.GetHealth() <= 0 || hit.m_dodgeable && player.IsDodgeInvincible()) return false;
+            var attacker = hit.GetAttacker();
+            if (hit.HaveAttacker() && !attacker || attacker is Player && !player.IsPVPEnabled() && !hit.m_ignorePVP) return false;
+            // A fresh food calculation includes focus/food/other max modifiers and
+            // clamps current Eitr before checking the reservation, without accumulation.
+            service.Equipment.Recalculate(player);
+            if (!ReserveAvailable)
+            {
+                DiagnosePassive("insufficient unreserved maximum Eitr (available max=" + player.GetMaxEitr()
+                    + ", reserve=" + DefensiveShiftRules.Interpolate(service.Skills.GetLevel(player),
+                        service.Config.PassiveDefensiveShiftEitrReserveMinSkill.Value, service.Config.PassiveDefensiveShiftEitrReserveMaxSkill.Value) + ")");
+                return false;
+            }
+            if (player.InGodMode() || player.IsDebugFlying())
+            { DiagnosePassive("god mode or debug flight is active; native protection takes priority"); return false; }
+            var preview = hit.Clone();
+            if (attacker && !attacker.IsPlayer() && Game.instance)
+                preview.ApplyModifier(Game.instance.GetDifficultyDamageScalePlayer(player.transform.position) * Game.m_enemyDamageRate);
+            if (!DefensiveShiftDamagePolicy.WouldDamage(player, preview))
+            { DiagnosePassive("hit is absorbed by native block, shield or resistance"); return false; }
+            if (!resolver.TryEscape(player, hit, service.Config, service.Balance.ShiftMaxSlope.Value, out var destination))
+            { DiagnosePassive("no safe supported escape destination/path"); return false; }
+            var origin = player.transform.position;
+            try { if (!teleport.Execute(player, origin, destination).Success) return false; }
+            catch (Exception error) { service.Log.LogError("Passive Defensive Shift execution failed: " + error); return false; }
+            lastPassiveFrame = Time.frameCount;
+            ready = Now + service.Config.PassiveDefensiveShiftCooldown.Value;
+            view.GetZDO().Set(SorceryZdoKeys.DefensiveShift.Cooldown, (long)(ready * TimeSpan.TicksPerSecond));
+            // Additive v3 save fields retain cooldown on reconnect in the same world.
+            if (!service.Progression.Update(player, data =>
+                { data.passiveDefensiveShiftCooldownWorld = ZNet.instance.GetWorldUID(); data.passiveDefensiveShiftCooldownUntil = ready; return true; }))
+                service.Log.LogWarning("Passive Shift succeeded, but cooldown could not be saved; live ZDO cooldown retained.");
+            service.Effects.EmitDefensive(player, origin, destination, true);
+            return true;
+        }
+        private void DiagnosePassive(string reason)
+        {
+            if (!service.Balance.DebugMode.Value && !service.Balance.EnableDebugLogging.Value
+                || lastPassiveDiagnostic == reason || Time.unscaledTime < nextPassiveDiagnostic) return;
+            lastPassiveDiagnostic = reason;
+            nextPassiveDiagnostic = Time.unscaledTime + 3;
+            service.Log.LogInfo("[Defensive Shift] Passive skipped: " + reason);
+        }
+        internal void Reload() { CancelDodge(); ready = 0; lastPassiveFrame = -1; RestoreCooldown(); }
+        private void Death() { CancelDodge(); ReserveAvailable = false; service.Recalculate(player); }
+        internal void Shutdown()
+        {
+            if (stopped) return;
+            stopped = true; CancelDodge(); PublishReserveState(false);
+            if (player) player.m_onDeath -= Death;
+        }
+        private void OnDisable() => CancelDodge();
+        private void Update()
+        {
+            // This only guards a running dodge. Native owner-only UpdateDodge no
+            // longer runs after losing ownership, so it cannot clear our local clock.
+            if (dodge.Running && (!PlayerAuthority.IsLocalOwner(player) || !PlayerAuthority.IsWorldReady
+                || player.IsDead() || player.IsTeleporting() || player.InCutscene())) CancelDodge();
+        }
+        private void OnDestroy() => Shutdown();
+    }
+}
+

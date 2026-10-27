@@ -29,19 +29,19 @@ namespace ReddeqsUtilitySorcery.Items
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null
                 || (ZNet.instance && ZNet.instance.IsDedicated())) return;
-            var blink = itemId == SorceryPrefabIds.Items.RunicAntler || itemId == SorceryPrefabIds.Items.BlinkRuneHide
+            var shift = itemId == SorceryPrefabIds.Items.RunicAntler || itemId == SorceryPrefabIds.Items.ShiftRuneHide
                 || itemId == SorceryPrefabIds.Items.RunicVenison;
-            var hide = itemId == SorceryPrefabIds.Items.BlinkRuneHide || itemId == SorceryPrefabIds.Items.TelekinesisRuneHide;
-            if (!blink && !hide && itemId != SorceryPrefabIds.Items.RunicClaw) return;
+            var hide = itemId == SorceryPrefabIds.Items.ShiftRuneHide || itemId == SorceryPrefabIds.Items.TelekinesisRuneHide;
+            if (!shift && !hide && itemId != SorceryPrefabIds.Items.RunicClaw) return;
             try
             {
-                var palette = effects.Resolve(blink ? ModConstants.BlinkId : TelekinesisIds.Ability);
+                var palette = effects.Resolve(shift ? AbilityIds.Shift : AbilityIds.Telekinesis);
                 if (palette == null) throw new InvalidOperationException("Item visual palette is unavailable.");
                 if (itemId == SorceryPrefabIds.Items.RunicClaw) ReplaceClawMesh(prefab);
                 Color32[] glyph = null;
                 if (hide)
                 {
-                    var rune = runes.Resolve(blink ? ModConstants.BlinkId : TelekinesisIds.Ability);
+                    var rune = runes.Resolve(shift ? AbilityIds.Shift : AbilityIds.Telekinesis);
                     if (!rune) throw new InvalidOperationException("Hide rune texture is unavailable.");
                     var readable = ReadTexture(rune);
                     try { glyph = readable.GetPixels32(); }

@@ -11,8 +11,8 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Abilities
         {
-            public const string BlinkDescription = "$reddequs_ability_blink_description";
-            public const string BlinkName = "$reddequs_ability_blink_name";
+            public const string ShiftDescription = "$reddequs_ability_shift_description";
+            public const string ShiftName = "$reddequs_ability_shift_name";
             public const string TelekinesisDescription = "$reddequs_ability_telekinesis_description";
             public const string TelekinesisName = "$reddequs_ability_telekinesis_name";
         }
@@ -21,8 +21,8 @@ namespace ReddeqsUtilitySorcery.Localization
         {
             public const string ActiveDefensiveShiftDescription = "$reddequs_modifier_active_defensive_shift_description";
             public const string ActiveDefensiveShiftName = "$reddequs_modifier_active_defensive_shift_name";
-            public const string AirBlinkDescription = "$reddequs_modifier_air_blink_description";
-            public const string AirBlinkName = "$reddequs_modifier_air_blink_name";
+            public const string AirShiftDescription = "$reddequs_modifier_air_shift_description";
+            public const string AirShiftName = "$reddequs_modifier_air_shift_name";
             public const string OffensiveShiftDescription = "$reddequs_modifier_offensive_shift_description";
             public const string OffensiveShiftName = "$reddequs_modifier_offensive_shift_name";
             public const string PassiveDefensiveShiftDescription = "$reddequs_modifier_passive_defensive_shift_description";
@@ -31,8 +31,8 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Items
         {
-            public const string BlinkRuneHideDescription = "$reddequs_item_blink_rune_hide_description";
-            public const string BlinkRuneHideName = "$reddequs_item_blink_rune_hide_name";
+            public const string ShiftRuneHideDescription = "$reddequs_item_shift_rune_hide_description";
+            public const string ShiftRuneHideName = "$reddequs_item_shift_rune_hide_name";
             public const string DreamPotionDescription = "$reddequs_item_dream_potion_description";
             public const string DreamPotionName = "$reddequs_item_dream_potion_name";
             public const string RunicAntlerDescription = "$reddequs_item_runic_antler_description";

@@ -3,8 +3,8 @@
 Текущий стандарт ключей: `reddequs_<category>_<subject>_<purpose>` в lowercase snake_case. Примеры:
 
 - `reddequs_skill_utility_sorcery_name`
-- `reddequs_ability_blink_name`
-- `reddequs_modifier_air_blink_description`
+- `reddequs_ability_shift_name`
+- `reddequs_modifier_air_shift_description`
 - `reddequs_item_runic_antler_name`
 - `reddequs_creature_runic_bear_description`
 - `reddequs_effect_dreaming_name`
@@ -16,7 +16,7 @@
 
 ```csharp
 SorceryLocalizationKeys.Items.RunicAntlerName
-SorceryLocalizationKeys.Modifiers.AirBlinkDescription
+SorceryLocalizationKeys.Modifiers.AirShiftDescription
 SorceryLocalizationKeys.UI.TranceTitle
 ```
 

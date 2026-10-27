@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Localization;
 using System;
 using System.Collections.Generic;
@@ -79,7 +80,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             var pkg = DreamManager.Packet(op, request);
             pkg.Write(data == null ? "" : JsonUtility.ToJson(data)); pkg.Write(room); pkg.Write(message);
-            router.InvokeRoutedRPC(target, DreamIds.Reply, pkg);
+            router.InvokeRoutedRPC(target, SorceryRpcIds.Dream.Reply, pkg);
         }
         internal void Receive(long sender, ZPackage pkg)
         {

@@ -21,7 +21,7 @@ namespace ReddeqsUtilitySorcery.Progression
         public SorceryPersistence(ManualLogSource logger) => this.logger = logger;
         private PlayerSorceryData Read(Player player)
         {
-            player.m_customData.TryGetValue(ModConstants.PlayerDataKey, out var json);
+            player.m_customData.TryGetValue(SorcerySaveKeys.Progression, out var json);
             if (cache.TryGetValue(player, out var cached) && cached.Json == json) return cached.Data;
             cache.Remove(player);
             PlayerSorceryData data;
@@ -51,7 +51,7 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             if (double.IsNaN(data.passiveDefensiveShiftCooldownUntil) || double.IsInfinity(data.passiveDefensiveShiftCooldownUntil)
                 || data.passiveDefensiveShiftCooldownUntil < 0) throw new FormatException("Invalid defensive Shift cooldown.");
-            if (data.slots == null || data.learnedAbilities == null || data.learnedModifiers == null || data.abilities?.blink == null)
+            if (data.slots == null || data.learnedAbilities == null || data.learnedModifiers == null || data.abilities?.shift == null)
                 throw new FormatException("Incomplete progression data.");
             if (data.claimedMarkTiers == null) throw new FormatException("Missing Mark claim history.");
             var claimedTiers = new HashSet<int>();
@@ -95,7 +95,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 var json = SorceryDataCodec.Serialize(data);
                 // Verify the actual saved format before committing, not only the in-memory model.
                 Validate(SorceryDataCodec.Deserialize(json, out _));
-                player.m_customData[ModConstants.PlayerDataKey] = json;
+                player.m_customData[SorcerySaveKeys.Progression] = json;
                 cache.Remove(player);
                 cache.Add(player, new CachedProgression { Json = json, Data = data });
                 if (previousSelection != SorceryProgression.Selected(data)) NotifySelectionChanged(player);
@@ -116,8 +116,8 @@ namespace ReddeqsUtilitySorcery.Progression
             catch (Exception exception) { logger.LogWarning("Selection visual notification failed: " + exception); }
         }
         public string SelectedAbility(Player player) => CanWrite(player) ? SorceryProgression.Selected(Read(player)) : null;
-        public bool AllowsAirBlink(Player player) => CanWrite(player)
-            && SorceryProgression.Parameter(Read(player), ModConstants.BlinkId, ModConstants.AllowAirBlinkParameter);
+        public bool AllowsAirShift(Player player) => CanWrite(player)
+            && SorceryProgression.Parameter(Read(player), AbilityIds.Shift, ModifierIds.AirShift);
         internal bool ModifierEnabled(Player player, string abilityId, string id) => CanWrite(player)
             && SorceryProgression.Parameter(Read(player), abilityId, id);
         internal bool AbilityAssigned(Player player, string id) => CanWrite(player)

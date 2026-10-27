@@ -1,6 +1,6 @@
 using System;
 using UnityEngine;
-using ReddeqsUtilitySorcery.Abilities.Blink;
+using ReddeqsUtilitySorcery.Abilities.Shift;
 using ReddeqsUtilitySorcery.Progression;
 
 internal static class OffensiveShiftChecks
@@ -31,24 +31,24 @@ internal static class OffensiveShiftChecks
             "both exact range boundaries are accepted");
         var data = new PlayerSorceryData { version = 3 };
         SorceryProgression.FirstAwakening(data);
-        check(!SorceryProgression.LearnModifier(data, "blink", "offensiveShift"), "offensive learning requires the base ability");
-        SorceryProgression.Learn(data, "blink");
-        SorceryProgression.Assign(data, 1, "blink");
-        foreach (var id in new[] { "allowAirBlink", "activeDefensiveShift", "passiveDefensiveShift", "offensiveShift" })
-        { SorceryProgression.LearnModifier(data, "blink", id); SorceryProgression.SetParameter(data, "blink", id, true); }
+        check(!SorceryProgression.LearnModifier(data, "shift", "offensiveShift"), "offensive learning requires the base ability");
+        SorceryProgression.Learn(data, "shift");
+        SorceryProgression.Assign(data, 1, "shift");
+        foreach (var id in new[] { "airShift", "activeDefensiveShift", "passiveDefensiveShift", "offensiveShift" })
+        { SorceryProgression.LearnModifier(data, "shift", id); SorceryProgression.SetParameter(data, "shift", id, true); }
         var loaded = SorceryDataCodec.Copy(data);
-        check(SorceryProgression.Parameter(loaded, "blink", "offensiveShift") && loaded.slots.Count == 1,
+        check(SorceryProgression.Parameter(loaded, "shift", "offensiveShift") && loaded.slots.Count == 1,
             "offensive learned/enabled state survives native production JSON without granting slots");
-        check(!SorceryProgression.LearnModifier(loaded, "blink", "offensiveShift"), "offensive modifier cannot be learned twice");
-        SorceryProgression.RevokeModifier(loaded, "blink", "offensiveShift");
-        check(!SorceryProgression.Parameter(loaded, "blink", "offensiveShift")
-            && SorceryProgression.Parameter(loaded, "blink", "allowAirBlink")
-            && SorceryProgression.Parameter(loaded, "blink", "activeDefensiveShift")
-            && SorceryProgression.Parameter(loaded, "blink", "passiveDefensiveShift"),
+        check(!SorceryProgression.LearnModifier(loaded, "shift", "offensiveShift"), "offensive modifier cannot be learned twice");
+        SorceryProgression.RevokeModifier(loaded, "shift", "offensiveShift");
+        check(!SorceryProgression.Parameter(loaded, "shift", "offensiveShift")
+            && SorceryProgression.Parameter(loaded, "shift", "airShift")
+            && SorceryProgression.Parameter(loaded, "shift", "activeDefensiveShift")
+            && SorceryProgression.Parameter(loaded, "shift", "passiveDefensiveShift"),
             "revoking offensive upgrade preserves all pre-existing Shift modifiers");
         var old = new PlayerSorceryData { version = 3 };
-        SorceryProgression.FirstAwakening(old); SorceryProgression.Learn(old, "blink");
-        check(!SorceryProgression.ModifierLearned(SorceryDataCodec.Copy(old), "blink", "offensiveShift"),
+        SorceryProgression.FirstAwakening(old); SorceryProgression.Learn(old, "shift");
+        check(!SorceryProgression.ModifierLearned(SorceryDataCodec.Copy(old), "shift", "offensiveShift"),
             "old character saves do not receive a free offensive unlock");
         const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic
             | System.Reflection.BindingFlags.Instance;

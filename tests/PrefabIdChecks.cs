@@ -30,8 +30,8 @@ internal static class PrefabIdChecks
             var text = File.ReadAllText(file);
             if (!string.Equals(Path.GetFullPath(file), catalog, StringComparison.OrdinalIgnoreCase))
                 check(!Regex.IsMatch(text, "\"ReddeqUS_[^\"]+\""), "content literals have one authoritative source: " + Path.GetRelativePath(root.FullName, file));
-            // Match whole literals, so existing US_RunicDeer_* RPC names remain valid.
-            check(!Regex.IsMatch(text, "\"(?:US_(?:EnchantedAntler|BlinkRuneHide|RunicClaw|TelekinesisRuneHide|RunicVenison|RunicDeer|RunicBear|RunicBear_sleeping|RunicBearStone)|Reddeq_(?:SorcerersPotion|SorcerersMark|SorcerersMark_Visual)|SorceryDreamPotion|RUS_DreamRoom_v1|SE_SorceryDreaming|ReddeqUS_EnchantedAntler)\""),
+            // Match whole literals; protocol IDs are audited separately.
+            check(!Regex.IsMatch(text, "\"(?:US_(?:EnchantedAntler|ShiftRuneHide|RunicClaw|TelekinesisRuneHide|RunicVenison|RunicDeer|RunicBear|RunicBear_sleeping|RunicBearStone)|Reddeq_(?:SorcerersPotion|SorcerersMark|SorcerersMark_Visual)|SorceryDreamPotion|RUS_DreamRoom_v1|SE_SorceryDreaming|ReddeqUS_EnchantedAntler)\""),
                 "no obsolete content literals: " + Path.GetRelativePath(root.FullName, file));
         }
     }

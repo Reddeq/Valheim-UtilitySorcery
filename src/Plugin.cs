@@ -6,7 +6,7 @@ using BepInEx;
 using Jotunn.Managers;
 using Jotunn.Utils;
 using ReddeqsUtilitySorcery.Abilities;
-using ReddeqsUtilitySorcery.Abilities.Blink;
+using ReddeqsUtilitySorcery.Abilities.Shift;
 using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using ReddeqsUtilitySorcery.Progression;
 using ReddeqsUtilitySorcery.Creatures;
@@ -32,7 +32,7 @@ namespace ReddeqsUtilitySorcery
         private SorceryInput input;
         private SorceryEffectSystem sorceryEffects;
         private TelekinesisNetworkManager telekinesisNetwork;
-        private BlinkEffectsSystem blinkEffects;
+        private ShiftEffectsSystem shiftEffects;
         private DefensiveShiftService defensiveShifts;
         private SorcerersMark mark;
         private AzuEpiBridge azuEpi;
@@ -62,15 +62,15 @@ namespace ReddeqsUtilitySorcery
                 AbilityEffectEvents.Log = Logger;
                 var effectSettings = new SorceryEffectConfig(Config);
                 var effectRegistry = new SorceryEffectRegistry();
-                effectRegistry.Register(ModConstants.BlinkId, new AbilityEffectDefinition(new Color(164f/255f,117f/255f,1f), new Color(0.8f,0.65f,1f), new Color(0.9f,0.8f,1f), ModConstants.BlinkRuneTextureResource));
-                effectRegistry.Register(TelekinesisIds.Ability, new AbilityEffectDefinition(new Color(85f/255f,207f/255f,1f), new Color(0.1f,0.35f,1f), new Color(0.8f,0.95f,1f), ModConstants.TelekinesisRuneResource));
+                effectRegistry.Register(AbilityIds.Shift, new AbilityEffectDefinition(new Color(164f/255f,117f/255f,1f), new Color(0.8f,0.65f,1f), new Color(0.9f,0.8f,1f), SorceryAssets.Textures.ShiftRune));
+                effectRegistry.Register(AbilityIds.Telekinesis, new AbilityEffectDefinition(new Color(85f/255f,207f/255f,1f), new Color(0.1f,0.35f,1f), new Color(0.8f,0.95f,1f), SorceryAssets.Textures.TelekinesisRune));
                 SorceryLocalization.Initialize(Logger);
                 var dreamConfig = new DreamConfig(Config);
                 dreams = gameObject.AddComponent<DreamManager>();
                 dreams.Initialize(dreamConfig, Logger);
                 dreamPotion = new DreamPotion(dreamConfig, Logger);
                 var abilities = new AbilityRegistry(message => Logger.LogError(message));
-                blinkEffects = new BlinkEffectsSystem(config, Logger, abilities);
+                shiftEffects = new ShiftEffectsSystem(config, Logger, abilities);
                 var skills = UtilitySorcerySkill.Register();
                 var focuses = new SorceryFocusRegistry();
                 focuses.Register(SorceryPrefabIds.Items.SorcerersMark,
@@ -81,16 +81,16 @@ namespace ReddeqsUtilitySorcery
                 var equipment = new SorceryEquipmentService(focuses);
                 var progression = new SorceryPersistence(Logger);
                 var defenseConfig = new DefensiveShiftConfig(Config);
-                defensiveShifts = new DefensiveShiftService(defenseConfig, config, skills, equipment, progression, blinkEffects, Logger);
+                defensiveShifts = new DefensiveShiftService(defenseConfig, config, skills, equipment, progression, shiftEffects, Logger);
                 focusVisualAssets = new SorceryFocusVisualAssets(Logger, Config, progression, effectRegistry, effectSettings);
-                focusVisualAssets.Runes.Register(ModConstants.BlinkId, effectRegistry.Resolve(ModConstants.BlinkId).RuneResource);
-                focusVisualAssets.Runes.Register(TelekinesisIds.Ability, effectRegistry.Resolve(TelekinesisIds.Ability).RuneResource);
+                focusVisualAssets.Runes.Register(AbilityIds.Shift, effectRegistry.Resolve(AbilityIds.Shift).RuneResource);
+                focusVisualAssets.Runes.Register(AbilityIds.Telekinesis, effectRegistry.Resolve(AbilityIds.Telekinesis).RuneResource);
                 SorceryEquipmentHooks.Install(equipment, focuses, focusVisualAssets, Logger);
                 mark = new SorcerersMark(Logger);
                 azuEpi = new AzuEpiBridge(equipment, Logger);
 
                 var offensiveConfig = new OffensiveShiftConfig(Config);
-                abilities.Register(new BlinkAbility(config, progression, Logger, blinkEffects, offensiveConfig));
+                abilities.Register(new ShiftAbility(config, progression, Logger, shiftEffects, offensiveConfig));
                 var telekinesisConfig = new TelekinesisConfig(Config);
                 telekinesisNetwork = gameObject.AddComponent<TelekinesisNetworkManager>();
                 telekinesisNetwork.Initialize(telekinesisConfig, Logger);
@@ -100,22 +100,22 @@ namespace ReddeqsUtilitySorcery
                 var access = new TranceAccessService(progression, config);
                 var progressionService = new ProgressionService(progression, abilities, config);
                 var resources = new ResourceProgressionService(progression, progressionService, access, earlyConfig, Logger);
-                foreach (var id in new[] { DefensiveShiftIds.Active, DefensiveShiftIds.Passive })
+                foreach (var id in new[] { ModifierIds.ActiveDefensiveShift, ModifierIds.PassiveDefensiveShift })
                     resources.Register(new ResourceProgressionService.Requirement
                     {
-                        Ability = ModConstants.BlinkId, Modifier = id, Item = SorceryPrefabIds.Items.BlinkRuneHide,
-                        Amount = id == DefensiveShiftIds.Active ? () => defenseConfig.ActiveDefensiveShiftUnlockCost.Value
+                        Ability = AbilityIds.Shift, Modifier = id, Item = SorceryPrefabIds.Items.ShiftRuneHide,
+                        Amount = id == ModifierIds.ActiveDefensiveShift ? () => defenseConfig.ActiveDefensiveShiftUnlockCost.Value
                             : () => defenseConfig.PassiveDefensiveShiftUnlockCost.Value,
-                        Prerequisite = data => SorceryProgression.FindAbility(data, ModConstants.BlinkId) != null
+                        Prerequisite = data => SorceryProgression.FindAbility(data, AbilityIds.Shift) != null
                     });
                 resources.Register(new ResourceProgressionService.Requirement
                 {
-                    Ability = ModConstants.BlinkId, Modifier = OffensiveShiftConfig.Id, Item = SorceryPrefabIds.Items.BlinkRuneHide,
+                    Ability = AbilityIds.Shift, Modifier = ModifierIds.OffensiveShift, Item = SorceryPrefabIds.Items.ShiftRuneHide,
                     Amount = () => offensiveConfig.UnlockCost.Value,
-                    Prerequisite = data => SorceryProgression.FindAbility(data, ModConstants.BlinkId) != null
+                    Prerequisite = data => SorceryProgression.FindAbility(data, AbilityIds.Shift) != null
                 });
                 earlyItems = new EarlyProgressionItems(earlyConfig, Logger, effectRegistry, focusVisualAssets.Runes);
-                runicDeer = new RunicDeerContent(deerConfig, Logger, blinkEffects);
+                runicDeer = new RunicDeerContent(deerConfig, Logger, shiftEffects);
                 runicBear = new RunicBearContent(bearConfig, Logger, effectRegistry, () => config.DebugMode.Value);
                 deerDebug = gameObject.AddComponent<RunicDeerDebug>();
                 deerDebug.Initialize(config, runicDeer);
@@ -145,10 +145,10 @@ namespace ReddeqsUtilitySorcery
                     if (sorceryUI) sorceryUI.RefreshConfiguration();
                     if (changed.Contains(config.SorcerersMarkEitrBonus.Definition)) equipment.Recalculate(Player.m_localPlayer);
                     if (changed.Contains(dreamConfig.Duration.Definition)) dreamPotion.ApplyConfiguration();
-                    if (changed.Any(key => key.Section == "SorcerersMarkVisual")) focusVisualAssets.ApplyConfiguration();
-                    if (changed.Any(key => key.Section == "Food")) earlyItems.ApplyConfiguration();
-                    if (changed.Any(key => key.Section == "Runic Deer")) runicDeer.ApplyConfiguration();
-                    if (changed.Any(key => key.Section == "RunicBear")) runicBear.ApplyConfiguration();
+                    if (changed.Any(key => key.Section == SorceryConfigSections.SorcerersMarkVisual)) focusVisualAssets.ApplyConfiguration();
+                    if (changed.Any(key => key.Section == SorceryConfigSections.Food)) earlyItems.ApplyConfiguration();
+                    if (changed.Any(key => key.Section == SorceryConfigSections.RunicDeer)) runicDeer.ApplyConfiguration();
+                    if (changed.Any(key => key.Section == SorceryConfigSections.RunicBear)) runicBear.ApplyConfiguration();
                 });
                 CommandManager.Instance.AddConsoleCommand(new ConfigReloadCommand(configReload, deerDebug, bearDebug));
                 Logger.LogInfo("Registered " + ModConstants.SkillId + "; abilities=" + abilities.OrderedIds.Count);
@@ -198,7 +198,7 @@ namespace ReddeqsUtilitySorcery
             defensiveShifts?.Dispose();
             defensiveShifts = null;
             SorceryEquipmentHooks.Uninstall();
-            blinkEffects?.Dispose();
+            shiftEffects?.Dispose();
             mark?.Dispose();
             focusVisualAssets?.Dispose();
             SorceryLocalization.Shutdown();

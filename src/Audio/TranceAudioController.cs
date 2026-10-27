@@ -30,17 +30,17 @@ namespace ReddeqsUtilitySorcery.Audio
         internal void Initialize(SorceryUI screen, ConfigFile config, ManualLogSource log)
         {
             this.screen = screen; this.log = log;
-            ambientEnabled = config.Bind("TranceAudio", "Enabled", true, "Enable client-local trance ambience.");
-            volume = config.Bind("TranceAudio", "Volume", 0.12f,
+            ambientEnabled = config.Bind(SorceryConfigSections.TranceAudio, "Enabled", true, "Enable client-local trance ambience.");
+            volume = config.Bind(SorceryConfigSections.TranceAudio, "Volume", 0.12f,
                 new ConfigDescription("Quiet whisper volume relative to the native GUI sound channel.", new AcceptableValueRange<float>(0f, 1f)));
-            transitionSeconds = config.Bind("TranceAudio", "TransitionSeconds", 1.5f,
+            transitionSeconds = config.Bind(SorceryConfigSections.TranceAudio, "TransitionSeconds", 1.5f,
                 new ConfigDescription("Fade-in, fade-out and world-volume transition duration.", new AcceptableValueRange<float>(1f, 2f)));
-            worldVolume = config.Bind("TranceAudio", "WorldVolume", 0.55f,
+            worldVolume = config.Bind(SorceryConfigSections.TranceAudio, "WorldVolume", 0.55f,
                 new ConfigDescription("Fraction of world SFX volume retained in trance; GUI sounds are unchanged.", new AcceptableValueRange<float>(0.05f, 1f)));
             registry = new SorceryAudioRegistry(log);
-            registry.Register(ModConstants.TranceAmbientSound, ModConstants.TranceAmbientResource,
+            registry.Register(SorceryAudioIds.TranceAmbient, SorceryAssets.Audio.TranceAmbient,
                 pcm => TranceAudioLoop.Normalize(TranceAudioLoop.Prepare(pcm.Samples, pcm.Channels, pcm.SampleRate, TranceAudioLoop.CrossfadeSeconds)));
-            var clip = registry.Resolve(ModConstants.TranceAmbientSound);
+            var clip = registry.Resolve(SorceryAudioIds.TranceAmbient);
             if (!clip) { enabled = false; return; }
             var root = new GameObject("SorceryTranceMenuAudio");
             root.transform.SetParent(transform, false);

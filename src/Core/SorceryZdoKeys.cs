@@ -1,0 +1,47 @@
+namespace ReddeqsUtilitySorcery.Core
+{
+    public static class SorceryZdoKeys
+    {
+        public static class Telekinesis
+        {
+            public const string CommittedLease = "reddeq.utilitysorcery.zdo.telekinesis.committed_lease";
+        }
+        public static class RunicDeer
+        {
+            public const string DebugSpawn = "reddeq.utilitysorcery.zdo.runic_deer.debug_spawn";
+        }
+        public static class RunicBear
+        {
+            public const string SpawnRoll = "reddeq.utilitysorcery.zdo.runic_bear.spawn_roll";
+            public const string DebugSpawn = "reddeq.utilitysorcery.zdo.runic_bear.debug_spawn";
+            public const string RingState = "reddeq.utilitysorcery.zdo.runic_bear.ring_state.v1";
+            public const string RingSerial = "reddeq.utilitysorcery.zdo.runic_bear.ring_serial";
+            public const string Cooldown = "reddeq.utilitysorcery.zdo.runic_bear.cooldown";
+        }
+        public static class DefensiveShift
+        {
+            public const string PassiveIndicator = "reddeq.utilitysorcery.zdo.defensive_shift.passive_indicator";
+            public const string Cooldown = "reddeq.utilitysorcery.zdo.defensive_shift.cooldown";
+            public const string ImmunityUntil = "reddeq.utilitysorcery.zdo.defensive_shift.immunity_until";
+        }
+        public static class SorcerersMark
+        {
+            public const string SelectedVisual = "reddeq.utilitysorcery.zdo.sorcerers_mark.selected_visual";
+            public const string FocusVisual = "reddeq.utilitysorcery.zdo.sorcerers_mark.focus_visual";
+        }
+        public static class Dream
+        {
+            public const string Slot = "reddeq.utilitysorcery.zdo.dream.slot";
+            public const string Size = "reddeq.utilitysorcery.zdo.dream.size";
+            public const string Session = "reddeq.utilitysorcery.zdo.dream.session";
+            public const string Owner = "reddeq.utilitysorcery.zdo.dream.owner";
+        }
+    }
+
+    public static class SorcerySaveKeys
+    {
+        // Schema versions live in the serialized documents (progression v3; dream session v1).
+        public const string Progression = "reddeq.utilitysorcery.save.progression";
+        public const string Dream = "reddeq.utilitysorcery.save.dream";
+    }
+}

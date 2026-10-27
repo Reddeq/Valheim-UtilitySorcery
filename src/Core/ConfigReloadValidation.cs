@@ -12,20 +12,20 @@ namespace ReddeqsUtilitySorcery.Core
     {
         internal static ConfigApplyTiming Timing(ConfigDefinition definition)
         {
-            if (definition.Section == "Progression" && definition.Key == "RuneHideCraftingStation"
-                || definition.Section == "Dream System" && definition.Key == "DreamPotionRecipeEnabled") return ConfigApplyTiming.Restart;
-            if (definition.Section == "Debug" && definition.Key == "AbilityCount"
-                || definition.Section == "Dream System" && (definition.Key == "DreamInstanceCount"
-                || definition.Key == "DreamRoomSize" || definition.Key == "DreamDungeonBaseHeight"
-                || definition.Key == "DreamInstanceSpacing" || definition.Key == "DreamDungeonBaseX"
-                || definition.Key == "DreamDungeonBaseZ")) return ConfigApplyTiming.Restart;
-            if (definition.Section == "Blink" || definition.Section == "VFX" || definition.Section == "Audio"
-                || definition.Section == "RunicBear" && definition.Key != "PassiveVFXEnabled"
-                    && definition.Key != "StoneRingSlowEnabled" && definition.Key != "StoneRingSlowVFXEnabled"
-                || definition.Section == "MarkAbilityReaction" && (definition.Key == "MarkInstantAbilityReactionDuration"
-                || definition.Key == "MarkAbilityActiveColor")
-                || definition.Section == "Dream System" && (definition.Key == "DreamPotionDuration"
-                || definition.Key == "DreamTeleportTimeout")) return ConfigApplyTiming.NextAction;
+            if (definition.Section == SorceryConfigSections.Progression && definition.Key == "RuneHideCraftingStation"
+                || definition.Section == SorceryConfigSections.DreamSystem && definition.Key == "PotionRecipeEnabled") return ConfigApplyTiming.Restart;
+            if (definition.Section == SorceryConfigSections.Debug && definition.Key == "AbilityCount"
+                || definition.Section == SorceryConfigSections.DreamSystem && (definition.Key == "InstanceCount"
+                || definition.Key == "RoomSize" || definition.Key == "DungeonBaseHeight"
+                || definition.Key == "InstanceSpacing" || definition.Key == "DungeonBaseX"
+                || definition.Key == "DungeonBaseZ")) return ConfigApplyTiming.Restart;
+            if (definition.Section == SorceryConfigSections.Shift || definition.Section == SorceryConfigSections.Vfx || definition.Section == SorceryConfigSections.Audio
+                || definition.Section == SorceryConfigSections.RunicBear && definition.Key != "PassiveVfxEnabled"
+                    && definition.Key != "StoneRingSlowEnabled" && definition.Key != "StoneRingSlowVfxEnabled"
+                || definition.Section == SorceryConfigSections.MarkAbilityReaction && (definition.Key == "InstantDuration"
+                || definition.Key == "ActiveColor")
+                || definition.Section == SorceryConfigSections.DreamSystem && (definition.Key == "PotionDuration"
+                || definition.Key == "TeleportTimeout")) return ConfigApplyTiming.NextAction;
             return ConfigApplyTiming.Immediate;
         }
 
@@ -73,8 +73,8 @@ namespace ReddeqsUtilitySorcery.Core
                     result.Add(definition, value);
                 }
             }
-            var minKey = new ConfigDefinition("RunicBear", "StoneRingMinDistance");
-            var maxKey = new ConfigDefinition("RunicBear", "StoneRingMaxDistance");
+            var minKey = new ConfigDefinition(SorceryConfigSections.RunicBear, "StoneRingMinDistance");
+            var maxKey = new ConfigDefinition(SorceryConfigSections.RunicBear, "StoneRingMaxDistance");
             if (file.ContainsKey(minKey) && file.ContainsKey(maxKey))
             {
                 var min = (float)(result.TryGetValue(minKey, out var minValue) ? minValue : file[minKey].BoxedValue);

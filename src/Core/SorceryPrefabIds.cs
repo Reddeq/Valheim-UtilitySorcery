@@ -6,7 +6,7 @@ namespace ReddeqsUtilitySorcery.Core
         public static class Items
         {
             public const string RunicAntler = "ReddeqUS_RunicAntler";
-            public const string BlinkRuneHide = "ReddeqUS_BlinkRuneHide";
+            public const string ShiftRuneHide = "ReddeqUS_ShiftRuneHide";
             public const string RunicClaw = "ReddeqUS_RunicClaw";
             public const string TelekinesisRuneHide = "ReddeqUS_TelekinesisRuneHide";
             public const string RunicVenison = "ReddeqUS_RunicVenison";

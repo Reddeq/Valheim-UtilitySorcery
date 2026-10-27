@@ -31,14 +31,14 @@ namespace ReddeqsUtilitySorcery.Creatures
         internal RunicBearContent(RunicBearConfig config, ManualLogSource log, SorceryEffectRegistry effects, Func<bool> debugEnabled)
         {
             Config = config; Log = log; Current = this; DebugEnabled = debugEnabled;
-            Palette = effects.Resolve(Abilities.Telekinesis.TelekinesisIds.Ability);
+            Palette = effects.Resolve(AbilityIds.Telekinesis);
             if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
             {
                 Particles = new SorceryParticles(log); Audio = new SorceryAudioRegistry(log);
-                Audio.Register(RunicBearIds.StartSound, ModConstants.TelekinesisGrabSoundResource);
-                Audio.Register(RunicBearIds.HoldSound, ModConstants.TelekinesisLoopSoundResource);
-                Audio.Register(RunicBearIds.LaunchSound, ModConstants.TelekinesisThrowSoundResource);
-                Audio.Register(RunicBearIds.HitSound);
+                Audio.Register(SorceryAudioIds.RunicBearCastStart, SorceryAssets.Audio.TelekinesisGrab);
+                Audio.Register(SorceryAudioIds.RunicBearCastHold, SorceryAssets.Audio.TelekinesisLoop);
+                Audio.Register(SorceryAudioIds.RunicBearLaunch, SorceryAssets.Audio.TelekinesisThrow);
+                Audio.Register(SorceryAudioIds.RunicBearHit);
             }
             CreatureManager.OnVanillaCreaturesAvailable += Register;
             PrefabManager.OnVanillaPrefabsAvailable += Register;
@@ -93,6 +93,9 @@ namespace ReddeqsUtilitySorcery.Creatures
         private static CustomCreature Create(string id, string source, GameObject claw)
         {
             var creature = new CustomCreature(id, source, new CreatureConfig { Name = SorceryLocalizationKeys.Creatures.RunicBearName });
+            // Jotunn's cloning constructor replaces CreatureConfig.Name with the prefab ID.
+            // Restore the token after cloning so each client can localize the display name.
+            creature.Prefab.GetComponent<Character>().m_name = SorceryLocalizationKeys.Creatures.RunicBearName;
             var drops = creature.Prefab.GetComponent<CharacterDrop>();
             drops.m_drops = new List<CharacterDrop.Drop>(drops.m_drops);
             drops.m_drops.Add(new CharacterDrop.Drop { m_prefab = claw, m_amountMin = 1, m_amountMax = 1, m_chance = 1,
@@ -111,8 +114,8 @@ namespace ReddeqsUtilitySorcery.Creatures
                 || WorldGenerator.instance == null || WorldGenerator.instance.GetBiome(ZoneSystem.GetZonePos(ZoneSystem.GetZone(location.transform.position))) != Heightmap.Biome.BlackForest) return null;
             var view = spawner.GetComponent<ZNetView>();
             if (!view || !view.IsValid() || !view.IsOwner()) return null;
-            var zdo = view.GetZDO(); var roll = zdo.GetInt(RunicBearIds.Roll, 0);
-            if (roll == 0) { roll = UnityEngine.Random.value * 100 < Config.SpawnChance.Value ? 2 : 1; zdo.Set(RunicBearIds.Roll, roll); }
+            var zdo = view.GetZDO(); var roll = zdo.GetInt(SorceryZdoKeys.RunicBear.SpawnRoll, 0);
+            if (roll == 0) { roll = UnityEngine.Random.value * 100 < Config.SpawnChance.Value ? 2 : 1; zdo.Set(SorceryZdoKeys.RunicBear.SpawnRoll, roll); }
             return roll == 2 ? SleepingCreature.Prefab : null;
         }
         internal void Trace(string message) { if (DebugEnabled()) Log.LogInfo("Runic Bear: " + message); }

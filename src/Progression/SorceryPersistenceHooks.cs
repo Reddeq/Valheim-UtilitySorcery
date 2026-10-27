@@ -16,16 +16,16 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 __state = new PreviousData
                 {
-                    HadData = __instance.m_customData.TryGetValue(ModConstants.PlayerDataKey, out var json),
+                    HadData = __instance.m_customData.TryGetValue(SorcerySaveKeys.Progression, out var json),
                     Json = json
                 };
-                __instance.m_customData.Remove(ModConstants.PlayerDataKey);
+                __instance.m_customData.Remove(SorcerySaveKeys.Progression);
             }
             private static Exception Finalizer(Player __instance, PreviousData __state, Exception __exception)
             {
                 // Native load failures propagate, but must not destroy the previous payload.
                 if (__exception != null && __state != null && __state.HadData)
-                    __instance.m_customData[ModConstants.PlayerDataKey] = __state.Json;
+                    __instance.m_customData[SorcerySaveKeys.Progression] = __state.Json;
                 return __exception;
             }
         }

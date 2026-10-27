@@ -51,7 +51,7 @@ Asset 'runes/lock.png' 128 128 {
 Asset 'modifiers/unknown.png' 256 256 { param($g) $pen=Pen 255 255 255 255 22;Ring $g 230 $pen;$g.DrawLine($pen,512,120,512,904);$g.DrawLine($pen,120,512,904,512);$pen.Dispose() }
 # Monochrome symbols are tinted by the existing ability colour in the UI.
 # A restrained alpha outline gives the linework a soft halo without baking purple into PNGs.
-Asset 'modifiers/blink/allowAirBlink.png' 512 512 {
+Asset 'modifiers/shift/air_shift.png' 512 512 {
  param($g)
  foreach($layer in @(@(82,28),@(36,255))) {
   $pen=Pen $layer[1] 255 255 255 $layer[0]
@@ -61,7 +61,7 @@ Asset 'modifiers/blink/allowAirBlink.png' 512 512 {
   $pen.Dispose()
  }
 }
-Asset 'modifiers/blink/activeDefensiveShift.png' 512 512 {
+Asset 'modifiers/shift/active_defensive_shift.png' 512 512 {
  param($g)
  foreach($layer in @(@(82,28),@(36,255))) {
   $pen=Pen $layer[1] 255 255 255 $layer[0]
@@ -71,7 +71,7 @@ Asset 'modifiers/blink/activeDefensiveShift.png' 512 512 {
   $pen.Dispose()
  }
 }
-Asset 'modifiers/blink/passiveDefensiveShift.png' 512 512 {
+Asset 'modifiers/shift/passive_defensive_shift.png' 512 512 {
  param($g)
  foreach($layer in @(@(76,28),@(30,255))) {
   $pen=Pen $layer[1] 255 255 255 $layer[0]
@@ -87,7 +87,7 @@ Asset 'modifiers/blink/passiveDefensiveShift.png' 512 512 {
   $pen.Dispose()
  }
 }
-Asset 'modifiers/blink/offensiveShift.png' 512 512 {
+Asset 'modifiers/shift/offensive_shift.png' 512 512 {
  param($g)
  foreach($layer in @(@(80,28),@(34,255))) {
   $pen=Pen $layer[1] 255 255 255 $layer[0]

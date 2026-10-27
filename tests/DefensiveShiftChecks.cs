@@ -1,5 +1,5 @@
 using System;
-using ReddeqsUtilitySorcery.Abilities.Blink;
+using ReddeqsUtilitySorcery.Abilities.Shift;
 using ReddeqsUtilitySorcery.Progression;
 
 internal static class DefensiveShiftChecks
@@ -62,35 +62,35 @@ internal static class DefensiveShiftChecks
             && DefensiveShiftRules.AvailableMaximum(30, 30, true) == 0, "insufficient maximum suspends reserve, deselection restores and exact reserve is valid");
         var data = new PlayerSorceryData { version = 3 };
         SorceryProgression.FirstAwakening(data);
-        check(!SorceryProgression.LearnModifier(data, "blink", "activeDefensiveShift"), "defensive modifiers cannot precede learning Shift");
-        SorceryProgression.Learn(data, "blink");
-        SorceryProgression.Assign(data, 1, "blink");
-        SorceryProgression.LearnModifier(data, "blink", "allowAirBlink");
-        SorceryProgression.SetParameter(data, "blink", "allowAirBlink", true);
-        check(SorceryProgression.LearnModifier(data, "blink", "activeDefensiveShift")
-            && !SorceryProgression.ModifierLearned(data, "blink", "passiveDefensiveShift"), "active and passive unlock independently");
-        check(!SorceryProgression.LearnModifier(data, "blink", "activeDefensiveShift"), "repeat defensive unlock rejected");
-        SorceryProgression.LearnModifier(data, "blink", "passiveDefensiveShift");
-        SorceryProgression.SetParameter(data, "blink", "activeDefensiveShift", true);
-        SorceryProgression.SetParameter(data, "blink", "passiveDefensiveShift", true);
+        check(!SorceryProgression.LearnModifier(data, "shift", "activeDefensiveShift"), "defensive modifiers cannot precede learning Shift");
+        SorceryProgression.Learn(data, "shift");
+        SorceryProgression.Assign(data, 1, "shift");
+        SorceryProgression.LearnModifier(data, "shift", "airShift");
+        SorceryProgression.SetParameter(data, "shift", "airShift", true);
+        check(SorceryProgression.LearnModifier(data, "shift", "activeDefensiveShift")
+            && !SorceryProgression.ModifierLearned(data, "shift", "passiveDefensiveShift"), "active and passive unlock independently");
+        check(!SorceryProgression.LearnModifier(data, "shift", "activeDefensiveShift"), "repeat defensive unlock rejected");
+        SorceryProgression.LearnModifier(data, "shift", "passiveDefensiveShift");
+        SorceryProgression.SetParameter(data, "shift", "activeDefensiveShift", true);
+        SorceryProgression.SetParameter(data, "shift", "passiveDefensiveShift", true);
         data.passiveDefensiveShiftCooldownWorld = 42;
         data.passiveDefensiveShiftCooldownUntil = 63800000001.5;
         var copy = SorceryDataCodec.Copy(data);
-        check(SorceryProgression.Parameter(copy, "blink", "activeDefensiveShift")
-            && SorceryProgression.Parameter(copy, "blink", "passiveDefensiveShift")
-            && SorceryProgression.Parameter(copy, "blink", "allowAirBlink")
-            && copy.slots.Count == 1 && SorceryProgression.Selected(copy) == "blink", "all Shift modifiers survive production serialization without manufacturing slots");
+        check(SorceryProgression.Parameter(copy, "shift", "activeDefensiveShift")
+            && SorceryProgression.Parameter(copy, "shift", "passiveDefensiveShift")
+            && SorceryProgression.Parameter(copy, "shift", "airShift")
+            && copy.slots.Count == 1 && SorceryProgression.Selected(copy) == "shift", "all Shift modifiers survive production serialization without manufacturing slots");
         check(copy.passiveDefensiveShiftCooldownWorld == 42 && copy.passiveDefensiveShiftCooldownUntil == data.passiveDefensiveShiftCooldownUntil,
             "same-world cooldown survives production serialization");
-        SorceryProgression.RevokeModifier(copy, "blink", "activeDefensiveShift");
-        check(!SorceryProgression.Parameter(copy, "blink", "activeDefensiveShift")
-            && SorceryProgression.Parameter(copy, "blink", "passiveDefensiveShift")
-            && SorceryProgression.Parameter(copy, "blink", "allowAirBlink"), "revoking active defense preserves passive and Air Shift");
+        SorceryProgression.RevokeModifier(copy, "shift", "activeDefensiveShift");
+        check(!SorceryProgression.Parameter(copy, "shift", "activeDefensiveShift")
+            && SorceryProgression.Parameter(copy, "shift", "passiveDefensiveShift")
+            && SorceryProgression.Parameter(copy, "shift", "airShift"), "revoking active defense preserves passive and Air Shift");
         var legacy = SorceryDataCodec.Serialize(data).Replace("\"passiveDefensiveShiftCooldownWorld\":42,", "")
             .Replace("\"passiveDefensiveShiftCooldownUntil\":63800000001.5,", "");
         var restored = SorceryDataCodec.Deserialize(legacy, out _);
         check(restored.passiveDefensiveShiftCooldownUntil == 0 && restored.passiveDefensiveShiftCooldownWorld == 0
-            && SorceryProgression.Parameter(restored, "blink", "allowAirBlink"), "old v3 without cooldown fields retains progression");
+            && SorceryProgression.Parameter(restored, "shift", "airShift"), "old v3 without cooldown fields retains progression");
     }
 }
 

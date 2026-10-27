@@ -32,7 +32,7 @@ namespace ReddeqsUtilitySorcery.Progression
         public List<AbilitySlotState> slots = new List<AbilitySlotState>();
         [DataMember]
         public List<LearnedAbilityState> learnedAbilities = new List<LearnedAbilityState>();
-        // Version 1 compatibility: never change the persisted Air Blink field path.
+        // The versioned schema retains the early boolean separately from learned modifier IDs.
         [DataMember]
         public AbilityModifiers abilities = new AbilityModifiers();
     }
@@ -70,12 +70,12 @@ namespace ReddeqsUtilitySorcery.Progression
     public sealed class AbilityModifiers
     {
         [DataMember]
-        public BlinkModifierState blink = new BlinkModifierState();
+        public ShiftModifierState shift = new ShiftModifierState();
     }
     [Serializable, DataContract]
-    public sealed class BlinkModifierState
+    public sealed class ShiftModifierState
     {
         [DataMember]
-        public bool allowAirBlink;
+        public bool airShiftEnabled;
     }
 }

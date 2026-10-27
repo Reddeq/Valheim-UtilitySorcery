@@ -76,7 +76,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (hit.collider.GetComponentInParent<DreamRoom>() != room || hit.normal.y < 0.7f) return false;
                 // Vanilla interiors can contain local-only colliders below a location
                 // proxy. ZDO scans cannot see those; reject overlaps on the loaded client.
-                var size = room.Data.GetFloat(DreamIds.Size, 16);
+                var size = room.Data.GetFloat(SorceryZdoKeys.Dream.Size, 16);
                 foreach (var overlap in Physics.OverlapBox(instance.transform.position + Vector3.up * 2,
                     new Vector3(size / 2 + 0.2f, 2.5f, size / 2 + 0.2f), Quaternion.identity,
                     LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain"), QueryTriggerInteraction.Ignore))
@@ -173,13 +173,13 @@ namespace ReddeqsUtilitySorcery.Dreams
             // Player.Load does not clear custom data on a reused Player object.
             private static void Prefix(Player __instance, out string __state)
             {
-                __instance.m_customData.TryGetValue(DreamIds.Data, out __state);
-                __instance.m_customData.Remove(DreamIds.Data);
+                __instance.m_customData.TryGetValue(SorcerySaveKeys.Dream, out __state);
+                __instance.m_customData.Remove(SorcerySaveKeys.Dream);
             }
             private static void Postfix(Player __instance) => DreamManager.Current?.Loaded(__instance);
             private static Exception Finalizer(Player __instance, string __state, Exception __exception)
             {
-                if (__exception != null && __state != null) __instance.m_customData[DreamIds.Data] = __state;
+                if (__exception != null && __state != null) __instance.m_customData[SorcerySaveKeys.Dream] = __state;
                 return __exception;
             }
         }

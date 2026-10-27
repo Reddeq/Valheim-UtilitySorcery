@@ -1,5 +1,6 @@
+using ReddeqsUtilitySorcery.Core;
 using System;
-using ReddeqsUtilitySorcery.Abilities.Blink;
+using ReddeqsUtilitySorcery.Abilities.Shift;
 using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Equipment
@@ -18,15 +19,15 @@ namespace ReddeqsUtilitySorcery.Equipment
             if (!player || player.IsDead() || !view || !view.IsValid()) return PassiveEffectState.Disabled;
             var zdo = view.GetZDO();
             return PassiveShiftIndicatorState.Resolve(
-                zdo.GetInt(DefensiveShiftIds.IndicatorStateKey, 0),
-                zdo.GetLong(DefensiveShiftIds.CooldownKey, 0) / (double)TimeSpan.TicksPerSecond,
+                zdo.GetInt(SorceryZdoKeys.DefensiveShift.PassiveIndicator, 0),
+                zdo.GetLong(SorceryZdoKeys.DefensiveShift.Cooldown, 0) / (double)TimeSpan.TicksPerSecond,
                 DefensiveShiftController.Now);
         }
 
         internal void Refresh(PassiveEffectOrbitController orbit)
         {
             if (orbit == null) return;
-            orbit.SetState(DefensiveShiftIds.Passive, new Color(164f / 255f, 117f / 255f, 1f), Read());
+            orbit.SetState(ModifierIds.PassiveDefensiveShift, new Color(164f / 255f, 117f / 255f, 1f), Read());
         }
     }
 }

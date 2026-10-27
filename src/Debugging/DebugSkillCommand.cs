@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Localization;
 using System.Globalization;
 using BepInEx.Logging;
@@ -37,9 +38,9 @@ namespace ReddeqsUtilitySorcery.Debugging
                 return;
             }
 
-            if (args.Length == 2 && args[0] == "learn" && args[1] == TelekinesisIds.Ability)
+            if (args.Length == 2 && args[0] == "learn" && args[1] == AbilityIds.Telekinesis)
             {
-                var learned = service.RequestDebug(player, DebugProgressionOperation.UnlockAbility, TelekinesisIds.Ability);
+                var learned = service.RequestDebug(player, DebugProgressionOperation.UnlockAbility, AbilityIds.Telekinesis);
                 logger.LogInfo("[DEBUG] Telekinesis learned=" + learned + "; assign it to a slot in trance.");
                 return;
             }
@@ -60,10 +61,10 @@ namespace ReddeqsUtilitySorcery.Debugging
             if (args.Length == 2 && args[0] == "air")
             {
                 if (args[1] == "status")
-                    logger.LogInfo("[DEBUG] Saved Air Blink: " + progression.AllowsAirBlink(player));
+                    logger.LogInfo("[DEBUG] Saved Air Shift: " + progression.AllowsAirShift(player));
                 else if (args[1] == "on" || args[1] == "off")
-                    logger.LogInfo("[DEBUG] Air Blink saved: " + (service.CanDebug(player)
-                        && service.SetModifier(player, Core.ModConstants.BlinkId, Core.ModConstants.AllowAirBlinkParameter, args[1] == "on")));
+                    logger.LogInfo("[DEBUG] Air Shift saved: " + (service.CanDebug(player)
+                        && service.SetModifier(player, Core.AbilityIds.Shift, Core.ModifierIds.AirShift, args[1] == "on")));
                 else logger.LogInfo(Help);
                 return;
             }

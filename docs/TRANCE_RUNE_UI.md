@@ -1,5 +1,7 @@
 # Колдовской транс: рунический интерфейс
 
+Исторический отчёт этапа. Текущие внутренние ID и имена конфигурации см. в [итоговой унификации](INTERNAL_IDENTIFIER_UNIFICATION.md) и [соглашениях](NAMING_CONVENTIONS.md). Старые значения ниже не являются действующими алиасами.
+
 Реализация находится в ветке `ui`. Незакоммиченные изменения, существовавшие до
 задачи (телекинез, переводы, туман и другие файлы), сохранены. Коммит и установка
 новой DLL в игровой профиль не выполнялись.
@@ -31,7 +33,7 @@
 - `src/Progression/ResourceProgressionService.cs` — read-only `Inspect` для
   стоимости, количества предметов и условий того же правила покупки.
 - `src/Plugin.cs` — передача существующего реестра эффектов интерфейсу.
-- `src/Abilities/Blink/BlinkAbility.cs` — подключение уже существующего токена
+- `src/Abilities/Shift/ShiftAbility.cs` — подключение уже существующего токена
   описания воздушного Сдвига в метаданные модификатора.
 - `ReddeqsUtilitySorcery.csproj` — встраивание PNG интерфейса.
 - `Translations/English/ui.json`, `Translations/Russian/ui.json` — новые тексты.
@@ -113,17 +115,17 @@
 | `runes/lock.png` | Индикатор неизученного |
 | `runes/unknown.png` | Временная иконка способности без зарегистрированной руны |
 | `modifiers/unknown.png` | Иконка модификатора без собственной графики |
-| `modifiers/blink/allowAirBlink.png` | Перо воздушного Сдвига |
-| `modifiers/blink/activeDefensiveShift.png` | Щит активной защиты |
-| `modifiers/blink/passiveDefensiveShift.png` | Щит пассивной защиты |
-| `modifiers/blink/offensiveShift.png` | Скрещённые клинки атакующего Сдвига |
+| `modifiers/shift/allowAirShift.png` | Перо воздушного Сдвига |
+| `modifiers/shift/activeDefensiveShift.png` | Щит активной защиты |
+| `modifiers/shift/passiveDefensiveShift.png` | Щит пассивной защиты |
+| `modifiers/shift/offensiveShift.png` | Скрещённые клинки атакующего Сдвига |
 
 Есть два способа замены без изменения кода:
 
 1. Заменить PNG в исходном `assets/ui/trance/` и пересобрать мод.
 2. Положить PNG в `assets/ui/trance/` **рядом с установленной DLL мода**, сохранив
    относительный путь. Внешние файлы имеют приоритет над встроенными. Для руны
-   способности используется `runes/<abilityId>.png`, например `runes/blink.png`
+   способности используется `runes/<abilityId>.png`, например `runes/shift.png`
    или `runes/telekinesis.png`; для модификатора —
    `modifiers/<abilityId>/<modifierId>.png`. Затем перезапустить игру.
 

@@ -40,8 +40,8 @@ namespace ReddeqsUtilitySorcery.Progression
             if (!ModifierLearned(data, abilityId, id)) return false;
             FindAbility(data, abilityId)?.parameters.RemoveAll(value => value.id == id);
             data.learnedModifiers.RemoveAll(value => value.abilityId == abilityId && value.id == id);
-            if (abilityId == ModConstants.BlinkId && id == ModConstants.AllowAirBlinkParameter)
-                data.abilities.blink.allowAirBlink = false;
+            if (abilityId == AbilityIds.Shift && id == ModifierIds.AirShift)
+                data.abilities.shift.airShiftEnabled = false;
             return true;
         }
         public static bool Revoke(PlayerSorceryData data, string id)
@@ -49,7 +49,7 @@ namespace ReddeqsUtilitySorcery.Progression
             if (FindAbility(data, id) == null) return false;
             foreach (var slot in data.slots) if (slot.abilityId == id) slot.abilityId = null;
             data.learnedAbilities.RemoveAll(value => value.id == id);
-            if (id == ModConstants.BlinkId) data.abilities.blink.allowAirBlink = false;
+            if (id == AbilityIds.Shift) data.abilities.shift.airShiftEnabled = false;
             return true;
         }
         public static bool AddSlot(PlayerSorceryData data)
@@ -86,10 +86,10 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             if (!data.initiated || string.IsNullOrEmpty(id) || FindAbility(data, id) != null) return false;
             data.learnedAbilities.Add(new LearnedAbilityState { id = id });
-            if (id == ModConstants.BlinkId && data.abilities.blink.allowAirBlink)
+            if (id == AbilityIds.Shift && data.abilities.shift.airShiftEnabled)
             {
-                LearnModifier(data, id, ModConstants.AllowAirBlinkParameter);
-                SetParameter(data, id, ModConstants.AllowAirBlinkParameter, true);
+                LearnModifier(data, id, ModifierIds.AirShift);
+                SetParameter(data, id, ModifierIds.AirShift, true);
             }
             return true;
         }
@@ -136,11 +136,11 @@ namespace ReddeqsUtilitySorcery.Progression
         public static void MigrateVersionOne(PlayerSorceryData data)
         {
             // Old testers retain their modifier, but still perform the new initiation and learning.
-            if (data.abilities?.blink == null) throw new FormatException("Incomplete version 1 modifier state.");
-            var enabled = data.abilities.blink.allowAirBlink;
+            if (data.abilities?.shift == null) throw new FormatException("Incomplete version 1 modifier state.");
+            var enabled = data.abilities.shift.airShiftEnabled;
             data.slots = new System.Collections.Generic.List<AbilitySlotState>();
             data.learnedAbilities = new System.Collections.Generic.List<LearnedAbilityState>();
-            data.abilities = new AbilityModifiers { blink = new BlinkModifierState { allowAirBlink = enabled } };
+            data.abilities = new AbilityModifiers { shift = new ShiftModifierState { airShiftEnabled = enabled } };
             data.initiated = false;
             data.firstMarkClaimed = false;
             data.claimedMarkTiers = new System.Collections.Generic.List<int>();

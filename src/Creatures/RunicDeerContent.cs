@@ -19,19 +19,19 @@ namespace ReddeqsUtilitySorcery.Creatures
         internal static RunicDeerContent Current { get; private set; }
         internal readonly RunicDeerConfig Config;
         internal readonly ManualLogSource Log;
-        internal readonly BlinkEffectsSystem BlinkEffects;
+        internal readonly ShiftEffectsSystem ShiftEffects;
         internal readonly SorceryParticles Particles;
         internal readonly SorceryAudioRegistry Audio;
         internal CustomCreature Creature { get; private set; }
-        internal RunicDeerContent(RunicDeerConfig config, ManualLogSource log, BlinkEffectsSystem blinkEffects)
+        internal RunicDeerContent(RunicDeerConfig config, ManualLogSource log, ShiftEffectsSystem shiftEffects)
         {
-            Config = config; Log = log; BlinkEffects = blinkEffects; Current = this;
+            Config = config; Log = log; ShiftEffects = shiftEffects; Current = this;
             if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
             {
                 Particles = new SorceryParticles(log); Audio = new SorceryAudioRegistry(log);
                 var assembly = typeof(RunicDeerContent).Assembly;
-                Audio.Register(EarlyProgressionIds.AmbientSound, assembly.GetManifestResourceInfo(EarlyProgressionIds.AmbientResource) != null ? EarlyProgressionIds.AmbientResource : null);
-                Audio.Register(EarlyProgressionIds.BlinkSound, assembly.GetManifestResourceInfo(EarlyProgressionIds.BlinkResource) != null ? EarlyProgressionIds.BlinkResource : null);
+                Audio.Register(SorceryAudioIds.RunicDeerAmbient, assembly.GetManifestResourceInfo(SorceryAssets.Audio.RunicDeerAmbient) != null ? SorceryAssets.Audio.RunicDeerAmbient : null);
+                Audio.Register(SorceryAudioIds.RunicDeerShift, assembly.GetManifestResourceInfo(SorceryAssets.Audio.RunicDeerShift) != null ? SorceryAssets.Audio.RunicDeerShift : null);
             }
             CreatureManager.OnVanillaCreaturesAvailable += Register;
             PrefabManager.OnVanillaPrefabsAvailable += Register;
@@ -49,12 +49,15 @@ namespace ReddeqsUtilitySorcery.Creatures
                     MaxSpawned = Config.MaxSpawned.Value, MinGroupSize = 1, MaxGroupSize = Config.GroupSize.Value,
                     MinLevel = 1, MaxLevel = 1, HuntPlayer = false, MinAltitude = 0.5f, MaxTilt = 35 });
                 var creature = new CustomCreature(SorceryPrefabIds.Creatures.RunicDeer, "Deer", creatureConfig);
+                // Jotunn's cloning constructor replaces CreatureConfig.Name with the prefab ID.
+                // Restore the token after cloning so each client can localize the display name.
+                creature.Prefab.GetComponent<Character>().m_name = SorceryLocalizationKeys.Creatures.RunicDeerName;
                 var drops = creature.Prefab.GetComponent<CharacterDrop>();
                 drops.m_drops = new List<CharacterDrop.Drop>(drops.m_drops);
                 drops.m_drops.Add(new CharacterDrop.Drop { m_prefab = antler, m_amountMin = 1, m_amountMax = 1,
                     m_chance = 1f, m_onePerPlayer = false, m_levelMultiplier = false, m_dontScale = true });
                 creature.Prefab.AddComponent<RunicDeerDamageController>();
-                creature.Prefab.AddComponent<RunicDeerBlink>();
+                creature.Prefab.AddComponent<RunicDeerShift>();
                 creature.Prefab.AddComponent<RunicDeerPresentation>();
                 if (!CreatureManager.Instance.AddCreature(creature)) throw new InvalidOperationException("Runic Deer registration rejected.");
                 Creature = creature;

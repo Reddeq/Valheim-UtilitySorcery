@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Core;
 using BepInEx.Configuration;
 
 namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
@@ -23,19 +24,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         internal TelekinesisConfig(ConfigFile file)
         {
-            Enabled = file.Bind("Telekinesis", "Enabled", true,
+            Enabled = file.Bind(SorceryConfigSections.Telekinesis, "Enabled", true,
                 new ConfigDescription("Enable Telekinesis captures.", null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
             NetworkTimeout = Bind(file, "NetworkTimeout", 8, 3, 30, "Seconds before an unresponsive network session is cancelled.");
-            NetworkDebugLogging = file.Bind("Telekinesis", "NetworkDebugLogging", false,
+            NetworkDebugLogging = file.Bind(SorceryConfigSections.Telekinesis, "NetworkDebugLogging", false,
                 new ConfigDescription("Log network session transitions (not frame updates).", null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
-            AllowedResourcePrefabs = file.Bind("Telekinesis", "AllowedResourcePrefabs", "",
+            AllowedResourcePrefabs = file.Bind(SorceryConfigSections.Telekinesis, "AllowedResourcePrefabs", "",
                 new ConfigDescription("Optional comma-separated Destructible resource prefabs allowed in addition to ordinary wood/stone drops. Tool tier and ore restrictions still apply.", null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
             RangeAtSkill0 = Bind(file, "RangeAtSkill0", 15, 2, 100, "Capture/hold range in metres at skill 0.");
             RangeAtSkill100 = Bind(file, "RangeAtSkill100", 30, 2, 100, "Capture/hold range in metres at skill 100.");
             EitrPerSecondAtSkill0 = Bind(file, "EitrPerSecondAtSkill0", 5, 0, 100, "Eitr/second at skill 0; respects the world Eitr multiplier.");
             EitrPerSecondAtSkill100 = Bind(file, "EitrPerSecondAtSkill100", 1, 0, 100, "Eitr/second at skill 100.");
-            XPPerSecond = Bind(file, "XPPerSecond", 0.1f, 0, 10, "Native skill XP per successful second, granted once on release.");
-            MaximumHoldXPPerSession = Bind(file, "MaximumHoldXPPerSession", 3, 0, 100, "Maximum holding XP per session.");
+            XPPerSecond = Bind(file, "XpPerSecond", 0.1f, 0, 10, "Native skill XP per successful second, granted once on release.");
+            MaximumHoldXPPerSession = Bind(file, "MaximumHoldXpPerSession", 3, 0, 100, "Maximum holding XP per session.");
             MinimumHoldDistance = Bind(file, "MinimumHoldDistance", 2, 0.5f, 20, "Minimum target distance; clamped to current range.");
             ScrollDistanceStep = Bind(file, "ScrollDistanceStep", 1, 0.1f, 10, "Metres per wheel step.");
             BaseControlForce = Bind(file, "BaseControlForce", 12, 0.1f, 100, "Position gain at reference mass (acceleration per metre).");
@@ -67,13 +68,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             StackLossMinimumFraction = Bind(file, "StackLossMinimumFraction", 0.05f, 0, 1, "Minimum fraction of a stack lost on confirmed damage.");
             StackLossMaximumFraction = Bind(file, "StackLossMaximumFraction", 0.5f, 0, 1, "Maximum fraction of a stack lost on confirmed damage.");
             StackLossReferenceDamage = Bind(file, "StackLossReferenceDamage", 60, 0.1f, 10000, "Pre-resistance damage reaching the maximum stack loss fraction.");
-            XPPerThrow = Bind(file, "XPPerThrow", 0.5f, 0, 100, "Native skill XP per successful launch, including a miss.");
+            XPPerThrow = Bind(file, "XpPerThrow", 0.5f, 0, 100, "Native skill XP per successful launch, including a miss.");
             ProjectileLifetime = Bind(file, "ProjectileLifetime", 10, 0.5f, 30, "Maximum seconds with additional projectile damage.");
             RepeatImpactInterval = Bind(file, "RepeatImpactInterval", 0.25f, 0.05f, 5, "Minimum separation time before a large projectile may hit the same target again.");
         }
 
         private static ConfigEntry<float> Bind(ConfigFile file, string key, float value, float min, float max, string description) =>
-            file.Bind("Telekinesis", key, value, new ConfigDescription(description,
+            file.Bind(SorceryConfigSections.Telekinesis, key, value, new ConfigDescription(description,
                 new FiniteRange(min, max, value), new ConfigurationManagerAttributes { IsAdminOnly = true }));
 
         // AcceptableValueRange alone lets NaN through comparisons. Validate synced and local values alike.
