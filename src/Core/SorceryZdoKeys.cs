@@ -27,7 +27,8 @@ namespace ReddeqsUtilitySorcery.Core
         public static class SorcerersMark
         {
             public const string SelectedVisual = "reddeq.utilitysorcery.zdo.sorcerers_mark.selected_visual";
-            public const string FocusVisual = "reddeq.utilitysorcery.zdo.sorcerers_mark.focus_visual";
+            public const string Awakened = "reddeq.utilitysorcery.zdo.sorcerers_mark.awakened";
+            public const string Visible = "reddeq.utilitysorcery.zdo.sorcerers_mark.visible";
         }
         public static class Dream
         {

@@ -100,6 +100,27 @@ namespace ReddeqsUtilitySorcery.UI
             var rect = button.GetComponent<RectTransform>(); rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1);
             rect.anchoredPosition = new Vector2(0, -y); y += 56;
         }
+        internal void VisibilityToggle(string token, bool value, Action<bool> changed, bool enabled)
+        {
+            var row = TranceWidgets.Rect("MarkVisibility", details, Vector2.zero, new Vector2(400, 44));
+            row.anchorMin = row.anchorMax = row.pivot = new Vector2(0.5f, 1);
+            row.anchoredPosition = new Vector2(0, -y); y += 56;
+            var box = TranceWidgets.Image("Checkbox", row, new Vector2(-180, 0), new Vector2(28, 28),
+                null, new Color(0.24f, 0.2f, 0.14f));
+            box.raycastTarget = true;
+            var check = TranceWidgets.Image("Checked", box.transform, Vector2.zero, new Vector2(18, 18),
+                null, TranceWidgets.Bronze);
+            var label = TranceWidgets.Text(row, token, 19, TranceWidgets.Ink);
+            label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            label.rectTransform.anchoredPosition = new Vector2(20, 0);
+            label.rectTransform.sizeDelta = new Vector2(350, 44);
+            label.alignment = TextAnchor.MiddleLeft;
+            var toggle = row.gameObject.AddComponent<Toggle>();
+            toggle.targetGraphic = box; toggle.graphic = check;
+            toggle.navigation = new Navigation { mode = Navigation.Mode.None };
+            toggle.interactable = enabled; toggle.isOn = value;
+            toggle.onValueChanged.AddListener(visible => invoke(() => changed(visible)));
+        }
         internal void End() => details.sizeDelta = new Vector2(400, Math.Max(590, y));
     }
 }

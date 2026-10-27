@@ -14,7 +14,6 @@ namespace ReddeqsUtilitySorcery.Abilities
         InsufficientEitr,
         OnCooldown,
         InvalidTarget,
-        RequiresFocus,
         Pending
     }
 

@@ -41,8 +41,6 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string RunicClawName = "$reddequs_item_runic_claw_name";
             public const string RunicVenisonDescription = "$reddequs_item_runic_venison_description";
             public const string RunicVenisonName = "$reddequs_item_runic_venison_name";
-            public const string SorcerersMarkDescription = "$reddequs_item_sorcerers_mark_description";
-            public const string SorcerersMarkName = "$reddequs_item_sorcerers_mark_name";
             public const string SorcerersPotionDescription = "$reddequs_item_sorcerers_potion_description";
             public const string SorcerersPotionName = "$reddequs_item_sorcerers_potion_name";
             public const string TelekinesisRuneHideDescription = "$reddequs_item_telekinesis_rune_hide_description";
@@ -62,12 +60,6 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string DreamingName = "$reddequs_effect_dreaming_name";
         }
 
-        public static class Equipment
-        {
-            public const string FocusEitrBonus = "$reddequs_equipment_focus_eitr_bonus";
-            public const string SorceryFocusName = "$reddequs_equipment_sorcery_focus_name";
-        }
-
         public static class Commands
         {
             public const string ConfigReloadFailure = "$reddequs_command_config_reload_failure";
@@ -85,7 +77,6 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Messages
         {
-            public const string FocusRequired = "$reddequs_message_focus_required";
             public const string ProgressionAwakened = "$reddequs_message_progression_awakened";
             public const string ProgressionResourcesMissing = "$reddequs_message_progression_resources_missing";
         }
@@ -115,17 +106,12 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string CommonOff = "$reddequs_ui_common_off";
             public const string CommonOn = "$reddequs_ui_common_on";
             public const string CommonSlot = "$reddequs_ui_common_slot";
-            public const string MarkAcquire = "$reddequs_ui_mark_acquire";
-            public const string MarkAlreadyOwned = "$reddequs_ui_mark_already_owned";
-            public const string MarkCost = "$reddequs_ui_mark_cost";
-            public const string MarkFirstFree = "$reddequs_ui_mark_first_free";
+            public const string MarkAwakened = "$reddequs_ui_mark_awakened";
+            public const string MarkDormant = "$reddequs_ui_mark_dormant";
+            public const string MarkEitrBonus = "$reddequs_ui_mark_eitr_bonus";
+            public const string MarkVisible = "$reddequs_ui_mark_visible";
             public const string MarkHeading = "$reddequs_ui_mark_heading";
-            public const string MarkInventoryFull = "$reddequs_ui_mark_inventory_full";
-            public const string MarkReceived = "$reddequs_ui_mark_received";
-            public const string MarkRestoreConfirm = "$reddequs_ui_mark_restore_confirm";
-            public const string MarkRestoreWarning = "$reddequs_ui_mark_restore_warning";
             public const string MarkTier = "$reddequs_ui_mark_tier";
-            public const string MarkUnlockedTier = "$reddequs_ui_mark_unlocked_tier";
             public const string ParameterState = "$reddequs_ui_parameter_state";
             public const string ProgressionAddSlot = "$reddequs_ui_progression_add_slot";
             public const string ProgressionDebugMode = "$reddequs_ui_progression_debug";
@@ -174,7 +160,6 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string TranceTitle = "$reddequs_ui_trance_title";
             public const string TranceUnassign = "$reddequs_ui_trance_unassign";
             public const string TranceUnlockCost = "$reddequs_ui_trance_unlock_cost";
-            public const string XpCost = "$reddequs_ui_xp_cost";
         }
 
     }

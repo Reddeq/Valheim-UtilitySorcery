@@ -16,13 +16,5 @@ namespace ReddeqsUtilitySorcery.Skills
             if (whole < 100) total += (level - whole) * requirement(whole) + accumulator;
             return total;
         }
-        public static void Decode(double total, Func<int, double> requirement, out float level, out float accumulator)
-        {
-            if (double.IsNaN(total) || double.IsInfinity(total) || total < 0) throw new ArgumentOutOfRangeException(nameof(total));
-            var whole = 0;
-            while (whole < 100 && total >= requirement(whole)) total -= requirement(whole++);
-            level = whole;
-            accumulator = whole == 100 ? 0f : (float)total;
-        }
     }
 }

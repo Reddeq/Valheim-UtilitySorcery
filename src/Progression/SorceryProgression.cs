@@ -7,6 +7,15 @@ namespace ReddeqsUtilitySorcery.Progression
     {
         // Three compact rows fit the existing trance panel with its Mark section.
         public const int MaximumSlots = 3;
+        public static bool HasPermanentMark(PlayerSorceryData data) => data?.FirstAwakeningCompleted == true;
+        public static bool IsMarkVisible(PlayerSorceryData data) => HasPermanentMark(data) && (data.MarkVisible ?? true);
+        public static float MarkEitrBonus(PlayerSorceryData data, float configuredBonus) => HasPermanentMark(data) ? configuredBonus : 0f;
+        public static bool SetMarkVisible(PlayerSorceryData data, bool visible)
+        {
+            if (!HasPermanentMark(data) || (data.MarkVisible ?? true) == visible) return false;
+            data.MarkVisible = visible;
+            return true;
+        }
         public static bool FirstAwakening(PlayerSorceryData data)
         {
             if (data.FirstAwakeningCompleted) return false;
@@ -142,8 +151,6 @@ namespace ReddeqsUtilitySorcery.Progression
             data.learnedAbilities = new System.Collections.Generic.List<LearnedAbilityState>();
             data.abilities = new AbilityModifiers { shift = new ShiftModifierState { airShiftEnabled = enabled } };
             data.initiated = false;
-            data.firstMarkClaimed = false;
-            data.claimedMarkTiers = new System.Collections.Generic.List<int>();
             data.highestUnlockedMarkTier = 0;
             data.activeSlot = 1;
             data.version = 2;

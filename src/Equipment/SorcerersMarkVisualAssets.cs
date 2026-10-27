@@ -11,7 +11,7 @@ using UnityEngine.Rendering;
 namespace ReddeqsUtilitySorcery.Equipment
 {
     // Local, inactive rendering template. Never registered as a network or inventory prefab.
-    internal sealed class SorceryFocusVisualAssets : IDisposable
+    internal sealed class SorcerersMarkVisualAssets : IDisposable
     {
         private readonly ManualLogSource logger;
         private readonly SorcerersMarkVisualConfig settings;
@@ -19,7 +19,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         internal void ApplyConfiguration()
         {
             foreach (var player in Player.GetAllPlayers())
-                if (player) player.GetComponent<SorceryFocusVisualController>()?.ApplyConfiguration();
+                if (player) player.GetComponent<SorcerersMarkVisualController>()?.ApplyConfiguration();
         }
         internal SorceryEffectRegistry Effects { get; }
         internal SorceryEffectConfig EffectSettings { get; }
@@ -32,7 +32,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         internal PassiveIndicatorConfig PassiveSettings { get; }
         internal SorceryParticles PassiveParticles { get; }
 
-        internal SorceryFocusVisualAssets(ManualLogSource logger, ConfigFile config, SorceryPersistence progression, SorceryEffectRegistry effects, SorceryEffectConfig effectSettings)
+        internal SorcerersMarkVisualAssets(ManualLogSource logger, ConfigFile config, SorceryPersistence progression, SorceryEffectRegistry effects, SorceryEffectConfig effectSettings)
         {
             this.logger = logger;
             Progression = progression;

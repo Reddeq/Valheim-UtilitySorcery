@@ -4,7 +4,6 @@ using BepInEx.Logging;
 using Jotunn.Managers;
 using ReddeqsUtilitySorcery.Abilities;
 using ReddeqsUtilitySorcery.Core;
-using ReddeqsUtilitySorcery.Items;
 using ReddeqsUtilitySorcery.Progression;
 using ReddeqsUtilitySorcery.Localization;
 using UnityEngine;
@@ -17,7 +16,7 @@ namespace ReddeqsUtilitySorcery.UI
     {
         private SorceryPersistence persistence;
         private AbilityRegistry registry;
-        private SorceryMarkService marks;
+        private SorceryAwakeningService awakening;
         private TranceAccessService access;
         private ProgressionService progression;
         private ResourceProgressionService resources;
@@ -34,8 +33,6 @@ namespace ReddeqsUtilitySorcery.UI
         private static bool inputBlocked;
         private static int lastCloseFrame = -1;
         private string abilityPage;
-        private bool confirmingMark;
-        private int confirmingMarkTier;
         private string modifierPage, assigningAbility, flashKey;
         private int? slotPage;
         private TranceAssetRegistry assets;
@@ -56,11 +53,11 @@ namespace ReddeqsUtilitySorcery.UI
         internal event Action<Player> TranceStarted;
         internal event Action TranceEnded;
         internal void Initialize(SorceryPersistence persistence, AbilityRegistry registry,
-            SorceryMarkService marks, TranceAccessService access, ProgressionService progression, ResourceProgressionService resources, ManualLogSource logger, Effects.SorceryEffectRegistry effects)
+            SorceryAwakeningService awakening, TranceAccessService access, ProgressionService progression, ResourceProgressionService resources, ManualLogSource logger, Effects.SorceryEffectRegistry effects)
         {
             this.persistence = persistence;
             this.registry = registry;
-            this.marks = marks;
+            this.awakening = awakening;
             this.access = access;
             this.progression = progression;
             this.resources = resources;
@@ -103,7 +100,7 @@ namespace ReddeqsUtilitySorcery.UI
                 owner = player;
                 player.GetComponent<AbilityController>()?.ReleaseForTrance();
                 abilityPage = null;
-                confirmingMark = false;
+
                 status = null;
                 CreateOverlay();
                 Render();
@@ -144,7 +141,6 @@ namespace ReddeqsUtilitySorcery.UI
             lastDebugPermission = CanManageProgression;
             var data = persistence.Snapshot(owner);
             if (data == null || data.version != 3) { Close(); return; }
-            if (confirmingMark && confirmingMarkTier != data.highestUnlockedMarkTier) { confirmingMark = false; status = null; }
             if (assigningAbility != null && (SorceryProgression.FindAbility(data, assigningAbility) == null || data.slots.Count == 0)) assigningAbility = null;
             if (slotPage.HasValue && !data.slots.Exists(s => s.id == slotPage)) slotPage = null;
             if (!panel)
@@ -182,12 +178,12 @@ namespace ReddeqsUtilitySorcery.UI
                 else status = SorceryLocalizationKeys.UI.ProgressionUnavailable;
             }
             else if (slot == null) assigningAbility = null;
-            abilityPage = ability; modifierPage = modifier; slotPage = slot; confirmingMark = false;
+            abilityPage = ability; modifierPage = modifier; slotPage = slot;
         }
         private void ReturnToMark()
         {
             abilityPage = modifierPage = assigningAbility = null;
-            slotPage = null; confirmingMark = false; confirmingMarkTier = 0;
+            slotPage = null;
             status = flashKey = null;
         }
         private void Preview(string ability, string modifier, int? slot, bool hover)
@@ -204,7 +200,7 @@ namespace ReddeqsUtilitySorcery.UI
             displayedAbility = abilityId; displayedModifier = modifierId; displayedSlot = slotId;
             resources.Inspect(owner, abilityId, modifierId, out _, out displayedOwned, out _);
             var overview = abilityId == null && !slotId.HasValue;
-            info.Begin(abilityId + "/" + modifierId + "/" + slotId + "/" + confirmingMark, overview || slotId.HasValue && assigningAbility == null ? null : status);
+            info.Begin(abilityId + "/" + modifierId + "/" + slotId, overview || slotId.HasValue && assigningAbility == null ? null : status);
             if (assigningAbility != null)
             {
                 info.Illustration(assets.Rune(assigningAbility), registry.TryGet(assigningAbility, out var a) ? assets.Color(a.Definition) : Color.white);
@@ -307,25 +303,11 @@ namespace ReddeqsUtilitySorcery.UI
             var tier = data.highestUnlockedMarkTier;
             info.Illustration(assets.BaseRune, TranceWidgets.Bronze);
             info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.MarkHeading, tier), 26);
-            info.DetailAction(SorceryLocalizationKeys.UI.MarkAcquire, () =>
-            {
-                status = marks.Acquire(owner, expectedTier: tier);
-                confirmingMark = status == SorceryLocalizationKeys.UI.MarkRestoreWarning;
-                confirmingMarkTier = tier;
-            });
-            if (status != null) info.Label(status, 20);
-            if (confirmingMark)
-            {
-                info.Label(SorceryLocalizationKeys.UI.MarkCost, 18);
-                info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.XpCost, marks.GetMarkCost(owner)), 18);
-                info.DetailAction(SorceryLocalizationKeys.UI.MarkRestoreConfirm, () =>
-                {
-                    if (!confirmingMark || confirmingMarkTier != tier) return;
-                    confirmingMark = false;
-                    status = marks.Acquire(owner, confirmReplacement: true, expectedTier: tier);
-                });
-                info.DetailAction(SorceryLocalizationKeys.UI.TranceCancel, () => { confirmingMark = false; status = null; });
-            }
+            var awakened = awakening.IsAwakened(owner);
+            info.Label(awakened ? SorceryLocalizationKeys.UI.MarkAwakened : SorceryLocalizationKeys.UI.MarkDormant, 20);
+            info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.MarkEitrBonus, awakening.GetMarkEitrBonus(owner)), 20);
+            info.VisibilityToggle(SorceryLocalizationKeys.UI.MarkVisible, data.MarkVisible ?? true,
+                visible => awakening.SetMarkVisible(owner, visible), awakened);
             RenderDebugSlots(data);
         }
         private void RenderDebugSlots(PlayerSorceryData data)
@@ -406,7 +388,7 @@ namespace ReddeqsUtilitySorcery.UI
             circle = null; info = null; modifierPage = assigningAbility = null; slotPage = null;
             owner = null;
             abilityPage = null;
-            confirmingMark = false;
+
             if (blocked)
             {
                 blocked = false;

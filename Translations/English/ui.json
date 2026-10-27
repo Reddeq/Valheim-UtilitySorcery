@@ -11,17 +11,8 @@
   "reddequs_ui_common_off": "OFF",
   "reddequs_ui_common_on": "ON",
   "reddequs_ui_common_slot": "Slot",
-  "reddequs_ui_mark_acquire": "Acquire Mark",
-  "reddequs_ui_mark_already_owned": "You don't need this",
-  "reddequs_ui_mark_cost": "Cost: −10% of total Utility Sorcery skill progress",
-  "reddequs_ui_mark_first_free": "First Mark: free",
   "reddequs_ui_mark_heading": "SORCERER'S MARK LV. {0}",
-  "reddequs_ui_mark_inventory_full": "Inventory full. No progress was spent.",
-  "reddequs_ui_mark_received": "Sorcerer's Mark received",
-  "reddequs_ui_mark_restore_confirm": "Restore Mark and pay",
-  "reddequs_ui_mark_restore_warning": "Restoring a lost Mark will cost you",
   "reddequs_ui_mark_tier": "Unlocked Mark tier: {0}",
-  "reddequs_ui_mark_unlocked_tier": "Unlocked Mark tier",
   "reddequs_ui_parameter_state": "{0}: {1}",
   "reddequs_ui_progression_add_slot": "Add slot",
   "reddequs_ui_progression_debug": "Debug Mode",
@@ -70,5 +61,8 @@
   "reddequs_ui_trance_title": "SORCERY TRANCE",
   "reddequs_ui_trance_unassign": "Remove from slot",
   "reddequs_ui_trance_unlock_cost": "LEARNING REQUIREMENTS",
-  "reddequs_ui_xp_cost": "XP: {0:0.###}"
+  "reddequs_ui_mark_awakened": "Magic awakened. Your Mark is permanent.",
+  "reddequs_ui_mark_dormant": "Magic is dormant. Drink a Sorcerer’s Potion.",
+  "reddequs_ui_mark_eitr_bonus": "Maximum Eitr bonus: +{0}",
+  "reddequs_ui_mark_visible": "Show Sorcerer’s Mark"
 }

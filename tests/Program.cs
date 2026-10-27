@@ -35,7 +35,7 @@ internal static class Program
         TranceLayoutChecks.Run(Check);
         ConfigReloadChecks.Run(Check);
         ProgressionFoundationChecks.Run(Check);
-        MarkClaimChecks.Run(Check);
+        PermanentMarkChecks.Run(Check);
         EarlyProgressionChecks.Run(Check);
         RunicBearChecks.Run(Check);
         TelekineticBindingsChecks.Run(Check);
@@ -47,7 +47,6 @@ internal static class Program
         EffectsChecks.Run(Check);
         MarkReactionChecks.Run(Check);
         SorceryVisualChecks.Run(Check);
-        InventoryRecoveryChecks.Run(Check);
         TelekinesisChecks.Run(Check);
         TelekinesisThrowChecks.Run(Check);
         TelekinesisNetworkChecks.Run(Check);
@@ -165,40 +164,6 @@ internal static class Program
             "horizontal Air Shift still prefers ordinary ground");
         Check(ShiftSurfacePolicy.IsSuitable(true, -0.5f, 5f, 0f, 0.01f),
             "downward Air Shift still prefers lower supporting surfaces");
-        var focuses = new ReddeqsUtilitySorcery.Equipment.SorceryFocusRegistry();
-        Check(!focuses.TryGetStats("missing", out _), "unknown prefab cannot satisfy Focus classification");
-        Check(!focuses.TryGetStats(null, out _), "null prefab is not a Focus");
-        var bonus = 20f;
-        focuses.Register("test_focus", () => new ReddeqsUtilitySorcery.Equipment.SorceryFocusStats(bonus));
-        Check(focuses.TryGetStats("test_focus", out var focus) && focus.MaxEitrBonus == 20f,
-            "registered Focus owns its configured Eitr stat");
-        bonus = 40f;
-        Check(focuses.TryGetStats("test_focus", out focus) && focus.MaxEitrBonus == 40f,
-            "Focus stat responds to config changes without accumulating a bonus");
-        Check(!focuses.TryGetStats("TEST_FOCUS", out _), "prefab identity is ordinal and independent of localization");
-        focuses.Register("second_focus", () => new ReddeqsUtilitySorcery.Equipment.SorceryFocusStats(5f));
-        Check(focuses.TryGetStats("second_focus", out focus) && focus.MaxEitrBonus == 5f,
-            "a second definition needs no ability-specific changes");
-        Throws<ArgumentException>(() => focuses.Register("test_focus", () => default), "duplicate Focus ID is rejected");
-        Throws<ArgumentException>(() => focuses.Register("", () => default), "empty Focus ID is rejected");
-        Throws<ArgumentNullException>(() => focuses.Register("invalid", null), "missing Focus stat provider is rejected");
-        Throws<ArgumentOutOfRangeException>(() => new ReddeqsUtilitySorcery.Equipment.SorceryFocusStats(-1f), "negative Focus bonus is rejected");
-        Throws<ArgumentOutOfRangeException>(() => new ReddeqsUtilitySorcery.Equipment.SorceryFocusStats(float.NaN), "NaN Focus bonus is rejected");
-        Throws<ArgumentOutOfRangeException>(() => new ReddeqsUtilitySorcery.Equipment.SorceryFocusStats(float.PositiveInfinity), "infinite Focus bonus is rejected");
-        Check(!focuses.TryGetVisual("test_focus", out _), "legacy Focus definition remains valid without a visual");
-        Check(!focuses.TryGetVisual(null, out _), "missing replicated Focus ID has no visual");
-        Check(!focuses.TryGetVisual("unregistered_remote_id", out _), "unknown remote Focus cannot create a visual");
-        var visual = new ReddeqsUtilitySorcery.Equipment.SorceryFocusVisualDefinition("test_visual",
-            new Vector3(0f, 0.025f, -0.07f), Vector3.zero, Vector3.one);
-        focuses.Register("visual_focus", () => new ReddeqsUtilitySorcery.Equipment.SorceryFocusStats(20f), visual);
-        Check(focuses.Contains("visual_focus") && focuses.TryGetVisual("visual_focus", out var selectedVisual)
-            && ReferenceEquals(selectedVisual, visual), "stable Focus ID resolves its own visual definition");
-        Check(visual.PrefabId == "test_visual", "equipped item ID is independent of rendering prefab ID");
-        Check(focuses.TryGetStats("visual_focus", out focus) && focus.MaxEitrBonus == 20f,
-            "adding a visual preserves the gameplay stat provider");
-        Check(!focuses.TryGetVisual("VISUAL_FOCUS", out _), "replicated Focus ID uses ordinal identity");
-        Throws<ArgumentException>(() => new ReddeqsUtilitySorcery.Equipment.SorceryFocusVisualDefinition("",
-            Vector3.zero, Vector3.zero, Vector3.one), "empty visual prefab ID is rejected");
         foreach (var resource in new[] {
             ReddeqsUtilitySorcery.Core.SorceryAssets.Textures.SorcerersMarkRune,
             ReddeqsUtilitySorcery.Core.SorceryAssets.Textures.ShiftRune })
@@ -214,18 +179,6 @@ internal static class Program
                 "embedded rune retains 256 by 256 dimensions");
             Check(pngHeader[24] == 8 && pngHeader[25] == 6, "embedded PNG retains eight-bit RGBA transparency");
         }
-        var iconSource = new Color32[256 * 256];
-        for (var y = 32; y < 224; ++y) iconSource[y * 256 + 128] = new Color32(255, 255, 255, 255);
-        var iconPixels = ReddeqsUtilitySorcery.Items.SorcerersMarkIconPixels.Build(iconSource, 256, 256);
-        Check(iconPixels.Length == 256 * 256, "inventory rune icon retains full canvas dimensions");
-        Check(iconPixels[128 * 256 + 128].a > 150, "inventory rune core remains readable after resampling");
-        Check(iconPixels[128 * 256 + 134].a > 0 && iconPixels[128 * 256 + 134].a < iconPixels[128 * 256 + 128].a,
-            "inventory rune has a faint blurred halo beyond the sharp core");
-        Check(iconPixels[0].a == 0 && iconPixels[255 * 256 + 255].a == 0, "inventory icon corners stay transparent");
-        var iconCore = iconPixels[128 * 256 + 128];
-        Check(iconCore.b > iconCore.g && iconCore.g > iconCore.r, "inventory rune tint is pale blue");
-        Throws<ArgumentException>(() => ReddeqsUtilitySorcery.Items.SorcerersMarkIconPixels.Build(iconSource, 1, 1),
-            "invalid inventory icon dimensions are rejected");
         ProgressionChecks();
         System.Console.WriteLine("Passed " + checks + " checks.");
     }
@@ -238,7 +191,7 @@ internal static class Program
         Check(!SorceryProgression.Learn(a, "shift"), "learning requires initiation");
         Check(SorceryProgression.Initiate(a) && a.slots.Count == 1 && a.highestUnlockedMarkTier == 1,
             "initiation opens only Slot 1 and Tier 1");
-        Check(!a.firstMarkClaimed && a.learnedAbilities.Count == 0, "initiation does not automatically give Mark or learn Shift");
+        Check(!a.FirstAwakeningCompleted && a.learnedAbilities.Count == 0, "debug initiation does not awaken or learn Shift");
         Check(SorceryProgression.Initiate(a) && a.slots.Count == 1, "reopening cannot duplicate slots");
         Check(!SorceryProgression.Assign(a, 1, "shift"), "unlearned ability cannot be assigned");
         Check(SorceryProgression.Learn(a, "shift") && !SorceryProgression.Learn(a, "shift"), "learning is idempotent");
@@ -251,12 +204,10 @@ internal static class Program
             && SorceryProgression.Parameter(a, "shift", "airShift"), "learned parameter can be enabled");
         Check(!b.initiated && b.slots.Count == 0 && !SorceryProgression.Parameter(b, "shift", "airShift"),
             "player A cannot change player B progression");
-        a.firstMarkClaimed = true;
         SorceryProgression.Initiate(a);
-        Check(a.firstMarkClaimed, "reopening never resets free Mark claim");
         var json = SorceryDataCodec.Serialize(a);
         var restored = SorceryDataCodec.Deserialize(json, out var repaired);
-        Check(restored.version == 2 && restored.initiated && restored.firstMarkClaimed
+        Check(restored.version == 2 && restored.initiated
             && restored.highestUnlockedMarkTier == 1 && SorceryProgression.Selected(restored) == "shift"
             && SorceryProgression.Parameter(restored, "shift", "airShift"), "all progression model fields round-trip through JSON");
         Check(SorceryProgression.SetParameter(restored, "shift", "airShift", false)
@@ -266,7 +217,7 @@ internal static class Program
         var legacy = new PlayerSorceryData { version = 1 };
         legacy.abilities.shift.airShiftEnabled = true;
         SorceryProgression.MigrateVersionOne(legacy);
-        Check(legacy.version == 2 && !legacy.initiated && !legacy.firstMarkClaimed, "v1 migration requires new initiation and keeps reward unclaimed");
+        Check(legacy.version == 2 && !legacy.initiated && !legacy.FirstAwakeningCompleted, "v1 migration requires new initiation and does not grant awakening");
         SorceryProgression.Initiate(legacy);
         SorceryProgression.Learn(legacy, "shift");
         Check(SorceryProgression.Parameter(legacy, "shift", "airShift"), "legacy Air Shift survives migration and learning");
@@ -280,31 +231,10 @@ internal static class Program
             && SorceryProgression.Parameter(a, "shift", "airShift")
             && SorceryProgression.Parameter(a, "shift", "second_parameter"), "one ability supports independent parameters");
         Func<int, double> requirement = level => Math.Pow(level + 1, 1.5) * 0.5 + 0.5;
-        for (var level = 0; level <= 100; level++)
-        {
-            var accumulator = level == 100 ? 0f : (float)(requirement(level) * 0.37);
-            var total = ReddeqsUtilitySorcery.Skills.SkillProgressMath.Total(level, accumulator, requirement);
-            ReddeqsUtilitySorcery.Skills.SkillProgressMath.Decode(total, requirement, out var decodedLevel, out var decodedAccumulator);
-            Check(Math.Abs(ReddeqsUtilitySorcery.Skills.SkillProgressMath.Total(decodedLevel, decodedAccumulator, requirement) - total)
-                < Math.Max(0.0001, total * 0.000001), "native XP curve round-trip at level " + level);
-            ReddeqsUtilitySorcery.Skills.SkillProgressMath.Decode(total * 0.9, requirement, out decodedLevel, out decodedAccumulator);
-            var after = ReddeqsUtilitySorcery.Skills.SkillProgressMath.Total(decodedLevel, decodedAccumulator, requirement);
-            Check(Math.Abs(after - total * 0.9) < Math.Max(0.0001, total * 0.000001), "Mark cost removes exactly 10% total progress at level " + level);
-        }
-        var brokenPayload = "{\"version\":2,\"initiated\":true,\"firstMarkClaimed\":false,\"highestUnlockedMarkTier\":1,\"activeSlot\":1}";
-        var recovered = SorceryDataCodec.Deserialize(brokenPayload, out var recoveredPayload);
-        Check(recoveredPayload && recovered.slots.Count == 1 && recovered.slots[0].id == 1
-            && recovered.initiated && !recovered.firstMarkClaimed && recovered.highestUnlockedMarkTier == 1,
-            "exact observed Unity save recovers initiation without changing reward claim");
-        Check(SorceryProgression.Learn(recovered, "shift") && SorceryProgression.Assign(recovered, 1, "shift"),
-            "recovered character can learn and assign Shift");
-        recovered.firstMarkClaimed = true;
-        var recoveredReload = SorceryDataCodec.Copy(recovered);
-        Check(recoveredReload.firstMarkClaimed && SorceryProgression.Selected(recoveredReload) == "shift",
-            "production codec preserves learned slot and free Mark claim across reload");
-        var claimedPayload = brokenPayload.Replace("\"firstMarkClaimed\":false", "\"firstMarkClaimed\":true");
-        var claimedRecovery = SorceryDataCodec.Deserialize(claimedPayload, out var recoveredClaimed);
-        Check(recoveredClaimed && claimedRecovery.firstMarkClaimed, "recovery never reopens an already claimed free Mark");
+        Check(ReddeqsUtilitySorcery.Skills.SkillProgressMath.Total(0, 0, requirement) == 0,
+            "native XP diagnostic starts at zero");
+        Check(ReddeqsUtilitySorcery.Skills.SkillProgressMath.Total(1, 2, requirement) == requirement(0) + 2,
+            "native XP diagnostic includes completed levels and current accumulator");
         var copy = SorceryDataCodec.Copy(a);
         copy.slots[0].abilityId = null;
         copy.learnedAbilities[0].parameters[0].enabled = false;
@@ -318,14 +248,8 @@ internal static class Program
         SorceryProgression.Initiate(legacyReload);
         SorceryProgression.Learn(legacyReload, "shift");
         Check(SorceryProgression.Parameter(legacyReload, "shift", "airShift"), "production codec retains the versioned Air Shift boolean state");
-        var fractional = ReddeqsUtilitySorcery.Skills.SkillProgressMath.Total(23.7f, 2.5f, requirement);
-        ReddeqsUtilitySorcery.Skills.SkillProgressMath.Decode(fractional * 0.9, requirement, out var reducedLevel, out var reducedAccumulator);
-        Check(Math.Abs(ReddeqsUtilitySorcery.Skills.SkillProgressMath.Total(reducedLevel, reducedAccumulator, requirement) / fractional - 0.9) < 0.000001,
-            "fractional level after vanilla death penalty retains exact XP cost");
         Throws<ArgumentOutOfRangeException>(() => ReddeqsUtilitySorcery.Skills.SkillProgressMath.Total(float.NaN, 0, requirement),
-            "invalid native skill state cannot be charged");
-        Throws<ArgumentOutOfRangeException>(() => ReddeqsUtilitySorcery.Skills.SkillProgressMath.Decode(-1, requirement, out _, out _),
-            "XP conversion cannot create negative progress");
+            "invalid native skill state cannot be reported as valid XP");
     }
 
     private sealed class TestAbility : IUtilityAbility

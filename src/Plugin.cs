@@ -25,7 +25,6 @@ namespace ReddeqsUtilitySorcery
 {
     [BepInPlugin(ModConstants.PluginGuid, ModConstants.PluginName, ModConstants.PluginVersion)]
     [BepInDependency(Jotunn.Main.ModGuid, "2.30.2")]
-    [BepInDependency(ModConstants.AzuEpiGuid, BepInDependency.DependencyFlags.SoftDependency)]
     [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Patch)]
     public sealed class Plugin : BaseUnityPlugin
     {
@@ -34,15 +33,14 @@ namespace ReddeqsUtilitySorcery
         private TelekinesisNetworkManager telekinesisNetwork;
         private ShiftEffectsSystem shiftEffects;
         private DefensiveShiftService defensiveShifts;
-        private SorcerersMark mark;
-        private AzuEpiBridge azuEpi;
+        private SorceryAwakeningService awakening;
         private SorcerersPotion potion;
         private DreamManager dreams;
         private DreamPotion dreamPotion;
         private SorceryUI sorceryUI;
         private Audio.TranceAudioController tranceAudio;
         private ProgressionDebugNetwork progressionDebug;
-        private SorceryFocusVisualAssets focusVisualAssets;
+        private SorcerersMarkVisualAssets markVisualAssets;
         private ConfigReloadService configReload;
         private EarlyProgressionItems earlyItems;
         private RunicDeerContent runicDeer;
@@ -72,22 +70,14 @@ namespace ReddeqsUtilitySorcery
                 var abilities = new AbilityRegistry(message => Logger.LogError(message));
                 shiftEffects = new ShiftEffectsSystem(config, Logger, abilities);
                 var skills = UtilitySorcerySkill.Register();
-                var focuses = new SorceryFocusRegistry();
-                focuses.Register(SorceryPrefabIds.Items.SorcerersMark,
-                    () => new SorceryFocusStats(config.SorcerersMarkEitrBonus.Value),
-                    new SorceryFocusVisualDefinition(SorceryPrefabIds.World.SorcerersMarkVisual,
-                        // The T1 component applies configurable floating offset and size.
-                        Vector3.zero, Vector3.zero, Vector3.one));
-                var equipment = new SorceryEquipmentService(focuses);
                 var progression = new SorceryPersistence(Logger);
+                awakening = new SorceryAwakeningService(progression, config);
                 var defenseConfig = new DefensiveShiftConfig(Config);
-                defensiveShifts = new DefensiveShiftService(defenseConfig, config, skills, equipment, progression, shiftEffects, Logger);
-                focusVisualAssets = new SorceryFocusVisualAssets(Logger, Config, progression, effectRegistry, effectSettings);
-                focusVisualAssets.Runes.Register(AbilityIds.Shift, effectRegistry.Resolve(AbilityIds.Shift).RuneResource);
-                focusVisualAssets.Runes.Register(AbilityIds.Telekinesis, effectRegistry.Resolve(AbilityIds.Telekinesis).RuneResource);
-                SorceryEquipmentHooks.Install(equipment, focuses, focusVisualAssets, Logger);
-                mark = new SorcerersMark(Logger);
-                azuEpi = new AzuEpiBridge(equipment, Logger);
+                defensiveShifts = new DefensiveShiftService(defenseConfig, config, skills, awakening, progression, shiftEffects, Logger);
+                markVisualAssets = new SorcerersMarkVisualAssets(Logger, Config, progression, effectRegistry, effectSettings);
+                markVisualAssets.Runes.Register(AbilityIds.Shift, effectRegistry.Resolve(AbilityIds.Shift).RuneResource);
+                markVisualAssets.Runes.Register(AbilityIds.Telekinesis, effectRegistry.Resolve(AbilityIds.Telekinesis).RuneResource);
+                SorceryPlayerHooks.Install(awakening, markVisualAssets, Logger);
 
                 var offensiveConfig = new OffensiveShiftConfig(Config);
                 abilities.Register(new ShiftAbility(config, progression, Logger, shiftEffects, offensiveConfig));
@@ -114,7 +104,7 @@ namespace ReddeqsUtilitySorcery
                     Amount = () => offensiveConfig.UnlockCost.Value,
                     Prerequisite = data => SorceryProgression.FindAbility(data, AbilityIds.Shift) != null
                 });
-                earlyItems = new EarlyProgressionItems(earlyConfig, Logger, effectRegistry, focusVisualAssets.Runes);
+                earlyItems = new EarlyProgressionItems(earlyConfig, Logger, effectRegistry, markVisualAssets.Runes);
                 runicDeer = new RunicDeerContent(deerConfig, Logger, shiftEffects);
                 runicBear = new RunicBearContent(bearConfig, Logger, effectRegistry, () => config.DebugMode.Value);
                 deerDebug = gameObject.AddComponent<RunicDeerDebug>();
@@ -133,19 +123,18 @@ namespace ReddeqsUtilitySorcery
                     sorceryEffects = gameObject.AddComponent<SorceryEffectSystem>();
                     sorceryEffects.Initialize(effectSettings, effectRegistry, Logger);
                     sorceryUI = gameObject.AddComponent<SorceryUI>();
-                    sorceryUI.Initialize(progression, abilities, new SorceryMarkService(progression, skills, Logger), access, progressionService, resources, Logger, effectRegistry);
+                    sorceryUI.Initialize(progression, abilities, awakening, access, progressionService, resources, Logger, effectRegistry);
                     tranceAudio = gameObject.AddComponent<Audio.TranceAudioController>();
                     tranceAudio.Initialize(sorceryUI, Config, Logger);
                     input = gameObject.AddComponent<SorceryInput>();
-                    input.Initialize(config, abilities, skills, equipment, progression, sorceryUI, Logger);
+                    input.Initialize(config, abilities, skills, awakening, progression, sorceryUI, Logger);
                 }
                 potion = new SorcerersPotion(Logger, resources);
                 configReload = new ConfigReloadService(Config, Logger, changed =>
                 {
                     if (sorceryUI) sorceryUI.RefreshConfiguration();
-                    if (changed.Contains(config.SorcerersMarkEitrBonus.Definition)) equipment.Recalculate(Player.m_localPlayer);
                     if (changed.Contains(dreamConfig.Duration.Definition)) dreamPotion.ApplyConfiguration();
-                    if (changed.Any(key => key.Section == SorceryConfigSections.SorcerersMarkVisual)) focusVisualAssets.ApplyConfiguration();
+                    if (changed.Any(key => key.Section == SorceryConfigSections.SorcerersMarkVisual)) markVisualAssets.ApplyConfiguration();
                     if (changed.Any(key => key.Section == SorceryConfigSections.Food)) earlyItems.ApplyConfiguration();
                     if (changed.Any(key => key.Section == SorceryConfigSections.RunicDeer)) runicDeer.ApplyConfiguration();
                     if (changed.Any(key => key.Section == SorceryConfigSections.RunicBear)) runicBear.ApplyConfiguration();
@@ -164,7 +153,6 @@ namespace ReddeqsUtilitySorcery
         private void Start()
         {
             SorceryLocalization.Refresh();
-            azuEpi?.Refresh();
         }
 
         private void OnDestroy() => Shutdown();
@@ -189,7 +177,6 @@ namespace ReddeqsUtilitySorcery
             if (deerDebug) { deerDebug.enabled = false; Destroy(deerDebug); }
             dreamPotion?.Dispose();
             if (dreams) { dreams.enabled = false; Destroy(dreams); }
-            azuEpi?.Dispose();
             TelekinesisImpactHandler.StopAll();
             if (telekinesisNetwork) { telekinesisNetwork.Shutdown(); Destroy(telekinesisNetwork); }
             if (sorceryEffects) { sorceryEffects.Shutdown(); Destroy(sorceryEffects); }
@@ -197,10 +184,11 @@ namespace ReddeqsUtilitySorcery
             OffensiveShiftFacing.Clear();
             defensiveShifts?.Dispose();
             defensiveShifts = null;
-            SorceryEquipmentHooks.Uninstall();
+            SorceryPlayerHooks.Uninstall();
+            awakening?.Dispose();
+            awakening = null;
             shiftEffects?.Dispose();
-            mark?.Dispose();
-            focusVisualAssets?.Dispose();
+            markVisualAssets?.Dispose();
             SorceryLocalization.Shutdown();
         }
     }

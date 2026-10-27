@@ -1,3 +1,5 @@
+> Каталог теперь содержит семь предметов; Items.SorcerersMark удалён. World.SorcerersMarkVisual сохранён без изменения ID.
+
 # Унификация игровых идентификаторов перед релизом
 
 Исторический отчёт этапа. Текущие внутренние ID и имена конфигурации см. в [итоговой унификации](INTERNAL_IDENTIFIER_UNIFICATION.md) и [соглашениях](NAMING_CONVENTIONS.md). Старые значения ниже не являются действующими алиасами.
@@ -17,7 +19,6 @@
 | `US_RunicVenison` | `ReddeqUS_RunicVenison` | Items.RunicVenison |
 | `Reddeq_SorcerersPotion` | `ReddeqUS_SorcerersPotion` | Items.SorcerersPotion |
 | `SorceryDreamPotion` | `ReddeqUS_DreamPotion` | Items.DreamPotion |
-| `Reddeq_SorcerersMark` | `ReddeqUS_SorcerersMark` | Items.SorcerersMark |
 | `US_RunicDeer` | `ReddeqUS_RunicDeer` | Creatures.RunicDeer |
 | `US_RunicBear` | `ReddeqUS_RunicBear` | Creatures.RunicBear |
 | `US_RunicBear_sleeping` | `ReddeqUS_RunicBearSleeping` | Creatures.RunicBearSleeping |
@@ -33,7 +34,7 @@
 Обновлены:
 
 - Пять CustomItem в EarlyProgressionItems: рог, коготь, две шкуры, оленина; их кастомные ингредиенты, иконки и визуалы.
-- CustomItem Зелья колдуна, Сонного зелья и Метки колдуна; проверки употребления/пробуждения и регистрации Sorcery Focus.
+- CustomItem Зелья колдуна и Сонного зелья; проверки употребления/пробуждения. Метка больше не регистрируется как CustomItem.
 - CustomCreature оленя и двух медведей. SpawnConfig оленя и получение префабов добычи используют новые ID. Замена медведя продолжает выбирать тот же объект SleepingCreature; исходный Bjorn_sleeping и BearCave сохранены.
 - CustomPrefab сетевой комнаты: CreateEmptyPrefab, проверка регистрации, поиск комнат, создание ZDO и SetPrefab/GetPrefab/stable hash.
 - CustomStatusEffect сонливости: effect.name, проверки/поиск/удаление эффекта, включая Bed.Interact.
@@ -65,21 +66,19 @@
 - `src/Dreams/DreamInstanceManager.cs`
 - `src/Dreams/DreamManager.cs`
 - `src/Dreams/DreamPotion.cs`
-- `src/Equipment/SorceryFocusVisualAssets.cs`
+- `src/Equipment/SorcerersMarkVisualAssets.cs`
 - `src/Items/EarlyProgressionItemIcons.cs`
 - `src/Items/EarlyProgressionItems.cs`
 - `src/Items/EarlyProgressionItemVisuals.cs`
-- `src/Items/SorcerersMark.cs`
 - `src/Items/SorcerersPotion.cs`
-- `src/Items/SorceryMarkService.cs`
 - `src/Plugin.cs`
 - `src/Progression/EarlyProgressionConfig.cs`
 - `src/Progression/ResourceProgressionService.cs`
 - `tests/Program.cs`
 - `README.md`
-- `docs/AZUEPI_INTEGRATION.md`
+- `docs/PERMANENT_MARK.md`
 - `docs/DREAM_SYSTEM_MVP.md`
-- `docs/FOCUS_VISUAL.md`
+- `docs/PERMANENT_MARK.md`
 - `docs/ITEM_ICONS.md`
 - `docs/MILESTONE_10_MULTIPLAYER.md`
 - `docs/MILESTONES_7_9.md`
@@ -114,7 +113,7 @@
 1. Проверить отсутствие registration errors в логе. Создать все восемь предметов командами из README; проверить отображение названий/описаний на EN и RU, иконки и отсутствие дублей/старых регистраций в ItemManager/ObjectDB/ZNetScene.
 2. Создать Shift Rune Hide из DeerHide + RunicAntler и Telekinesis Rune Hide из BjornHide + RunicClaw. Проверить станцию/количество/расход. Создать оленину из CookedDeerMeat + RunicAntler. Проверить зелье колдуна на котле с прежними ингредиентами и первое/повторное употребление.
 3. Проверить изучение Shift, Air Shift, Defensive/Offensive Shift и Telekinesis: нужные шкуры отображаются в Trance UI, расходуются ровно по прежним правилам; отсутствие ресурсов корректно блокирует действие.
-4. Экипировать Метку вместе с Utility, проверить визуал и +20 max Eitr при стандартном конфиге без пополнения current Eitr. Снять Метку: current Eitr ограничен новым максимумом, выбранная способность сохранена. Повторить с AzuEPI/без него, перелогиниться и перезагрузить персонажа; проверить восстановление реального предмета.
+4. Выпить Зелье колдуна: постоянная Метка появляется без предмета и даёт +20 max Eitr. Скрыть её в трансе: бонус и способности сохраняются. Проверить перезаход и видимость у других клиентов.
 5. `spawn ReddeqUS_RunicDeer 1`, `spawn ReddeqUS_RunicBear 1`, `spawn ReddeqUS_RunicBearSleeping 1`: проверить поведение, атаки, анимации, эффекты, прежний ванильный дроп и дополнительный рог/коготь. Проверить debug spawn/cleanup. В естественном мире — олень в Чёрном лесу, замена только соответствующего спящего медведя в BearCave; обычные Deer/Bjorn не меняются.
 6. Создать/употребить DreamPotion, проверить эффект ReddeqUS_SE_Dreaming, кровать, вход/выход, подготовку комнаты, сохранение и повторный вход после перезапуска. Проверить обнаружение комнат по новому prefab stable hash без дублей.
 7. Повторить основные действия на listen server, удалённом клиенте и dedicated server с двумя клиентами: предметы/дроп/существа/комнаты видны одинаково, атаки/визуалы и authority не расходятся. На headless сервере не требуется local player.

@@ -4,7 +4,7 @@ using ReddeqsUtilitySorcery.Effects;
 namespace ReddeqsUtilitySorcery.Equipment
 {
     // Cosmetic only. One component per locally instantiated rendering object;
-    // equipment and remote Focus identity stay in the existing generic controller.
+    // permanent ownership and remote state stay in the character controller.
     [DisallowMultipleComponent]
     internal sealed class SorcerersMarkVisual : MonoBehaviour
     {
@@ -24,6 +24,15 @@ namespace ReddeqsUtilitySorcery.Equipment
         private Vector3 basePosition;
         private Vector3 baseScale;
         private Quaternion baseRotation;
+        private bool visible = true;
+        internal void SetVisible(bool value)
+        {
+            visible = value;
+            if (rune) rune.enabled = visible && activeTexture != null;
+            if (glow) glow.enabled = visible && activeTexture != null;
+            // Hide or restore orbits in this callback, without waiting for LateUpdate.
+            PassiveIndicators?.Render(visible);
+        }
         internal PassiveEffectOrbitController PassiveIndicators { get; private set; }
         internal void InitializePassiveIndicators(PassiveIndicatorConfig settings, SorceryParticles particles)
         {
@@ -54,9 +63,9 @@ namespace ReddeqsUtilitySorcery.Equipment
 
         internal void SetRune(Texture2D texture)
         {
-            if (activeTexture == texture && rune.enabled == (texture != null)) return;
+            if (activeTexture == texture && rune.enabled == (visible && texture != null)) return;
             activeTexture = texture;
-            rune.enabled = glow.enabled = texture != null;
+            rune.enabled = glow.enabled = visible && texture != null;
             if (texture) properties.SetTexture(TextureId, texture);
             UpdateAppearance();
         }
@@ -69,7 +78,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         private void LateUpdate()
         {
             UpdateAppearance();
-            PassiveIndicators?.Render();
+            PassiveIndicators?.Render(visible);
         }
 
         private void UpdateAppearance()

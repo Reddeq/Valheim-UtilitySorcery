@@ -21,7 +21,7 @@
 | `Input.UseAbility`, `Input.SwitchAbility` | Со следующей обработки ввода; регистрации кнопок не повторяются, polling читает текущий KeyboardShortcut |
 | Все параметры `[Shift]` | Следующий каст/поиск цели; уже запущенный cooldown не пересчитывается |
 | `[Telekinesis]` | Текущие циклы управления/расхода Eitr, проверки разрешений, сетевые таймауты и проверки попаданий читают новые значения; захват, запуск, расчет массы импульса и выдача XP используют значения на момент соответствующего действия. Уже созданный lease/импульс не пересоздается |
-| `Equipment.SorcerersMarkEitrBonus` | Немедленно для надетой Метки локального владельца: пересчет максимума Eitr и clamp текущего; увеличения текущего Eitr нет |
+| `Equipment.SorcerersMarkEitrBonus` | Немедленно для пробуждённого локального владельца: пересчет максимума Eitr и clamp текущего; увеличения текущего Eitr нет |
 | `[Vfx]` и `[Audio]` Shift | Следующий визуальный/звуковой эффект; уже выпущенные частицы и пространственный звук заканчиваются с исходными параметрами |
 | `[SorceryEffects]` | Немедленно для потоковых эффектов, подсветки, яркости Метки и громкости SFX, включая активный loop/feedback; интенсивность будущих burst читается при событии |
 | `[SorcerersMarkVisual]` | Следующий кадр существующих визуальных компонентов; fallback-цвет текущей Метки обновляется без переключения способности и без звука выбора |
@@ -121,7 +121,7 @@ NaN/Infinity/диапазоны, дубликаты, пропуск сервер
 - `src/Core/ModConstants.cs`, `src/Localization/SorceryLocalizationKeys.cs` — идентификатор команды и токены.
 - `src/Debugging/DebugSkillCommand.cs` — текущий флаг доступности вместо условной регистрации.
 - `src/Dreams/DreamPotion.cs` — обновление существующего шаблона эффекта.
-- `src/Equipment/SorceryFocusVisualAssets.cs`, `src/Equipment/SorceryFocusVisualController.cs` — обновление fallback-цвета.
+- `src/Equipment/SorcerersMarkVisualAssets.cs`, `src/Equipment/SorcerersMarkVisualController.cs` — обновление fallback-цвета.
 - `src/Effects/TelekinesisVFXController.cs` — включение подсветки из нулевой интенсивности во время удержания.
 - `src/Audio/AbilitySFXController.cs` — текущая громкость уже играющего feedback.
 - `Translations/English/core.json`, `Translations/Russian/core.json` — сообщения команды.
@@ -136,3 +136,5 @@ Release-сборка с настоящими Valheim/BepInEx/Jötunn библи�
 ConfigFile для безопасного watcher и отсутствие публичного Dispose — описана выше.
 
 Локальные `ParticleIntensity`/`SoundDistance` оленя находятся в `[RunicDeerVisual]`; server/admin настройки поведения остаются в `[RunicDeer]`. Полное соответствие старых и новых ключей: [INTERNAL_IDENTIFIER_UNIFICATION.md](INTERNAL_IDENTIFIER_UNIFICATION.md).
+
+MarkVisible хранится в прогрессии конкретного персонажа и меняется в трансе; это не глобальный ConfigEntry. Существующий Equipment.SorcerersMarkEitrBonus сохранён ради совместимости конфигурации, но применяется к постоянной Метке.

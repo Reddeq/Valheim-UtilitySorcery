@@ -57,7 +57,7 @@ namespace ReddeqsUtilitySorcery.Core
             ShiftSoundMinDistance = config.Bind(SorceryConfigSections.Audio, "ShiftSoundMinDistance", 2f, new ConfigDescription("Full-volume distance in metres.", new AcceptableValueRange<float>(0.1f, 100f)));
             ShiftSoundMaxDistance = config.Bind(SorceryConfigSections.Audio, "ShiftSoundMaxDistance", 25f, new ConfigDescription("Linear falloff limit in metres; clamped to at least min distance.", new AcceptableValueRange<float>(0.1f, 100f)));
             SorcerersMarkEitrBonus = ConfigBindings.Server(config, SorceryConfigSections.Equipment, "SorcerersMarkEitrBonus", 20f,
-                new ConfigDescription("Maximum Eitr added by an equipped Sorcerer's Mark. Does not refill current Eitr.",
+                new ConfigDescription("Permanent maximum Eitr after first awakening. Independent of Mark visibility; does not refill current Eitr.",
                     new AcceptableValueRange<float>(0f, 1000f)));
             ShiftBaseDistance = Balance(config, "BaseDistance", 10f, 1f, 100f, "Range in metres at skill 0.");
             ShiftMaxDistance = Balance(config, "MaxDistance", 20f, 1f, 100f, "Range in metres at skill 100.");

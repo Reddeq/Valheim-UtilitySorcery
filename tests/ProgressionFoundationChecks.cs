@@ -6,7 +6,7 @@ internal static class ProgressionFoundationChecks
 {
     internal static void Run(Action<bool, string> check)
     {
-        var old = new PlayerSorceryData { version = 2, initiated = true, firstMarkClaimed = true, highestUnlockedMarkTier = 1, activeSlot = 4 };
+        var old = new PlayerSorceryData { version = 2, initiated = true, highestUnlockedMarkTier = 1, activeSlot = 4 };
         old.slots.Add(new AbilitySlotState { id = 4, abilityId = "shift" });
         old.learnedAbilities.Add(new LearnedAbilityState { id = "shift", parameters = new List<AbilityParameterState> {
             new AbilityParameterState { id = "airShift", enabled = true },
@@ -16,8 +16,8 @@ internal static class ProgressionFoundationChecks
         var migrated = SorceryDataCodec.Deserialize(oldJson, out _);
         SorceryProgression.MigrateVersionTwo(migrated);
         check(migrated.version == 3 && !migrated.TranceUnlocked, "v2 character defaults to locked trance");
-        check(migrated.firstMarkClaimed && migrated.activeSlot == 4 && migrated.slots[0].id == 4
-            && SorceryProgression.Selected(migrated) == "shift", "v2 migration preserves claim, selection and stable slot IDs");
+        check(migrated.activeSlot == 4 && migrated.slots[0].id == 4
+            && SorceryProgression.Selected(migrated) == "shift", "v2 migration preserves selection and stable slot IDs");
         check(SorceryProgression.Parameter(migrated, "shift", "airShift")
             && SorceryProgression.ModifierLearned(migrated, "shift", "disabled_modifier")
             && !SorceryProgression.Parameter(migrated, "shift", "disabled_modifier"), "migration preserves active and inactive learned modifiers");

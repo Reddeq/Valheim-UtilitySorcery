@@ -23,7 +23,7 @@ namespace ReddeqsUtilitySorcery.Abilities
         private Player player;
         private AbilityRegistry registry;
         private SkillService skills;
-        private SorceryEquipmentService equipment;
+        private SorceryAwakeningService awakening;
         private ManualLogSource logger;
         private SorceryPersistence progression;
         private IAbilitySession session;
@@ -42,8 +42,8 @@ namespace ReddeqsUtilitySorcery.Abilities
         {
             var state = ValidatePlayer();
             if (!state.Success) { EndSession(); return state; }
-            if (!equipment.HasSorceryFocus(player))
-            { EndSession(); return AbilityResult.Failed(AbilityFailure.RequiresFocus, SorceryLocalizationKeys.Messages.FocusRequired); }
+            if (!awakening.IsAwakened(player))
+            { EndSession(); return AbilityResult.Failed(AbilityFailure.Rejected); }
             if (!(session is IAbilityInteractionSession interaction)) return AbilityResult.Failed(AbilityFailure.Rejected);
             try
             {
@@ -63,14 +63,14 @@ namespace ReddeqsUtilitySorcery.Abilities
         internal int XpGrantCount { get; private set; }
         internal float LastEitrSpent { get; private set; }
 
-        internal void Initialize(Player owner, AbilityRegistry abilities, SkillService skillService, SorceryEquipmentService equipmentService, SorceryPersistence persistence, ManualLogSource log)
+        internal void Initialize(Player owner, AbilityRegistry abilities, SkillService skillService, SorceryAwakeningService awakeningService, SorceryPersistence persistence, ManualLogSource log)
         {
             // Reuse after a temporary input/ownership interruption without resetting cooldowns.
             if (player == owner && registry != null) return;
             player = owner;
             registry = abilities;
             skills = skillService;
-            equipment = equipmentService;
+            awakening = awakeningService;
             logger = log;
             progression = persistence;
             progression.SelectedAbilityChanged += OnSelectionChanged;
@@ -111,15 +111,15 @@ namespace ReddeqsUtilitySorcery.Abilities
             if (!registry.TryGet(SelectedAbilityId, out var ability))
                 return AbilityResult.Failed(AbilityFailure.NoAbilitySelected);
 
-            // Release is always free, including after resources or equipment changed.
+            // Release is always free, including after resources or awakening changed.
             if (session != null)
             {
                 EndSession(false);
                 return AbilityResult.Succeeded();
             }
 
-            if (!equipment.HasSorceryFocus(player))
-                return AbilityResult.Failed(AbilityFailure.RequiresFocus);
+            if (!awakening.IsAwakened(player))
+                return AbilityResult.Failed(AbilityFailure.Rejected);
 
             float spent = 0f;
             var succeeded = false;
@@ -143,8 +143,8 @@ namespace ReddeqsUtilitySorcery.Abilities
                 // Validation may change state; never execute for a replaced/dead player.
                 state = ValidatePlayer();
                 if (!state.Success) return state;
-                if (!equipment.HasSorceryFocus(player))
-                    return AbilityResult.Failed(AbilityFailure.RequiresFocus);
+                if (!awakening.IsAwakened(player))
+                    return AbilityResult.Failed(AbilityFailure.Rejected);
                 if (player.GetEitr() < actualCost)
                     return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
                 var before = player.GetEitr();
@@ -201,7 +201,7 @@ namespace ReddeqsUtilitySorcery.Abilities
             try
             {
                 if (!ValidatePlayer().Success || !Input.SorceryInput.AllowsGameplayInput
-                    || !equipment.HasSorceryFocus(player) || SelectedAbilityId != session.AbilityId)
+                    || !awakening.IsAwakened(player) || SelectedAbilityId != session.AbilityId)
                 { EndSession(); return; }
                 var result = session.FixedTick(Time.fixedDeltaTime);
                 if (result.Success) return;
@@ -237,7 +237,7 @@ namespace ReddeqsUtilitySorcery.Abilities
             player = null;
             registry = null;
             skills = null;
-            equipment = null;
+            awakening = null;
             logger = null;
             progression = null;
         }

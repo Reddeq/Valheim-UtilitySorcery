@@ -11,17 +11,8 @@
   "reddequs_ui_common_off": "ВЫКЛ",
   "reddequs_ui_common_on": "ВКЛ",
   "reddequs_ui_common_slot": "Слот",
-  "reddequs_ui_mark_acquire": "Получить метку",
-  "reddequs_ui_mark_already_owned": "Тебе это не нужно",
-  "reddequs_ui_mark_cost": "Стоимость: −10% общего прогресса навыка Прикладного колдовства",
-  "reddequs_ui_mark_first_free": "Первая Метка: бесплатно",
   "reddequs_ui_mark_heading": "МЕТКА КОЛДУНА УР. {0}",
-  "reddequs_ui_mark_inventory_full": "Инвентарь заполнен. Прогресс не списан.",
-  "reddequs_ui_mark_received": "Метка колдуна получена",
-  "reddequs_ui_mark_restore_confirm": "Восстановить метку и оплатить",
-  "reddequs_ui_mark_restore_warning": "За восстановление потерянной метки придется заплатить",
   "reddequs_ui_mark_tier": "Открытый уровень Метки: {0}",
-  "reddequs_ui_mark_unlocked_tier": "Открытый уровень Метки",
   "reddequs_ui_parameter_state": "{0}: {1}",
   "reddequs_ui_progression_add_slot": "Добавить слот",
   "reddequs_ui_progression_debug": "Режим отладки",
@@ -70,5 +61,8 @@
   "reddequs_ui_trance_title": "КОЛДОВСКОЙ ТРАНС",
   "reddequs_ui_trance_unassign": "Снять из слота",
   "reddequs_ui_trance_unlock_cost": "ТРЕБОВАНИЯ К ИЗУЧЕНИЮ",
-  "reddequs_ui_xp_cost": "Опыт: {0:0.###}"
+  "reddequs_ui_mark_awakened": "Магия пробуждена. Метка постоянна.",
+  "reddequs_ui_mark_dormant": "Магия ещё не пробуждена. Выпейте Зелье колдуна.",
+  "reddequs_ui_mark_eitr_bonus": "Бонус максимального эйтра: +{0}",
+  "reddequs_ui_mark_visible": "Показывать Метку колдуна"
 }

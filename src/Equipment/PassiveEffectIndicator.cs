@@ -14,6 +14,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         private readonly PassiveIndicatorConfig config;
         private readonly ParticleSystem.Particle[] motes = new ParticleSystem.Particle[4];
         private float brightness, flashUntil;
+        private bool wasVisible;
 
         internal PassiveEffectIndicator(string id, Color color, ParticleSystem system,
             SorceryParticles pool, PassiveIndicatorConfig config)
@@ -52,19 +53,23 @@ namespace ReddeqsUtilitySorcery.Equipment
         internal void Render(Transform anchor, bool visible, float phase)
         {
             if (!system) return;
+            var target = State == PassiveEffectState.Ready ? config.ReadyBrightness.Value
+                : State == PassiveEffectState.Cooldown ? config.CooldownBrightness.Value : config.UnavailableBrightness.Value;
             if (!visible)
             {
                 system.gameObject.SetActive(false);
                 flashUntil = 0;
+                brightness = target;
+                wasVisible = false;
                 return;
             }
+            if (!wasVisible) brightness = target;
+            wasVisible = true;
             if (!system.gameObject.activeSelf) system.gameObject.SetActive(true);
             var scale = anchor.lossyScale;
             system.transform.localScale = new Vector3(1f / Mathf.Max(0.0001f, Mathf.Abs(scale.x)),
                 1f / Mathf.Max(0.0001f, Mathf.Abs(scale.y)), 1f / Mathf.Max(0.0001f, Mathf.Abs(scale.z)));
             var now = Time.time;
-            var target = State == PassiveEffectState.Ready ? config.ReadyBrightness.Value
-                : State == PassiveEffectState.Cooldown ? config.CooldownBrightness.Value : config.UnavailableBrightness.Value;
             brightness = Mathf.Lerp(brightness, target, 1f - Mathf.Exp(-Time.deltaTime / 0.18f));
             var intensity = brightness * (State == PassiveEffectState.Unavailable
                 ? Mathf.Clamp01((Mathf.Sin(now * 7.3f) + Mathf.Sin(now * 11.7f) - 0.2f) * 0.65f + 0.35f)

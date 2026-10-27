@@ -123,7 +123,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (hit.HaveAttacker() && !attacker || attacker is Player && !player.IsPVPEnabled() && !hit.m_ignorePVP) return false;
             // A fresh food calculation includes focus/food/other max modifiers and
             // clamps current Eitr before checking the reservation, without accumulation.
-            service.Equipment.Recalculate(player);
+            service.Awakening.Recalculate(player);
             if (!ReserveAvailable)
             {
                 DiagnosePassive("insufficient unreserved maximum Eitr (available max=" + player.GetMaxEitr()

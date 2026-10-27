@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ReddeqsUtilitySorcery.Core;
-using ReddeqsUtilitySorcery.Equipment;
+using ReddeqsUtilitySorcery.Progression;
 using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
@@ -44,7 +44,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             character = null;
             return Config.Enabled.Value && Identity(lease.Peer, out character, out var player) && player == lease.PlayerId
                 && character.m_uid == lease.Character && character.GetFloat(ZDOVars.s_health, 0) > 0
-                && SorceryEquipmentHooks.Service.IsFocusId(character.GetString(SorceryZdoKeys.SorcerersMark.FocusVisual, ""));
+                && SorceryAwakeningService.IsPublishedAwakened(character);
         }
         internal void Receive(long peer, TelekinesisMessage op, string id, ZPackage p)
         {

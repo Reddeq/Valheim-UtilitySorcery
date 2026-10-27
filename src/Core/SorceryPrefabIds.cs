@@ -12,7 +12,6 @@ namespace ReddeqsUtilitySorcery.Core
             public const string RunicVenison = "ReddeqUS_RunicVenison";
             public const string SorcerersPotion = "ReddeqUS_SorcerersPotion";
             public const string DreamPotion = "ReddeqUS_DreamPotion";
-            public const string SorcerersMark = "ReddeqUS_SorcerersMark";
         }
 
         public static class Creatures

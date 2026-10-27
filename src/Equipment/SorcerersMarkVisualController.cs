@@ -3,13 +3,14 @@ using ReddeqsUtilitySorcery.Effects;
 using ReddeqsUtilitySorcery.Abilities;
 using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Progression;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace ReddeqsUtilitySorcery.Equipment
 {
     [DisallowMultipleComponent]
-    internal sealed class SorceryFocusVisualController : MonoBehaviour
+    internal sealed class SorcerersMarkVisualController : MonoBehaviour
     {
         private readonly AbilityVisualReactionState reaction = new AbilityVisualReactionState();
         internal readonly MarkVisualController MarkState = new MarkVisualController();
@@ -28,26 +29,23 @@ namespace ReddeqsUtilitySorcery.Equipment
         private SkinnedMeshRenderer bodyModel;
         private SorcerersMarkVisual markVisual;
         private bool selectionSubscribed;
-        private SorceryEquipmentService equipment;
-        private SorceryFocusRegistry definitions;
-        private SorceryFocusVisualAssets assets;
+        private SorceryAwakeningService awakening;
+        private SorcerersMarkVisualAssets assets;
         private ManualLogSource logger;
         private GameObject instance;
         private Transform attachment;
-        private string displayedId;
         private string lastWarning;
         private float nextRefresh;
 
-        internal void Initialize(Player owner, SorceryEquipmentService service,
-            SorceryFocusRegistry registry, SorceryFocusVisualAssets visualAssets, ManualLogSource log)
+        internal void Initialize(Player owner, SorceryAwakeningService service,
+            SorcerersMarkVisualAssets visualAssets, ManualLogSource log)
         {
             UnsubscribeSelection();
             player = owner;
             view = owner.GetComponent<ZNetView>();
             passiveShift = new PassiveShiftIndicatorAdapter(owner, view);
             equipmentVisuals = owner.GetComponentInChildren<VisEquipment>(true);
-            equipment = service;
-            definitions = registry;
+            awakening = service;
             assets = visualAssets;
             logger = log;
             SubscribeSelection();
@@ -84,14 +82,14 @@ namespace ReddeqsUtilitySorcery.Equipment
             Refresh();
         }
 
-        // Cosmetic failure never propagates into equip, load, or ability gameplay.
+        // Cosmetic failure never propagates into character load or ability gameplay.
         internal void Refresh()
         {
             try { RefreshState(); passiveShift?.Refresh(markVisual ? markVisual.PassiveIndicators : null); }
             catch (Exception exception)
             {
                 ClearVisual();
-                WarnOnce("Focus visual refresh failed: " + exception);
+                WarnOnce("Mark visual refresh failed: " + exception);
             }
         }
 
@@ -103,52 +101,23 @@ namespace ReddeqsUtilitySorcery.Equipment
                 ClearVisual();
                 return;
             }
-            string focusId;
-            // Character-selection preview has native loaded inventory but intentionally
-            // no ZDO/local-player authority. Read only that exact Fejd preview's flags.
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null
+                || (ZNet.instance && ZNet.instance.IsDedicated()))
+            { ClearVisual(); return; }
+            bool visible;
             if (FejdStartup.instance && FejdStartup.instance.GetPreviewPlayer() == player)
             {
-                focusId = string.Empty;
-                foreach (var item in player.GetInventory().GetAllItems())
-                {
-                    if (!item.m_equipped) continue;
-                    var id = equipment.GetFocusId(item);
-                    if (id == null) continue;
-                    focusId = id;
-                    break;
-                }
+                if (!assets.Progression.TryGetPreviewMark(player, out visible)) { ClearVisual(); return; }
             }
             else
             {
-                if (!view || !view.IsValid())
-                {
-                    ClearVisual();
-                    return;
-                }
+                if (!view || !view.IsValid()) { ClearVisual(); return; }
+                if (PlayerAuthority.IsLocalOwner(player)) awakening.Publish(player);
                 var zdo = view.GetZDO();
-                if (PlayerAuthority.IsLocalOwner(player))
-                {
-                    // Remote representations never publish from an empty inventory.
-                    var slot = equipment.Slot(player);
-                    if (slot == null || slot.Loading) return;
-                    focusId = equipment.GetFocusId(slot.Current) ?? string.Empty;
-                    if (zdo.GetString(SorceryZdoKeys.SorcerersMark.FocusVisual, string.Empty) != focusId)
-                        zdo.Set(SorceryZdoKeys.SorcerersMark.FocusVisual, focusId);
-                }
-                else focusId = zdo.GetString(SorceryZdoKeys.SorcerersMark.FocusVisual, string.Empty);
+                if (!SorceryAwakeningService.IsPublishedAwakened(zdo)) { ClearVisual(); return; }
+                visible = SorceryAwakeningService.IsPublishedVisible(zdo);
             }
 
-            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null
-                || (ZNet.instance && ZNet.instance.IsDedicated()))
-            {
-                ClearVisual();
-                return;
-            }
-            if (!definitions.TryGetVisual(focusId, out var definition))
-            {
-                ClearVisual();
-                return;
-            }
             if (!equipmentVisuals) equipmentVisuals = player.GetComponentInChildren<VisEquipment>(true);
             var model = equipmentVisuals ? equipmentVisuals.m_bodyModel : null;
             var torso = attachment;
@@ -166,29 +135,30 @@ namespace ReddeqsUtilitySorcery.Equipment
             if (!torso)
             {
                 ClearVisual();
-                WarnOnce("Focus visual awaits the player body Spine2 torso bone.");
+                WarnOnce("Mark visual awaits the player body Spine2 torso bone.");
                 return;
             }
-            if (instance && displayedId == focusId && attachment == torso
-                && instance.transform.parent == torso) return;
+            if (instance && attachment == torso && instance.transform.parent == torso)
+            { passiveShift?.Refresh(markVisual ? markVisual.PassiveIndicators : null); markVisual.SetVisible(visible); return; }
 
             ClearVisual();
-            var prefab = assets.GetPrefab(definition.PrefabId);
+            var prefab = assets.GetPrefab(SorceryPrefabIds.World.SorcerersMarkVisual);
             if (!prefab)
             {
-                WarnOnce("Focus visual prefab unavailable: " + definition.PrefabId);
+                WarnOnce("Mark visual prefab unavailable: " + SorceryPrefabIds.World.SorcerersMarkVisual);
                 return;
             }
             instance = Instantiate(prefab, torso, false);
-            instance.transform.localPosition = definition.LocalPosition;
-            instance.transform.localRotation = Quaternion.Euler(definition.LocalEulerAngles);
-            instance.transform.localScale = definition.LocalScale;
+            instance.transform.localPosition = Vector3.zero;
+            instance.transform.localRotation = Quaternion.identity;
+            instance.transform.localScale = Vector3.one;
             assets.ConfigureInstance(instance, player, reaction, MarkState);
             markVisual = instance.GetComponent<SorcerersMarkVisual>();
+            passiveShift?.Refresh(markVisual.PassiveIndicators);
+            markVisual?.SetVisible(visible);
             markVisual?.SetRune(assets.Runes.Resolve(selectedVisual));
             instance.SetActive(true);
             attachment = torso;
-            displayedId = focusId;
             lastWarning = null;
         }
 
@@ -196,6 +166,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         {
             if (selectionSubscribed || assets == null) return;
             assets.Progression.SelectedAbilityChanged += OnSelectionChanged;
+            assets.Progression.Changed += OnProgressionChanged;
             AbilityEffectEvents.Raised += OnEffect;
             selectionSubscribed = true;
         }
@@ -204,8 +175,14 @@ namespace ReddeqsUtilitySorcery.Equipment
         {
             if (!selectionSubscribed) return;
             assets.Progression.SelectedAbilityChanged -= OnSelectionChanged;
+            assets.Progression.Changed -= OnProgressionChanged;
             AbilityEffectEvents.Raised -= OnEffect;
             selectionSubscribed = false;
+        }
+
+        private void OnProgressionChanged(Player changed)
+        {
+            if (changed == player && isActiveAndEnabled) Refresh();
         }
 
         private void OnSelectionChanged(Player changed)
@@ -281,7 +258,6 @@ namespace ReddeqsUtilitySorcery.Equipment
             instance = null;
             markVisual = null;
             attachment = null;
-            displayedId = null;
         }
 
         private void OnDisable()
@@ -298,8 +274,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             view = null;
             equipmentVisuals = null;
             bodyModel = null;
-            equipment = null;
-            definitions = null;
+            awakening = null;
             assets = null;
             logger = null;
         }

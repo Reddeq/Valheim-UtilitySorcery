@@ -20,8 +20,8 @@ Changed:
 - `src/Equipment/SorceryEquipmentService.cs`
 - `src/Equipment/SorceryEquipmentHooks.cs`
 - `src/Equipment/SorceryFocusSlot.cs`
-- `src/Equipment/SorceryFocusVisualAssets.cs`
-- `src/Equipment/SorceryFocusVisualController.cs`
+- `src/Equipment/SorcerersMarkVisualAssets.cs`
+- `src/Equipment/SorcerersMarkVisualController.cs`
 - `src/Input/SorceryInput.cs`
 - `src/Plugin.cs`
 - `src/Progression/SorceryPersistence.cs`

@@ -2,7 +2,7 @@
 
 ![Sorcerer's Mark — mod icon](icon.png)
 
-The mod's `icon.png` is the 256×256 Sorcerer's Mark inventory rune, exported with the same glow and colours as the in-game icon (`SorcerersMarkIconPixels`). Include it at the root of distribution packages.
+The mod's `icon.png` remains the distribution icon. The character's permanent Mark uses the existing rune textures; no inventory Mark or inventory icon is registered.
 
 **0.5.2** adds Telekinetic Bindings to the selected Stone Ring target: ordinary walking/running slows by 90%, with cyan foot particles/glow. Shift and native dodge keep their existing behavior. See [implementation, networking and required live checks](docs/TELEKINETIC_BINDINGS.md). All participants need 0.5.2.
 
@@ -24,14 +24,14 @@ Test build **0.3.2** fixes water surfaces blocking Telekinesis capture rays. See
 - Crosshair targeting, thin visibility rays, surface search, capsule clearance and Air Shift.
 - English/Russian localization; debug tools disabled by default.
 
-Sorcery Focus occupies a separate logical slot, with native inventory equip indication.
+After the first successful Sorcerer's Potion, the character permanently owns the Mark and receives its configured maximum-Eitr bonus. It is not an inventory/equipment item.
 Sit on the ground or furniture and press your configured UseAbility key to open an unlocked Sorcery Trance.
 Drink Sorcerer's Potion once to permanently unlock trance and receive the first slot if you have none.
 Craft it at a level-1 cauldron from Hard Antler, Deer Trophy, Dandelion and Thistle (one each).
 Old/debug slots and learned abilities are preserved; repeated consumption is blocked without spending a potion.
 Server-synchronized `[Progression] DebugMode=true` bypasses the trance unlock while still requiring sitting.
 Only administrators and the local host can grant/revoke abilities, modifiers and slots in Debug Mode.
-No Focus, learned ability, potion or Eitr is required. Standing uses the selected ability as before.
+No item, learned ability or current Eitr is required for debug trance access. Standing uses the selected ability as before.
 The menu closes on Esc, its close button, standing up, death or teleportation.
 Runic Deer naturally spawn rarely in Black Forest. Only a genuine hidden player melee hit can harm them;
 other damage is blocked independently from their defensive Shift. They retain normal Deer stats and drops,
@@ -45,13 +45,11 @@ Existing room prefabs and character recovery remain supported. Dream development
 Opening the menu grants no progression. Debug Mode retains explicit administrator grant/revoke and slot tools.
 Turning Debug Mode off preserves saved progress. `sorcery deer spawn [1-10]` and `sorcery deer remove` require
 Debug Mode plus administrator/host rights; removal affects only nearby debug-spawned deer and creates no drops.
-Acquire the first real Mark for free in the UI; later Marks cost 10% of total native skill progress.
-A full inventory rejects acquisition without spending progress. Right-click the Mark or use its hotbar key to equip/remove.
-It adds 20 maximum Eitr by default without refilling current Eitr and is required to cast abilities.
-Normal Utility items remain equipped. Focus uses the existing rune visuals and trance screen dimming.
-Progression debug RPCs authorize administrative mutations; character saves remain owned by the local player.
-Optional AzuEPI integration adds a localized SorcerersMark equipment slot using the existing Focus state; AzuEPI remains optional. See [integration report and migration tests](docs/AZUEPI_INTEGRATION.md).
-Implementation details and limits: [Milestones 7–9 report](docs/MILESTONES_7_9.md).
+The central trance section shows awakening, Mark level and maximum-Eitr bonus. Its per-character
+**Show Sorcerer's Mark** checkbox hides the rune and passive orbs immediately. It never disables
+casting, Eitr bonuses, passive protection or ability VFX/SFX. Debug Mode opens the trance under
+existing rules but does not awaken a character automatically.
+See [permanent Mark architecture and required live checks](docs/PERMANENT_MARK.md).
 
 ## Build
 
@@ -90,7 +88,7 @@ Do not commit game DLLs, machine paths, SDK or build output.
 
 Release build: 0 errors; the same two existing MSB3277 reference conflicts for
 `System.Net.Http` and `System.IO.Compression`. Warnings are not suppressed.
-903 automated framework/balance/cooldown/model/input/target-policy/Focus/progression/XP checks pass. Unity gameplay and multiplayer
+Automated framework/balance/cooldown/model/input/target-policy/awakening/progression checks pass. Unity gameplay and multiplayer
 still require the [manual checklist](docs/VALIDATION.md).
 
 ## Controls and config
@@ -113,7 +111,7 @@ BepInEx creates `BepInEx/config/reddeq.utilitysorcery.cfg`.
 | RunicDeer / MeleeCooldown | 5 | Player melee Shift interval; immunity is continuous |
 | Food / RunicVenisonEitr | 15 | Native food Eitr stat |
 | DreamSystem / PotionRecipeEnabled | false | Recipe registration; restart required |
-| Equipment / SorcerersMarkEitrBonus | 20 | Maximum Eitr capacity from Mark; never refills current Eitr |
+| Equipment / SorcerersMarkEitrBonus | 20 | Permanent maximum Eitr after awakening; independent of Mark visibility; never refills current Eitr |
 | Input / UseAbility | G | Cast selected ability |
 | Input / SwitchAbility | H | Cycle assigned, learned abilities in slot order |
 | Shift / BaseDistance | 10 | Range at skill 0, metres |
@@ -140,7 +138,7 @@ wrapper rejects unrelated held keys before checking GUI state. No input Harmony 
 
 ## Casting and targeting
 
-The controller validates local ownership, learned ability in the active unlocked slot, trance input blocking, life/teleport/attachment state, equipped Sorcery Focus, cooldown and Eitr.
+The controller validates local ownership, learned ability in the active unlocked slot, trance input blocking, life/teleport/attachment state, permanent awakening, cooldown and Eitr.
 The ability resolves a target without moving the player, then the controller rechecks requirements,
 reserves Eitr and executes. Only successful execution starts cooldown and grants XP via SkillService.
 Rejected execution restores both the actual Eitr amount and the previous regeneration timer.
@@ -167,17 +165,17 @@ state, and uses vanilla `ZSyncTransform.SyncNow` to update the ZDO. No custom RP
 Cached Harmony accessors reset non-public state where no public API exists; game updates need
 verification of those member names. Air Shift falls normally after arriving.
 
-Character initiation, trance unlock, slots, learned abilities, modifier ownership/settings and Mark rewards are version 3 JSON in `Player.m_customData`, under
-`reddeq.utilitysorcery.progression`. Valheim saves it with the character. Skill level remains native.
+Character initiation, trance unlock, slots, learned abilities, modifier ownership/settings permanent awakening and Mark visibility are version 3 JSON in `Player.m_customData`, under
+`reddeq.utilitysorcery.save.progression`. Valheim saves it with the character. Skill level remains native.
 Malformed/unsupported data is preserved and unlocks fail closed, with one read error per unchanged payload; reloading changed character JSON invalidates the cache.
-Version 1 Air Shift data migrates without automatically learning Shift or claiming rewards.
+Version 1 Air Shift data migrates without automatically learning Shift or granting awakening.
 Version 2 upgrades retain all existing progress and default to locked trance. Both enabled and disabled
 saved parameters become learned modifiers. Slot IDs are preserved; new debug additions are capped at three.
 0.4.0 adds optional `FirstAwakeningCompleted` (old saves default false), alongside the existing trance flag.
 First awakening preserves existing slots and never learns Shift automatically.
 Version 0.2.1 uses the standard .NET JSON serializer and repairs the scalar-only initiation saves
-written by 0.2.0 without resetting the free Mark claim. See the progression report for details.
-Selection and assignments survive character recreation; cooldowns remain runtime-only.
+written by 0.2.0; obsolete item-claim fields are no longer used. See the progression report for details.
+Selection and assignments survive character recreation; ordinary ability cooldowns remain runtime-only; passive protection retains its existing saved world deadline.
 
 With Debug.EnableCommands enabled:
 
@@ -200,7 +198,7 @@ See [Milestones 4–6 report](docs/MILESTONES_4_6.md) for review findings, algor
 Milestone 10 ownership/lifecycle review and fixes are complete in code. Live two-client and dedicated-server acceptance is still required; see the [multiplayer report and test plan](docs/MILESTONE_10_MULTIPLAYER.md). The progression prototype adds the new vertical loop described in its report.
 
 
-Character visual details: [Focus visual report](docs/FOCUS_VISUAL.md).
+Character visual details: [Permanent Mark report](docs/PERMANENT_MARK.md).
 
 T1 runes: embedded `assets/textures/sorcerers_mark_t1.png` and `assets/textures/shift.png`, no AssetBundle required. Configure placement, size, colour, glow and bob in `[SorcerersMarkVisual]`. See [dynamic runes, configuration and tests](docs/DYNAMIC_MARK_RUNES.md).
 
@@ -210,7 +208,7 @@ Shift VFX: two programmatic purple particle bursts, sharing one owner-validated 
 
 Passive defensive Shift indicator: a small violet orb circles the existing Mark, showing readiness, cooldown and insufficient maximum Eitr. Configure client-local [PassiveIndicators]; see [architecture, settings and manual checks](docs/PASSIVE_INDICATORS.md).
 
-Mark ability reaction: successful Shift pulses the equipped rune for one second; ability metadata can specify its own activation colour. Configure `[MarkAbilityReaction]`; see [reaction API, settings and tests](docs/MARK_ABILITY_REACTION.md).
+Mark ability reaction: successful Shift pulses the visible rune for one second; ability metadata can specify its own activation colour. Configure `[MarkAbilityReaction]`; see [reaction API, settings and tests](docs/MARK_ABILITY_REACTION.md).
 
 Content IDs use the `ReddeqUS_` prefix and are centralized in `src/Core/SorceryPrefabIds.cs`.
 See [naming conventions](docs/NAMING_CONVENTIONS.md), the [rename table, validation and manual checklist](docs/PREFAB_ID_UNIFICATION.md), and the [audit of other identifier categories](docs/IDENTIFIER_AUDIT.md).

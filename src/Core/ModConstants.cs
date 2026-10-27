@@ -12,7 +12,5 @@ namespace ReddeqsUtilitySorcery.Core
         public const string SwitchAbility = "SwitchAbility";
         public const string NativeButtonSoundPrefab = "sfx_gui_button";
         public const string TranceMistSourcePrefab = "vfx_mistlands_mist";
-        public const string AzuEpiGuid = "Azumatt.AzuExtendedPlayerInventory";
-        public const string AzuEpiMarkSlot = "SorcerersMark";
     }
 }

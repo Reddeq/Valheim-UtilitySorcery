@@ -211,13 +211,13 @@ GUID плагина, GUID внешних модов/слот AzuEPI, коман�
 - `Translations/English/core.json`
 - `Translations/Russian/core.json`
 - `assets/icons/items/prompts.json`
-- `docs/AZUEPI_INTEGRATION.md`
+- `docs/PERMANENT_MARK.md`
 - `docs/SHIFT_AUDIO.md`
 - `docs/SHIFT_VFX.md`
 - `docs/CONFIG_HOT_RELOAD.md`
 - `docs/DREAM_SYSTEM_MVP.md`
 - `docs/DYNAMIC_MARK_RUNES.md`
-- `docs/FOCUS_VISUAL.md`
+- `docs/PERMANENT_MARK.md`
 - `docs/IDENTIFIER_AUDIT.md`
 - `docs/LOCALIZATION_KEY_UNIFICATION.md`
 - `docs/MARK_ABILITY_REACTION.md`
@@ -285,7 +285,7 @@ GUID плагина, GUID внешних модов/слот AzuEPI, коман�
 - `src/Equipment/PassiveIndicatorConfig.cs`
 - `src/Equipment/PassiveShiftIndicatorAdapter.cs`
 - `src/Equipment/SorcerersMarkVisualConfig.cs`
-- `src/Equipment/SorceryFocusVisualController.cs`
+- `src/Equipment/SorcerersMarkVisualController.cs`
 - `src/Items/EarlyProgressionItemVisuals.cs`
 - `src/Items/SorcerersMarkIcon.cs`
 - `src/Plugin.cs`

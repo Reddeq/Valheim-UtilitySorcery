@@ -73,10 +73,10 @@ The only progression-system addition is a non-persistent cosmetic selection noti
 Created: `src/Equipment/MarkRuneManager.cs`, `docs/DYNAMIC_MARK_RUNES.md`.
 Existing supplied asset included: `assets/textures/shift.png` (not generated or modified).
 Changed: `ReddeqsUtilitySorcery.csproj`, `src/Core/ModConstants.cs`, `src/Plugin.cs`,
-`src/Progression/SorceryPersistence.cs`, `src/Equipment/SorceryFocusVisualAssets.cs`,
-`src/Equipment/SorceryFocusVisualController.cs`, `src/Equipment/SorcerersMarkVisual.cs`,
+`src/Progression/SorceryPersistence.cs`, `src/Equipment/SorcerersMarkVisualAssets.cs`,
+`src/Equipment/SorcerersMarkVisualController.cs`, `src/Equipment/SorcerersMarkVisual.cs`,
 `src/Equipment/SorcerersMarkVisualConfig.cs`, `tests/Program.cs`, `README.md`,
-`docs/FOCUS_VISUAL.md`, `docs/MARK_ABILITY_REACTION.md`, `docs/VALIDATION.md`.
+`docs/PERMANENT_MARK.md`, `docs/MARK_ABILITY_REACTION.md`, `docs/VALIDATION.md`.
 
 ## Validation and next milestone
 

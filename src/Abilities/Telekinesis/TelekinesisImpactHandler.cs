@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ReddeqsUtilitySorcery.Core;
-using ReddeqsUtilitySorcery.Equipment;
+using ReddeqsUtilitySorcery.Progression;
 using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
@@ -76,7 +76,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private bool Valid() => active && config.Enabled.Value && PlayerAuthority.IsWorldReady
             && PlayerAuthority.IsLocalOwner(player) && !player.IsDead() && !player.IsTeleporting() && !player.InCutscene()
             && controller && controller.isActiveAndEnabled && controller.SelectedAbilityId == AbilityIds.Telekinesis
-            && SorceryEquipmentHooks.Service != null && SorceryEquipmentHooks.Service.HasSorceryFocus(player)
+            && SorceryAwakeningService.Current != null && SorceryAwakeningService.Current.IsAwakened(player)
             && target.CanControl(player) && target.View.GetZDO().m_uid == objectId && target.View.GetZDO().GetOwner() == ownerId
             && item.Unchanged && Time.time - startedAt < config.ProjectileLifetime.Value
             && NetworkValid();
@@ -206,7 +206,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         private void Fail(Exception error)
         {
-            SorceryEquipmentHooks.Logger?.LogError("Telekinesis projectile " + SessionId + " stopped: " + error);
+            TelekinesisNetworkManager.Current?.Log?.LogError("Telekinesis projectile " + SessionId + " stopped: " + error);
             Stop();
         }
 

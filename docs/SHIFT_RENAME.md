@@ -83,7 +83,7 @@ Valheim не запускался. Осталась ручная проверк�
 - `docs/DEFENSIVE_SHIFT.md`
 - `docs/DREAM_SYSTEM_MVP.md`
 - `docs/DYNAMIC_MARK_RUNES.md`
-- `docs/FOCUS_VISUAL.md`
+- `docs/PERMANENT_MARK.md`
 - `docs/IDENTIFIER_AUDIT.md`
 - `docs/INTERNAL_IDENTIFIER_UNIFICATION.md`
 - `docs/ITEM_ICONS.md`

@@ -37,12 +37,6 @@ namespace ReddeqsUtilitySorcery.Skills
                 ? NativeSkill(player.GetSkills(), skillType) : null;
         public double GetTotalProgress(global::Skills.Skill skill) =>
             SkillProgressMath.Total(skill.m_level, skill.m_accumulator, level => Requirements[level]);
-        public void SetTotalProgress(global::Skills.Skill skill, double total)
-        {
-            SkillProgressMath.Decode(total, level => Requirements[level], out var levelValue, out var accumulator);
-            skill.m_level = levelValue;
-            skill.m_accumulator = accumulator;
-        }
 
         public SkillService(global::Skills.SkillType skillType)
         {

@@ -25,7 +25,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 data = (PlayerSorceryData)new DataContractJsonSerializer(typeof(PlayerSorceryData)).ReadObject(stream);
             repaired = false;
             // Recognize only the exact scalar-only v2 initiation payload produced by
-            // 0.2.0. Never reset claimed rewards or reinterpret other corrupted saves.
+            // 0.2.0. Never reinterpret other corrupted saves.
             if (data != null && data.version == 2 && data.initiated && data.activeSlot == 1
                 && data.highestUnlockedMarkTier == 1 && data.slots == null
                 && data.learnedAbilities == null && data.abilities == null)
@@ -35,7 +35,6 @@ namespace ReddeqsUtilitySorcery.Progression
                 data.abilities = new AbilityModifiers();
                 repaired = true;
             }
-            if (data != null && (data.version == 2 || data.version == 3)) SorceryMarkClaims.Migrate(data);
             return data;
         }
         public static PlayerSorceryData Copy(PlayerSorceryData data) => Deserialize(Serialize(data), out _);

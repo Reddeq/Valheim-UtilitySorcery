@@ -14,8 +14,8 @@ internal static class PrefabIdChecks
         var ids = groups.SelectMany(t => t.GetFields(BindingFlags.Public | BindingFlags.Static))
             .Where(f => f.IsLiteral && f.FieldType == typeof(string))
             .Select(f => (string)f.GetRawConstantValue()).ToArray();
-        check(ids.Length == 15, "content catalog covers eight items, three creatures, one status effect and three world/visual objects");
-        check(typeof(SorceryPrefabIds.Items).GetFields().Length == 8, "exactly eight inventory item IDs");
+        check(ids.Length == 14, "content catalog covers seven items, three creatures, one status effect and three world/visual objects");
+        check(typeof(SorceryPrefabIds.Items).GetFields().Length == 7, "exactly seven inventory item IDs");
         check(ids.All(id => Regex.IsMatch(id, @"^ReddeqUS_(?:SE_)?[A-Z][A-Za-z0-9]*$")), "content IDs follow the approved naming convention");
         check(ids.Distinct(StringComparer.Ordinal).Count() == ids.Length, "content IDs are unique");
         check(ids.Select(id => id.GetStableHashCode()).Distinct().Count() == ids.Length, "content IDs have distinct real Valheim stable hashes");

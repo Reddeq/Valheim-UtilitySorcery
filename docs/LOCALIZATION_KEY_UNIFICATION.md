@@ -65,7 +65,7 @@
 - `docs/SPEC.md`
 - `docs/MILESTONES_7_9.md`
 - `docs/ITEM_ICONS.md`
-- `docs/MARK_ACQUISITION_UI.md`
+- `docs/PERMANENT_MARK.md`
 - `docs/CONFIG_HOT_RELOAD.md`
 - `docs/PROGRESSION_FOUNDATION.md`
 - `docs/NAMING_CONVENTIONS.md`

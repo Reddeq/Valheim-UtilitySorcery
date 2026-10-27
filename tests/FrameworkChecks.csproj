@@ -27,7 +27,6 @@
     <ProjectReference Include="../ReddeqsUtilitySorcery.csproj" />
     <Compile Include="../src/Audio/TranceAudioLoop.cs" Link="TranceAudioLoop.cs" />
     <Compile Include="../src/UI/Trance/TranceLayout.cs" Link="TranceLayout.cs" />
-    <Compile Include="../src/Equipment/InventoryRecoveryLayout.cs" Link="InventoryRecoveryLayout.cs" />
     <Compile Include="../src/Core/ConfigReloadValidation.cs" Link="ConfigReloadValidation.cs" />
     <Compile Include="../src/Creatures/StoneRingState.cs" Link="StoneRingState.cs" />
     <Compile Include="../src/Creatures/TelekineticBindingsState.cs" Link="TelekineticBindingsState.cs" />

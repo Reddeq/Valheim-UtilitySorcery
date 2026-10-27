@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Core;
-using ReddeqsUtilitySorcery.Equipment;
+using ReddeqsUtilitySorcery.Progression;
 using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
@@ -82,7 +82,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var controller = player ? player.GetComponent<AbilityController>() : null;
             return PlayerAuthority.IsWorldReady && PlayerAuthority.IsLocalOwner(player) && !player.IsDead()
                 && !player.IsTeleporting() && !player.InCutscene() && controller && controller.isActiveAndEnabled
-                && controller.SelectedAbilityId == AbilityIds.Telekinesis && SorceryEquipmentHooks.Service.HasSorceryFocus(player);
+                && controller.SelectedAbilityId == AbilityIds.Telekinesis && SorceryAwakeningService.Current?.IsAwakened(player) == true;
         }
         internal TelekinesisLease Get(string id) => id != null && Leases.TryGetValue(id, out var lease) ? lease : null;
         internal static TelekinesisLease Locked(ZDOID id)

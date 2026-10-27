@@ -31,7 +31,7 @@ namespace ReddeqsUtilitySorcery.Input
 
         private AbilityRegistry registry;
         private SkillService skills;
-        private SorceryEquipmentService equipment;
+        private SorceryAwakeningService awakening;
         private ManualLogSource logger;
         private ButtonConfig useButton;
         private ButtonConfig switchButton;
@@ -55,7 +55,7 @@ namespace ReddeqsUtilitySorcery.Input
             current.controller.Interact();
         }
 
-        public void Initialize(ModConfig config, AbilityRegistry abilities, SkillService skillService, SorceryEquipmentService equipmentService, SorceryPersistence persistence, SorceryUI tranceUI, ManualLogSource log)
+        public void Initialize(ModConfig config, AbilityRegistry abilities, SkillService skillService, SorceryAwakeningService awakeningService, SorceryPersistence persistence, SorceryUI tranceUI, ManualLogSource log)
         {
             if (registry != null) return;
             current = this;
@@ -64,7 +64,7 @@ namespace ReddeqsUtilitySorcery.Input
             trance = tranceUI;
             registry = abilities;
             skills = skillService;
-            equipment = equipmentService;
+            awakening = awakeningService;
             logger = log;
             debug = config.DebugAbilityCount.Value > 0;
             useButton = new ButtonConfig
@@ -94,7 +94,7 @@ namespace ReddeqsUtilitySorcery.Input
                     attachedPlayer = localPlayer;
                     controller = localPlayer.GetComponent<AbilityController>();
                     if (!controller) controller = localPlayer.gameObject.AddComponent<AbilityController>();
-                    controller.Initialize(localPlayer, registry, skills, equipment, progression, logger);
+                    controller.Initialize(localPlayer, registry, skills, awakening, progression, logger);
                     controller.enabled = true;
                 }
             }

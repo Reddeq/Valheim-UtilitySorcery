@@ -30,7 +30,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (json != null)
                 {
                     data = SorceryDataCodec.Deserialize(json, out var repaired);
-                    if (repaired) logger.LogWarning("Recovered scalar-only 0.2.0 Sorcery progression; Slot 1 restored, Mark claim retained.");
+                    if (repaired) logger.LogWarning("Recovered scalar-only 0.2.0 Sorcery progression; Slot 1 restored.");
                 }
                 else data = new PlayerSorceryData { version = 3 };
                 if (data == null || (data.version != 1 && data.version != 2 && data.version != 3))
@@ -53,10 +53,6 @@ namespace ReddeqsUtilitySorcery.Progression
                 || data.passiveDefensiveShiftCooldownUntil < 0) throw new FormatException("Invalid defensive Shift cooldown.");
             if (data.slots == null || data.learnedAbilities == null || data.learnedModifiers == null || data.abilities?.shift == null)
                 throw new FormatException("Incomplete progression data.");
-            if (data.claimedMarkTiers == null) throw new FormatException("Missing Mark claim history.");
-            var claimedTiers = new HashSet<int>();
-            foreach (var tier in data.claimedMarkTiers)
-                if (tier < 1 || !claimedTiers.Add(tier)) throw new FormatException("Invalid Mark claim history.");
             var slots = new HashSet<int>();
             foreach (var slot in data.slots)
                 if (slot == null || slot.id < 1 || !slots.Add(slot.id)) throw new FormatException("Invalid slots.");
@@ -77,9 +73,23 @@ namespace ReddeqsUtilitySorcery.Progression
             if (data.highestUnlockedMarkTier < 0 || (data.initiated && data.highestUnlockedMarkTier < 1))
                 throw new FormatException("Invalid initiation state.");
         }
+        // Character selection has loaded custom data but intentionally no ZDO.
+        // This read-only cosmetic path cannot grant gameplay authority to a preview.
+        internal bool TryGetPreviewMark(Player player, out bool visible)
+        {
+            visible = false;
+            if (!player || !FejdStartup.instance || FejdStartup.instance.GetPreviewPlayer() != player) return false;
+            var data = Read(player);
+            visible = SorceryProgression.IsMarkVisible(data);
+            return data.version == 3 && SorceryProgression.HasPermanentMark(data);
+        }
         public PlayerSorceryData Snapshot(Player player) => PlayerAuthority.IsLocalOwner(player)
             ? SorceryDataCodec.Copy(Read(player)) : null;
         public bool CanWrite(Player player) => PlayerAuthority.IsLocalOwner(player) && Read(player).version == 3;
+        internal bool IsAwakened(Player player) => CanWrite(player) && SorceryProgression.HasPermanentMark(Read(player));
+        internal float MarkEitrBonus(Player player, float configuredBonus) => CanWrite(player)
+            ? SorceryProgression.MarkEitrBonus(Read(player), configuredBonus) : 0f;
+        internal bool IsMarkVisible(Player player) => CanWrite(player) && SorceryProgression.IsMarkVisible(Read(player));
         internal bool IsTranceUnlocked(Player player) => CanWrite(player) && Read(player).TranceUnlocked;
         // Only assembly-owned services can commit state; external/UI callers cannot supply arbitrary reward mutations.
         internal bool Update(Player player, Func<PlayerSorceryData, bool> change)

@@ -1,3 +1,5 @@
+> Updated for the permanent Mark task. Sections 26–37 and milestones 7–9 replace the former item/equipment design.
+
 # Reddeq's Utility Sorcery — Technical Specification v0.1
 
 ## 1. Goal
@@ -12,15 +14,15 @@ Version 0.1 must include:
   - use selected ability;
   - switch selected ability;
 - the first ability: `Shift`;
-- the first required magical focus: `Sorcerer's Mark / Метка колдуна`;
-- a separate equipment slot: `Sorcery Focus`;
+- permanent awakening after the first successful Sorcerer's Potion;
+- a permanent character Mark with a per-character visibility checkbox;
 - a basic ability modifier system;
 - the first Shift modifier: the ability to Shift directly into the air;
 - architecture prepared for future Sorcery Altar upgrades and progression.
 
 Main architectural requirement:
 
-> New abilities, Sorcery Focus items, and modifiers must be addable without requiring changes across many unrelated classes.
+> New abilities, permanent Mark progression, and modifiers must be addable without requiring changes across many unrelated classes.
 
 ---
 
@@ -81,14 +83,14 @@ ReddeqsUtilitySorcery/
 │
 ├── Equipment/
 │   ├── SorceryEquipmentService.cs
-│   ├── SorceryFocusSlot.cs
-│   ├── SorceryFocusValidator.cs
-│   └── SorceryFocusStats.cs
+│   ├── SorcerersMarkVisualController.cs
+│   ├── SorcerersMarkVisualAssets.cs
+│   └── SorcerersMarkVisual.cs
 │
 ├── Items/
 │   └── SorcerersMark/
-│       ├── SorcerersMarkItem.cs
-│       └── SorcerersMarkDefinition.cs
+│       ├── SorcerersPotion.cs
+│       └── EarlyProgressionItems.cs
 │
 ├── Progression/
 │   ├── PlayerSorceryData.cs
@@ -168,7 +170,7 @@ grant Utility Sorcery XP
 
 Do not grant XP if:
 
-- no Sorcery Focus is equipped;
+- the character has not completed first awakening;
 - there is not enough Eitr;
 - there is no valid destination;
 - Shift was not executed;
@@ -336,7 +338,7 @@ Responsibilities:
 - `UseAbility`;
 - `SwitchAbility`;
 - generic cast requirements;
-- Sorcery Focus requirement;
+- Permanent awakening requirement;
 - Eitr validation and later generic resource pipeline;
 - cooldown handling;
 - ability invocation;
@@ -359,7 +361,7 @@ UseAbility
     ↓
 Is an ability selected?
     ↓
-Is a Sorcery Focus equipped?
+Has the character completed first awakening?
     ↓
 Are generic requirements satisfied?
     ↓
@@ -900,300 +902,31 @@ Do not invent an arbitrary gameplay cooldown and treat it as final.
 
 ---
 
-## 26. Sorcerer's Mark
-
-Add the first Sorcery Focus item:
-
-```text
-Sorcerer's Mark
-Метка колдуна
-```
-
-Stable prefab/internal ID should be chosen and centralized, for example:
-
-```text
-ReddeqUS_SorcerersMark
-```
-
-The Mark:
-
-- is not a Shield;
-- is not a vanilla Utility item;
-- does not occupy the left hand;
-- does not replace the normal Utility slot;
-- equips in the separate `Sorcery Focus` slot.
-
----
-
-## 27. Sorcery Focus slot
-
-Add a separate equipment concept:
-
-```text
-Sorcery Focus
-```
-
-It exists alongside the vanilla Utility slot.
-
-Example:
-
-```text
-Utility:
-Megingjord
-
-Sorcery Focus:
-Sorcerer's Mark
-```
-
-Both must be able to remain equipped at the same time.
-
-Do not turn Sorcerer's Mark into a vanilla Utility item merely for implementation convenience.
-
-Do not make AzuExtendedPlayerInventory or another inventory overhaul a required dependency unless explicitly requested later.
-
-The implementation should be encapsulated enough that future compatibility adapters can integrate another inventory UI without changing ability logic.
-
----
-
-## 28. Sorcery Focus abstraction
-
-The ability system must depend on the general concept:
-
-```text
-Sorcery Focus
-```
-
-not the specific Sorcerer's Mark prefab.
-
-Future focus items may include:
-
-```text
-Sorcerer's Mark
-Runic Focus
-Necromancer's Sigil
-Arcane Tome
-...
-```
-
-Preferred generic check:
-
-```text
-SorceryEquipmentService.HasSorceryFocus(player)
-```
-
-Do not hardcode Shift to search for a specific item.
-
----
-
-## 29. SorceryEquipmentService
-
-Create a small service responsible for the focus equipment abstraction.
-
-Conceptual API:
-
-```text
-HasSorceryFocus(Player)
-
-GetSorceryFocus(Player)
-
-EquipFocus(ItemData)
-
-UnequipFocus()
-```
-
-Exact method names may differ.
-
-Requirements:
-
-- abilities do not know equipment storage internals;
-- Shift does not inspect raw equipment state directly;
-- `AbilityController` uses the service for the generic focus requirement.
-
----
-
-## 30. Sorcery Focus requirement
-
-All Utility Sorcery abilities require an equipped Sorcery Focus unless a future explicit gameplay rule says otherwise.
-
-The check belongs at the generic ability-controller level.
-
-Flow:
-
-```text
-UseAbility
-    ↓
-AbilityController
-    ↓
-HasSorceryFocus?
-```
-
-If no:
-
-```text
-cast fails
-```
-
-Then:
-
-- do not spend Eitr;
-- do not grant XP;
-- do not start cooldown;
-- do not invoke Shift teleport execution.
-
-A localized failure message may be shown, e.g.:
-
-```text
-$reddequs_message_focus_required
-```
-
----
-
-## 31. Sorcerer's Mark Eitr bonus
-
-Initial Sorcerer's Mark property:
-
-```text
-+20 Maximum Eitr
-```
-
-Design goal:
-
-```text
-Utility Sorcery skill 0:
-Shift cost = 20
-Mark bonus = 20
-
-→ enough for exactly one Shift
-```
-
-At skill 100:
-
-```text
-Shift cost = 10
-Mark bonus = 20
-
-→ enough for two Shifts
-```
-
-The bonus is a property of the focus item.
-
-Do not hardcode `+20` in Shift or `AbilityController`.
-
----
-
-## 32. SorceryFocusStats
-
-Use a focus stat concept such as:
-
-```text
-SorceryFocusStats
-```
-
-For Sorcerer's Mark:
-
-```text
-MaxEitrBonus = 20
-```
-
-The architecture must later allow focus items with different properties such as:
-
-```text
-+40 Max Eitr
-+60 Max Eitr
-Sorcery cost modifier
-Cooldown modifier
-other focus-specific bonuses
-```
-
-without requiring changes to Shift.
-
----
-
-## 33. Equipping the Mark must not refill Eitr
-
-This is a critical anti-exploit requirement.
-
-Disallowed behavior:
-
-```text
-Equip Mark
-→ receive 20 current Eitr
-
-Shift
-→ 0 Eitr
-
-Unequip
-Equip
-→ receive 20 current Eitr again
-```
-
-Equipping Sorcerer's Mark increases only:
-
-```text
-Maximum Eitr
-```
-
-It must not directly increase current Eitr.
-
-Example:
-
-```text
-before:
-Current = 0
-Max = 0
-
-after equip:
-Current = 0
-Max = 20
-```
-
-Eitr should recover through Valheim's normal regeneration behavior.
-
----
-
-## 34. Unequipping Sorcerer's Mark
-
-When removing the focus:
-
-```text
-Max Eitr -= FocusEitrBonus
-```
-
-Clamp current Eitr to the new maximum.
-
-Conceptually:
-
-```text
-CurrentEitr = min(CurrentEitr, NewMaximumEitr)
-```
-
-Never allow invalid negative or above-maximum values.
-
----
-
-## 35. Selected ability after removing focus
-
-Unequipping the Sorcery Focus must not clear the selected ability.
-
-Example:
-
-```text
-SelectedAbility = Shift
-Focus = none
-```
-
-Shift remains selected but unavailable.
-
-After equipping a valid focus again:
-
-```text
-SelectedAbility = Shift
-Focus = Sorcerer's Mark
-```
-
-Shift becomes usable automatically.
-
-The player should not have to reselect the ability.
+## 26–35. Permanent Sorcerer's Mark
+
+The first successful Sorcerer's Potion sets FirstAwakeningCompleted, unlocks trance
+and the first ability slot, and grants the permanent Mark. It does not learn Shift.
+Debug trance access and administrative slot/ability operations do not grant awakening.
+
+There is no inventory Mark, equipment slot, Focus stat/registry or AzuEPI integration.
+Normal ability use requires permanent awakening plus all existing learned/assigned,
+owner, resource, cooldown, state and targeting checks.
+
+The configured Mark bonus defaults to +20 maximum Eitr. Add it once to native food
+and other bonuses, then apply the existing passive reservation. Recalculations must
+only clamp current Eitr; never refill it. Death, respawn and character reload retain
+awakening. Visibility never changes access, bonus, reservation or passive mechanics.
+
+MarkVisible is per-character progression data, default true when absent.
+Its trance checkbox immediately hides/shows only the existing rune, its glow,
+surface reactions and orbital indicators. Preserve the current artwork, attachment,
+ability palette and animations. Ability VFX/SFX remain independent of this setting.
+
+Publish owner-derived awakened/visible state and selected visual in ZDO, only on
+changes. Remote characters use replicated state and fail closed until awakening is
+known. Orbit/Mark motion stays local. Headless servers create no graphics objects.
+
+See [permanent Mark implementation and validation](PERMANENT_MARK.md).
 
 ---
 
@@ -1231,26 +964,11 @@ For example, the numeric Utility Sorcery skill level should remain in the normal
 
 ---
 
-## 37. Equipment persistence
+## 37. Mark persistence
 
-The equipped Sorcery Focus must survive:
-
-```text
-logout
-login
-character reload
-server restart where applicable
-```
-
-The actual equipped item state must be the source of truth.
-
-Do not maintain an independent detached boolean such as:
-
-```text
-HasMark = true
-```
-
-that can drift out of sync with the inventory/equipment state.
+Permanent ownership uses the existing FirstAwakeningCompleted flag. MarkVisible is
+saved in the same versioned progression. No inventory/equipped-state persistence is
+needed. Do not automatically delete existing user characters or worlds.
 
 ---
 
@@ -1309,9 +1027,9 @@ Shift description
 Sorcerer's Mark
 Sorcerer's Mark description
 
-Sorcery Focus
+Permanent Mark visibility
 
-Focus required message
+Awakening state
 
 Air Shift
 Air Shift description
@@ -1355,7 +1073,7 @@ full Sorcery Altar
 full altar UI
 ability skill tree
 multiple abilities
-multiple Sorcery Focus items
+multiple permanent Mark progression
 complex custom VFX
 complex custom animation systems
 separate magical currency
@@ -1478,49 +1196,11 @@ surface-first
 air-fallback
 ```
 
-### Milestone 7 — Sorcery Focus system
+### Milestones 7–9 — Permanent awakening and Mark
 
-Implement:
-
-```text
-SorceryEquipmentService
-SorceryFocusSlot
-SorceryFocusValidator
-SorceryFocusStats
-```
-
-Validate a separate focus slot that does not replace vanilla Utility.
-
-### Milestone 8 — Sorcerer's Mark
-
-Implement the first focus item.
-
-Stats:
-
-```text
-Sorcery Focus
-+20 Max Eitr
-```
-
-Validate:
-
-```text
-equip
-unequip
-save
-load
-```
-
-### Milestone 9 — Focus requirement
-
-Connect the focus requirement to the generic cast pipeline.
-
-Validate:
-
-```text
-without Mark → Shift unavailable
-with Mark → Shift available
-```
+Implement permanent awakening, maximum-Eitr bonus, the existing character rune and
+the per-character trance visibility checkbox. Validate casting without equipment,
+hidden ability VFX/SFX, native resource clamping and passive reservation.
 
 ### Milestone 10 — Multiplayer validation
 
@@ -1577,26 +1257,14 @@ dedicated server
 - with Air Shift a valid air destination is allowed;
 - valid surfaces retain priority over air destinations.
 
-### Sorcerer's Mark
+### Sorcerer's Mark and ability requirement
 
-- item exists;
-- item is not a Shield;
-- item is not vanilla Utility;
-- item uses a separate Sorcery Focus slot;
-- normal Utility and Sorcery Focus can be equipped together;
-- Mark grants +20 Max Eitr;
-- equipping it does not refill current Eitr;
-- unequipping correctly reduces Max Eitr and clamps current Eitr;
-- focus equipment state persists.
-
-### Ability requirement
-
-- Shift cannot be used without a valid Sorcery Focus;
-- failed focus requirement does not spend Eitr;
-- no XP is granted;
-- no cooldown starts;
-- removing the focus does not clear the selected Shift;
-- re-equipping the focus restores ability usability automatically.
+- First successful potion permanently awakens the character.
+- No inventory item, equipment slot or item-replacement XP cost exists.
+- Awakened characters receive the configured max-Eitr bonus without refill.
+- Visibility is per character and independent of stats, access and ability VFX/SFX.
+- Unawakened normal gameplay cannot cast; learned and assigned checks remain.
+- Mark and passive orbs restore correctly after hide/show, death and reload.
 
 ### Multiplayer
 

@@ -17,8 +17,9 @@ namespace ReddeqsUtilitySorcery.Effects
         private void OnEvent(AbilityEffectEvent message)
         {
             if (message.Kind != AbilityEffectKind.Selected || !message.Player) return;
-            var anchor = message.Player.GetComponent<SorceryFocusVisualController>()?.EffectAnchor;
-            if (!anchor || config.Particles.Value <= 0f) return;
+            var anchor = message.Player.GetComponent<SorcerersMarkVisualController>()?.EffectAnchor;
+            if (config.Particles.Value <= 0f) return;
+            var origin = anchor ? anchor.position : message.Player.GetCenterPoint();
             ParticleSystem system = null;
             foreach (var candidate in bursts) if (candidate && candidate.particleCount == 0) { system = candidate; break; }
             if (!system)
@@ -32,7 +33,7 @@ namespace ReddeqsUtilitySorcery.Effects
             var color = registry.Resolve(message.AbilityId)?.Primary ?? Color.white;
             var count = Mathf.RoundToInt(16 * config.Particles.Value);
             for (var i = 0; i < count; i++)
-                SorceryParticles.Emit(system, anchor.position, particles.RandomDirection() * particles.RandomFloat(0.25f, 0.6f), color, 0.4f, 0.035f);
+                SorceryParticles.Emit(system, origin, particles.RandomDirection() * particles.RandomFloat(0.25f, 0.6f), color, 0.4f, 0.035f);
         }
         public void Dispose()
         {

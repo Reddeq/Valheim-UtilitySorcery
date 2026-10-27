@@ -43,7 +43,7 @@ starts from its current intensity; it does not create another track or visual.
 
 ## API for future sustained abilities
 
-SorceryFocusVisualController provides internal methods:
+SorcerersMarkVisualController provides internal methods:
 
 - StartInstantAbilityVisual(AbilityDefinition): configured finite duration.
 - StartAbilityVisual(AbilityDefinition, float? duration = null): null duration
@@ -103,8 +103,8 @@ Created:
 
 Changed:
 - src/Abilities/AbilityDefinition.cs
-- src/Equipment/SorceryFocusVisualAssets.cs
-- src/Equipment/SorceryFocusVisualController.cs
+- src/Equipment/SorcerersMarkVisualAssets.cs
+- src/Equipment/SorcerersMarkVisualController.cs
 - src/Equipment/SorcerersMarkVisual.cs
 - src/Effects/ShiftEffectsSystem.cs
 - src/Effects/ShiftEffectsEmitter.cs

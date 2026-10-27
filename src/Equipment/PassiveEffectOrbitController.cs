@@ -32,7 +32,7 @@ namespace ReddeqsUtilitySorcery.Equipment
                 if (indicator.Id == id) { indicator.Flash(); return; }
         }
 
-        internal void Render()
+        internal void Render(bool visible = true)
         {
             var count = 0;
             foreach (var indicator in indicators)
@@ -41,7 +41,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             foreach (var indicator in indicators)
             {
                 var active = indicator.State != PassiveEffectState.Disabled;
-                indicator.Render(anchor, config.Enabled.Value && active,
+                indicator.Render(anchor, visible && config.Enabled.Value && active,
                     active ? index++ * Mathf.PI * 2f / Mathf.Max(1, count) : 0f);
             }
         }

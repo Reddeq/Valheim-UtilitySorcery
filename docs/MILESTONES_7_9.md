@@ -1,3 +1,5 @@
+> Исторический отчёт: предметная Метка и её экипировка удалены. Актуальное поведение описано в [Постоянной Метке](PERMANENT_MARK.md). Старые действия из этого отчёта больше не применяются.
+
 # Milestones 7–9 — Sorcery Focus and Sorcerer's Mark
 
 Implemented only the logical Focus equipment slot, the first Focus item, and the generic ability requirement.

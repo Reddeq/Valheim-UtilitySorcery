@@ -75,9 +75,9 @@ namespace ReddeqsUtilitySorcery.Effects
             vfx.PlayDefensive(origin, destination, passive);
             try
             {
-                if (passive && player) player.GetComponent<SorceryFocusVisualController>()?.FlashPassiveShift();
+                if (passive && player) player.GetComponent<SorcerersMarkVisualController>()?.FlashPassiveShift();
                 if (player && abilities.TryGet(AbilityIds.Shift, out var ability))
-                    player.GetComponent<SorceryFocusVisualController>()?.StartInstantAbilityVisual(ability.Definition);
+                    player.GetComponent<SorcerersMarkVisualController>()?.StartInstantAbilityVisual(ability.Definition);
             }
             catch (Exception error) { logger.LogWarning("Defensive Shift Mark reaction failed: " + error); }
         }
@@ -101,7 +101,7 @@ namespace ReddeqsUtilitySorcery.Effects
             try
             {
                 if (player && abilities.TryGet(AbilityIds.Shift, out var ability))
-                    player.GetComponent<SorceryFocusVisualController>()?.StartInstantAbilityVisual(ability.Definition);
+                    player.GetComponent<SorcerersMarkVisualController>()?.StartInstantAbilityVisual(ability.Definition);
             }
             catch (Exception exception) { logger.LogWarning("Mark ability reaction failed; Shift succeeded: " + exception); }
 

@@ -10,7 +10,8 @@ namespace ReddeqsUtilitySorcery.Effects
         private readonly SorceryParticles particles;
         private readonly SorceryEffectConfig config;
         private readonly AbilityEffectDefinition palette;
-        private readonly SorceryFocusVisualController focus;
+        private readonly Player player;
+        private readonly SorcerersMarkVisualController mark;
         private readonly ParticleSystem stream, trail;
         private readonly ParticleSystem.Particle[] buffer = new ParticleSystem.Particle[128];
         private readonly List<HighlightSlot> highlights = new List<HighlightSlot>();
@@ -32,7 +33,8 @@ namespace ReddeqsUtilitySorcery.Effects
             SorceryEffectConfig config, AbilityEffectDefinition palette, Transform root)
         {
             this.particles = particles; this.body = body; this.config = config; this.palette = palette;
-            focus = player.GetComponent<SorceryFocusVisualController>();
+            this.player = player;
+            mark = player.GetComponent<SorcerersMarkVisualController>();
             started = Time.time;
             try
             {
@@ -95,7 +97,7 @@ namespace ReddeqsUtilitySorcery.Effects
         internal void Tick()
         {
             if (!body) { End(false); Restore(); return; }
-            if (!focus || !focus.isActiveAndEnabled || !focus.EffectAnchor) End(false);
+            if (!player || player.IsDead()) End(false);
             var fade = ending ? 1f - Mathf.Clamp01((Time.time - endedAt) / 0.25f) : Mathf.Clamp01((Time.time - started) / 0.3f);
             foreach (var slot in highlights)
             {
@@ -112,9 +114,10 @@ namespace ReddeqsUtilitySorcery.Effects
                 fallback.enabled = fallback.intensity > 0f;
             }
             if (ending && fade <= 0f) Restore();
-            if (!ending && stream && focus && focus.EffectAnchor)
+            if (!ending && stream && player)
             {
-                var origin = focus.EffectAnchor.position;
+                var anchor = mark ? mark.EffectAnchor : null;
+                var origin = anchor ? anchor.position : player.GetCenterPoint();
                 var destination = body.worldCenterOfMass;
                 var distance = Vector3.Distance(origin, destination);
                 if (distance > 80f) return; // Cosmetic bound, never a gameplay constraint.
