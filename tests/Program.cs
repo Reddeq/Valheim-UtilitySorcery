@@ -49,6 +49,7 @@ internal static class Program
         MarkReactionChecks.Run(Check);
         SorceryVisualChecks.Run(Check);
         TelekinesisChecks.Run(Check);
+        ImpulseChecks.Run(Check);
         TelekinesisThrowChecks.Run(Check);
         TelekinesisNetworkChecks.Run(Check);
         var errors = new List<string>();

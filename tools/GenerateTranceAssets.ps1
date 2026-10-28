@@ -2,13 +2,29 @@
 param([string]$Output = (Join-Path $PSScriptRoot '../assets/ui/trance'), [string]$Only)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-function Asset([string]$Name, [int]$Width, [int]$Height, [scriptblock]$Draw) {
+function Asset([string]$Name, [int]$Width, [int]$Height, [scriptblock]$Draw, [switch]$WhiteSymbol) {
     if ($Only -and $Name -ne $Only) { return }
     $bitmap = [Drawing.Bitmap]::new($Width, $Height)
     $g = [Drawing.Graphics]::FromImage($bitmap)
     $g.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $g.ScaleTransform($Width / 1024.0, $Height / 1024.0)
-    try { & $Draw $g; $path = Join-Path $Output $Name; [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path)) | Out-Null; $bitmap.Save($path, [Drawing.Imaging.ImageFormat]::Png) }
+    try {
+        & $Draw $g
+        if ($WhiteSymbol) {
+            $g.Flush()
+            # GDI antialiasing may round RGB on translucent edges. Keep straight-alpha
+            # white RGB so the UI tint does not pick up dark baked edge colours.
+            for ($y = 0; $y -lt $Height; $y++) {
+                for ($x = 0; $x -lt $Width; $x++) {
+                    $alpha = $bitmap.GetPixel($x, $y).A
+                    if ($alpha -gt 0) { $bitmap.SetPixel($x, $y, [Drawing.Color]::FromArgb($alpha, 255, 255, 255)) }
+                }
+            }
+        }
+        $path = Join-Path $Output $Name
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path)) | Out-Null
+        $bitmap.Save($path, [Drawing.Imaging.ImageFormat]::Png)
+    }
     finally { $g.Dispose(); $bitmap.Dispose() }
 }
 function Pen([int]$A,[int]$R,[int]$G,[int]$B,[float]$Width) { [Drawing.Pen]::new([Drawing.Color]::FromArgb($A,$R,$G,$B),$Width) }
@@ -50,6 +66,18 @@ Asset 'runes/lock.png' 128 128 {
 }
 Asset 'modifiers/unknown.png' 256 256 { param($g) $pen=Pen 255 255 255 255 22;Ring $g 230 $pen;$g.DrawLine($pen,512,120,512,904);$g.DrawLine($pen,120,512,904,512);$pen.Dispose() }
 # Monochrome symbols are tinted by the existing ability colour in the UI.
+Asset 'modifiers/telekinesis/impulse.png' 128 128 -WhiteSymbol {
+ param($g)
+ $pen=Pen 255 255 255 255 36
+ $pen.LineJoin=[Drawing.Drawing2D.LineJoin]::Round
+ $pen.StartCap=[Drawing.Drawing2D.LineCap]::Round
+ $pen.EndCap=[Drawing.Drawing2D.LineCap]::Round
+ $g.DrawPolygon($pen,(Points @(@(610,280),@(900,512),@(610,744),@(670,558),@(440,558),@(440,466),@(670,466))))
+ $g.DrawLine($pen,150,360,490,360)
+ $g.DrawLine($pen,110,512,330,512)
+ $g.DrawLine($pen,150,664,490,664)
+ $pen.Dispose()
+}
 # A restrained alpha outline gives the linework a soft halo without baking purple into PNGs.
 Asset 'modifiers/shift/air_shift.png' 512 512 {
  param($g)

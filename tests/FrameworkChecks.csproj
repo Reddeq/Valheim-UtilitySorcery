@@ -12,6 +12,8 @@
     <JotunnPath Condition="'$(BEPINEX_PATH)' != ''">$(BEPINEX_PATH)/$(JotunnRelativePath)</JotunnPath>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="0Harmony"><HintPath>$(BepInExPath)/core/0Harmony.dll</HintPath></Reference>
+    <Reference Include="Mono.Cecil"><HintPath>$(BepInExPath)/core/Mono.Cecil.dll</HintPath></Reference>
     <Reference Include="Jotunn"><HintPath>$(JotunnPath)</HintPath></Reference>
     <Reference Include="assembly_valheim"><HintPath>$(ValheimManagedPath)/assembly_valheim.dll</HintPath></Reference>
     <Reference Include="assembly_utils"><HintPath>$(ValheimManagedPath)/assembly_utils.dll</HintPath></Reference>

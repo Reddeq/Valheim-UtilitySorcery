@@ -7,6 +7,8 @@
   "reddequs_modifier_active_defensive_shift_name": "Active Defensive Shift",
   "reddequs_modifier_air_shift_description": "Allows teleportation into the air.",
   "reddequs_modifier_air_shift_name": "Air Shift",
+  "reddequs_modifier_impulse_description": "Telekinetically accelerates weapon projectiles by {0:0.##}% and increases their direct damage by {1:0.##}%. Costs {2:0.##} Eitr per projectile. Projectiles remain unmodified when Eitr is insufficient.",
+  "reddequs_modifier_impulse_name": "Impulse",
   "reddequs_modifier_offensive_shift_description": "Teleports you behind a creature when you aim at it.",
   "reddequs_modifier_offensive_shift_name": "Offensive Shift",
   "reddequs_modifier_passive_defensive_shift_description": "Reserves part of your maximum Eitr to keep a charge of automatic Defensive Shift ready.",

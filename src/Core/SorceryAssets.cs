@@ -41,6 +41,7 @@ namespace ReddeqsUtilitySorcery.Core
         }
         public static class Modifiers
         {
+            public const string Impulse = "impulse.png";
             public const string AirShift = "air_shift.png";
             public const string ActiveDefensiveShift = "active_defensive_shift.png";
             public const string PassiveDefensiveShift = "passive_defensive_shift.png";
@@ -51,6 +52,7 @@ namespace ReddeqsUtilitySorcery.Core
         {
             switch (id)
             {
+                case ModifierIds.Impulse: return Modifiers.Impulse;
                 case ModifierIds.AirShift: return Modifiers.AirShift;
                 case ModifierIds.ActiveDefensiveShift: return Modifiers.ActiveDefensiveShift;
                 case ModifierIds.PassiveDefensiveShift: return Modifiers.PassiveDefensiveShift;

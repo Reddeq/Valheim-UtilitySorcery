@@ -2,6 +2,10 @@ namespace ReddeqsUtilitySorcery.Core
 {
     public static class SorceryZdoKeys
     {
+        public static class Impulse
+        {
+            public const string Applied = "reddeq.utilitysorcery.zdo.impulse.applied";
+        }
         public static class Telekinesis
         {
             public const string CommittedLease = "reddeq.utilitysorcery.zdo.telekinesis.committed_lease";

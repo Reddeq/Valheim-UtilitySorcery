@@ -11,6 +11,7 @@ namespace ReddeqsUtilitySorcery.Core
 
     public static class ModifierIds
     {
+        public const string Impulse = "impulse";
         public const string AirShift = "airShift";
         public const string ActiveDefensiveShift = "activeDefensiveShift";
         public const string PassiveDefensiveShift = "passiveDefensiveShift";
