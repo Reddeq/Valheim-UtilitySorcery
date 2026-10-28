@@ -137,6 +137,14 @@ internal static class RecallChecks
         check(spawn.Body.Instructions.Count(i=>i.Operand is MethodReference m && m.DeclaringType.Name=="ItemDrop" && m.Name=="DropItem")==1,
             "Recall: installed native SpawnOnHit has one exact item respawn call");
         check(native.Types.Single(t=>t.Name=="ItemDrop").Methods.Any(m=>m.Name=="Start"), "Recall: inspected ItemDrop.Start visual lifecycle exists");
+        var receiveZdo=native.Types.Single(t=>t.Name=="ZDOMan").Methods.Single(m=>m.Name=="RPC_ZDOData");
+        var receiveCalls=receiveZdo.Body.Instructions.Select(i=>i.Operand).OfType<MethodReference>().ToArray();
+        check(Array.FindIndex(receiveCalls,m=>m.Name=="SetOwnerInternal")<Array.FindIndex(receiveCalls,m=>m.Name=="Deserialize")
+            &&receiveCalls.Any(m=>m.Name=="Deserialize"),"Recall final: native network reception sets owner before deserializing object markers");
+        var createObject=native.Types.Single(t=>t.Name=="ZNetScene").Methods.Single(m=>m.Name=="CreateObject");
+        check(createObject.Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="m_initZDO")
+            &&createObject.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="Instantiate"),
+            "Recall final: native streaming creates instance from existing ZDO, permitting late Start registration without old RPC");
         using var module=ModuleDefinition.ReadModule(assembly.Location);
         var tracking = module.Types.Single(t=>t.Name=="RecallWorldTracking");
         var trackingCalls = tracking.Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Select(i=>i.Operand).OfType<MethodReference>().ToArray();
@@ -146,8 +154,12 @@ internal static class RecallChecks
             "Recall: retention uses only its registered objects, not scene-wide searches");
         var dropWrapper = module.Types.Single(t=>t.Name=="RecallHooks").Methods.Single(m=>m.Name=="Drop");
         var wrapperCalls = dropWrapper.Body.Instructions.Select(i=>i.Operand).OfType<MethodReference>().ToArray();
-        check(Array.FindIndex(wrapperCalls,m=>m.Name=="TryBeginDrop") < Array.FindIndex(wrapperCalls,m=>m.Name=="DropItem"),
-            "Recall: compiled native respawn wrapper reserves the receipt before creating the world item");
+        check(wrapperCalls.Any(m=>m.DeclaringType.Name=="RecallDropAttempt"&&m.Name=="Execute"),
+            "Recall: compiled native respawn wrapper uses the guarded once-only attempt");
+        var attempt=module.Types.Single(t=>t.Name=="RecallDropAttempt").Methods.Single(m=>m.Name=="Execute");
+        check(attempt.Body.ExceptionHandlers.Any(h=>h.HandlerType==Mono.Cecil.Cil.ExceptionHandlerType.Finally)
+            &&attempt.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="TryBeginDrop"),
+            "Recall: native creation is protected by reservation and unconditional finally cleanup");
         var flightTick=module.Types.Single(t=>t.Name=="RecallFlight").Methods.Single(m=>m.Name=="Tick");
         var movementCalls=flightTick.Body.Instructions.Select(i=>i.Operand).OfType<MethodReference>().ToArray();
         check(movementCalls.Any(m=>m.DeclaringType.FullName=="UnityEngine.Rigidbody" && m.Name=="MovePosition")

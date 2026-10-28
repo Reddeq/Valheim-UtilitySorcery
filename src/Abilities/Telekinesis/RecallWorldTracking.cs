@@ -104,7 +104,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 }
                 if (projectile)
                 {
-                    projectile.m_spawnOnTtl = originalSpawnOnTtl;
+                    // Once native respawn was attempted, including an ambiguous
+                    // exception, TTL must never authorize another respawn.
+                    projectile.m_spawnOnTtl = !shot.State.DropAttempted && originalSpawnOnTtl;
                     // Cancelling an armed expiry before its native callback must not
                     // leave a tiny TTL without item respawn enabled.
                     if (RecallRules.RestoreScheduledExpiry(expiryArmed, shot.State.DropAttempted, shot.State.Phase))

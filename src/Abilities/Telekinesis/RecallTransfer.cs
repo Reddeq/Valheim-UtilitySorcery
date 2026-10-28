@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Core;
 
@@ -13,6 +14,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal ItemDrop.ItemData Item;
             internal bool Committed;
         }
+        private static readonly ConditionalWeakTable<ItemDrop,InsertReceipt> attempts = new ConditionalWeakTable<ItemDrop,InsertReceipt>();
+        // Unknown third-party results cannot be restored safely. Keep the exact
+        // original referenced for diagnostics, never manufacture a replacement.
+        private static readonly Dictionary<ZDOID,ItemDrop.ItemData> unresolved = new Dictionary<ZDOID,ItemDrop.ItemData>();
         [ThreadStatic] private static InsertReceipt activeInsertion;
         private static bool ContainsExact(List<ItemDrop.ItemData> items,ItemDrop.ItemData item)
         {
@@ -38,6 +43,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!PlayerAuthority.IsLocalOwner(player) || player.IsDead() || player.IsTeleporting() || !drop) return false;
             var view = drop.GetComponent<ZNetView>();
             if (!view || !view.IsValid() || !view.IsOwner() || drop.m_itemData.m_stack != 1) return false;
+            if(attempts.TryGetValue(drop,out _))return false;
             var inventory = player.GetInventory();
             var live = inventory.GetAllItems();
             var item = drop.m_itemData;
@@ -60,7 +66,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (slot.x < 0) return false;
             var oldPosition = item.m_gridPos;
             var wasEquipped=item.m_equipped;
+            var objectId=view.GetZDO().m_uid;
             var insertion=new InsertReceipt{Inventory=inventory,Item=item};
+            attempts.Add(drop,insertion);
             return RecallTransferTransaction.Execute(() =>
             {
                 // First consume the world representation, persisting a zero-count
@@ -70,7 +78,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 drop.m_itemData = receipt;
                 ItemDrop.SaveToZDO(receipt, view.GetZDO());
                 item.m_equipped = false;
-            }, () => NativeInsert(insertion,slot), () => insertion.Committed || ContainsExact(live,item), () =>
+            }, () => NativeInsert(insertion,slot), () => ContainsExact(live,item), () =>
             {
                 item.m_gridPos=oldPosition; item.m_equipped=wasEquipped;
                 drop.m_itemData=item;
@@ -79,7 +87,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 RecallWorldTracking.Release(drop.gameObject);
                 ZNetScene.instance.Destroy(drop.gameObject);
-            }, error => log.LogError("Recall inventory transaction: " + error));
+            }, error => log.LogError("Recall inventory transaction for " + objectId + ": " + error),
+                () => unresolved[objectId]=item, () => insertion.Committed);
         }
     }
 }

@@ -23,6 +23,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     transpiler: new HarmonyMethod(typeof(RecallHooks), nameof(Transpiler)));
                 harmony.Patch(AccessTools.Method(typeof(ItemDrop), "Start"),
                     postfix: new HarmonyMethod(typeof(RecallHooks), nameof(ItemStarted)));
+                // Deserialize is the verified common receive path for new and
+                // existing ZDOs. There is no native per-key change event.
+                harmony.Patch(AccessTools.Method(typeof(ZDO), "Deserialize", new[]{typeof(ZPackage)}),
+                    postfix: new HarmonyMethod(typeof(RecallHooks), nameof(NetworkDataReceived)));
                 harmony.Patch(AccessTools.Method(typeof(ZNetScene), "RemoveObjects"),
                     prefix: new HarmonyMethod(typeof(RecallHooks), nameof(KeepLoaded)));
                 // Read-only, thread-scoped commit receipt. There is no public event
@@ -54,15 +58,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private static ItemDrop Drop(ItemDrop.ItemData source, int amount, Vector3 position, Quaternion rotation, Projectile projectile)
         {
             var ticket = RecallService.Current?.DropTicket(projectile, source);
-            // Reserve before the native call: even a reentrant/failed native callback
-            // cannot authorize a second world weapon for this same source unit.
-            if (ticket != null && !ticket.State.TryBeginDrop()) return null;
-            var result = ItemDrop.DropItem(source, amount, position, rotation);
-            try { RecallService.Current?.Dropped(projectile, source, result); }
-            catch (Exception error) { RecallService.Current?.Log.LogError("Recall could not track native dropped weapon: " + error); }
-            finally { if (projectile) RecallWorldTracking.Release(projectile.gameObject); }
-            return result;
+            return RecallDropAttempt.Execute(ticket?.State,
+                () => ItemDrop.DropItem(source, amount, position, rotation),
+                result => RecallService.Current?.Dropped(projectile, source, result),
+                () => { if (projectile) RecallWorldTracking.Release(projectile.gameObject); },
+                error => RecallService.Current?.Log.LogError("Recall native drop attempt failed; no retry: " + error));
         }
+        private static void NetworkDataReceived(ZDO __instance) => RecallVfxNotifications.NetworkDataReceived(__instance);
         private static void KeepLoaded(List<ZDO> currentNearObjects)
         {
             try { RecallWorldTracking.KeepLoaded(currentNearObjects); }

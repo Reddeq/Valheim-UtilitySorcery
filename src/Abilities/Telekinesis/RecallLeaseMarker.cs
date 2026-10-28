@@ -39,10 +39,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         public bool BoundTo(ZDOID id, long owner, int prefab, long now) => Throw!=Guid.Empty && Object==id && Owner==owner && owner!=0
             && Character!=ZDOID.None && Kind>=RecallObjectKind.Projectile && Kind<=RecallObjectKind.ReturningItem
             && Prefab==prefab && Until>now && Until-now<=TimeSpan.FromSeconds(8).Ticks;
+        public bool SameIdentity(RecallLeaseMarker verified) => Throw==verified.Throw && Object==verified.Object
+            && Character==verified.Character && Owner==verified.Owner && Prefab==verified.Prefab;
+        public bool CharacterAuthorized(bool present,bool valid,ZDOID peerCharacter,RecallLeaseMarker verified,long now) =>
+            present ? valid : peerCharacter==Character || SameIdentity(verified)&&verified.Until>now;
     }
     internal static class RecallLease
     {
-        private sealed class Cached { public Cached() { } internal string Text; internal bool Valid; internal RecallLeaseMarker Marker; }
+        private sealed class Cached { public Cached() { } internal string Text; internal bool Valid; internal RecallLeaseMarker Marker, Verified; }
         private static readonly ConditionalWeakTable<ZDO,Cached> Cache=new ConditionalWeakTable<ZDO,Cached>();
         internal static bool Read(ZDO zdo, out RecallLeaseMarker marker, bool requireCharacter = true)
         {
@@ -56,13 +60,23 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var value=cached.Marker;
             var character=ZDOMan.instance?.GetZDO(value.Character);
             var characterPrefab=TelekinesisNetworkObject.Prefab(character);
-            // Remote observers near the weapon may not have the distant caster's
-            // ZDO streamed in. Appearance can use the owner-bound object marker;
-            // ownership/pickup authority always requires the real player ZDO.
-            if(character==null) { if(requireCharacter)return false; }
-            else if(character.GetOwner()!=value.Owner||!characterPrefab||!characterPrefab.GetComponent<Player>())return false;
             var prefab=TelekinesisNetworkObject.Prefab(zdo);
             if(!prefab || (value.Kind==RecallObjectKind.Projectile ? !prefab.GetComponent<Projectile>() : !prefab.GetComponent<ItemDrop>()))return false;
+            var validCharacter=character!=null&&character.GetOwner()==value.Owner&&characterPrefab&&characterPrefab.GetComponent<Player>();
+            var peerCharacter=ZDOID.None;
+            if(character==null && requireCharacter && ZNet.instance)
+            {
+                // RPC_CharacterID stores the character ID on the authenticated
+                // native peer. In particular, the dedicated server has this even
+                // before that player's ZDO has arrived; no new Recall RPC needed.
+                var peer=ZNet.instance.GetPeer(value.Owner);
+                if(peer!=null&&peer.IsReady())peerCharacter=peer.m_characterID;
+                else if(ZNet.GetUID()==value.Owner)peerCharacter=ZNet.instance.LocalPlayerCharacterID;
+            }
+            if(character!=null&&!validCharacter)return false;
+            if(requireCharacter&&!value.CharacterAuthorized(character!=null,validCharacter,peerCharacter,cached.Verified,RecallFlight.Now))return false;
+            // Missing-character reads never extend cached proof from marker renewals.
+            if(validCharacter||peerCharacter==value.Character)cached.Verified=value;
             marker=value; return true;
         }
         internal static bool ProtectsOwner(ZDO zdo) => Read(zdo,out var marker) && marker.Kind!=RecallObjectKind.LandedItem;

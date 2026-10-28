@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using ReddeqsUtilitySorcery.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -10,9 +9,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     internal sealed class RecallVfxNotifications : MonoBehaviour
     {
         private static RecallVfxNotifications current;
-        private readonly Dictionary<ZDOID,Pending> pending=new Dictionary<ZDOID,Pending>();
-        private readonly List<ZDOID> completed=new List<ZDOID>();
-        private struct Pending { internal long Sender; internal float Until; }
+        private readonly RecallVisualQueue pending=new RecallVisualQueue();
         private ZRoutedRpc router;
         private float nextPoll;
         private bool failed;
@@ -38,8 +35,21 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private static void Receive(long sender,ZDOID id)
         {
             if(!current||current.failed||sender==0||id==ZDOID.None||SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)return;
-            if(current.pending.Count>=128&&!current.pending.ContainsKey(id))return;
-            current.pending[id]=new Pending{Sender=sender,Until=Time.realtimeSinceStartup+3};
+            current.pending.Announce(id,sender,Time.realtimeSinceStartup);
+        }
+        internal static void NetworkDataReceived(ZDO zdo)
+        {
+            if(!current||current.failed||SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)return;
+            try
+            {
+                // Ignore normal ZDOs before any queue entry or component allocation.
+                if(RecallLease.Read(zdo,out var marker,false)&&marker.Kind==RecallObjectKind.ReturningItem)
+                {
+                    current.EnsureRouter();
+                    if(!TryAttach(marker.Object,marker.Owner))Receive(marker.Owner,marker.Object);
+                }
+            }
+            catch(System.Exception error) { current.Fail(error); }
         }
         private void Update()
         {
@@ -51,29 +61,28 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if(failed)return;
             failed=true; pending.Clear();
-            RecallService.Current?.Log.LogWarning("Recall VFX notifications disabled after failure; gameplay continues: " + error);
+            RecallTransferTransaction.Report(e=>RecallService.Current?.Log.LogWarning("Recall VFX notifications disabled after failure; gameplay continues: " + e),error);
         }
         private void Tick()
         {
             EnsureRouter();
             if(pending.Count==0||Time.realtimeSinceStartup<nextPoll)return;
-            nextPoll=Time.realtimeSinceStartup+0.1f; completed.Clear();
-            foreach(var pair in pending)
+            nextPoll=Time.realtimeSinceStartup+0.1f;
+            pending.Poll(Time.realtimeSinceStartup,TryAttach);
+        }
+        private static bool TryAttach(ZDOID id,long sender)
+        {
+            var zdo=ZDOMan.instance?.GetZDO(id);
+            if(RecallLease.Read(zdo,out var marker,false)&&marker.Kind==RecallObjectKind.ReturningItem&&marker.Owner==sender)
             {
-                var zdo=ZDOMan.instance?.GetZDO(pair.Key);
-                if(RecallLease.Read(zdo,out var marker,false)&&marker.Kind==RecallObjectKind.ReturningItem&&marker.Owner==pair.Value.Sender)
+                var obj=ZNetScene.instance ? ZNetScene.instance.FindInstance(id) : null;
+                if(obj)
                 {
-                    var obj=ZNetScene.instance ? ZNetScene.instance.FindInstance(pair.Key) : null;
-                    if(obj)
-                    {
-                        var item=obj.GetComponent<ItemDrop>();
-                        if(item)Attach(item);
-                        completed.Add(pair.Key); continue;
-                    }
+                    var item=obj.GetComponent<ItemDrop>();
+                    if(item) { Attach(item); return item.GetComponent<RecallItemVfx>(); }
                 }
-                if(Time.realtimeSinceStartup>=pair.Value.Until)completed.Add(pair.Key);
             }
-            foreach(var id in completed)pending.Remove(id);
+            return false;
         }
         internal static void Attach(ItemDrop item)
         {
