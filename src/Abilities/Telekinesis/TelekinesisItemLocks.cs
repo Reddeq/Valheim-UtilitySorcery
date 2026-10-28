@@ -11,6 +11,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     {
         internal static bool Locked(ItemDrop item)
         {
+            if (RecallFlight.Locked(item)) return true;
             if (item && item.m_itemData.m_stack <= 0) return true;
             var view = item ? item.GetComponent<ZNetView>() : null;
             return view && view.IsValid() && (TelekinesisNetworkManager.Locked(view.GetZDO().m_uid) != null

@@ -16,6 +16,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal ImpulseVfx Visuals;
         private readonly SorceryPersistence progression;
         private readonly ManualLogSource log;
+        private readonly Harmony patches;
+        internal bool Ready => patches != null;
         private bool busy;
         private bool errorLogged;
         private static readonly ConditionalWeakTable<Projectile, ImpulsePayment> Shots = new ConditionalWeakTable<Projectile, ImpulsePayment>();
@@ -23,13 +25,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private static readonly AccessTools.FieldRef<Player, float> RegenTimer = AccessTools.FieldRefAccess<Player, float>("m_eitrRegenTimer");
 
         internal ImpulseService(ImpulseConfig config, SorceryPersistence progression, ManualLogSource log)
-        { Config = config; this.progression = progression; this.log = log; Current = this; }
+        {
+            Config = config; this.progression = progression; this.log = log; Current = this;
+            patches = ImpulsePatchInstaller.Install(log);
+        }
 
         internal void TryEnhance(Projectile projectile, Character owner, HitData hit, ItemDrop.ItemData item, Attack attack)
         {
             // Network observers never debit inventory/Eitr or recalculate shot damage. No
             // RPC accepts arbitrary damage/velocity; the normal native projectile owner acts.
-            if (busy || !projectile || !Config.Enabled.Value || !(owner is Player player)
+            if (!Ready || busy || !projectile || !Config.Enabled.Value || !(owner is Player player)
                 || !PlayerAuthority.IsLocalOwner(player) || !PlayerAuthority.IsWorldReady || player.IsDead()
                 || player.IsTeleporting() || player.InCutscene() || !progression.CanWrite(player)) return;
             var view = projectile.GetComponent<ZNetView>();
@@ -121,6 +126,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         public void Dispose()
         {
             if (Current == this) Current = null;
+            try { patches?.UnpatchSelf(); }
+            catch (Exception error) { log.LogError("Impulse patch removal failed: " + error); }
             if (Visuals) { Visuals.Shutdown(); UnityEngine.Object.Destroy(Visuals); }
             Visuals = null;
         }

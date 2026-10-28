@@ -12,7 +12,7 @@
 
 Имя заканчивается на `_name`, описание — на `_description`; сокращение `_desc` не используется. У сообщений и элементов UI последний сегмент описывает их роль: `_help`, `_denied`, `_cost`, `_title`, `_assign` и т. п. Префикс не обозначает язык.
 
-Все 123 токена определены по одному разу в `src/Localization/SorceryLocalizationKeys.cs`, по смысловым группам Skills, Abilities, Modifiers, Items, Creatures, Effects, Equipment, Commands, Messages, Dreams и UI. В JSON ключ пишется без `$`; C#-константа уже содержит `$`:
+Все 125 токенов определены по одному разу в `src/Localization/SorceryLocalizationKeys.cs`, по смысловым группам Skills, Abilities, Modifiers, Items, Creatures, Effects, Equipment, Commands, Messages, Dreams и UI. В JSON ключ пишется без `$`; C#-константа уже содержит `$`:
 
 ```csharp
 SorceryLocalizationKeys.Items.RunicAntlerName
@@ -35,7 +35,7 @@ SorceryLocalizationKeys.UI.TranceTitle
 | `dreams.json` | dream, effect |
 | `ui.json` | ui |
 
-English и Russian содержат одинаковые 123 ключа. Тексты, числовые форматы и аргументы сохранены при унификации. Новые ключи добавляются одновременно в каталог C# и соответствующие файлы обоих языков. Значения переводятся, ключи остаются одинаковыми.
+English и Russian содержат одинаковые 125 ключей. Тексты, числовые форматы и аргументы сохранены при унификации. Новые ключи добавляются одновременно в каталог C# и соответствующие файлы обоих языков. Значения переводятся, ключи остаются одинаковыми.
 
 Для нового языка создайте `Translations/{LanguageName}/`, используя точное имя языка Valheim, и скопируйте соответствующие файлы English. Например, `Translations/German/core.json`:
 
@@ -50,7 +50,7 @@ English и Russian содержат одинаковые 123 ключа. Тек�
 
 ## Форматирование и загрузка
 
-Импульс добавляет `reddequs_modifier_impulse_name` и `reddequs_modifier_impulse_description` в `abilities.json` обоих языков и каталог `SorceryLocalizationKeys.Modifiers`. Описание подставляет текущие проценты скорости/прямого урона и базовую цену Eitr аргументами `{0}`, `{1}`, `{2}`; мировой множитель расхода применяется при оплате. В текущем каталоге 123 ключа на язык, включая эти два. См. [отчёт Импульса](docs/TELEKINESIS_IMPULSE.md).
+Импульс добавляет `reddequs_modifier_impulse_name` и `reddequs_modifier_impulse_description` в `abilities.json` обоих языков и каталог `SorceryLocalizationKeys.Modifiers`. Описание подставляет текущие проценты скорости/прямого урона и базовую цену Eitr аргументами `{0}`, `{1}`, `{2}`; мировой множитель расхода применяется при оплате. В текущем каталоге 125 ключей на язык, включая эти два. См. [отчёт Импульса](docs/TELEKINESIS_IMPULSE.md).
 
 Динамическое значение передавайте аргументом в `SorceryLocalization.Format(token, arguments)`. Не собирайте предложение из переведённых фрагментов. Перевод может менять порядок `{0}` и `{1}`, но должен сохранять набор индексов. Литеральные фигурные скобки экранируются как `{{` и `}}`. Для чисел используется CultureInfo.CurrentCulture; язык текста определяется настройкой Valheim.
 
@@ -89,3 +89,5 @@ Gameplay prefab ID, skill ID, ability/modifier ID, GUID, RPC, ZDO и сохра�
 5. На listen server и dedicated server проверить двух клиентов с разными языками, подключение/отключение и отсутствие local player при смене сцены. Все peers должны использовать согласованную DLL с новыми токенами.
 
 Результаты сборки, автоматических тестов, список файлов и соответствие старых/новых ключей находятся в [отчёте унификации](docs/LOCALIZATION_KEY_UNIFICATION.md). Реальная игровая приёмка остаётся следующим этапом.
+
+Возврат использует reddequs_modifier_recall_name/description в abilities.json обоих языков и SorceryLocalizationKeys.Modifiers. Описание получает текущий резерв аргументом {0}. См. [отчёт](docs/TELEKINESIS_RECALL.md).

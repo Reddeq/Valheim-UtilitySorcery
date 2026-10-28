@@ -22,6 +22,8 @@ namespace ReddeqsUtilitySorcery.Localization
         public static class Modifiers
         {
             public const string ImpulseName = "$reddequs_modifier_impulse_name";
+            public const string RecallName = "$reddequs_modifier_recall_name";
+            public const string RecallDescription = "$reddequs_modifier_recall_description";
             public const string ImpulseDescription = "$reddequs_modifier_impulse_description";
             public const string ActiveDefensiveShiftDescription = "$reddequs_modifier_active_defensive_shift_description";
             public const string ActiveDefensiveShiftName = "$reddequs_modifier_active_defensive_shift_name";

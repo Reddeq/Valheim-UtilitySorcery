@@ -7,7 +7,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly TelekinesisConfig config;
         public AbilityDefinition Definition { get; } = new AbilityDefinition(
             AbilityIds.Telekinesis, SorceryLocalizationKeys.Abilities.TelekinesisName, SorceryLocalizationKeys.Abilities.TelekinesisDescription,
-            new AbilityParameterDefinition(ModifierIds.Impulse, SorceryLocalizationKeys.Modifiers.ImpulseName, SorceryLocalizationKeys.Modifiers.ImpulseDescription));
+            new AbilityParameterDefinition(ModifierIds.Impulse, SorceryLocalizationKeys.Modifiers.ImpulseName, SorceryLocalizationKeys.Modifiers.ImpulseDescription),
+            new AbilityParameterDefinition(ModifierIds.Recall, SorceryLocalizationKeys.Modifiers.RecallName, SorceryLocalizationKeys.Modifiers.RecallDescription));
         internal TelekinesisAbility(TelekinesisConfig config) { this.config = config; }
 
         public AbilityResult Validate(AbilityContext context)

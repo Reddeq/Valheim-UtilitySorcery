@@ -1,4 +1,6 @@
 {
+  "reddequs_modifier_recall_name": "Возврат",
+  "reddequs_modifier_recall_description": "Брошенное метательное оружие автоматически возвращается к владельцу после попадания или приземления. Резервирует {0:0.##} единиц максимального эйтра.",
   "reddequs_ability_shift_description": "Телепортация в направлении взгляда.",
   "reddequs_ability_shift_name": "Сдвиг",
   "reddequs_ability_telekinesis_description": "Перемещает и бросает физические объекты.",

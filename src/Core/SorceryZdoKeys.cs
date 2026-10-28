@@ -2,6 +2,12 @@ namespace ReddeqsUtilitySorcery.Core
 {
     public static class SorceryZdoKeys
     {
+        public static class Recall
+        {
+            public const string Indicator = "reddeq.utilitysorcery.zdo.recall.indicator";
+            public const string ReturningUntil = "reddeq.utilitysorcery.zdo.recall.returning_until";
+            public const string KeepAliveUntil = "reddeq.utilitysorcery.zdo.recall.keep_alive_until";
+        }
         public static class Impulse
         {
             public const string Applied = "reddeq.utilitysorcery.zdo.impulse.applied";

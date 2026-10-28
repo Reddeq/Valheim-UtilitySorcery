@@ -1,4 +1,6 @@
 {
+  "reddequs_modifier_recall_name": "Recall",
+  "reddequs_modifier_recall_description": "Thrown reusable weapons automatically return to their owner after impact or landing. Reserves {0:0.##} maximum Eitr.",
   "reddequs_ability_shift_description": "Teleportation in the direction you are looking.",
   "reddequs_ability_shift_name": "Shift",
   "reddequs_ability_telekinesis_description": "Moves and throws physical objects.",

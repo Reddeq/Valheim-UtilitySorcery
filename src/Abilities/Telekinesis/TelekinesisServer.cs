@@ -109,6 +109,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!Identity(peer, out var character, out var player) || !Config.Enabled.Value
                 || !TelekinesisNetworkState.ValidScalar(skill, 0, 100)) { Reject(peer, id); return; }
             var zdo = ZDOMan.instance.GetZDO(objectId);
+            if (zdo != null && zdo.GetLong(Core.SorceryZdoKeys.Recall.ReturningUntil) > ZNet.instance.GetTime().Ticks)
+            { Reject(peer, id); return; }
             var prefab = TelekinesisNetworkObject.Prefab(zdo);
             if (!TelekinesisNetworkObject.Supported(prefab)) { Reject(peer, id); return; }
             var radius = TelekinesisNetworkObject.Radius(prefab);

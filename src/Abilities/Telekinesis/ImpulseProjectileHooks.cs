@@ -11,7 +11,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     // IProjectile.Setup call in FireProjectileBurst, after ammo/skill/SE modifiers.
     // Unlike a broad Setup postfix, this proves provenance and cannot boost secondary
     // spawns, explosions, turrets, VFX or Telekinesis throws sharing the same owner/item.
-    [HarmonyPatch(typeof(Attack), "FireProjectileBurst")]
     internal static class ImpulseWeaponLaunch
     {
         internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -39,13 +38,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // Do not catch native weapon errors as if they were Impulse failures.
             instance.Setup(owner, velocity, hitNoise, hitData, item, ammo);
             var service = ImpulseService.Current;
-            if (service == null || !(instance is Projectile projectile)) return;
-            try { service.TryEnhance(projectile, owner, hitData, item, source); }
-            catch (Exception error) { service.Failure(error); }
+            if (!(instance is Projectile projectile)) return;
+            try { service?.TryEnhance(projectile, owner, hitData, item, source); }
+            catch (Exception error) { service?.Failure(error); }
+            try { RecallService.Current?.Observe(projectile, owner, hitData, item, source); }
+            catch (Exception error) { RecallService.Current?.Log.LogError("Recall could not observe weapon launch: " + error); }
         }
     }
 
-    [HarmonyPatch(typeof(Projectile), nameof(Projectile.Setup))]
     internal static class ImpulseRepeatSetup
     {
         [HarmonyPriority(Priority.First)]
@@ -65,13 +65,44 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
     // Remote replicas never execute Setup. Index their lifecycle once for bounded VFX
     // observation; native ZSyncTransform remains solely responsible for their movement.
-    [HarmonyPatch(typeof(Projectile), "Awake")]
     internal static class ImpulseReplicaCreated
     {
         private static void Postfix(Projectile __instance)
         {
             try { ImpulseService.Current?.Visuals?.Track(__instance); }
             catch (Exception error) { ImpulseService.Current?.Failure(error); }
+        }
+    }
+
+    // Deliberately no HarmonyPatch attributes on the three classes above: the
+    // assembly-wide PatchAll must never discover this optional feature's patches.
+    internal static class ImpulsePatchInstaller
+    {
+        internal static Harmony Install(BepInEx.Logging.ManualLogSource log)
+        {
+            var harmony = new Harmony(Core.ModConstants.PluginGuid + ".impulse");
+            try
+            {
+                harmony.Patch(AccessTools.Method(typeof(Projectile), nameof(Projectile.Setup)),
+                    prefix: new HarmonyMethod(typeof(ImpulseRepeatSetup), "Prefix") { priority = Priority.First },
+                    postfix: new HarmonyMethod(typeof(ImpulseRepeatSetup), "Postfix") { priority = Priority.Last });
+                harmony.Patch(AccessTools.Method(typeof(Projectile), "Awake"),
+                    postfix: new HarmonyMethod(typeof(ImpulseReplicaCreated), "Postfix"));
+                // Install the version-sensitive transpiler last. Any failure rolls
+                // back only this owner's hooks, leaving all other mod patches intact.
+                harmony.Patch(AccessTools.Method(typeof(Attack), "FireProjectileBurst"),
+                    transpiler: new HarmonyMethod(typeof(ImpulseWeaponLaunch), "Transpiler"));
+                return harmony;
+            }
+            catch (Exception error)
+            {
+                try { harmony.UnpatchSelf(); }
+                catch (Exception cleanup) { log.LogError("Impulse patch rollback failed: " + cleanup); }
+                log.LogError("Impulse disabled: optional projectile hooks could not be installed. "
+                    + "Check Valheim version and other FireProjectileBurst/Setup transpilers. "
+                    + "Shift, Telekinesis and other Utility Sorcery systems remain available. " + error);
+                return null;
+            }
         }
     }
 }

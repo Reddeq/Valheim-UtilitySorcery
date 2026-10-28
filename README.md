@@ -2,6 +2,10 @@
 
 # Reddeq's Utility Sorcery
 
+**0.5.8** adds approved [Recall world retention](docs/TELEKINESIS_RECALL.md): only confirmed weapon projectiles and their native ItemDrops are kept instantiated. A distant/stalled projectile completes through native item respawn; a one-shot receipt prevents duplicate respawn callbacks. Ownership protection expires after disconnect. Return speed remains 50 m/s. Live multiplayer/item-count acceptance is still required; all peers need 0.5.8.
+
+**0.5.5** adds [Telekinesis Recall](docs/TELEKINESIS_RECALL.md): learn for five Telekinesis Rune Hides and enable independently of Impulse. Reserves 10 maximum Eitr after Passive Defensive Shift; confirmed reusable thrown weapons return as real world items after 0.5 seconds at 25 m/s, with no per-throw cost or return damage. Exact ItemData is transferred without stack merging. All peers need 0.5.5; live game/mod/multiplayer acceptance is still required.
+
 **0.5.4** adds [Telekinesis Impulse](docs/TELEKINESIS_IMPULSE.md): learn for five Telekinesis Rune Hides, enable in trance, and assign Telekinesis to any slot. Physical weapon projectiles cost 10 Eitr each for 1.75x launch velocity and 1.5x direct damage; no extra Telekinesis XP. Selected Shift and a hidden Mark do not disable it. All peers need 0.5.4. Live weapon/mod/multiplayer acceptance remains required.
 
 ![Sorcerer's Mark — mod icon](icon.png)

@@ -5,6 +5,7 @@ namespace ReddeqsUtilitySorcery.Core
         public const string Shift = "Shift";
         public const string Telekinesis = "Telekinesis";
         public const string Impulse = "Impulse";
+        public const string Recall = "Recall";
         public const string RunicDeer = "RunicDeer";
         public const string RunicDeerVisual = "RunicDeerVisual";
         public const string RunicBear = "RunicBear";
