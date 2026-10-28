@@ -13,6 +13,8 @@
 
 ## Когда применяются значения
 
+`[QuickThrow]`: Enabled отменяет ожидающий жест/запрос; HoldThreshold фиксируется при новом нажатии. Радиус, цена, мощность и предел скорости фиксируются сервером для новой lease и не меняют уже запущенный объект. UnlockCost действует при следующем изучении; EnableVfx/DebugLogging локальны. NaN/Infinity запрещены. См. [Quick Throw](TELEKINESIS_QUICK_THROW.md).
+
 `[Recall]`: Enabled/EitrReserve немедленно пересчитывают максимум без заполнения текущего Eitr. UnlockCost применяется к следующей покупке, ReturnDelay/ReturnSpeed/CatchDistance фиксируются для нового выпавшего оружия; летящий возврат не пересчитывается. EnableVfx/DebugLogging локальны. См. [конфигурацию и сетевую модель Возврата](TELEKINESIS_RECALL.md).
 
 | Настройки | Применение |

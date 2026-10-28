@@ -1,0 +1,34 @@
+using BepInEx.Configuration;
+using ReddeqsUtilitySorcery.Core;
+
+namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
+{
+    internal sealed class QuickThrowConfig
+    {
+        internal readonly ConfigEntry<bool> Enabled, EnableVfx, DebugLogging;
+        internal readonly ConfigEntry<float> HoldThreshold, SearchRadius, EitrCost, LaunchPower, MaximumLaunchSpeed;
+        internal readonly ConfigEntry<int> UnlockCost;
+        internal QuickThrowConfig(ConfigFile file)
+        {
+            const string section=SorceryConfigSections.QuickThrow;
+            Enabled=ConfigBindings.Server(file,section,"Enabled",true,"Enable Quick Throw.");
+            HoldThreshold=Bind(file,"HoldThreshold",0.7f,0.1f,5,"Ability key hold duration in seconds.");
+            SearchRadius=Bind(file,"SearchRadius",10,1,30,"Search radius from player to closest object surface.");
+            EitrCost=Bind(file,"EitrCost",20,0,1000,"Successful launch cost before the native world multiplier.");
+            LaunchPower=Bind(file,"LaunchPower",50,1,200,"Impulse velocity gain at reference mass; heavier bodies accelerate less.");
+            MaximumLaunchSpeed=Bind(file,"MaximumLaunchSpeed",50,1,200,"Maximum commanded launch speed.");
+            UnlockCost=ConfigBindings.Server(file,section,"UnlockCost",5,new ConfigDescription("Telekinesis Rune Hides required to learn Quick Throw.",new AcceptableValueRange<int>(1,100)));
+            EnableVfx=file.Bind(section,"EnableVfx",true,"Show the local cyan launch accent.");
+            DebugLogging=file.Bind(section,"DebugLogging",false,"Log Quick Throw request failures.");
+        }
+        private static ConfigEntry<float> Bind(ConfigFile file,string key,float value,float min,float max,string description) =>
+            ConfigBindings.Server(file,SorceryConfigSections.QuickThrow,key,value,new ConfigDescription(description,new FiniteRange(min,max,value)));
+        private sealed class FiniteRange : AcceptableValueRange<float>
+        {
+            private readonly float fallback;
+            internal FiniteRange(float min,float max,float fallback):base(min,max){this.fallback=fallback;}
+            public override bool IsValid(object value)=>value is float number&&TelekinesisBalance.Finite(number)&&base.IsValid(value);
+            public override object Clamp(object value)=>value is float number&&TelekinesisBalance.Finite(number)?base.Clamp(value):fallback;
+        }
+    }
+}

@@ -9,6 +9,9 @@ namespace ReddeqsUtilitySorcery.UI
     {
         internal static string Description(AbilityParameterDefinition parameter)
         {
+            var quick=Abilities.Telekinesis.QuickThrowService.Current?.Config;
+            if(quick!=null&&parameter.Id==ModifierIds.QuickThrow)
+                return SorceryLocalization.Format(parameter.DescriptionToken,quick.HoldThreshold.Value,quick.SearchRadius.Value,quick.EitrCost.Value);
             if (parameter.Id == ModifierIds.Recall && Abilities.Telekinesis.RecallService.Current != null)
                 return SorceryLocalization.Format(parameter.DescriptionToken, Abilities.Telekinesis.RecallService.Current.Config.EitrReserve.Value);
             var impulse = Abilities.Telekinesis.ImpulseService.Current?.Config;

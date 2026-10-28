@@ -36,6 +36,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!ZNet.instance || !ZNetScene.instance || ZRoutedRpc.instance == null) { ResetWorld(); return; }
             try
             {
+                try { QuickThrowService.Current?.Publish(Player.m_localPlayer); }
+                catch(Exception error) { QuickThrowService.Current?.Disable(error,Log); }
                 if (router != ZRoutedRpc.instance)
                 {
                     ResetWorld(); router = ZRoutedRpc.instance;
@@ -94,13 +96,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return null;
         }
         internal static bool PendingItem(ZDOID id) => Current && Current.corrections.ContainsKey(id);
-        internal string Acquire(Player player, TelekinesisTargetAdapter target, float skill)
+        internal string Acquire(Player player, TelekinesisTargetAdapter target, float skill,bool quick=false,Vector3 aim=default)
         {
             var id = Guid.NewGuid().ToString("N");
             localRequests.Add(id);
             Leases[id] = new TelekinesisLease { Id = id, Object = target.View.GetZDO().m_uid,
                 Peer = ZNet.GetUID(), Character = player.GetZDOID(), PlayerId = player.GetPlayerID(), Updated = Time.realtimeSinceStartup };
-            Send(ServerPeer, TelekinesisMessage.Acquire, id, p => { p.Write(++requestOrder); p.Write(target.View.GetZDO().m_uid); p.Write(skill); }, false);
+            Send(ServerPeer, quick?TelekinesisMessage.QuickAcquire:TelekinesisMessage.Acquire, id, p =>
+            { p.Write(++requestOrder); p.Write(target.View.GetZDO().m_uid); p.Write(skill);if(quick)p.Write(aim); }, false);
             return id;
         }
         internal void Launch(string id) => Send(ServerPeer, TelekinesisMessage.Launch, id, null, false);
@@ -185,6 +188,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var target = TelekinesisNetworkObject.Instance(lease.Object);
             var okay = target != null && target.CanControl(null)
                 && TelekinesisPermissions.Allowed(lease.PlayerId, target.Body.position, target.Body.position, lease.Radius);
+            if(okay&&lease.Quick)
+            {
+                var character=ZDOMan.instance.GetZDO(lease.Character);
+                okay=character!=null&&target.AllowsQuickThrow&&QuickThrowTargeting.Spatial(target,character.GetPosition(),
+                    character.GetPosition()+Vector3.up*1.6f,lease.QuickRadius,lease.PlayerId);
+            }
             var bytes = okay ? TelekinesisNetworkObject.SaveLoadedItem(target.View.GetZDO()) : Array.Empty<byte>();
             uint revision = 0;
             if (okay)

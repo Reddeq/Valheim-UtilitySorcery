@@ -1,4 +1,6 @@
 {
+  "reddequs_modifier_quick_throw_name": "Quick Throw",
+  "reddequs_modifier_quick_throw_description": "Hold the Telekinesis ability key for {0:0.##} seconds to rapidly launch the nearest suitable object within {1:0.##} m toward your crosshair. Costs {2:0.##} Eitr.",
   "reddequs_modifier_recall_name": "Recall",
   "reddequs_modifier_recall_description": "Thrown reusable weapons automatically return to their owner after impact or landing. Reserves {0:0.##} maximum Eitr.",
   "reddequs_ability_shift_description": "Teleportation in the direction you are looking.",

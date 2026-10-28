@@ -42,6 +42,10 @@ namespace ReddeqsUtilitySorcery.Input
         private SorceryPersistence progression;
         private SorceryUI trance;
         private static SorceryInput current;
+        private readonly AbilityHoldGesture gesture=new AbilityHoldGesture();
+        private string gestureAbility;
+        private KeyboardShortcut gestureShortcut;
+        private IAbilitySession gestureSession;
         internal static bool AllowsGameplayInput => current && current.attachedPlayer && current.controller
             && PlayerAuthority.IsLocalOwner(current.attachedPlayer) && PlayerAuthority.IsWorldReady
             && ZInput.instance != null && Hud.instance && GameCamera.instance && !SorceryUI.GameplayBlocked
@@ -102,23 +106,42 @@ namespace ReddeqsUtilitySorcery.Input
             // Dedicated servers, menus and transitions have no usable local player/HUD.
             if (SorceryUI.GameplayBlocked || !localPlayer || !controller || !PlayerAuthority.IsWorldReady
                 || ZInput.instance == null || !Hud.instance || !GameCamera.instance)
-                return;
+            { gesture.Cancel();controller?.CancelQuickThrow();return; }
 
             var usePressed = IsGameplayButtonDown(useButton, config.UseAbility.Value);
             // Route before selection/focus/resource checks, including an uninitiated player.
             // IsSitting uses Valheim's animation tag for both ground and furniture seats.
             if (usePressed && localPlayer.IsSitting())
             {
+                gesture.Cancel();
                 if (trance) trance.Open(localPlayer);
                 return; // A rejected trance attempt must never fall through to casting.
             }
 
             if (IsGameplayButtonDown(switchButton, config.SwitchAbility.Value))
             {
+                gesture.Cancel();controller.CancelQuickThrow();
                 var result = controller.SelectNextAbility();
                 if (debug) logger.LogInfo("[DEBUG] Switch: " + result.Failure + "; selected=" + controller.SelectedAbilityId);
             }
-            if (usePressed)
+            var quickInputAllowed=AllowsGameplayInput&&Application.isFocused&&!localPlayer.IsDead()
+                &&!localPlayer.IsTeleporting()&&!localPlayer.InCutscene()&&!localPlayer.IsAttached();
+            if(!quickInputAllowed){gesture.Cancel();controller.CancelQuickThrow();}
+            var quick=Abilities.Telekinesis.QuickThrowService.Current;
+            if(gesture.Pending&&(gestureAbility!=controller.SelectedAbilityId||quick?.Available(localPlayer)!=true
+                ||!gestureShortcut.Equals(config.UseAbility.Value)||gestureSession!=null&&!ReferenceEquals(gestureSession,controller.ActiveSession)))gesture.Cancel();
+            if(usePressed&&quickInputAllowed&&quick?.Available(localPlayer)==true)
+            {
+                gestureAbility=controller.SelectedAbilityId;gestureShortcut=config.UseAbility.Value;
+                gestureSession=controller.ActiveSession;
+                gesture.Press(Time.realtimeSinceStartup,quick.Config.HoldThreshold.Value,!controller.HasSession);
+                usePressed=false;
+            }
+            var action=gesture.Active?gesture.Tick(KeyHeld(config.UseAbility.Value.MainKey),
+                GameplayShortcut.ModifiersHeld(config.UseAbility.Value,KeyHeld),Time.realtimeSinceStartup):AbilityGestureAction.None;
+            if(!gesture.Active)gestureSession=null;
+            if(action==AbilityGestureAction.Hold)controller.UseQuickThrow();
+            if (usePressed||action==AbilityGestureAction.Tap)
             {
                 var result = controller.UseSelectedAbility();
                 if (!result.Success && config.EnableDebugLogging.Value) logger.LogDebug("Ability rejected: " + result.Failure);
@@ -144,6 +167,8 @@ namespace ReddeqsUtilitySorcery.Input
 
         private void DetachController()
         {
+            gesture.Reset();
+            gestureSession=null;
             if (controller)
             {
                 controller.enabled = false;
@@ -155,6 +180,7 @@ namespace ReddeqsUtilitySorcery.Input
         }
 
         private void OnDisable() => DetachController();
+        private void OnApplicationFocus(bool focused) { if(!focused){gesture.Cancel();controller?.CancelQuickThrow();} }
         private void OnDestroy() { if (current == this) current = null; }
     }
 }

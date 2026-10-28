@@ -35,6 +35,7 @@ namespace ReddeqsUtilitySorcery
         private WeaponProjectileLaunch weaponLaunch;
         private RecallVfxNotifications recallVfx;
         private RecallService recall;
+        private QuickThrowService quickThrow;
         private ShiftEffectsSystem shiftEffects;
         private DefensiveShiftService defensiveShifts;
         private SorceryAwakeningService awakening;
@@ -92,6 +93,8 @@ namespace ReddeqsUtilitySorcery
                 var offensiveConfig = new OffensiveShiftConfig(Config);
                 abilities.Register(new ShiftAbility(config, progression, Logger, shiftEffects, offensiveConfig));
                 var telekinesisConfig = new TelekinesisConfig(Config);
+                var quickThrowConfig=new QuickThrowConfig(Config);
+                quickThrow=new QuickThrowService(quickThrowConfig,progression);
                 var impulseConfig = new ImpulseConfig(Config);
                 weaponLaunch = new WeaponProjectileLaunch(Logger);
                 try { impulse = new ImpulseService(impulseConfig, progression, Logger); }
@@ -107,6 +110,12 @@ namespace ReddeqsUtilitySorcery
                 var access = new TranceAccessService(progression, config);
                 var progressionService = new ProgressionService(progression, abilities, config);
                 var resources = new ResourceProgressionService(progression, progressionService, access, earlyConfig, Logger);
+                resources.Register(new ResourceProgressionService.Requirement
+                {
+                    Ability=AbilityIds.Telekinesis,Modifier=ModifierIds.QuickThrow,Item=SorceryPrefabIds.Items.TelekinesisRuneHide,
+                    Amount=()=>quickThrowConfig.UnlockCost.Value,
+                    Prerequisite=data=>data.FirstAwakeningCompleted&&SorceryProgression.FindAbility(data,AbilityIds.Telekinesis)!=null
+                });
                 resources.Register(new ResourceProgressionService.Requirement
                 {
                     Ability = AbilityIds.Telekinesis, Modifier = ModifierIds.Recall,
@@ -215,6 +224,7 @@ namespace ReddeqsUtilitySorcery
             impulse?.Dispose();
             recall?.Dispose();
             recall = null;
+            quickThrow?.Dispose();quickThrow=null;
             if (recallVfx) { recallVfx.enabled=false; Destroy(recallVfx); }
             weaponLaunch?.Dispose();
             weaponLaunch = null;

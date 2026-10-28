@@ -55,7 +55,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 foreach (var lease in sessions.Values) network.Send(peer, TelekinesisMessage.Lease, lease.Id, lease.Write, true);
                 return;
             }
-            if (op == TelekinesisMessage.Acquire) { Acquire(peer, id, p); return; }
+            if (op == TelekinesisMessage.Acquire||op==TelekinesisMessage.QuickAcquire) { Acquire(peer, id, p,op==TelekinesisMessage.QuickAcquire); return; }
             if (!sessions.TryGetValue(id, out var session)) return;
             if (op == TelekinesisMessage.Prepared)
             {
@@ -80,7 +80,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     session.HeldSeconds = held; session.EitrSpent = spent;
                     session.Updated = Now; Broadcast(session); break;
                 case TelekinesisMessage.Launch:
-                    if (Valid(session) && session.State.Transition(TelekinesisPhase.Launching))
+                    if (Valid(session) && (!session.Quick||QuickAllowed(session)) && session.State.Transition(TelekinesisPhase.Launching))
                     { session.LaunchRequestedAt = Now; session.Updated = Now; Broadcast(session); }
                     break;
                 case TelekinesisMessage.Launched:
@@ -89,6 +89,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         var zdo = ZDOMan.instance.GetZDO(session.Object);
                         session.Launched = Now; session.Origin = zdo.GetPosition();
                         session.Mass = TelekinesisNetworkObject.Mass(zdo, Config);
+                        if(session.Quick)reservations.ReleasePlayer(session.Peer,session.Id);
                         Broadcast(session);
                     }
                     break;
@@ -99,9 +100,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 case TelekinesisMessage.Impact: Authorize(session, p); break;
             }
         }
-        private void Acquire(long peer, string id, ZPackage p)
+        private bool QuickAllowed(TelekinesisLease lease) => QuickThrowService.Current?.Operational==true
+            &&PlayerAllowed(lease,out var character)&&character.GetBool(SorceryZdoKeys.Telekinesis.QuickThrowAvailable,false);
+        private void Acquire(long peer, string id, ZPackage p,bool quick)
         {
             var order = p.ReadLong(); var objectId = p.ReadZDOID(); var skill = p.ReadSingle();
+            var aim=quick?p.ReadVector3():Vector3.zero;
             if (!Guid.TryParseExact(id, "N", out _) || !requests.Accept(peer, order)) return;
             if (sessions.ContainsKey(id)) { Reject(peer, id); return; }
             if (rates.TryGetValue(peer, out var previous) && Now - previous < 0.25f) return;
@@ -112,15 +116,29 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (RecallLease.Returning(zdo))
             { Reject(peer, id); return; }
             var prefab = TelekinesisNetworkObject.Prefab(zdo);
-            if (!TelekinesisNetworkObject.Supported(prefab)) { Reject(peer, id); return; }
+            if (!(quick?QuickThrowTargeting.SupportedPrefab(prefab):TelekinesisNetworkObject.Supported(prefab))) { Reject(peer, id); return; }
+            var quickConfig=QuickThrowService.Current?.Config;
+            if(quick&&(QuickThrowService.Current?.Operational!=true||!character.GetBool(SorceryZdoKeys.Telekinesis.QuickThrowAvailable,false)
+                ||!TelekinesisThrowMath.Finite(aim)||Vector3.Distance(aim,character.GetPosition())>2048)) {Reject(peer,id);return;}
             var radius = TelekinesisNetworkObject.Radius(prefab);
-            if (Vector3.Distance(character.GetPosition(), zdo.GetPosition()) > Config.Range(skill) + radius + 1)
+            if (Vector3.Distance(character.GetPosition(), zdo.GetPosition()) > (quick?quickConfig.SearchRadius.Value:Config.Range(skill)) + radius + (quick?0:1))
             { Reject(peer, id); return; }
             if (!TelekinesisPermissions.Allowed(player, zdo.GetPosition(), zdo.GetPosition(), radius))
             { Reject(peer, id); return; }
             var lease = new TelekinesisLease { Id = id, Object = objectId, Character = character.m_uid, Peer = peer,
                 PlayerId = player, PreviousOwner = zdo.GetOwner(), Skill = skill, Radius = radius, Updated = Now, Started = Now,
                 LastPositionAt = Now, LastPosition = zdo.GetPosition(), Item = prefab.GetComponent<ItemDrop>() };
+            if(quick)
+            {
+                lease.Quick=true;lease.QuickRadius=quickConfig.SearchRadius.Value;lease.QuickPower=quickConfig.LaunchPower.Value;
+                lease.QuickSpeed=quickConfig.MaximumLaunchSpeed.Value;lease.QuickCost=quickConfig.EitrCost.Value;lease.QuickAim=aim;
+                var instance=TelekinesisNetworkObject.Instance(objectId);
+                if(instance==null&&QuickThrowTargeting.NetworkDistance(prefab,zdo,character.GetPosition())>lease.QuickRadius)
+                {Reject(peer,id);return;}
+                if(instance!=null&&(!instance.AllowsQuickThrow||!instance.CanRequest(null)
+                    ||!QuickThrowTargeting.Spatial(instance,character.GetPosition(),character.GetPosition()+Vector3.up*1.6f,lease.QuickRadius,player)))
+                {Reject(peer,id);return;}
+            }
             if (!PlayerAllowed(lease, out _)) { Reject(peer, id); return; }
             if (!reservations.Reserve(peer, objectId.ToString(), id)) { Reject(peer, id); return; }
             sessions.Add(id, lease); pending.Add(id, new Dictionary<int, Impact>()); hits.Add(id, new Dictionary<ZDOID, float>());
@@ -154,7 +172,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private void Grant(TelekinesisLease lease, byte[] bytes)
         {
             var zdo = ZDOMan.instance.GetZDO(lease.Object);
-            if (zdo == null || !zdo.IsOwner() || !PlayerAllowed(lease, out _)) { Finish(lease); return; }
+            if (zdo == null || !zdo.IsOwner() || !PlayerAllowed(lease, out _) ||lease.Quick&&!QuickAllowed(lease)) { Finish(lease); return; }
             // The old owner serializes its actual ItemData before yielding. Never overwrite a
             // live item with a stale server-side clone during transfer.
             if (lease.Item && bytes.Length == 0) { Finish(lease); return; }
@@ -179,10 +197,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!prefab || targetId == lease.Object || !TelekinesisThrowMath.Finite(point) || !TelekinesisThrowMath.Finite(normal)
                 || !TelekinesisThrowMath.Finite(relative) || normal.sqrMagnitude < 0.5f || normal.sqrMagnitude > 1.5f) return;
             var age = Now - lease.Launched;
-            var speedLimit = Config.ThrowVelocityLimit.Value * 4 + Physics.gravity.magnitude * age;
+            var speedLimit = lease.SpeedLimit(Config) * 4 + Physics.gravity.magnitude * age;
             if (relative.magnitude > speedLimit || (point - source.GetPosition()).magnitude > lease.Radius + 6
                 || (point - target.GetPosition()).magnitude > TelekinesisNetworkObject.Radius(prefab) + 4
-                || (point - lease.Origin).magnitude > lease.Radius + (Config.ThrowVelocityLimit.Value + Physics.gravity.magnitude * age) * age + 6) return;
+                || (point - lease.Origin).magnitude > lease.Radius + (lease.SpeedLimit(Config) + Physics.gravity.magnitude * age) * age + 6) return;
             if (!TelekinesisPermissions.Allowed(lease.PlayerId, point, target.GetPosition(), 0, true)
                 || !TelekinesisDamagePolicy.PermittedPrefab(prefab, Config)) return;
             if (prefab.GetComponent<Player>())
@@ -259,9 +277,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var point = zdo.GetPosition();
             if (!TelekinesisPermissions.Allowed(lease.PlayerId, lease.LastPosition, point, lease.Radius)) return false;
             if (lease.State.Phase == TelekinesisPhase.Held || lease.State.Phase == TelekinesisPhase.Launching)
-                if (Vector3.Distance(character.GetPosition(), point) > Config.Range(lease.Skill) + lease.Radius + 1) return false;
+            {
+                if(lease.Quick&&!QuickAllowed(lease))return false;
+                if (Vector3.Distance(character.GetPosition(), point) > (lease.Quick?lease.QuickRadius:Config.Range(lease.Skill)) + lease.Radius + 1) return false;
+            }
             var elapsed = Now - lease.LastPositionAt;
-            var maxSpeed = Mathf.Max(Config.MaximumMovementSpeed.Value, Config.ThrowVelocityLimit.Value) + Physics.gravity.magnitude * Config.ProjectileLifetime.Value;
+            var maxSpeed = Mathf.Max(Config.MaximumMovementSpeed.Value, lease.SpeedLimit(Config)) + Physics.gravity.magnitude * Config.ProjectileLifetime.Value;
             if ((point - lease.LastPosition).magnitude > maxSpeed * elapsed + 6) return false;
             lease.LastPosition = point; lease.LastPositionAt = Now;
             return true;
@@ -304,7 +325,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var changed = lease.Revision == 0 || lease.Phase != lease.State.Phase;
             lease.Phase = lease.State.Phase; lease.Revision++;
             network.Send(ZRoutedRpc.Everybody, TelekinesisMessage.Lease, lease.Id, lease.Write, true);
-            if (Config.NetworkDebugLogging.Value && changed)
+            if ((Config.NetworkDebugLogging.Value||lease.Quick&&QuickThrowService.Current?.Config.DebugLogging.Value==true) && changed)
                 network.Log.LogDebug("Telekinesis " + lease.Id + " " + lease.Phase + " peer=" + lease.Peer);
         }
         private void Finish(TelekinesisLease lease)

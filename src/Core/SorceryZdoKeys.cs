@@ -15,6 +15,7 @@ namespace ReddeqsUtilitySorcery.Core
         }
         public static class Telekinesis
         {
+            public const string QuickThrowAvailable = "reddeq.utilitysorcery.zdo.telekinesis.quick_throw_available";
             public const string CommittedLease = "reddeq.utilitysorcery.zdo.telekinesis.committed_lease";
         }
         public static class RunicDeer

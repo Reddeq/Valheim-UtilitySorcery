@@ -21,7 +21,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private ZDOID objectId;
         private long ownerId;
         private float mass, startedAt, slowTime;
-        private bool active, large, stopping, restored;
+        private bool active, large, stopping, restored, forceSweep;
         private int modesSaved;
         private Vector3 pendingImpulse;
         private float sweepRadius = 0.03f;
@@ -34,9 +34,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal bool IsItem => item?.IsItem == true;
         internal static TelekinesisImpactHandler Find(Rigidbody body) => body && flights.TryGetValue(body, out var flight) ? flight : null;
 
-        internal void Initialize(Player player, TelekinesisTargetAdapter target, TelekinesisConfig config, float mass, Guid sessionId, Vector3 impulse)
+        internal void Initialize(Player player, TelekinesisTargetAdapter target, TelekinesisConfig config, float mass, Guid sessionId, Vector3 impulse,bool forceSweep=false)
         {
             this.player = player;
+            this.forceSweep=forceSweep;
             controller = player.GetComponent<AbilityController>();
             this.target = target;
             this.config = config;
@@ -98,7 +99,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (!Valid()) { Stop(); return; }
                 // Item layers may not generate physical contacts with character layers.
                 // Even a visually large resource drop still needs an explicit projectile query.
-                if (TelekinesisThrowMath.NeedsSweep(item.IsItem, large)) Sweep();
+                if (forceSweep||TelekinesisThrowMath.NeedsSweep(item.IsItem, large)) Sweep();
                 if (!active) return;
                 slowTime = target.Body.linearVelocity.sqrMagnitude < 0.25f ? slowTime + Time.fixedDeltaTime : 0;
                 if (slowTime >= 0.5f) { Stop(); return; }
@@ -157,7 +158,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (OwnCollider(collider) || collision.contactCount == 0) return;
                 // Unity may report the ground/wall contact in the same step an item crossed
                 // a creature. Resolve the completed segment before that contact ends its flight.
-                if (item.IsItem) { Sweep(); if (!active) return; }
+                if (item.IsItem||forceSweep) { Sweep(); if (!active) return; }
                 var root = Projectile.FindHitObject(collider);
                 var pair = Pair(relay, collider);
                 if (!contacts.Enter(root.GetInstanceID(), pair, Time.time, config.RepeatImpactInterval.Value)) return;

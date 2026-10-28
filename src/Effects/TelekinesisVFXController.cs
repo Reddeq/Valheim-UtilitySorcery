@@ -94,6 +94,12 @@ namespace ReddeqsUtilitySorcery.Effects
                 }
             }
         }
+        internal void QuickEnd()
+        {
+            End(true);
+            if(trail&&body)
+                for(var i=0;i<12;i++)SorceryParticles.Emit(trail,body.worldCenterOfMass,Vector3.zero,palette.Primary,0.2f,0.08f);
+        }
         internal void Tick()
         {
             if (!body) { End(false); Restore(); return; }

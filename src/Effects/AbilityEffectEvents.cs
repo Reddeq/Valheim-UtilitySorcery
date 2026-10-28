@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Effects
 {
-    internal enum AbilityEffectKind { Selected, Failed, Activated, Deactivated, Grabbed, Released, Thrown, Interrupted }
+    internal enum AbilityEffectKind { Selected, Failed, Activated, Deactivated, Grabbed, Released, Thrown, Interrupted, QuickThrown }
     internal readonly struct AbilityEffectEvent
     {
         internal readonly AbilityEffectKind Kind;

@@ -6,6 +6,8 @@
 
 # Reddeq's Utility Sorcery — Technical Specification v0.1
 
+> Quick Throw update: version 0.6.0 adds `ModifierIds.QuickThrow = "quickThrow"` to Telekinesis. Learn for five Telekinesis Rune Hides; independent enabled state uses existing progression. With selected Telekinesis and no held object, tap on release keeps ordinary capture, while one 0.7-second hold selects the nearest visible eligible surface within 10 m and requests the existing server lease. Server-approved launch costs 20 Eitr before the native world multiplier, awards only XPPerThrow, and uses separate 50 m/s reference impulse/speed cap with the existing mass response, impacts, wear and damage limit. No ship/cart launch, no new key, no repeat while held, no holding physics/cost/XP, no extra damage multiplier. Sitting still opens trance immediately. Impulse/Recall and ordinary throwing balance are unchanged. [Implementation, protocol and outstanding acceptance](TELEKINESIS_QUICK_THROW.md).
+
 > Recall retention update: version 0.5.8 implements the user-approved scoped world/ownership retention and native TTL item respawn described in [TELEKINESIS_RECALL.md](TELEKINESIS_RECALL.md). Speed is 50 m/s. No replacement weapon is synthesized; actual world items remain the source of truth. Runtime multiplayer/crash acceptance remains separate from managed tests.
 
 > Recall update 28.10.2026: [Telekinesis Recall](TELEKINESIS_RECALL.md) reserves 10 maximum Eitr after Defensive Shift, costs five Telekinesis Rune Hides, and returns confirmed reusable weapon ItemDrops after 0.5 seconds at 25 m/s. No cast/return Eitr debit, extra XP or return damage; selection and Mark visibility are independent. See the report for identity, inventory transfer, networking, supported paths and outstanding acceptance.

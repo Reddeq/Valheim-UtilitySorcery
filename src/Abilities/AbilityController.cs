@@ -27,6 +27,26 @@ namespace ReddeqsUtilitySorcery.Abilities
         private ManualLogSource logger;
         private SorceryPersistence progression;
         private IAbilitySession session;
+        internal bool HasSession => session!=null;
+        internal IAbilitySession ActiveSession=>session;
+        internal void CancelQuickThrow() { if(session is Telekinesis.QuickThrowSession)EndSession(); }
+        internal AbilityResult UseQuickThrow()
+        {
+            var state=ValidatePlayer();
+            if(!state.Success)return state;
+            if(session!=null||!registry.TryGet(SelectedAbilityId,out var selected)||!(selected is Telekinesis.TelekinesisAbility ability))
+                return AbilityResult.Failed(AbilityFailure.Rejected);
+            try
+            {
+                var result=ability.QuickThrow(new AbilityContext(player,skills,AbilityIds.Telekinesis){StartSession=BeginSession});
+                AbilityEffectEvents.Failure(player,SelectedAbilityId,result);return result;
+            }
+            catch(Exception error)
+            {
+                logger?.LogError("Quick Throw request failed: "+error);CancelQuickThrow();
+                return AbilityResult.Failed(AbilityFailure.UnexpectedError);
+            }
+        }
         internal bool CapturesScroll => session?.CapturesScroll == true;
         internal bool CapturesInteraction => session is IAbilityInteractionSession;
         internal void Scroll(float direction) => session?.Scroll(direction);

@@ -18,12 +18,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal int ItemStack, ItemQuality;
         internal float ItemDurability;
         internal byte[] ItemBytes;
+        internal bool Quick;
+        internal float QuickRadius,QuickPower,QuickSpeed,QuickCost;
+        internal Vector3 QuickAim;
+        internal float SpeedLimit(TelekinesisConfig config)=>Quick?QuickSpeed:config.ThrowVelocityLimit.Value;
         internal void Write(ZPackage package)
         {
             package.Write(Id); package.Write(Object); package.Write(Character); package.Write(Peer); package.Write(PlayerId);
             package.Write((int)Phase); package.Write(Revision); package.Write(Radius); package.Write(Mass); package.Write(Item);
             package.Write(HeldSeconds); package.Write(EitrSpent);
             package.Write((long)MinimumRevision);
+            package.Write(Quick);package.Write(QuickRadius);package.Write(QuickPower);package.Write(QuickSpeed);package.Write(QuickCost);package.Write(QuickAim);
         }
         internal static TelekinesisLease Read(ZPackage p) => new TelekinesisLease
         {
@@ -31,6 +36,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             Phase = (TelekinesisPhase)p.ReadInt(), Revision = p.ReadInt(), Radius = p.ReadSingle(), Mass = p.ReadSingle(), Item = p.ReadBool(),
             HeldSeconds = p.ReadSingle(), EitrSpent = p.ReadSingle(),
             MinimumRevision = (uint)p.ReadLong(),
+            Quick=p.ReadBool(),QuickRadius=p.ReadSingle(),QuickPower=p.ReadSingle(),QuickSpeed=p.ReadSingle(),QuickCost=p.ReadSingle(),QuickAim=p.ReadVector3(),
             Updated = Time.realtimeSinceStartup
         };
     }

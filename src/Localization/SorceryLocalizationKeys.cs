@@ -21,6 +21,8 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Modifiers
         {
+            public const string QuickThrowName = "$reddequs_modifier_quick_throw_name";
+            public const string QuickThrowDescription = "$reddequs_modifier_quick_throw_description";
             public const string ImpulseName = "$reddequs_modifier_impulse_name";
             public const string RecallName = "$reddequs_modifier_recall_name";
             public const string RecallDescription = "$reddequs_modifier_recall_description";

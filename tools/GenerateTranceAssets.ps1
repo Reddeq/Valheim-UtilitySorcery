@@ -91,6 +91,17 @@ Asset 'modifiers/telekinesis/recall.png' 128 128 -WhiteSymbol {
  $g.DrawLines($pen,(Points @(@(600,305),@(705,350),@(670,460))))
  $pen.Dispose()
 }
+Asset 'modifiers/telekinesis/quick_throw.png' 128 128 -WhiteSymbol {
+ param($g)
+ $pen=Pen 255 255 255 255 40
+ $pen.StartCap=[Drawing.Drawing2D.LineCap]::Round
+ $pen.EndCap=[Drawing.Drawing2D.LineCap]::Round
+ $g.DrawEllipse($pen,610,350,320,320)
+ $g.DrawLine($pen,170,370,500,370)
+ $g.DrawLine($pen,95,510,440,510)
+ $g.DrawLine($pen,170,650,500,650)
+ $pen.Dispose()
+}
 Asset 'modifiers/shift/air_shift.png' 512 512 {
  param($g)
  foreach($layer in @(@(82,28),@(36,255))) {

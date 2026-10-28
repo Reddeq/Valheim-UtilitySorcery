@@ -37,6 +37,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         public Rigidbody Body { get; }
         public ZNetView View { get; }
         public Rigidbody[] Bodies { get; protected set; }
+        public virtual bool AllowsQuickThrow => Bodies.Length==1 && !(this is TelekinesisTransportAdapter)
+            && !Body.GetComponentInParent<Ship>()&&!Body.GetComponentInParent<Vagon>();
         public bool IsLargeProjectile
         {
             get
