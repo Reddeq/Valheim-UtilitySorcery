@@ -51,6 +51,7 @@ internal static class Program
         TelekinesisChecks.Run(Check);
         ImpulseChecks.Run(Check);
         RecallChecks.Run(Check);
+        RecallStabilizationChecks.Run(Check);
         TelekinesisThrowChecks.Run(Check);
         TelekinesisNetworkChecks.Run(Check);
         var errors = new List<string>();

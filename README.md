@@ -2,6 +2,8 @@
 
 # Reddeq's Utility Sorcery
 
+**0.5.9** [stabilizes Recall](docs/RECALL_STABILIZATION.md): one shared ownership guard validates a short-lived marker bound to the exact weapon and player; VFX observers are created only for returning items; Recall no longer depends on Impulse initialization. Inventory recovery uses native AddItem with a commit receipt protecting against callback failures. Speed remains **50 m/s**. All peers should update; live dedicated-server acceptance is still required.
+
 **0.5.8** adds approved [Recall world retention](docs/TELEKINESIS_RECALL.md): only confirmed weapon projectiles and their native ItemDrops are kept instantiated. A distant/stalled projectile completes through native item respawn; a one-shot receipt prevents duplicate respawn callbacks. Ownership protection expires after disconnect. Return speed remains 50 m/s. Live multiplayer/item-count acceptance is still required; all peers need 0.5.8.
 
 **0.5.5** adds [Telekinesis Recall](docs/TELEKINESIS_RECALL.md): learn for five Telekinesis Rune Hides and enable independently of Impulse. Reserves 10 maximum Eitr after Passive Defensive Shift; confirmed reusable thrown weapons return as real world items after 0.5 seconds at 25 m/s, with no per-throw cost or return damage. Exact ItemData is transferred without stack merging. All peers need 0.5.5; live game/mod/multiplayer acceptance is still required.

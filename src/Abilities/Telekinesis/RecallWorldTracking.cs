@@ -35,6 +35,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // player legitimately pick it up before the return starts.
             if (view && view.IsValid() && view.IsOwner() && (projectile || shot.State.Phase == RecallPhase.Returning))
                 view.GetZDO().Set(SorceryZdoKeys.Recall.KeepAliveUntil, RecallFlight.Now + TimeSpan.FromSeconds(6).Ticks);
+            if (view && view.IsValid() && view.IsOwner())
+            {
+                var zdo=view.GetZDO();
+                var kind=projectile ? RecallObjectKind.Projectile : shot.State.Phase==RecallPhase.Returning ? RecallObjectKind.ReturningItem : RecallObjectKind.LandedItem;
+                zdo.Set(SorceryZdoKeys.Recall.OwnershipLease,new RecallLeaseMarker(shot.Id,zdo.m_uid,shot.Owner.GetZDOID(),zdo.GetOwner(),zdo.GetPrefab(),kind,
+                    RecallFlight.Now+TimeSpan.FromSeconds(6).Ticks).Encode());
+            }
             renew = Time.time + 2;
         }
         private void FixedUpdate()
@@ -72,6 +79,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var tracked = item.GetComponent<RecallWorldTracking>();
             if (tracked) tracked.Stop();
         }
+        internal static void PublishReturning(GameObject item)
+        {
+            var tracked=item ? item.GetComponent<RecallWorldTracking>() : null;
+            if(tracked && tracked.Authorized) tracked.Renew();
+        }
         internal static void Shutdown()
         {
             foreach (var tracked in new List<RecallWorldTracking>(Tracked)) if (tracked) tracked.Stop();
@@ -83,7 +95,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             stopped = true; Tracked.Remove(this);
             try
             {
-                if (view && view.IsValid() && view.IsOwner()) view.GetZDO().Set(SorceryZdoKeys.Recall.KeepAliveUntil, 0L);
+                if (view && view.IsValid() && view.IsOwner())
+                {
+                    var zdo=view.GetZDO();
+                    zdo.Set(SorceryZdoKeys.Recall.KeepAliveUntil, 0L);
+                    if(RecallLeaseMarker.TryParse(zdo.GetString(SorceryZdoKeys.Recall.OwnershipLease,""),out var marker)&&marker.Throw==shot.Id)
+                        zdo.Set(SorceryZdoKeys.Recall.OwnershipLease, "");
+                }
                 if (projectile)
                 {
                     projectile.m_spawnOnTtl = originalSpawnOnTtl;

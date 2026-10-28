@@ -21,7 +21,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             var view = item ? item.GetComponent<ZNetView>() : null;
             if (!view || !view.IsValid()) return false;
-            return view.GetZDO().GetLong(SorceryZdoKeys.Recall.ReturningUntil) > Now;
+            return RecallLease.Returning(view.GetZDO());
         }
         internal void Initialize(RecallService service, RecallService.Shot shot)
         {
@@ -53,6 +53,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 autoPickup = drop.m_autoPickup; changed = true;
                 body.linearVelocity = Vector3.zero; body.detectCollisions = false; body.constraints = RigidbodyConstraints.None;
                 body.isKinematic = true; drop.m_autoPickup = false;
+                RecallWorldTracking.PublishReturning(gameObject);
+                RecallVfxNotifications.Notify(view);
             }
             if (Time.time >= renew)
             {

@@ -18,7 +18,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly Harmony patches;
         private readonly ConditionalWeakTable<Projectile, Shot> shots = new ConditionalWeakTable<Projectile, Shot>();
         private readonly ConditionalWeakTable<ItemDrop.ItemData, Shot> sourceUnits = new ConditionalWeakTable<ItemDrop.ItemData, Shot>();
-        internal bool Ready => patches != null && ImpulseService.Current?.Ready == true;
+        internal bool Ready => patches != null && WeaponProjectileLaunch.Ready;
         internal sealed class Shot
         {
             internal readonly RecallState State = new RecallState();

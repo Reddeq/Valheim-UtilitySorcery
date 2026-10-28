@@ -32,6 +32,8 @@ namespace ReddeqsUtilitySorcery
         private SorceryEffectSystem sorceryEffects;
         private TelekinesisNetworkManager telekinesisNetwork;
         private ImpulseService impulse;
+        private WeaponProjectileLaunch weaponLaunch;
+        private RecallVfxNotifications recallVfx;
         private RecallService recall;
         private ShiftEffectsSystem shiftEffects;
         private DefensiveShiftService defensiveShifts;
@@ -91,9 +93,12 @@ namespace ReddeqsUtilitySorcery
                 abilities.Register(new ShiftAbility(config, progression, Logger, shiftEffects, offensiveConfig));
                 var telekinesisConfig = new TelekinesisConfig(Config);
                 var impulseConfig = new ImpulseConfig(Config);
-                impulse = new ImpulseService(impulseConfig, progression, Logger);
+                weaponLaunch = new WeaponProjectileLaunch(Logger);
+                try { impulse = new ImpulseService(impulseConfig, progression, Logger); }
+                catch (Exception error) { Logger.LogError("Impulse initialization failed; Recall and other abilities remain available: " + error); }
                 var recallConfig = new RecallConfig(Config);
                 recall = new RecallService(recallConfig, progression, awakening, Logger);
+                recallVfx = gameObject.AddComponent<RecallVfxNotifications>();
                 telekinesisNetwork = gameObject.AddComponent<TelekinesisNetworkManager>();
                 telekinesisNetwork.Initialize(telekinesisConfig, Logger);
                 abilities.Register(new TelekinesisAbility(telekinesisConfig));
@@ -146,7 +151,7 @@ namespace ReddeqsUtilitySorcery
                 {
                     sorceryEffects = gameObject.AddComponent<SorceryEffectSystem>();
                     sorceryEffects.Initialize(effectSettings, effectRegistry, Logger);
-                    if (impulse.Ready)
+                    if (impulse?.Ready == true)
                     {
                         impulse.Visuals = gameObject.AddComponent<ImpulseVfx>();
                         impulse.Visuals.Initialize(Logger, effectRegistry.Resolve(AbilityIds.Telekinesis).Primary);
@@ -210,6 +215,9 @@ namespace ReddeqsUtilitySorcery
             impulse?.Dispose();
             recall?.Dispose();
             recall = null;
+            if (recallVfx) { recallVfx.enabled=false; Destroy(recallVfx); }
+            weaponLaunch?.Dispose();
+            weaponLaunch = null;
             impulse = null;
             if (telekinesisNetwork) { telekinesisNetwork.Shutdown(); Destroy(telekinesisNetwork); }
             if (sorceryEffects) { sorceryEffects.Shutdown(); Destroy(sorceryEffects); }

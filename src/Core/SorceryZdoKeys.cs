@@ -7,6 +7,7 @@ namespace ReddeqsUtilitySorcery.Core
             public const string Indicator = "reddeq.utilitysorcery.zdo.recall.indicator";
             public const string ReturningUntil = "reddeq.utilitysorcery.zdo.recall.returning_until";
             public const string KeepAliveUntil = "reddeq.utilitysorcery.zdo.recall.keep_alive_until";
+            public const string OwnershipLease = "reddeq.utilitysorcery.zdo.recall.ownership_lease.v1";
         }
         public static class Impulse
         {

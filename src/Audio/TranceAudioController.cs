@@ -17,7 +17,7 @@ namespace ReddeqsUtilitySorcery.Audio
         private SorceryAudioRegistry registry;
         private AudioSource source;
         private ConfigEntry<bool> ambientEnabled;
-        private ConfigEntry<float> volume, transitionSeconds, worldVolume;
+        private ConfigEntry<float> volume, transitionSeconds, worldVolume, musicVolume;
         private ManualLogSource log;
         private AudioMixer mixer;
         private AudioMan routedAudio;
@@ -26,17 +26,22 @@ namespace ReddeqsUtilitySorcery.Audio
         private float reportAt;
         private float baselineDb, appliedDb, blend;
         private bool active, ownsVolume, warnedMixer;
+        private MusicMan musicOwner;
+        private float musicBaseline, musicApplied;
+        private bool ownsMusic;
 
         internal void Initialize(SorceryUI screen, ConfigFile config, ManualLogSource log)
         {
             this.screen = screen; this.log = log;
-            ambientEnabled = config.Bind(SorceryConfigSections.TranceAudio, "Enabled", true, "Enable client-local trance ambience.");
+            ambientEnabled = config.Bind(SorceryConfigSections.TranceAudio, "Enabled", true, "Enable client-local trance ambience and world/music attenuation.");
             volume = config.Bind(SorceryConfigSections.TranceAudio, "Volume", 0.12f,
                 new ConfigDescription("Quiet whisper volume relative to the native GUI sound channel.", new AcceptableValueRange<float>(0f, 1f)));
             transitionSeconds = config.Bind(SorceryConfigSections.TranceAudio, "TransitionSeconds", 1.5f,
-                new ConfigDescription("Fade-in, fade-out and world-volume transition duration.", new AcceptableValueRange<float>(1f, 2f)));
+                new ConfigDescription("Fade-in, fade-out and world/music-volume transition duration.", new AcceptableValueRange<float>(1f, 2f)));
             worldVolume = config.Bind(SorceryConfigSections.TranceAudio, "WorldVolume", 0.55f,
                 new ConfigDescription("Fraction of world SFX volume retained in trance; GUI sounds are unchanged.", new AcceptableValueRange<float>(0.05f, 1f)));
+            musicVolume = config.Bind(SorceryConfigSections.TranceAudio, "MusicVolume", 0.2f,
+                new ConfigDescription("Fraction of game music volume retained in trance; 1 disables attenuation.", new AcceptableValueRange<float>(0f, 1f)));
             registry = new SorceryAudioRegistry(log);
             registry.Register(SorceryAudioIds.TranceAmbient, SorceryAssets.Audio.TranceAmbient,
                 pcm => TranceAudioLoop.Normalize(TranceAudioLoop.Prepare(pcm.Samples, pcm.Channels, pcm.SampleRate, TranceAudioLoop.CrossfadeSeconds)));
@@ -61,7 +66,7 @@ namespace ReddeqsUtilitySorcery.Audio
         private void Exit() => active = false;
         private void LateUpdate()
         {
-            if (!source) { RestoreWorld(); return; }
+            if (!source) { RestoreWorld(); RestoreMusic(); return; }
             if (!screen) active = false;
             var shouldPlay = active && screen && screen.IsOpen && ambientEnabled.Value;
             var audio = AudioMan.instance;
@@ -71,6 +76,7 @@ namespace ReddeqsUtilitySorcery.Audio
             var strength = Mathf.SmoothStep(0, 1, blend);
             source.volume = volume.Value * strength * nativeGain;
             DuckWorld(audio ? audio.m_masterMixer : null, strength);
+            DuckMusic(strength);
             if (blend == 0 && source.isPlaying) source.Stop();
             if (reportPlayback && Time.unscaledTime >= reportAt)
             {
@@ -136,10 +142,39 @@ namespace ReddeqsUtilitySorcery.Audio
                 && Mathf.Abs(current - appliedDb) <= 0.01f) mixer.SetFloat(WorldVolumeParameter, baselineDb);
             ownsVolume = false; mixer = null;
         }
+        private void DuckMusic(float strength)
+        {
+            var current = MusicMan.instance;
+            if (musicOwner != current) RestoreMusic();
+            if (strength <= 0) { RestoreMusic(); return; }
+            if (!current) return;
+            if (!ownsMusic)
+            {
+                musicOwner = current;
+                musicBaseline = musicApplied = MusicMan.m_masterMusicVolume;
+                ownsMusic = true;
+            }
+            // MusicMan.UpdateMusic multiplies its native track fades by this public
+            // runtime gain. Do not overwrite its per-frame ducking mixer parameter
+            // or save an attenuated value to the user's settings.
+            var observed = MusicMan.m_masterMusicVolume;
+            if (Mathf.Abs(observed - musicApplied) > 0.000001f) musicBaseline = observed;
+            musicApplied = musicBaseline * Mathf.Lerp(1, musicVolume.Value, strength);
+            MusicMan.m_masterMusicVolume = musicApplied;
+        }
+        private void RestoreMusic()
+        {
+            // A newly created MusicMan has already loaded its own current settings.
+            if (ownsMusic && musicOwner && MusicMan.instance == musicOwner
+                && Mathf.Abs(MusicMan.m_masterMusicVolume - musicApplied) <= 0.000001f)
+                MusicMan.m_masterMusicVolume = musicBaseline;
+            ownsMusic = false; musicOwner = null;
+        }
         private void OnDisable()
         {
             active = false; blend = 0;
             if (source) { source.Stop(); source.volume = 0; }
+            RestoreMusic();
             RestoreWorld();
         }
         private void OnDestroy()

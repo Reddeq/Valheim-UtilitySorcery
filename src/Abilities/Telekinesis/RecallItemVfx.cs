@@ -11,15 +11,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private bool counted;
         private ParticleSystem particles;
         private ZNetView view;
-        private float deadline, nextPoll;
+        private float nextPoll;
         private bool active;
         private readonly Color color = new Color(85f/255f,207f/255f,1);
         private void Awake()
         {
             if (observers >= 128) { enabled = false; Destroy(this); return; }
             observers++; counted = true;
-            var delay = RecallService.Current?.Config.ReturnDelay.Value ?? 0;
-            deadline = Time.time + (ImpulseRules.Finite(delay) && delay >= 0 ? delay : 0) + 4;
+            view=GetComponent<ZNetView>();
         }
         private void Update()
         {
@@ -28,11 +27,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (Time.time < nextPoll) return;
                 nextPoll = Time.time + 0.05f;
                 if (!view) view = GetComponent<ZNetView>();
-                var returning = view && view.IsValid() && view.GetZDO().GetLong(SorceryZdoKeys.Recall.ReturningUntil) > RecallFlight.Now;
+                var returning = view && view.IsValid() && RecallLease.ReturningVisual(view.GetZDO());
                 if (!returning)
                 {
-                    if (active || Time.time > deadline) { Destroy(this); return; }
-                    return;
+                    Destroy(this); return;
                 }
                 if (RecallService.Current?.Config.EnableVfx.Value != true) return;
                 if (!particles)

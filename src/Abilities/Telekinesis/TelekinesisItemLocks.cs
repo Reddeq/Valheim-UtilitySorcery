@@ -73,9 +73,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             private static bool Prefix(ZDO __instance, long uid)
             {
-                if (TelekinesisNetworkManager.ChangingOwner) return true;
                 var lease = TelekinesisNetworkManager.Locked(__instance.m_uid);
-                return lease == null || uid == __instance.GetOwner();
+                return SorceryOwnershipRules.Allow(__instance.GetOwner(), uid, lease != null,
+                    TelekinesisNetworkManager.ChangingOwner, RecallLease.ProtectsOwner(__instance));
             }
         }
     }

@@ -17,15 +17,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly SorceryPersistence progression;
         private readonly ManualLogSource log;
         private readonly Harmony patches;
-        internal bool Ready => patches != null;
+        internal bool Ready => patches != null && WeaponProjectileLaunch.Ready;
         private bool busy;
         private bool errorLogged;
         private static readonly ConditionalWeakTable<Projectile, ImpulsePayment> Shots = new ConditionalWeakTable<Projectile, ImpulsePayment>();
-        private static readonly AccessTools.FieldRef<Projectile, Vector3> Velocity = AccessTools.FieldRefAccess<Projectile, Vector3>("m_vel");
-        private static readonly AccessTools.FieldRef<Player, float> RegenTimer = AccessTools.FieldRefAccess<Player, float>("m_eitrRegenTimer");
+        private static AccessTools.FieldRef<Projectile, Vector3> Velocity;
+        private static AccessTools.FieldRef<Player, float> RegenTimer;
 
         internal ImpulseService(ImpulseConfig config, SorceryPersistence progression, ManualLogSource log)
         {
+            // Optional API inspection fails in this constructor, not in a poisoned
+            // type initializer that could also break shared launch/UI callbacks.
+            Velocity = AccessTools.FieldRefAccess<Projectile, Vector3>("m_vel");
+            RegenTimer = AccessTools.FieldRefAccess<Player, float>("m_eitrRegenTimer");
             Config = config; this.progression = progression; this.log = log; Current = this;
             patches = ImpulsePatchInstaller.Install(log);
         }

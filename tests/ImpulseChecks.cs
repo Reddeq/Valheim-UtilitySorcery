@@ -207,7 +207,7 @@ internal static class ImpulseChecks
             && setup.Parameters[4].Name == "item" && setup.Parameters[5].Name == "ammo", "Impulse: verified native Setup signature has owner/velocity/hit/weapon/ammo");
         check(setup.Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "m_originalHitData")
             && setup.Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "m_vel"), "Impulse: real Setup stores original HitData and native launch velocity");
-        var transpiler = Mod.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.ImpulseWeaponLaunch", true)
+        var transpiler = Mod.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.WeaponProjectileLaunch", true)
             .GetMethod("Transpiler", BindingFlags.Static | BindingFlags.NonPublic);
         var call = new CodeInstruction(OpCodes.Callvirt, typeof(IProjectile).GetMethod("Setup"));
         var output = ((IEnumerable<CodeInstruction>)transpiler.Invoke(null, new object[] { new[] { call } })).ToArray();
@@ -224,7 +224,7 @@ internal static class ImpulseChecks
             catch (InvalidOperationException) { check(true, "Impulse: unexpected native Setup count rejected explicitly: " + count); }
         }
         using var module = ModuleDefinition.ReadModule(Mod.Location);
-        foreach (var name in new[] { "ImpulseWeaponLaunch", "ImpulseRepeatSetup", "ImpulseReplicaCreated" })
+        foreach (var name in new[] { "WeaponProjectileLaunch", "ImpulseRepeatSetup", "ImpulseReplicaCreated" })
             check(!module.Types.Single(type => type.Name == name).CustomAttributes.Any(a => a.AttributeType.FullName == "HarmonyLib.HarmonyPatch"),
                 "Impulse: optional hook cannot be discovered by assembly PatchAll: " + name);
         var installer = module.Types.Single(type => type.Name == "ImpulsePatchInstaller").Methods.Single(m => m.Name == "Install");

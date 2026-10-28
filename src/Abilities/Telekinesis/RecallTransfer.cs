@@ -1,17 +1,38 @@
 using System;
+using System.Collections.Generic;
 using BepInEx.Logging;
-using HarmonyLib;
 using ReddeqsUtilitySorcery.Core;
 
 namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 {
     internal static class RecallTransfer
     {
-        // Same callback-preserving native-list transaction as ResourceProgressionService.
-        // Native AddItem merges by name/quality, ignoring unknown custom/enchantment data.
-        // Insert the exact returned instance into an empty slot instead of merging it.
-        private static readonly Action<Inventory, bool, bool> Changed = (Action<Inventory, bool, bool>)Delegate.CreateDelegate(
-            typeof(Action<Inventory, bool, bool>), AccessTools.Method(typeof(Inventory), "Changed", new[] { typeof(bool), typeof(bool) }));
+        private sealed class InsertReceipt
+        {
+            internal Inventory Inventory;
+            internal ItemDrop.ItemData Item;
+            internal bool Committed;
+        }
+        [ThreadStatic] private static InsertReceipt activeInsertion;
+        private static bool ContainsExact(List<ItemDrop.ItemData> items,ItemDrop.ItemData item)
+        {
+            foreach(var candidate in items)if(ReferenceEquals(candidate,item))return true;
+            return false;
+        }
+        // Observe the insertion before native Changed invokes third-party callbacks.
+        // A callback may move the original into another inventory and then throw.
+        internal static void RecordNativeCommit(Inventory inventory)
+        {
+            var receipt=activeInsertion;
+            if(receipt!=null&&ReferenceEquals(receipt.Inventory,inventory)&&ContainsExact(inventory.GetAllItems(),receipt.Item))
+                receipt.Committed=true;
+        }
+        private static bool NativeInsert(InsertReceipt receipt,Vector2i slot)
+        {
+            var previous=activeInsertion; activeInsertion=receipt;
+            try { return receipt.Inventory.AddItem(receipt.Item,slot); }
+            finally { activeInsertion=previous; }
+        }
         internal static bool TryTransfer(Player player, ItemDrop drop, Vector2i preferred, ManualLogSource log)
         {
             if (!PlayerAuthority.IsLocalOwner(player) || player.IsDead() || player.IsTeleporting() || !drop) return false;
@@ -20,7 +41,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var inventory = player.GetInventory();
             var live = inventory.GetAllItems();
             var item = drop.m_itemData;
-            if (live.Contains(item)) return false;
+            if (ContainsExact(live,item)) return false;
+            // The verified native overload merges stackables before choosing the
+            // requested cell. Unknown enchantment/custom data is not part of that
+            // merge key. Decline automatic transfer when a merge could occur.
+            if(item.m_shared.m_maxStackSize>1)
+                foreach(var existing in live)
+                    if(existing.m_shared.m_name==item.m_shared.m_name)return false;
             var slot = preferred;
             if (slot.x < 0 || slot.y < 0 || slot.x >= inventory.GetWidth() || slot.y >= inventory.GetHeight()
                 || inventory.GetItemAt(slot.x, slot.y) != null)
@@ -32,8 +59,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             if (slot.x < 0) return false;
             var oldPosition = item.m_gridPos;
-            var committed = false;
-            try
+            var wasEquipped=item.m_equipped;
+            var insertion=new InsertReceipt{Inventory=inventory,Item=item};
+            return RecallTransferTransaction.Execute(() =>
             {
                 // First consume the world representation, persisting a zero-count
                 // receipt while ownership is still ours. Only then expose the item
@@ -41,26 +69,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var receipt = item.Clone(); receipt.m_stack = 0;
                 drop.m_itemData = receipt;
                 ItemDrop.SaveToZDO(receipt, view.GetZDO());
-                item.m_gridPos = slot;
                 item.m_equipped = false;
-                live.Add(item);
-                committed = true;
-                try { RecallWorldTracking.Release(drop.gameObject); ZNetScene.instance.Destroy(drop.gameObject); }
-                catch (Exception error) { log.LogError("Recall item transferred; zero-count world receipt could not be removed: " + error); }
-                return true;
-            }
-            finally
+            }, () => NativeInsert(insertion,slot), () => insertion.Committed || ContainsExact(live,item), () =>
             {
-                if (!committed)
-                {
-                    item.m_gridPos = oldPosition;
-                    drop.m_itemData = item;
-                    ItemDrop.SaveToZDO(item, view.GetZDO());
-                }
-                else
-                    try { Changed(inventory, false, false); }
-                    catch (Exception error) { log.LogError("Recall transfer committed; inventory notification failed: " + error); }
-            }
+                item.m_gridPos=oldPosition; item.m_equipped=wasEquipped;
+                drop.m_itemData=item;
+                ItemDrop.SaveToZDO(item,view.GetZDO());
+            }, () =>
+            {
+                RecallWorldTracking.Release(drop.gameObject);
+                ZNetScene.instance.Destroy(drop.gameObject);
+            }, error => log.LogError("Recall inventory transaction: " + error));
         }
     }
 }

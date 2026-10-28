@@ -25,8 +25,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     postfix: new HarmonyMethod(typeof(RecallHooks), nameof(ItemStarted)));
                 harmony.Patch(AccessTools.Method(typeof(ZNetScene), "RemoveObjects"),
                     prefix: new HarmonyMethod(typeof(RecallHooks), nameof(KeepLoaded)));
-                harmony.Patch(AccessTools.Method(typeof(ZDO), nameof(ZDO.SetOwner)),
-                    prefix: new HarmonyMethod(typeof(RecallHooks), nameof(KeepOwner)));
+                // Read-only, thread-scoped commit receipt. There is no public event
+                // before Changed's callbacks, and those callbacks can move/throw.
+                harmony.Patch(AccessTools.Method(typeof(Inventory), "Changed", new[]{typeof(bool),typeof(bool)}),
+                    prefix:new HarmonyMethod(typeof(RecallHooks),nameof(InventoryChanging)));
                 return harmony;
             }
             catch (Exception error)
@@ -71,16 +73,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 RecallService.Current?.Log.LogError("Recall could not retain distant weapon: " + error);
             }
         }
-        private static bool KeepOwner(ZDO __instance, long uid) => RecallRules.CanChangeOwner(__instance.GetOwner(), uid,
-            Math.Max(__instance.GetLong(Core.SorceryZdoKeys.Recall.KeepAliveUntil),
-                __instance.GetLong(Core.SorceryZdoKeys.Recall.ReturningUntil)), RecallFlight.Now);
+        private static void InventoryChanging(Inventory __instance) => RecallTransfer.RecordNativeCommit(__instance);
         private static void ItemStarted(ItemDrop __instance)
         {
             try
             {
-                if (!__instance || __instance.m_itemData == null || !__instance.m_itemData.IsWeapon() || RecallService.Current == null
-                    || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
-                if (!__instance.GetComponent<RecallItemVfx>()) __instance.gameObject.AddComponent<RecallItemVfx>();
+                RecallVfxNotifications.Attach(__instance);
             }
             catch (Exception error) { RecallService.Current?.Log.LogWarning("Recall visual observation failed: " + error); }
         }
