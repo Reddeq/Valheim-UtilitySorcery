@@ -19,7 +19,8 @@ namespace ReddeqsUtilitySorcery.Core
                 || definition.Key == "RoomSize" || definition.Key == "DungeonBaseHeight"
                 || definition.Key == "InstanceSpacing" || definition.Key == "DungeonBaseX"
                 || definition.Key == "DungeonBaseZ")) return ConfigApplyTiming.Restart;
-            if (definition.Section == SorceryConfigSections.Shift || definition.Section == SorceryConfigSections.Vfx || definition.Section == SorceryConfigSections.Audio
+            if (definition.Section == SorceryConfigSections.Impulse
+                || definition.Section == SorceryConfigSections.Shift || definition.Section == SorceryConfigSections.Vfx || definition.Section == SorceryConfigSections.Audio
                 || definition.Section == SorceryConfigSections.RunicBear && definition.Key != "PassiveVfxEnabled"
                     && definition.Key != "StoneRingSlowEnabled" && definition.Key != "StoneRingSlowVfxEnabled"
                 || definition.Section == SorceryConfigSections.MarkAbilityReaction && (definition.Key == "InstantDuration"

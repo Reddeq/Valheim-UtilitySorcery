@@ -2,6 +2,8 @@
 
 # Reddeq's Utility Sorcery
 
+**0.5.4** adds [Telekinesis Impulse](docs/TELEKINESIS_IMPULSE.md): learn for five Telekinesis Rune Hides, enable in trance, and assign Telekinesis to any slot. Physical weapon projectiles cost 10 Eitr each for 1.75x launch velocity and 1.5x direct damage; no extra Telekinesis XP. Selected Shift and a hidden Mark do not disable it. All peers need 0.5.4. Live weapon/mod/multiplayer acceptance remains required.
+
 ![Sorcerer's Mark — mod icon](icon.png)
 
 The mod's `icon.png` remains the distribution icon. The character's permanent Mark uses the existing rune textures; no inventory Mark or inventory icon is registered.

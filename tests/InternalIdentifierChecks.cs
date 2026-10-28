@@ -24,7 +24,7 @@ internal static class InternalIdentifierChecks
     internal static void Run(Action<bool, string> check)
     {
         Convention(check, Constants(typeof(AbilityIds)), "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$", "ability IDs");
-        Convention(check, Constants(typeof(ModifierIds)), "^[a-z][A-Za-z0-9]*$", "Shift modifier IDs");
+        Convention(check, Constants(typeof(ModifierIds)), "^[a-z][A-Za-z0-9]*$", "modifier IDs");
         Convention(check, GroupedConstants(typeof(SorceryRpcIds)), @"^reddeq\.utilitysorcery\.rpc\.[a-z_]+\.[a-z_]+\.v1$", "RPC IDs");
         Convention(check, GroupedConstants(typeof(SorceryZdoKeys)), @"^reddeq\.utilitysorcery\.zdo\.[a-z_]+\.[a-z_]+(?:\.v1)?$", "ZDO keys");
         Convention(check, Constants(typeof(SorcerySaveKeys)), @"^reddeq\.utilitysorcery\.save\.[a-z_]+$", "player save keys");
@@ -39,9 +39,10 @@ internal static class InternalIdentifierChecks
         SorceryProgression.Learn(data, AbilityIds.Telekinesis);
         foreach (var modifier in Constants(typeof(ModifierIds)))
         {
-            check(SorceryProgression.LearnModifier(data, AbilityIds.Shift, modifier), "learn distinct Shift modifier: " + modifier);
-            check(!SorceryProgression.LearnModifier(data, AbilityIds.Shift, modifier), "duplicate modifier cannot create a second ownership record: " + modifier);
-            SorceryProgression.SetParameter(data, AbilityIds.Shift, modifier, true);
+            var owner = modifier == ModifierIds.Impulse ? AbilityIds.Telekinesis : AbilityIds.Shift;
+            check(SorceryProgression.LearnModifier(data, owner, modifier), "learn distinct ability modifier: " + modifier);
+            check(!SorceryProgression.LearnModifier(data, owner, modifier), "duplicate modifier cannot create a second ownership record: " + modifier);
+            SorceryProgression.SetParameter(data, owner, modifier, true);
         }
         SorceryProgression.Assign(data, 1, AbilityIds.Telekinesis);
         var json = SorceryDataCodec.Serialize(data);
@@ -51,8 +52,11 @@ internal static class InternalIdentifierChecks
         check(restored.learnedAbilities.Count == 2 && SorceryProgression.FindAbility(restored, "Telekinesis") == null,
             "roundtrip does not introduce a second differently cased Telekinesis");
         foreach (var modifier in Constants(typeof(ModifierIds)))
-            check(SorceryProgression.ModifierLearned(restored, AbilityIds.Shift, modifier)
-                && SorceryProgression.Parameter(restored, AbilityIds.Shift, modifier), "canonical modifier ownership and enabled state survive serialization: " + modifier);
+        {
+            var owner = modifier == ModifierIds.Impulse ? AbilityIds.Telekinesis : AbilityIds.Shift;
+            check(SorceryProgression.ModifierLearned(restored, owner, modifier)
+                && SorceryProgression.Parameter(restored, owner, modifier), "canonical modifier ownership and enabled state survive serialization: " + modifier);
+        }
         SorceryProgression.SetParameter(restored, AbilityIds.Shift, ModifierIds.AirShift, false);
         check(!SorceryProgression.Parameter(SorceryDataCodec.Copy(restored), AbilityIds.Shift, ModifierIds.AirShift),
             "airShift OFF persists independently of its modifier ID");
@@ -110,9 +114,10 @@ internal static class InternalIdentifierChecks
         foreach (var modifier in Constants(typeof(ModifierIds)))
         {
             var name = SorceryAssets.ModifierTextureFile(modifier);
-            check(Regex.IsMatch(name, "^[a-z0-9]+(?:_[a-z0-9]+)*\\.png$") && File.Exists(Path.Combine(root.FullName, "assets", "ui", "trance", "modifiers", AbilityIds.Shift, name)),
+            var owner = modifier == ModifierIds.Impulse ? AbilityIds.Telekinesis : AbilityIds.Shift;
+            check(Regex.IsMatch(name, "^[a-z0-9]+(?:_[a-z0-9]+)*\\.png$") && File.Exists(Path.Combine(root.FullName, "assets", "ui", "trance", "modifiers", owner, name)),
                 "modifier ID resolves to its snake_case asset: " + modifier);
-            using var stream = assembly.GetManifestResourceStream("ReddeqsUtilitySorcery.Trance.modifiers.shift." + name);
+            using var stream = assembly.GetManifestResourceStream("ReddeqsUtilitySorcery.Trance.modifiers." + owner + "." + name);
             check(stream != null, "modifier asset is actually embedded: " + modifier);
         }
         foreach (var file in Directory.GetFiles(Path.Combine(root.FullName, "assets"), "*", SearchOption.AllDirectories)
@@ -127,7 +132,7 @@ internal static class InternalIdentifierChecks
         var config = new ConfigFile(path, false) { SaveOnConfigSet = false };
         foreach (var name in new[] { "Core.ModConfig", "Progression.EarlyProgressionConfig", "Creatures.RunicDeerConfig", "Creatures.RunicBearConfig",
             "Dreams.DreamConfig", "Equipment.SorcerersMarkVisualConfig", "Equipment.MarkAbilityReactionConfig", "Equipment.PassiveIndicatorConfig",
-            "Abilities.Shift.DefensiveShiftConfig", "Abilities.Shift.OffensiveShiftConfig", "Abilities.Telekinesis.TelekinesisConfig", "Effects.SorceryEffectConfig" })
+            "Abilities.Shift.DefensiveShiftConfig", "Abilities.Shift.OffensiveShiftConfig", "Abilities.Telekinesis.TelekinesisConfig", "Abilities.Telekinesis.ImpulseConfig", "Effects.SorceryEffectConfig" })
             Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery." + name, true), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
                 null, new object[] { config }, null);
         foreach (var pair in config)

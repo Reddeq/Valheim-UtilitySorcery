@@ -7,6 +7,8 @@
   "reddequs_modifier_active_defensive_shift_name": "Активный защитный сдвиг",
   "reddequs_modifier_air_shift_description": "Позволяет переместиться в воздух.",
   "reddequs_modifier_air_shift_name": "Воздушный сдвиг",
+  "reddequs_modifier_impulse_description": "Телекинетически ускоряет выпущенные оружейные снаряды на {0:0.##}% и увеличивает их прямой урон на {1:0.##}%. Расходует {2:0.##} эйтра за снаряд. При недостатке эйтра снаряд не усиливается.",
+  "reddequs_modifier_impulse_name": "Импульс",
   "reddequs_modifier_offensive_shift_description": "При наведении на существо перемещает за его спину.",
   "reddequs_modifier_offensive_shift_name": "Атакующий сдвиг",
   "reddequs_modifier_passive_defensive_shift_description": "Резервирует часть максимального эйтра, чтобы держать наготове заряд автоматического защитного сдвига.",

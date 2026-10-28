@@ -1,5 +1,7 @@
 > Skill update 27.10.2026: section 4 and ABILITY_SKILLS.md replace the previous shared-skill design. All Shift formulas read Shift level; all Telekinesis formulas read Telekinesis level. Later historical singular-skill references are interpreted per ability.
 
+> Modifier update 28.10.2026: [Telekinesis Impulse](TELEKINESIS_IMPULSE.md) adds passive physical weapon projectile enhancement (10 Eitr, 1.75x launch velocity, 1.5x direct damage, five Telekinesis Rune Hides to learn). It requires awakening, learned/assigned Telekinesis and the learned/enabled modifier; it is independent of selection, Mark visibility and skill level, and awards no extra XP. The report records actual native API inspection, unsupported cases and outstanding live acceptance.
+
 > Updated for the permanent Mark task. Sections 26–37 and milestones 7–9 replace the former item/equipment design.
 
 # Reddeq's Utility Sorcery — Technical Specification v0.1

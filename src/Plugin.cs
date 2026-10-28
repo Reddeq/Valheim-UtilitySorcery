@@ -31,6 +31,7 @@ namespace ReddeqsUtilitySorcery
         private SorceryInput input;
         private SorceryEffectSystem sorceryEffects;
         private TelekinesisNetworkManager telekinesisNetwork;
+        private ImpulseService impulse;
         private ShiftEffectsSystem shiftEffects;
         private DefensiveShiftService defensiveShifts;
         private SorceryAwakeningService awakening;
@@ -38,6 +39,7 @@ namespace ReddeqsUtilitySorcery
         private DreamManager dreams;
         private DreamPotion dreamPotion;
         private SorceryUI sorceryUI;
+        private TranceAssetRegistry skillIcons;
         private Audio.TranceAudioController tranceAudio;
         private ProgressionDebugNetwork progressionDebug;
         private SorcerersMarkVisualAssets markVisualAssets;
@@ -69,7 +71,12 @@ namespace ReddeqsUtilitySorcery
                 dreamPotion = new DreamPotion(dreamConfig, Logger);
                 var abilities = new AbilityRegistry(message => Logger.LogError(message));
                 shiftEffects = new ShiftEffectsSystem(config, Logger, abilities);
-                var skills = AbilitySkills.Register();
+                // Skills reuse the exact ability rune loader, including local overrides.
+                // Dedicated servers register native skills without creating UI textures.
+                if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null
+                    && !(ZNet.instance && ZNet.instance.IsDedicated()))
+                    skillIcons = new TranceAssetRegistry(Logger, effectRegistry, bakeRuneColors: true);
+                var skills = AbilitySkills.Register(skillIcons != null ? skillIcons.Rune : (Func<string, Sprite>)null);
                 var progression = new SorceryPersistence(Logger);
                 awakening = new SorceryAwakeningService(progression, config);
                 var defenseConfig = new DefensiveShiftConfig(Config);
@@ -82,6 +89,8 @@ namespace ReddeqsUtilitySorcery
                 var offensiveConfig = new OffensiveShiftConfig(Config);
                 abilities.Register(new ShiftAbility(config, progression, Logger, shiftEffects, offensiveConfig));
                 var telekinesisConfig = new TelekinesisConfig(Config);
+                var impulseConfig = new ImpulseConfig(Config);
+                impulse = new ImpulseService(impulseConfig, progression, Logger);
                 telekinesisNetwork = gameObject.AddComponent<TelekinesisNetworkManager>();
                 telekinesisNetwork.Initialize(telekinesisConfig, Logger);
                 abilities.Register(new TelekinesisAbility(telekinesisConfig));
@@ -90,6 +99,12 @@ namespace ReddeqsUtilitySorcery
                 var access = new TranceAccessService(progression, config);
                 var progressionService = new ProgressionService(progression, abilities, config);
                 var resources = new ResourceProgressionService(progression, progressionService, access, earlyConfig, Logger);
+                resources.Register(new ResourceProgressionService.Requirement
+                {
+                    Ability = AbilityIds.Telekinesis, Modifier = ModifierIds.Impulse,
+                    Item = SorceryPrefabIds.Items.TelekinesisRuneHide, Amount = () => impulseConfig.UnlockCost.Value,
+                    Prerequisite = data => data.FirstAwakeningCompleted && SorceryProgression.FindAbility(data, AbilityIds.Telekinesis) != null
+                });
                 foreach (var id in new[] { ModifierIds.ActiveDefensiveShift, ModifierIds.PassiveDefensiveShift })
                     resources.Register(new ResourceProgressionService.Requirement
                     {
@@ -122,6 +137,8 @@ namespace ReddeqsUtilitySorcery
                 {
                     sorceryEffects = gameObject.AddComponent<SorceryEffectSystem>();
                     sorceryEffects.Initialize(effectSettings, effectRegistry, Logger);
+                    impulse.Visuals = gameObject.AddComponent<ImpulseVfx>();
+                    impulse.Visuals.Initialize(Logger, effectRegistry.Resolve(AbilityIds.Telekinesis).Primary);
                     sorceryUI = gameObject.AddComponent<SorceryUI>();
                     sorceryUI.Initialize(progression, abilities, awakening, access, progressionService, resources, Logger, effectRegistry);
                     tranceAudio = gameObject.AddComponent<Audio.TranceAudioController>();
@@ -178,6 +195,8 @@ namespace ReddeqsUtilitySorcery
             dreamPotion?.Dispose();
             if (dreams) { dreams.enabled = false; Destroy(dreams); }
             TelekinesisImpactHandler.StopAll();
+            impulse?.Dispose();
+            impulse = null;
             if (telekinesisNetwork) { telekinesisNetwork.Shutdown(); Destroy(telekinesisNetwork); }
             if (sorceryEffects) { sorceryEffects.Shutdown(); Destroy(sorceryEffects); }
             AbilityEffectEvents.Log = null;
@@ -189,6 +208,8 @@ namespace ReddeqsUtilitySorcery
             awakening = null;
             shiftEffects?.Dispose();
             markVisualAssets?.Dispose();
+            skillIcons?.Dispose();
+            skillIcons = null;
             SorceryLocalization.Shutdown();
         }
     }

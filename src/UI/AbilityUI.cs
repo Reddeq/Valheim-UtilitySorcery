@@ -9,6 +9,10 @@ namespace ReddeqsUtilitySorcery.UI
     {
         internal static string Description(AbilityParameterDefinition parameter)
         {
+            var impulse = Abilities.Telekinesis.ImpulseService.Current?.Config;
+            if (impulse != null && parameter.Id == ModifierIds.Impulse)
+                return SorceryLocalization.Format(parameter.DescriptionToken, (impulse.VelocityMultiplier.Value - 1) * 100,
+                    (impulse.DirectDamageMultiplier.Value - 1) * 100, impulse.EitrCost.Value);
             var config = DefensiveShiftService.Current?.Config;
             if (config != null && parameter.Id == ModifierIds.ActiveDefensiveShift)
                 return SorceryLocalization.Format(parameter.DescriptionToken, config.ActiveDefensiveShiftDistance.Value,

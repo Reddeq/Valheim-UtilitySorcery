@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Jotunn.Configs;
 using Jotunn.Managers;
+using UnityEngine;
 using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Localization;
 
@@ -29,13 +30,14 @@ namespace ReddeqsUtilitySorcery.Skills
                 }
             };
 
-        internal static SkillService Register()
+        internal static SkillService Register(Func<string, Sprite> resolveIcon = null)
         {
             var types = new Dictionary<string, global::Skills.SkillType>(StringComparer.Ordinal);
             foreach (var entry in CreateConfigs())
             {
                 // Jotunn AddSkill throws on duplicate UID. Reuse registered definitions,
                 // including after partial startup failure, without touching player saves.
+                entry.Value.Icon = resolveIcon?.Invoke(entry.Key);
                 var existing = SkillManager.Instance.GetSkill(entry.Value.Identifier);
                 var type = existing != null ? existing.m_skill : SkillManager.Instance.AddSkill(entry.Value);
                 if (type == global::Skills.SkillType.None)
