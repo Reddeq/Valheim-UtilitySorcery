@@ -1,4 +1,5 @@
 using System;
+using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using ReddeqsUtilitySorcery.Effects;
@@ -8,106 +9,253 @@ namespace ReddeqsUtilitySorcery.Audio
 {
     internal sealed class AbilitySFXController : IDisposable
     {
+        internal const int ActionVoices = 6, CatchVoices = 3, RecallVoices = 4;
         private readonly SorceryAudioRegistry registry;
         private readonly SorceryEffectConfig config;
-        private readonly AudioSource source;
-        private readonly AudioSource holdSource;
-        private Player holdingPlayer;
+        private readonly ManualLogSource log;
+        private readonly GameObject sounds;
+        private readonly AudioSource feedback, holdSource;
+        private readonly AudioSource[] actions = new AudioSource[ActionVoices], catches = new AudioSource[CatchVoices];
+        private readonly RecallVoice[] recalls = new RecallVoice[RecallVoices];
+        private readonly RecallSfxSlots recallSlots = new RecallSfxSlots(RecallVoices);
+        private readonly SfxVoiceBudget actionBudget = new SfxVoiceBudget(ActionVoices), catchBudget = new SfxVoiceBudget(CatchVoices);
+        private readonly AbilitySfxState state = new AbilitySfxState();
+        private readonly SfxGain holdGain = new SfxGain();
+        private Player localPlayer, holdingPlayer;
         private Rigidbody heldBody;
-        private float nextError;
-        internal AbilitySFXController(SorceryAudioRegistry registry, SorceryEffectConfig config, GameObject owner)
+        private ZNetView heldView;
+        private float holdStarted, prepareDuration, nextError;
+        private bool preparing, stoppingHold, disposed, errorLogged;
+
+        private sealed class RecallVoice
         {
-            this.registry = registry; this.config = config;
-            // Keep feedback away from any filters attached to the plugin object.
-            var sounds = new GameObject("SorceryAbilityFeedbackAudio");
+            internal AudioSource Source;
+            internal readonly SfxGain Gain = new SfxGain();
+            internal Guid Id;
+            internal Rigidbody Body;
+            internal RecallFlight Flight;
+            internal float InitialRemaining, Envelope;
+            internal bool Bed, Retiring;
+        }
+
+        internal AbilitySFXController(SorceryAudioRegistry registry, SorceryEffectConfig config, GameObject owner, ManualLogSource log)
+        {
+            this.registry = registry; this.config = config; this.log = log;
+            // No inherited plugin filters, environmental reverb or shared mixer effects.
+            sounds = new GameObject("SorceryAbilityFeedbackAudio");
             sounds.transform.SetParent(owner.transform, false);
-            source = sounds.AddComponent<AudioSource>();
-            holdSource = sounds.AddComponent<AudioSource>();
-            ConfigureDrySource(source);
-            ConfigureDrySource(holdSource);
+            feedback = CreateSource(); holdSource = CreateSource();
             holdSource.loop = true;
+            for (var i = 0; i < actions.Length; i++) actions[i] = CreateSource();
+            for (var i = 0; i < catches.Length; i++) catches[i] = CreateSource();
+            for (var i = 0; i < recalls.Length; i++) recalls[i] = new RecallVoice { Source = CreateSource() };
             AbilityEffectEvents.Raised += OnEvent;
         }
-        private static void ConfigureDrySource(AudioSource source)
+        private AudioSource CreateSource()
         {
+            var source = sounds.AddComponent<AudioSource>();
             source.playOnAwake = false; source.loop = false; source.spatialBlend = 0f;
-            // New Unity sources participate in environmental reverb by default.
-            // These supplied feedback clips must play dry, including inside buildings.
             source.outputAudioMixerGroup = null;
-            source.bypassEffects = true;
-            source.bypassListenerEffects = true;
-            source.bypassReverbZones = true;
-            source.reverbZoneMix = 0f;
-            source.dopplerLevel = 0f;
-            source.pitch = 1f;
+            source.bypassEffects = true; source.bypassListenerEffects = true;
+            source.bypassReverbZones = true; source.reverbZoneMix = 0f;
+            source.dopplerLevel = 0f; source.pitch = 1f;
+            return source;
         }
         private void OnEvent(AbilityEffectEvent message)
         {
-            // UI feedback and errors belong exclusively to the initiating player.
-            if (!message.Player || message.Player != Player.m_localPlayer) return;
-            if (message.AbilityId == AbilityIds.Telekinesis)
+            if (disposed || !message.Player || message.Player != Player.m_localPlayer) return;
+            try
             {
-                if (message.Kind == AbilityEffectKind.Grabbed) StartHolding(message.Player, message.Body);
-                else if (message.Kind == AbilityEffectKind.Released || message.Kind == AbilityEffectKind.Thrown
-                    || message.Kind == AbilityEffectKind.Interrupted || message.Kind == AbilityEffectKind.Deactivated) StopHolding();
+                if (localPlayer != message.Player) { Reset(); localPlayer = message.Player; }
+                var command = state.Receive(message.Kind, message.AbilityId, message.OperationId);
+                if (command == SfxCommand.None) return;
+                if (message.Kind == AbilityEffectKind.Selected) PlayFeedback(SorceryAudioIds.AbilitySwitch);
+                switch (command)
+                {
+                    case SfxCommand.Hold:
+                    case SfxCommand.Prepare: StartHolding(message, command == SfxCommand.Prepare); break;
+                    case SfxCommand.Release: StopHolding(0.12f); break;
+                    case SfxCommand.Interrupt: StopHolding(0.035f); break;
+                    case SfxCommand.Launch:
+                        StopHolding(0.035f);
+                        PlayVoice(actions, actionBudget, AbilitySfxState.Sound(message.Kind), config.ImpulseVolume.Value);
+                        break;
+                    case SfxCommand.Feedback:
+                        if (message.Kind == AbilityEffectKind.ImpulseCommitted)
+                            PlayVoice(actions, actionBudget, SorceryAudioIds.Impulse, config.ImpulseVolume.Value);
+                        else if (Time.unscaledTime >= nextError)
+                        { nextError = Time.unscaledTime + 0.4f; PlayFeedback(SorceryAudioIds.AbilityError); }
+                        break;
+                    case SfxCommand.RecallStart: StartRecall(message); break;
+                    case SfxCommand.RecallCaught:
+                        EndRecall(message.OperationId);
+                        PlayVoice(catches, catchBudget, SorceryAudioIds.RecallCatch, config.RecallCatchVolume.Value);
+                        break;
+                    case SfxCommand.RecallCancel: EndRecall(message.OperationId); break;
+                }
             }
-            if (message.Kind == AbilityEffectKind.Selected) StopHolding();
-            string id;
-            switch (message.Kind)
-            {
-                case AbilityEffectKind.Failed:
-                    if (Time.unscaledTime < nextError) return;
-                    nextError = Time.unscaledTime + 0.4f; id = SorceryAudioIds.AbilityError; break;
-                case AbilityEffectKind.Selected: id = SorceryAudioIds.AbilitySwitch; break;
-                case AbilityEffectKind.Grabbed: id = SorceryAudioIds.TelekinesisGrab; break;
-                case AbilityEffectKind.Thrown: id = SorceryAudioIds.TelekinesisThrow; break;
-                case AbilityEffectKind.Released: id = SorceryAudioIds.TelekinesisRelease; break;
-                default: return;
-            }
+            catch (Exception error) { Report(error); Dispose(); }
+        }
+        private void PlayFeedback(string id)
+        {
             var clip = registry.Resolve(id);
-            if (!source || !clip || config.Volume.Value <= 0f) return;
-            // PlayOneShot stacks voices: the one-second error clip outlives its
-            // 0.4-second cooldown and repeated presses produce delayed overlapping tails.
-            // One feedback voice replaces the previous sound instead of accumulating it.
-            source.Stop();
-            source.clip = clip;
-            source.volume = config.Volume.Value;
+            if (!feedback || !clip || config.Volume.Value <= 0) return;
+            // Feedback may replace feedback, but never an action or a catch tail.
+            feedback.Stop(); feedback.clip = clip; feedback.volume = config.Volume.Value; feedback.Play();
+        }
+        private void PlayVoice(AudioSource[] pool, SfxVoiceBudget budget, string id, float relativeVolume)
+        {
+            var clip = registry.Resolve(id);
+            if (!clip || config.Volume.Value <= 0 || relativeVolume <= 0) return;
+            var source = pool[budget.Acquire(Time.unscaledTime, clip.length)];
+            source.Stop(); source.clip = clip; source.volume = config.Volume.Value*relativeVolume;
             source.Play();
         }
-        private void StartHolding(Player player, Rigidbody body)
+        private void StartHolding(AbilityEffectEvent message, bool prepare)
         {
-            if (holdingPlayer == player && heldBody == body && holdSource && holdSource.isPlaying) return;
-            StopHolding();
-            var clip = registry.Resolve(SorceryAudioIds.TelekinesisLoop);
-            if (!holdSource || !clip || !body) return;
-            holdingPlayer = player;
-            heldBody = body;
-            holdSource.clip = clip;
-            holdSource.volume = config.Volume.Value;
-            holdSource.Play();
+            if (!message.Body || !holdSource) return;
+            if (holdingPlayer == message.Player && heldBody == message.Body && preparing == prepare && !stoppingHold) return;
+            var clip = registry.Resolve(AbilitySfxState.Sound(message.Kind));
+            if (!clip) return;
+            // One loop for the local player; a new hold replaces the old operation.
+            ClearSource(holdSource); holdGain.Clear();
+            holdingPlayer = message.Player; heldBody = message.Body;
+            heldView = heldBody.GetComponent<ZNetView>();
+            preparing = prepare; stoppingHold = false; holdStarted = Time.unscaledTime;
+            prepareDuration = Mathf.Max(0.08f,message.DurationHint);
+            holdGain.To(1,prepare ? 0.08f : 0.12f);
+            holdSource.clip = clip; holdSource.volume = 0; holdSource.Play();
         }
-        private void StopHolding()
+        private void StopHolding(float seconds)
         {
-            if (holdSource) { holdSource.Stop(); holdSource.clip = null; }
-            holdingPlayer = null;
-            heldBody = null;
+            if (!holdingPlayer || stoppingHold) return;
+            stoppingHold = true; holdGain.To(0,seconds);
         }
+        private void StartRecall(AbilityEffectEvent message)
+        {
+            var clip = registry.Resolve(SorceryAudioIds.RecallFlight);
+            if (!clip || !message.Body) return;
+            var flight = message.Body.GetComponent<RecallFlight>();
+            if (!flight) return;
+            // Extra operations remain silent instead of stealing a return already heard.
+            var slot = recallSlots.Acquire(message.OperationId);
+            if (slot < 0) return;
+            var voice = recalls[slot];
+            voice.Id = message.OperationId; voice.Body = message.Body;
+            voice.Flight = flight; voice.Retiring = false;
+            voice.Envelope = 0;
+            voice.InitialRemaining = Mathf.Max(0.06f,message.DurationHint);
+            voice.Bed = RecallAudioTiming.NeedsBed(clip.length, voice.InitialRemaining);
+            voice.Gain.Clear(); voice.Gain.To(1,0.06f);
+            voice.Source.clip = clip; voice.Source.loop = voice.Bed; voice.Source.pitch = 1f; voice.Source.volume = 0;
+            voice.Source.timeSamples = Mathf.RoundToInt((voice.Bed ? RecallAudioTiming.QuietStart
+                : RecallAudioTiming.Offset(clip.length,voice.InitialRemaining))*clip.frequency);
+            voice.Source.Play();
+        }
+        private void EndRecall(Guid id)
+        {
+            var slot = recallSlots.Find(id);
+            if (slot >= 0 && !recalls[slot].Retiring) Retire(recalls[slot]);
+        }
+        private static void Retire(RecallVoice voice)
+        { voice.Retiring = true; voice.Gain.To(0,0.04f); }
         internal void Tick()
         {
-            // Apply volume even when only a one-shot is playing, or no hold exists.
-            if (source) source.volume = config.Volume.Value;
-            // Events normally stop the loop. Guard destroyed Unity objects/world changes
-            // too, including destruction before an end event can identify the player.
-            if (!holdingPlayer) { if (!ReferenceEquals(holdingPlayer, null)) StopHolding(); return; }
-            if (!heldBody || holdingPlayer != Player.m_localPlayer || !PlayerAuthority.IsLocalOwner(holdingPlayer)
-                || holdingPlayer.IsDead() || holdingPlayer.IsTeleporting()) { StopHolding(); return; }
-            if (holdSource) holdSource.volume = config.Volume.Value;
+            if (disposed) return;
+            try { TickCore(); }
+            catch (Exception error) { Report(error); Dispose(); }
+        }
+        private void TickCore()
+        {
+            var dt = Time.unscaledDeltaTime;
+            var master = config.Volume.Value;
+            if (localPlayer != Player.m_localPlayer || !localPlayer)
+            { Reset(); localPlayer = Player.m_localPlayer; return; }
+            var alive = LocalAlive(localPlayer);
+            if (feedback) feedback.volume = alive ? master : 0;
+            UpdateVoices(actions, alive ? master*config.ImpulseVolume.Value : 0);
+            UpdateVoices(catches, alive ? master*config.RecallCatchVolume.Value : 0);
+            if (holdSource && holdSource.clip)
+            {
+                if (!alive || !heldBody || !heldView || !heldView.IsValid() || !heldView.IsOwner())
+                { if (!stoppingHold) { stoppingHold = true; holdGain.To(0,0.035f); } }
+                var progress = preparing ? Mathf.Clamp01((Time.unscaledTime-holdStarted)/prepareDuration) : 1;
+                holdSource.volume = master*config.HoldVolume.Value*holdGain.Tick(dt)*(preparing ? Mathf.Lerp(0.65f,1.15f,progress) : 1);
+                holdSource.pitch = preparing ? Mathf.Lerp(1,1.04f,progress) : 1;
+                if (stoppingHold && holdGain.Value <= 0)
+                { ClearSource(holdSource); holdingPlayer = null; heldBody = null; heldView = null; }
+            }
+            foreach (var voice in recalls)
+            {
+                if (voice.Id == Guid.Empty) continue;
+                if (!voice.Retiring && (!alive || !voice.Body || !voice.Flight || !voice.Flight.enabled)) Retire(voice);
+                var envelope = voice.Envelope;
+                if (!voice.Retiring)
+                {
+                    envelope = 1;
+                    var remaining = voice.Flight.AudioSecondsRemaining;
+                    var clip = voice.Source.clip;
+                    if (voice.Bed)
+                    {
+                        if (!RecallAudioTiming.NeedsBed(clip.length, remaining))
+                        {
+                            voice.Bed = false; voice.Source.loop = false;
+                            voice.Source.timeSamples = Mathf.RoundToInt(RecallAudioTiming.Offset(clip.length,remaining)*clip.frequency);
+                        }
+                        else
+                        {
+                            var position = voice.Source.timeSamples/(float)clip.frequency;
+                            if (position >= RecallAudioTiming.QuietEnd)
+                            { position = RecallAudioTiming.QuietStart; voice.Source.timeSamples = Mathf.RoundToInt(position*clip.frequency); }
+                            // Fade around the quiet-region seek; never replay the loud finale in a loop.
+                            envelope = RecallAudioTiming.BedGain(position);
+                        }
+                    }
+                    envelope *= Mathf.Lerp(0.65f,1,1-Mathf.Clamp01(remaining/voice.InitialRemaining));
+                    voice.Envelope = envelope;
+                }
+                voice.Source.volume = master*config.RecallVolume.Value*voice.Gain.Tick(dt)*envelope;
+                if (voice.Retiring && voice.Gain.Value <= 0) ClearRecall(voice);
+            }
+        }
+        private static bool LocalAlive(Player player) => PlayerAuthority.IsWorldReady && PlayerAuthority.IsLocalOwner(player)
+            && !player.IsDead() && !player.IsTeleporting();
+        private static void UpdateVoices(AudioSource[] voices, float volume)
+        {
+            foreach (var source in voices)
+            {
+                if (!source) continue;
+                source.volume = volume;
+                if (source.clip && !source.isPlaying) source.clip = null;
+            }
+        }
+        private static void ClearSource(AudioSource source)
+        { if (source) { source.Stop(); source.clip = null; } }
+        private void ClearRecall(RecallVoice voice)
+        {
+            ClearSource(voice.Source); voice.Gain.Clear();
+            recallSlots.Release(voice.Id);
+            voice.Id = Guid.Empty; voice.Body = null; voice.Flight = null;
+        }
+        private void Reset()
+        {
+            ClearSource(holdSource); holdGain.Clear(); holdingPlayer = null; heldBody = null; heldView = null;
+            ClearSource(feedback);
+            foreach (var source in actions) ClearSource(source);
+            foreach (var source in catches) ClearSource(source);
+            foreach (var voice in recalls) ClearRecall(voice);
+            state.Clear(); nextError = 0;
+        }
+        private void Report(Exception error)
+        {
+            if (errorLogged) return;
+            errorLogged = true; log.LogWarning("Sorcery SFX failed; gameplay is unaffected: " + error);
         }
         public void Dispose()
         {
-            AbilityEffectEvents.Raised -= OnEvent;
-            StopHolding();
-            if (source) { source.Stop(); UnityEngine.Object.Destroy(source.gameObject); }
+            if (disposed) return;
+            disposed = true; AbilityEffectEvents.Raised -= OnEvent; Reset();
+            if (sounds) UnityEngine.Object.Destroy(sounds);
         }
     }
 }

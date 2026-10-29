@@ -5,7 +5,7 @@ namespace ReddeqsUtilitySorcery.Creatures
     internal sealed class RunicDeerConfig
     {
         internal readonly ConfigEntry<bool> Enabled;
-        internal readonly ConfigEntry<float> SpawnChance, SpawnInterval, ShiftDistance, MeleeCooldown, ParticleIntensity, SoundDistance;
+        internal readonly ConfigEntry<float> SpawnChance, SpawnInterval, ShiftDistance, MeleeCooldown, ParticleIntensity, SoundDistance, SoundVolume;
         internal readonly ConfigEntry<int> MaxSpawned, GroupSize;
         internal RunicDeerConfig(ConfigFile file)
         {
@@ -18,7 +18,8 @@ namespace ReddeqsUtilitySorcery.Creatures
             ShiftDistance = Number(file, "ShiftDistance", 10, 1, 10, "Maximum actual displacement in metres.");
             MeleeCooldown = Number(file, "MeleeCooldown", 5, 0, 60, "Ordinary player melee Shift interval. Immunity never has a cooldown.");
             ParticleIntensity = file.Bind(SorceryConfigSections.RunicDeerVisual, "ParticleIntensity", 1f, new ConfigDescription("Local passive particle intensity.", new AcceptableValueRange<float>(0, 3)));
-            SoundDistance = file.Bind(SorceryConfigSections.RunicDeerVisual, "SoundDistance", 12f, new ConfigDescription("Local spatial sound range for future supplied audio.", new AcceptableValueRange<float>(1, 30)));
+            SoundDistance = file.Bind(SorceryConfigSections.RunicDeerVisual, "SoundDistance", 25f, new ConfigDescription("Audible range in metres for the continuous spatial deer ambience.", new AcceptableValueRange<float>(1, 30)));
+            SoundVolume = file.Bind(SorceryConfigSections.RunicDeerVisual, "SoundVolume", 0.35f, new ConfigDescription("Local volume of the continuous spatial deer ambience; zero mutes it.", new AcceptableValueRange<float>(0, 1)));
         }
         private static ConfigEntry<float> Number(ConfigFile file, string key, float value, float min, float max, string help) =>
             ConfigBindings.Server(file, SorceryConfigSections.RunicDeer, key, value, new ConfigDescription(help, new AcceptableValueRange<float>(min, max)));

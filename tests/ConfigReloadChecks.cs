@@ -43,7 +43,7 @@ internal static class ConfigReloadChecks
             check(obsolete.Count == 0, "obsolete config entries retain compatibility");
             check(ConfigReloadValidation.Timing(balance.Definition) == ConfigApplyTiming.NextAction, "Shift balance applies on next cast");
             check(ConfigReloadValidation.Timing(count.Definition) == ConfigApplyTiming.Restart, "debug ability registration requires restart");
-            check(ConfigReloadValidation.Timing(new ConfigDefinition("Progression", "RuneHideCraftingStation")) == ConfigApplyTiming.Restart, "rune hide station registration requires restart");
+            check(ConfigReloadValidation.Timing(new ConfigDefinition("DreamSystem", "PotionRecipeEnabled")) == ConfigApplyTiming.Restart, "dream recipe registration requires restart");
             check(ConfigReloadValidation.Timing(new ConfigDefinition("DreamSystem", "PotionRecipeEnabled")) == ConfigApplyTiming.Restart, "Dream Potion recipe registration requires restart");
             check(ConfigReloadValidation.Timing(new ConfigDefinition("RunicDeer", "SpawnChance")) == ConfigApplyTiming.Immediate, "RunicDeer spawn settings refresh without a second watcher");
             check(ConfigReloadValidation.Timing(new ConfigDefinition("RunicBear", "StoneRingDamage")) == ConfigApplyTiming.NextAction, "bear balance is snapshotted per cast through the existing reload service");

@@ -96,7 +96,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (!committed && PlayerAuthority.IsLocalOwner(player)) RegenTimer(player) = timer;
                 busy = false;
             }
-            if (committed) Visuals?.Track(projectile);
+            if (committed)
+            {
+                // The existing per-projectile payment receipt guards repeated Setup calls.
+                AbilityEffectEvents.Emit(AbilityEffectKind.ImpulseCommitted, player, AbilityIds.Telekinesis,
+                    body, Guid.NewGuid());
+                ShockwaveLaunch.Publish(view, Guid.NewGuid(), projectile.transform.position, nextVelocity, ShockwaveAction.ImpulseProjectile);
+                Visuals?.Track(projectile);
+            }
         }
 
         // Setup can be called again by weapon mods. Preserve the CURRENT flight state,

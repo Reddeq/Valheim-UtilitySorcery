@@ -32,6 +32,7 @@ internal static class AudioChecks
         check(Rejected(MakeWave(format: 3)), "non-PCM WAV is rejected");
         check(Rejected(MakeWave(bits: 8)), "non-16-bit WAV is rejected");
         check(Rejected(MakeWave(includeData: false)), "WAV without sample data is rejected");
+        TelekinesisAssets(check);
 
         check(ShiftSoundValidation.Accept(10, 10, new Vector3(0, 0, 0), new Vector3(20, 0, 0), 20),
             "owner sound accepts preserved origin after teleport");
@@ -43,6 +44,48 @@ internal static class AudioChecks
             "sound rejects implausibly remote origin");
         check(!ShiftSoundValidation.Accept(10, 10, default, default, float.PositiveInfinity),
             "sound rejects non-finite configured range");
+    }
+
+    private static void TelekinesisAssets(Action<bool,string> check)
+    {
+        var resources = new[] { SorceryAssets.Audio.TelekinesisLoop, SorceryAssets.Audio.Impulse,
+            SorceryAssets.Audio.Recall, SorceryAssets.Audio.RecallCatch };
+        foreach (var resource in resources)
+        {
+            using (var stream = typeof(ModConstants).Assembly.GetManifestResourceStream(resource))
+            using (var memory = new MemoryStream())
+            {
+                check(stream != null, "Telekinesis SFX embedded: " + resource);
+                stream.CopyTo(memory);
+                var bytes = memory.ToArray();
+                var pcm = WavPcm16.Decode(bytes);
+                check(pcm.SampleRate == 44100 && pcm.Channels == 2 && bytes[34] == 16 && bytes[35] == 0,
+                    "Telekinesis SFX is PCM16 stereo 44100 Hz: " + resource);
+                var peak = 0f;
+                foreach (var sample in pcm.Samples)
+                {
+                    if (float.IsNaN(sample) || float.IsInfinity(sample)) throw new Exception("Nonfinite PCM: " + resource);
+                    peak = Math.Max(peak,Math.Abs(sample));
+                }
+                check(peak > 0.001f && peak < 0.999f, "Telekinesis SFX has signal, headroom and no clipped samples: " + resource);
+                if (resource == SorceryAssets.Audio.RecallCatch)
+                    check(pcm.Samples.Length/pcm.Channels == 19404, "Recall catch contains one 0.44-second variation, not the 110-second collection");
+                if (resource == SorceryAssets.Audio.TelekinesisLoop)
+                {
+                    var steps = new float[pcm.Samples.Length-pcm.Channels];
+                    for (var i = 0; i < steps.Length; i++) steps[i] = Math.Abs(pcm.Samples[i+pcm.Channels]-pcm.Samples[i]);
+                    Array.Sort(steps);
+                    var seam = Math.Max(Math.Abs(pcm.Samples[0]-pcm.Samples[pcm.Samples.Length-2]),
+                        Math.Abs(pcm.Samples[1]-pcm.Samples[pcm.Samples.Length-1]));
+                    check(seam <= steps[(int)(steps.Length*0.99)], "hold loop seam is smaller than ordinary 99th-percentile adjacent sample steps");
+                }
+            }
+        }
+        var names = typeof(ModConstants).Assembly.GetManifestResourceNames();
+        check(Array.FindAll(names,n=>n==SorceryAssets.Audio.Impulse).Length == 1,
+            "one physical Impulse resource serves ordinary throw, Quick Throw and modifier");
+        check(!Array.Exists(names,n=>n==SorceryAssets.Audio.TelekinesisThrow || n==SorceryAssets.Audio.TelekinesisGrab),
+            "old throw and grab recordings are not embedded alongside the supplied SFX");
     }
 
     private static bool Rejected(byte[] bytes)

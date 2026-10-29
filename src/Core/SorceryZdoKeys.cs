@@ -9,6 +9,15 @@ namespace ReddeqsUtilitySorcery.Core
             public const string KeepAliveUntil = "reddeq.utilitysorcery.zdo.recall.keep_alive_until";
             public const string OwnershipLease = "reddeq.utilitysorcery.zdo.recall.ownership_lease.v1";
         }
+        // Cosmetic launch receipt v1; the actual object's native ZDO replicates it.
+        public static class Shockwave
+        {
+            public const string Operation = "reddeq.utilitysorcery.zdo.shockwave.operation.v1";
+            public const string Timestamp = "reddeq.utilitysorcery.zdo.shockwave.timestamp.v1";
+            public const string Position = "reddeq.utilitysorcery.zdo.shockwave.position.v1";
+            public const string Direction = "reddeq.utilitysorcery.zdo.shockwave.direction.v1";
+            public const string Action = "reddeq.utilitysorcery.zdo.shockwave.action.v1";
+        }
         public static class Impulse
         {
             public const string Applied = "reddeq.utilitysorcery.zdo.impulse.applied";

@@ -5,12 +5,12 @@
   "reddequs_item_runic_antler_name": "Рунный рог",
   "reddequs_item_runic_claw_description": "Медвежий коготь, наполненный силой.",
   "reddequs_item_runic_claw_name": "Рунный коготь",
-  "reddequs_item_runic_venison_description": "Оленина, приправленная порошком из рунного рога. Даёт небольшой запас эйтра.",
-  "reddequs_item_runic_venison_name": "Странная оленина",
-  "reddequs_item_shift_rune_hide_description": "Если обмотаться этими шкурами и войти в колдовской транс, можно открыть новые знания. Наверное.",
-  "reddequs_item_shift_rune_hide_name": "Шкура с руной сдвига",
-  "reddequs_item_sorcerers_potion_description": "Лучше не злоупотреблять.",
-  "reddequs_item_sorcerers_potion_name": "Зелье колдуна",
-  "reddequs_item_telekinesis_rune_hide_description": "Если обмотаться этими шкурами и войти в колдовской транс, можно открыть новые знания. Наверное.",
-  "reddequs_item_telekinesis_rune_hide_name": "Шкура с руной телекинеза"
+  "reddequs_item_trembling_neck_tail_description": "Так и норовит выбраться наружу.",
+  "reddequs_item_trembling_neck_tail_name": "Дрожащий хвост никса",
+  "reddequs_item_trembling_dust_description": "Так и норовит ускользнуть сквозь пальцы.",
+  "reddequs_item_trembling_dust_name": "Дрожащая пыль",
+  "reddequs_item_sorcery_dust_description": "Лучше не злоупотреблять.",
+  "reddequs_item_sorcery_dust_name": "Колдовская пыль",
+  "reddequs_item_weightless_dust_description": "Не использовать на ветру.",
+  "reddequs_item_weightless_dust_name": "Невесомая пыль"
 }

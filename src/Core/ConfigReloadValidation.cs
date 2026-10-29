@@ -12,8 +12,7 @@ namespace ReddeqsUtilitySorcery.Core
     {
         internal static ConfigApplyTiming Timing(ConfigDefinition definition)
         {
-            if (definition.Section == SorceryConfigSections.Progression && definition.Key == "RuneHideCraftingStation"
-                || definition.Section == SorceryConfigSections.DreamSystem && definition.Key == "PotionRecipeEnabled") return ConfigApplyTiming.Restart;
+            if (definition.Section == SorceryConfigSections.DreamSystem && definition.Key == "PotionRecipeEnabled") return ConfigApplyTiming.Restart;
             if (definition.Section == SorceryConfigSections.Debug && definition.Key == "AbilityCount"
                 || definition.Section == SorceryConfigSections.DreamSystem && (definition.Key == "InstanceCount"
                 || definition.Key == "RoomSize" || definition.Key == "DungeonBaseHeight"

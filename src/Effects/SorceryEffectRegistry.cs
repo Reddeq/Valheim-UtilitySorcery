@@ -24,13 +24,26 @@ namespace ReddeqsUtilitySorcery.Effects
     internal sealed class SorceryEffectConfig
     {
         internal ConfigEntry<float> Particles, BaseBrightness, HoldBrightness, Highlight, Volume;
+        internal ConfigEntry<float> HoldVolume, ImpulseVolume, RecallVolume, RecallCatchVolume;
+        internal ConfigEntry<bool> ShockwaveEnabled;
+        internal ConfigEntry<float> ShockwaveIntensity;
+        internal ConfigEntry<ShockwaveQuality> ShockwaveQuality;
         internal SorceryEffectConfig(ConfigFile file)
         {
+            ShockwaveEnabled = file.Bind(SorceryConfigSections.SorceryEffects, "ShockwaveEnabled", true,
+                "Client-local launch shockwaves for Impulse and both throws. Independent of QuickThrow.EnableVfx and SFX volume.");
+            ShockwaveIntensity = Number(file, "ShockwaveIntensity", 1f, 0f, 2f);
+            ShockwaveQuality = file.Bind(SorceryConfigSections.SorceryEffects, "ShockwaveQuality", Effects.ShockwaveQuality.High,
+                "Client-local: High uses native distortion if supported (otherwise Low); Low imitates a wave without refraction; Off disables. Applied live.");
             Particles = Number(file, "ParticleIntensity", 1f, 0f, 2f);
             BaseBrightness = Number(file, "BaseMarkBrightness", 1f, 0f, 3f);
             HoldBrightness = Number(file, "MaximumHoldBrightness", 2f, 1f, 4f);
             Highlight = Number(file, "ObjectHighlight", 0.15f, 0f, 0.5f);
             Volume = Number(file, "SfxVolume", 0.7f, 0f, 1f);
+            HoldVolume = Number(file, "HoldSfxVolume", 0.18f, 0f, 2f);
+            ImpulseVolume = Number(file, "ImpulseSfxVolume", 0.9f, 0f, 2f);
+            RecallVolume = Number(file, "RecallSfxVolume", 0.65f, 0f, 2f);
+            RecallCatchVolume = Number(file, "RecallCatchSfxVolume", 1f, 0f, 2f);
         }
         private static ConfigEntry<float> Number(ConfigFile file, string key, float value, float min, float max) =>
             file.Bind(SorceryConfigSections.SorceryEffects, key, value, new ConfigDescription("Client-local cosmetic setting.", new AcceptableValueRange<float>(min, max)));

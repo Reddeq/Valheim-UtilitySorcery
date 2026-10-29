@@ -6,11 +6,11 @@ namespace ReddeqsUtilitySorcery.Core
         public static class Items
         {
             public const string RunicAntler = "ReddeqUS_RunicAntler";
-            public const string ShiftRuneHide = "ReddeqUS_ShiftRuneHide";
+            public const string TremblingDust = "ReddeqUS_TremblingDust";
             public const string RunicClaw = "ReddeqUS_RunicClaw";
-            public const string TelekinesisRuneHide = "ReddeqUS_TelekinesisRuneHide";
-            public const string RunicVenison = "ReddeqUS_RunicVenison";
-            public const string SorcerersPotion = "ReddeqUS_SorcerersPotion";
+            public const string WeightlessDust = "ReddeqUS_WeightlessDust";
+            public const string TremblingNeckTail = "ReddeqUS_TremblingNeckTail";
+            public const string SorceryDust = "ReddeqUS_SorceryDust";
             public const string DreamPotion = "ReddeqUS_DreamPotion";
         }
 

@@ -19,7 +19,7 @@ namespace ReddeqsUtilitySorcery.Effects
             internal ZNetView View;
             internal Vector3 Previous;
             internal float Deadline, NextPoll;
-            internal bool Active;
+            internal bool Active, ShockwaveObserved;
         }
         private static readonly AccessTools.FieldRef<Projectile, bool> DidHit = AccessTools.FieldRefAccess<Projectile, bool>("m_didHit");
         private readonly List<Flight> flights = new List<Flight>();
@@ -78,6 +78,10 @@ namespace ReddeqsUtilitySorcery.Effects
                     Activate(flight, position);
                 }
                 if (!flight.View || !flight.View.IsValid()) { flights.RemoveAt(i); continue; }
+                // Applied can replicate before the cosmetic receipt. Retry briefly using the
+                // original timestamp/position, never the moving replica's current position.
+                if (!flight.ShockwaveObserved && Time.time <= flight.Deadline)
+                    flight.ShockwaveObserved = ShockwaveLaunch.Observe(flight.View.GetZDO(), null, ShockwaveAction.ImpulseProjectile);
                 if (++visible <= MaximumVisible)
                 {
                     var distance = Vector3.Distance(flight.Previous, position);

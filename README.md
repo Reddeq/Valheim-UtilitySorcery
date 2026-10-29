@@ -2,9 +2,9 @@
 
 # Reddeq's Utility Sorcery
 
-**0.6.2** improves [Quick Throw combat](docs/TELEKINESIS_QUICK_THROW.md): collider-point target visibility, a 0.12 s visibility grace without turning through obstacles, filtered target motion and shorter prediction fallbacks. Default steering is 50 degrees/s over 0.7 s, with a 35-degree applied-turn budget, weaker mass penalty and a bounded close-range boost. Optional Near-Miss Assist can confirm a gap of up to 0.30 m against the original small target through the existing server damage/receipt path; insufficient server geometry is rejected. Local combat diagnostics and brief debug markers support manual acceptance. Hold time, 10 m item search, 20 Eitr, 50 reference launch power/speed and five-hide learning cost are unchanged. All peers must update. Existing cfg values are preserved; explicitly set 50/0.7 for the new steering defaults. Live combat/physics/multiplayer acceptance remains required.
+**0.6.2** improves [Quick Throw combat](docs/TELEKINESIS_QUICK_THROW.md): collider-point target visibility, a 0.12 s visibility grace without turning through obstacles, filtered target motion and shorter prediction fallbacks. Default steering is 50 degrees/s over 0.7 s, with a 35-degree applied-turn budget, weaker mass penalty and a bounded close-range boost. Optional Near-Miss Assist can confirm a gap of up to 0.30 m against the original small target through the existing server damage/receipt path; insufficient server geometry is rejected. Local combat diagnostics and brief debug markers support manual acceptance. Hold time, 10 m item search, 20 Eitr, 50 reference launch power/speed and five-portion learning cost are unchanged. All peers must update. Existing cfg values are preserved; explicitly set 50/0.7 for the new steering defaults. Live combat/physics/multiplayer acceptance remains required.
 
-**0.6.0** adds [Telekinesis Quick Throw](docs/TELEKINESIS_QUICK_THROW.md). Learn for five Telekinesis Rune Hides and enable in trance. With Telekinesis selected, tap to capture/release or hold for 0.7 seconds to launch the nearest suitable visible object within 10 m toward the crosshair. A successful launch costs 20 Eitr and grants the usual throw XP; no holding cost or XP. Light objects approach 50 m/s, with existing mass response and damage caps. Ships/carts are excluded from Quick Throw. All peers must update; live game acceptance remains required.
+**0.6.0** adds [Telekinesis Quick Throw](docs/TELEKINESIS_QUICK_THROW.md). Learn for five Weightless Dust and enable in trance. With Telekinesis selected, tap to capture/release or hold for 0.7 seconds to launch the nearest suitable visible object within 10 m toward the crosshair. A successful launch costs 20 Eitr and grants the usual throw XP; no holding cost or XP. Light objects approach 50 m/s, with existing mass response and damage caps. Ships/carts are excluded from Quick Throw. All peers must update; live game acceptance remains required.
 
 **0.5.10** completes the next [Recall stabilization pass](docs/RECALL_STABILIZATION.md): native drop attempts always release tracking; uncertain inventory outcomes never recreate a world item; late ZDO reception can register returning-weapon VFX without the original RPC. Missing character ZDOs can use authenticated native peer identity or an earlier, expiring verification. Balance remains unchanged, including **50 m/s** return speed. Live game acceptance is still required.
 
@@ -12,9 +12,9 @@
 
 **0.5.8** adds approved [Recall world retention](docs/TELEKINESIS_RECALL.md): only confirmed weapon projectiles and their native ItemDrops are kept instantiated. A distant/stalled projectile completes through native item respawn; a one-shot receipt prevents duplicate respawn callbacks. Ownership protection expires after disconnect. Return speed remains 50 m/s. Live multiplayer/item-count acceptance is still required; all peers need 0.5.8.
 
-**0.5.5** adds [Telekinesis Recall](docs/TELEKINESIS_RECALL.md): learn for five Telekinesis Rune Hides and enable independently of Impulse. Reserves 10 maximum Eitr after Passive Defensive Shift; confirmed reusable thrown weapons return as real world items after 0.5 seconds at 25 m/s, with no per-throw cost or return damage. Exact ItemData is transferred without stack merging. All peers need 0.5.5; live game/mod/multiplayer acceptance is still required.
+**0.5.5** adds [Telekinesis Recall](docs/TELEKINESIS_RECALL.md): learn for five Weightless Dust and enable independently of Impulse. Reserves 10 maximum Eitr after Passive Defensive Shift; confirmed reusable thrown weapons return as real world items after 0.5 seconds at 25 m/s, with no per-throw cost or return damage. Exact ItemData is transferred without stack merging. All peers need 0.5.5; live game/mod/multiplayer acceptance is still required.
 
-**0.5.4** adds [Telekinesis Impulse](docs/TELEKINESIS_IMPULSE.md): learn for five Telekinesis Rune Hides, enable in trance, and assign Telekinesis to any slot. Physical weapon projectiles cost 10 Eitr each for 1.75x launch velocity and 1.5x direct damage; no extra Telekinesis XP. Selected Shift and a hidden Mark do not disable it. All peers need 0.5.4. Live weapon/mod/multiplayer acceptance remains required.
+**0.5.4** adds [Telekinesis Impulse](docs/TELEKINESIS_IMPULSE.md): learn for five Weightless Dust, enable in trance, and assign Telekinesis to any slot. Physical weapon projectiles cost 10 Eitr each for 1.75x launch velocity and 1.5x direct damage; no extra Telekinesis XP. Selected Shift and a hidden Mark do not disable it. All peers need 0.5.4. Live weapon/mod/multiplayer acceptance remains required.
 
 ![Sorcerer's Mark — mod icon](icon.png)
 
@@ -40,11 +40,11 @@ Test build **0.3.2** fixes water surfaces blocking Telekinesis capture rays. See
 - Crosshair targeting, thin visibility rays, surface search, capsule clearance and Air Shift.
 - English/Russian localization; debug tools disabled by default.
 
-After the first successful Sorcerer's Potion, the character permanently owns the Mark and receives its configured maximum-Eitr bonus. It is not an inventory/equipment item.
+After the first successful use of Sorcery Dust, the character permanently owns the Mark and receives its configured maximum-Eitr bonus. It is not an inventory/equipment item.
 Sit on the ground or furniture and press your configured UseAbility key to open an unlocked Sorcery Trance.
-Drink Sorcerer's Potion once to permanently unlock trance and receive the first slot if you have none.
-Craft it at a level-1 cauldron from Hard Antler, Deer Trophy, Dandelion and Thistle (one each).
-Old/debug slots and learned abilities are preserved; repeated consumption is blocked without spending a potion.
+Use Sorcery Dust once to permanently unlock trance and receive the first slot if you have none.
+Craft one portion at a level-1 workbench from one Greydwarf Shaman trophy. Its world model is a cloth flour sack; the icon shows white powder on parchment.
+Old/debug slots and learned abilities are preserved; repeated consumption is blocked without spending dust.
 Server-synchronized `[Progression] DebugMode=true` bypasses the trance unlock while still requiring sitting.
 Only administrators and the local host can grant/revoke abilities, modifiers and slots in Debug Mode.
 No item, learned ability or current Eitr is required for debug trance access. Standing uses the selected ability as before.
@@ -52,9 +52,9 @@ The menu closes on Esc, its close button, standing up, death or teleportation.
 Runic Deer naturally spawn rarely in Black Forest. Only a genuine hidden player melee hit can harm them;
 other damage is blocked independently from their defensive Shift. They retain normal Deer stats and drops,
 plus exactly one transferable Enchanted Antler. Live AI/ownership/physics validation remains required.
-Craft one Shift Rune Hide from Deer Hide + Enchanted Antler at a workbench. Study Shift in trance for one hide,
-then study Air Shift for three hides. Switching a learned modifier on/off costs nothing.
-Runic Venison (cauldron: Cooked Deer Meat + Enchanted Antler) is native food with a modest 15 Eitr by default.
+Craft one portion of Trembling Dust from one Runic Antler and one Sorcery Dust at a level-1 workbench. Study Shift in trance for one portion,
+then study Air Shift for three portions. Switching a learned modifier on/off costs nothing.
+Trembling Neck Tail is crafted at a level-1 cauldron: 4 Grilled Neck Tails + 1 Trembling Dust produce 4 items. Food stats remain 35 health, 12 stamina, 15 Eitr and 1200 seconds by default.
 Dream Potion keeps its old ID and saved items; its recipe is disabled by default and ordinary dream entry is blocked.
 Main builds also disable new Dream rooms and development entry, including administrator commands and old enabled configs.
 Existing room prefabs and character recovery remain supported. Dream development is preserved on `codex/dreams`.
@@ -115,9 +115,8 @@ BepInEx creates `BepInEx/config/reddeq.utilitysorcery.cfg`.
 | --- | --- | --- |
 | Progression / DebugMode | false | Server-synchronized trance bypass and administrator progression tools; sitting required |
 | Progression / ResourceRequirementsEnabled | true | Enable paid learning; false locks it rather than making it free |
-| Progression / ShiftRuneHideCost | 1 | Rune hides to learn Shift |
-| Progression / AirShiftRuneHideCost | 3 | Rune hides to learn Air Shift after Shift |
-| Progression / RuneHideCraftingStation | piece_workbench | Rune hide station; restart required |
+| Progression / ShiftTremblingDustCost | 1 | Trembling Dust to learn Shift |
+| Progression / AirShiftTremblingDustCost | 3 | Trembling Dust to learn Air Shift after Shift |
 | RunicDeer / Enabled | true | Natural Black Forest spawning |
 | RunicDeer / SpawnChance | 5 | Percent per native spawn attempt; provisional balance |
 | RunicDeer / SpawnInterval | 600 | Seconds between spawn attempts |
@@ -125,7 +124,7 @@ BepInEx creates `BepInEx/config/reddeq.utilitysorcery.cfg`.
 | RunicDeer / GroupSize | 1 | Maximum natural group size |
 | RunicDeer / ShiftDistance | 10 | Maximum actual teleport displacement, metres |
 | RunicDeer / MeleeCooldown | 5 | Player melee Shift interval; immunity is continuous |
-| Food / RunicVenisonEitr | 15 | Native food Eitr stat |
+| Food / TremblingNeckTailEitr | 15 | Native food Eitr stat |
 | DreamSystem / PotionRecipeEnabled | false | Recipe registration; restart required |
 | Equipment / SorcerersMarkEitrBonus | 20 | Permanent maximum Eitr after awakening; independent of Mark visibility; never refills current Eitr |
 | Input / UseAbility | G | Cast selected ability |
@@ -237,11 +236,11 @@ Console item checks (with the vanilla `spawn` command enabled):
 
 ```text
 spawn ReddeqUS_RunicAntler 1
-spawn ReddeqUS_ShiftRuneHide 1
+spawn ReddeqUS_TremblingDust 1
 spawn ReddeqUS_RunicClaw 1
-spawn ReddeqUS_TelekinesisRuneHide 1
-spawn ReddeqUS_RunicVenison 1
-spawn ReddeqUS_SorcerersPotion 1
+spawn ReddeqUS_WeightlessDust 1
+spawn ReddeqUS_TremblingNeckTail 1
+spawn ReddeqUS_SorceryDust 1
 spawn ReddeqUS_DreamPotion 1
 spawn ReddeqUS_SorcerersMark 1
 ```

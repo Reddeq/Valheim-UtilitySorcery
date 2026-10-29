@@ -5,15 +5,18 @@ using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Effects
 {
-    internal enum AbilityEffectKind { Selected, Failed, Activated, Deactivated, Grabbed, Released, Thrown, Interrupted, QuickThrown, QuickPreparing }
+    internal enum AbilityEffectKind { Selected, Failed, Activated, Deactivated, Grabbed, Released, Thrown, Interrupted, QuickThrown, QuickPreparing,
+        ImpulseCommitted, RecallReturnStarted, RecallCaught, RecallCancelled }
     internal readonly struct AbilityEffectEvent
     {
         internal readonly AbilityEffectKind Kind;
         internal readonly Player Player;
         internal readonly string AbilityId;
         internal readonly Rigidbody Body;
-        internal AbilityEffectEvent(AbilityEffectKind kind, Player player, string id, Rigidbody body)
-        { Kind = kind; Player = player; AbilityId = id; Body = body; }
+        internal readonly Guid OperationId;
+        internal readonly float DurationHint;
+        internal AbilityEffectEvent(AbilityEffectKind kind, Player player, string id, Rigidbody body, Guid operationId, float durationHint)
+        { Kind = kind; Player = player; AbilityId = id; Body = body; OperationId = operationId; DurationHint = durationHint; }
     }
 
     // A cosmetic subscriber can never reject a cast or interfere with resource refunds.
@@ -21,10 +24,10 @@ namespace ReddeqsUtilitySorcery.Effects
     {
         internal static event Action<AbilityEffectEvent> Raised;
         internal static ManualLogSource Log;
-        internal static void Emit(AbilityEffectKind kind, Player player, string id, Rigidbody body = null)
+        internal static void Emit(AbilityEffectKind kind, Player player, string id, Rigidbody body = null, Guid operationId = default, float durationHint = 0)
         {
             if (Raised == null) return;
-            var message = new AbilityEffectEvent(kind, player, id, body);
+            var message = new AbilityEffectEvent(kind, player, id, body, operationId, durationHint);
             foreach (Action<AbilityEffectEvent> subscriber in Raised.GetInvocationList())
                 try { subscriber(message); }
                 catch (Exception error) { Log?.LogWarning("Sorcery cosmetic event failed: " + error); }

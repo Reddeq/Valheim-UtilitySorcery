@@ -29,16 +29,10 @@
     <Reference Include="UnityEngine.PhysicsModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.PhysicsModule.dll</HintPath>
     </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.AudioModule.dll</HintPath>
+    </Reference>
     <ProjectReference Include="../ReddeqsUtilitySorcery.csproj" />
-    <Compile Include="../src/Audio/TranceAudioLoop.cs" Link="TranceAudioLoop.cs" />
-    <Compile Include="../src/UI/Trance/TranceLayout.cs" Link="TranceLayout.cs" />
-    <Compile Include="../src/Core/ConfigReloadValidation.cs" Link="ConfigReloadValidation.cs" />
-    <Compile Include="../src/Creatures/StoneRingState.cs" Link="StoneRingState.cs" />
-    <Compile Include="../src/Creatures/TelekineticBindingsState.cs" Link="TelekineticBindingsState.cs" />
-    <Compile Include="../src/Abilities/Shift/DefensiveShiftRules.cs" Link="DefensiveShiftRules.cs" />
-    <Compile Include="../src/Abilities/Shift/DefensiveDodgeClock.cs" Link="DefensiveDodgeClock.cs" />
-    <Compile Include="../src/Equipment/PassiveShiftIndicatorState.cs" Link="PassiveShiftIndicatorState.cs" />
-    <Compile Include="../src/Equipment/PassiveIndicatorConfig.cs" Link="PassiveIndicatorConfig.cs" />
-    <Compile Include="../src/Abilities/Shift/OffensiveShiftRules.cs" Link="OffensiveShiftRules.cs" />
+    <!-- Friend access runs pure internal logic from the shipped DLL, without compiling copies. -->
   </ItemGroup>
 </Project>

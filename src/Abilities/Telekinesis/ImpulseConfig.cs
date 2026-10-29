@@ -20,7 +20,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             DirectDamageMultiplier = ConfigBindings.Server(file, section, "DirectDamageMultiplier", 1.5f,
                 new ConfigDescription("Direct hit damage multiplier; poison, fire and spirit remain unchanged.", new AcceptableValueRange<float>(0, 10)));
             UnlockCost = ConfigBindings.Server(file, section, "UnlockCost", 5,
-                new ConfigDescription("Telekinesis Rune Hides consumed to learn Impulse.", new AcceptableValueRange<int>(1, 100)));
+                new ConfigDescription("Weightless Dust consumed to learn Impulse.", new AcceptableValueRange<int>(1, 100)));
             DebugLogging = file.Bind(section, "DebugLogging", false, "Log Impulse classification and transaction failures locally; no player popups.");
         }
     }

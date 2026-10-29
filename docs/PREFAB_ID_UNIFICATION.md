@@ -1,3 +1,4 @@
+> Актуальный расходник пробуждения: [Колдовская пыль](SORCERY_DUST.md), `ReddeqUS_SorceryDust`; ключи `reddequs_item_sorcery_dust_*`.
 > Каталог теперь содержит семь предметов; Items.SorcerersMark удалён. World.SorcerersMarkVisual сохранён без изменения ID.
 
 # Унификация игровых идентификаторов перед релизом
@@ -13,11 +14,7 @@
 | Старый ID | Новый ID | Категория |
 |---|---|---|
 | `US_EnchantedAntler` | `ReddeqUS_RunicAntler` | Items.RunicAntler |
-| `US_ShiftRuneHide` | `ReddeqUS_ShiftRuneHide` | Items.ShiftRuneHide |
 | `US_RunicClaw` | `ReddeqUS_RunicClaw` | Items.RunicClaw |
-| `US_TelekinesisRuneHide` | `ReddeqUS_TelekinesisRuneHide` | Items.TelekinesisRuneHide |
-| `US_RunicVenison` | `ReddeqUS_RunicVenison` | Items.RunicVenison |
-| `Reddeq_SorcerersPotion` | `ReddeqUS_SorcerersPotion` | Items.SorcerersPotion |
 | `SorceryDreamPotion` | `ReddeqUS_DreamPotion` | Items.DreamPotion |
 | `US_RunicDeer` | `ReddeqUS_RunicDeer` | Creatures.RunicDeer |
 | `US_RunicBear` | `ReddeqUS_RunicBear` | Creatures.RunicBear |
@@ -33,8 +30,8 @@
 
 Обновлены:
 
-- Пять CustomItem в EarlyProgressionItems: рог, коготь, две шкуры, оленина; их кастомные ингредиенты, иконки и визуалы.
-- CustomItem Зелья колдуна и Сонного зелья; проверки употребления/пробуждения. Метка больше не регистрируется как CustomItem.
+- Пять CustomItem в EarlyProgressionItems: рог, коготь, пыль, Невесомая пыль, Дрожащий хвост никса; их кастомные ингредиенты, иконки и визуалы.
+- CustomItem Колдовской пыли и Сонного зелья; проверки употребления/пробуждения. Метка больше не регистрируется как CustomItem.
 - CustomCreature оленя и двух медведей. SpawnConfig оленя и получение префабов добычи используют новые ID. Замена медведя продолжает выбирать тот же объект SleepingCreature; исходный Bjorn_sleeping и BearCave сохранены.
 - CustomPrefab сетевой комнаты: CreateEmptyPrefab, проверка регистрации, поиск комнат, создание ZDO и SetPrefab/GetPrefab/stable hash.
 - CustomStatusEffect сонливости: effect.name, проверки/поиск/удаление эффекта, включая Bed.Interact.
@@ -70,7 +67,7 @@
 - `src/Items/EarlyProgressionItemIcons.cs`
 - `src/Items/EarlyProgressionItems.cs`
 - `src/Items/EarlyProgressionItemVisuals.cs`
-- `src/Items/SorcerersPotion.cs`
+- `src/Items/SorceryDust.cs`
 - `src/Plugin.cs`
 - `src/Progression/EarlyProgressionConfig.cs`
 - `src/Progression/ResourceProgressionService.cs`
@@ -111,9 +108,9 @@
 Использовать новый тестовый мир/персонажа и одинаковую сборку клиента/сервера. Старые тестовые сохранения не удалять.
 
 1. Проверить отсутствие registration errors в логе. Создать все восемь предметов командами из README; проверить отображение названий/описаний на EN и RU, иконки и отсутствие дублей/старых регистраций в ItemManager/ObjectDB/ZNetScene.
-2. Создать Shift Rune Hide из DeerHide + RunicAntler и Telekinesis Rune Hide из BjornHide + RunicClaw. Проверить станцию/количество/расход. Создать оленину из CookedDeerMeat + RunicAntler. Проверить зелье колдуна на котле с прежними ингредиентами и первое/повторное употребление.
-3. Проверить изучение Shift, Air Shift, Defensive/Offensive Shift и Telekinesis: нужные шкуры отображаются в Trance UI, расходуются ровно по прежним правилам; отсутствие ресурсов корректно блокирует действие.
-4. Выпить Зелье колдуна: постоянная Метка появляется без предмета и даёт +20 max Eitr. Скрыть её в трансе: бонус и способности сохраняются. Проверить перезаход и видимость у других клиентов.
+2. Создать Trembling Dust из одного RunicAntler + одной SorceryDust и Weightless Dust из одного RunicClaw + одной SorceryDust. Проверить станцию/количество/расход. Создать четыре Дрожащих хвоста никса из NeckTailGrilled ×4 + TremblingDust ×1 на котле. Создать Колдовскую пыль на верстаке из одного трофея грейдворфа-шамана; проверить и первое/повторное употребление.
+3. Проверить изучение Shift, Air Shift, Defensive/Offensive Shift и Telekinesis: нужные материалы отображаются в Trance UI, расходуются ровно по прежним правилам; отсутствие ресурсов корректно блокирует действие.
+4. Использовать Колдовскую пыль: постоянная Метка появляется без предмета и даёт +20 max Eitr. Скрыть её в трансе: бонус и способности сохраняются. Проверить перезаход и видимость у других клиентов.
 5. `spawn ReddeqUS_RunicDeer 1`, `spawn ReddeqUS_RunicBear 1`, `spawn ReddeqUS_RunicBearSleeping 1`: проверить поведение, атаки, анимации, эффекты, прежний ванильный дроп и дополнительный рог/коготь. Проверить debug spawn/cleanup. В естественном мире — олень в Чёрном лесу, замена только соответствующего спящего медведя в BearCave; обычные Deer/Bjorn не меняются.
 6. Создать/употребить DreamPotion, проверить эффект ReddeqUS_SE_Dreaming, кровать, вход/выход, подготовку комнаты, сохранение и повторный вход после перезапуска. Проверить обнаружение комнат по новому prefab stable hash без дублей.
 7. Повторить основные действия на listen server, удалённом клиенте и dedicated server с двумя клиентами: предметы/дроп/существа/комнаты видны одинаково, атаки/визуалы и authority не расходятся. На headless сервере не требуется local player.

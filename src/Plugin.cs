@@ -39,7 +39,7 @@ namespace ReddeqsUtilitySorcery
         private ShiftEffectsSystem shiftEffects;
         private DefensiveShiftService defensiveShifts;
         private SorceryAwakeningService awakening;
-        private SorcerersPotion potion;
+        private SorceryDust sorceryDust;
         private DreamManager dreams;
         private DreamPotion dreamPotion;
         private SorceryUI sorceryUI;
@@ -112,37 +112,37 @@ namespace ReddeqsUtilitySorcery
                 var resources = new ResourceProgressionService(progression, progressionService, access, earlyConfig, Logger);
                 resources.Register(new ResourceProgressionService.Requirement
                 {
-                    Ability=AbilityIds.Telekinesis,Modifier=ModifierIds.QuickThrow,Item=SorceryPrefabIds.Items.TelekinesisRuneHide,
+                    Ability=AbilityIds.Telekinesis,Modifier=ModifierIds.QuickThrow,Item=SorceryPrefabIds.Items.WeightlessDust,
                     Amount=()=>quickThrowConfig.UnlockCost.Value,
                     Prerequisite=data=>data.FirstAwakeningCompleted&&SorceryProgression.FindAbility(data,AbilityIds.Telekinesis)!=null
                 });
                 resources.Register(new ResourceProgressionService.Requirement
                 {
                     Ability = AbilityIds.Telekinesis, Modifier = ModifierIds.Recall,
-                    Item = SorceryPrefabIds.Items.TelekinesisRuneHide, Amount = () => recallConfig.UnlockCost.Value,
+                    Item = SorceryPrefabIds.Items.WeightlessDust, Amount = () => recallConfig.UnlockCost.Value,
                     Prerequisite = data => data.FirstAwakeningCompleted && SorceryProgression.FindAbility(data, AbilityIds.Telekinesis) != null
                 });
                 resources.Register(new ResourceProgressionService.Requirement
                 {
                     Ability = AbilityIds.Telekinesis, Modifier = ModifierIds.Impulse,
-                    Item = SorceryPrefabIds.Items.TelekinesisRuneHide, Amount = () => impulseConfig.UnlockCost.Value,
+                    Item = SorceryPrefabIds.Items.WeightlessDust, Amount = () => impulseConfig.UnlockCost.Value,
                     Prerequisite = data => data.FirstAwakeningCompleted && SorceryProgression.FindAbility(data, AbilityIds.Telekinesis) != null
                 });
                 foreach (var id in new[] { ModifierIds.ActiveDefensiveShift, ModifierIds.PassiveDefensiveShift })
                     resources.Register(new ResourceProgressionService.Requirement
                     {
-                        Ability = AbilityIds.Shift, Modifier = id, Item = SorceryPrefabIds.Items.ShiftRuneHide,
+                        Ability = AbilityIds.Shift, Modifier = id, Item = SorceryPrefabIds.Items.TremblingDust,
                         Amount = id == ModifierIds.ActiveDefensiveShift ? () => defenseConfig.ActiveDefensiveShiftUnlockCost.Value
                             : () => defenseConfig.PassiveDefensiveShiftUnlockCost.Value,
                         Prerequisite = data => SorceryProgression.FindAbility(data, AbilityIds.Shift) != null
                     });
                 resources.Register(new ResourceProgressionService.Requirement
                 {
-                    Ability = AbilityIds.Shift, Modifier = ModifierIds.OffensiveShift, Item = SorceryPrefabIds.Items.ShiftRuneHide,
+                    Ability = AbilityIds.Shift, Modifier = ModifierIds.OffensiveShift, Item = SorceryPrefabIds.Items.TremblingDust,
                     Amount = () => offensiveConfig.UnlockCost.Value,
                     Prerequisite = data => SorceryProgression.FindAbility(data, AbilityIds.Shift) != null
                 });
-                earlyItems = new EarlyProgressionItems(earlyConfig, Logger, effectRegistry, markVisualAssets.Runes);
+                earlyItems = new EarlyProgressionItems(earlyConfig, Logger, effectRegistry);
                 runicDeer = new RunicDeerContent(deerConfig, Logger, shiftEffects);
                 runicBear = new RunicBearContent(bearConfig, Logger, effectRegistry, () => config.DebugMode.Value);
                 deerDebug = gameObject.AddComponent<RunicDeerDebug>();
@@ -172,7 +172,7 @@ namespace ReddeqsUtilitySorcery
                     input = gameObject.AddComponent<SorceryInput>();
                     input.Initialize(config, abilities, skills, awakening, progression, sorceryUI, Logger);
                 }
-                potion = new SorcerersPotion(Logger, resources);
+                sorceryDust = new SorceryDust(Logger, resources);
                 configReload = new ConfigReloadService(Config, Logger, changed =>
                 {
                     if (sorceryUI) sorceryUI.RefreshConfiguration();
@@ -212,7 +212,7 @@ namespace ReddeqsUtilitySorcery
             if (tranceAudio) { tranceAudio.enabled = false; Destroy(tranceAudio); }
             if (sorceryUI) { sorceryUI.Close(); Destroy(sorceryUI); }
             if (progressionDebug) { progressionDebug.enabled = false; Destroy(progressionDebug); }
-            potion?.Dispose();
+            sorceryDust?.Dispose();
             earlyItems?.Dispose();
             runicDeer?.Dispose();
             runicBear?.Dispose();

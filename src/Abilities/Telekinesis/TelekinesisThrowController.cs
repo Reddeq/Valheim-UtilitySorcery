@@ -1,5 +1,6 @@
 using System;
 using HarmonyLib;
+using ReddeqsUtilitySorcery.Effects;
 using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Skills;
 using UnityEngine;
@@ -31,6 +32,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (impulse.sqrMagnitude <= 0 || !TelekinesisThrowMath.Finite(impulse)) return Fail();
             quick?.Diagnostics?.Launch(aim,aim,0,target.Body.linearVelocity+impulse,quick.QuickTarget==ZDOID.None?"NoTarget":"PredictionDisabledOrUnavailable");
 
+            // Capture the actual launch pose before physics advances; cosmetics never recompute the throw.
+            var launchPosition = target.Body.worldCenterOfMass;
+            var launchVelocity = target.Body.linearVelocity + impulse;
             TelekinesisImpactHandler flight = null;
             var before=player.GetEitr();var regen=Regen(player);var applying=false;
             try
@@ -55,6 +59,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 throw; // The common ability controller logs this unexpected failure and ends holding.
             }
             if (config.XPPerThrow.Value > 0) skills.AddExperience(player, AbilityIds.Telekinesis, config.XPPerThrow.Value);
+            ShockwaveLaunch.Publish(target.View, sessionId, launchPosition, launchVelocity,
+                quick != null ? ShockwaveAction.QuickThrow : ShockwaveAction.TelekinesisThrow);
             return AbilityResult.Succeeded();
         }
 

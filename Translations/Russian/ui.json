@@ -62,7 +62,7 @@
   "reddequs_ui_trance_unassign": "Снять из слота",
   "reddequs_ui_trance_unlock_cost": "ТРЕБОВАНИЯ К ИЗУЧЕНИЮ",
   "reddequs_ui_mark_awakened": "Магия пробуждена. Метка постоянна.",
-  "reddequs_ui_mark_dormant": "Магия ещё не пробуждена. Выпейте Зелье колдуна.",
+  "reddequs_ui_mark_dormant": "Магия ещё не пробуждена. Используйте Колдовскую пыль.",
   "reddequs_ui_mark_eitr_bonus": "Бонус максимального эйтра: +{0}",
   "reddequs_ui_mark_visible": "Показывать Метку колдуна"
 }

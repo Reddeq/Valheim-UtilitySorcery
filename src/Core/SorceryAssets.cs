@@ -8,6 +8,11 @@ namespace ReddeqsUtilitySorcery.Core
         public const string TelekinesisThrow = "telekinesis_throw";
         public const string TelekinesisRelease = "telekinesis_release";
         public const string TelekinesisLoop = "telekinesis_loop";
+        public const string Impulse = "impulse";
+        public const string RecallFlight = "recall_flight";
+        public const string RecallCatch = "recall_catch";
+        public const string QuickThrowPrepare = "quick_throw_prepare";
+        public const string QuickThrowLaunch = "quick_throw_launch";
         public const string ShiftCast = "shift_cast";
         public const string TranceAmbient = "trance_ambient";
         public const string RunicDeerAmbient = "runic_deer_ambient";
@@ -24,9 +29,13 @@ namespace ReddeqsUtilitySorcery.Core
         {
             public const string AbilityError = "ReddeqsUtilitySorcery.Assets.error.wav";
             public const string AbilitySwitch = "ReddeqsUtilitySorcery.Assets.rune_change.wav";
+            // Retired resource names are retained for compatibility; no longer embedded or played.
             public const string TelekinesisGrab = "ReddeqsUtilitySorcery.Assets.telekinesis_grab.wav";
             public const string TelekinesisThrow = "ReddeqsUtilitySorcery.Assets.telekinesis_throw_last.wav";
             public const string TelekinesisLoop = "ReddeqsUtilitySorcery.Assets.telekinesis_loop.wav";
+            public const string Impulse = "ReddeqsUtilitySorcery.Assets.impulse.wav";
+            public const string Recall = "ReddeqsUtilitySorcery.Assets.recall.wav";
+            public const string RecallCatch = "ReddeqsUtilitySorcery.Assets.recall_catch.wav";
             public const string Shift = "ReddeqsUtilitySorcery.Assets.shift.wav";
             public const string TranceAmbient = "ReddeqsUtilitySorcery.Assets.trance_ambient.wav";
             public const string RunicDeerAmbient = "ReddeqsUtilitySorcery.Assets.runic_deer_ambient.wav";

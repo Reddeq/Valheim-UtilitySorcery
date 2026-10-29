@@ -26,11 +26,12 @@ namespace ReddeqsUtilitySorcery.Items
             string file;
             switch (itemId)
             {
+                case SorceryPrefabIds.Items.SorceryDust: file = "sorcery_dust.png"; break;
                 case SorceryPrefabIds.Items.RunicAntler: file = "runic_antler.png"; break;
-                case SorceryPrefabIds.Items.RunicVenison: file = "runic_venison.png"; break;
+                case SorceryPrefabIds.Items.TremblingNeckTail: file = "trembling_neck_tail.png"; break;
                 case SorceryPrefabIds.Items.RunicClaw: file = "runic_claw.png"; break;
-                case SorceryPrefabIds.Items.ShiftRuneHide: file = "shift_rune_hide.png"; break;
-                case SorceryPrefabIds.Items.TelekinesisRuneHide: file = "telekinesis_rune_hide.png"; break;
+                case SorceryPrefabIds.Items.TremblingDust: file = "trembling_dust.png"; break;
+                case SorceryPrefabIds.Items.WeightlessDust: file = "weightless_dust.png"; break;
                 default: return null;
             }
             if (sprites.TryGetValue(itemId, out var cached)) return cached;

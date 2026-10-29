@@ -12,6 +12,7 @@ namespace ReddeqsUtilitySorcery.Effects
     internal sealed class SorceryEffectSystem : MonoBehaviour
     {
         private SorceryParticles particles;
+        private TelekinesisShockwaveVfx shockwave;
         private AbilityVFXController vfx;
         private SorceryAudioRegistry audio;
         private AbilitySFXController sfx;
@@ -29,6 +30,8 @@ namespace ReddeqsUtilitySorcery.Effects
         internal void Initialize(SorceryEffectConfig config, SorceryEffectRegistry registry, ManualLogSource log)
         {
             this.config = config; this.registry = registry; this.log = log;
+            shockwave = gameObject.AddComponent<TelekinesisShockwaveVfx>();
+            shockwave.Initialize(config, log);
             particles = new SorceryParticles(log);
             QuickThrowDebugMarker.Particles=particles;
             vfx = new AbilityVFXController(particles, config, registry, transform);
@@ -36,13 +39,17 @@ namespace ReddeqsUtilitySorcery.Effects
             audio = new SorceryAudioRegistry(log);
             audio.Register(SorceryAudioIds.AbilityError, SorceryAssets.Audio.AbilityError);
             audio.Register(SorceryAudioIds.AbilitySwitch, SorceryAssets.Audio.AbilitySwitch);
-            audio.Register(SorceryAudioIds.TelekinesisGrab, SorceryAssets.Audio.TelekinesisGrab);
-            audio.Register(SorceryAudioIds.TelekinesisThrow, SorceryAssets.Audio.TelekinesisThrow);
+            audio.Register(SorceryAudioIds.Impulse, SorceryAssets.Audio.Impulse);
+            audio.Register(SorceryAudioIds.RecallFlight, SorceryAssets.Audio.Recall);
+            audio.Register(SorceryAudioIds.RecallCatch, SorceryAssets.Audio.RecallCatch);
             audio.Register(SorceryAudioIds.TelekinesisRelease);
             audio.Register(SorceryAudioIds.TelekinesisLoop, SorceryAssets.Audio.TelekinesisLoop);
+            audio.RegisterAlias(SorceryAudioIds.TelekinesisThrow, SorceryAudioIds.Impulse);
+            audio.RegisterAlias(SorceryAudioIds.QuickThrowLaunch, SorceryAudioIds.Impulse);
+            audio.RegisterAlias(SorceryAudioIds.QuickThrowPrepare, SorceryAudioIds.TelekinesisLoop);
             // Existing ShiftAudioSystem already owns shift.wav and its spatial multiplayer event.
             audio.Register(SorceryAudioIds.ShiftCast);
-            sfx = new AbilitySFXController(audio, config, gameObject);
+            sfx = new AbilitySFXController(audio, config, gameObject, log);
         }
         private void OnEvent(AbilityEffectEvent message)
         {
@@ -167,6 +174,7 @@ namespace ReddeqsUtilitySorcery.Effects
         internal void Shutdown()
         {
             AbilityEffectEvents.Raised -= OnEvent;
+            if (shockwave) { shockwave.Shutdown(); Destroy(shockwave); shockwave = null; }
             foreach (var effect in active.Values) effect.Dispose(); active.Clear();
             foreach (var effect in retiring) effect.Dispose(); retiring.Clear(); remote.Clear(); remoteViews.Clear();
             quickShown.Clear();

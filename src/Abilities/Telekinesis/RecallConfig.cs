@@ -12,7 +12,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var section = SorceryConfigSections.Recall;
             Enabled = ConfigBindings.Server(file, section, "Enabled", true, "Enable Recall.");
             EitrReserve = ConfigBindings.Server(file, section, "EitrReserve", 10f, new ConfigDescription("Maximum Eitr reserved after Passive Defensive Shift.", new AcceptableValueRange<float>(0, 1000)));
-            UnlockCost = ConfigBindings.Server(file, section, "UnlockCost", 5, new ConfigDescription("Telekinesis Rune Hides to learn Recall.", new AcceptableValueRange<int>(1, 100)));
+            UnlockCost = ConfigBindings.Server(file, section, "UnlockCost", 5, new ConfigDescription("Weightless Dust to learn Recall.", new AcceptableValueRange<int>(1, 100)));
             ReturnDelay = ConfigBindings.Server(file, section, "ReturnDelay", 0.5f, new ConfigDescription("Delay after the real item is dropped.", new AcceptableValueRange<float>(0, 10)));
             ReturnSpeed = ConfigBindings.Server(file, section, "ReturnSpeed", 50f, new ConfigDescription("Return speed in metres per second.", new AcceptableValueRange<float>(1, 200)));
             CatchDistance = ConfigBindings.Server(file, section, "CatchDistance", 1.5f, new ConfigDescription("Catch radius in metres.", new AcceptableValueRange<float>(0.2f, 3)));

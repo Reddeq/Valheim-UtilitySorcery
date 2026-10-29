@@ -30,7 +30,9 @@ namespace ReddeqsUtilitySorcery.Creatures
             {
                 Particles = new SorceryParticles(log); Audio = new SorceryAudioRegistry(log);
                 var assembly = typeof(RunicDeerContent).Assembly;
-                Audio.Register(SorceryAudioIds.RunicDeerAmbient, assembly.GetManifestResourceInfo(SorceryAssets.Audio.RunicDeerAmbient) != null ? SorceryAssets.Audio.RunicDeerAmbient : null);
+                Audio.Register(SorceryAudioIds.RunicDeerAmbient,
+                    assembly.GetManifestResourceInfo(SorceryAssets.Audio.RunicDeerAmbient) != null ? SorceryAssets.Audio.RunicDeerAmbient : null,
+                    pcm => TranceAudioLoop.Prepare(pcm.Samples, pcm.Channels, pcm.SampleRate, 0.08f));
                 Audio.Register(SorceryAudioIds.RunicDeerShift, assembly.GetManifestResourceInfo(SorceryAssets.Audio.RunicDeerShift) != null ? SorceryAssets.Audio.RunicDeerShift : null);
             }
             CreatureManager.OnVanillaCreaturesAvailable += Register;

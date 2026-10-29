@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>ReddeqsUtilitySorcery</RootNamespace>
     <AssemblyName>ReddeqsUtilitySorcery</AssemblyName>
-    <Version>0.6.5</Version>
+    <Version>0.6.10</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <Import Project="Build.local.props" Condition="Exists('Build.local.props')" />
@@ -29,8 +29,9 @@
     <EmbeddedResource Include="assets/audio/error.wav" LogicalName="ReddeqsUtilitySorcery.Assets.error.wav" Condition="Exists('assets/audio/error.wav')" />
     <EmbeddedResource Include="assets/audio/rune_change.wav" LogicalName="ReddeqsUtilitySorcery.Assets.rune_change.wav" Condition="Exists('assets/audio/rune_change.wav')" />
     <EmbeddedResource Include="assets/audio/telekinesis_loop.wav" LogicalName="ReddeqsUtilitySorcery.Assets.telekinesis_loop.wav" Condition="Exists('assets/audio/telekinesis_loop.wav')" />
-    <EmbeddedResource Include="assets/audio/telekinesis_grab.wav" LogicalName="ReddeqsUtilitySorcery.Assets.telekinesis_grab.wav" Condition="Exists('assets/audio/telekinesis_grab.wav')" />
-    <EmbeddedResource Include="assets/audio/telekinesis_throw_last.wav" LogicalName="ReddeqsUtilitySorcery.Assets.telekinesis_throw_last.wav" Condition="Exists('assets/audio/telekinesis_throw_last.wav')" />
+    <EmbeddedResource Include="assets/audio/impulse.wav" LogicalName="ReddeqsUtilitySorcery.Assets.impulse.wav" />
+    <EmbeddedResource Include="assets/audio/recall.wav" LogicalName="ReddeqsUtilitySorcery.Assets.recall.wav" />
+    <EmbeddedResource Include="assets/audio/recall_catch.wav" LogicalName="ReddeqsUtilitySorcery.Assets.recall_catch.wav" />
     <EmbeddedResource Include="assets/audio/shift.wav" LogicalName="ReddeqsUtilitySorcery.Assets.shift.wav" />
     <Reference Include="UnityEngine.ParticleSystemModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.ParticleSystemModule.dll</HintPath>

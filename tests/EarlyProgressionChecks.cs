@@ -9,7 +9,7 @@ internal static class EarlyProgressionChecks
     {
         var fresh = new PlayerSorceryData { version = 3 };
         check(SorceryProgression.FirstAwakening(fresh) && fresh.TranceUnlocked && fresh.FirstAwakeningCompleted
-            && fresh.slots.Count == 1 && fresh.learnedAbilities.Count == 0, "potion awakens trance and exactly one slot without learning Shift");
+            && fresh.slots.Count == 1 && fresh.learnedAbilities.Count == 0, "dust awakens trance and exactly one slot without learning Shift");
         check(!SorceryProgression.FirstAwakening(fresh) && fresh.slots.Count == 1, "repeat awakening cannot grant more slots");
         SorceryProgression.Learn(fresh, "shift");
         SorceryProgression.LearnModifier(fresh, "shift", "airShift");
@@ -29,7 +29,7 @@ internal static class EarlyProgressionChecks
         var oldJson = SorceryDataCodec.Serialize(before).Replace("\"FirstAwakeningCompleted\":false,", "").Replace(",\"FirstAwakeningCompleted\":false", "");
         check(!SorceryDataCodec.Deserialize(oldJson, out _).FirstAwakeningCompleted, "old v3 without awakening flag loads as not awakened");
         var emptyDebug = new PlayerSorceryData { version = 3, initiated = true, highestUnlockedMarkTier = 1, TranceUnlocked = true };
-        check(SorceryProgression.FirstAwakening(emptyDebug) && emptyDebug.slots.Count == 1, "zero-slot debug character receives first slot on potion consumption");
+        check(SorceryProgression.FirstAwakening(emptyDebug) && emptyDebug.slots.Count == 1, "zero-slot debug character receives first slot on dust use");
         check(RunicDeerRules.ProjectileThreat(new Vector3(-10, 0, 0), new Vector3(30, 0, 0), 0, Vector3.zero, 0.7f, 0.5f), "predict direct projectile before impact");
         check(!RunicDeerRules.ProjectileThreat(new Vector3(-10, 0, 0), new Vector3(-30, 0, 0), 0, Vector3.zero, 0.7f, 0.5f), "receding projectile is not a threat");
         check(!RunicDeerRules.ProjectileThreat(new Vector3(-10, 4, 0), new Vector3(30, 0, 0), 0, Vector3.zero, 0.7f, 0.5f), "projectile flying above deer does not trigger Shift");

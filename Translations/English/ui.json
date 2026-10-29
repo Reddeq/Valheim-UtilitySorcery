@@ -62,7 +62,7 @@
   "reddequs_ui_trance_unassign": "Remove from slot",
   "reddequs_ui_trance_unlock_cost": "LEARNING REQUIREMENTS",
   "reddequs_ui_mark_awakened": "Magic awakened. Your Mark is permanent.",
-  "reddequs_ui_mark_dormant": "Magic is dormant. Drink a Sorcerer’s Potion.",
+  "reddequs_ui_mark_dormant": "Magic is dormant. Use Sorcery Dust.",
   "reddequs_ui_mark_eitr_bonus": "Maximum Eitr bonus: +{0}",
   "reddequs_ui_mark_visible": "Show Sorcerer’s Mark"
 }

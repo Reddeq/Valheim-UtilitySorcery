@@ -45,7 +45,9 @@ internal static class Program
         OffensiveShiftChecks.Run(Check);
         TranceAudioChecks.Run(Check);
         AudioChecks.Run(Check);
+        TelekinesisSfxChecks.Run(Check);
         EffectsChecks.Run(Check);
+        ShockwaveChecks.Run(Check);
         MarkReactionChecks.Run(Check);
         SorceryVisualChecks.Run(Check);
         TelekinesisChecks.Run(Check);

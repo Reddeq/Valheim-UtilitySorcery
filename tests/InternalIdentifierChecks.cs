@@ -108,6 +108,9 @@ internal static class InternalIdentifierChecks
         {
             // This recording was already optional and absent in the repository before renaming.
             if (resource == SorceryAssets.Audio.RunicDeerShift) continue;
+            // Legacy names remain stable for compatibility, but the new SFX pack
+            // deliberately excludes their old recordings (audited by AudioChecks).
+            if (resource == SorceryAssets.Audio.TelekinesisGrab || resource == SorceryAssets.Audio.TelekinesisThrow) continue;
             using var stream = assembly.GetManifestResourceStream(resource);
             check(stream != null && stream.Length > 0, "renamed runtime resource resolves in the compiled DLL: " + resource);
         }

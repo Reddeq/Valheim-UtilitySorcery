@@ -10,11 +10,12 @@ namespace ReddeqsUtilitySorcery.Audio
     internal sealed class SorceryAudioRegistry : IDisposable
     {
         private readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> aliases = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly ManualLogSource log;
         internal SorceryAudioRegistry(ManualLogSource log) { this.log = log; }
         internal void Register(string id, string resource = null, Func<Pcm16AudioData, float[]> prepare = null)
         {
-            if (clips.ContainsKey(id)) throw new InvalidOperationException("Duplicate sorcery sound: " + id);
+            if (clips.ContainsKey(id) || aliases.ContainsKey(id)) throw new InvalidOperationException("Duplicate sorcery sound: " + id);
             AudioClip clip = null;
             try
             {
@@ -41,11 +42,19 @@ namespace ReddeqsUtilitySorcery.Audio
             }
             clips.Add(id, clip); // Cache absent/invalid assets; no per-frame retry or logging.
         }
-        internal AudioClip Resolve(string id) => clips.TryGetValue(id, out var clip) ? clip : null;
+        internal void RegisterAlias(string id, string clipId)
+        {
+            if (clips.ContainsKey(id) || aliases.ContainsKey(id)) throw new InvalidOperationException("Duplicate sorcery sound: " + id);
+            if (!clips.ContainsKey(clipId)) throw new InvalidOperationException("Sorcery alias target is not registered: " + clipId);
+            aliases.Add(id, clipId);
+        }
+        internal string ClipId(string id) => aliases.TryGetValue(id, out var target) ? target : id;
+        internal AudioClip Resolve(string id) => id != null && clips.TryGetValue(ClipId(id), out var clip) ? clip : null;
         public void Dispose()
         {
             foreach (var clip in clips.Values) if (clip) UnityEngine.Object.Destroy(clip);
             clips.Clear();
+            aliases.Clear();
         }
     }
 }

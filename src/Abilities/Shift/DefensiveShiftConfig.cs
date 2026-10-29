@@ -35,6 +35,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         private static ConfigEntry<float> Float(ConfigFile config, string name, float value, float min, float max, string description) =>
             ConfigBindings.Server(config, SorceryConfigSections.Shift, name, value, new ConfigDescription(description, new AcceptableValueRange<float>(min, max)));
         private static ConfigEntry<int> Cost(ConfigFile config, string name) =>
-            ConfigBindings.Server(config, SorceryConfigSections.Shift, name, 5, new ConfigDescription("Shift Rune Hides consumed once to learn this modifier.", new AcceptableValueRange<int>(1, 100)));
+            ConfigBindings.Server(config, SorceryConfigSections.Shift, name, 5, new ConfigDescription("Trembling Dust consumed once to learn this modifier.", new AcceptableValueRange<int>(1, 100)));
     }
 }
