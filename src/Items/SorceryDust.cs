@@ -10,15 +10,17 @@ using ReddeqsUtilitySorcery.Progression;
 
 namespace ReddeqsUtilitySorcery.Items
 {
-    internal sealed class SorcerersPotion : IDisposable
+    internal sealed class SorceryDust : IDisposable
     {
         private readonly ManualLogSource logger;
         private bool registered;
+        private readonly EarlyProgressionItemIcons icons;
         private static ResourceProgressionService progression;
-        internal SorcerersPotion(ManualLogSource logger, ResourceProgressionService resources)
+        internal SorceryDust(ManualLogSource logger, ResourceProgressionService resources)
         {
             progression = resources;
             this.logger = logger;
+            icons = new EarlyProgressionItemIcons(logger);
             PrefabManager.OnVanillaPrefabsAvailable += Register;
         }
         private void Register()
@@ -26,18 +28,19 @@ namespace ReddeqsUtilitySorcery.Items
             if (registered) return;
             try
             {
-                var item = new CustomItem(SorceryPrefabIds.Items.SorcerersPotion, "MeadHealthMinor", new ItemConfig
+                var item = new CustomItem(SorceryPrefabIds.Items.SorceryDust, "BarleyFlour", new ItemConfig
                 {
-                    Name = SorceryLocalizationKeys.Items.SorcerersPotionName,
-                    Description = SorceryLocalizationKeys.Items.SorcerersPotionDescription,
+                    Name = SorceryLocalizationKeys.Items.SorceryDustName,
+                    Description = SorceryLocalizationKeys.Items.SorceryDustDescription,
                     Amount = 1,
                     Enabled = true,
-                    CraftingStation = "piece_cauldron",
+                    CraftingStation = "piece_workbench",
                     MinStationLevel = 1,
-                    Requirements = new[] { new RequirementConfig("HardAntler", 1), new RequirementConfig("TrophyDeer", 1),
-                        new RequirementConfig("Dandelion", 1), new RequirementConfig("Thistle", 1) }
+                    Requirements = new[] { new RequirementConfig("TrophyGreydwarfShaman", 1) }
                 });
                 var shared = item.ItemDrop.m_itemData.m_shared;
+                var icon = icons.Resolve(SorceryPrefabIds.Items.SorceryDust);
+                if (icon) shared.m_icons = new[] { icon };
                 shared.m_itemType = ItemDrop.ItemData.ItemType.Consumable;
                 shared.m_consumeStatusEffect = null;
                 shared.m_food = 0;
@@ -48,26 +51,27 @@ namespace ReddeqsUtilitySorcery.Items
                 shared.m_value = 0;
                 shared.m_questItem = false;
                 shared.m_useDurability = false;
-                if (!ItemManager.Instance.AddItem(item)) throw new InvalidOperationException("Jotunn rejected Sorcerer's Potion.");
+                if (!ItemManager.Instance.AddItem(item)) throw new InvalidOperationException("Jotunn rejected Sorcery Dust.");
                 registered = true;
-                logger.LogInfo("Registered Sorcerer's Potion: cauldron awakening recipe.");
+                logger.LogInfo("Registered Sorcery Dust: workbench recipe using one Greydwarf Shaman trophy.");
             }
-            catch (Exception exception) { logger.LogError("Sorcerer's Potion registration failed: " + exception); }
+            catch (Exception exception) { logger.LogError("Sorcery Dust registration failed: " + exception); }
             finally { PrefabManager.OnVanillaPrefabsAvailable -= Register; }
         }
         public void Dispose()
         {
             progression = null;
+            icons.Dispose();
             PrefabManager.OnVanillaPrefabsAvailable -= Register;
         }
-        // There is no public consumption veto. Retain the existing narrow hook rather
-        // than change the saved item type: returning false also skips native eat effects.
+        // There is no public consumption veto. This existing narrow hook lets the
+        // awakening transaction reject repeated use without native food effects or item loss.
         [HarmonyPatch(typeof(Player), nameof(Player.ConsumeItem))]
         private static class ConsumeHook
         {
             private static bool Prefix(Player __instance, Inventory inventory, ItemDrop.ItemData item, ref bool __result)
             {
-                if (item?.m_dropPrefab == null || item.m_dropPrefab.name != SorceryPrefabIds.Items.SorcerersPotion) return true;
+                if (item?.m_dropPrefab == null || item.m_dropPrefab.name != SorceryPrefabIds.Items.SorceryDust) return true;
                 __result = inventory == __instance.GetInventory() && progression != null && progression.Awaken(__instance, item);
                 return false;
             }

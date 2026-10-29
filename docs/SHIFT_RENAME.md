@@ -1,23 +1,23 @@
 # Переименование способности в Shift
 
-Во всех поддерживаемых файлах проекта используется Shift: исходники, имена классов/namespace, gameplay ID, modifier ID, поля JSON, prefab ID шкуры, ключи локализации, RPC, config, audio registry/resources, генераторы, команды и документация. Предыдущие незакоммиченные изменения сохранены.
+Во всех поддерживаемых файлах проекта используется Shift: исходники, имена классов/namespace, gameplay ID, modifier ID, поля JSON, prefab ID материала изучения, ключи локализации, RPC, config, audio registry/resources, генераторы, команды и документация. Предыдущие незакоммиченные изменения сохранены.
 
 Основные текущие имена:
 
 - AbilityIds.Shift = `shift`.
 - ModifierIds.AirShift = `airShift`; отдельное булево поле — `abilities.shift.airShiftEnabled`.
-- Предмет — `ReddeqUS_ShiftRuneHide`, иконка — `shift_rune_hide.png`.
+- Предмет — `ReddeqUS_TremblingDust`, иконка — `trembling_dust.png`.
 - Код способности — `src/Abilities/Shift/`; классы ShiftAbility, ShiftTargetResolver, ShiftTeleport и связанные системы.
 - RPC — `reddeq.utilitysorcery.rpc.shift.effects.v1`, `reddeq.utilitysorcery.rpc.shift.sound.v1` и `reddeq.utilitysorcery.rpc.runic_deer.shift.v1`.
 - Основная секция config — `[Shift]`; связанные sound/VFX/resource entries и ShiftDistance оленя также согласованы.
-- Localization — `reddequs_ability_shift_*`, `reddequs_modifier_air_shift_*`, `reddequs_item_shift_rune_hide_*`.
+- Localization — `reddequs_ability_shift_*`, `reddequs_modifier_air_shift_*`, `reddequs_item_trembling_dust_*`.
 - Аудио — `assets/audio/shift.wav`; модификаторы — `assets/ui/trance/modifiers/shift/air_shift.png` и остальные файлы этой группы.
 
 Выполнено 33 переименования файлов и обновлено 108 существующих текстовых файлов. Дополнительно создан tests/ShiftNamingChecks.cs с проверкой отсутствия прежнего написания в поддерживаемых путях/текстах и manifest resource names. В tests/Program.cs подключена эта проверка.
 
 Игровые расчёты, последовательность операций, значения баланса, рецепты и сетевые payload не менялись: C# сверены с исходным состоянием с учётом замены имени и добавления вызова нового теста. Изменение имени не превращает телепорт в другую механику.
 
-Два документационных PNG-превью перерендерены из исходных генераторов с подписью Shift Rune Hide. Попиксельное сравнение подтвердило изменения только в области этой подписи (по 348 пикселей); изображения предметов сохранены. Байты всех игровых изображений и звуков не менялись. Архивные текстовые отчёты также приведены к текущей терминологии; история Git не переписывалась.
+Актуальный обзор иконок включает Дрожащую пыль; устаревший составной обзор мировых моделей удалён. Игровые звуки не менялись. Архивные текстовые отчёты также приведены к текущей терминологии; история Git не переписывалась.
 
 ## Проверки
 
@@ -36,12 +36,11 @@ Valheim не запускался. Осталась ручная проверк�
 
 Созданы `tests/ShiftNamingChecks.cs` и этот отчёт; список существующих обновлённых и переименованных файлов приведён ниже. Временные снимки/проверочные скрипты остаются в игнорируемой .tools.
 
-Дополнительно обновлены только подписи в `docs/ITEM_ICONS_PREVIEW.png` и `docs/ITEM_WORLD_MODELS_PREVIEW.png`.
 
 Переименованные файлы (актуальные пути):
 
 - `assets/audio/shift.wav`
-- `assets/icons/items/shift_rune_hide.png`
+- `assets/icons/items/trembling_dust.png`
 - `assets/ui/trance/modifiers/shift/active_defensive_shift.png`
 - `assets/ui/trance/modifiers/shift/air_shift.png`
 - `assets/ui/trance/modifiers/shift/offensive_shift.png`

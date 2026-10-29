@@ -1,3 +1,4 @@
+> Актуальный расходник пробуждения: [Колдовская пыль](SORCERY_DUST.md), `ReddeqUS_SorceryDust`; ключи `reddequs_item_sorcery_dust_*`.
 # Унификация ключей локализации
 
 Исторический отчёт этапа. Текущие внутренние ID и имена конфигурации см. в [итоговой унификации](INTERNAL_IDENTIFIER_UNIFICATION.md) и [соглашениях](NAMING_CONVENTIONS.md). Старые значения ниже не являются действующими алиасами.
@@ -42,7 +43,7 @@
 - `src/Equipment/SorceryEquipmentHooks.cs`
 - `src/Items/EarlyProgressionItems.cs`
 - `src/Items/SorcerersMark.cs`
-- `src/Items/SorcerersPotion.cs`
+- `src/Items/SorceryDust.cs`
 - `src/Items/SorceryMarkService.cs`
 - `src/Localization/SorceryLocalization.cs`
 - `src/Progression/EarlyProgressionConfig.cs`
@@ -136,8 +137,6 @@
 | `rus_slots` | `reddequs_ui_trance_slots` |
 | `rus_sorcerers_mark` | `reddequs_item_sorcerers_mark_name` |
 | `rus_sorcerers_mark_description` | `reddequs_item_sorcerers_mark_description` |
-| `rus_sorcerers_potion` | `reddequs_item_sorcerers_potion_name` |
-| `rus_sorcerers_potion_description` | `reddequs_item_sorcerers_potion_description` |
 | `rus_sorcery_focus` | `reddequs_equipment_sorcery_focus_name` |
 | `rus_sorcery_requires_focus` | `reddequs_message_focus_required` |
 | `rus_trance` | `reddequs_ui_trance_title` |
@@ -150,8 +149,6 @@
 | `us_bear_command_denied` | `reddequs_command_runic_bear_denied` |
 | `us_bear_command_help` | `reddequs_command_runic_bear_help` |
 | `us_bear_command_result` | `reddequs_command_runic_bear_result` |
-| `us_shift_rune_hide` | `reddequs_item_shift_rune_hide_name` |
-| `us_shift_rune_hide_description` | `reddequs_item_shift_rune_hide_description` |
 | `us_config_reload_failure` | `reddequs_command_config_reload_failure` |
 | `us_config_reload_help` | `reddequs_command_config_reload_help` |
 | `us_config_reload_success` | `reddequs_command_config_reload_success` |
@@ -186,12 +183,8 @@
 | `us_runic_claw_description` | `reddequs_item_runic_claw_description` |
 | `us_runic_deer` | `reddequs_creature_runic_deer_name` |
 | `us_runic_deer_description` | `reddequs_creature_runic_deer_description` |
-| `us_runic_venison` | `reddequs_item_runic_venison_name` |
-| `us_runic_venison_description` | `reddequs_item_runic_venison_description` |
 | `us_telekinesis_description` | `reddequs_ability_telekinesis_description` |
 | `us_telekinesis_name` | `reddequs_ability_telekinesis_name` |
-| `us_telekinesis_rune_hide` | `reddequs_item_telekinesis_rune_hide_name` |
-| `us_telekinesis_rune_hide_description` | `reddequs_item_telekinesis_rune_hide_description` |
 | `us_trance_assign` | `reddequs_ui_trance_assign` |
 | `us_trance_assign_hint` | `reddequs_ui_trance_assign_hint` |
 | `us_trance_assigned` | `reddequs_ui_trance_assigned` |

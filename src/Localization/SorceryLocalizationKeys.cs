@@ -44,20 +44,20 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Items
         {
-            public const string ShiftRuneHideDescription = "$reddequs_item_shift_rune_hide_description";
-            public const string ShiftRuneHideName = "$reddequs_item_shift_rune_hide_name";
+            public const string TremblingDustDescription = "$reddequs_item_trembling_dust_description";
+            public const string TremblingDustName = "$reddequs_item_trembling_dust_name";
             public const string DreamPotionDescription = "$reddequs_item_dream_potion_description";
             public const string DreamPotionName = "$reddequs_item_dream_potion_name";
             public const string RunicAntlerDescription = "$reddequs_item_runic_antler_description";
             public const string RunicAntlerName = "$reddequs_item_runic_antler_name";
             public const string RunicClawDescription = "$reddequs_item_runic_claw_description";
             public const string RunicClawName = "$reddequs_item_runic_claw_name";
-            public const string RunicVenisonDescription = "$reddequs_item_runic_venison_description";
-            public const string RunicVenisonName = "$reddequs_item_runic_venison_name";
-            public const string SorcerersPotionDescription = "$reddequs_item_sorcerers_potion_description";
-            public const string SorcerersPotionName = "$reddequs_item_sorcerers_potion_name";
-            public const string TelekinesisRuneHideDescription = "$reddequs_item_telekinesis_rune_hide_description";
-            public const string TelekinesisRuneHideName = "$reddequs_item_telekinesis_rune_hide_name";
+            public const string TremblingNeckTailDescription = "$reddequs_item_trembling_neck_tail_description";
+            public const string TremblingNeckTailName = "$reddequs_item_trembling_neck_tail_name";
+            public const string SorceryDustDescription = "$reddequs_item_sorcery_dust_description";
+            public const string SorceryDustName = "$reddequs_item_sorcery_dust_name";
+            public const string WeightlessDustDescription = "$reddequs_item_weightless_dust_description";
+            public const string WeightlessDustName = "$reddequs_item_weightless_dust_name";
         }
 
         public static class Creatures

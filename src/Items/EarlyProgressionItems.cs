@@ -7,7 +7,6 @@ using Jotunn.Entities;
 using Jotunn.Managers;
 using ReddeqsUtilitySorcery.Progression;
 using ReddeqsUtilitySorcery.Effects;
-using ReddeqsUtilitySorcery.Equipment;
 
 namespace ReddeqsUtilitySorcery.Items
 {
@@ -18,23 +17,23 @@ namespace ReddeqsUtilitySorcery.Items
         private CustomItem food;
         private readonly EarlyProgressionItemIcons icons;
         private readonly EarlyProgressionItemVisuals visuals;
-        internal EarlyProgressionItems(EarlyProgressionConfig config, ManualLogSource log, SorceryEffectRegistry effects, MarkRuneManager runes)
-        { this.config = config; this.log = log; icons = new EarlyProgressionItemIcons(log); visuals = new EarlyProgressionItemVisuals(log, effects, runes); PrefabManager.OnVanillaPrefabsAvailable += Register; }
+        internal EarlyProgressionItems(EarlyProgressionConfig config, ManualLogSource log, SorceryEffectRegistry effects)
+        { this.config = config; this.log = log; icons = new EarlyProgressionItemIcons(log); visuals = new EarlyProgressionItemVisuals(log, effects); PrefabManager.OnVanillaPrefabsAvailable += Register; }
         private void Register()
         {
             try
             {
                 Add(SorceryPrefabIds.Items.RunicAntler, "HardAntler", SorceryLocalizationKeys.Items.RunicAntlerName, SorceryLocalizationKeys.Items.RunicAntlerDescription, null);
                 Add(SorceryPrefabIds.Items.RunicClaw, "WolfFang", SorceryLocalizationKeys.Items.RunicClawName, SorceryLocalizationKeys.Items.RunicClawDescription, null);
-                Add(SorceryPrefabIds.Items.TelekinesisRuneHide, "BjornHide", SorceryLocalizationKeys.Items.TelekinesisRuneHideName, SorceryLocalizationKeys.Items.TelekinesisRuneHideDescription,
-                    new ItemConfig { Enabled = true, CraftingStation = config.RuneHideStation.Value, MinStationLevel = 1, Amount = 1,
-                        Requirements = new[] { new RequirementConfig("BjornHide", 1), new RequirementConfig(SorceryPrefabIds.Items.RunicClaw, 1) } });
-                Add(SorceryPrefabIds.Items.ShiftRuneHide, "DeerHide", SorceryLocalizationKeys.Items.ShiftRuneHideName, SorceryLocalizationKeys.Items.ShiftRuneHideDescription,
-                    new ItemConfig { Enabled = true, CraftingStation = config.RuneHideStation.Value, MinStationLevel = 1, Amount = 1,
-                        Requirements = new[] { new RequirementConfig("DeerHide", 1), new RequirementConfig(SorceryPrefabIds.Items.RunicAntler, 1) } });
-                food = Add(SorceryPrefabIds.Items.RunicVenison, "CookedDeerMeat", SorceryLocalizationKeys.Items.RunicVenisonName, SorceryLocalizationKeys.Items.RunicVenisonDescription,
-                    new ItemConfig { Enabled = true, CraftingStation = "piece_cauldron", MinStationLevel = 1, Amount = 1,
-                        Requirements = new[] { new RequirementConfig("CookedDeerMeat", 1), new RequirementConfig(SorceryPrefabIds.Items.RunicAntler, 1) } });
+                Add(SorceryPrefabIds.Items.WeightlessDust, "BarleyFlour", SorceryLocalizationKeys.Items.WeightlessDustName, SorceryLocalizationKeys.Items.WeightlessDustDescription,
+                    new ItemConfig { Enabled = true, CraftingStation = "piece_workbench", MinStationLevel = 1, Amount = 1,
+                        Requirements = new[] { new RequirementConfig(SorceryPrefabIds.Items.RunicClaw, 1), new RequirementConfig(SorceryPrefabIds.Items.SorceryDust, 1) } });
+                Add(SorceryPrefabIds.Items.TremblingDust, "BarleyFlour", SorceryLocalizationKeys.Items.TremblingDustName, SorceryLocalizationKeys.Items.TremblingDustDescription,
+                    new ItemConfig { Enabled = true, CraftingStation = "piece_workbench", MinStationLevel = 1, Amount = 1,
+                        Requirements = new[] { new RequirementConfig(SorceryPrefabIds.Items.RunicAntler, 1), new RequirementConfig(SorceryPrefabIds.Items.SorceryDust, 1) } });
+                food = Add(SorceryPrefabIds.Items.TremblingNeckTail, "NeckTailGrilled", SorceryLocalizationKeys.Items.TremblingNeckTailName, SorceryLocalizationKeys.Items.TremblingNeckTailDescription,
+                    new ItemConfig { Enabled = true, CraftingStation = "piece_cauldron", MinStationLevel = 1, Amount = 4,
+                        Requirements = new[] { new RequirementConfig("NeckTailGrilled", 4), new RequirementConfig(SorceryPrefabIds.Items.TremblingDust, 1) } });
                 ApplyConfiguration();
             }
             catch (Exception error) { log.LogError("Early progression item registration failed: " + error); }
@@ -46,10 +45,19 @@ namespace ReddeqsUtilitySorcery.Items
             recipe = recipe ?? new ItemConfig { Enabled = false, Requirements = Array.Empty<RequirementConfig>() };
             recipe.Name = name; recipe.Description = description;
             var item = new CustomItem(id, source, recipe);
-            if (id != SorceryPrefabIds.Items.RunicVenison)
+            if (id != SorceryPrefabIds.Items.TremblingNeckTail)
             {
                 item.ItemDrop.m_itemData.m_shared.m_maxStackSize = 50;
                 item.ItemDrop.m_itemData.m_shared.m_questItem = false;
+            }
+            // The new food model must not change the existing food's weight.
+            if (id == SorceryPrefabIds.Items.TremblingNeckTail)
+                item.ItemDrop.m_itemData.m_shared.m_weight = 1f;
+            if (id == SorceryPrefabIds.Items.TremblingDust || id == SorceryPrefabIds.Items.WeightlessDust)
+            {
+                // The flour prefab supplies only the sack; preserve the learning material's stats.
+                item.ItemDrop.m_itemData.m_shared.m_itemType = ItemDrop.ItemData.ItemType.Material;
+                item.ItemDrop.m_itemData.m_shared.m_weight = 1f;
             }
             var icon = icons.Resolve(id);
             if (icon) item.ItemDrop.m_itemData.m_shared.m_icons = new[] { icon };

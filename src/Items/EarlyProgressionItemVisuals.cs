@@ -2,11 +2,8 @@ using System;
 using System.Collections.Generic;
 using BepInEx.Logging;
 using Jotunn.Managers;
-using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Effects;
-using ReddeqsUtilitySorcery.Equipment;
-using ReddeqsUtilitySorcery.Progression;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -18,35 +15,24 @@ namespace ReddeqsUtilitySorcery.Items
     {
         private readonly ManualLogSource log;
         private readonly SorceryEffectRegistry effects;
-        private readonly MarkRuneManager runes;
         private readonly List<UnityEngine.Object> resources = new List<UnityEngine.Object>();
         private const string ClawModelPrefab = "WolfClaw";
 
-        internal EarlyProgressionItemVisuals(ManualLogSource log, SorceryEffectRegistry effects, MarkRuneManager runes)
-        { this.log = log; this.effects = effects; this.runes = runes; }
+        internal EarlyProgressionItemVisuals(ManualLogSource log, SorceryEffectRegistry effects)
+        { this.log = log; this.effects = effects; }
 
         internal void Apply(GameObject prefab, string itemId)
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null
                 || (ZNet.instance && ZNet.instance.IsDedicated())) return;
-            var shift = itemId == SorceryPrefabIds.Items.RunicAntler || itemId == SorceryPrefabIds.Items.ShiftRuneHide
-                || itemId == SorceryPrefabIds.Items.RunicVenison;
-            var hide = itemId == SorceryPrefabIds.Items.ShiftRuneHide || itemId == SorceryPrefabIds.Items.TelekinesisRuneHide;
-            if (!shift && !hide && itemId != SorceryPrefabIds.Items.RunicClaw) return;
+            var shift = itemId == SorceryPrefabIds.Items.RunicAntler
+                || itemId == SorceryPrefabIds.Items.TremblingNeckTail;
+            if (!shift && itemId != SorceryPrefabIds.Items.RunicClaw) return;
             try
             {
                 var palette = effects.Resolve(shift ? AbilityIds.Shift : AbilityIds.Telekinesis);
                 if (palette == null) throw new InvalidOperationException("Item visual palette is unavailable.");
                 if (itemId == SorceryPrefabIds.Items.RunicClaw) ReplaceClawMesh(prefab);
-                Color32[] glyph = null;
-                if (hide)
-                {
-                    var rune = runes.Resolve(shift ? AbilityIds.Shift : AbilityIds.Telekinesis);
-                    if (!rune) throw new InvalidOperationException("Hide rune texture is unavailable.");
-                    var readable = ReadTexture(rune);
-                    try { glyph = readable.GetPixels32(); }
-                    finally { UnityEngine.Object.Destroy(readable); }
-                }
                 foreach (var renderer in prefab.GetComponentsInChildren<MeshRenderer>(true))
                 {
                     var originals = renderer.sharedMaterials;
@@ -59,20 +45,16 @@ namespace ReddeqsUtilitySorcery.Items
                         var material = new Material(source) { name = itemId + "RunicMaterial" };
                         resources.Add(material);
                         material.EnableKeyword("_EMISSION");
-                        if (hide) BrandHide(material, glyph, palette.Primary);
-                        else
-                        {
-                            // Keep the native surface texture; gentle emission provides self-illumination.
-                            material.SetTexture("_EmissionMap", Texture2D.whiteTexture);
-                            material.SetColor("_EmissionColor", palette.Primary * 0.22f);
-                            if (material.HasProperty("_Color"))
-                                material.SetColor("_Color", material.GetColor("_Color") * Color.Lerp(Color.white, palette.Primary, 0.12f));
-                        }
+                        // Keep the native surface texture; gentle emission provides self-illumination.
+                        material.SetTexture("_EmissionMap", Texture2D.whiteTexture);
+                        material.SetColor("_EmissionColor", palette.Primary * 0.22f);
+                        if (material.HasProperty("_Color"))
+                            material.SetColor("_Color", material.GetColor("_Color") * Color.Lerp(Color.white, palette.Primary, 0.12f));
                         materials[i] = material;
                     }
                     renderer.sharedMaterials = materials;
                 }
-                if (!hide) AddGlow(prefab, palette.Primary);
+                AddGlow(prefab, palette.Primary);
             }
             catch (Exception error)
             { log.LogWarning("World item visual could not be fully applied to " + itemId + "; gameplay is unaffected: " + error); }
@@ -97,57 +79,6 @@ namespace ReddeqsUtilitySorcery.Items
             target.transform.localScale *= scale;
             target.sharedMesh = sourceFilter.sharedMesh;
             targetRenderer.sharedMaterials = sourceRenderer.sharedMaterials;
-        }
-
-        private void BrandHide(Material material, Color32[] glyph, Color color)
-        {
-            if (!material.mainTexture) throw new InvalidOperationException("Native hide texture is missing.");
-            var readable = ReadTexture(material.mainTexture);
-            Color32[] fur;
-            try { fur = readable.GetPixels32(); }
-            finally { UnityEngine.Object.Destroy(readable); }
-            var branded = HideRuneBrand.Build(fur, glyph, color, out var emission);
-            material.mainTexture = MakeTexture(branded, material.name + "Fur");
-            material.SetTexture("_EmissionMap", MakeTexture(emission, material.name + "RuneEmission"));
-            material.SetColor("_EmissionColor", color * 0.9f);
-        }
-
-        private Texture2D MakeTexture(Color32[] pixels, string name)
-        {
-            var texture = new Texture2D(HideRuneBrand.Size, HideRuneBrand.Size, TextureFormat.RGBA32, true)
-            { name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            resources.Add(texture);
-            texture.SetPixels32(pixels);
-            texture.Apply(true, true);
-            return texture;
-        }
-
-        private static Texture2D ReadTexture(Texture source)
-        {
-            // Vanilla textures (and bear-hide meshes) need not be CPU-readable.
-            // One readback at content registration avoids changing their import settings.
-            var previous = RenderTexture.active;
-            var temporary = RenderTexture.GetTemporary(HideRuneBrand.Size, HideRuneBrand.Size, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            Texture2D readable = null;
-            try
-            {
-                Graphics.Blit(source, temporary);
-                RenderTexture.active = temporary;
-                readable = new Texture2D(HideRuneBrand.Size, HideRuneBrand.Size, TextureFormat.RGBA32, false);
-                readable.ReadPixels(new Rect(0, 0, HideRuneBrand.Size, HideRuneBrand.Size), 0, 0);
-                readable.Apply(false, false);
-                return readable;
-            }
-            catch
-            {
-                if (readable) UnityEngine.Object.Destroy(readable);
-                throw;
-            }
-            finally
-            {
-                RenderTexture.active = previous;
-                RenderTexture.ReleaseTemporary(temporary);
-            }
         }
 
         private static void AddGlow(GameObject prefab, Color color)

@@ -23,7 +23,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             EitrCost=Bind(file,"EitrCost",20,0,1000,"Successful launch cost before the native world multiplier.");
             LaunchPower=Bind(file,"LaunchPower",50,1,200,"Impulse velocity gain at reference mass; heavier bodies accelerate less.");
             MaximumLaunchSpeed=Bind(file,"MaximumLaunchSpeed",50,1,200,"Maximum commanded launch speed.");
-            UnlockCost=ConfigBindings.Server(file,section,"UnlockCost",5,new ConfigDescription("Telekinesis Rune Hides required to learn Quick Throw.",new AcceptableValueRange<int>(1,100)));
+            UnlockCost=ConfigBindings.Server(file,section,"UnlockCost",5,new ConfigDescription("Weightless Dust required to learn Quick Throw.",new AcceptableValueRange<int>(1,100)));
             EnableVfx=file.Bind(section,"EnableVfx",true,"Show the local cyan launch accent.");
             DebugLogging=file.Bind(section,"DebugLogging",false,"Log Quick Throw request failures.");
             CombatDiagnostics=file.Bind(section,"CombatDiagnostics",false,"Log one operation's selection, authorization, launch and final combat result.");

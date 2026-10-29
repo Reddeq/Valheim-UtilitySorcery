@@ -11,6 +11,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly TelekinesisConfig config;
         private readonly TelekinesisTargetAdapter target;
         private readonly string id;
+        private readonly Guid effectId;
         private readonly float started=Time.realtimeSinceStartup;
         private bool requested,launched,ended;
         private bool prepareRequested,loaded;
@@ -28,6 +29,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var ray=camera.ViewportPointToRay(new Vector3(0.5f,0.5f));
             var opponent=QuickThrowCombatTargeting.SelectDetailed(context.Player,ray,settings,out var reason,out var distance,out var angle);
             id=TelekinesisNetworkManager.Current.Acquire(context.Player,target,context.SkillLevel,true,aim,opponent,ray.origin,ray.direction);
+            effectId=Guid.ParseExact(id,"N");
             diagnostics=new QuickThrowDiagnostics(id);diagnostics.Selection(target,opponent,reason,distance,angle);
             var lease=TelekinesisNetworkManager.Current.Get(id);
             if(lease!=null){lease.Diagnostics=diagnostics;lease.Motion=motion;diagnostics.Confirm(lease);}
@@ -62,7 +64,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 {
                     if(!target.CanControl(context.Player)||!QuickThrowLift.Plan(target,lease.Combat.LiftHeight,out var height))return Fail();
                     lift=new QuickThrowLift(target,height,lease.Combat.LiftTime);
-                    AbilityEffectEvents.Emit(AbilityEffectKind.QuickPreparing,context.Player,AbilityId,target.Body);
+                    AbilityEffectEvents.Emit(AbilityEffectKind.QuickPreparing,context.Player,AbilityId,target.Body,effectId,lease.Combat.LiftTime);
                 }
                 if(!TelekinesisPermissions.Allowed(context.Player.GetPlayerID(),lease.QuickPrepareOrigin,target.Body.position,lease.Radius))return Fail();
                 var step=lift.Tick(target,deltaTime);
@@ -82,7 +84,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var result=TelekinesisThrowController.Launch(context.Player,context.Skills,config,target,Guid.ParseExact(id,"N"),lease);
             if(!result.Success)return result;
             launched=true;network.Launched(id);
-            AbilityEffectEvents.Emit(AbilityEffectKind.QuickThrown,context.Player,AbilityId,target.Body);
+            AbilityEffectEvents.Emit(AbilityEffectKind.QuickThrown,context.Player,AbilityId,target.Body,effectId);
             return AbilityResult.Failed(AbilityFailure.Pending);
         }
         public void Scroll(float direction) { }

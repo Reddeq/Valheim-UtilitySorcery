@@ -35,11 +35,11 @@ namespace ReddeqsUtilitySorcery.Progression
             TranceAccessService access, EarlyProgressionConfig config, ManualLogSource log)
         {
             this.persistence = persistence; this.progression = progression; this.access = access; this.config = config; this.log = log;
-            Register(new Requirement { Ability = AbilityIds.Shift, Item = SorceryPrefabIds.Items.ShiftRuneHide, Amount = () => config.ShiftCost.Value });
+            Register(new Requirement { Ability = AbilityIds.Shift, Item = SorceryPrefabIds.Items.TremblingDust, Amount = () => config.ShiftCost.Value });
             Register(new Requirement { Ability = AbilityIds.Telekinesis,
-                Item = SorceryPrefabIds.Items.TelekinesisRuneHide, Amount = () => 1 });
+                Item = SorceryPrefabIds.Items.WeightlessDust, Amount = () => 1 });
             Register(new Requirement { Ability = AbilityIds.Shift, Modifier = ModifierIds.AirShift,
-                Item = SorceryPrefabIds.Items.ShiftRuneHide, Amount = () => config.AirShiftCost.Value,
+                Item = SorceryPrefabIds.Items.TremblingDust, Amount = () => config.AirShiftCost.Value,
                 Prerequisite = data => SorceryProgression.FindAbility(data, AbilityIds.Shift) != null });
         }
         internal void Register(Requirement requirement)
@@ -52,8 +52,8 @@ namespace ReddeqsUtilitySorcery.Progression
         internal int Cost(string ability, string modifier = null) => config.ResourceRequirementsEnabled.Value
             ? requirements.Find(r => r.Ability == ability && r.Modifier == modifier)?.Amount() ?? 0 : 0;
         internal string ItemName(string ability, string modifier = null) =>
-            requirements.Find(r => r.Ability == ability && r.Modifier == modifier)?.Item == SorceryPrefabIds.Items.TelekinesisRuneHide
-                ? SorceryLocalizationKeys.Items.TelekinesisRuneHideName : SorceryLocalizationKeys.Items.ShiftRuneHideName;
+            requirements.Find(r => r.Ability == ability && r.Modifier == modifier)?.Item == SorceryPrefabIds.Items.WeightlessDust
+                ? SorceryLocalizationKeys.Items.WeightlessDustName : SorceryLocalizationKeys.Items.TremblingDustName;
         // Read-only quote from the same rule used by Purchase; UI never duplicates item IDs or costs.
         internal bool Inspect(Player player, string ability, string modifier, out int required, out int owned, out bool prerequisites)
         {
@@ -77,13 +77,13 @@ namespace ReddeqsUtilitySorcery.Progression
             return Spend(player, rule.Item, rule.Amount(), () => modifier == null
                 ? progression.UnlockAbility(player, ability) : progression.UnlockModifier(player, ability, modifier));
         }
-        internal bool Awaken(Player player, ItemDrop.ItemData potion)
+        internal bool Awaken(Player player, ItemDrop.ItemData dust)
         {
             if (!PlayerAuthority.IsLocalOwner(player) || !PlayerAuthority.IsWorldReady || player.IsDead()
-                || potion?.m_dropPrefab?.name != SorceryPrefabIds.Items.SorcerersPotion || !persistence.CanWrite(player)
+                || dust?.m_dropPrefab?.name != SorceryPrefabIds.Items.SorceryDust || !persistence.CanWrite(player)
                 || persistence.Snapshot(player).FirstAwakeningCompleted) return false;
-            return Spend(player, SorceryPrefabIds.Items.SorcerersPotion, 1,
-                () => persistence.Update(player, SorceryProgression.FirstAwakening), potion);
+            return Spend(player, SorceryPrefabIds.Items.SorceryDust, 1,
+                () => persistence.Update(player, SorceryProgression.FirstAwakening), dust);
         }
         private bool Spend(Player player, string itemId, int amount, Func<bool> grant, ItemDrop.ItemData exact = null)
         {

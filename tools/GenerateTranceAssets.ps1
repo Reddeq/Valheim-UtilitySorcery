@@ -78,17 +78,19 @@ Asset 'modifiers/telekinesis/impulse.png' 128 128 -WhiteSymbol {
  $g.DrawLine($pen,150,664,490,664)
  $pen.Dispose()
 }
-# A restrained alpha outline gives the linework a soft halo without baking purple into PNGs.
+# A single returning arc with an open arrowhead, matching the minimal UI symbol.
 Asset 'modifiers/telekinesis/recall.png' 128 128 -WhiteSymbol {
  param($g)
- $pen=Pen 255 255 255 255 36
+ $pen=Pen 255 255 255 255 48
  $pen.LineJoin=[Drawing.Drawing2D.LineJoin]::Round
  $pen.StartCap=[Drawing.Drawing2D.LineCap]::Round
  $pen.EndCap=[Drawing.Drawing2D.LineCap]::Round
- $g.DrawPolygon($pen,(Points @(@(420,130),@(540,370),@(420,315),@(300,370))))
- $g.DrawLine($pen,420,315,420,800)
- $g.DrawArc($pen,190,340,650,530,285,265)
- $g.DrawLines($pen,(Points @(@(600,305),@(705,350),@(670,460))))
+ $arc=[Drawing.Drawing2D.GraphicsPath]::new()
+ $arc.AddBezier(220,840,185,510,340,180,555,180)
+ $arc.AddBezier(555,180,770,180,770,415,770,820)
+ $g.DrawPath($pen,$arc)
+ $g.DrawLines($pen,(Points @(@(665,625),@(770,840),@(875,625))))
+ $arc.Dispose()
  $pen.Dispose()
 }
 Asset 'modifiers/telekinesis/quick_throw.png' 128 128 -WhiteSymbol {

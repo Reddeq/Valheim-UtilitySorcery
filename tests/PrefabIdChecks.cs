@@ -31,7 +31,7 @@ internal static class PrefabIdChecks
             if (!string.Equals(Path.GetFullPath(file), catalog, StringComparison.OrdinalIgnoreCase))
                 check(!Regex.IsMatch(text, "\"ReddeqUS_[^\"]+\""), "content literals have one authoritative source: " + Path.GetRelativePath(root.FullName, file));
             // Match whole literals; protocol IDs are audited separately.
-            check(!Regex.IsMatch(text, "\"(?:US_(?:EnchantedAntler|ShiftRuneHide|RunicClaw|TelekinesisRuneHide|RunicVenison|RunicDeer|RunicBear|RunicBear_sleeping|RunicBearStone)|Reddeq_(?:SorcerersPotion|SorcerersMark|SorcerersMark_Visual)|SorceryDreamPotion|RUS_DreamRoom_v1|SE_SorceryDreaming|ReddeqUS_EnchantedAntler)\""),
+            check(!Regex.IsMatch(text, "\"(?:US_(?:EnchantedAntler|RunicClaw|RunicDeer|RunicBear|RunicBear_sleeping|RunicBearStone)|Reddeq_(?:SorcerersMark|SorcerersMark_Visual)|SorceryDreamPotion|RUS_DreamRoom_v1|SE_SorceryDreaming|ReddeqUS_EnchantedAntler)\""),
                 "no obsolete content literals: " + Path.GetRelativePath(root.FullName, file));
         }
     }

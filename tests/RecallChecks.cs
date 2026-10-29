@@ -13,6 +13,37 @@ internal static class RecallChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        var origin=new UnityEngine.Vector3(0,0,0);var hand=new UnityEngine.Vector3(0,0,10);var right=UnityEngine.Vector3.right;
+        check(RecallReturnPath.Point(origin,hand,right,0,1)==origin&&RecallReturnPath.Point(origin,hand,right,1,1)==hand,
+            "Recall hand: curve starts at original world item and ends at current hand");
+        var middle=RecallReturnPath.Point(origin,hand,right,0.5f,1);
+        check(Math.Abs(middle.y-1)<0.001f&&middle.x>0&&Math.Abs(middle.z-5)<0.001f,"Recall hand: restrained upward/right arc has no endpoint offset");
+        var movedHand=hand+UnityEngine.Vector3.right*2;
+        check(RecallReturnPath.Point(origin,movedHand,right,1,1)==movedHand,"Recall hand: moving character updates the endpoint");
+        check(RecallReturnPath.Height(1000)<=1.2f&&RecallReturnPath.Height(0)>0,"Recall hand: long-distance curvature remains bounded");
+        check(RecallReturnPath.Width(0)==1.2f&&RecallReturnPath.Width(1000)==3f,
+            "Recall arc: visible lateral bend is bounded at both short and long ranges");
+        var samples=new float[33];var width=RecallReturnPath.Width(10);
+        var length=RecallReturnPath.Measure(origin,hand,right,0.3f,width,samples);
+        check(length>10&&RecallReturnPath.Parameter(0,samples)==0&&Math.Abs(RecallReturnPath.Parameter(1,samples)-1)<0.0001f,
+            "Recall arc: distance mapping includes the curved path and retains exact endpoints");
+        var pathPosition=origin;var maximumSide=0f;
+        for(var traveled=1f;traveled<=length+1;traveled++)
+        {
+            var parameter=RecallReturnPath.Parameter(Math.Min(1,traveled/length),samples);
+            var waypoint=RecallReturnPath.Point(origin,hand,right,parameter,0.3f,width);
+            var next=UnityEngine.Vector3.MoveTowards(pathPosition,waypoint,1);
+            check(UnityEngine.Vector3.Distance(pathPosition,next)<=1.0001f,"Recall arc: physical following retains 50m/s at a 0.02-second step");
+            maximumSide=Math.Max(maximumSide,next.x);pathPosition=next;
+        }
+        check(maximumSide>2,"Recall arc: actual bounded physics steps preserve a conspicuous side sweep, not only the abstract curve");
+        var bend=RecallReturnPath.BendDirection(origin,hand,hand.normalized);
+        check(bend.sqrMagnitude>0.9f&&Math.Abs(UnityEngine.Vector3.Dot(bend,hand.normalized))<0.001f,
+            "Recall arc: a return parallel to player right still has a perpendicular bend");
+        check(RecallReturnPath.CanEquip(true,true,true,true,true,true),"Recall hand: committed original in inventory may fill a free right hand");
+        for(var missing=0;missing<6;missing++)
+            check(!RecallReturnPath.CanEquip(missing!=0,missing!=1,missing!=2,missing!=3,missing!=4,missing!=5),
+                "Recall hand: failed recovery/death/item moved/occupied hand/left conflict/unsupported type blocks automatic equip "+missing);
         var dropOnce = new RecallState();
         check(dropOnce.TryBeginDrop() && !dropOnce.TryBeginDrop(), "Recall: native item respawn is reserved once before callback, including reentry");
         check(dropOnce.MoveTo(RecallPhase.Landed) && !dropOnce.TryBeginDrop(), "Recall: TTL after landing cannot respawn a second world weapon");

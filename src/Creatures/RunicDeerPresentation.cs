@@ -14,7 +14,8 @@ namespace ReddeqsUtilitySorcery.Creatures
         private Transform head;
         private ParticleSystem particles;
         private AudioSource audioSource;
-        private float nextParticles, nextSound, nextShift;
+        private float nextParticles, nextShift;
+        private bool started;
         private void Awake()
         {
             view = GetComponent<ZNetView>(); deer = GetComponent<Character>();
@@ -22,22 +23,36 @@ namespace ReddeqsUtilitySorcery.Creatures
         }
         private void Start()
         {
+            started = true;
+            InitializePresentation();
+        }
+        private void OnEnable() { if (started) InitializePresentation(); }
+        private void InitializePresentation()
+        {
             var content = RunicDeerContent.Current;
-            if (content?.Particles == null || !view || !view.IsValid()) return;
-            particles = content.Particles.Create(transform, "RunicDeerPassive");
+            if (content == null || !deer || deer.IsDead() || !view || !view.IsValid()) return;
+            if (content.Particles != null && !particles) particles = content.Particles.Create(transform, "RunicDeerPassive");
             foreach (var bone in GetComponentsInChildren<Transform>())
                 if (string.Equals(bone.name, "head", StringComparison.OrdinalIgnoreCase)) { head = bone; break; }
+            var clip = content.Audio?.Resolve(SorceryAudioIds.RunicDeerAmbient);
+            if (audioSource || !clip) return; // Headless/missing assets never create a source.
+            // Every observing client plays its own spatial source. Network ownership
+            // changes must not silence an audible deer or request another sound RPC.
             audioSource = gameObject.AddComponent<AudioSource>();
-            audioSource.playOnAwake = false; audioSource.loop = false; audioSource.spatialBlend = 1;
+            audioSource.playOnAwake = false; audioSource.loop = true; audioSource.spatialBlend = 1;
             audioSource.dopplerLevel = 0; audioSource.rolloffMode = AudioRolloffMode.Linear;
-            audioSource.minDistance = 1; audioSource.volume = 0.12f;
-            nextSound = Time.time + UnityEngine.Random.Range(8f, 18f);
+            audioSource.minDistance = 1; audioSource.maxDistance = content.Config.SoundDistance.Value;
+            audioSource.volume = content.Config.SoundVolume.Value;
+            audioSource.clip = clip;
+            audioSource.Play();
+            try { SoundRequested?.Invoke(SorceryAudioIds.RunicDeerAmbient, transform.position, content.Config.SoundDistance.Value); }
+            catch (Exception error) { content.Log.LogWarning("Runic Deer audio subscriber failed: " + error.Message); }
         }
         private void Update()
         {
             var content = RunicDeerContent.Current;
-            if (content?.Particles == null || !deer || deer.IsDead() || !view || !view.IsValid()) { Shutdown(); return; }
-            if (Time.time >= nextParticles)
+            if (content == null || !deer || deer.IsDead() || !view || !view.IsValid()) { Shutdown(); return; }
+            if (content.Particles != null && Time.time >= nextParticles)
             {
                 nextParticles = Time.time + 0.2f;
                 var intensity = content.Config.ParticleIntensity.Value;
@@ -50,19 +65,11 @@ namespace ReddeqsUtilitySorcery.Creatures
                         Vector3.up * 0.08f, Violet, 1.4f, 0.03f);
                 }
             }
-            if (Time.time >= nextSound)
-            { nextSound = Time.time + UnityEngine.Random.Range(12f, 24f); PlaySound(SorceryAudioIds.RunicDeerAmbient); }
-        }
-        private void PlaySound(string id)
-        {
-            var content = RunicDeerContent.Current;
-            if (content == null) return;
-            try { SoundRequested?.Invoke(id, transform.position, content.Config.SoundDistance.Value); }
-            catch (Exception error) { content.Log.LogWarning("Runic Deer audio subscriber failed: " + error.Message); }
-            var clip = content.Audio?.Resolve(id);
-            if (!audioSource || !clip) return; // Deliberately silent until the user supplies these assets.
-            audioSource.maxDistance = content.Config.SoundDistance.Value;
-            audioSource.PlayOneShot(clip);
+            if (audioSource)
+            {
+                audioSource.maxDistance = content.Config.SoundDistance.Value;
+                audioSource.volume = content.Config.SoundVolume.Value;
+            }
         }
         private void ReceiveShift(long sender, Vector3 origin, Vector3 destination)
         {
@@ -80,7 +87,7 @@ namespace ReddeqsUtilitySorcery.Creatures
         {
             if (particles) RunicDeerContent.Current?.Particles?.Release(particles);
             particles = null;
-            if (audioSource) { audioSource.Stop(); Destroy(audioSource); audioSource = null; }
+            if (audioSource) { audioSource.Stop(); audioSource.clip = null; Destroy(audioSource); audioSource = null; }
         }
         private void OnDisable() => Shutdown();
         private void OnDestroy() { Shutdown(); if (view) view.Unregister(SorceryRpcIds.RunicDeer.Shift); }

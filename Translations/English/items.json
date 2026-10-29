@@ -5,12 +5,12 @@
   "reddequs_item_runic_antler_name": "Runic Antler",
   "reddequs_item_runic_claw_description": "A claw charged with telekinetic power.",
   "reddequs_item_runic_claw_name": "Runic Claw",
-  "reddequs_item_runic_venison_description": "Venison infused with a runic antler. A modest source of Eitr.",
-  "reddequs_item_runic_venison_name": "Runic Venison",
-  "reddequs_item_shift_rune_hide_description": "Bring this hide into Sorcery Trance to study Shift or Air Shift. Crafting alone does not teach an ability.",
-  "reddequs_item_shift_rune_hide_name": "Hide of the Shift Rune",
-  "reddequs_item_sorcerers_potion_description": "Drink once to permanently awaken Sorcery Trance and gain the first ability slot if none exists. Does not teach Shift. Repeated use is blocked.",
-  "reddequs_item_sorcerers_potion_name": "Sorcerer's Potion",
-  "reddequs_item_telekinesis_rune_hide_description": "Use in Trance to learn Telekinesis.",
-  "reddequs_item_telekinesis_rune_hide_name": "Telekinesis Rune Hide"
+  "reddequs_item_trembling_neck_tail_description": "Always trying to wriggle its way out.",
+  "reddequs_item_trembling_neck_tail_name": "Trembling Neck Tail",
+  "reddequs_item_trembling_dust_description": "Always trying to slip through your fingers.",
+  "reddequs_item_trembling_dust_name": "Trembling Dust",
+  "reddequs_item_sorcery_dust_description": "Best not to overdo it.",
+  "reddequs_item_sorcery_dust_name": "Sorcery Dust",
+  "reddequs_item_weightless_dust_description": "Do not use in the wind.",
+  "reddequs_item_weightless_dust_name": "Weightless Dust"
 }

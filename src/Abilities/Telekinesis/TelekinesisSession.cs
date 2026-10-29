@@ -61,7 +61,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 physics = new TelekinesisPhysicsController(player, target, config, config.Range(skills.GetLevel(player, AbilityId)));
                 itemSnapshot = new TelekinesisItemImpact(target);
                 AbilityEffectEvents.Emit(AbilityEffectKind.Activated, player, AbilityId);
-                AbilityEffectEvents.Emit(AbilityEffectKind.Grabbed, player, AbilityId, target.Body);
+                AbilityEffectEvents.Emit(AbilityEffectKind.Grabbed, player, AbilityId, target.Body, SessionId);
             }
             if (!target.CanControl(player) || !itemSnapshot.Unchanged || target.View.GetZDO().m_uid != ObjectId || target.View.GetZDO().GetOwner() != Owner)
                 return AbilityResult.Failed(AbilityFailure.Rejected);
@@ -76,7 +76,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var launch = TelekinesisThrowController.Launch(player, skills, config, target, SessionId);
                 if (!launch.Success) return launch;
                 launched = true;
-                AbilityEffectEvents.Emit(AbilityEffectKind.Thrown, player, AbilityId, target.Body);
+                AbilityEffectEvents.Emit(AbilityEffectKind.Thrown, player, AbilityId, target.Body, SessionId);
                 network.Launched(networkId);
                 return AbilityResult.Failed(AbilityFailure.Pending); // Ends holding without releasing the launched lease.
             }

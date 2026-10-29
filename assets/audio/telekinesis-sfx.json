@@ -1,0 +1,166 @@
+{
+  "format": "PCM16 stereo 44100 Hz",
+  "recordings": [
+    {
+      "source": "impulse.mp3",
+      "sourceSha256": "776c398f1ba0593cc00a2e029222653cd5cdd1f619ece3d4d9e66702fa24196a",
+      "sourceFormat": {
+        "codec": "mp3 (mp3float)",
+        "sampleRate": 44100,
+        "channels": 2
+      },
+      "decodedAt44100": {
+        "seconds": 4.310204081632653,
+        "frames": 190080,
+        "channels": 2,
+        "sampleRate": 44100,
+        "peak": 0.7566726207733154,
+        "peakDbFS": -2.4218396027205262,
+        "rmsDbFS": -20.16371978666598,
+        "sampleFormat": "float32"
+      },
+      "output": "impulse.wav",
+      "sourceIntervalSeconds": [
+        0.16,
+        4.12
+      ],
+      "edits": "3 ms fade-in, 5 ms fade-out; no normalization, compression or pitch change",
+      "prepared": {
+        "seconds": 3.96,
+        "frames": 174636,
+        "channels": 2,
+        "sampleRate": 44100,
+        "bits": 16,
+        "peak": 0.756683349609375,
+        "peakDbFS": -2.421716446651784,
+        "rmsDbFS": -19.79569180211908
+      },
+      "outputSha256": "08f44776e2f905ba1c8a049d53091cede145644eca6ae5a3791f74c24658af24"
+    },
+    {
+      "source": "recall.mp3",
+      "sourceSha256": "ded334d650fa3bcbb99f17af74de76f07a4860e842f1f6a9aadf4c74803aaf9b",
+      "sourceFormat": {
+        "codec": "mp3 (mp3float)",
+        "sampleRate": 48000,
+        "channels": 2
+      },
+      "decodedAt44100": {
+        "seconds": 2.7840136054421767,
+        "frames": 122775,
+        "channels": 2,
+        "sampleRate": 44100,
+        "peak": 0.908793568611145,
+        "peakDbFS": -0.830695101115658,
+        "rmsDbFS": -19.76480525801059,
+        "sampleFormat": "float32"
+      },
+      "output": "recall.wav",
+      "sourceIntervalSeconds": [
+        0.02,
+        2.7
+      ],
+      "edits": "3 ms fade-in, 5 ms fade-out; no normalization, compression or pitch change",
+      "prepared": {
+        "seconds": 2.68,
+        "frames": 118188,
+        "channels": 2,
+        "sampleRate": 44100,
+        "bits": 16,
+        "peak": 0.908782958984375,
+        "peakDbFS": -0.8307965043257317,
+        "rmsDbFS": -19.599437286520583
+      },
+      "outputSha256": "8bcbd3aa7fb94db8354c9276e55c6f0f1e4282e2531485a3f84788015b690420"
+    },
+    {
+      "source": "recall_catch.wav",
+      "sourceSha256": "9fdb79b176f7d8c8c82b21ab0eba9eacd9495479de8a15fd95ae48066c147acb",
+      "sourceFormat": {
+        "codec": "pcm_s16le ([1][0][0][0] / 0x0001)",
+        "sampleRate": 44100,
+        "channels": 2
+      },
+      "decodedAt44100": {
+        "seconds": 110.46587301587302,
+        "frames": 4871545,
+        "channels": 2,
+        "sampleRate": 44100,
+        "peak": 0.99993896484375,
+        "peakDbFS": -0.0005301608106181009,
+        "rmsDbFS": -35.599099627710864,
+        "sampleFormat": "float32"
+      },
+      "output": "recall_catch.wav",
+      "sourceIntervalSeconds": [
+        6.5,
+        6.94
+      ],
+      "edits": "3 ms fade-in, 5 ms fade-out; no normalization, compression or pitch change",
+      "prepared": {
+        "seconds": 0.44,
+        "frames": 19404,
+        "channels": 2,
+        "sampleRate": 44100,
+        "bits": 16,
+        "peak": 0.6258544921875,
+        "peakDbFS": -4.070532523827125,
+        "rmsDbFS": -24.413309928573426
+      },
+      "outputSha256": "5026a4dc4b7bf97fd9914130689c1b5245a41ceaf1ff9ae94df8661e36fe5621"
+    },
+    {
+      "source": "telekinezis_loop.mp3",
+      "sourceSha256": "35fa63ac6fdfb2171f63f9a454fec311172709c1d9e18897b17e7216c5bf5412",
+      "sourceFormat": {
+        "codec": "mp3 (mp3float)",
+        "sampleRate": 24000,
+        "channels": 2
+      },
+      "decodedAt44100": {
+        "seconds": 37.00800453514739,
+        "frames": 1632053,
+        "channels": 2,
+        "sampleRate": 44100,
+        "peak": 0.8788923621177673,
+        "peakDbFS": -1.1212861936486367,
+        "rmsDbFS": -9.70937605918037,
+        "sampleFormat": "float32"
+      },
+      "output": "telekinesis_loop.wav",
+      "sourceIntervalSeconds": [
+        0.08,
+        36.94
+      ],
+      "edits": "80 ms smooth crossfade, rotated seam; no normalization or compression",
+      "prepared": {
+        "seconds": 36.78,
+        "frames": 1621998,
+        "channels": 2,
+        "sampleRate": 44100,
+        "bits": 16,
+        "peak": 0.87890625,
+        "peakDbFS": -1.1211489440097415,
+        "rmsDbFS": -9.70201050478676
+      },
+      "outputSha256": "b84daeff86f7cd560157aa3d7be063af43158ebb5f6e65b57b1db837508af404",
+      "seam": {
+        "maxStep": 0.009185791015625,
+        "adjacentStepP99": 0.012969970703125
+      }
+    }
+  ],
+  "originals": "Retained unchanged in the supplied source directory; not embedded.",
+  "attribution": {
+    "recall_catch.wav": {
+      "artist": "Andrew Sung",
+      "title": "grabbing props or weapon sounds",
+      "album": "grabbing sounds",
+      "comment": "belongs to Andrew Sung.",
+      "date": "2024",
+      "genre": "Sound Clip",
+      "track": "01",
+      "license": "No license information supplied; no license inferred."
+    }
+  }
+}

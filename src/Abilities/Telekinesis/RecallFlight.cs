@@ -1,5 +1,6 @@
 using System;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Effects;
 using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
@@ -14,8 +15,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private Rigidbody body;
         private float start, speed, catchDistance, renew;
         private bool kinematic, collisions, autoPickup, changed;
+        private RecallEffectEvents effects;
         private RigidbodyConstraints constraints;
+        private Transform rightHand;
+        private Vector3 pathOrigin,pathRight,lastHandTarget;
+        private float pathProgress,pathLength,pathHeight,pathWidth;
+        private readonly float[] pathLengths=new float[33];
         private readonly RecallMovementWatch movement = new RecallMovementWatch();
+        // Presentation reads a prediction; movement and transfer never depend on audio.
+        internal float AudioSecondsRemaining => body && shot?.Owner
+            ? Mathf.Max((1-pathProgress)*pathLength,Vector3.Distance(body.position,HandPosition()))/speed : 0;
         internal static long Now => ZNet.instance ? ZNet.instance.GetTime().Ticks : 0;
         internal static bool Locked(ItemDrop item)
         {
@@ -26,6 +35,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal void Initialize(RecallService service, RecallService.Shot shot)
         {
             this.service = service; this.shot = shot;
+            effects = new RecallEffectEvents(kind => AbilityEffectEvents.Emit(kind, shot.Owner, AbilityIds.Telekinesis,
+                body, shot.Id, pathLength/speed));
             drop = GetComponent<ItemDrop>(); view = GetComponent<ZNetView>(); body = GetComponent<Rigidbody>();
             start = Time.time + service.Config.ReturnDelay.Value;
             speed = service.Config.ReturnSpeed.Value; catchDistance = service.Config.CatchDistance.Value;
@@ -55,30 +66,62 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 body.isKinematic = true; drop.m_autoPickup = false;
                 RecallWorldTracking.PublishReturning(gameObject);
                 RecallVfxNotifications.Notify(view);
+                var equipment=shot.Owner.GetVisEquipment();
+                rightHand=equipment?equipment.m_rightHand:null;
+                pathOrigin=body.position;pathRight=shot.Owner.transform.right;
+                lastHandTarget=HandPosition();
+                var distance=Vector3.Distance(pathOrigin,lastHandTarget);
+                pathRight=RecallReturnPath.BendDirection(pathOrigin,lastHandTarget,pathRight);
+                pathHeight=RecallReturnPath.Height(distance);pathWidth=RecallReturnPath.Width(distance);
+                pathLength=Mathf.Max(0.1f,RecallReturnPath.Measure(pathOrigin,lastHandTarget,pathRight,pathHeight,pathWidth,pathLengths));
+                effects.Start();
             }
             if (Time.time >= renew)
             {
                 view.GetZDO().Set(SorceryZdoKeys.Recall.ReturningUntil, Now + TimeSpan.FromSeconds(6).Ticks);
                 renew = Time.time + 2;
             }
-            var target = shot.Owner.GetCenterPoint();
+            var target = HandPosition();
             // Use one physics pose for both axes of movement. Writing Transform
             // rotation while teleporting Rigidbody.position mixes Unity's transform
             // and physics poses; a later transform sync can undo that translation.
             var position = body.position;
-            var next = Vector3.MoveTowards(position, target, speed * Time.fixedDeltaTime);
-            var direction = target - position;
+            var arrivedAtPreviousHand=Vector3.Distance(position,lastHandTarget)<=Mathf.Min(catchDistance,0.2f)
+                &&Vector3.Distance(lastHandTarget,target)<=0.5f;
+            lastHandTarget=target;
+            pathProgress=Mathf.Clamp01(pathProgress+speed*Time.fixedDeltaTime/pathLength);
+            var parameter=RecallReturnPath.Parameter(pathProgress,pathLengths);
+            var waypoint=RecallReturnPath.Point(pathOrigin,target,pathRight,parameter,pathHeight,pathWidth);
+            // Limit actual travel even when the owner moves the endpoint abruptly.
+            var next = Vector3.MoveTowards(position, waypoint, speed * Time.fixedDeltaTime);
+            var direction = next - position;
             if (direction.sqrMagnitude > 0.001f) body.MoveRotation(Quaternion.LookRotation(direction));
             body.MovePosition(next);
             if (movement.NeedsCorrection(position, Time.fixedDeltaTime)) CorrectPosition(next, direction);
             // MovePosition is applied by the upcoming physics step. Catch only
             // from the actual pose, never a position we have merely scheduled.
-            if (Vector3.Distance(position, target) > catchDistance) return;
+            if (pathProgress<1||Vector3.Distance(position,target)>catchDistance
+                ||!arrivedAtPreviousHand&&Vector3.Distance(position, target) > Mathf.Min(catchDistance,0.2f)) return;
             // Transfer the exact world ItemData only after consuming its world receipt.
-            if (RecallTransfer.TryTransfer(shot.Owner, drop, shot.Slot, service.Log))
+            var original=drop.m_itemData;
+            var owner=shot.Owner;var log=service.Log;
+            var recovered = false;
+            effects.BeginTransfer();
+            try { recovered = RecallTransfer.TryTransfer(owner, drop, shot.Slot, log); }
+            finally
+            {
+                // Destroying the world item may invoke OnDisable inside the transaction.
+                // Only its final inventory result decides catch versus cancellation.
+                effects.Transferred(recovered);
+            }
+            if (recovered)
+            {
                 shot.State.MoveTo(RecallPhase.Recovered);
+                RecallEquipment.TryEquip(owner,original,log);
+            }
             Cancel();
         }
+        private Vector3 HandPosition()=>rightHand?rightHand.position:shot.Owner.GetCenterPoint()+shot.Owner.transform.right*0.3f;
         private void CorrectPosition(Vector3 next, Vector3 direction)
         {
             // A kinematic move can be held back by a frozen/sleeping physics pose.
@@ -89,6 +132,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         internal void Cancel()
         {
+            effects?.Cancel();
             var log = service?.Log;
             service = null;
             RecallWorldTracking.Release(gameObject);

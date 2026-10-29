@@ -1,6 +1,6 @@
 > Skill update 27.10.2026: section 4 and ABILITY_SKILLS.md replace the previous shared-skill design. All Shift formulas read Shift level; all Telekinesis formulas read Telekinesis level. Later historical singular-skill references are interpreted per ability.
 
-> Modifier update 28.10.2026: [Telekinesis Impulse](TELEKINESIS_IMPULSE.md) adds passive physical weapon projectile enhancement (10 Eitr, 1.75x launch velocity, 1.5x direct damage, five Telekinesis Rune Hides to learn). It requires awakening, learned/assigned Telekinesis and the learned/enabled modifier; it is independent of selection, Mark visibility and skill level, and awards no extra XP. The report records actual native API inspection, unsupported cases and outstanding live acceptance.
+> Modifier update 28.10.2026: [Telekinesis Impulse](TELEKINESIS_IMPULSE.md) adds passive physical weapon projectile enhancement (10 Eitr, 1.75x launch velocity, 1.5x direct damage, five Weightless Dust to learn). It requires awakening, learned/assigned Telekinesis and the learned/enabled modifier; it is independent of selection, Mark visibility and skill level, and awards no extra XP. The report records actual native API inspection, unsupported cases and outstanding live acceptance.
 
 > Updated for the permanent Mark task. Sections 26–37 and milestones 7–9 replace the former item/equipment design.
 
@@ -10,11 +10,11 @@
 
 > Quick Throw combat update 0.6.1: independently configurable Target Assist (12 degrees, 30 m, up to 1 s prediction), Soft Homing (0.5 s, 30 degrees/s, original target only, mass-scaled physical correction), Pre-launch Lift (up to 1.2 m in 0.18 s, verified Rigidbody shape corridor), and improved object LOS. Preparing is a bounded server-authorized phase, not ordinary holding; no preparation/homing resource or XP. The server validates the target and initial cone, limits preparation displacement/time, and checks observed assisted-flight motion. Existing collisions, damage caps, item wear/PvP/ward rules and base Quick Throw balance remain authoritative. See [implementation and limitations](TELEKINESIS_QUICK_THROW.md).
 
-> Quick Throw update: version 0.6.0 adds `ModifierIds.QuickThrow = "quickThrow"` to Telekinesis. Learn for five Telekinesis Rune Hides; independent enabled state uses existing progression. With selected Telekinesis and no held object, tap on release keeps ordinary capture, while one 0.7-second hold selects the nearest visible eligible surface within 10 m and requests the existing server lease. Server-approved launch costs 20 Eitr before the native world multiplier, awards only XPPerThrow, and uses separate 50 m/s reference impulse/speed cap with the existing mass response, impacts, wear and damage limit. No ship/cart launch, no new key, no repeat while held, no holding physics/cost/XP, no extra damage multiplier. Sitting still opens trance immediately. Impulse/Recall and ordinary throwing balance are unchanged. [Implementation, protocol and outstanding acceptance](TELEKINESIS_QUICK_THROW.md).
+> Quick Throw update: version 0.6.0 adds `ModifierIds.QuickThrow = "quickThrow"` to Telekinesis. Learn for five Weightless Dust; independent enabled state uses existing progression. With selected Telekinesis and no held object, tap on release keeps ordinary capture, while one 0.7-second hold selects the nearest visible eligible surface within 10 m and requests the existing server lease. Server-approved launch costs 20 Eitr before the native world multiplier, awards only XPPerThrow, and uses separate 50 m/s reference impulse/speed cap with the existing mass response, impacts, wear and damage limit. No ship/cart launch, no new key, no repeat while held, no holding physics/cost/XP, no extra damage multiplier. Sitting still opens trance immediately. Impulse/Recall and ordinary throwing balance are unchanged. [Implementation, protocol and outstanding acceptance](TELEKINESIS_QUICK_THROW.md).
 
 > Recall retention update: version 0.5.8 implements the user-approved scoped world/ownership retention and native TTL item respawn described in [TELEKINESIS_RECALL.md](TELEKINESIS_RECALL.md). Speed is 50 m/s. No replacement weapon is synthesized; actual world items remain the source of truth. Runtime multiplayer/crash acceptance remains separate from managed tests.
 
-> Recall update 28.10.2026: [Telekinesis Recall](TELEKINESIS_RECALL.md) reserves 10 maximum Eitr after Defensive Shift, costs five Telekinesis Rune Hides, and returns confirmed reusable weapon ItemDrops after 0.5 seconds at 25 m/s. No cast/return Eitr debit, extra XP or return damage; selection and Mark visibility are independent. See the report for identity, inventory transfer, networking, supported paths and outstanding acceptance.
+> Recall update 28.10.2026: [Telekinesis Recall](TELEKINESIS_RECALL.md) reserves 10 maximum Eitr after Defensive Shift, costs five Weightless Dust, and returns confirmed reusable weapon ItemDrops after 0.5 seconds at 25 m/s. No cast/return Eitr debit, extra XP or return damage; selection and Mark visibility are independent. See the report for identity, inventory transfer, networking, supported paths and outstanding acceptance.
 
 ## 1. Goal
 
@@ -28,7 +28,7 @@ Version 0.1 must include:
   - use selected ability;
   - switch selected ability;
 - the first ability: `Shift`;
-- permanent awakening after the first successful Sorcerer's Potion;
+- permanent awakening after the first successful use of Sorcery Dust;
 - a permanent character Mark with a per-character visibility checkbox;
 - a basic ability modifier system;
 - the first Shift modifier: the ability to Shift directly into the air;
@@ -103,7 +103,7 @@ ReddeqsUtilitySorcery/
 │
 ├── Items/
 │   └── SorcerersMark/
-│       ├── SorcerersPotion.cs
+│       ├── SorceryDust.cs
 │       └── EarlyProgressionItems.cs
 │
 ├── Progression/
@@ -886,7 +886,14 @@ Do not invent an arbitrary gameplay cooldown and treat it as final.
 
 ## 26–35. Permanent Sorcerer's Mark
 
-The first successful Sorcerer's Potion sets FirstAwakeningCompleted, unlocks trance
+Sorcery Dust (`ReddeqUS_SorceryDust`) is crafted at a level-1 workbench from exactly
+one Greydwarf Shaman trophy (`TrophyGreydwarfShaman`), producing one item.
+Its icon is a mound of white powder on parchment; its world model uses the native
+BarleyFlour cloth sack. Description: «Лучше не злоупотреблять.» / “Best not to overdo it.”
+No compatibility alias or migration for the replaced consumable is required.
+
+
+The first successful use of Sorcery Dust sets FirstAwakeningCompleted, unlocks trance
 and the first ability slot, and grants the permanent Mark. It does not learn Shift.
 Debug trance access and administrative slot/ability operations do not grant awakening.
 
@@ -1241,7 +1248,7 @@ dedicated server
 
 ### Sorcerer's Mark and ability requirement
 
-- First successful potion permanently awakens the character.
+- First successful use of Sorcery Dust permanently awakens the character.
 - No inventory item, equipment slot or item-replacement XP cost exists.
 - Awakened characters receive the configured max-Eitr bonus without refill.
 - Visibility is per character and independent of stats, access and ability VFX/SFX.
@@ -1292,3 +1299,42 @@ for features that do not exist yet
 ```
 
 Build the smallest clean system that satisfies the current gameplay requirements while keeping the agreed future extensions possible.
+
+
+## Trembling Dust learning material
+
+`ReddeqUS_TremblingDust` / «Дрожащая пыль» / Trembling Dust is crafted at a level-1
+workbench from exactly one Runic Antler and one Sorcery Dust, producing one portion. No hide ingredient is required.
+Its icon is the Sorcery Dust parchment icon with luminous purple powder in the Shift
+primary color (#A475FF). Its world model is the same native BarleyFlour cloth sack.
+RU description: «Так и норовит ускользнуть сквозь пальцы.»
+EN description: “Always trying to slip through your fingers.”
+The existing Shift, Air Shift and defensive/offensive Shift learning rules consume this
+material with unchanged costs. It is not a consumable awakening item. Stack 50 and
+weight 1 are retained. No old item ID aliases or save migrations are required.
+Both learning dusts are always crafted at the workbench.
+
+
+## Weightless Dust learning material
+
+`ReddeqUS_WeightlessDust` / «Невесомая пыль» / Weightless Dust is crafted at a level-1
+workbench from exactly one Runic Claw and one Sorcery Dust, producing one portion. Its world model is the
+native BarleyFlour cloth sack, shared in appearance with the other dusts. The icon
+is the Sorcery Dust parchment icon with luminous powder in Telekinesis primary color
+#55CFFF. RU description: «Не использовать на ветру.» EN: “Do not use in the wind.”
+Telekinesis and its Impulse, Recall and Quick Throw modifiers consume this new material
+with unchanged learning costs. It remains Material, stack 50 and weight 1. No aliases or
+save migration are required. The former configurable material crafting station is removed:
+both learning dusts use the level-1 workbench explicitly.
+
+
+## Trembling Neck Tail food
+
+`ReddeqUS_TremblingNeckTail` / «Дрожащий хвост никса» / Trembling Neck Tail uses the
+native NeckTailGrilled world model and inventory sprite with violet Shift glow.
+A level-1 cauldron consumes four NeckTailGrilled and one TremblingDust to produce
+four items. RU description: «Так и норовит выбраться наружу.» EN: “Always trying to
+wriggle its way out.” Food properties are unchanged: configurable health 35,
+stamina 12, Eitr 15 and duration 1200 seconds by default, weight 1 and stack 20.
+The four Food configuration keys are named TremblingNeckTailHealth/Stamina/Eitr/Duration.
+Other native food behaviour is retained. No previous item aliases or save migration are required.

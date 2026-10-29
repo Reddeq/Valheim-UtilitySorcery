@@ -25,7 +25,7 @@ internal static class ShiftNamingChecks
         check(oldText.Length == 0, "all maintained source, translations, generators and documentation use the current teleport name: "
             + string.Join(", ", oldText.Select(file => Path.GetRelativePath(root.FullName, file))));
         check(AbilityIds.Shift == "shift" && ModifierIds.AirShift == "airShift"
-            && SorceryPrefabIds.Items.ShiftRuneHide == "ReddeqUS_ShiftRuneHide", "ability, modifier and rune-hide identity use Shift consistently");
+            && SorceryPrefabIds.Items.TremblingDust == "ReddeqUS_TremblingDust", "ability, modifier and Trembling Dust identities use the current catalog");
         check(!typeof(ModConstants).Assembly.GetManifestResourceNames().Any(name => name.Contains(previousName, StringComparison.OrdinalIgnoreCase)),
             "compiled mod contains no resources with the previous teleport name");
     }
