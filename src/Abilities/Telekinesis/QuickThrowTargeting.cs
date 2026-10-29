@@ -22,19 +22,42 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             &&target.CanRequest(player)&&!TelekinesisImpactHandler.Find(target.Body)
             &&TelekinesisNetworkManager.Locked(target.View.GetZDO().m_uid)==null
             &&!TelekinesisNetworkManager.PendingItem(target.View.GetZDO().m_uid);
-        internal static bool Spatial(TelekinesisTargetAdapter target,Vector3 position,Vector3 eye,float range,long player)
+        internal static bool Spatial(TelekinesisTargetAdapter target,Vector3 position,Vector3 eye,float range,long player,
+            QuickThrowCombatSettings combat=null,bool prepared=false)
         {
             if(target.DistanceTo(position)>range)return false;
             var from=target.Body.worldCenterOfMass;
             if(!TelekinesisPermissions.Allowed(player,from,from,TelekinesisNetworkObject.Radius(target.Body.gameObject)))return false;
+            var height=0f;
+            if(combat?.Lift==true&&!prepared)
+            {
+                if(!QuickThrowLift.Plan(target,combat.LiftHeight,out height)
+                    ||!TelekinesisPermissions.Allowed(player,from,from+Vector3.up*height,TelekinesisNetworkObject.Radius(target.Body.gameObject)))return false;
+            }
+            if(Clear(target,eye,from,player,out var terrainOnly))return true;
+            if(combat?.ImprovedLOS!=true)return false;
+            foreach(var collider in target.Body.GetComponentsInChildren<Collider>())
+            {
+                if(!collider.enabled||collider.isTrigger||collider.attachedRigidbody!=target.Body)continue;
+                var upper=collider.bounds.center+Vector3.up*(collider.bounds.extents.y*0.8f);
+                if(Clear(target,eye,upper,player,out _)||Clear(target,eye,collider.ClosestPoint(eye),player,out _))return true;
+            }
+            // Only terrain may be bypassed by a verified vertical corridor. A wall
+            // or opaque rock never becomes transparent merely because lift is enabled.
+            return terrainOnly&&height>0&&Clear(target,eye,from+Vector3.up*height,player,out _);
+        }
+        private static bool Clear(TelekinesisTargetAdapter target,Vector3 eye,Vector3 from,long player,out bool terrainOnly)
+        {
+            terrainOnly=true;var clear=true;
             // Do not treat the caster or the target itself as a wall. Keep water
             // consistent with ordinary Telekinesis, including submerged drops.
             var delta=from-eye;
             foreach(var hit in Physics.RaycastAll(eye,delta.normalized,delta.magnitude,Mask,QueryTriggerInteraction.Ignore))
-                if(hit.rigidbody!=target.Body&&!(hit.collider.GetComponentInParent<Player>() is Player owner&&owner.GetPlayerID()==player))return false;
-            return true;
+                if(hit.rigidbody!=target.Body&&!(hit.collider.GetComponentInParent<Player>() is Player owner&&owner.GetPlayerID()==player))
+                {clear=false;if(!hit.collider.GetComponentInParent<Heightmap>())terrainOnly=false;}
+            return clear;
         }
-        internal static AbilityResult Resolve(Player player,float radius,out TelekinesisTargetAdapter target,out Vector3 aim)
+        internal static AbilityResult Resolve(Player player,float radius,out TelekinesisTargetAdapter target,out Vector3 aim,QuickThrowCombatSettings combat=null)
         {
             target=null;aim=Vector3.zero;
             if(!TelekinesisBalance.Finite(radius)||radius<=0)return AbilityResult.Failed(AbilityFailure.InvalidTarget);
@@ -58,7 +81,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     if(!Suitable(candidate,player))continue;
                     var distance=candidate.DistanceTo(player.transform.position);var id=candidate.View.GetZDO().m_uid;
                     if(!QuickThrowSelection.Prefer(distance,id,best,bestId))continue;
-                    if(!Spatial(candidate,player.transform.position,player.GetEyePoint(),radius,player.GetPlayerID()))continue;
+                    if(!Spatial(candidate,player.transform.position,player.GetEyePoint(),radius,player.GetPlayerID(),combat))continue;
                     target=candidate;best=distance;bestId=id;
                 }
             }

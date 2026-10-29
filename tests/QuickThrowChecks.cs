@@ -80,7 +80,8 @@ internal static class QuickThrowChecks
             &&Calls(Method("QuickThrowTargeting","Resolve"),"TelekinesisTargets","Resolve")
             &&Calls(Method("QuickThrowTargeting","Spatial"),"TelekinesisTargetAdapter","DistanceTo"),"Quick Throw: production scan reuses adapters and closest surface distance");
         check(Calls(Method("QuickThrowTargeting","Spatial"),"TelekinesisPermissions","Allowed")
-            &&Calls(Method("QuickThrowTargeting","Spatial"),"Physics","RaycastAll"),"Quick Throw: selection checks wards and solid visibility");
+            &&Calls(Method("QuickThrowTargeting","Spatial"),"QuickThrowTargeting","Clear")
+            &&Calls(Method("QuickThrowTargeting","Clear"),"Physics","RaycastAll"),"Quick Throw: selection checks wards and solid visibility");
         check(Calls(Method("QuickThrowTargeting","Suitable"),"Rigidbody","get_isKinematic")
             &&Calls(Method("QuickThrowTargeting","Suitable"),"ZNetView","IsValid"),"Quick Throw: adapter overrides cannot bypass kinematic or invalid network-object exclusion");
         check(Calls(Method("TelekinesisThrowController","Launch"),"TelekinesisTargetAdapter","ApplyImpulse")

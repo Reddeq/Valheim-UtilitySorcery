@@ -51,6 +51,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
         }
         private readonly Collider[] colliders;
+        internal Collider[] ShapeColliders=>colliders;
         private readonly ZSyncTransform sync;
         private readonly ItemDrop item;
         public TelekinesisTargetAdapter(Rigidbody body)

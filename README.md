@@ -2,6 +2,8 @@
 
 # Reddeq's Utility Sorcery
 
+**0.6.1** improves [Quick Throw combat](docs/TELEKINESIS_QUICK_THROW.md): optional enemy assistance with bounded movement prediction, a collision-checked 1.2 m preparation lift over 0.18 s, and up to 0.5 s of limited physical steering. Default steering is 30 degrees/s with reduced response for heavy objects. Improved object visibility can use exposed surfaces or a verified lift corridor around minor terrain. All options are independent; hold time, 10 m search, 20 Eitr, 50 reference power/speed and five-hide learning cost are unchanged. All peers must update; live combat/physics/multiplayer acceptance remains required.
+
 **0.6.0** adds [Telekinesis Quick Throw](docs/TELEKINESIS_QUICK_THROW.md). Learn for five Telekinesis Rune Hides and enable in trance. With Telekinesis selected, tap to capture/release or hold for 0.7 seconds to launch the nearest suitable visible object within 10 m toward the crosshair. A successful launch costs 20 Eitr and grants the usual throw XP; no holding cost or XP. Light objects approach 50 m/s, with existing mass response and damage caps. Ships/carts are excluded from Quick Throw. All peers must update; live game acceptance remains required.
 
 **0.5.10** completes the next [Recall stabilization pass](docs/RECALL_STABILIZATION.md): native drop attempts always release tracking; uncertain inventory outcomes never recreate a world item; late ZDO reception can register returning-weapon VFX without the original RPC. Missing character ZDOs can use authenticated native peer identity or an earlier, expiring verification. Balance remains unchanged, including **50 m/s** return speed. Live game acceptance is still required.

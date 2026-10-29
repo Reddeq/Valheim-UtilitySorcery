@@ -21,6 +21,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal bool Quick;
         internal float QuickRadius,QuickPower,QuickSpeed,QuickCost;
         internal Vector3 QuickAim;
+        internal QuickThrowCombatSettings Combat;
+        internal ZDOID QuickTarget;
+        internal Vector3 QuickViewOrigin,QuickViewDirection,QuickPrepareOrigin,QuickMotionVelocity;
+        internal Vector3 QuickMotionPosition;
+        internal float QuickMotionSampleAt;
+        internal float QuickPrepareStarted,QuickMotionAt,QuickObservedTurn;
+        internal uint QuickMotionRevision;
+        internal bool QuickLaunchPending;
         internal float SpeedLimit(TelekinesisConfig config)=>Quick?QuickSpeed:config.ThrowVelocityLimit.Value;
         internal void Write(ZPackage package)
         {
@@ -29,8 +37,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             package.Write(HeldSeconds); package.Write(EitrSpent);
             package.Write((long)MinimumRevision);
             package.Write(Quick);package.Write(QuickRadius);package.Write(QuickPower);package.Write(QuickSpeed);package.Write(QuickCost);package.Write(QuickAim);
+            if(Quick){Combat.Write(package);package.Write(QuickTarget);package.Write(QuickPrepareOrigin);}
         }
-        internal static TelekinesisLease Read(ZPackage p) => new TelekinesisLease
+        internal static TelekinesisLease Read(ZPackage p)
+        { var lease=new TelekinesisLease
         {
             Id = p.ReadString(), Object = p.ReadZDOID(), Character = p.ReadZDOID(), Peer = p.ReadLong(), PlayerId = p.ReadLong(),
             Phase = (TelekinesisPhase)p.ReadInt(), Revision = p.ReadInt(), Radius = p.ReadSingle(), Mass = p.ReadSingle(), Item = p.ReadBool(),
@@ -39,5 +49,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             Quick=p.ReadBool(),QuickRadius=p.ReadSingle(),QuickPower=p.ReadSingle(),QuickSpeed=p.ReadSingle(),QuickCost=p.ReadSingle(),QuickAim=p.ReadVector3(),
             Updated = Time.realtimeSinceStartup
         };
+            if(lease.Quick){lease.Combat=QuickThrowCombatSettings.Read(p);lease.QuickTarget=p.ReadZDOID();lease.QuickPrepareOrigin=p.ReadVector3();}
+            return lease;
+        }
     }
 }

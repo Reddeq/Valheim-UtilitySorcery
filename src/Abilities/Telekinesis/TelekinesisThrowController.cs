@@ -15,7 +15,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!config.Enabled.Value || !PlayerAuthority.IsLocalOwner(player) || !target.CanControl(player)
                 || TelekinesisImpactHandler.Find(target.Body)) return Fail();
             var level = skills.GetLevel(player, AbilityIds.Telekinesis);
-            if (target.DistanceTo(player.transform.position) > (quick!=null?quick.QuickRadius:config.Range(level)) + (quick!=null?0:0.5f)) return Fail();
+            if (target.DistanceTo(player.transform.position) > (quick!=null?quick.QuickRadius+(quick.Combat.Lift?quick.Combat.LiftHeight:0):config.Range(level)) + (quick!=null?0:0.5f)) return Fail();
             if(quick!=null&&(!quick.Quick||quick.Phase!=TelekinesisPhase.Launching||!target.AllowsQuickThrow||target.Body.isKinematic))return Fail();
             var cost = quick!=null?quick.QuickCost:TelekinesisBalance.AtSkill(level, config.ThrowEitrAtSkill0.Value, config.ThrowEitrAtSkill100.Value);
             var actualCost = quick!=null?QuickThrowSelection.ActualCost(cost,Game.m_eitrRate):cost * Game.m_eitrRate;
@@ -24,9 +24,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var mass = target.EffectiveMass(config.CargoMassMultiplier.Value, config.PassengerMassMultiplier.Value);
             if (!TelekinesisBalance.Finite(mass) || mass <= 0) return Fail();
             var power = (quick!=null?quick.QuickPower:TelekinesisBalance.AtSkill(level, config.ThrowPowerAtSkill0.Value, config.ThrowPowerAtSkill100.Value))
-                * TelekinesisBalance.MassResponse(mass, config.MassReference.Value, config.ThrowMassInfluence.Value);
+                * (quick!=null?quick.Combat.MassScale:TelekinesisBalance.MassResponse(mass, config.MassReference.Value, config.ThrowMassInfluence.Value));
             var impulse = TelekinesisThrowMath.ImpulseVelocity(target.Body.linearVelocity,
-                quick!=null?quick.QuickAim-target.Body.worldCenterOfMass:player.GetLookDir(),power,quick!=null?quick.QuickSpeed:config.ThrowVelocityLimit.Value);
+                quick!=null?QuickThrowCombatTargeting.Aim(player,target,quick,power)-target.Body.worldCenterOfMass:player.GetLookDir(),power,quick!=null?quick.QuickSpeed:config.ThrowVelocityLimit.Value);
             if (impulse.sqrMagnitude <= 0 || !TelekinesisThrowMath.Finite(impulse)) return Fail();
 
             TelekinesisImpactHandler flight = null;
@@ -34,7 +34,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             try
             {
                 flight = target.Body.gameObject.AddComponent<TelekinesisImpactHandler>();
-                flight.Initialize(player, target, config, mass, sessionId, impulse,quick!=null);
+                flight.Initialize(player, target, config, mass, sessionId, impulse,quick!=null,quick);
                 if(quick!=null&&actualCost>0)player.UseEitr(cost);
                 applying=true;
                 target.ApplyImpulse(impulse);

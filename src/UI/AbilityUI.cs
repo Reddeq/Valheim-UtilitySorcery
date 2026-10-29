@@ -11,7 +11,14 @@ namespace ReddeqsUtilitySorcery.UI
         {
             var quick=Abilities.Telekinesis.QuickThrowService.Current?.Config;
             if(quick!=null&&parameter.Id==ModifierIds.QuickThrow)
-                return SorceryLocalization.Format(parameter.DescriptionToken,quick.HoldThreshold.Value,quick.SearchRadius.Value,quick.EitrCost.Value);
+            {
+                var text=SorceryLocalization.Format(parameter.DescriptionToken,quick.HoldThreshold.Value,quick.SearchRadius.Value,quick.EitrCost.Value);
+                if(quick.PreLaunchLiftEnabled.Value)text+=" "+SorceryLocalization.Translate(SorceryLocalizationKeys.Modifiers.QuickThrowLiftDescription);
+                if(quick.TargetAssistEnabled.Value)text+=" "+SorceryLocalization.Translate(quick.PredictionEnabled.Value
+                    ?SorceryLocalizationKeys.Modifiers.QuickThrowPredictionDescription:SorceryLocalizationKeys.Modifiers.QuickThrowAssistDescription);
+                if(quick.TargetAssistEnabled.Value&&quick.SteeringEnabled.Value)text+=" "+SorceryLocalization.Translate(SorceryLocalizationKeys.Modifiers.QuickThrowSteeringDescription);
+                return text;
+            }
             if (parameter.Id == ModifierIds.Recall && Abilities.Telekinesis.RecallService.Current != null)
                 return SorceryLocalization.Format(parameter.DescriptionToken, Abilities.Telekinesis.RecallService.Current.Config.EitrReserve.Value);
             var impulse = Abilities.Telekinesis.ImpulseService.Current?.Config;

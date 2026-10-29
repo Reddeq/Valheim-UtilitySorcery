@@ -93,3 +93,5 @@ Gameplay prefab ID, skill ID, ability/modifier ID, GUID, RPC, ZDO и сохра�
 Возврат использует reddequs_modifier_recall_name/description в abilities.json обоих языков и SorceryLocalizationKeys.Modifiers. Описание получает текущий резерв аргументом {0}. См. [отчёт](docs/TELEKINESIS_RECALL.md).
 
 Quick Throw использует `reddequs_modifier_quick_throw_name/description` в RU/EN abilities.json и общем каталоге токенов. Описание получает текущие HoldThreshold, SearchRadius и EitrCost аргументами `{0}`, `{1}`, `{2}` через AbilityUI. См. [отчёт](docs/TELEKINESIS_QUICK_THROW.md).
+
+В 0.6.1 дополнения `quick_throw_lift/assist/prediction/steering_description` добавляются условно по текущим настройкам. При отключении Target Assist описание не обещает доведение; при отключении всех боевых улучшений остаётся прежнее динамическое описание обычного Quick Throw.

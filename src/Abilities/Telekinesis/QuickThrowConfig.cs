@@ -8,6 +8,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal readonly ConfigEntry<bool> Enabled, EnableVfx, DebugLogging;
         internal readonly ConfigEntry<float> HoldThreshold, SearchRadius, EitrCost, LaunchPower, MaximumLaunchSpeed;
         internal readonly ConfigEntry<int> UnlockCost;
+        internal readonly ConfigEntry<bool> TargetAssistEnabled,PredictionEnabled,SteeringEnabled,PreLaunchLiftEnabled,ImprovedLineOfSightEnabled;
+        internal readonly ConfigEntry<float> TargetAssistAngle,TargetAssistRange,MaxPredictionTime,SteeringDuration,SteeringMaxTurnRate,
+            SteeringMaxTargetDistance,PreLaunchLiftHeight,PreLaunchLiftDuration;
         internal QuickThrowConfig(ConfigFile file)
         {
             const string section=SorceryConfigSections.QuickThrow;
@@ -20,6 +23,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             UnlockCost=ConfigBindings.Server(file,section,"UnlockCost",5,new ConfigDescription("Telekinesis Rune Hides required to learn Quick Throw.",new AcceptableValueRange<int>(1,100)));
             EnableVfx=file.Bind(section,"EnableVfx",true,"Show the local cyan launch accent.");
             DebugLogging=file.Bind(section,"DebugLogging",false,"Log Quick Throw request failures.");
+            TargetAssistEnabled=ConfigBindings.Server(file,section,"TargetAssistEnabled",true,"Select a legal enemy near the crosshair.");
+            TargetAssistAngle=Bind(file,"TargetAssistAngle",12,1,30,"Maximum assist cone angle in degrees.");
+            TargetAssistRange=Bind(file,"TargetAssistRange",30,1,60,"Maximum assist range in metres.");
+            PredictionEnabled=ConfigBindings.Server(file,section,"PredictionEnabled",true,"Lead a moving assisted target.");
+            MaxPredictionTime=Bind(file,"MaxPredictionTime",1,0.05f,2,"Maximum prediction horizon in seconds.");
+            SteeringEnabled=ConfigBindings.Server(file,section,"SteeringEnabled",true,"Allow brief limited steering toward the original assisted target.");
+            SteeringDuration=Bind(file,"SteeringDuration",0.5f,0.05f,1,"Maximum steering duration in seconds.");
+            SteeringMaxTurnRate=Bind(file,"SteeringMaxTurnRate",30,1,60,"Maximum correction degrees per second at reference mass.");
+            SteeringMaxTargetDistance=Bind(file,"SteeringMaxTargetDistance",30,1,60,"Maximum lock distance from flying object.");
+            PreLaunchLiftEnabled=ConfigBindings.Server(file,section,"PreLaunchLiftEnabled",true,"Prepare a short collision-checked vertical lift.");
+            PreLaunchLiftHeight=Bind(file,"PreLaunchLiftHeight",1.2f,0.1f,2,"Maximum vertical lift relative to original body position.");
+            PreLaunchLiftDuration=Bind(file,"PreLaunchLiftDuration",0.18f,0.08f,0.5f,"Preparation movement duration in seconds.");
+            ImprovedLineOfSightEnabled=ConfigBindings.Server(file,section,"ImprovedLineOfSightEnabled",true,"Check visible object surfaces and a safe lift corridor around minor terrain obstruction.");
         }
         private static ConfigEntry<float> Bind(ConfigFile file,string key,float value,float min,float max,string description) =>
             ConfigBindings.Server(file,SorceryConfigSections.QuickThrow,key,value,new ConfigDescription(description,new FiniteRange(min,max,value)));

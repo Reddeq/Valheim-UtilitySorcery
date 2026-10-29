@@ -53,6 +53,7 @@ internal static class Program
         RecallChecks.Run(Check);
         RecallStabilizationChecks.Run(Check);
         QuickThrowChecks.Run(Check);
+        QuickThrowCombatChecks.Run(Check);
         TelekinesisThrowChecks.Run(Check);
         TelekinesisNetworkChecks.Run(Check);
         var errors = new List<string>();

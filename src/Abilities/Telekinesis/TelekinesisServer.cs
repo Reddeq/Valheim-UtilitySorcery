@@ -73,6 +73,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             { if (peer == session.Peer) { session.Releasing = true; if (!HasPending(session)) Finish(session); } return; }
             switch (op)
             {
+                case TelekinesisMessage.QuickPrepare:
+                    if(session.Quick&&session.Combat.Lift&&Valid(session)&&session.State.Transition(TelekinesisPhase.Preparing))
+                    {
+                        session.QuickPrepareStarted=Now;session.QuickPrepareOrigin=ZDOMan.instance.GetZDO(session.Object).GetPosition();
+                        session.Updated=Now;Broadcast(session);
+                    }
+                    break;
                 case TelekinesisMessage.Heartbeat:
                     var held = p.ReadSingle(); var spent = p.ReadSingle();
                     if (!TelekinesisNetworkState.ValidScalar(held, session.HeldSeconds, Now - session.Started + 2)
@@ -80,15 +87,24 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     session.HeldSeconds = held; session.EitrSpent = spent;
                     session.Updated = Now; Broadcast(session); break;
                 case TelekinesisMessage.Launch:
-                    if (Valid(session) && (!session.Quick||QuickAllowed(session)) && session.State.Transition(TelekinesisPhase.Launching))
+                    if(session.Quick)
+                    {
+                        if(session.State.Phase==(session.Combat.Lift?TelekinesisPhase.Preparing:TelekinesisPhase.Held))
+                        {session.QuickLaunchPending=true;TryQuickLaunch(session);}
+                        break;
+                    }
+                    if (Valid(session) && session.State.Transition(TelekinesisPhase.Launching))
                     { session.LaunchRequestedAt = Now; session.Updated = Now; Broadcast(session); }
                     break;
                 case TelekinesisMessage.Launched:
                     if (Valid(session) && session.State.Transition(TelekinesisPhase.Launched))
                     {
                         var zdo = ZDOMan.instance.GetZDO(session.Object);
-                        session.Launched = Now; session.Origin = zdo.GetPosition();
+                        session.Launched = Now; if(!session.Quick)session.Origin = zdo.GetPosition();
                         session.Mass = TelekinesisNetworkObject.Mass(zdo, Config);
+                        if(session.Quick)
+                        {session.QuickMotionAt=0;session.QuickObservedTurn=0;session.QuickMotionRevision=zdo.DataRevision;
+                            session.QuickMotionPosition=zdo.GetPosition();session.QuickMotionSampleAt=Now;}
                         if(session.Quick)reservations.ReleasePlayer(session.Peer,session.Id);
                         Broadcast(session);
                     }
@@ -102,10 +118,35 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         private bool QuickAllowed(TelekinesisLease lease) => QuickThrowService.Current?.Operational==true
             &&PlayerAllowed(lease,out var character)&&character.GetBool(SorceryZdoKeys.Telekinesis.QuickThrowAvailable,false);
+        private void TryQuickLaunch(TelekinesisLease lease)
+        {
+            if(!lease.QuickLaunchPending)return;
+            if(!Valid(lease)||!QuickAllowed(lease)){Finish(lease);return;}
+            var zdo=ZDOMan.instance.GetZDO(lease.Object);var character=ZDOMan.instance.GetZDO(lease.Character);
+            if(lease.QuickTarget!=ZDOID.None)
+            {
+                if(!QuickThrowCombatTargeting.ServerTarget(lease,character,false)
+                    ||Vector3.Distance(character.GetPosition(),QuickThrowCombatTargeting.NetworkCenter(ZDOMan.instance.GetZDO(lease.QuickTarget)))>lease.Combat.Range)
+                {lease.QuickTarget=ZDOID.None;} // Losing assistance never selects a replacement enemy.
+            }
+            if(lease.Combat.Lift)
+            {
+                // The empty Launch request cannot supply an endpoint. Wait for
+                // the owner's native ZDO to show the already authorized lift.
+                var minimum=Mathf.Min(0.2f,lease.Combat.LiftHeight*0.5f)-0.02f;
+                if(zdo.GetPosition().y-lease.QuickPrepareOrigin.y<minimum
+                    ||Now-lease.QuickPrepareStarted<lease.Combat.LiftTime-0.02f)return;
+            }
+            if(!lease.State.Transition(TelekinesisPhase.Launching))return;
+            lease.QuickLaunchPending=false;lease.LaunchRequestedAt=Now;lease.Origin=zdo.GetPosition();lease.Updated=Now;
+            Broadcast(lease);
+        }
         private void Acquire(long peer, string id, ZPackage p,bool quick)
         {
             var order = p.ReadLong(); var objectId = p.ReadZDOID(); var skill = p.ReadSingle();
             var aim=quick?p.ReadVector3():Vector3.zero;
+            var opponent=quick?p.ReadZDOID():ZDOID.None;
+            var viewOrigin=quick?p.ReadVector3():Vector3.zero;var viewDirection=quick?p.ReadVector3():Vector3.zero;
             if (!Guid.TryParseExact(id, "N", out _) || !requests.Accept(peer, order)) return;
             if (sessions.ContainsKey(id)) { Reject(peer, id); return; }
             if (rates.TryGetValue(peer, out var previous) && Now - previous < 0.25f) return;
@@ -132,11 +173,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 lease.Quick=true;lease.QuickRadius=quickConfig.SearchRadius.Value;lease.QuickPower=quickConfig.LaunchPower.Value;
                 lease.QuickSpeed=quickConfig.MaximumLaunchSpeed.Value;lease.QuickCost=quickConfig.EitrCost.Value;lease.QuickAim=aim;
+                lease.Combat=QuickThrowCombatSettings.Capture(quickConfig);lease.QuickTarget=opponent;
+                lease.QuickViewOrigin=viewOrigin;lease.QuickViewDirection=viewDirection;
+                if(!TelekinesisThrowMath.Finite(viewOrigin)||!TelekinesisThrowMath.Finite(viewDirection)
+                    ||viewDirection.sqrMagnitude<0.9f||viewDirection.sqrMagnitude>1.1f){Reject(peer,id);return;}
+                if(!QuickThrowCombatTargeting.ServerTarget(lease,character,true))
+                {
+                    lease.QuickTarget=ZDOID.None;
+                    if(quickConfig.DebugLogging.Value)network.Log.LogDebug("Quick Throw target was not authorized; retaining ordinary crosshair aim: "+id);
+                }
                 var instance=TelekinesisNetworkObject.Instance(objectId);
                 if(instance==null&&QuickThrowTargeting.NetworkDistance(prefab,zdo,character.GetPosition())>lease.QuickRadius)
                 {Reject(peer,id);return;}
                 if(instance!=null&&(!instance.AllowsQuickThrow||!instance.CanRequest(null)
-                    ||!QuickThrowTargeting.Spatial(instance,character.GetPosition(),character.GetPosition()+Vector3.up*1.6f,lease.QuickRadius,player)))
+                    ||!QuickThrowTargeting.Spatial(instance,character.GetPosition(),character.GetPosition()+Vector3.up*1.6f,lease.QuickRadius,player,lease.Combat)))
                 {Reject(peer,id);return;}
             }
             if (!PlayerAllowed(lease, out _)) { Reject(peer, id); return; }
@@ -182,6 +232,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (data != null) { lease.ItemStack = data.m_stack; lease.ItemQuality = data.m_quality; lease.ItemDurability = data.m_durability; }
             lease.Mass = TelekinesisNetworkObject.Mass(zdo, Config);
             if (!TelekinesisBalance.Finite(lease.Mass) || lease.Mass <= 0) { Finish(lease); return; }
+            if(lease.Quick)lease.Combat.MassScale=TelekinesisBalance.MassResponse(lease.Mass,Config.MassReference.Value,Config.ThrowMassInfluence.Value);
             TelekinesisNetworkObject.SetOwner(zdo, lease.Peer);
             lease.MinimumRevision = zdo.DataRevision;
             lease.State.Transition(TelekinesisPhase.Held); lease.Updated = Now;
@@ -276,16 +327,83 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (zdo.GetOwner() != lease.Peer) return false;
             var point = zdo.GetPosition();
             if (!TelekinesisPermissions.Allowed(lease.PlayerId, lease.LastPosition, point, lease.Radius)) return false;
-            if (lease.State.Phase == TelekinesisPhase.Held || lease.State.Phase == TelekinesisPhase.Launching)
+            if (lease.State.Phase == TelekinesisPhase.Held || lease.State.Phase == TelekinesisPhase.Launching||lease.State.Phase==TelekinesisPhase.Preparing)
             {
                 if(lease.Quick&&!QuickAllowed(lease))return false;
-                if (Vector3.Distance(character.GetPosition(), point) > (lease.Quick?lease.QuickRadius:Config.Range(lease.Skill)) + lease.Radius + 1) return false;
+                if(!(lease.Quick&&lease.State.Phase==TelekinesisPhase.Launching)
+                    &&Vector3.Distance(character.GetPosition(), point) > (lease.Quick?lease.QuickRadius+(lease.Combat.Lift?lease.Combat.LiftHeight:0):Config.Range(lease.Skill)) + lease.Radius + 1) return false;
+                if(lease.Quick&&lease.Combat.Lift&&lease.State.Phase==TelekinesisPhase.Preparing)
+                {
+                    if(!QuickThrowPrediction.PreparationOffset(point-lease.QuickPrepareOrigin,lease.Combat.LiftHeight)
+                        ||!QuickThrowPrediction.PreparationTime(Now-lease.QuickPrepareStarted,lease.Combat.LiftTime))return false;
+                    if(!TelekinesisPermissions.Allowed(lease.PlayerId,lease.QuickPrepareOrigin,point,lease.Radius))return false;
+                }
+                if(lease.Quick&&lease.State.Phase==TelekinesisPhase.Launching)
+                {
+                    var age=Now-lease.LaunchRequestedAt;
+                    if(Vector3.Distance(point,lease.Origin)>lease.QuickSpeed*age+0.5f*Physics.gravity.magnitude*age*age+2)return false;
+                }
             }
+            if(lease.Quick&&lease.Combat.Steering&&lease.QuickTarget!=ZDOID.None
+                &&lease.State.Phase==TelekinesisPhase.Launched&&!QuickMotion(lease,zdo,character))return false;
             var elapsed = Now - lease.LastPositionAt;
             var maxSpeed = Mathf.Max(Config.MaximumMovementSpeed.Value, lease.SpeedLimit(Config)) + Physics.gravity.magnitude * Config.ProjectileLifetime.Value;
             if ((point - lease.LastPosition).magnitude > maxSpeed * elapsed + 6) return false;
             lease.LastPosition = point; lease.LastPositionAt = Now;
             return true;
+        }
+        private bool QuickMotion(TelekinesisLease lease,ZDO zdo,ZDO character)
+        {
+            if(zdo.DataRevision==lease.QuickMotionRevision)return true;
+            lease.QuickMotionRevision=zdo.DataRevision;
+            var velocity=zdo.GetVec3(ZDOVars.s_bodyVelHash,zdo.GetVec3(ZDOVars.s_velHash,Vector3.zero));
+            if(!TelekinesisThrowMath.Finite(velocity))return false;
+            var age=Now-lease.Launched;
+            if(velocity.magnitude>lease.QuickSpeed+Physics.gravity.magnitude*age+2)return false;
+            var sampleTime=Now-lease.QuickMotionSampleAt;
+            if(sampleTime<0.08f)return true;
+            var displacement=zdo.GetPosition()-lease.QuickMotionPosition;
+            if(displacement.magnitude>(lease.QuickSpeed+Physics.gravity.magnitude*age)*sampleTime+1.5f)return false;
+            lease.QuickMotionPosition=zdo.GetPosition();lease.QuickMotionSampleAt=Now;
+            // Direction comes from successive native positions as well as the
+            // separate velocity cap. A fake zero velocity cannot hide curvature.
+            var observed=displacement/sampleTime;
+            velocity=Vector3.ClampMagnitude(observed,lease.QuickSpeed+Physics.gravity.magnitude*age);
+            // Only fresh native velocity samples, never client acceleration RPCs.
+            if(lease.QuickMotionAt>0)
+            {
+                var dt=Now-lease.QuickMotionAt;
+                if(lease.QuickMotionVelocity.sqrMagnitude>=4&&velocity.sqrMagnitude<4)return false;
+                var response=lease.Combat.MassScale;
+                var remaining=Mathf.Max(0,lease.Combat.SteeringTime-(lease.QuickMotionAt-lease.Launched));
+                var steered=lease.QuickTarget!=ZDOID.None&&lease.Combat.Steering?Mathf.Min(dt,remaining):0;
+                if(steered>0&&(!QuickThrowCombatTargeting.ServerTarget(lease,character,false)
+                    ||Vector3.Distance(zdo.GetPosition(),ZDOMan.instance.GetZDO(lease.QuickTarget).GetPosition())>lease.Combat.LockRange+2))steered=0;
+                if(steered>0)
+                {
+                    var target=ZDOMan.instance.GetZDO(lease.QuickTarget);
+                    if(!TelekinesisPermissions.Allowed(lease.PlayerId,zdo.GetPosition(),target.GetPosition(),lease.Radius))steered=0;
+                    var source=TelekinesisNetworkObject.Instance(lease.Object);var live=QuickThrowCombatTargeting.Find(lease.QuickTarget);
+                    if(source!=null&&live&&!QuickThrowCombatTargeting.Visible(source.Body.worldCenterOfMass,QuickThrowCombatTargeting.Center(live),
+                        QuickThrowCombatTargeting.Find(lease.Character),live,source.Body))steered=0;
+                }
+                var speedAllowance=lease.QuickSpeed+Physics.gravity.magnitude*Mathf.Max(0,lease.QuickMotionAt-lease.Launched);
+                if(!QuickThrowPrediction.Motion(lease.QuickMotionVelocity,velocity,Physics.gravity,dt,steered,lease.Combat.TurnRate*response,speedAllowance))return false;
+                var ballistic=lease.QuickMotionVelocity+Physics.gravity*dt;
+                var change=ballistic.sqrMagnitude>=4&&velocity.sqrMagnitude>=4?Vector3.Angle(ballistic,velocity):0;
+                lease.QuickObservedTurn+=change;
+                var budget=lease.QuickTarget!=ZDOID.None&&lease.Combat.Steering?lease.Combat.TurnRate*response*lease.Combat.SteeringTime:0;
+                if(lease.QuickObservedTurn>budget+8)return false;
+            }
+            else
+            {
+                if(velocity.sqrMagnitude<4||age<0.2f)return true; // Wait out native preparation/launch replication.
+                var target=lease.QuickTarget!=ZDOID.None?ZDOMan.instance.GetZDO(lease.QuickTarget):null;
+                var aim=target!=null?QuickThrowCombatTargeting.NetworkCenter(target):lease.QuickAim;
+                if(Vector3.Dot(aim-lease.Origin,lease.QuickAim-lease.Origin)<=0)aim=lease.QuickAim;
+                if(Vector3.Angle(velocity,aim-lease.Origin)>(lease.Combat.Prediction&&target!=null?60:20))return false;
+            }
+            lease.QuickMotionAt=Now;lease.QuickMotionVelocity=velocity;return true;
         }
         internal void Tick()
         {
@@ -293,6 +411,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 CompletePrepare(lease);
                 if (!sessions.ContainsKey(lease.Id)) continue;
+                if(lease.QuickLaunchPending){TryQuickLaunch(lease);if(!sessions.ContainsKey(lease.Id))continue;}
                 var source = ZDOMan.instance.GetZDO(lease.Object);
                 if (source != null)
                     foreach (var targetId in hits[lease.Id].Keys)
@@ -313,6 +432,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (HasPending(lease) && !PlayerAllowed(lease, out _)) { lease.Releasing = true; continue; }
                 if (!Valid(lease) || Now - lease.Updated > Config.NetworkTimeout.Value
                     || lease.State.Phase == TelekinesisPhase.Requesting && Now - lease.Started > Config.NetworkTimeout.Value
+                    || lease.Quick&&lease.State.Phase==TelekinesisPhase.Held&&Now-lease.Started>Config.NetworkTimeout.Value
                     || lease.State.Phase == TelekinesisPhase.Launching && Now - lease.LaunchRequestedAt > Config.NetworkTimeout.Value
                     || lease.State.Phase == TelekinesisPhase.Launched && Now - lease.Launched > Config.ProjectileLifetime.Value)
                 { if (HasPending(lease)) lease.Releasing = true; else Finish(lease); }

@@ -21,7 +21,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private ZDOID objectId;
         private long ownerId;
         private float mass, startedAt, slowTime;
+        private float impulseFixedTime;
         private bool active, large, stopping, restored, forceSweep;
+        private QuickThrowSteering steering;
         private int modesSaved;
         private Vector3 pendingImpulse;
         private float sweepRadius = 0.03f;
@@ -34,7 +36,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal bool IsItem => item?.IsItem == true;
         internal static TelekinesisImpactHandler Find(Rigidbody body) => body && flights.TryGetValue(body, out var flight) ? flight : null;
 
-        internal void Initialize(Player player, TelekinesisTargetAdapter target, TelekinesisConfig config, float mass, Guid sessionId, Vector3 impulse,bool forceSweep=false)
+        internal void Initialize(Player player, TelekinesisTargetAdapter target, TelekinesisConfig config, float mass, Guid sessionId, Vector3 impulse,bool forceSweep=false,TelekinesisLease quick=null)
         {
             this.player = player;
             this.forceSweep=forceSweep;
@@ -42,6 +44,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             this.target = target;
             this.config = config;
             this.mass = mass;
+            if(quick?.Combat.Steering==true&&quick.QuickTarget!=ZDOID.None)
+                steering=new QuickThrowSteering(player,target,quick,quick.Combat.MassScale);
             SessionId = sessionId;
             item = new TelekinesisItemImpact(target);
             objectId = target.View.GetZDO().m_uid;
@@ -52,6 +56,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     if (collider.enabled && !collider.isTrigger && collider.attachedRigidbody == target.Body)
                         sweepRadius = Mathf.Max(sweepRadius, TelekinesisThrowMath.SweepRadius(collider.bounds.extents));
             startedAt = Time.time;
+            impulseFixedTime=Time.fixedTime;
             pendingImpulse = impulse;
             relays = new TelekinesisCollisionRelay[target.Bodies.Length];
             previousModes = new CollisionDetectionMode[target.Bodies.Length];
@@ -101,9 +106,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 // Even a visually large resource drop still needs an explicit projectile query.
                 if (forceSweep||TelekinesisThrowMath.NeedsSweep(item.IsItem, large)) Sweep();
                 if (!active) return;
+                var correction=steering?.Tick(Time.fixedDeltaTime)??Vector3.zero;
                 slowTime = target.Body.linearVelocity.sqrMagnitude < 0.25f ? slowTime + Time.fixedDeltaTime : 0;
                 if (slowTime >= 0.5f) { Stop(); return; }
-                foreach (var relay in relays) relay.Sample(pendingImpulse);
+                // The first component tick may already be AFTER the launch force
+                // was integrated. Adding that impulse again would overstate impact speed.
+                var unapplied=Time.fixedTime==impulseFixedTime?pendingImpulse:Vector3.zero;
+                foreach (var relay in relays) relay.Sample(unapplied+correction);
                 pendingImpulse = Vector3.zero;
             }
             catch (Exception error) { Fail(error); }
@@ -216,6 +225,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (stopping) return;
             stopping = true;
             active = false;
+            steering=null;
             enabled = false;
             if (TelekinesisNetworkManager.Current) TelekinesisNetworkManager.Current.Release(SessionId.ToString("N"));
             RestorePhysics();

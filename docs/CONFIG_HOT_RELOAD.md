@@ -13,6 +13,8 @@
 
 ## Когда применяются значения
 
+В 0.6.1 Target Assist/Prediction/Steering/Lift/ImprovedLineOfSight и их числовые пределы фиксируются в боевом снимке при server Acquire. Массовый коэффициент фиксируется при Grant. Новые настройки не меняют уже начатую подготовку/полёт; обычный Телекинез не получает эти параметры. Все новые ключи `[QuickThrow]` синхронизируются сервером и проверяются на конечные диапазоны. См. [боевое улучшение](TELEKINESIS_QUICK_THROW.md).
+
 `[QuickThrow]`: Enabled отменяет ожидающий жест/запрос; HoldThreshold фиксируется при новом нажатии. Радиус, цена, мощность и предел скорости фиксируются сервером для новой lease и не меняют уже запущенный объект. UnlockCost действует при следующем изучении; EnableVfx/DebugLogging локальны. NaN/Infinity запрещены. См. [Quick Throw](TELEKINESIS_QUICK_THROW.md).
 
 `[Recall]`: Enabled/EitrReserve немедленно пересчитывают максимум без заполнения текущего Eitr. UnlockCost применяется к следующей покупке, ReturnDelay/ReturnSpeed/CatchDistance фиксируются для нового выпавшего оружия; летящий возврат не пересчитывается. EnableVfx/DebugLogging локальны. См. [конфигурацию и сетевую модель Возврата](TELEKINESIS_RECALL.md).
