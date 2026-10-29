@@ -82,7 +82,40 @@ internal static class QuickThrowCombatChecks
         check(cancelled.Transition(TelekinesisPhase.Released)&&!cancelled.Transition(TelekinesisPhase.Launching)&&!cancelled.AcceptImpact(1),
             "Quick combat: death/disconnect/denied preparation cannot resume launch or damage");
         Stabilization(check);
+        HealthAndGeometry(check);
         Inspect(check);
+    }
+    private static void HealthAndGeometry(Action<bool,string> check)
+    {
+        check(TelekinesisThrowMath.SpeculativeDeparture(0.03f,0)&&TelekinesisThrowMath.SpeculativeDeparture(0.03f,3),
+            "Quick contact: separated tangent/departing speculative contacts do not finish flight");
+        check(!TelekinesisThrowMath.SpeculativeDeparture(0.03f,-5)&&!TelekinesisThrowMath.SpeculativeDeparture(-0.001f,3)
+            &&!TelekinesisThrowMath.SpeculativeDeparture(0,0),"Quick contact: approaching, penetrating and touching contacts retain normal processing");
+        check(!TelekinesisThrowMath.SpeculativeDeparture(float.NaN,0)&&!TelekinesisThrowMath.SpeculativeDeparture(1,float.NaN),
+            "Quick contact: uncertain contact data cannot bypass collision processing");
+        check(QuickThrowTargetHealth.Decision(true,false,40,true,40)=="TargetConfirmed","Quick health: live character with native positive health confirmed");
+        check(QuickThrowTargetHealth.Decision(true,false,40,false,0)=="TargetConfirmed","Quick health: full-health spawn with removed ZDO float uses live native health");
+        check(QuickThrowTargetHealth.Decision(true,false,0,true,0)=="TargetDead","Quick health: explicit zero is not treated as transient missing data, matching GetHealth");
+        check(QuickThrowTargetHealth.Decision(true,true,0,true,0)=="TargetDead","Quick health: dead live instance rejected");
+        check(QuickThrowTargetHealth.Decision(true,true,40,false,0)=="TargetDead","Quick health: native death flag overrides positive/default health");
+        check(QuickThrowTargetHealth.Decision(false,false,0,true,40)=="TargetConfirmed","Quick health: ZDO-only explicit positive health confirms life");
+        check(QuickThrowTargetHealth.Decision(false,false,0,false,0)=="TargetHealthUnavailable","Quick health: missing ZDO health is unknown, not death or prefab health");
+        check(QuickThrowTargetHealth.Decision(false,false,0,true,0)=="TargetDead","Quick health: ZDO-only explicit zero confirms death");
+        foreach(var invalid in new[]{float.NaN,float.PositiveInfinity,float.NegativeInfinity})
+        {
+            check(QuickThrowTargetHealth.Decision(false,false,0,true,invalid)=="TargetHealthUnavailable","Quick health: invalid ZDO health rejected");
+            check(QuickThrowTargetHealth.Decision(true,false,invalid,true,40)=="TargetHealthUnavailable","Quick health: invalid live health cannot authorize via fallback");
+        }
+        foreach(var stage in new[]{"acquire","preparation","launch","steering"})
+        {
+            check(QuickThrowTargetHealth.Decision(true,false,40,false,0)=="TargetConfirmed","Quick health: full-health native decision stable at "+stage);
+            check(QuickThrowTargetHealth.Decision(true,true,0,true,0)=="TargetDead","Quick health: death observed at "+stage+" blocks further assistance");
+        }
+        foreach(var type in new[]{typeof(BoxCollider),typeof(SphereCollider),typeof(CapsuleCollider)})
+            check(TelekinesisGeometry.SupportedType(type,false),"Quick geometry: supported native ClosestPoint shape "+type.Name);
+        check(TelekinesisGeometry.SupportedType(typeof(MeshCollider),true)&&!TelekinesisGeometry.SupportedType(typeof(MeshCollider),false),
+            "Quick geometry: nonconvex mesh conservatively excluded without enlarged bounds");
+        check(!TelekinesisGeometry.SupportedType(typeof(Collider),false)&&!TelekinesisGeometry.SupportedType(null,false),"Quick geometry: unknown collider types fail safely");
     }
     private static void Stabilization(Action<bool,string> check)
     {
@@ -227,6 +260,27 @@ internal static class QuickThrowCombatChecks
         var independent=new[]{("TargetAssistEnabled","Assist"),("SteeringEnabled","Steering"),("PreLaunchLiftEnabled","Lift"),("ImprovedLineOfSightEnabled","ImprovedLOS"),
             ("NearMissAssistEnabled","NearMiss"),("PredictionEnabled","Prediction")};
         var leaseType=assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisLease",true);
+        var wireLease=Activator.CreateInstance(leaseType,true);
+        leaseType.GetField("Id",flags).SetValue(wireLease,"health-wire-check");
+        leaseType.GetField("Quick",flags).SetValue(wireLease,true);leaseType.GetField("Combat",flags).SetValue(wireLease,read);
+        leaseType.GetField("QuickTarget",flags).SetValue(wireLease,new ZDOID(1,8517));
+        leaseType.GetField("QuickTargetReason",flags).SetValue(wireLease,"TargetConfirmed");
+        var leasePacket=new ZPackage();leaseType.GetMethod("Write",flags).Invoke(wireLease,new object[]{leasePacket});leasePacket.SetPos(0);
+        // The production Read also touches native Unity Time, unavailable in this
+        // managed harness. Inspect the actual Write payload with real ZPackage;
+        // the compiled decoder field assignments are checked separately below.
+        leasePacket.ReadString();leasePacket.ReadZDOID();leasePacket.ReadZDOID();leasePacket.ReadLong();leasePacket.ReadLong();
+        leasePacket.ReadInt();leasePacket.ReadInt();leasePacket.ReadSingle();leasePacket.ReadSingle();leasePacket.ReadBool();
+        leasePacket.ReadSingle();leasePacket.ReadSingle();leasePacket.ReadLong();leasePacket.ReadBool();
+        for(var i=0;i<4;i++)leasePacket.ReadSingle();leasePacket.ReadVector3();
+        settingsType.GetMethod("Read",flags).Invoke(null,new object[]{leasePacket});
+        var wireId=leasePacket.ReadZDOID();leasePacket.ReadVector3();var wireReason=leasePacket.ReadString();
+        check(wireId==new ZDOID(1,8517)&&wireReason=="TargetConfirmed","Quick health: actual native lease payload preserves confirmed original ID and reason");
+        check(Method("TelekinesisLease","Read").Body.Instructions.Any(i=>i.OpCode==Mono.Cecil.Cil.OpCodes.Stfld&&i.Operand is FieldReference f&&f.Name=="QuickTarget"),
+            "Quick health: production decoder assigns the transmitted original target");
+        check(Calls(Method("QuickThrowCombatTargeting","ServerTarget"),"QuickThrowTargetHealth","Decision")
+            &&Calls(Method("QuickThrowCombatTargeting","ServerTarget"),"Character","GetHealth")
+            &&Calls(Method("QuickThrowCombatTargeting","ServerTarget"),"Character","IsDead"),"Quick health: real server invokes tested health decision with native live methods");
         var nearType=assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.QuickThrowNearMiss",true);
         for(var mask=0;mask<64;mask++)
         {

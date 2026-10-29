@@ -111,12 +111,26 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var target=ZDOMan.instance.GetZDO(lease.QuickTarget);var prefab=TelekinesisNetworkObject.Prefab(target);
             var character=prefab?prefab.GetComponent<Character>():null;
             if(target==null)return Refuse(lease,"TargetDataUnavailable");
+            if(!prefab)return Refuse(lease,"TargetDataUnavailable");
             if(!character)return Refuse(lease,"TargetNotCharacter");
-            if(target.GetFloat(ZDOVars.s_health,0)<=0)return Refuse(lease,"TargetDead");
+            var live=Find(lease.QuickTarget);
+            var hasHealth=target.GetFloat(ZDOVars.s_health,out float zdoHealth);
+            var nativeDead=live&&live.IsDead();var liveHealth=live?live.GetHealth():float.NaN;
+            var health=QuickThrowTargetHealth.Decision(live,nativeDead,liveHealth,hasHealth,zdoHealth);
+            if(health!=lease.HealthLastDecision||initial&&!lease.HealthInitialLogged||!initial&&!lease.HealthLaunchLogged
+                &&(lease.State.Phase==TelekinesisPhase.Preparing||lease.State.Phase==TelekinesisPhase.Held))
+            {
+                if(initial)lease.HealthInitialLogged=true;else lease.HealthLaunchLogged=true;
+                lease.HealthLastDecision=health;
+                QuickThrowDiagnostics.Server(lease,"Health target="+lease.QuickTarget+" source="+(live?"Character":"ZDO")
+                    +" hasHealth="+hasHealth+" zdoHealth="+(hasHealth?zdoHealth.ToString():"missing")
+                    +" liveHealth="+(live?liveHealth.ToString():"unavailable")+" nativeDead="+(live?nativeDead.ToString():"unavailable")+" decision="+health);
+            }
+            if(health!="TargetConfirmed")return Refuse(lease,health);
             if(!TelekinesisDamagePolicy.PermittedPrefab(prefab,TelekinesisNetworkManager.Current.Config))return Refuse(lease,"TargetNotPermitted");
             if(!TelekinesisPermissions.Allowed(lease.PlayerId,target.GetPosition(),target.GetPosition(),0,true))return Refuse(lease,"TargetProtected");
             if(initial&&Vector3.Distance(caster.GetPosition(),NetworkCenter(target))>settings.Range)return Refuse(lease,"OutsideRange");
-            var live=Find(lease.QuickTarget);var attacker=Find(lease.Character) as Player;
+            var attacker=Find(lease.Character) as Player;
             if(live&&attacker) {if(!Legal(attacker,live))return Refuse(lease,"TargetNotHostile");
                 if(initial&&!VisibleTarget(attacker.GetEyePoint(),attacker,live,null,out _))return Refuse(lease,"TargetOccluded");}
             else if(character is Player)

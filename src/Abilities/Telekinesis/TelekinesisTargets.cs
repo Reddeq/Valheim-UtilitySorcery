@@ -93,7 +93,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var squared = float.PositiveInfinity;
             foreach (var collider in colliders)
                 if (collider && collider.enabled && !collider.isTrigger && collider.gameObject.activeInHierarchy
-                    && OwnsCollider(collider))
+                    && OwnsCollider(collider)&&TelekinesisGeometry.SupportsClosest(collider))
                     squared = Mathf.Min(squared, (collider.ClosestPoint(point) - point).sqrMagnitude);
             return Mathf.Sqrt(squared);
         }

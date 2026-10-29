@@ -37,6 +37,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal int NearCount,NearSequence;
         internal float NearRequestedAt;
         internal bool NearAttempted,NearPending,NearAuthorized;
+        internal bool HealthInitialLogged,HealthLaunchLogged;
+        internal string HealthLastDecision;
+        internal string FlightRejection;
         internal float SpeedLimit(TelekinesisConfig config)=>Quick?QuickSpeed:config.ThrowVelocityLimit.Value;
         internal void Write(ZPackage package)
         {

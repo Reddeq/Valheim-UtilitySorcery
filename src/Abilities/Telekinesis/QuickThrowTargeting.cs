@@ -38,7 +38,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if(combat?.ImprovedLOS!=true)return false;
             foreach(var collider in target.Body.GetComponentsInChildren<Collider>())
             {
-                if(!collider.enabled||collider.isTrigger||collider.attachedRigidbody!=target.Body)continue;
+                if(!collider.enabled||collider.isTrigger||collider.attachedRigidbody!=target.Body||!TelekinesisGeometry.SupportsClosest(collider))continue;
                 var upper=collider.bounds.center+Vector3.up*(collider.bounds.extents.y*0.8f);
                 if(Clear(target,eye,upper,player,out _)||Clear(target,eye,collider.ClosestPoint(eye),player,out _))return true;
             }

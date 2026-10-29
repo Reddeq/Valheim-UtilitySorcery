@@ -108,7 +108,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!active) return;
             try
             {
-                if (!Valid()) { Stop(); return; }
+                if (!Valid()) { outcome="LocalFlightInvalid";Stop(); return; }
                 if(Time.fixedTime!=impulseFixedTime)quick?.Diagnostics?.ActualLaunch(target.Body.linearVelocity);
                 // Item layers may not generate physical contacts with character layers.
                 // Even a visually large resource drop still needs an explicit projectile query.
@@ -138,7 +138,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var count = Physics.SphereCastNonAlloc(relay.PreviousCenter, sweepRadius, displacement / distance,
                 sweepHits, distance, SweepMask, QueryTriggerInteraction.Collide);
             // An overflow has unknown nearest ordering. End bonus damage conservatively.
-            if (count == sweepHits.Length) { Stop(); return; }
+            if (count == sweepHits.Length) { outcome="SweepOverflow";Stop(); return; }
             var best = -1;
             for (var i = 0; i < count; i++)
             {
@@ -150,6 +150,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             if (best < 0) return;
             var nearest = sweepHits[best];
+            if(quick!=null)QuickThrowDiagnostics.Server(quick,"SweepContact collider="+nearest.collider.name+" type="+nearest.collider.GetType().Name
+                +" layer="+LayerMask.LayerToName(nearest.collider.gameObject.layer)+" distance="+nearest.distance);
             // A contact with the selected character uses the original physical path.
             // An environment hit truncates near-miss geometry to the actual prefix;
             // a wall/ground contact later in the segment cannot hide an earlier pass.
@@ -157,6 +159,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 &&CheckNearContact(Mathf.Clamp01((nearest.distance-0.01f)/distance)))return;
             outcome=nearest.collider.GetComponentInParent<Character>()?"PhysicalContactReported":"EnvironmentImpact";
             // A cast beginning inside a collider reports distance zero and no usable normal.
+            if(nearest.distance<=0&&!TelekinesisGeometry.SupportsClosest(nearest.collider)){Stop();return;}
             var point = nearest.distance > 0 ? nearest.point : nearest.collider.ClosestPoint(relay.PreviousCenter);
             var normal = nearest.normal.sqrMagnitude > 0.5f ? nearest.normal : -displacement / distance;
             var otherVelocity = nearest.rigidbody ? nearest.rigidbody.GetPointVelocity(point) : Vector3.zero;
@@ -219,6 +222,24 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 // Unity may report the ground/wall contact in the same step an item crossed
                 // a creature. Resolve the completed segment before that contact ends its flight.
                 if (item.IsItem||forceSweep) { Sweep(); if (!active) return; }
+                var predictedOnly=true;
+                for(var i=0;i<collision.contactCount;i++)
+                {
+                    var contact=collision.GetContact(i);
+                    var atPoint=collision.relativeVelocity+Vector3.Cross(relay.PreviousAngular,contact.point-relay.PreviousCenter);
+                    if(collision.rigidbody)atPoint-=Vector3.Cross(collision.rigidbody.angularVelocity,contact.point-collision.rigidbody.worldCenterOfMass);
+                    if(!TelekinesisThrowMath.SpeculativeDeparture(contact.separation,Vector3.Dot(atPoint,contact.normal)))predictedOnly=false;
+                }
+                if(quick!=null)
+                {
+                    var first=collision.GetContact(0);
+                    QuickThrowDiagnostics.Server(quick,"NativeContact collider="+collider.name+" type="+collider.GetType().Name
+                        +" layer="+LayerMask.LayerToName(collider.gameObject.layer)+" separation="+first.separation
+                        +" relative="+collision.relativeVelocity+" normal="+first.normal+" predictedDeparture="+predictedOnly);
+                }
+                // The completed sweep above still wins. This affects neither real
+                // penetration nor approaching contacts, and leaves native physics intact.
+                if(quick!=null&&predictedOnly)return;
                 var root = Projectile.FindHitObject(collider);
                 outcome=collider.GetComponentInParent<Character>()?"PhysicalContactReported":"EnvironmentImpact";
                 var pair = Pair(relay, collider);
@@ -280,6 +301,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (stopping) return;
             stopping = true;
             active = false;
+            if(quick!=null)QuickThrowDiagnostics.Server(quick,"LocalFlightStop reason="+outcome
+                +" control="+(target!=null&&target.Body&&target.CanControl(player))+" itemUnchanged="+(item?.Unchanged==true)
+                +" networkValid="+(player&&relays!=null&&relays.Length>0&&relays[0]&&NetworkValid()));
             steering?.Stop("ContactOrFlightEnded");
             if(!awaitingResult)quick?.Diagnostics?.Finish(outcome);
             steering=null;

@@ -241,13 +241,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (target)
                     foreach (var collider in target.GetComponentsInChildren<Collider>())
                     {
-                        if (!collider.enabled || collider.isTrigger && (!targetCharacter || collider.GetComponentInParent<Character>() != targetCharacter)) continue;
+                        if (!collider.enabled || !TelekinesisGeometry.SupportsClosest(collider)
+                            || collider.isTrigger && (!targetCharacter || collider.GetComponentInParent<Character>() != targetCharacter)) continue;
                         var d = (collider.ClosestPoint(point) - point).sqrMagnitude;
                         if (d < distance) { closest = collider; distance = d; }
                     }
                 applied = distance <= 9 && closest && player
                     && TelekinesisDamagePolicy.TryDamage(closest, player, point, -normal, damage, Config, out _);
                 known[sequence] = applied;
+                QuickThrowDiagnostics.Server(lease,"DamageReceipt target="+targetId+" object="+(target?target.name:"unavailable")
+                    +" applied="+applied+" geometry="+(closest?closest.GetType().Name:"unsupported-or-missing")+" distanceSquared="+distance
+                    +" attackerAvailable="+(bool)player);
             }
             Send(ServerPeer, TelekinesisMessage.Receipt, id, reply => { reply.Write(sequence); reply.Write(applied); }, false);
         }
