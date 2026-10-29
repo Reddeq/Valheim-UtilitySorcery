@@ -21,8 +21,8 @@ namespace ReddeqsUtilitySorcery.Input
             if(!modifiersHeld&&mainHeld)state=State.Cancelled;
             if(state==State.Pressed)
             {
-                if(allowHold&&now-started>=threshold) { state=mainHeld?State.Triggered:State.Idle; return AbilityGestureAction.Hold; }
                 if(!mainHeld) { state=State.Idle; return AbilityGestureAction.Tap; }
+                if(allowHold&&now-started>=threshold) { state=State.Triggered; return AbilityGestureAction.Hold; }
             }
             if(!mainHeld)state=State.Idle;
             return AbilityGestureAction.None;

@@ -30,6 +30,7 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             this.config = config; this.registry = registry; this.log = log;
             particles = new SorceryParticles(log);
+            QuickThrowDebugMarker.Particles=particles;
             vfx = new AbilityVFXController(particles, config, registry, transform);
             AbilityEffectEvents.Raised += OnEvent;
             audio = new SorceryAudioRegistry(log);
@@ -172,6 +173,7 @@ namespace ReddeqsUtilitySorcery.Effects
             sfx?.Dispose(); sfx = null;
             audio?.Dispose(); audio = null;
             vfx?.Dispose(); vfx = null;
+            QuickThrowDebugMarker.Particles=null;
             particles?.Dispose(); particles = null;
             config = null;
         }

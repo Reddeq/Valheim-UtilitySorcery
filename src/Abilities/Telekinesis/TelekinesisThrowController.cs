@@ -25,9 +25,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!TelekinesisBalance.Finite(mass) || mass <= 0) return Fail();
             var power = (quick!=null?quick.QuickPower:TelekinesisBalance.AtSkill(level, config.ThrowPowerAtSkill0.Value, config.ThrowPowerAtSkill100.Value))
                 * (quick!=null?quick.Combat.MassScale:TelekinesisBalance.MassResponse(mass, config.MassReference.Value, config.ThrowMassInfluence.Value));
+            var aim=quick!=null?QuickThrowCombatTargeting.Aim(player,target,quick,power):target.Body.worldCenterOfMass+player.GetLookDir();
             var impulse = TelekinesisThrowMath.ImpulseVelocity(target.Body.linearVelocity,
-                quick!=null?QuickThrowCombatTargeting.Aim(player,target,quick,power)-target.Body.worldCenterOfMass:player.GetLookDir(),power,quick!=null?quick.QuickSpeed:config.ThrowVelocityLimit.Value);
+                aim-target.Body.worldCenterOfMass,power,quick!=null?quick.QuickSpeed:config.ThrowVelocityLimit.Value);
             if (impulse.sqrMagnitude <= 0 || !TelekinesisThrowMath.Finite(impulse)) return Fail();
+            quick?.Diagnostics?.Launch(aim,aim,0,target.Body.linearVelocity+impulse,quick.QuickTarget==ZDOID.None?"NoTarget":"PredictionDisabledOrUnavailable");
 
             TelekinesisImpactHandler flight = null;
             var before=player.GetEitr();var regen=Regen(player);var applying=false;

@@ -18,6 +18,8 @@ internal static class QuickThrowChecks
         gesture.Press(0,0.7f);
         check(gesture.Tick(true,true,0.69f)==AbilityGestureAction.None,"Quick Throw: sub-threshold hold does not fire");
         check(gesture.Tick(false,true,0.69f)==AbilityGestureAction.Tap&&!gesture.Active,"Quick Throw: short release performs exactly one ordinary tap");
+        gesture.Press(0,0.7f);
+        check(gesture.Tick(false,true,0.701f)==AbilityGestureAction.Tap,"Quick Throw: release observed on a late threshold frame cannot manufacture a hold");
         gesture.Press(1,0.7f);
         check(gesture.Tick(true,true,1.7f)==AbilityGestureAction.Hold,"Quick Throw: exact threshold fires before release");
         for(var t=2;t<10;t++)check(gesture.Tick(true,true,t)==AbilityGestureAction.None,"Quick Throw: continued hold never repeats, including failed attempts");

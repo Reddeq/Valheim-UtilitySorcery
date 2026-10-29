@@ -16,6 +16,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private bool prepareRequested,loaded;
         private QuickThrowLift lift;
         private TelekinesisItemImpact itemSnapshot;
+        private readonly QuickThrowDiagnostics diagnostics;
+        private readonly QuickThrowTargetMotion motion=new QuickThrowTargetMotion();
         public string AbilityId=>AbilityIds.Telekinesis;
         public bool CapturesScroll=>false;
         internal QuickThrowSession(AbilityContext context,TelekinesisConfig config,TelekinesisTargetAdapter target,Vector3 aim,QuickThrowCombatSettings settings)
@@ -24,8 +26,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var camera=Utils.GetMainCamera();
             if(!camera)throw new InvalidOperationException("Quick Throw camera became unavailable.");
             var ray=camera.ViewportPointToRay(new Vector3(0.5f,0.5f));
-            var opponent=QuickThrowCombatTargeting.Select(context.Player,ray,settings);
+            var opponent=QuickThrowCombatTargeting.SelectDetailed(context.Player,ray,settings,out var reason,out var distance,out var angle);
             id=TelekinesisNetworkManager.Current.Acquire(context.Player,target,context.SkillLevel,true,aim,opponent,ray.origin,ray.direction);
+            diagnostics=new QuickThrowDiagnostics(id);diagnostics.Selection(target,opponent,reason,distance,angle);
+            var lease=TelekinesisNetworkManager.Current.Get(id);
+            if(lease!=null){lease.Diagnostics=diagnostics;lease.Motion=motion;diagnostics.Confirm(lease);}
         }
         public AbilityResult FixedTick(float deltaTime)
         {
@@ -34,6 +39,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 ||lease.Phase==TelekinesisPhase.Released||Time.realtimeSinceStartup-started>config.NetworkTimeout.Value
                 ||!target.View||!target.View.IsValid())return Fail();
             if(lease.Phase==TelekinesisPhase.Requesting)return AbilityResult.Succeeded();
+            lease.Diagnostics=diagnostics;lease.Motion=motion;
+            var enemy=QuickThrowCombatTargeting.Find(lease.QuickTarget);
+            if(enemy)motion.Sample(QuickThrowCombatTargeting.Center(enemy),enemy.GetVelocity(),Time.fixedTime);
             if(!target.View.IsOwner()||target.View.GetZDO().DataRevision<lease.MinimumRevision)
                 return loaded?Fail():AbilityResult.Succeeded();
             if(!loaded)
@@ -81,6 +89,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         public void End()
         {
             if(ended)return;ended=true;
+            if(!launched)diagnostics.Finish("CancelledBeforeLaunch");
             try { lift?.Dispose(); }
             finally
             {

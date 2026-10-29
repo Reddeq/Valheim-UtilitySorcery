@@ -1,5 +1,7 @@
 # Локализация Utility Sorcery
 
+Quick Throw 0.6.2 добавляет `reddequs_modifier_quick_throw_near_miss_description` (RU/EN): placeholder `{0:0.##}` показывает фактический min(NearMissTolerance, NearMissMaxTolerance). Фраза появляется только при включённых Target Assist и Near-Miss. CombatDiagnostics использует технические коды только в журнале; DebugVisuals не содержит текста/HUD.
+
 Текущий стандарт ключей: `reddequs_<category>_<subject>_<purpose>` в lowercase snake_case. Примеры:
 
 - `reddequs_skill_utility_sorcery_name`

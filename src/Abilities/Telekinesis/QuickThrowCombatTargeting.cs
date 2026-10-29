@@ -48,19 +48,36 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return true;
         }
         internal static ZDOID Select(Player player,Ray ray,QuickThrowCombatSettings settings)
+            =>SelectDetailed(player,ray,settings,out _,out _,out _);
+        internal static bool VisibleTarget(Vector3 from,Character player,Character target,Rigidbody source,out Vector3 point)
         {
+            point=Center(target);if(Visible(from,point,player,target,source))return true;
+            var collider=target.GetCollider();if(!collider)return false;
+            var upper=collider.bounds.center+Vector3.up*(collider.bounds.extents.y*0.65f);
+            if(Visible(from,upper,player,target,source)){point=upper;return true;}
+            var surface=collider.ClosestPoint(from);
+            if((surface-from).sqrMagnitude>0.0001f&&Visible(from,surface,player,target,source)){point=surface;return true;}
+            return false;
+        }
+        internal static ZDOID SelectDetailed(Player player,Ray ray,QuickThrowCombatSettings settings,out string reason,out float selectedDistance,out float selectedAngle)
+        {
+            reason="NoTarget";selectedDistance=0;selectedAngle=0;
             if(!settings.Assist)return ZDOID.None;
             var id=ZDOID.None;var angle=float.PositiveInfinity;var distance=float.PositiveInfinity;
             foreach(var character in Character.GetAllCharacters())
             {
                 if(!character)continue;
                 var point=Center(character);var d=Vector3.Distance(player.transform.position,point);
-                if(d>settings.Range||!QuickThrowPrediction.InCone(ray.origin,ray.direction,point,settings.Angle,settings.Range+16)
-                    ||!Legal(player,character)||!Visible(player.GetEyePoint(),point,player,character))continue;
+                if(character==player||d>settings.Range)continue;
+                if(!QuickThrowPrediction.InCone(ray.origin,ray.direction,point,settings.Angle,settings.Range+16))
+                {if(reason=="NoTarget")reason="OutsideAimCone";continue;}
+                if(!Legal(player,character)){if(reason!="TargetOccluded")reason="TargetNotHostile";continue;}
+                if(!VisibleTarget(player.GetEyePoint(),player,character,null,out _)){reason="TargetOccluded";continue;}
                 var a=Vector3.Angle(ray.direction,point-ray.origin);var candidate=View(character).GetZDO().m_uid;
                 if(!QuickThrowCombatRules.Prefer(a,d,candidate,angle,distance,id))continue;
                 angle=a;distance=d;id=candidate;
             }
+            if(id!=ZDOID.None){reason="TargetProposed";selectedDistance=distance;selectedAngle=angle;}
             return id;
         }
         internal static Character Find(ZDOID id)
@@ -90,19 +107,22 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if(lease.QuickTarget==ZDOID.None)return true;
             var settings=lease.Combat;
-            if(settings==null||!settings.Assist||lease.QuickTarget==lease.Character)return false;
+            if(settings==null||!settings.Assist||lease.QuickTarget==lease.Character)return Refuse(lease,"ServerTargetRejected");
             var target=ZDOMan.instance.GetZDO(lease.QuickTarget);var prefab=TelekinesisNetworkObject.Prefab(target);
             var character=prefab?prefab.GetComponent<Character>():null;
-            if(!character||target.GetFloat(ZDOVars.s_health,0)<=0
-                ||!TelekinesisDamagePolicy.PermittedPrefab(prefab,TelekinesisNetworkManager.Current.Config)
-                ||!TelekinesisPermissions.Allowed(lease.PlayerId,target.GetPosition(),target.GetPosition(),0,true))return false;
-            if(initial&&Vector3.Distance(caster.GetPosition(),NetworkCenter(target))>settings.Range)return false;
+            if(target==null)return Refuse(lease,"TargetDataUnavailable");
+            if(!character)return Refuse(lease,"TargetNotCharacter");
+            if(target.GetFloat(ZDOVars.s_health,0)<=0)return Refuse(lease,"TargetDead");
+            if(!TelekinesisDamagePolicy.PermittedPrefab(prefab,TelekinesisNetworkManager.Current.Config))return Refuse(lease,"TargetNotPermitted");
+            if(!TelekinesisPermissions.Allowed(lease.PlayerId,target.GetPosition(),target.GetPosition(),0,true))return Refuse(lease,"TargetProtected");
+            if(initial&&Vector3.Distance(caster.GetPosition(),NetworkCenter(target))>settings.Range)return Refuse(lease,"OutsideRange");
             var live=Find(lease.QuickTarget);var attacker=Find(lease.Character) as Player;
-            if(live&&attacker) {if(!Legal(attacker,live)||!Visible(attacker.GetEyePoint(),Center(live),attacker,live))return false;}
+            if(live&&attacker) {if(!Legal(attacker,live))return Refuse(lease,"TargetNotHostile");
+                if(initial&&!VisibleTarget(attacker.GetEyePoint(),attacker,live,null,out _))return Refuse(lease,"TargetOccluded");}
             else if(character is Player)
-            {if(!caster.GetBool(ZDOVars.s_pvp,false)||!target.GetBool(ZDOVars.s_pvp,false))return false;}
-            else if(!HostilePrefab(character,target))return false;
-            if(live&&!attacker&&!Visible(caster.GetPosition()+Vector3.up*1.6f,Center(live),null,live))return false;
+            {if(!caster.GetBool(ZDOVars.s_pvp,false)||!target.GetBool(ZDOVars.s_pvp,false))return Refuse(lease,"TargetNotHostile");}
+            else if(!HostilePrefab(character,target))return Refuse(lease,"TargetNotHostile");
+            if(initial&&live&&!attacker&&!VisibleTarget(caster.GetPosition()+Vector3.up*1.6f,null,live,null,out _))return Refuse(lease,"TargetOccluded");
             if(!initial)return true;
             var point=NetworkCenter(target);
             var eye=caster.GetPosition()+Vector3.up*1.6f;
@@ -114,22 +134,43 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // The native head-look target corroborates the proposed camera ray.
             // Without that field, body yaw corroborates only horizontal aim.
             // A mismatch denies the assisted lock; ordinary crosshair aim survives.
-            if(!QuickThrowPrediction.InCone(lease.QuickViewOrigin,lease.QuickViewDirection,point,settings.Angle,settings.Range+16)
-                ||Vector3.Distance(lease.QuickViewOrigin,eye)>16||!TelekinesisThrowMath.Finite(nativeLook)
-                ||nativeLook.sqrMagnitude<0.1f||proposed.sqrMagnitude>0.001f&&Vector3.Angle(nativeLook,proposed)>settings.Angle+10)return false;
+            if(!QuickThrowPrediction.InCone(lease.QuickViewOrigin,lease.QuickViewDirection,point,settings.Angle,settings.Range+16))return Refuse(lease,"OutsideAimCone");
+            if(Vector3.Distance(lease.QuickViewOrigin,eye)>16)return Refuse(lease,"CameraOriginMismatch");
+            if(!TelekinesisThrowMath.Finite(nativeLook)||nativeLook.sqrMagnitude<0.1f)return Refuse(lease,"AimDataUnavailable");
+            if(proposed.sqrMagnitude>0.001f&&Vector3.Angle(nativeLook,proposed)>settings.Angle+10)return Refuse(lease,"AimMismatch");
+            lease.QuickTargetReason="TargetConfirmed";
             return true;
         }
+        private static bool Refuse(TelekinesisLease lease,string reason){lease.QuickTargetReason=reason;return false;}
         internal static Vector3 Aim(Player player,TelekinesisTargetAdapter source,TelekinesisLease lease,float power)
         {
             var target=Find(lease.QuickTarget);
-            if(!target||!Legal(player,target))return lease.QuickAim;
+            if(!target)return ManualAim(lease,source,power,"TargetLost");
+            if(!Legal(player,target))return ManualAim(lease,source,power,"TargetNotHostile");
             var point=Center(target);
-            if(Vector3.Dot(point-source.Body.worldCenterOfMass,lease.QuickAim-source.Body.worldCenterOfMass)<=0)return lease.QuickAim;
-            if(!Visible(source.Body.worldCenterOfMass,point,player,target,source.Body))return lease.QuickAim;
-            if(!lease.Combat.Prediction)return point;
-            var predicted=QuickThrowPrediction.Aim(source.Body.worldCenterOfMass,source.Body.linearVelocity,power,lease.QuickSpeed,
-                point,target.GetVelocity(),source.Body.useGravity?Physics.gravity:Vector3.zero,lease.Combat.PredictionTime);
-            return Visible(source.Body.worldCenterOfMass,predicted,player,target,source.Body)?predicted:point;
+            if(Vector3.Dot(point-source.Body.worldCenterOfMass,lease.QuickAim-source.Body.worldCenterOfMass)<=0)return ManualAim(lease,source,power,"TargetPassed");
+            if(!VisibleTarget(source.Body.worldCenterOfMass,player,target,source.Body,out point))return ManualAim(lease,source,power,"TargetOccluded");
+            if(!lease.Combat.Prediction){RecordAim(lease,source,power,point,point,0,"PredictionDisabled");return point;}
+            var velocity=lease.Motion?.Sample(Center(target),target.GetVelocity(),Time.fixedTime)??target.GetVelocity();
+            var predicted=PredictVisible(source.Body.worldCenterOfMass,source.Body.linearVelocity,power,lease.QuickSpeed,point,velocity,
+                source.Body.useGravity?Physics.gravity:Vector3.zero,lease.Combat.PredictionTime,true,player,target,source.Body,out var time,out var reason);
+            RecordAim(lease,source,power,point,predicted,time,reason);
+            return predicted;
+        }
+        private static void RecordAim(TelekinesisLease lease,TelekinesisTargetAdapter source,float power,Vector3 point,Vector3 predicted,float time,string reason)=>
+            lease.Diagnostics?.Launch(point,predicted,time,source.Body.linearVelocity+TelekinesisThrowMath.ImpulseVelocity(source.Body.linearVelocity,
+                predicted-source.Body.worldCenterOfMass,power,lease.QuickSpeed),reason);
+        private static Vector3 ManualAim(TelekinesisLease lease,TelekinesisTargetAdapter source,float power,string reason)
+        {RecordAim(lease,source,power,lease.QuickAim,lease.QuickAim,0,lease.QuickTarget==ZDOID.None?"NoTarget":reason);return lease.QuickAim;}
+        internal static Vector3 PredictVisible(Vector3 origin,Vector3 velocity,float power,float speed,Vector3 point,Vector3 targetVelocity,
+            Vector3 gravity,float horizon,bool launching,Player player,Character target,Rigidbody body,out float time,out string reason)
+        {
+            var predicted=QuickThrowPrediction.Solve(origin,velocity,power,speed,point,targetVelocity,gravity,horizon,launching,out time,out reason);
+            if(Visible(origin,predicted,player,target,body))return predicted;
+            // Retry a shorter visible lead, then the already tested visible collider point.
+            predicted=QuickThrowPrediction.Solve(origin,velocity,power,speed,point,targetVelocity,gravity,horizon*0.25f,launching,out time,out reason);
+            if(Visible(origin,predicted,player,target,body))return predicted;
+            time=0;reason="PredictionOccluded";return point;
         }
     }
 }

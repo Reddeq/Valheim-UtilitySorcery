@@ -7,38 +7,49 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     {
         public static Vector3 Track(Vector3 origin,Vector3 velocity,Vector3 target,Vector3 targetVelocity,Vector3 gravity,float maximumTime)
         {
-            if(!TelekinesisThrowMath.Finite(velocity)||!TelekinesisThrowMath.Finite(targetVelocity)||!TelekinesisThrowMath.Finite(gravity)
-                ||velocity.magnitude<0.1f||!TelekinesisBalance.Finite(maximumTime)||maximumTime<=0)return target;
-            var aim=target;
-            for(var i=0;i<4;i++)
-            {
-                var t=Vector3.Distance(origin,aim)/velocity.magnitude;
-                if(!TelekinesisBalance.Finite(t)||t>maximumTime)return target;
-                aim=target+targetVelocity*t-gravity*(0.5f*t*t);
-                if(!TelekinesisThrowMath.Finite(aim)||Vector3.Dot(aim-origin,target-origin)<=0)return target;
-            }
-            return aim;
+            return Solve(origin,velocity,0,0,target,targetVelocity,gravity,maximumTime,false,out _,out _);
         }
         public static Vector3 Aim(Vector3 origin,Vector3 velocity,float power,float limit,Vector3 target,Vector3 targetVelocity,
             Vector3 gravity,float maximumTime)
         {
+            return Solve(origin,velocity,power,limit,target,targetVelocity,gravity,maximumTime,true,out _,out _);
+        }
+        public static Vector3 Solve(Vector3 origin,Vector3 velocity,float power,float limit,Vector3 target,Vector3 targetVelocity,
+            Vector3 gravity,float maximumTime,bool launching,out float flightTime,out string reason)
+        {
+            flightTime=0;reason="PredictionUnavailable";
             var direct=target-origin;
             if(!TelekinesisThrowMath.Finite(direct)||direct.sqrMagnitude<0.001f||!TelekinesisThrowMath.Finite(targetVelocity)
                 ||!TelekinesisThrowMath.Finite(gravity)||!TelekinesisThrowMath.Finite(velocity)
                 ||!TelekinesisBalance.Finite(maximumTime)||maximumTime<=0)return target;
-            var aim=target;
+            var aim=target;var lastTime=0f;
             for(var i=0;i<4;i++)
             {
-                var impulse=TelekinesisThrowMath.ImpulseVelocity(velocity,aim-origin,power,limit);
+                var impulse=launching?TelekinesisThrowMath.ImpulseVelocity(velocity,aim-origin,power,limit):Vector3.zero;
                 var speed=(velocity+impulse).magnitude;
-                if(impulse.sqrMagnitude<0.001f||speed<0.1f||!TelekinesisBalance.Finite(speed))return target;
+                if(launching&&impulse.sqrMagnitude<0.001f||speed<0.1f||!TelekinesisBalance.Finite(speed))return target;
                 var time=Vector3.Distance(origin,aim)/speed;
-                if(!TelekinesisBalance.Finite(time)||time>maximumTime)return target;
+                if(!TelekinesisBalance.Finite(time))return target;
+                if(time>maximumTime)
+                {
+                    // A bounded partial lead is still useful for a slow heavy body.
+                    var shortened=Mathf.Min(time,maximumTime)*0.5f;
+                    var partial=target+targetVelocity*shortened-gravity*(0.5f*shortened*shortened);
+                    if(!TelekinesisThrowMath.Finite(partial)||Vector3.Dot(partial-origin,direct)<=0)return target;
+                    flightTime=shortened;reason="PredictionShortened";return partial;
+                }
+                lastTime=time;
                 aim=target+targetVelocity*time-gravity*(0.5f*time*time);
                 if(!TelekinesisThrowMath.Finite(aim)||Vector3.Dot(aim-origin,direct)<=0)return target;
             }
+            flightTime=lastTime;reason="PredictionFull";
             return aim;
         }
+        public static float SteeringResponse(float response,float influence)=>TelekinesisBalance.Finite(response)&&response>0
+            &&TelekinesisBalance.Finite(influence)&&influence>=0&&influence<=1?(float)Math.Pow(Math.Min(response,1),influence):0;
+        public static float TurnAllowance(float rate,float dt,float remainingTime,float spent,float total)=>
+            Math.Max(0,Math.Min(rate*Math.Max(0,Math.Min(dt,remainingTime)),total-spent));
+        public static bool OcclusionExpired(float hidden,float grace)=>hidden>grace;
         public static bool InCone(Vector3 origin,Vector3 direction,Vector3 point,float angle,float range)
         {
             var delta=point-origin;

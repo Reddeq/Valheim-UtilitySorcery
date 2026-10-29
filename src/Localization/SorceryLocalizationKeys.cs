@@ -27,6 +27,7 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string QuickThrowAssistDescription = "$reddequs_modifier_quick_throw_assist_description";
             public const string QuickThrowPredictionDescription = "$reddequs_modifier_quick_throw_prediction_description";
             public const string QuickThrowSteeringDescription = "$reddequs_modifier_quick_throw_steering_description";
+            public const string QuickThrowNearMissDescription = "$reddequs_modifier_quick_throw_near_miss_description";
             public const string ImpulseName = "$reddequs_modifier_impulse_name";
             public const string RecallName = "$reddequs_modifier_recall_name";
             public const string RecallDescription = "$reddequs_modifier_recall_description";

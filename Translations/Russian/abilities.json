@@ -3,6 +3,7 @@
   "reddequs_modifier_quick_throw_assist_description": "Может выбрать противника рядом с прицелом.",
   "reddequs_modifier_quick_throw_prediction_description": "Может учитывать движение противника рядом с прицелом.",
   "reddequs_modifier_quick_throw_steering_description": "Кратко корректирует траекторию к той же цели с ограниченным поворотом.",
+  "reddequs_modifier_quick_throw_near_miss_description": "Допускает подтверждённый сервером близкий контакт в пределах дополнительных {0:0.##} м от выбранной цели.",
   "reddequs_modifier_quick_throw_name": "Быстрый бросок",
   "reddequs_modifier_quick_throw_description": "Удерживайте клавишу Телекинеза {0:0.##} секунды, чтобы стремительно метнуть ближайший подходящий предмет в радиусе {1:0.##} м в сторону прицела. Расходует {2:0.##} эйтра.",
   "reddequs_modifier_recall_name": "Возврат",

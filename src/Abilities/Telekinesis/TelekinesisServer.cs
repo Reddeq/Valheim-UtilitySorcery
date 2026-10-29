@@ -106,6 +106,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         {session.QuickMotionAt=0;session.QuickObservedTurn=0;session.QuickMotionRevision=zdo.DataRevision;
                             session.QuickMotionPosition=zdo.GetPosition();session.QuickMotionSampleAt=Now;}
                         if(session.Quick)reservations.ReleasePlayer(session.Peer,session.Id);
+                        if(QuickThrowNearMiss.Enabled(session))RecordNearPath(session);
                         Broadcast(session);
                     }
                     break;
@@ -114,6 +115,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     if (!HasPending(session)) Finish(session);
                     break;
                 case TelekinesisMessage.Impact: Authorize(session, p); break;
+                case TelekinesisMessage.NearImpact:
+                    var nearSequence=p.ReadInt();var nearTarget=p.ReadZDOID();
+                    if(!QuickThrowNearMiss.Enabled(session)||session.NearAttempted||session.Releasing
+                        ||session.State.Phase!=TelekinesisPhase.Launched||nearTarget!=session.QuickTarget
+                        ||nearSequence<=0||hits[session.Id].Count!=0||HasPending(session))break;
+                    session.NearAttempted=true;session.NearPending=true;session.NearSequence=nearSequence;session.NearRequestedAt=Now;
+                    TryNearImpact(session);
+                    break;
             }
         }
         private bool QuickAllowed(TelekinesisLease lease) => QuickThrowService.Current?.Operational==true
@@ -182,6 +191,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     lease.QuickTarget=ZDOID.None;
                     if(quickConfig.DebugLogging.Value)network.Log.LogDebug("Quick Throw target was not authorized; retaining ordinary crosshair aim: "+id);
                 }
+                QuickThrowDiagnostics.Server(lease,"Authorization proposed="+opponent+" accepted="+lease.QuickTarget+" reason="+lease.QuickTargetReason);
                 var instance=TelekinesisNetworkObject.Instance(objectId);
                 if(instance==null&&QuickThrowTargeting.NetworkDistance(prefab,zdo,character.GetPosition())>lease.QuickRadius)
                 {Reject(peer,id);return;}
@@ -242,6 +252,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private void Authorize(TelekinesisLease lease, ZPackage p)
         {
             var sequence = p.ReadInt(); var targetId = p.ReadZDOID(); var point = p.ReadVector3(); var normal = p.ReadVector3(); var relative = p.ReadVector3();
+            if(lease.NearAuthorized&&(targetId!=lease.QuickTarget||HasPending(lease)))return;
             if (lease.Releasing || !lease.State.AcceptImpact(sequence) || !Valid(lease)) return;
             var source = ZDOMan.instance.GetZDO(lease.Object); var target = ZDOMan.instance.GetZDO(targetId);
             var prefab = TelekinesisNetworkObject.Prefab(target);
@@ -269,6 +280,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 Point = point, Normal = normal, BaseDamage = damage,
                 Started = Now, Damage = Mathf.Min(Config.MaximumImpactDamage.Value, damage * TelekinesisDamagePolicy.Multiplier(prefab, Config)) };
             pending[lease.Id][sequence] = impact;
+            // A real contact already in flight wins over a queued near request.
+            // Its receipt, rather than a second near authorization, settles the item.
+            if(lease.NearPending&&!lease.NearAuthorized){lease.NearPending=false;lease.Releasing=true;}
+            QuickThrowDiagnostics.Server(lease,(lease.NearAuthorized?"NearContactAuthorized":"PhysicalContactAuthorized")+" target="+targetId+" sequence="+sequence);
             if (lease.Item)
             {
                 lease.State.Transition(TelekinesisPhase.Settling);
@@ -289,7 +304,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!pending[lease.Id].TryGetValue(sequence, out var impact) || impact.Recipient != peer) return;
             pending[lease.Id].Remove(sequence); // Exactly once, before mutation or nested local RPC.
             if (lease.Item && success) Commit(lease, impact.Damage);
-            if (lease.Item || lease.Releasing && !HasPending(lease)) Finish(lease);
+            if(lease.NearAuthorized)NearResult(lease,success,success?"ConfirmedNearHit":"DamageNotApplied",impact.Point);
+            else if(lease.Quick)NearResult(lease,success,success?"ConfirmedHit":"DamageNotApplied",impact.Point);
+            if (lease.Item || lease.NearAuthorized || lease.Releasing && !HasPending(lease)) Finish(lease);
         }
         private void Commit(TelekinesisLease lease, float damage)
         {
@@ -344,7 +361,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     if(Vector3.Distance(point,lease.Origin)>lease.QuickSpeed*age+0.5f*Physics.gravity.magnitude*age*age+2)return false;
                 }
             }
-            if(lease.Quick&&lease.Combat.Steering&&lease.QuickTarget!=ZDOID.None
+            if(lease.Quick&&(lease.Combat.Steering||lease.Combat.NearMiss)&&lease.QuickTarget!=ZDOID.None
                 &&lease.State.Phase==TelekinesisPhase.Launched&&!QuickMotion(lease,zdo,character))return false;
             var elapsed = Now - lease.LastPositionAt;
             var maxSpeed = Mathf.Max(Config.MaximumMovementSpeed.Value, lease.SpeedLimit(Config)) + Physics.gravity.magnitude * Config.ProjectileLifetime.Value;
@@ -374,7 +391,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 var dt=Now-lease.QuickMotionAt;
                 if(lease.QuickMotionVelocity.sqrMagnitude>=4&&velocity.sqrMagnitude<4)return false;
-                var response=lease.Combat.MassScale;
                 var remaining=Mathf.Max(0,lease.Combat.SteeringTime-(lease.QuickMotionAt-lease.Launched));
                 var steered=lease.QuickTarget!=ZDOID.None&&lease.Combat.Steering?Mathf.Min(dt,remaining):0;
                 if(steered>0&&(!QuickThrowCombatTargeting.ServerTarget(lease,character,false)
@@ -384,15 +400,22 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     var target=ZDOMan.instance.GetZDO(lease.QuickTarget);
                     if(!TelekinesisPermissions.Allowed(lease.PlayerId,zdo.GetPosition(),target.GetPosition(),lease.Radius))steered=0;
                     var source=TelekinesisNetworkObject.Instance(lease.Object);var live=QuickThrowCombatTargeting.Find(lease.QuickTarget);
-                    if(source!=null&&live&&!QuickThrowCombatTargeting.Visible(source.Body.worldCenterOfMass,QuickThrowCombatTargeting.Center(live),
-                        QuickThrowCombatTargeting.Find(lease.Character),live,source.Body))steered=0;
+                    if(source!=null&&live&&!QuickThrowCombatTargeting.VisibleTarget(source.Body.worldCenterOfMass,
+                        QuickThrowCombatTargeting.Find(lease.Character),live,source.Body,out _))steered=0;
                 }
+                var enemy=ZDOMan.instance.GetZDO(lease.QuickTarget);
+                var close=enemy!=null?Vector3.Distance(zdo.GetPosition(),QuickThrowCombatTargeting.NetworkCenter(enemy)):float.PositiveInfinity;
+                // Close boost only if native start/end positions corroborate that the
+                // completed interval could reach the configured close range.
+                var nearDistance=Mathf.Max(0,close-velocity.magnitude*sampleTime);
+                var rate=lease.Combat.SteeringRate(nearDistance);
                 var speedAllowance=lease.QuickSpeed+Physics.gravity.magnitude*Mathf.Max(0,lease.QuickMotionAt-lease.Launched);
-                if(!QuickThrowPrediction.Motion(lease.QuickMotionVelocity,velocity,Physics.gravity,dt,steered,lease.Combat.TurnRate*response,speedAllowance))return false;
+                if(!QuickThrowPrediction.Motion(lease.QuickMotionVelocity,velocity,Physics.gravity,dt,steered,rate,speedAllowance))return false;
                 var ballistic=lease.QuickMotionVelocity+Physics.gravity*dt;
                 var change=ballistic.sqrMagnitude>=4&&velocity.sqrMagnitude>=4?Vector3.Angle(ballistic,velocity):0;
                 lease.QuickObservedTurn+=change;
-                var budget=lease.QuickTarget!=ZDOID.None&&lease.Combat.Steering?lease.Combat.TurnRate*response*lease.Combat.SteeringTime:0;
+                var budget=lease.QuickTarget!=ZDOID.None&&lease.Combat.Steering?Mathf.Min(lease.Combat.TotalAngle,
+                    lease.Combat.TurnRate*lease.Combat.SteeringResponse*lease.Combat.CloseMultiplier*lease.Combat.SteeringTime):0;
                 if(lease.QuickObservedTurn>budget+8)return false;
             }
             else
@@ -405,6 +428,59 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             lease.QuickMotionAt=Now;lease.QuickMotionVelocity=velocity;return true;
         }
+        private void RecordNearPath(TelekinesisLease lease)
+        {
+            var source=ZDOMan.instance.GetZDO(lease.Object);var target=ZDOMan.instance.GetZDO(lease.QuickTarget);
+            if(source==null||target==null)return;
+            if(lease.NearSamples==null)lease.NearSamples=new QuickThrowPathSample[4];
+            var sample=QuickThrowPathSample.Native(lease,Now);
+            if(lease.NearCount>0&&(sample.Source-lease.NearSamples[lease.NearCount-1].Source).sqrMagnitude<0.000001f)return;
+            if(lease.NearCount==lease.NearSamples.Length)
+            {for(var i=1;i<lease.NearCount;i++)lease.NearSamples[i-1]=lease.NearSamples[i];lease.NearCount--;}
+            lease.NearSamples[lease.NearCount++]=sample;
+        }
+        private void NearResult(TelekinesisLease lease,bool success,string reason,Vector3 point)
+        {
+            lease.NearPending=false;
+            QuickThrowDiagnostics.Server(lease,reason);
+            network.Send(lease.Peer,TelekinesisMessage.NearResult,lease.Id,p=>{p.Write(success);p.Write(reason);p.Write(point);},true);
+        }
+        private void TryNearImpact(TelekinesisLease lease)
+        {
+            if(!lease.NearPending)return;
+            if(!QuickThrowNearMiss.Enabled(lease)||!Valid(lease)||!PlayerAllowed(lease,out var caster)
+                ||!QuickThrowCombatTargeting.ServerTarget(lease,caster,false)||hits[lease.Id].Count!=0||HasPending(lease))
+            {NearResult(lease,false,"NearContactRejected",Vector3.zero);Finish(lease);return;}
+            RecordNearPath(lease);
+            var source=TelekinesisNetworkObject.Instance(lease.Object);var target=QuickThrowCombatTargeting.Find(lease.QuickTarget);
+            var reason="GeometryUnavailable";
+            if(source!=null&&target)
+                for(var i=lease.NearCount-1;i>0;i--)
+                {
+                    var from=lease.NearSamples[i-1];var to=lease.NearSamples[i];var dt=to.Time-from.Time;
+                    if(dt<=0||dt>0.25f||Now-to.Time>0.3f||to.Time<lease.NearRequestedAt-0.3f
+                        ||to.TargetOwner!=QuickThrowCombatTargeting.View(target).GetZDO().GetOwner())continue;
+                    var allowed=lease.QuickSpeed+Physics.gravity.magnitude*(Now-lease.Launched);
+                    if(!TelekinesisThrowMath.Finite(from.Velocity)||!TelekinesisThrowMath.Finite(to.Velocity)
+                        ||from.Velocity.magnitude>allowed+2||to.Velocity.magnitude>allowed+2
+                        ||Vector3.Distance(from.Source,to.Source)>allowed*dt+0.15f
+                        ||Vector3.Distance(from.Target,to.Target)>60*dt)continue;
+                    if(!QuickThrowNearMiss.Contact(source,target,from,to,lease.Combat,QuickThrowCombatTargeting.Find(lease.Character),
+                        out var point,out var normal,out var relative,out _,out reason))continue;
+                    if(!TelekinesisPermissions.Allowed(lease.PlayerId,from.Source,to.Source,lease.Radius)
+                        ||!TelekinesisPermissions.Allowed(lease.PlayerId,point,to.Target,0,true))continue;
+                    // Reuse sequence ledger, damage formula, native owner receipt and item
+                    // settlement. This path never calls Character.Damage itself.
+                    var packet=new ZPackage();packet.Write(lease.NearSequence);packet.Write(lease.QuickTarget);packet.Write(point);packet.Write(normal);packet.Write(relative);packet.SetPos(0);
+                    lease.NearAuthorized=true;lease.NearPending=false;
+                    Authorize(lease,packet);
+                    if(!sessions.ContainsKey(lease.Id)||HasPending(lease))return;
+                    lease.NearAuthorized=false;lease.NearPending=true;reason="NearContactRejected";
+                }
+            // Native ZDO often arrives after the routed request. Wait only for those
+            // native samples, never accept client supplied replacement coordinates.
+            if(Now-lease.NearRequestedAt>=0.45f){NearResult(lease,false,reason,Vector3.zero);Finish(lease);}
+        }
         internal void Tick()
         {
             foreach (var lease in new List<TelekinesisLease>(sessions.Values))
@@ -412,6 +488,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 CompletePrepare(lease);
                 if (!sessions.ContainsKey(lease.Id)) continue;
                 if(lease.QuickLaunchPending){TryQuickLaunch(lease);if(!sessions.ContainsKey(lease.Id))continue;}
+                if(QuickThrowNearMiss.Enabled(lease)&&lease.State.Phase==TelekinesisPhase.Launched)
+                {
+                    RecordNearPath(lease);
+                    if(lease.NearPending){TryNearImpact(lease);if(!sessions.ContainsKey(lease.Id))continue;}
+                }
                 var source = ZDOMan.instance.GetZDO(lease.Object);
                 if (source != null)
                     foreach (var targetId in hits[lease.Id].Keys)
@@ -451,6 +532,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private void Finish(TelekinesisLease lease)
         {
             if (!sessions.ContainsKey(lease.Id)) return;
+            if(lease.NearPending)NearResult(lease,false,"LeaseEnded",Vector3.zero);
             var zdo = ZDOMan.instance.GetZDO(lease.Object);
             lease.State.Transition(TelekinesisPhase.Released);
             Broadcast(lease);

@@ -41,10 +41,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if(!Available(context.Player)||!telekinesis.Enabled.Value||!TelekinesisNetworkManager.Current.Ready)return AbilityResult.Failed(AbilityFailure.Rejected);
             Publish(context.Player);
             var cost=QuickThrowSelection.ActualCost(Config.EitrCost.Value,Game.m_eitrRate);
-            if(!TelekinesisBalance.Finite(cost)||cost<0||context.Player.GetEitr()<cost)return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
+            if(!TelekinesisBalance.Finite(cost)||cost<0||context.Player.GetEitr()<cost)
+            {QuickThrowDiagnostics.AttemptFailed("InsufficientEitr");return AbilityResult.Failed(AbilityFailure.InsufficientEitr);}
             var settings=QuickThrowCombatSettings.Capture(Config);
             var result=QuickThrowTargeting.Resolve(context.Player,Config.SearchRadius.Value,out var target,out var aim,settings);
-            if(!result.Success)return result;
+            if(!result.Success){QuickThrowDiagnostics.AttemptFailed("ItemSelectionFailed:"+result.Failure);return result;}
             context.StartSession(new QuickThrowSession(context,telekinesis,target,aim,settings));
             return AbilityResult.Succeeded();
         }

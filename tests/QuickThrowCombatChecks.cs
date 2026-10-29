@@ -43,11 +43,12 @@ internal static class QuickThrowCombatChecks
         var light=QuickThrowPrediction.Aim(zero,zero,50,50,target,Vector3.right*2,zero,1);
         var heavy=QuickThrowPrediction.Aim(zero,zero,15,50,target,Vector3.right*2,zero,1);
         check(heavy.x>light.x,"Quick combat: heavier slower launch uses longer lead, not fixed 50 m/s");
-        check(QuickThrowPrediction.Aim(zero,zero,5,50,target,Vector3.right,zero,1)==target,"Quick combat: impossible/over-horizon intercept falls back safely");
+        var shortened=QuickThrowPrediction.Solve(zero,zero,5,50,target,Vector3.right,zero,1,true,out var shortenedTime,out var predictionReason);
+        check(shortened.x>0&&shortened.x<=0.5f&&shortenedTime<=0.5f&&predictionReason=="PredictionShortened","Quick combat: over-horizon intercept uses a bounded shorter lead");
         foreach(var invalid in new[]{float.NaN,float.PositiveInfinity,float.NegativeInfinity})
             check(QuickThrowPrediction.Aim(zero,zero,50,50,target,new Vector3(invalid,0,0),zero,1)==target,"Quick combat: invalid target velocity does not create invalid aim");
         check(QuickThrowPrediction.Aim(zero,zero,0,50,target,Vector3.right,zero,1)==target,"Quick combat: unavailable launch speed falls back");
-        check(QuickThrowPrediction.Aim(zero,zero,50,50,target,Vector3.right*4,zero,0.1f)==target,"Quick combat: configured prediction horizon is enforced");
+        check(QuickThrowPrediction.Aim(zero,zero,50,50,target,Vector3.right*4,zero,0.1f).x<=0.2001f,"Quick combat: partial prediction respects the configured horizon");
         check(QuickThrowPrediction.Aim(zero,zero,50,50,target,new Vector3(0,0,-1000),zero,1)==target,"Quick combat: lead cannot reverse the initial direction");
         var velocity=Vector3.forward*50;
         for(var i=0;i<25;i++)
@@ -80,7 +81,63 @@ internal static class QuickThrowCombatChecks
         var cancelled=new TelekinesisNetworkState();cancelled.Transition(TelekinesisPhase.Held);cancelled.Transition(TelekinesisPhase.Preparing);
         check(cancelled.Transition(TelekinesisPhase.Released)&&!cancelled.Transition(TelekinesisPhase.Launching)&&!cancelled.AcceptImpact(1),
             "Quick combat: death/disconnect/denied preparation cannot resume launch or damage");
+        Stabilization(check);
         Inspect(check);
+    }
+    private static void Stabilization(Action<bool,string> check)
+    {
+        var motion=new QuickThrowTargetMotion();
+        motion.Sample(Vector3.zero,Vector3.right*4,0);
+        var v=motion.Sample(Vector3.right*0.4f,Vector3.right*5,0.1f);
+        check(v.x>=4&&v.x<=5,"Quick 062: short motion buffer combines actual displacement with native velocity");
+        check(motion.Sample(Vector3.right*0.4f,Vector3.right*40,0.1f)==v,"Quick 062: same-frame launch query preserves the preparation motion filter");
+        v=motion.Sample(Vector3.right*0.2f,-Vector3.right*4,0.15f);
+        check(v.x<0&&v.x>=-4,"Quick 062: reversal drops the old trajectory immediately with lower confidence");
+        check(motion.Sample(Vector3.right*0.2f,Vector3.zero,0.2f).sqrMagnitude<0.1f,"Quick 062: a stopped target is not extrapolated along the old path");
+        check(motion.Sample(new Vector3(float.NaN,0,0),Vector3.right,0.3f)==Vector3.zero,"Quick 062: invalid motion clears bounded history");
+        check(!QuickThrowPrediction.OcclusionExpired(0.1f,0.12f)&&QuickThrowPrediction.OcclusionExpired(0.14f,0.12f),"Quick 062: short occlusion retains ID; long occlusion expires it");
+        foreach(var response in new[]{1f,0.5f,0.05f})
+        {
+            var scale=QuickThrowPrediction.SteeringResponse(response,0.35f);
+            check(scale>=response&&scale<=1&&QuickThrowPrediction.SteeringResponse(response,1)==response
+                &&QuickThrowPrediction.SteeringResponse(response,0)==1,"Quick 062: steering mass exponent weakens mass penalty without altering launch response "+response);
+            var spent=0f;var velocity=Vector3.forward*20;
+            for(var i=0;i<35;i++)
+            {
+                var angle=QuickThrowPrediction.TurnAllowance(50*scale*1.25f,0.02f,0.7f-i*0.02f,spent,35);
+                var delta=QuickThrowPrediction.Correction(velocity,new Vector3(1,0,1),angle,50);
+                var actual=Vector3.Angle(velocity,velocity+delta);spent+=actual;
+                check(actual<=1.251f&&velocity.magnitude+0.001f>=(velocity+delta).magnitude,"Quick 062: close correction remains rate-limited without adding speed");
+                velocity+=delta;
+            }
+            check(spent<=35.02f&&QuickThrowPrediction.TurnAllowance(100,0.02f,0.02f,35,35)==0
+                &&QuickThrowPrediction.TurnAllowance(50,0.02f,0,0,35)==0,"Quick 062: cumulative angle and original 0.7-second window independently bound steering");
+        }
+        var a=new Vector3(0,-0.5f,0);var b=new Vector3(0,0.5f,0);
+        foreach(var expected in new[]{0.1f,0.25f,0.4f})
+        {
+            var x=0.3f+0.1f+expected;
+            var gap=QuickThrowNearMissGeometry.Gap(new Vector3(x,0,-1),new Vector3(x,0,1),a,b,0.1f,0.3f,out var t,out _,out _);
+            check(Math.Abs(gap-expected)<0.0001f&&Math.Abs(t-0.5f)<0.001f,"Quick 062: swept real source radius against full target capsule, gap "+expected);
+            check(QuickThrowNearMissGeometry.Permitted(gap,0.3f,0.35f,0.3f,true,0.7f)==(expected<=0.3f),"Quick 062: only requested 0.30m surface tolerance authorizes gap "+expected);
+            if(expected<0.3f)
+            {
+                var begin=new Vector3(x,0,-1);var end=new Vector3(x,0,1);
+                var entry=QuickThrowNearMissGeometry.EntryFraction(begin,end,a,b,0.1f,0.3f,0.3f,t);
+                var p=begin+(end-begin)*entry;
+                var entryGap=QuickThrowNearMissGeometry.Gap(p,p,a,b,0.1f,0.3f,out _,out _,out var onAxis);
+                check(entry<t&&entryGap<=0.30001f&&Vector3.Dot(end-begin,p-onAxis)<0,"Quick 062: earliest tolerance entry supplies incoming contact normal, never tangential fake energy");
+            }
+        }
+        check(!QuickThrowNearMissGeometry.Permitted(0.1f,0.3f,0.35f,1,true,0.7f)
+            &&QuickThrowNearMissGeometry.Permitted(0.1f,0.3f,0.35f,1,false,0.7f),"Quick 062: actual large target capsule is excluded by default");
+        check(!QuickThrowNearMissGeometry.Permitted(0.4f,1,1,0.3f,false,1)&&!QuickThrowNearMissGeometry.Permitted(float.NaN,0.3f,0.35f,0.3f,true,0.7f),"Quick 062: hard geometric cap and invalid data cannot authorize contact");
+        var crossing=QuickThrowNearMissGeometry.Gap(new Vector3(1,0,-1),new Vector3(-1,0,1),a,b,0.1f,0.3f,out _,out _,out _);
+        check(crossing==0,"Quick 062: relative segment includes transverse target motion within the same time interval");
+        var wide=QuickThrowNearMissGeometry.Gap(new Vector3(1,0,-1),new Vector3(1,0,1),a,b,0.7f,0.3f,out _,out _,out _);
+        check(wide<0.001f,"Quick 062: actual large source radius is accounted for independently of small target size");
+        var ledger=new TelekinesisNetworkState();ledger.Transition(TelekinesisPhase.Held);ledger.Transition(TelekinesisPhase.Launching);ledger.Transition(TelekinesisPhase.Launched);
+        check(ledger.AcceptImpact(1)&&!ledger.AcceptImpact(1)&&ledger.Transition(TelekinesisPhase.Settling)&&!ledger.AcceptImpact(2),"Quick 062: physical and near contacts share replay/settlement protection");
     }
     private static void Inspect(Action<bool,string> check)
     {
@@ -111,6 +168,34 @@ internal static class QuickThrowCombatChecks
         check(Calls(Method("QuickThrowSteering","Tick"),"Rigidbody","AddForce")&&!Calls(Method("QuickThrowSteering","Tick"),"Transform","set_position")
             &&!Calls(Method("QuickThrowSteering","Tick"),"Rigidbody","set_linearVelocity"),"Quick combat: homing applies limited physical correction without teleport/velocity overwrite");
         check(Method("TelekinesisNetworkManager","Prepare").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="Phase"),"Quick combat: post-impact item settlement keeps separate preparation policy");
+        check(Calls(Method("QuickThrowCombatTargeting","VisibleTarget"),"Character","GetCollider")
+            &&Calls(Method("QuickThrowCombatTargeting","VisibleTarget"),"Collider","ClosestPoint")
+            &&Calls(Method("QuickThrowCombatTargeting","Center"),"Collider","get_bounds"),"Quick 062: actual main combat collider center, upper region and closest surface are used for LOS");
+        check(Calls(Method("QuickThrowSteering","Tick"),"QuickThrowPrediction","OcclusionExpired")
+            &&Calls(Method("QuickThrowSteering","Tick"),"QuickThrowCombatTargeting","VisibleTarget")
+            &&Calls(Method("QuickThrowSteering","Tick"),"QuickThrowPrediction","TurnAllowance"),"Quick 062: real steering wires LOS grace and applied-angle budget without a new target selection");
+        check(!Calls(Method("QuickThrowSteering","Tick"),"QuickThrowCombatTargeting","Select")
+            &&Calls(Method("QuickThrowCombatTargeting","PredictVisible"),"QuickThrowCombatTargeting","Visible"),"Quick 062: prediction retries remain geometry checked; steering never retargets");
+        check(Calls(Method("TelekinesisServer","TryNearImpact"),"TelekinesisServer","RecordNearPath")
+            &&Calls(Method("TelekinesisServer","TryNearImpact"),"QuickThrowNearMiss","Contact")
+            &&Calls(Method("TelekinesisServer","TryNearImpact"),"TelekinesisServer","Authorize")
+            &&Calls(Method("TelekinesisServer","Authorize"),"TelekinesisNetworkState","AcceptImpact"),"Quick 062: server uses its native path and geometry, then the existing shared damage sequence ledger");
+        check(Calls(Method("QuickThrowNearMiss","Contact"),"QuickThrowNearMissGeometry","Gap")
+            &&Calls(Method("QuickThrowNearMiss","Contact"),"QuickThrowNearMiss","Clear")
+            &&Calls(Method("QuickThrowNearMiss","Clear"),"Physics","SphereCastNonAlloc"),"Quick 062: near contact includes completed capsule geometry and full-object obstruction checks");
+        check(Calls(Method("TelekinesisImpactHandler","Sweep"),"TelekinesisImpactHandler","CheckNearContact")
+            &&Calls(Method("TelekinesisImpactHandler","CheckNearContact"),"TelekinesisNetworkManager","NearImpact"),"Quick 062: real obstacles truncate the completed segment before assisted contact is requested");
+        check(Calls(Method("TelekinesisServer","TryNearImpact"),"TelekinesisPermissions","Allowed")
+            &&Calls(Method("TelekinesisServer","TryNearImpact"),"QuickThrowCombatTargeting","ServerTarget")
+            &&Calls(Method("TelekinesisNetworkManager","ApplyDamage"),"TelekinesisDamagePolicy","TryDamage")
+            &&Calls(Method("TelekinesisServer","Receipt"),"TelekinesisServer","Commit"),"Quick 062: current hostility/PvP/wards, native damage recipient and stack/wear settlement remain in force");
+        check(Method("TelekinesisServer","Receive").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="NearAttempted")
+            &&Method("QuickThrowNearMiss","Contact").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="TargetOwner"),"Quick 062: duplicate near requests and target ownership discontinuities are explicitly rejected");
+        check(Calls(Method("TelekinesisNetworkManager","Update"),"QuickThrowService","Publish"),"Quick 062: availability flag is republished periodically, not only at the first throw");
+        check(!Calls(Method("TelekinesisImpactHandler","CheckNearContact"),"QuickThrowDiagnostics","Log")
+            &&!Calls(Method("QuickThrowSteering","Tick"),"QuickThrowDiagnostics","Log")
+            &&Method("QuickThrowDiagnostics","ActualLaunch").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="launchLogged"),
+            "Quick 062: diagnostics aggregate per operation and guard the one launch record");
         foreach(var type in module.Types.Where(t=>t.Name.StartsWith("QuickThrow",StringComparison.Ordinal)))
         {
             var methods=type.Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Select(i=>i.Operand).OfType<MethodReference>();
@@ -120,8 +205,10 @@ internal static class QuickThrowCombatChecks
         var config=new ConfigFile(Path.Combine(root.FullName,".tools/quick-combat-check.cfg"),false){SaveOnConfigSet=false};
         var configType=assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.QuickThrowConfig",true);
         var instance=Activator.CreateInstance(configType,BindingFlags.Instance|BindingFlags.NonPublic,null,new object[]{config},null);
-        foreach(var expected in new[]{("TargetAssistAngle",12f),("TargetAssistRange",30f),("MaxPredictionTime",1f),("SteeringDuration",0.5f),
-            ("SteeringMaxTurnRate",30f),("SteeringMaxTargetDistance",30f),("PreLaunchLiftHeight",1.2f),("PreLaunchLiftDuration",0.18f)})
+        foreach(var expected in new[]{("TargetAssistAngle",12f),("TargetAssistRange",30f),("MaxPredictionTime",1f),("SteeringDuration",0.7f),
+            ("SteeringMaxTurnRate",50f),("SteeringMaxTargetDistance",30f),("PreLaunchLiftHeight",1.2f),("PreLaunchLiftDuration",0.18f),
+            ("SteeringMassInfluence",0.35f),("SteeringMaximumTotalAngle",35f),("CloseRangeSteeringDistance",6f),("CloseRangeSteeringMultiplier",1.25f),
+            ("TargetOcclusionGrace",0.12f),("NearMissTolerance",0.3f),("NearMissMaxTolerance",0.35f),("SmallTargetMaxRadius",0.7f)})
         {
             var entry=config["QuickThrow",expected.Item1];
             check(entry.DefaultValue.Equals(expected.Item2)&&!entry.Description.AcceptableValues.IsValid(float.NaN)
@@ -137,13 +224,21 @@ internal static class QuickThrowCombatChecks
         var package=new ZPackage();settingsType.GetMethod("Write",flags).Invoke(snapshot,new object[]{package});
         package.SetPos(0);var read=settingsType.GetMethod("Read",flags).Invoke(null,new object[]{package});
         check(settingsType.GetFields(flags).All(f=>Equals(f.GetValue(snapshot),f.GetValue(read))),"Quick combat: actual native ZPackage roundtrip retains all server combat limits");
-        var independent=new[]{("TargetAssistEnabled","Assist"),("SteeringEnabled","Steering"),("PreLaunchLiftEnabled","Lift"),("ImprovedLineOfSightEnabled","ImprovedLOS")};
-        for(var mask=0;mask<16;mask++)
+        var independent=new[]{("TargetAssistEnabled","Assist"),("SteeringEnabled","Steering"),("PreLaunchLiftEnabled","Lift"),("ImprovedLineOfSightEnabled","ImprovedLOS"),
+            ("NearMissAssistEnabled","NearMiss"),("PredictionEnabled","Prediction")};
+        var leaseType=assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisLease",true);
+        var nearType=assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.QuickThrowNearMiss",true);
+        for(var mask=0;mask<64;mask++)
         {
-            for(var bit=0;bit<4;bit++)config["QuickThrow",independent[bit].Item1].BoxedValue=(mask&(1<<bit))!=0;
+            for(var bit=0;bit<independent.Length;bit++)config["QuickThrow",independent[bit].Item1].BoxedValue=(mask&(1<<bit))!=0;
             var combination=settingsType.GetMethod("Capture",flags).Invoke(null,new[]{instance});
             check(independent.Select((pair,bit)=>(bool)settingsType.GetField(pair.Item2,flags).GetValue(combination)==((mask&(1<<bit))!=0)).All(v=>v),
                 "Quick combat: independently captured feature combination "+mask);
+            var lease=Activator.CreateInstance(leaseType,true);
+            leaseType.GetField("Quick",flags).SetValue(lease,true);leaseType.GetField("Combat",flags).SetValue(lease,combination);
+            leaseType.GetField("QuickTarget",flags).SetValue(lease,new ZDOID(10,1));
+            check((bool)nearType.GetMethod("Enabled",flags).Invoke(null,new[]{lease})==((mask&1)!=0&&(mask&16)!=0),
+                "Quick 062: actual near-assist gate requires both assist and near option "+mask);
         }
     }
 }

@@ -74,7 +74,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 }
                 foreach (var lease in new List<TelekinesisLease>(Leases.Values))
                     if (TelekinesisNetworkState.Expired(Time.realtimeSinceStartup, lease.Updated, Config.NetworkTimeout.Value * 2))
-                    { Leases.Remove(lease.Id); receipts.Remove(lease.Id); localRequests.Remove(lease.Id); }
+                    { lease.Diagnostics?.Finish("LeaseExpired");Leases.Remove(lease.Id); receipts.Remove(lease.Id); localRequests.Remove(lease.Id); }
             }
             catch (Exception error) { Log.LogError("Telekinesis network tick: " + error); }
         }
@@ -128,6 +128,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             Send(ServerPeer, TelekinesisMessage.Impact, id, p =>
             { p.Write(sequence); p.Write(view.GetZDO().m_uid); p.Write(point); p.Write(normal); p.Write(relative); }, false);
         }
+        internal bool NearImpact(string id)
+        {
+            var lease=Get(id);
+            if(!QuickThrowNearMiss.Enabled(lease)||ended.Contains(id)||lease.Phase!=TelekinesisPhase.Launched&&lease.Phase!=TelekinesisPhase.Launching)return false;
+            var sequence=++lease.ImpactSequence;
+            // The request supplies neither a trajectory, a contact point nor a force.
+            Send(ServerPeer,TelekinesisMessage.NearImpact,id,p=>{p.Write(sequence);p.Write(lease.QuickTarget);},false);
+            return true;
+        }
         internal void Send(long peer, TelekinesisMessage op, string id, Action<ZPackage> write, bool reply)
         {
             if (router == null || peer == 0 && !reply) return;
@@ -161,13 +170,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         var old = Get(lease.Id);
                         if (old != null && old.Revision > lease.Revision) return;
                         lease.ImpactSequence = old?.ImpactSequence ?? 0;
+                        lease.Diagnostics=old?.Diagnostics;lease.Motion=old?.Motion;
+                        lease.Diagnostics?.Confirm(lease);
                         if (lease.Peer == ZNet.GetUID() && old != null)
                         { lease.HeldSeconds = Mathf.Max(lease.HeldSeconds, old.HeldSeconds); lease.EitrSpent = Mathf.Max(lease.EitrSpent, old.EitrSpent); }
                         Leases[lease.Id] = lease;
                         if (lease.Phase == TelekinesisPhase.Released)
-                        { released.Add(lease.Id); localRequests.Remove(lease.Id); receipts.Remove(lease.Id); }
+                        { lease.Diagnostics?.Finish("LeaseEndedWithoutConfirmedHit");released.Add(lease.Id); localRequests.Remove(lease.Id); receipts.Remove(lease.Id); }
                         break;
                     case TelekinesisMessage.Prepare: Prepare(id); break;
+                    case TelekinesisMessage.NearResult:
+                        var nearSuccess=p.ReadBool();var nearReason=p.ReadString();var nearPoint=p.ReadVector3();
+                        var nearLease=Get(id);if(nearSuccess)nearLease?.Diagnostics?.Mark(nearPoint);
+                        nearLease?.Diagnostics?.Finish(nearReason);
+                        break;
                     case TelekinesisMessage.ApplyDamage: ApplyDamage(id, p); break;
                     case TelekinesisMessage.Result:
                         var serial = p.ReadLong(); var objectId = p.ReadZDOID(); var revision = (uint)p.ReadLong();
@@ -178,7 +194,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         break;
                     case TelekinesisMessage.Reject:
                         p.ReadString(); // Consume the legacy message field; rejections no longer carry localized text.
-                        if (Get(id) is TelekinesisLease rejected) rejected.Phase = TelekinesisPhase.Released;
+                        if (Get(id) is TelekinesisLease rejected){rejected.Diagnostics?.Finish("ServerRequestRejected");rejected.Phase = TelekinesisPhase.Released;}
                         localRequests.Remove(id);
                         break;
                 }

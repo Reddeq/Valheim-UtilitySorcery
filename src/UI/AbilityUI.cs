@@ -17,6 +17,8 @@ namespace ReddeqsUtilitySorcery.UI
                 if(quick.TargetAssistEnabled.Value)text+=" "+SorceryLocalization.Translate(quick.PredictionEnabled.Value
                     ?SorceryLocalizationKeys.Modifiers.QuickThrowPredictionDescription:SorceryLocalizationKeys.Modifiers.QuickThrowAssistDescription);
                 if(quick.TargetAssistEnabled.Value&&quick.SteeringEnabled.Value)text+=" "+SorceryLocalization.Translate(SorceryLocalizationKeys.Modifiers.QuickThrowSteeringDescription);
+                if(quick.TargetAssistEnabled.Value&&quick.NearMissAssistEnabled.Value)text+=" "+SorceryLocalization.Format(SorceryLocalizationKeys.Modifiers.QuickThrowNearMissDescription,
+                    System.Math.Min(quick.NearMissTolerance.Value,quick.NearMissMaxTolerance.Value));
                 return text;
             }
             if (parameter.Id == ModifierIds.Recall && Abilities.Telekinesis.RecallService.Current != null)
