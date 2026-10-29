@@ -21,7 +21,16 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Modifiers
         {
+            public const string QuickThrowName = "$reddequs_modifier_quick_throw_name";
+            public const string QuickThrowDescription = "$reddequs_modifier_quick_throw_description";
+            public const string QuickThrowLiftDescription = "$reddequs_modifier_quick_throw_lift_description";
+            public const string QuickThrowAssistDescription = "$reddequs_modifier_quick_throw_assist_description";
+            public const string QuickThrowPredictionDescription = "$reddequs_modifier_quick_throw_prediction_description";
+            public const string QuickThrowSteeringDescription = "$reddequs_modifier_quick_throw_steering_description";
+            public const string QuickThrowNearMissDescription = "$reddequs_modifier_quick_throw_near_miss_description";
             public const string ImpulseName = "$reddequs_modifier_impulse_name";
+            public const string RecallName = "$reddequs_modifier_recall_name";
+            public const string RecallDescription = "$reddequs_modifier_recall_description";
             public const string ImpulseDescription = "$reddequs_modifier_impulse_description";
             public const string ActiveDefensiveShiftDescription = "$reddequs_modifier_active_defensive_shift_description";
             public const string ActiveDefensiveShiftName = "$reddequs_modifier_active_defensive_shift_name";

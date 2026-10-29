@@ -1,4 +1,13 @@
 {
+  "reddequs_modifier_quick_throw_lift_description": "Безопасно приподнимает предмет перед запуском.",
+  "reddequs_modifier_quick_throw_assist_description": "Может выбрать противника рядом с прицелом.",
+  "reddequs_modifier_quick_throw_prediction_description": "Может учитывать движение противника рядом с прицелом.",
+  "reddequs_modifier_quick_throw_steering_description": "Кратко корректирует траекторию к той же цели с ограниченным поворотом.",
+  "reddequs_modifier_quick_throw_near_miss_description": "Допускает подтверждённый сервером близкий контакт в пределах дополнительных {0:0.##} м от выбранной цели.",
+  "reddequs_modifier_quick_throw_name": "Быстрый бросок",
+  "reddequs_modifier_quick_throw_description": "Удерживайте клавишу Телекинеза {0:0.##} секунды, чтобы стремительно метнуть ближайший подходящий предмет в радиусе {1:0.##} м в сторону прицела. Расходует {2:0.##} эйтра.",
+  "reddequs_modifier_recall_name": "Возврат",
+  "reddequs_modifier_recall_description": "Брошенное метательное оружие автоматически возвращается к владельцу после попадания или приземления. Резервирует {0:0.##} единиц максимального эйтра.",
   "reddequs_ability_shift_description": "Телепортация в направлении взгляда.",
   "reddequs_ability_shift_name": "Сдвиг",
   "reddequs_ability_telekinesis_description": "Перемещает и бросает физические объекты.",

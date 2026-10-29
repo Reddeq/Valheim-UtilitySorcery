@@ -71,6 +71,7 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 if (awakening != null) eitr += awakening.GetMarkEitrBonus(__instance);
                 Abilities.Shift.DefensiveShiftService.Current?.ApplyReserve(__instance, ref eitr);
+                Abilities.Telekinesis.RecallService.Current?.ApplyReserve(__instance, ref eitr);
             }
         }
         // Loading restores current Eitr later than custom data/food. Defer explicit

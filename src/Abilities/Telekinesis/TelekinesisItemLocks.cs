@@ -11,6 +11,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     {
         internal static bool Locked(ItemDrop item)
         {
+            if (RecallFlight.Locked(item)) return true;
             if (item && item.m_itemData.m_stack <= 0) return true;
             var view = item ? item.GetComponent<ZNetView>() : null;
             return view && view.IsValid() && (TelekinesisNetworkManager.Locked(view.GetZDO().m_uid) != null
@@ -72,9 +73,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             private static bool Prefix(ZDO __instance, long uid)
             {
-                if (TelekinesisNetworkManager.ChangingOwner) return true;
                 var lease = TelekinesisNetworkManager.Locked(__instance.m_uid);
-                return lease == null || uid == __instance.GetOwner();
+                return SorceryOwnershipRules.Allow(__instance.GetOwner(), uid, lease != null,
+                    TelekinesisNetworkManager.ChangingOwner, RecallLease.ProtectsOwner(__instance));
             }
         }
     }

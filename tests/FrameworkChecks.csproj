@@ -26,6 +26,9 @@
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.CoreModule.dll</HintPath>
     </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.PhysicsModule.dll</HintPath>
+    </Reference>
     <ProjectReference Include="../ReddeqsUtilitySorcery.csproj" />
     <Compile Include="../src/Audio/TranceAudioLoop.cs" Link="TranceAudioLoop.cs" />
     <Compile Include="../src/UI/Trance/TranceLayout.cs" Link="TranceLayout.cs" />

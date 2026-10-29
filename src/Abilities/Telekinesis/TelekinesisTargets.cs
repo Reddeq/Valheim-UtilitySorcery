@@ -37,6 +37,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         public Rigidbody Body { get; }
         public ZNetView View { get; }
         public Rigidbody[] Bodies { get; protected set; }
+        public virtual bool AllowsQuickThrow => Bodies.Length==1 && !(this is TelekinesisTransportAdapter)
+            && !Body.GetComponentInParent<Ship>()&&!Body.GetComponentInParent<Vagon>();
         public bool IsLargeProjectile
         {
             get
@@ -49,6 +51,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
         }
         private readonly Collider[] colliders;
+        internal Collider[] ShapeColliders=>colliders;
         private readonly ZSyncTransform sync;
         private readonly ItemDrop item;
         public TelekinesisTargetAdapter(Rigidbody body)
@@ -66,7 +69,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         public virtual bool CanRequest(Player player) => Body && !Body.isKinematic && Body.gameObject.activeInHierarchy
             && View && View.IsValid() && sync && sync.enabled && sync.m_syncPosition
             && sync.m_syncRotation && !Body.GetComponentInParent<Character>()
-            && (!item || (item.m_itemData != null && item.m_itemData.m_stack > 0));
+            && (!item || (item.m_itemData != null && item.m_itemData.m_stack > 0 && !RecallFlight.Locked(item)));
 
         public virtual float EffectiveMass(float cargoMultiplier, float passengerMultiplier) =>
             item ? Mathf.Max(Body.mass, item.m_itemData.GetWeight()) : Body.mass;
@@ -90,7 +93,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var squared = float.PositiveInfinity;
             foreach (var collider in colliders)
                 if (collider && collider.enabled && !collider.isTrigger && collider.gameObject.activeInHierarchy
-                    && OwnsCollider(collider))
+                    && OwnsCollider(collider)&&TelekinesisGeometry.SupportsClosest(collider))
                     squared = Mathf.Min(squared, (collider.ClosestPoint(point) - point).sqrMagnitude);
             return Mathf.Sqrt(squared);
         }

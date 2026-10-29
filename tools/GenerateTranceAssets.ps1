@@ -79,6 +79,29 @@ Asset 'modifiers/telekinesis/impulse.png' 128 128 -WhiteSymbol {
  $pen.Dispose()
 }
 # A restrained alpha outline gives the linework a soft halo without baking purple into PNGs.
+Asset 'modifiers/telekinesis/recall.png' 128 128 -WhiteSymbol {
+ param($g)
+ $pen=Pen 255 255 255 255 36
+ $pen.LineJoin=[Drawing.Drawing2D.LineJoin]::Round
+ $pen.StartCap=[Drawing.Drawing2D.LineCap]::Round
+ $pen.EndCap=[Drawing.Drawing2D.LineCap]::Round
+ $g.DrawPolygon($pen,(Points @(@(420,130),@(540,370),@(420,315),@(300,370))))
+ $g.DrawLine($pen,420,315,420,800)
+ $g.DrawArc($pen,190,340,650,530,285,265)
+ $g.DrawLines($pen,(Points @(@(600,305),@(705,350),@(670,460))))
+ $pen.Dispose()
+}
+Asset 'modifiers/telekinesis/quick_throw.png' 128 128 -WhiteSymbol {
+ param($g)
+ $pen=Pen 255 255 255 255 40
+ $pen.StartCap=[Drawing.Drawing2D.LineCap]::Round
+ $pen.EndCap=[Drawing.Drawing2D.LineCap]::Round
+ $g.DrawEllipse($pen,610,350,320,320)
+ $g.DrawLine($pen,170,370,500,370)
+ $g.DrawLine($pen,95,510,440,510)
+ $g.DrawLine($pen,170,650,500,650)
+ $pen.Dispose()
+}
 Asset 'modifiers/shift/air_shift.png' 512 512 {
  param($g)
  foreach($layer in @(@(82,28),@(36,255))) {

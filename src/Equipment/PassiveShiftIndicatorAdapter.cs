@@ -28,6 +28,10 @@ namespace ReddeqsUtilitySorcery.Equipment
         {
             if (orbit == null) return;
             orbit.SetState(ModifierIds.PassiveDefensiveShift, new Color(164f / 255f, 117f / 255f, 1f), Read());
+            var state = player && !player.IsDead() && view && view.IsValid()
+                ? view.GetZDO().GetInt(SorceryZdoKeys.Recall.Indicator) : 0;
+            orbit.SetState(ModifierIds.Recall, new Color(85f / 255f, 207f / 255f, 1f), state == 2
+                ? PassiveEffectState.Ready : state == 1 ? PassiveEffectState.Unavailable : PassiveEffectState.Disabled);
         }
     }
 }

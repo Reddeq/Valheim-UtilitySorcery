@@ -35,12 +35,11 @@ namespace ReddeqsUtilitySorcery.Effects
             if (!projectile || failed || flights.Count >= MaximumTracked) return;
             foreach (var flight in flights) if (flight.Projectile == projectile) return;
             var view = projectile.GetComponent<ZNetView>();
-            if (!view || !view.IsValid()) return;
             // The local owner is registered only AFTER successful payment. Remote
             // creation may precede the receipt's ZDO update, so poll briefly there.
-            if (view.IsOwner() && !view.GetZDO().GetBool(SorceryZdoKeys.Impulse.Applied)) return;
+            if (view && view.IsValid() && view.IsOwner() && !view.GetZDO().GetBool(SorceryZdoKeys.Impulse.Applied)) return;
             var tracked = new Flight { Projectile = projectile, View = view, Previous = projectile.transform.position, Deadline = Time.time + 3f };
-            if (view.GetZDO().GetBool(SorceryZdoKeys.Impulse.Applied)) Activate(tracked, tracked.Previous);
+            if (view && view.IsValid() && view.GetZDO().GetBool(SorceryZdoKeys.Impulse.Applied)) Activate(tracked, tracked.Previous);
             flights.Add(tracked);
         }
         private void Activate(Flight flight, Vector3 position)
@@ -63,7 +62,7 @@ namespace ReddeqsUtilitySorcery.Effects
             for (var i = flights.Count - 1; i >= 0; i--)
             {
                 var flight = flights[i];
-                if (!flight.Projectile || !flight.View || !flight.View.IsValid() || DidHit(flight.Projectile))
+                if (!flight.Projectile || DidHit(flight.Projectile))
                 { flights.RemoveAt(i); continue; }
                 var position = flight.Projectile.transform.position;
                 if (!flight.Active)
@@ -71,9 +70,14 @@ namespace ReddeqsUtilitySorcery.Effects
                     if (Time.time > flight.Deadline) { flights.RemoveAt(i); continue; }
                     if (Time.time < flight.NextPoll) continue;
                     flight.NextPoll = Time.time + 0.1f;
+                    // Projectile.Awake can run before ZNetView.Awake. Retain the
+                    // bounded pending entry and retry until its original deadline.
+                    if (!flight.View) flight.View = flight.Projectile.GetComponent<ZNetView>();
+                    if (!flight.View || !flight.View.IsValid()) continue;
                     if (!flight.View.GetZDO().GetBool(SorceryZdoKeys.Impulse.Applied)) continue;
                     Activate(flight, position);
                 }
+                if (!flight.View || !flight.View.IsValid()) { flights.RemoveAt(i); continue; }
                 if (++visible <= MaximumVisible)
                 {
                     var distance = Vector3.Distance(flight.Previous, position);

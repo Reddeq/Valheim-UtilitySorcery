@@ -1,0 +1,59 @@
+using System;
+using BepInEx.Logging;
+using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Progression;
+
+namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
+{
+    internal sealed class QuickThrowService
+    {
+        internal static QuickThrowService Current { get; private set; }
+        internal readonly QuickThrowConfig Config;
+        private readonly SorceryPersistence progression;
+        private bool failed;
+        internal bool Operational=>!failed&&Config.Enabled.Value;
+        internal QuickThrowService(QuickThrowConfig config,SorceryPersistence progression)
+        { Config=config;this.progression=progression;Current=this; }
+        internal bool Available(Player player) => Operational && PlayerAuthority.IsLocalOwner(player)
+            &&TelekinesisNetworkManager.Current&&TelekinesisNetworkManager.Current.Config.Enabled.Value
+            && !player.IsDead()&&!player.IsTeleporting()&&!player.InCutscene()&&!player.IsSitting()
+            && progression.IsAwakened(player)&&progression.AbilityAssigned(player,AbilityIds.Telekinesis)
+            && progression.SelectedAbility(player)==AbilityIds.Telekinesis
+            && progression.ModifierEnabled(player,AbilityIds.Telekinesis,ModifierIds.QuickThrow);
+        internal void Publish(Player player)
+        {
+            if(failed)return;
+            if(!PlayerAuthority.IsLocalOwner(player))return;
+            var zdo=player.GetComponent<ZNetView>().GetZDO();var enabled=Available(player);
+            if(zdo.GetBool(SorceryZdoKeys.Telekinesis.QuickThrowAvailable,false)!=enabled)
+            {
+                zdo.Set(SorceryZdoKeys.Telekinesis.QuickThrowAvailable,enabled);
+                ZDOMan.instance?.ForceSendZDO(zdo.m_uid);
+            }
+        }
+        internal void Disable(Exception error,ManualLogSource log)
+        {
+            if(failed)return;failed=true;
+            log.LogError("Quick Throw disabled after state publication failure; ordinary Telekinesis remains available: "+error);
+        }
+        internal AbilityResult Begin(AbilityContext context,TelekinesisConfig telekinesis)
+        {
+            if(!Available(context.Player)||!telekinesis.Enabled.Value||!TelekinesisNetworkManager.Current.Ready)return AbilityResult.Failed(AbilityFailure.Rejected);
+            Publish(context.Player);
+            var cost=QuickThrowSelection.ActualCost(Config.EitrCost.Value,Game.m_eitrRate);
+            if(!TelekinesisBalance.Finite(cost)||cost<0||context.Player.GetEitr()<cost)
+            {QuickThrowDiagnostics.AttemptFailed("InsufficientEitr");return AbilityResult.Failed(AbilityFailure.InsufficientEitr);}
+            var settings=QuickThrowCombatSettings.Capture(Config);
+            var result=QuickThrowTargeting.Resolve(context.Player,Config.SearchRadius.Value,out var target,out var aim,settings);
+            if(!result.Success){QuickThrowDiagnostics.AttemptFailed("ItemSelectionFailed:"+result.Failure);return result;}
+            context.StartSession(new QuickThrowSession(context,telekinesis,target,aim,settings));
+            return AbilityResult.Succeeded();
+        }
+        internal void Dispose()
+        {
+            var player=Player.m_localPlayer;
+            if(PlayerAuthority.IsLocalOwner(player))player.GetComponent<ZNetView>().GetZDO().Set(SorceryZdoKeys.Telekinesis.QuickThrowAvailable,false);
+            if(Current==this)Current=null;
+        }
+    }
+}

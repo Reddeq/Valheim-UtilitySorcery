@@ -18,20 +18,50 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal int ItemStack, ItemQuality;
         internal float ItemDurability;
         internal byte[] ItemBytes;
+        internal bool Quick;
+        internal float QuickRadius,QuickPower,QuickSpeed,QuickCost;
+        internal Vector3 QuickAim;
+        internal QuickThrowCombatSettings Combat;
+        internal ZDOID QuickTarget;
+        internal Vector3 QuickViewOrigin,QuickViewDirection,QuickPrepareOrigin,QuickMotionVelocity;
+        internal Vector3 QuickMotionPosition;
+        internal float QuickMotionSampleAt;
+        internal float QuickPrepareStarted,QuickMotionAt,QuickObservedTurn;
+        internal uint QuickMotionRevision;
+        internal bool QuickLaunchPending;
+        internal string QuickTargetReason="NoTarget";
+        internal QuickThrowDiagnostics Diagnostics;
+        internal QuickThrowTargetMotion Motion;
+        // At most four native samples and one bounded pending contact per operation.
+        internal QuickThrowPathSample[] NearSamples;
+        internal int NearCount,NearSequence;
+        internal float NearRequestedAt;
+        internal bool NearAttempted,NearPending,NearAuthorized;
+        internal bool HealthInitialLogged,HealthLaunchLogged;
+        internal string HealthLastDecision;
+        internal string FlightRejection;
+        internal float SpeedLimit(TelekinesisConfig config)=>Quick?QuickSpeed:config.ThrowVelocityLimit.Value;
         internal void Write(ZPackage package)
         {
             package.Write(Id); package.Write(Object); package.Write(Character); package.Write(Peer); package.Write(PlayerId);
             package.Write((int)Phase); package.Write(Revision); package.Write(Radius); package.Write(Mass); package.Write(Item);
             package.Write(HeldSeconds); package.Write(EitrSpent);
             package.Write((long)MinimumRevision);
+            package.Write(Quick);package.Write(QuickRadius);package.Write(QuickPower);package.Write(QuickSpeed);package.Write(QuickCost);package.Write(QuickAim);
+            if(Quick){Combat.Write(package);package.Write(QuickTarget);package.Write(QuickPrepareOrigin);package.Write(QuickTargetReason);}
         }
-        internal static TelekinesisLease Read(ZPackage p) => new TelekinesisLease
+        internal static TelekinesisLease Read(ZPackage p)
+        { var lease=new TelekinesisLease
         {
             Id = p.ReadString(), Object = p.ReadZDOID(), Character = p.ReadZDOID(), Peer = p.ReadLong(), PlayerId = p.ReadLong(),
             Phase = (TelekinesisPhase)p.ReadInt(), Revision = p.ReadInt(), Radius = p.ReadSingle(), Mass = p.ReadSingle(), Item = p.ReadBool(),
             HeldSeconds = p.ReadSingle(), EitrSpent = p.ReadSingle(),
             MinimumRevision = (uint)p.ReadLong(),
+            Quick=p.ReadBool(),QuickRadius=p.ReadSingle(),QuickPower=p.ReadSingle(),QuickSpeed=p.ReadSingle(),QuickCost=p.ReadSingle(),QuickAim=p.ReadVector3(),
             Updated = Time.realtimeSinceStartup
         };
+            if(lease.Quick){lease.Combat=QuickThrowCombatSettings.Read(p);lease.QuickTarget=p.ReadZDOID();lease.QuickPrepareOrigin=p.ReadVector3();lease.QuickTargetReason=p.ReadString();}
+            return lease;
+        }
     }
 }

@@ -1,4 +1,13 @@
 {
+  "reddequs_modifier_quick_throw_lift_description": "Safely lifts the object before launch.",
+  "reddequs_modifier_quick_throw_assist_description": "Can select a hostile target near the crosshair.",
+  "reddequs_modifier_quick_throw_prediction_description": "Can lead a moving hostile target near the crosshair.",
+  "reddequs_modifier_quick_throw_steering_description": "Briefly adjusts the trajectory toward that same target with limited turning.",
+  "reddequs_modifier_quick_throw_near_miss_description": "Can register a server-confirmed close contact within an extra {0:0.##} m of the selected target.",
+  "reddequs_modifier_quick_throw_name": "Quick Throw",
+  "reddequs_modifier_quick_throw_description": "Hold the Telekinesis ability key for {0:0.##} seconds to rapidly launch the nearest suitable object within {1:0.##} m toward your crosshair. Costs {2:0.##} Eitr.",
+  "reddequs_modifier_recall_name": "Recall",
+  "reddequs_modifier_recall_description": "Thrown reusable weapons automatically return to their owner after impact or landing. Reserves {0:0.##} maximum Eitr.",
   "reddequs_ability_shift_description": "Teleportation in the direction you are looking.",
   "reddequs_ability_shift_name": "Shift",
   "reddequs_ability_telekinesis_description": "Moves and throws physical objects.",

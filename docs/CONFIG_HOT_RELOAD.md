@@ -13,6 +13,12 @@
 
 ## Когда применяются значения
 
+В 0.6.2 Target Assist/Prediction/Steering/Lift/ImprovedLineOfSight, Near-Miss, occlusion grace, массовый exponent steering, общий угол и close-range параметры фиксируются в боевом снимке при server Acquire. Массовый коэффициент запуска фиксируется при Grant. Новые настройки не меняют уже начатую подготовку/полёт; обычный Телекинез не получает эти параметры. Gameplay-ключи `[QuickThrow]` синхронизируются сервером и проверяются на конечные диапазоны; CombatDiagnostics/CombatDebugVisuals локальны. Существующий cfg сохраняет явно записанные значения: defaults 50°/с и 0.7 с не заменяют автоматически прежние 30°/с и 0.5 с. См. [боевое улучшение](TELEKINESIS_QUICK_THROW.md).
+
+`[QuickThrow]`: Enabled отменяет ожидающий жест/запрос; HoldThreshold фиксируется при новом нажатии. Радиус, цена, мощность и предел скорости фиксируются сервером для новой lease и не меняют уже запущенный объект. UnlockCost действует при следующем изучении; EnableVfx/DebugLogging локальны. NaN/Infinity запрещены. См. [Quick Throw](TELEKINESIS_QUICK_THROW.md).
+
+`[Recall]`: Enabled/EitrReserve немедленно пересчитывают максимум без заполнения текущего Eitr. UnlockCost применяется к следующей покупке, ReturnDelay/ReturnSpeed/CatchDistance фиксируются для нового выпавшего оружия; летящий возврат не пересчитывается. EnableVfx/DebugLogging локальны. См. [конфигурацию и сетевую модель Возврата](TELEKINESIS_RECALL.md).
+
 | Настройки | Применение |
 | --- | --- |
 | `Progression.DebugMode` | Немедленно: доступ к трансу и права инструментов; существующий UI сам обновляет права/закрывается при потере доступа |

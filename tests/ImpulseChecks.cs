@@ -183,7 +183,7 @@ internal static class ImpulseChecks
             && !ConfigReloadValidation.Valid(config["Impulse", "DirectDamageMultiplier"], -1f), "Impulse: hot reload rejects nonfinite and negative balance");
         var ability = (IUtilityAbility)Activator.CreateInstance(Mod.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisAbility", true),
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { null }, null);
-        check(ability.Definition.Parameters.Single().Id == ModifierIds.Impulse, "Impulse: actual Telekinesis definition exposes its modifier to trance");
+        check(ability.Definition.Parameters.Count(p => p.Id == ModifierIds.Impulse) == 1, "Impulse: actual Telekinesis definition exposes its modifier to trance");
         const string relative = "modifiers/telekinesis/impulse.png";
         const string resource = "ReddeqsUtilitySorcery.Trance.modifiers.telekinesis.impulse.png";
         var folder = Path.Combine(root.FullName, "assets", "ui", "trance");
@@ -207,7 +207,7 @@ internal static class ImpulseChecks
             && setup.Parameters[4].Name == "item" && setup.Parameters[5].Name == "ammo", "Impulse: verified native Setup signature has owner/velocity/hit/weapon/ammo");
         check(setup.Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "m_originalHitData")
             && setup.Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "m_vel"), "Impulse: real Setup stores original HitData and native launch velocity");
-        var transpiler = Mod.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.ImpulseWeaponLaunch", true)
+        var transpiler = Mod.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.WeaponProjectileLaunch", true)
             .GetMethod("Transpiler", BindingFlags.Static | BindingFlags.NonPublic);
         var call = new CodeInstruction(OpCodes.Callvirt, typeof(IProjectile).GetMethod("Setup"));
         var output = ((IEnumerable<CodeInstruction>)transpiler.Invoke(null, new object[] { new[] { call } })).ToArray();
@@ -224,6 +224,14 @@ internal static class ImpulseChecks
             catch (InvalidOperationException) { check(true, "Impulse: unexpected native Setup count rejected explicitly: " + count); }
         }
         using var module = ModuleDefinition.ReadModule(Mod.Location);
+        foreach (var name in new[] { "WeaponProjectileLaunch", "ImpulseRepeatSetup", "ImpulseReplicaCreated" })
+            check(!module.Types.Single(type => type.Name == name).CustomAttributes.Any(a => a.AttributeType.FullName == "HarmonyLib.HarmonyPatch"),
+                "Impulse: optional hook cannot be discovered by assembly PatchAll: " + name);
+        var installer = module.Types.Single(type => type.Name == "ImpulsePatchInstaller").Methods.Single(m => m.Name == "Install");
+        check(installer.Body.ExceptionHandlers.Any(h => h.CatchType?.FullName == "System.Exception")
+            && installer.Body.Instructions.Any(i => i.Operand is MethodReference m && m.Name == "UnpatchSelf")
+            && installer.Body.Instructions.Any(i => i.Operand is string text && text.EndsWith(".impulse", StringComparison.Ordinal)),
+            "Impulse: optional installer catches failure and rolls back its separate Harmony owner");
         var service = module.Types.Single(type => type.Name == "ImpulseService");
         var methods = service.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<MethodReference>();
         check(!methods.Any(m => m.Name is "Damage" or "RaiseSkill" or "AddExperience"), "Impulse: production service adds no second damage call or Telekinesis XP");

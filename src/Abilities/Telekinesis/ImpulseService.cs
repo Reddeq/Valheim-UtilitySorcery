@@ -16,20 +16,29 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal ImpulseVfx Visuals;
         private readonly SorceryPersistence progression;
         private readonly ManualLogSource log;
+        private readonly Harmony patches;
+        internal bool Ready => patches != null && WeaponProjectileLaunch.Ready;
         private bool busy;
         private bool errorLogged;
         private static readonly ConditionalWeakTable<Projectile, ImpulsePayment> Shots = new ConditionalWeakTable<Projectile, ImpulsePayment>();
-        private static readonly AccessTools.FieldRef<Projectile, Vector3> Velocity = AccessTools.FieldRefAccess<Projectile, Vector3>("m_vel");
-        private static readonly AccessTools.FieldRef<Player, float> RegenTimer = AccessTools.FieldRefAccess<Player, float>("m_eitrRegenTimer");
+        private static AccessTools.FieldRef<Projectile, Vector3> Velocity;
+        private static AccessTools.FieldRef<Player, float> RegenTimer;
 
         internal ImpulseService(ImpulseConfig config, SorceryPersistence progression, ManualLogSource log)
-        { Config = config; this.progression = progression; this.log = log; Current = this; }
+        {
+            // Optional API inspection fails in this constructor, not in a poisoned
+            // type initializer that could also break shared launch/UI callbacks.
+            Velocity = AccessTools.FieldRefAccess<Projectile, Vector3>("m_vel");
+            RegenTimer = AccessTools.FieldRefAccess<Player, float>("m_eitrRegenTimer");
+            Config = config; this.progression = progression; this.log = log; Current = this;
+            patches = ImpulsePatchInstaller.Install(log);
+        }
 
         internal void TryEnhance(Projectile projectile, Character owner, HitData hit, ItemDrop.ItemData item, Attack attack)
         {
             // Network observers never debit inventory/Eitr or recalculate shot damage. No
             // RPC accepts arbitrary damage/velocity; the normal native projectile owner acts.
-            if (busy || !projectile || !Config.Enabled.Value || !(owner is Player player)
+            if (!Ready || busy || !projectile || !Config.Enabled.Value || !(owner is Player player)
                 || !PlayerAuthority.IsLocalOwner(player) || !PlayerAuthority.IsWorldReady || player.IsDead()
                 || player.IsTeleporting() || player.InCutscene() || !progression.CanWrite(player)) return;
             var view = projectile.GetComponent<ZNetView>();
@@ -121,6 +130,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         public void Dispose()
         {
             if (Current == this) Current = null;
+            try { patches?.UnpatchSelf(); }
+            catch (Exception error) { log.LogError("Impulse patch removal failed: " + error); }
             if (Visuals) { Visuals.Shutdown(); UnityEngine.Object.Destroy(Visuals); }
             Visuals = null;
         }

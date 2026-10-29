@@ -5,6 +5,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 {
     public static class TelekinesisThrowMath
     {
+        // Positive separation is a predicted CCD contact, not penetration. Never
+        // end a throw on a separated surface the body is sliding along/leaving.
+        // Negative normal speed is motion into the other collider's surface.
+        public static bool SpeculativeDeparture(float separation,float normalSpeed)=>
+            TelekinesisBalance.Finite(separation)&&TelekinesisBalance.Finite(normalSpeed)&&separation>0.01f&&normalSpeed>=-0.01f;
         public static bool Finite(Vector3 value) => TelekinesisBalance.Finite(value.x)
             && TelekinesisBalance.Finite(value.y) && TelekinesisBalance.Finite(value.z);
 

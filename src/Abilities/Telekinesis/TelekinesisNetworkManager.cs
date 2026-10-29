@@ -36,6 +36,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!ZNet.instance || !ZNetScene.instance || ZRoutedRpc.instance == null) { ResetWorld(); return; }
             try
             {
+                try { QuickThrowService.Current?.Publish(Player.m_localPlayer); }
+                catch(Exception error) { QuickThrowService.Current?.Disable(error,Log); }
                 if (router != ZRoutedRpc.instance)
                 {
                     ResetWorld(); router = ZRoutedRpc.instance;
@@ -72,7 +74,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 }
                 foreach (var lease in new List<TelekinesisLease>(Leases.Values))
                     if (TelekinesisNetworkState.Expired(Time.realtimeSinceStartup, lease.Updated, Config.NetworkTimeout.Value * 2))
-                    { Leases.Remove(lease.Id); receipts.Remove(lease.Id); localRequests.Remove(lease.Id); }
+                    { lease.Diagnostics?.Finish("LeaseExpired");Leases.Remove(lease.Id); receipts.Remove(lease.Id); localRequests.Remove(lease.Id); }
             }
             catch (Exception error) { Log.LogError("Telekinesis network tick: " + error); }
         }
@@ -94,17 +96,21 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return null;
         }
         internal static bool PendingItem(ZDOID id) => Current && Current.corrections.ContainsKey(id);
-        internal string Acquire(Player player, TelekinesisTargetAdapter target, float skill)
+        internal string Acquire(Player player, TelekinesisTargetAdapter target, float skill,bool quick=false,Vector3 aim=default,
+            ZDOID opponent=default,Vector3 viewOrigin=default,Vector3 viewDirection=default)
         {
             var id = Guid.NewGuid().ToString("N");
             localRequests.Add(id);
             Leases[id] = new TelekinesisLease { Id = id, Object = target.View.GetZDO().m_uid,
                 Peer = ZNet.GetUID(), Character = player.GetZDOID(), PlayerId = player.GetPlayerID(), Updated = Time.realtimeSinceStartup };
-            Send(ServerPeer, TelekinesisMessage.Acquire, id, p => { p.Write(++requestOrder); p.Write(target.View.GetZDO().m_uid); p.Write(skill); }, false);
+            Send(ServerPeer, quick?TelekinesisMessage.QuickAcquire:TelekinesisMessage.Acquire, id, p =>
+            { p.Write(++requestOrder); p.Write(target.View.GetZDO().m_uid); p.Write(skill);
+                if(quick){p.Write(aim);p.Write(opponent);p.Write(viewOrigin);p.Write(viewDirection);} }, false);
             return id;
         }
         internal void Launch(string id) => Send(ServerPeer, TelekinesisMessage.Launch, id, null, false);
         internal void Launched(string id) => Send(ServerPeer, TelekinesisMessage.Launched, id, null, false);
+        internal void QuickPrepare(string id)=>Send(ServerPeer,TelekinesisMessage.QuickPrepare,id,null,false);
         internal void Release(string id)
         {
             if (!Ready || id == null || !ended.Add(id)) return;
@@ -121,6 +127,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var sequence = ++lease.ImpactSequence;
             Send(ServerPeer, TelekinesisMessage.Impact, id, p =>
             { p.Write(sequence); p.Write(view.GetZDO().m_uid); p.Write(point); p.Write(normal); p.Write(relative); }, false);
+        }
+        internal bool NearImpact(string id)
+        {
+            var lease=Get(id);
+            if(!QuickThrowNearMiss.Enabled(lease)||ended.Contains(id)||lease.Phase!=TelekinesisPhase.Launched&&lease.Phase!=TelekinesisPhase.Launching)return false;
+            var sequence=++lease.ImpactSequence;
+            // The request supplies neither a trajectory, a contact point nor a force.
+            Send(ServerPeer,TelekinesisMessage.NearImpact,id,p=>{p.Write(sequence);p.Write(lease.QuickTarget);},false);
+            return true;
         }
         internal void Send(long peer, TelekinesisMessage op, string id, Action<ZPackage> write, bool reply)
         {
@@ -155,13 +170,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         var old = Get(lease.Id);
                         if (old != null && old.Revision > lease.Revision) return;
                         lease.ImpactSequence = old?.ImpactSequence ?? 0;
+                        lease.Diagnostics=old?.Diagnostics;lease.Motion=old?.Motion;
+                        lease.Diagnostics?.Confirm(lease);
                         if (lease.Peer == ZNet.GetUID() && old != null)
                         { lease.HeldSeconds = Mathf.Max(lease.HeldSeconds, old.HeldSeconds); lease.EitrSpent = Mathf.Max(lease.EitrSpent, old.EitrSpent); }
                         Leases[lease.Id] = lease;
                         if (lease.Phase == TelekinesisPhase.Released)
-                        { released.Add(lease.Id); localRequests.Remove(lease.Id); receipts.Remove(lease.Id); }
+                        { lease.Diagnostics?.Finish("LeaseEndedWithoutConfirmedHit");released.Add(lease.Id); localRequests.Remove(lease.Id); receipts.Remove(lease.Id); }
                         break;
                     case TelekinesisMessage.Prepare: Prepare(id); break;
+                    case TelekinesisMessage.NearResult:
+                        var nearSuccess=p.ReadBool();var nearReason=p.ReadString();var nearPoint=p.ReadVector3();
+                        var nearLease=Get(id);if(nearSuccess)nearLease?.Diagnostics?.Mark(nearPoint);
+                        nearLease?.Diagnostics?.Finish(nearReason);
+                        break;
                     case TelekinesisMessage.ApplyDamage: ApplyDamage(id, p); break;
                     case TelekinesisMessage.Result:
                         var serial = p.ReadLong(); var objectId = p.ReadZDOID(); var revision = (uint)p.ReadLong();
@@ -172,7 +194,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         break;
                     case TelekinesisMessage.Reject:
                         p.ReadString(); // Consume the legacy message field; rejections no longer carry localized text.
-                        if (Get(id) is TelekinesisLease rejected) rejected.Phase = TelekinesisPhase.Released;
+                        if (Get(id) is TelekinesisLease rejected){rejected.Diagnostics?.Finish("ServerRequestRejected");rejected.Phase = TelekinesisPhase.Released;}
                         localRequests.Remove(id);
                         break;
                 }
@@ -185,6 +207,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var target = TelekinesisNetworkObject.Instance(lease.Object);
             var okay = target != null && target.CanControl(null)
                 && TelekinesisPermissions.Allowed(lease.PlayerId, target.Body.position, target.Body.position, lease.Radius);
+            if(okay&&lease.Quick&&lease.Phase==TelekinesisPhase.Requesting)
+            {
+                var character=ZDOMan.instance.GetZDO(lease.Character);
+                okay=character!=null&&target.AllowsQuickThrow&&QuickThrowTargeting.Spatial(target,character.GetPosition(),
+                    character.GetPosition()+Vector3.up*1.6f,lease.QuickRadius,lease.PlayerId,lease.Combat);
+            }
             var bytes = okay ? TelekinesisNetworkObject.SaveLoadedItem(target.View.GetZDO()) : Array.Empty<byte>();
             uint revision = 0;
             if (okay)
@@ -213,13 +241,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (target)
                     foreach (var collider in target.GetComponentsInChildren<Collider>())
                     {
-                        if (!collider.enabled || collider.isTrigger && (!targetCharacter || collider.GetComponentInParent<Character>() != targetCharacter)) continue;
+                        if (!collider.enabled || !TelekinesisGeometry.SupportsClosest(collider)
+                            || collider.isTrigger && (!targetCharacter || collider.GetComponentInParent<Character>() != targetCharacter)) continue;
                         var d = (collider.ClosestPoint(point) - point).sqrMagnitude;
                         if (d < distance) { closest = collider; distance = d; }
                     }
                 applied = distance <= 9 && closest && player
                     && TelekinesisDamagePolicy.TryDamage(closest, player, point, -normal, damage, Config, out _);
                 known[sequence] = applied;
+                QuickThrowDiagnostics.Server(lease,"DamageReceipt target="+targetId+" object="+(target?target.name:"unavailable")
+                    +" applied="+applied+" geometry="+(closest?closest.GetType().Name:"unsupported-or-missing")+" distanceSquared="+distance
+                    +" attackerAvailable="+(bool)player);
             }
             Send(ServerPeer, TelekinesisMessage.Receipt, id, reply => { reply.Write(sequence); reply.Write(applied); }, false);
         }

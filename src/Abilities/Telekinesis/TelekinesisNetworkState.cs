@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 {
-    public enum TelekinesisPhase { Requesting, Held, Launching, Launched, Settling, Released }
+    public enum TelekinesisPhase { Requesting, Held, Launching, Launched, Settling, Released, Preparing }
 
     // Protocol rules shared by the real server and deterministic checks. No Unity state here.
     public sealed class TelekinesisNetworkState
@@ -17,6 +17,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var allowed = next == TelekinesisPhase.Released
                 || Phase == TelekinesisPhase.Requesting && next == TelekinesisPhase.Held
                 || Phase == TelekinesisPhase.Held && next == TelekinesisPhase.Launching
+                || Phase == TelekinesisPhase.Held && next == TelekinesisPhase.Preparing
+                || Phase == TelekinesisPhase.Preparing && next == TelekinesisPhase.Launching
                 || Phase == TelekinesisPhase.Launching && next == TelekinesisPhase.Launched
                 || Phase == TelekinesisPhase.Launched && next == TelekinesisPhase.Settling;
             if (allowed) Phase = next;
@@ -62,5 +64,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (objects.TryGetValue(objectId, out var owner) && owner == session) objects.Remove(objectId);
             if (players.TryGetValue(peer, out owner) && owner == session) players.Remove(peer);
         }
+        // A Quick Throw no longer occupies the player's holding slot once its
+        // flight is confirmed. Its object reservation survives until settlement.
+        public void ReleasePlayer(long peer,string session)
+        { if(players.TryGetValue(peer,out var current)&&current==session)players.Remove(peer); }
     }
 }

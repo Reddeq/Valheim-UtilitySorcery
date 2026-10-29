@@ -32,6 +32,10 @@ namespace ReddeqsUtilitySorcery
         private SorceryEffectSystem sorceryEffects;
         private TelekinesisNetworkManager telekinesisNetwork;
         private ImpulseService impulse;
+        private WeaponProjectileLaunch weaponLaunch;
+        private RecallVfxNotifications recallVfx;
+        private RecallService recall;
+        private QuickThrowService quickThrow;
         private ShiftEffectsSystem shiftEffects;
         private DefensiveShiftService defensiveShifts;
         private SorceryAwakeningService awakening;
@@ -89,8 +93,15 @@ namespace ReddeqsUtilitySorcery
                 var offensiveConfig = new OffensiveShiftConfig(Config);
                 abilities.Register(new ShiftAbility(config, progression, Logger, shiftEffects, offensiveConfig));
                 var telekinesisConfig = new TelekinesisConfig(Config);
+                var quickThrowConfig=new QuickThrowConfig(Config);
+                quickThrow=new QuickThrowService(quickThrowConfig,progression);
                 var impulseConfig = new ImpulseConfig(Config);
-                impulse = new ImpulseService(impulseConfig, progression, Logger);
+                weaponLaunch = new WeaponProjectileLaunch(Logger);
+                try { impulse = new ImpulseService(impulseConfig, progression, Logger); }
+                catch (Exception error) { Logger.LogError("Impulse initialization failed; Recall and other abilities remain available: " + error); }
+                var recallConfig = new RecallConfig(Config);
+                recall = new RecallService(recallConfig, progression, awakening, Logger);
+                recallVfx = gameObject.AddComponent<RecallVfxNotifications>();
                 telekinesisNetwork = gameObject.AddComponent<TelekinesisNetworkManager>();
                 telekinesisNetwork.Initialize(telekinesisConfig, Logger);
                 abilities.Register(new TelekinesisAbility(telekinesisConfig));
@@ -99,6 +110,18 @@ namespace ReddeqsUtilitySorcery
                 var access = new TranceAccessService(progression, config);
                 var progressionService = new ProgressionService(progression, abilities, config);
                 var resources = new ResourceProgressionService(progression, progressionService, access, earlyConfig, Logger);
+                resources.Register(new ResourceProgressionService.Requirement
+                {
+                    Ability=AbilityIds.Telekinesis,Modifier=ModifierIds.QuickThrow,Item=SorceryPrefabIds.Items.TelekinesisRuneHide,
+                    Amount=()=>quickThrowConfig.UnlockCost.Value,
+                    Prerequisite=data=>data.FirstAwakeningCompleted&&SorceryProgression.FindAbility(data,AbilityIds.Telekinesis)!=null
+                });
+                resources.Register(new ResourceProgressionService.Requirement
+                {
+                    Ability = AbilityIds.Telekinesis, Modifier = ModifierIds.Recall,
+                    Item = SorceryPrefabIds.Items.TelekinesisRuneHide, Amount = () => recallConfig.UnlockCost.Value,
+                    Prerequisite = data => data.FirstAwakeningCompleted && SorceryProgression.FindAbility(data, AbilityIds.Telekinesis) != null
+                });
                 resources.Register(new ResourceProgressionService.Requirement
                 {
                     Ability = AbilityIds.Telekinesis, Modifier = ModifierIds.Impulse,
@@ -137,8 +160,11 @@ namespace ReddeqsUtilitySorcery
                 {
                     sorceryEffects = gameObject.AddComponent<SorceryEffectSystem>();
                     sorceryEffects.Initialize(effectSettings, effectRegistry, Logger);
-                    impulse.Visuals = gameObject.AddComponent<ImpulseVfx>();
-                    impulse.Visuals.Initialize(Logger, effectRegistry.Resolve(AbilityIds.Telekinesis).Primary);
+                    if (impulse?.Ready == true)
+                    {
+                        impulse.Visuals = gameObject.AddComponent<ImpulseVfx>();
+                        impulse.Visuals.Initialize(Logger, effectRegistry.Resolve(AbilityIds.Telekinesis).Primary);
+                    }
                     sorceryUI = gameObject.AddComponent<SorceryUI>();
                     sorceryUI.Initialize(progression, abilities, awakening, access, progressionService, resources, Logger, effectRegistry);
                     tranceAudio = gameObject.AddComponent<Audio.TranceAudioController>();
@@ -196,6 +222,12 @@ namespace ReddeqsUtilitySorcery
             if (dreams) { dreams.enabled = false; Destroy(dreams); }
             TelekinesisImpactHandler.StopAll();
             impulse?.Dispose();
+            recall?.Dispose();
+            recall = null;
+            quickThrow?.Dispose();quickThrow=null;
+            if (recallVfx) { recallVfx.enabled=false; Destroy(recallVfx); }
+            weaponLaunch?.Dispose();
+            weaponLaunch = null;
             impulse = null;
             if (telekinesisNetwork) { telekinesisNetwork.Shutdown(); Destroy(telekinesisNetwork); }
             if (sorceryEffects) { sorceryEffects.Shutdown(); Destroy(sorceryEffects); }

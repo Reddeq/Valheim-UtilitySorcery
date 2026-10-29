@@ -7,8 +7,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly TelekinesisConfig config;
         public AbilityDefinition Definition { get; } = new AbilityDefinition(
             AbilityIds.Telekinesis, SorceryLocalizationKeys.Abilities.TelekinesisName, SorceryLocalizationKeys.Abilities.TelekinesisDescription,
-            new AbilityParameterDefinition(ModifierIds.Impulse, SorceryLocalizationKeys.Modifiers.ImpulseName, SorceryLocalizationKeys.Modifiers.ImpulseDescription));
+            new AbilityParameterDefinition(ModifierIds.Impulse, SorceryLocalizationKeys.Modifiers.ImpulseName, SorceryLocalizationKeys.Modifiers.ImpulseDescription),
+            new AbilityParameterDefinition(ModifierIds.Recall, SorceryLocalizationKeys.Modifiers.RecallName, SorceryLocalizationKeys.Modifiers.RecallDescription),
+            new AbilityParameterDefinition(ModifierIds.QuickThrow, SorceryLocalizationKeys.Modifiers.QuickThrowName, SorceryLocalizationKeys.Modifiers.QuickThrowDescription));
         internal TelekinesisAbility(TelekinesisConfig config) { this.config = config; }
+        internal AbilityResult QuickThrow(AbilityContext context) => QuickThrowService.Current!=null
+            ?QuickThrowService.Current.Begin(context,config):AbilityResult.Failed(AbilityFailure.Rejected);
 
         public AbilityResult Validate(AbilityContext context)
         {

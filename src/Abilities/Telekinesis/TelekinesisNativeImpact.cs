@@ -13,6 +13,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private static bool Prefix(ImpactEffect __instance, Collision info)
         {
             var body = __instance.GetComponent<Rigidbody>();
+            var preparingView=body?body.GetComponent<ZNetView>():null;
+            var preparing=preparingView&&preparingView.IsValid()?TelekinesisNetworkManager.Locked(preparingView.GetZDO().m_uid):null;
+            // Preparation must not cause native self/outgoing impact damage. This
+            // is the same reserved body on observers, never a global physics veto.
+            if(preparing?.Quick==true&&preparing.Phase==TelekinesisPhase.Preparing)return false;
             var flight = TelekinesisImpactHandler.Find(body);
             // Resolve our outgoing hit before native self damage can destroy the projectile.
             if (flight) flight.NativeCollision(body, info);

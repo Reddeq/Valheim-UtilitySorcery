@@ -19,6 +19,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private Light fallback;
         private float started, endedAt, emission;
         private bool ending, thrown, disposed;
+        private readonly bool preparing;
         private sealed class HighlightSlot
         {
             internal Renderer Renderer;
@@ -30,10 +31,11 @@ namespace ReddeqsUtilitySorcery.Effects
         internal Rigidbody Body => body;
         internal bool Finished => ending && Time.time >= endedAt + 0.9f;
         internal TelekinesisVFXController(Player player, Rigidbody body, SorceryParticles particles,
-            SorceryEffectConfig config, AbilityEffectDefinition palette, Transform root)
+            SorceryEffectConfig config, AbilityEffectDefinition palette, Transform root,bool preparing=false)
         {
             this.particles = particles; this.body = body; this.config = config; this.palette = palette;
             this.player = player;
+            this.preparing=preparing;
             mark = player.GetComponent<SorcerersMarkVisualController>();
             started = Time.time;
             try
@@ -94,6 +96,12 @@ namespace ReddeqsUtilitySorcery.Effects
                 }
             }
         }
+        internal void QuickEnd()
+        {
+            End(true);
+            if(trail&&body)
+                for(var i=0;i<12;i++)SorceryParticles.Emit(trail,body.worldCenterOfMass,Vector3.zero,palette.Primary,0.2f,0.08f);
+        }
         internal void Tick()
         {
             if (!body) { End(false); Restore(); return; }
@@ -114,7 +122,13 @@ namespace ReddeqsUtilitySorcery.Effects
                 fallback.enabled = fallback.intensity > 0f;
             }
             if (ending && fade <= 0f) Restore();
-            if (!ending && stream && player)
+            if(preparing&&!ending&&trail)
+            {
+                emission+=Time.deltaTime*25f*config.Particles.Value;
+                var count=Mathf.Min(8,Mathf.FloorToInt(emission));emission-=count;
+                for(var i=0;i<count;i++)SorceryParticles.Emit(trail,body.worldCenterOfMass,Vector3.up*0.2f,palette.Primary,0.15f,0.035f);
+            }
+            if (!preparing&&!ending && stream && player)
             {
                 var anchor = mark ? mark.EffectAnchor : null;
                 var origin = anchor ? anchor.position : player.GetCenterPoint();
