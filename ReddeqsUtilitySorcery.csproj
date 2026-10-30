@@ -149,8 +149,8 @@
        Run after both compilation and the existing Unity synchronization succeed. -->
   <Target Name="DeployToTestProfile" AfterTargets="Build" DependsOnTargets="CopyToUnity"
           Condition="'$(TestProfilePluginPath)' != '' and '$(DesignTimeBuild)' != 'true'">
-    <Error Condition="!Exists('$(TestProfilePluginPath)/../../core/BepInEx.dll')"
-           Text="DeployToTestProfile: TestProfilePluginPath must point to a mod folder under an installed profile's BepInEx/plugins." />
+    <Error Condition="!Exists('$(TestProfilePluginPath)/../../../core/BepInEx.dll')"
+           Text="DeployToTestProfile: TestProfilePluginPath must point to BepInEx/plugins/Reddeq-UtilitySorcery/UtilitySorcery in the Test profile." />
     <ItemGroup>
       <_TestProfileTranslation Include="$(MSBuildProjectDirectory)/Translations/**/*.json" />
     </ItemGroup>

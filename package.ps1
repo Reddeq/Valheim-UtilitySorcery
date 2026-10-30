@@ -36,7 +36,7 @@ if ($icon.Length -lt 33 -or [BitConverter]::ToString($icon, 0, 8) -ne '89-50-4E-
 $dllPath = Join-Path $PSScriptRoot "bin/$Configuration/netstandard2.1/UtilitySorcery.dll"
 $assemblyVersion = [Reflection.AssemblyName]::GetAssemblyName($dllPath).Version
 if ($assemblyVersion.ToString(3) -ne $version) { throw 'The built DLL version does not match the manifest.' }
-$pluginFolder = 'BepInEx/plugins/UtilitySorcery'
+$pluginFolder = 'BepInEx/plugins/Reddeq-UtilitySorcery/UtilitySorcery'
 $files = [ordered]@{
     'manifest.json' = $manifestPath
     'README.md' = (Join-Path $PSScriptRoot 'README.md')

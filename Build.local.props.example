@@ -3,7 +3,8 @@
     <!-- Set VALHEIM_INSTALL and BEPINEX_PATH in the environment.
          Change this relative path only if your Jotunn installation differs. -->
     <JotunnRelativePath>plugins/ValheimModding-Jotunn/Jotunn.dll</JotunnRelativePath>
-    <!-- Optional: absolute path to the mod folder in the test profile's BepInEx/plugins.
+    <!-- Optional: absolute path to BepInEx/plugins/Reddeq-UtilitySorcery/UtilitySorcery
+         inside the test profile.
          When set, every successful mod build installs its DLL and translations there. -->
     <TestProfilePluginPath></TestProfilePluginPath>
   </PropertyGroup>
