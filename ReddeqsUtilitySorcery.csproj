@@ -4,6 +4,9 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>ReddeqsUtilitySorcery</RootNamespace>
     <AssemblyName>ReddeqsUtilitySorcery</AssemblyName>
+    <AssemblyTitle>Utility Sorcery</AssemblyTitle>
+    <Product>Utility Sorcery</Product>
+    <Company>Reddeq</Company>
     <Version>0.6.13</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>

@@ -4,7 +4,7 @@
 
 Project name:
 
-`Reddeq's Utility Sorcery`
+`Utility Sorcery`
 
 This is a Valheim mod that adds a new magic system centered around the custom skill:
 
