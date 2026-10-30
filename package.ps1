@@ -33,15 +33,15 @@ if ($icon.Length -lt 33 -or [BitConverter]::ToString($icon, 0, 8) -ne '89-50-4E-
     throw 'icon.png must be a 256x256 RGBA PNG.'
 }
 
-$dllPath = Join-Path $PSScriptRoot "bin/$Configuration/netstandard2.1/ReddeqsUtilitySorcery.dll"
+$dllPath = Join-Path $PSScriptRoot "bin/$Configuration/netstandard2.1/UtilitySorcery.dll"
 $assemblyVersion = [Reflection.AssemblyName]::GetAssemblyName($dllPath).Version
 if ($assemblyVersion.ToString(3) -ne $version) { throw 'The built DLL version does not match the manifest.' }
-$pluginFolder = 'BepInEx/plugins/ReddeqsUtilitySorcery'
+$pluginFolder = 'BepInEx/plugins/UtilitySorcery'
 $files = [ordered]@{
     'manifest.json' = $manifestPath
     'README.md' = (Join-Path $PSScriptRoot 'README.md')
     'icon.png' = $iconPath
-    "$pluginFolder/ReddeqsUtilitySorcery.dll" = $dllPath
+    "$pluginFolder/UtilitySorcery.dll" = $dllPath
 }
 $translationsRoot = Join-Path $PSScriptRoot 'Translations'
 foreach ($file in Get-ChildItem -LiteralPath $translationsRoot -Recurse -Filter '*.json' | Sort-Object FullName) {

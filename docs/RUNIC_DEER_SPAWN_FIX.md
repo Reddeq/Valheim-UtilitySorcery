@@ -21,7 +21,7 @@ ZPackage содержит BinaryWriter и BinaryReader с одним MemoryStrea
 - Release-сборка на настоящих DLL успешна: 0 ошибок, два прежних MSB3277 (System.Net.Http, System.IO.Compression).
 - 903 штатные автоматические проверки прошли; локализация — 0 ошибок/предупреждений.
 
-DLL: bin/Release/netstandard2.1/ReddeqsUtilitySorcery.dll.
+DLL: bin/Release/netstandard2.1/UtilitySorcery.dll.
 В игровой профиль автоматически не копировалась. Для проверки заменить установленную DLL и перезапустить игру;
 для мультиплеера использовать одинаковую 0.4.1 у сервера и клиентов.
 

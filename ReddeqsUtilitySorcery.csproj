@@ -3,7 +3,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
     <RootNamespace>ReddeqsUtilitySorcery</RootNamespace>
-    <AssemblyName>ReddeqsUtilitySorcery</AssemblyName>
+    <AssemblyName>UtilitySorcery</AssemblyName>
     <AssemblyTitle>Utility Sorcery</AssemblyTitle>
     <Product>Utility Sorcery</Product>
     <Company>Reddeq</Company>

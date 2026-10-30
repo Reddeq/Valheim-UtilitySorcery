@@ -684,7 +684,7 @@ Mono.Cecil для проверки точек интеграции. Покрыт
 успешно, **2827 проверок**. Release: 0 ошибок, два прежних MSB3277
 (`System.Net.Http`, `System.IO.Compression`), новых C# warnings нет.
 CopyToUnity и DeployToTestProfile выполнены. SHA256 установленной DLL совпал
-с `bin/Release/netstandard2.1/ReddeqsUtilitySorcery.dll`; побитно проверены
+с `bin/Release/netstandard2.1/UtilitySorcery.dll`; побитно проверены
 все **12** JSON-переводов профиля Test. Конфигурация, сохранения и dependency
 библиотеки профиля не менялись. `git diff --check` ошибок не выявил.
 
