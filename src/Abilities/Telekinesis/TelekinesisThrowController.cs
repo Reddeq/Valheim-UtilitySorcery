@@ -58,7 +58,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 }
                 throw; // The common ability controller logs this unexpected failure and ends holding.
             }
-            if (config.XPPerThrow.Value > 0) skills.AddExperience(player, AbilityIds.Telekinesis, config.XPPerThrow.Value);
+            var skillGain = quick != null ? QuickThrowService.Current.Config.SkillGain.Value : config.XPPerThrow.Value;
+            if (skillGain > 0) skills.AddExperience(player, AbilityIds.Telekinesis, skillGain);
             ShockwaveLaunch.Publish(target.View, sessionId, launchPosition, launchVelocity,
                 quick != null ? ShockwaveAction.QuickThrow : ShockwaveAction.TelekinesisThrow);
             return AbilityResult.Succeeded();

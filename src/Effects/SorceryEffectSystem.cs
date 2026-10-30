@@ -13,6 +13,7 @@ namespace ReddeqsUtilitySorcery.Effects
     {
         private SorceryParticles particles;
         private TelekinesisShockwaveVfx shockwave;
+        private RecallHandVfx recallHand;
         private AbilityVFXController vfx;
         private SorceryAudioRegistry audio;
         private AbilitySFXController sfx;
@@ -33,6 +34,7 @@ namespace ReddeqsUtilitySorcery.Effects
             shockwave = gameObject.AddComponent<TelekinesisShockwaveVfx>();
             shockwave.Initialize(config, log);
             particles = new SorceryParticles(log);
+            recallHand = new RecallHandVfx(particles, config, transform, registry.Resolve(AbilityIds.Telekinesis).Primary);
             QuickThrowDebugMarker.Particles=particles;
             vfx = new AbilityVFXController(particles, config, registry, transform);
             AbilityEffectEvents.Raised += OnEvent;
@@ -96,6 +98,7 @@ namespace ReddeqsUtilitySorcery.Effects
             try
             {
                 sfx?.Tick();
+                recallHand?.Tick();
                 if (Time.unscaledTime >= nextRemotePoll)
                 { nextRemotePoll = Time.unscaledTime + 0.1f; ObserveRemote(); }
                 finishedPlayers.Clear();
@@ -182,6 +185,7 @@ namespace ReddeqsUtilitySorcery.Effects
             audio?.Dispose(); audio = null;
             vfx?.Dispose(); vfx = null;
             QuickThrowDebugMarker.Particles=null;
+            recallHand?.Dispose(); recallHand = null;
             particles?.Dispose(); particles = null;
             config = null;
         }

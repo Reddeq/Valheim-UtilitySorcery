@@ -12,7 +12,7 @@ namespace ReddeqsUtilitySorcery.UI
             var quick=Abilities.Telekinesis.QuickThrowService.Current?.Config;
             if(quick!=null&&parameter.Id==ModifierIds.QuickThrow)
             {
-                var text=SorceryLocalization.Format(parameter.DescriptionToken,quick.HoldThreshold.Value,quick.SearchRadius.Value,quick.EitrCost.Value);
+                var text=SorceryLocalization.Format(parameter.DescriptionToken,quick.HoldThreshold.Value,quick.SearchRadius.Value,quick.Cost(0),quick.Cost(100),quick.Power(0),quick.Power(100),quick.SkillGain.Value);
                 if(quick.PreLaunchLiftEnabled.Value)text+=" "+SorceryLocalization.Translate(SorceryLocalizationKeys.Modifiers.QuickThrowLiftDescription);
                 if(quick.TargetAssistEnabled.Value)text+=" "+SorceryLocalization.Translate(quick.PredictionEnabled.Value
                     ?SorceryLocalizationKeys.Modifiers.QuickThrowPredictionDescription:SorceryLocalizationKeys.Modifiers.QuickThrowAssistDescription);
@@ -22,20 +22,22 @@ namespace ReddeqsUtilitySorcery.UI
                 return text;
             }
             if (parameter.Id == ModifierIds.Recall && Abilities.Telekinesis.RecallService.Current != null)
-                return SorceryLocalization.Format(parameter.DescriptionToken, Abilities.Telekinesis.RecallService.Current.Config.EitrReserve.Value);
+                return SorceryLocalization.Format(parameter.DescriptionToken, Abilities.Telekinesis.RecallService.Current.Config.EitrReserve.Value,
+                    Abilities.Telekinesis.RecallService.Current.Config.Speed(0), Abilities.Telekinesis.RecallService.Current.Config.Speed(100),
+                    Abilities.Telekinesis.RecallService.Current.Config.SkillGain.Value);
             var impulse = Abilities.Telekinesis.ImpulseService.Current?.Config;
             if (impulse != null && parameter.Id == ModifierIds.Impulse)
-                return SorceryLocalization.Format(parameter.DescriptionToken, (impulse.VelocityMultiplier.Value - 1) * 100,
-                    (impulse.DirectDamageMultiplier.Value - 1) * 100, impulse.EitrCost.Value);
+                return SorceryLocalization.Format(parameter.DescriptionToken, impulse.Velocity(0), impulse.Velocity(100), impulse.DamageMultiplier(0), impulse.DamageMultiplier(100),
+                    impulse.Cost(0), impulse.Cost(100), impulse.SkillGain.Value);
             var config = DefensiveShiftService.Current?.Config;
             if (config != null && parameter.Id == ModifierIds.ActiveDefensiveShift)
                 return SorceryLocalization.Format(parameter.DescriptionToken, config.ActiveDefensiveShiftDistance.Value,
                     config.ActiveDefensiveShiftEitrCostMinSkill.Value, config.ActiveDefensiveShiftEitrCostMaxSkill.Value);
             if (config != null && parameter.Id == ModifierIds.PassiveDefensiveShift)
-                return SorceryLocalization.Format(parameter.DescriptionToken, config.PassiveDefensiveShiftEitrReserveMinSkill.Value,
-                    config.PassiveDefensiveShiftEitrReserveMaxSkill.Value, config.PassiveDefensiveShiftMinDistance.Value,
+                return SorceryLocalization.Format(parameter.DescriptionToken, config.PassiveDefensiveShiftEitrReserve.Value,
+                    config.PassiveDefensiveShiftMinDistance.Value,
                     System.Math.Max(config.PassiveDefensiveShiftMinDistance.Value, config.PassiveDefensiveShiftMaxDistance.Value),
-                    config.PassiveDefensiveShiftCooldown.Value);
+                    config.PassiveDefensiveShiftCooldownMinSkill.Value, config.PassiveDefensiveShiftCooldownMaxSkill.Value);
             return parameter.DescriptionToken;
         }
     }

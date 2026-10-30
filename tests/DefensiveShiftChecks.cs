@@ -52,9 +52,21 @@ internal static class DefensiveShiftChecks
         check(DefensiveShiftRules.Interpolate(0, 10, 5) == 10
             && DefensiveShiftRules.Interpolate(50, 10, 5) == 7.5f
             && DefensiveShiftRules.Interpolate(100, 10, 5) == 5, "defensive dodge Eitr endpoints and fractional midpoint");
-        check(DefensiveShiftRules.Interpolate(-20, 30, 20) == 30
-            && DefensiveShiftRules.Interpolate(50, 30, 20) == 25
-            && DefensiveShiftRules.Interpolate(150, 30, 20) == 20, "reservation interpolation clamps native skill to 0..100");
+        check(DefensiveShiftRules.Interpolate(-20, 20, 10) == 20
+            && DefensiveShiftRules.Interpolate(50, 20, 10) == 15
+            && DefensiveShiftRules.Interpolate(150, 20, 10) == 10, "cooldown interpolation clamps native skill to 0..100");
+        var configFile = new BepInEx.Configuration.ConfigFile(System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+            "DefensiveShiftBalance-" + Guid.NewGuid().ToString("N") + ".cfg"), false) { SaveOnConfigSet = false };
+        var balance = new DefensiveShiftConfig(configFile);
+        foreach (var sample in new[] { (0f, 20f), (25f, 17.5f), (50f, 15f), (75f, 12.5f), (100f, 10f) })
+            check(balance.PassiveCooldown(sample.Item1) == sample.Item2
+                && balance.PassiveDefensiveShiftEitrReserve.Value == 20, "production passive defaults at skill " + sample.Item1);
+        balance.PassiveDefensiveShiftCooldownMinSkill.Value = 40;
+        balance.PassiveDefensiveShiftCooldownMaxSkill.Value = 20;
+        check(balance.PassiveCooldown(50) == 30, "passive cooldown reads live configured endpoints");
+        check(DefensiveShiftRules.AvailableMaximum(19, 20, true) == 19
+            && DefensiveShiftRules.AvailableMaximum(20, 20, true) == 0
+            && DefensiveShiftRules.AvailableMaximum(35, 20, true) == 15, "fixed reserve supports insufficient, exact and food-bonus maxima");
         check(DefensiveShiftRules.AvailableMaximum(100, 30, true) == 70
             && DefensiveShiftRules.AvailableMaximum(100, 20, true) == 80, "reservation uses unreserved maximum and current skill");
         check(DefensiveShiftRules.AvailableMaximum(20, 30, true) == 20

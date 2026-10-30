@@ -21,5 +21,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (Owner && !NativeImpact) Owner.Collide(this, collision);
         }
         private void OnCollisionExit(Collision collision) { if (Owner) Owner.Separated(this, collision); }
+        private void OnCollisionStay(Collision collision)
+        {
+            // ImpactEffect only forwards Enter. A speculative Enter may become
+            // real on Stay; the owner checks only explicitly deferred Quick pairs.
+            if (Owner) Owner.ContinueDeferred(this, collision);
+        }
     }
 }

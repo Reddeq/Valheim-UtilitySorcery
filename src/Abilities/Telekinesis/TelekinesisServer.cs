@@ -180,8 +180,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 LastPositionAt = Now, LastPosition = zdo.GetPosition(), Item = prefab.GetComponent<ItemDrop>() };
             if(quick)
             {
-                lease.Quick=true;lease.QuickRadius=quickConfig.SearchRadius.Value;lease.QuickPower=quickConfig.LaunchPower.Value;
-                lease.QuickSpeed=quickConfig.MaximumLaunchSpeed.Value;lease.QuickCost=quickConfig.EitrCost.Value;lease.QuickAim=aim;
+                lease.Quick=true;lease.QuickRadius=quickConfig.SearchRadius.Value;lease.QuickPower=quickConfig.Power(skill);
+                lease.QuickSpeed=quickConfig.MaximumLaunchSpeed.Value;lease.QuickCost=quickConfig.Cost(skill);lease.QuickAim=aim;
                 lease.Combat=QuickThrowCombatSettings.Capture(quickConfig);lease.QuickTarget=opponent;
                 lease.QuickViewOrigin=viewOrigin;lease.QuickViewDirection=viewDirection;
                 if(!TelekinesisThrowMath.Finite(viewOrigin)||!TelekinesisThrowMath.Finite(viewDirection)
@@ -303,6 +303,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (lease.Item && !lease.DamageSent) return;
             if (!pending[lease.Id].TryGetValue(sequence, out var impact) || impact.Recipient != peer) return;
             pending[lease.Id].Remove(sequence); // Exactly once, before mutation or nested local RPC.
+            if(lease.NearAuthorized&&success)
+            {
+                var stopped=TelekinesisNetworkObject.Instance(lease.Object);
+                var sourceZdo=ZDOMan.instance.GetZDO(lease.Object);
+                // Item settlement already made the server the native owner.
+                // Use the native root pose rather than a delayed replica pose.
+                if(stopped!=null&&sourceZdo!=null&&sourceZdo.IsOwner())
+                    TelekinesisImpactStop.Apply(stopped,sourceZdo.GetPosition()+stopped.Body.worldCenterOfMass-stopped.Body.position);
+            }
             if (lease.Item && success) Commit(lease, impact.Damage);
             if(lease.NearAuthorized)NearResult(lease,success,success?"ConfirmedNearHit":"DamageNotApplied",impact.Point);
             else if(lease.Quick)NearResult(lease,success,success?"ConfirmedHit":"DamageNotApplied",impact.Point);

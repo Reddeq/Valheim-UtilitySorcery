@@ -2,7 +2,6 @@ using ReddeqsUtilitySorcery.Localization;
 using System;
 using System.Collections.Generic;
 using BepInEx.Logging;
-using HarmonyLib;
 using Jotunn.Configs;
 using Jotunn.Entities;
 using Jotunn.Managers;
@@ -35,10 +34,14 @@ namespace ReddeqsUtilitySorcery.Creatures
             if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
             {
                 Particles = new SorceryParticles(log); Audio = new SorceryAudioRegistry(log);
-                Audio.Register(SorceryAudioIds.RunicBearCastStart, SorceryAssets.Audio.TelekinesisGrab);
                 Audio.Register(SorceryAudioIds.RunicBearCastHold, SorceryAssets.Audio.TelekinesisLoop);
-                Audio.Register(SorceryAudioIds.RunicBearLaunch, SorceryAssets.Audio.TelekinesisThrow);
+                Audio.Register(SorceryAudioIds.RunicBearLaunch, SorceryAssets.Audio.Impulse);
                 Audio.Register(SorceryAudioIds.RunicBearHit);
+                if (typeof(RunicBearContent).Assembly.GetManifestResourceInfo(SorceryAssets.Audio.RunicBearAmbient) != null)
+                    Audio.Register(SorceryAudioIds.RunicBearAmbient, SorceryAssets.Audio.RunicBearAmbient);
+                else if (typeof(RunicBearContent).Assembly.GetManifestResourceInfo(SorceryAssets.Audio.RunicDeerAmbient) != null)
+                    Audio.Register(SorceryAudioIds.RunicBearAmbient, SorceryAssets.Audio.RunicDeerAmbient, RunicBearAmbient.LowerDeer);
+                else Audio.RegisterGenerated(SorceryAudioIds.RunicBearAmbient, RunicBearAmbient.CreateSamples(), RunicBearAmbient.SampleRate);
             }
             CreatureManager.OnVanillaCreaturesAvailable += Register;
             PrefabManager.OnVanillaPrefabsAvailable += Register;
@@ -48,10 +51,10 @@ namespace ReddeqsUtilitySorcery.Creatures
         {
             if (Creature != null) return;
             var claw = PrefabManager.Instance.GetPrefab(SorceryPrefabIds.Items.RunicClaw);
-            if (!claw || !PrefabManager.Instance.GetPrefab("Bjorn") || !PrefabManager.Instance.GetPrefab(RunicBearIds.NativeSleeping)) return;
+            if (!claw || !PrefabManager.Instance.GetPrefab(RunicBearSpawning.NativeBear) || !PrefabManager.Instance.GetPrefab(RunicBearIds.NativeSleeping)) return;
             try
             {
-                Creature = Create(SorceryPrefabIds.Creatures.RunicBear, "Bjorn", claw);
+                Creature = Create(SorceryPrefabIds.Creatures.RunicBear, RunicBearSpawning.NativeBear, claw);
                 SleepingCreature = Create(SorceryPrefabIds.Creatures.RunicBearSleeping, RunicBearIds.NativeSleeping, claw);
                 // Copy only the native resource's mesh/renderers, never ItemDrop, collider or ZNetView.
                 var nativeStone = PrefabManager.Instance.GetPrefab("Stone");
@@ -105,19 +108,6 @@ namespace ReddeqsUtilitySorcery.Creatures
             if (!CreatureManager.Instance.AddCreature(creature)) throw new InvalidOperationException("Creature registration rejected: " + id);
             return creature;
         }
-        // Reusable by a future den respawn system. It must own the existing native spawner;
-        // resetting native spawn connections or resurrecting visited bears is deliberately absent.
-        internal GameObject SelectSleepingPrefab(CreatureSpawner spawner, Location location)
-        {
-            if (!Config.Enabled.Value || SleepingCreature == null || !location
-                || Utils.GetPrefabName(location.gameObject) != RunicBearIds.Cave
-                || WorldGenerator.instance == null || WorldGenerator.instance.GetBiome(ZoneSystem.GetZonePos(ZoneSystem.GetZone(location.transform.position))) != Heightmap.Biome.BlackForest) return null;
-            var view = spawner.GetComponent<ZNetView>();
-            if (!view || !view.IsValid() || !view.IsOwner()) return null;
-            var zdo = view.GetZDO(); var roll = zdo.GetInt(SorceryZdoKeys.RunicBear.SpawnRoll, 0);
-            if (roll == 0) { roll = UnityEngine.Random.value * 100 < Config.SpawnChance.Value ? 2 : 1; zdo.Set(SorceryZdoKeys.RunicBear.SpawnRoll, roll); }
-            return roll == 2 ? SleepingCreature.Prefab : null;
-        }
         internal void Trace(string message) { if (DebugEnabled()) Log.LogInfo("Runic Bear: " + message); }
         internal void ApplyConfiguration()
         {
@@ -137,19 +127,4 @@ namespace ReddeqsUtilitySorcery.Creatures
         }
     }
 
-    // CreatureSpawner has no public pre-spawn hook. Substitute only this instance for the
-    // duration of native Spawn, preserving its ZDO connection, spawn limits and wake logic.
-    [HarmonyPatch(typeof(CreatureSpawner), "Spawn")]
-    internal static class RunicBearCaveSpawn
-    {
-        private static void Prefix(CreatureSpawner __instance, Location ___m_location, out GameObject __state)
-        {
-            __state = __instance.m_creaturePrefab;
-            if (!__state || __state.name != RunicBearIds.NativeSleeping) return;
-            var replacement = RunicBearContent.Current?.SelectSleepingPrefab(__instance, ___m_location);
-            if (replacement) __instance.m_creaturePrefab = replacement;
-        }
-        private static Exception Finalizer(CreatureSpawner __instance, GameObject __state, Exception __exception)
-        { __instance.m_creaturePrefab = __state; return __exception; }
-    }
 }

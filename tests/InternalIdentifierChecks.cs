@@ -107,7 +107,7 @@ internal static class InternalIdentifierChecks
         foreach (var resource in Constants(typeof(SorceryAssets.Audio)).Concat(Constants(typeof(SorceryAssets.Textures))))
         {
             // This recording was already optional and absent in the repository before renaming.
-            if (resource == SorceryAssets.Audio.RunicDeerShift) continue;
+            if (resource == SorceryAssets.Audio.RunicDeerShift || resource == SorceryAssets.Audio.RunicBearAmbient) continue;
             // Legacy names remain stable for compatibility, but the new SFX pack
             // deliberately excludes their old recordings (audited by AudioChecks).
             if (resource == SorceryAssets.Audio.TelekinesisGrab || resource == SorceryAssets.Audio.TelekinesisThrow) continue;
@@ -135,7 +135,7 @@ internal static class InternalIdentifierChecks
         var config = new ConfigFile(path, false) { SaveOnConfigSet = false };
         foreach (var name in new[] { "Core.ModConfig", "Progression.EarlyProgressionConfig", "Creatures.RunicDeerConfig", "Creatures.RunicBearConfig",
             "Dreams.DreamConfig", "Equipment.SorcerersMarkVisualConfig", "Equipment.MarkAbilityReactionConfig", "Equipment.PassiveIndicatorConfig",
-            "Abilities.Shift.DefensiveShiftConfig", "Abilities.Shift.OffensiveShiftConfig", "Abilities.Telekinesis.TelekinesisConfig", "Abilities.Telekinesis.ImpulseConfig", "Effects.SorceryEffectConfig" })
+            "Abilities.Shift.DefensiveShiftConfig", "Abilities.Shift.OffensiveShiftConfig", "Abilities.Telekinesis.TelekinesisConfig", "Abilities.Telekinesis.ImpulseConfig", "Abilities.Telekinesis.QuickThrowConfig", "Abilities.Telekinesis.RecallConfig", "Effects.SorceryEffectConfig" })
             Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery." + name, true), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
                 null, new object[] { config }, null);
         foreach (var pair in config)
@@ -160,7 +160,7 @@ internal static class InternalIdentifierChecks
             && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.RunicDeerVisual, "ParticleIntensity")) == ConfigApplyTiming.Immediate,
             "reaction timing and local visual reload policies survive renamed definitions");
         var example = ConfigReloadValidation.Parse(File.ReadAllText(Path.Combine(root, "docs", "config_example.cfg")), config, _ => true);
-        check(example.Count == 41 && example.All(pair => pair.Value.Equals(config[pair.Key].DefaultValue)),
+        check(example.Count == Regex.Matches(File.ReadAllText(Path.Combine(root, "docs", "config_example.cfg")), @"(?m)^\w+\s*=").Count && example.All(pair => pair.Value.Equals(config[pair.Key].DefaultValue)),
             "portable cfg example parses through the real preflight and contains only current defaults");
     }
 }

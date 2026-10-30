@@ -30,6 +30,7 @@ internal static class Program
     private static void Main()
     {
         AbilitySkillChecks.Run(Check);
+        TelekinesisModifierBalanceChecks.Run(Check);
         ShiftNamingChecks.Run(Check);
         InternalIdentifierChecks.Run(Check);
         PrefabIdChecks.Run(Check);
@@ -39,6 +40,7 @@ internal static class Program
         PermanentMarkChecks.Run(Check);
         EarlyProgressionChecks.Run(Check);
         RunicBearChecks.Run(Check);
+        RunicBearSpawnAudioChecks.Run(Check);
         TelekineticBindingsChecks.Run(Check);
         DefensiveShiftChecks.Run(Check);
         PassiveIndicatorChecks.Run(Check);
@@ -54,6 +56,7 @@ internal static class Program
         ImpulseChecks.Run(Check);
         RecallChecks.Run(Check);
         RecallStabilizationChecks.Run(Check);
+        RecallHandVfxChecks.Run(Check);
         QuickThrowChecks.Run(Check);
         QuickThrowCombatChecks.Run(Check);
         TelekinesisThrowChecks.Run(Check);

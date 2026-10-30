@@ -24,8 +24,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             Config = config; Balance = balance; Skills = skills; Awakening = awakening;
             Progression = progression; Effects = effects; Log = log; Current = this;
             config.PassiveDefensiveShiftEnabled.SettingChanged += ConfigChanged;
-            config.PassiveDefensiveShiftEitrReserveMinSkill.SettingChanged += ConfigChanged;
-            config.PassiveDefensiveShiftEitrReserveMaxSkill.SettingChanged += ConfigChanged;
+            config.PassiveDefensiveShiftEitrReserve.SettingChanged += ConfigChanged;
         }
         private void ConfigChanged(object sender, EventArgs args) => Recalculate(Player.m_localPlayer);
         internal void Recalculate(Player player) => Awakening.Recalculate(player);
@@ -44,8 +43,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         internal void ApplyReserve(Player player, ref float eitr)
         {
             if (!PlayerAuthority.IsLocalOwner(player)) return;
-            var reserve = DefensiveShiftRules.Interpolate(Skills.GetLevel(player, AbilityIds.Shift), Config.PassiveDefensiveShiftEitrReserveMinSkill.Value,
-                Config.PassiveDefensiveShiftEitrReserveMaxSkill.Value);
+            var reserve = Config.PassiveDefensiveShiftEitrReserve.Value;
             var selected = Config.PassiveDefensiveShiftEnabled.Value && ModifierEnabled(player, ModifierIds.PassiveDefensiveShift)
                 && !player.IsDead() && Awakening.IsAwakened(player);
             var controller = Controller(player);
@@ -57,8 +55,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         {
             if (Current == this) Current = null;
             Config.PassiveDefensiveShiftEnabled.SettingChanged -= ConfigChanged;
-            Config.PassiveDefensiveShiftEitrReserveMinSkill.SettingChanged -= ConfigChanged;
-            Config.PassiveDefensiveShiftEitrReserveMaxSkill.SettingChanged -= ConfigChanged;
+            Config.PassiveDefensiveShiftEitrReserve.SettingChanged -= ConfigChanged;
             foreach (var controller in UnityEngine.Object.FindObjectsByType<DefensiveShiftController>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             { controller.Shutdown(); UnityEngine.Object.Destroy(controller); }
             // Removing the service removes only the computed reservation, without a refill.

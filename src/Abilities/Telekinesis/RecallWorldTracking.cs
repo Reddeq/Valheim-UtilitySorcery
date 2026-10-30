@@ -64,6 +64,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             catch (Exception error) { service?.Log.LogError("Recall world tracking stopped: " + error); Stop(); }
         }
+        // Presentation observes the actual operation across projectile -> ItemDrop handoff.
+        // Never retain a cosmetic boolean after the tracked world object has gone away.
+        internal static void CollectActiveShots(List<RecallService.Shot> result)
+        {
+            result.Clear();
+            foreach (var tracked in Tracked)
+            {
+                if (!tracked || !tracked.Authorized) continue;
+                var shot = tracked.shot;
+                if (!RecallRules.Removed(shot.Owner.GetInventory().ContainsItem(shot.Original), shot.Count, shot.Original.m_stack)) continue;
+                if (!result.Contains(shot)) result.Add(shot);
+            }
+        }
         internal static void KeepLoaded(List<ZDO> currentNearObjects)
         {
             foreach (var tracked in Tracked)

@@ -17,6 +17,7 @@ namespace ReddeqsUtilitySorcery.Core
         public const string TranceAmbient = "trance_ambient";
         public const string RunicDeerAmbient = "runic_deer_ambient";
         public const string RunicDeerShift = "runic_deer_shift";
+        public const string RunicBearAmbient = "runic_bear_ambient";
         public const string RunicBearCastStart = "runic_bear_cast_start";
         public const string RunicBearCastHold = "runic_bear_cast_hold";
         public const string RunicBearLaunch = "runic_bear_launch";
@@ -38,6 +39,7 @@ namespace ReddeqsUtilitySorcery.Core
             public const string RecallCatch = "ReddeqsUtilitySorcery.Assets.recall_catch.wav";
             public const string Shift = "ReddeqsUtilitySorcery.Assets.shift.wav";
             public const string TranceAmbient = "ReddeqsUtilitySorcery.Assets.trance_ambient.wav";
+            public const string RunicBearAmbient = "ReddeqsUtilitySorcery.Assets.runic_bear_ambient.wav";
             public const string RunicDeerAmbient = "ReddeqsUtilitySorcery.Assets.runic_deer_ambient.wav";
             // Optional original recording; the registry already provides a fallback when absent.
             public const string RunicDeerShift = "ReddeqsUtilitySorcery.Assets.runic_deer_shift.wav";

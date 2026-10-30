@@ -119,7 +119,7 @@ internal static class QuickThrowChecks
         var root=new DirectoryInfo(AppContext.BaseDirectory);while(root!=null&&!File.Exists(Path.Combine(root.FullName,"ReddeqsUtilitySorcery.csproj")))root=root.Parent;
         var file=new ConfigFile(Path.Combine(root.FullName,".tools/quick-throw-check.cfg"),false){SaveOnConfigSet=false};
         Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.QuickThrowConfig",true),BindingFlags.Instance|BindingFlags.NonPublic,null,new object[]{file},null);
-        foreach(var expected in new[]{("HoldThreshold",0.7f),("SearchRadius",10f),("EitrCost",20f),("LaunchPower",50f),("MaximumLaunchSpeed",50f)})
+        foreach(var expected in new[]{("HoldThreshold",0.7f),("SearchRadius",10f),("EitrCostAtSkill0",20f),("EitrCostAtSkill100",10f),("LaunchPowerAtSkill0",40f),("LaunchPowerAtSkill100",80f),("LaunchSpeedLimit",80f),("SkillGain",1f)})
         {
             var entry=file["QuickThrow",expected.Item1];
             check(entry.DefaultValue.Equals(expected.Item2)&&!entry.Description.AcceptableValues.IsValid(float.NaN)

@@ -39,7 +39,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 body, shot.Id, pathLength/speed));
             drop = GetComponent<ItemDrop>(); view = GetComponent<ZNetView>(); body = GetComponent<Rigidbody>();
             start = Time.time + service.Config.ReturnDelay.Value;
-            speed = service.Config.ReturnSpeed.Value; catchDistance = service.Config.CatchDistance.Value;
+            speed = service.Config.Speed(service.Skills.GetLevel(shot.Owner, AbilityIds.Telekinesis)); catchDistance = service.Config.CatchDistance.Value;
             if (!body || !ImpulseRules.Finite(start) || !ImpulseRules.Finite(speed) || speed <= 0
                 || !ImpulseRules.Finite(catchDistance) || catchDistance <= 0) Cancel();
         }
@@ -105,6 +105,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // Transfer the exact world ItemData only after consuming its world receipt.
             var original=drop.m_itemData;
             var owner=shot.Owner;var log=service.Log;
+            var skills=service.Skills;var skillGain=service.Config.SkillGain.Value;
             var recovered = false;
             effects.BeginTransfer();
             try { recovered = RecallTransfer.TryTransfer(owner, drop, shot.Slot, log); }
@@ -117,6 +118,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (recovered)
             {
                 shot.State.MoveTo(RecallPhase.Recovered);
+                // World-item destruction can cancel the flight during transfer; the committed
+                // inventory result, not that intermediate phase, authorizes XP exactly once.
+                if (!shot.RecoveryAwarded)
+                {
+                    shot.RecoveryAwarded = true;
+                    if (skillGain > 0) skills.AddExperience(owner, AbilityIds.Telekinesis, skillGain);
+                }
                 RecallEquipment.TryEquip(owner,original,log);
             }
             Cancel();

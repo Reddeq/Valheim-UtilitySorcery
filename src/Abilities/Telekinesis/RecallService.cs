@@ -12,6 +12,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     {
         internal static RecallService Current { get; private set; }
         internal readonly RecallConfig Config;
+        internal readonly Skills.SkillService Skills;
         internal readonly ManualLogSource Log;
         private readonly SorceryPersistence progression;
         private readonly SorceryAwakeningService awakening;
@@ -26,11 +27,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal Player Owner;
             internal ItemDrop.ItemData Original;
             internal int Count;
+            internal bool RecoveryAwarded;
             internal Vector2i Slot;
         }
-        internal RecallService(RecallConfig config, SorceryPersistence progression, SorceryAwakeningService awakening, ManualLogSource log)
+        internal RecallService(RecallConfig config, SorceryPersistence progression, SorceryAwakeningService awakening, Skills.SkillService skills, ManualLogSource log)
         {
-            Config = config; this.progression = progression; this.awakening = awakening; Log = log; Current = this;
+            Config = config; Skills = skills; this.progression = progression; this.awakening = awakening; Log = log; Current = this;
             patches = RecallHooks.Install(log);
             config.Enabled.SettingChanged += Changed; config.EitrReserve.SettingChanged += Changed;
             awakening.Recalculate(Player.m_localPlayer);

@@ -97,10 +97,10 @@ namespace ReddeqsUtilitySorcery
                 quickThrow=new QuickThrowService(quickThrowConfig,progression);
                 var impulseConfig = new ImpulseConfig(Config);
                 weaponLaunch = new WeaponProjectileLaunch(Logger);
-                try { impulse = new ImpulseService(impulseConfig, progression, Logger); }
+                try { impulse = new ImpulseService(impulseConfig, progression, skills, Logger); }
                 catch (Exception error) { Logger.LogError("Impulse initialization failed; Recall and other abilities remain available: " + error); }
                 var recallConfig = new RecallConfig(Config);
-                recall = new RecallService(recallConfig, progression, awakening, Logger);
+                recall = new RecallService(recallConfig, progression, awakening, skills, Logger);
                 recallVfx = gameObject.AddComponent<RecallVfxNotifications>();
                 telekinesisNetwork = gameObject.AddComponent<TelekinesisNetworkManager>();
                 telekinesisNetwork.Initialize(telekinesisConfig, Logger);

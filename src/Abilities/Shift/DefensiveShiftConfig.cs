@@ -13,9 +13,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         internal ConfigEntry<bool> PassiveDefensiveShiftEnabled { get; }
         internal ConfigEntry<float> PassiveDefensiveShiftMinDistance { get; }
         internal ConfigEntry<float> PassiveDefensiveShiftMaxDistance { get; }
-        internal ConfigEntry<float> PassiveDefensiveShiftCooldown { get; }
-        internal ConfigEntry<float> PassiveDefensiveShiftEitrReserveMinSkill { get; }
-        internal ConfigEntry<float> PassiveDefensiveShiftEitrReserveMaxSkill { get; }
+        internal ConfigEntry<float> PassiveDefensiveShiftCooldownMinSkill { get; }
+        internal ConfigEntry<float> PassiveDefensiveShiftCooldownMaxSkill { get; }
+        internal ConfigEntry<float> PassiveDefensiveShiftEitrReserve { get; }
         internal ConfigEntry<int> PassiveDefensiveShiftUnlockCost { get; }
         internal DefensiveShiftConfig(ConfigFile config)
         {
@@ -27,11 +27,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             PassiveDefensiveShiftEnabled = ConfigBindings.Server(config, SorceryConfigSections.Shift, nameof(PassiveDefensiveShiftEnabled), true, new ConfigDescription("Enable the learned passive defensive modifier."));
             PassiveDefensiveShiftMinDistance = Float(config, nameof(PassiveDefensiveShiftMinDistance), 2, 0.5f, 10, "Minimum passive escape distance in metres.");
             PassiveDefensiveShiftMaxDistance = Float(config, nameof(PassiveDefensiveShiftMaxDistance), 3, 0.5f, 10, "Maximum passive escape distance, at least the minimum.");
-            PassiveDefensiveShiftCooldown = Float(config, nameof(PassiveDefensiveShiftCooldown), 15, 0, 600, "Cooldown after a successful passive escape in seconds.");
-            PassiveDefensiveShiftEitrReserveMinSkill = Float(config, nameof(PassiveDefensiveShiftEitrReserveMinSkill), 30, 0, 1000, "Maximum Eitr reserved at skill 0.");
-            PassiveDefensiveShiftEitrReserveMaxSkill = Float(config, nameof(PassiveDefensiveShiftEitrReserveMaxSkill), 20, 0, 1000, "Maximum Eitr reserved at skill 100.");
+            // New keys deliberately replace the old skill-dependent reserve and fixed cooldown.
+            // Existing character data and saved cooldown deadlines remain compatible.
+            PassiveDefensiveShiftCooldownMinSkill = Float(config, nameof(PassiveDefensiveShiftCooldownMinSkill), 20, 0, 600, "Passive escape cooldown in seconds at Shift skill 0; captured on activation.");
+            PassiveDefensiveShiftCooldownMaxSkill = Float(config, nameof(PassiveDefensiveShiftCooldownMaxSkill), 10, 0, 600, "Passive escape cooldown in seconds at Shift skill 100.");
+            PassiveDefensiveShiftEitrReserve = Float(config, nameof(PassiveDefensiveShiftEitrReserve), 20, 0, 1000, "Maximum Eitr reserved regardless of skill level.");
             PassiveDefensiveShiftUnlockCost = Cost(config, nameof(PassiveDefensiveShiftUnlockCost));
         }
+        internal float PassiveCooldown(float skill) => DefensiveShiftRules.Interpolate(skill,
+            PassiveDefensiveShiftCooldownMinSkill.Value, PassiveDefensiveShiftCooldownMaxSkill.Value);
+
         private static ConfigEntry<float> Float(ConfigFile config, string name, float value, float min, float max, string description) =>
             ConfigBindings.Server(config, SorceryConfigSections.Shift, name, value, new ConfigDescription(description, new AcceptableValueRange<float>(min, max)));
         private static ConfigEntry<int> Cost(ConfigFile config, string name) =>

@@ -182,6 +182,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     case TelekinesisMessage.NearResult:
                         var nearSuccess=p.ReadBool();var nearReason=p.ReadString();var nearPoint=p.ReadVector3();
                         var nearLease=Get(id);if(nearSuccess)nearLease?.Diagnostics?.Mark(nearPoint);
+                        if(nearSuccess&&nearReason=="ConfirmedNearHit"&&nearLease?.Quick==true&&nearLease.Peer==ZNet.GetUID())
+                            TelekinesisImpactStop.Apply(TelekinesisNetworkObject.Instance(nearLease.Object));
                         nearLease?.Diagnostics?.Finish(nearReason);
                         break;
                     case TelekinesisMessage.ApplyDamage: ApplyDamage(id, p); break;

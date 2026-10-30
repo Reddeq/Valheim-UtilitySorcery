@@ -94,6 +94,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (cost > 0) SpendEitr(player, 0, cost);
             dodge.Begin();
             SetImmunity(true);
+            AwardShiftExperience();
             service.Effects.EmitDefensive(player, origin, destination, false);
             return true;
         }
@@ -127,8 +128,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (!ReserveAvailable)
             {
                 DiagnosePassive("insufficient unreserved maximum Eitr (available max=" + player.GetMaxEitr()
-                    + ", reserve=" + DefensiveShiftRules.Interpolate(service.Skills.GetLevel(player, AbilityIds.Shift),
-                        service.Config.PassiveDefensiveShiftEitrReserveMinSkill.Value, service.Config.PassiveDefensiveShiftEitrReserveMaxSkill.Value) + ")");
+                    + ", reserve=" + service.Config.PassiveDefensiveShiftEitrReserve.Value + ")");
                 return false;
             }
             if (player.InGodMode() || player.IsDebugFlying())
@@ -144,14 +144,23 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             try { if (!teleport.Execute(player, origin, destination).Success) return false; }
             catch (Exception error) { service.Log.LogError("Passive Defensive Shift execution failed: " + error); return false; }
             lastPassiveFrame = Time.frameCount;
-            ready = Now + service.Config.PassiveDefensiveShiftCooldown.Value;
+            ready = Now + service.Config.PassiveCooldown(service.Skills.GetLevel(player, AbilityIds.Shift));
             view.GetZDO().Set(SorceryZdoKeys.DefensiveShift.Cooldown, (long)(ready * TimeSpan.TicksPerSecond));
             // Additive v3 save fields retain cooldown on reconnect in the same world.
             if (!service.Progression.Update(player, data =>
                 { data.passiveDefensiveShiftCooldownWorld = ZNet.instance.GetWorldUID(); data.passiveDefensiveShiftCooldownUntil = ready; return true; }))
                 service.Log.LogWarning("Passive Shift succeeded, but cooldown could not be saved; live ZDO cooldown retained.");
+            AwardShiftExperience();
             service.Effects.EmitDefensive(player, origin, destination, true);
             return true;
+        }
+        private void AwardShiftExperience()
+        {
+            // Defensive activations bypass AbilityController; use ordinary Shift's XP setting
+            // only after teleport success and after committing the activation guards.
+            var gain = service.Balance.ShiftSkillGain.Value;
+            if (gain > 0f && !service.Skills.AddExperience(player, AbilityIds.Shift, gain))
+                service.Log.LogWarning("Successful defensive Shift could not award native skill XP.");
         }
         private void DiagnosePassive(string reason)
         {

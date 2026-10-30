@@ -43,10 +43,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             try
             {
                 // Ignore normal ZDOs before any queue entry or component allocation.
-                if(RecallLease.Read(zdo,out var marker,false)&&marker.Kind==RecallObjectKind.ReturningItem)
+                if(RecallLease.Read(zdo,out var marker,false))
                 {
-                    current.EnsureRouter();
-                    if(!TryAttach(marker.Object,marker.Owner))Receive(marker.Owner,marker.Object);
+                    Effects.RecallHandVfx.Current?.Observe(zdo,marker);
+                    if(marker.Kind==RecallObjectKind.ReturningItem)
+                    {
+                        current.EnsureRouter();
+                        if(!TryAttach(marker.Object,marker.Owner))Receive(marker.Owner,marker.Object);
+                    }
                 }
             }
             catch(System.Exception error) { current.Fail(error); }

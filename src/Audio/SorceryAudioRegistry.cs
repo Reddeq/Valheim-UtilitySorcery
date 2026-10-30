@@ -42,6 +42,24 @@ namespace ReddeqsUtilitySorcery.Audio
             }
             clips.Add(id, clip); // Cache absent/invalid assets; no per-frame retry or logging.
         }
+        internal void RegisterGenerated(string id, float[] samples, int sampleRate)
+        {
+            if (clips.ContainsKey(id) || aliases.ContainsKey(id)) throw new InvalidOperationException("Duplicate sorcery sound: " + id);
+            AudioClip clip = null;
+            try
+            {
+                clip = AudioClip.Create(id, samples.Length, 1, sampleRate, false);
+                if (!clip.SetData(samples, 0)) throw new InvalidDataException("AudioClip rejected generated PCM: " + id);
+                log.LogInfo("Generated temporary sorcery audio: " + id);
+            }
+            catch (Exception error)
+            {
+                if (clip) UnityEngine.Object.Destroy(clip);
+                clip = null;
+                log.LogWarning("Generated sorcery sound unavailable: " + id + "; " + error.Message);
+            }
+            clips.Add(id, clip);
+        }
         internal void RegisterAlias(string id, string clipId)
         {
             if (clips.ContainsKey(id) || aliases.ContainsKey(id)) throw new InvalidOperationException("Duplicate sorcery sound: " + id);

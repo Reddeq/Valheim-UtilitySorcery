@@ -5,15 +5,26 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 {
     public static class TelekinesisThrowMath
     {
-        // Positive separation is a predicted CCD contact, not penetration. Never
-        // end a throw on a separated surface the body is sliding along/leaving.
-        // Negative normal speed is motion into the other collider's surface.
+        // Keep the old directional helper for compiled callers. Production
+        // collision processing now uses SpeculativeContact for either direction.
         public static bool SpeculativeDeparture(float separation,float normalSpeed)=>
             TelekinesisBalance.Finite(separation)&&TelekinesisBalance.Finite(normalSpeed)&&separation>0.01f&&normalSpeed>=-0.01f;
+        // Speed/normal sign cannot turn a still-separated CCD prediction into a
+        // completed impact. Respect native contact skin, capped to five cm so a
+        // custom inflated contact offset cannot authorize a hit at a distance.
+        public static bool SpeculativeContact(float separation,float contactSkin)=>
+            TelekinesisBalance.Finite(separation)&&TelekinesisBalance.Finite(contactSkin)&&contactSkin>=0
+            &&separation>Mathf.Clamp(contactSkin,0.01f,0.05f);
         public static bool Finite(Vector3 value) => TelekinesisBalance.Finite(value.x)
             && TelekinesisBalance.Finite(value.y) && TelekinesisBalance.Finite(value.z);
 
         public static bool NeedsSweep(bool isItem, bool isLarge) => isItem || !isLarge;
+        public static Vector3 ContactCenter(Vector3 previous,Vector3 current,float hitDistance)
+        {
+            var delta=current-previous;
+            if(!Finite(previous)||!Finite(current)||!TelekinesisBalance.Finite(hitDistance)||delta.sqrMagnitude<0.000001f)return current;
+            return previous+delta.normalized*Mathf.Clamp(hitDistance,0,delta.magnitude);
+        }
 
         // Use the smallest half-extent instead of a bounding sphere that could hit around walls.
         public static float SweepRadius(Vector3 extents) => Finite(extents)

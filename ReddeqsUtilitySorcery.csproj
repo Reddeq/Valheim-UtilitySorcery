@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>ReddeqsUtilitySorcery</RootNamespace>
     <AssemblyName>ReddeqsUtilitySorcery</AssemblyName>
-    <Version>0.6.10</Version>
+    <Version>0.6.13</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <Import Project="Build.local.props" Condition="Exists('Build.local.props')" />
@@ -25,6 +25,7 @@
     <EmbeddedResource Include="assets/ui/trance/**/*.png" LogicalName="$([System.String]::Copy('ReddeqsUtilitySorcery.Trance.%(RecursiveDir)%(Filename)%(Extension)').Replace('\','.').Replace('/','.'))" />
     <EmbeddedResource Include="assets/audio/runic_deer_ambient.wav" LogicalName="ReddeqsUtilitySorcery.Assets.runic_deer_ambient.wav" Condition="Exists('assets/audio/runic_deer_ambient.wav')" />
     <EmbeddedResource Include="assets/audio/runic_deer_shift.wav" LogicalName="ReddeqsUtilitySorcery.Assets.runic_deer_shift.wav" Condition="Exists('assets/audio/runic_deer_shift.wav')" />
+    <EmbeddedResource Include="assets/audio/runic_bear_ambient.wav" LogicalName="ReddeqsUtilitySorcery.Assets.runic_bear_ambient.wav" Condition="Exists('assets/audio/runic_bear_ambient.wav')" />
     <None Update="Translations/**/*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="assets/audio/error.wav" LogicalName="ReddeqsUtilitySorcery.Assets.error.wav" Condition="Exists('assets/audio/error.wav')" />
     <EmbeddedResource Include="assets/audio/rune_change.wav" LogicalName="ReddeqsUtilitySorcery.Assets.rune_change.wav" Condition="Exists('assets/audio/rune_change.wav')" />

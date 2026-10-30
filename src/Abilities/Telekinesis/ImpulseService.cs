@@ -15,6 +15,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal readonly ImpulseConfig Config;
         internal ImpulseVfx Visuals;
         private readonly SorceryPersistence progression;
+        private readonly Skills.SkillService skills;
         private readonly ManualLogSource log;
         private readonly Harmony patches;
         internal bool Ready => patches != null && WeaponProjectileLaunch.Ready;
@@ -24,13 +25,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private static AccessTools.FieldRef<Projectile, Vector3> Velocity;
         private static AccessTools.FieldRef<Player, float> RegenTimer;
 
-        internal ImpulseService(ImpulseConfig config, SorceryPersistence progression, ManualLogSource log)
+        internal ImpulseService(ImpulseConfig config, SorceryPersistence progression, Skills.SkillService skills, ManualLogSource log)
         {
             // Optional API inspection fails in this constructor, not in a poisoned
             // type initializer that could also break shared launch/UI callbacks.
             Velocity = AccessTools.FieldRefAccess<Projectile, Vector3>("m_vel");
             RegenTimer = AccessTools.FieldRefAccess<Player, float>("m_eitrRegenTimer");
-            Config = config; this.progression = progression; this.log = log; Current = this;
+            Config = config; this.progression = progression; this.skills = skills; this.log = log; Current = this;
             patches = ImpulsePatchInstaller.Install(log);
         }
 
@@ -52,9 +53,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!ImpulseRules.Available(progression.Snapshot(player))) return;
 
             // Snapshot configuration once. Hot reload affects only subsequent launches.
-            var cost = Config.EitrCost.Value;
-            var speed = Config.VelocityMultiplier.Value;
-            var multiplier = Config.DirectDamageMultiplier.Value;
+            var level = skills.GetLevel(player, AbilityIds.Telekinesis);
+            var cost = Config.Cost(level);
+            var speed = Config.Velocity(level);
+            var multiplier = Config.DamageMultiplier(level);
+            var skillGain = Config.SkillGain.Value;
             var rate = Game.m_eitrRate;
             if (!ImpulseRules.ValidBalance(cost, speed, multiplier) || !ImpulseRules.CanPay(player.GetEitr(), cost, rate)) return;
             var originalVelocity = Velocity(projectile);
@@ -98,7 +101,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             if (committed)
             {
-                // The existing per-projectile payment receipt guards repeated Setup calls.
+                // The existing per-projectile payment receipt guards repeated Setup calls and XP.
+                if (skillGain > 0) skills.AddExperience(player, AbilityIds.Telekinesis, skillGain);
                 AbilityEffectEvents.Emit(AbilityEffectKind.ImpulseCommitted, player, AbilityIds.Telekinesis,
                     body, Guid.NewGuid());
                 ShockwaveLaunch.Publish(view, Guid.NewGuid(), projectile.transform.position, nextVelocity, ShockwaveAction.ImpulseProjectile);

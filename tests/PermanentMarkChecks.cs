@@ -60,15 +60,15 @@ internal static class PermanentMarkChecks
             "existing configured Mark bonus remains live without item stats");
         foreach (var skill in new[] { 0f, 50f, 100f })
         {
-            var reserve = DefensiveShiftRules.Interpolate(skill, 30, 20);
+            const float reserve = 20;
             var total = 20 + SorceryProgression.MarkEitrBonus(data, 20);
             var maximum = DefensiveShiftRules.AvailableMaximum(total, reserve, true);
-            check(maximum == 10 + skill / 10, "food plus permanent bonus is reserved once at skill " + skill);
+            check(maximum == 20, "food plus permanent bonus is reserved once at skill " + skill);
             SorceryProgression.SetMarkVisible(data, false);
             check(DefensiveShiftRules.AvailableMaximum(20 + SorceryProgression.MarkEitrBonus(data, 20), reserve, true) == maximum,
                 "hidden Mark does not change passive reserve at skill " + skill);
             var markOnly = SorceryProgression.MarkEitrBonus(data, 20);
-            check(DefensiveShiftRules.AvailableMaximum(markOnly, reserve, true) == (skill < 100 ? 20 : 0),
+            check(DefensiveShiftRules.AvailableMaximum(markOnly, reserve, true) == 0,
                 "insufficient and exact maximum Eitr preserve existing reserve rules at skill " + skill);
         }
     }

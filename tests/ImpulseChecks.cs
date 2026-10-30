@@ -170,17 +170,17 @@ internal static class ImpulseChecks
         var config = new ConfigFile(Path.Combine(root.FullName, ".tools", "impulse-check.cfg"), false) { SaveOnConfigSet = false };
         Activator.CreateInstance(Mod.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.ImpulseConfig", true),
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { config }, null);
-        check(config["Impulse", "EitrCost"].DefaultValue.Equals(10f) && config["Impulse", "VelocityMultiplier"].DefaultValue.Equals(1.75f)
-            && config["Impulse", "DirectDamageMultiplier"].DefaultValue.Equals(1.5f) && config["Impulse", "UnlockCost"].DefaultValue.Equals(5)
+        check(config["Impulse", "EitrCostAtSkill0"].DefaultValue.Equals(10f) && config["Impulse", "VelocityAtSkill100"].DefaultValue.Equals(1.75f)
+            && config["Impulse", "DamageAtSkill100"].DefaultValue.Equals(1.5f) && config["Impulse", "UnlockCost"].DefaultValue.Equals(5)
             && config["Impulse", "Enabled"].DefaultValue.Equals(true) && config["Impulse", "DebugLogging"].DefaultValue.Equals(false),
             "Impulse: all six actual bound configuration defaults match the approved balance");
         foreach (var pair in config.Where(pair => pair.Key.Key != "DebugLogging"))
             check(pair.Value.Description.Tags.Any(tag => tag != null && (tag.GetType().GetField("IsAdminOnly")?.GetValue(tag)
                 ?? tag.GetType().GetProperty("IsAdminOnly")?.GetValue(tag)) is true),
                 "Impulse: gameplay setting uses existing Jotunn server synchronization: " + pair.Key.Key);
-        check(!ConfigReloadValidation.Valid(config["Impulse", "VelocityMultiplier"], float.NaN)
-            && !ConfigReloadValidation.Valid(config["Impulse", "EitrCost"], float.PositiveInfinity)
-            && !ConfigReloadValidation.Valid(config["Impulse", "DirectDamageMultiplier"], -1f), "Impulse: hot reload rejects nonfinite and negative balance");
+        check(!ConfigReloadValidation.Valid(config["Impulse", "VelocityAtSkill100"], float.NaN)
+            && !ConfigReloadValidation.Valid(config["Impulse", "EitrCostAtSkill0"], float.PositiveInfinity)
+            && !ConfigReloadValidation.Valid(config["Impulse", "DamageAtSkill100"], -1f), "Impulse: hot reload rejects nonfinite and negative balance");
         var ability = (IUtilityAbility)Activator.CreateInstance(Mod.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisAbility", true),
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { null }, null);
         check(ability.Definition.Parameters.Count(p => p.Id == ModifierIds.Impulse) == 1, "Impulse: actual Telekinesis definition exposes its modifier to trance");
@@ -234,7 +234,7 @@ internal static class ImpulseChecks
             "Impulse: optional installer catches failure and rolls back its separate Harmony owner");
         var service = module.Types.Single(type => type.Name == "ImpulseService");
         var methods = service.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<MethodReference>();
-        check(!methods.Any(m => m.Name is "Damage" or "RaiseSkill" or "AddExperience"), "Impulse: production service adds no second damage call or Telekinesis XP");
+        check(!methods.Any(m => m.Name is "Damage" or "RaiseSkill") && methods.Count(m => m.Name == "AddExperience") == 1, "Impulse: production service awards Telekinesis XP without a second damage call");
         check(service.Methods.Single(m => m.Name == "TryEnhance").Body.Instructions.Any(i => i.Operand is MethodReference m && m.Name == "IsLocalOwner"),
             "Impulse: production payment path includes local character ownership gate");
     }

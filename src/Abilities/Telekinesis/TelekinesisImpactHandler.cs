@@ -27,6 +27,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private TelekinesisLease quick;
         private QuickThrowPathSample previousPath;
         private bool pathReady,awaitingNear,awaitingResult;
+        private bool creatureStopped;
         private string outcome="FlightEnded";
         private int modesSaved;
         private Vector3 pendingImpulse;
@@ -164,7 +165,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var normal = nearest.normal.sqrMagnitude > 0.5f ? nearest.normal : -displacement / distance;
             var otherVelocity = nearest.rigidbody ? nearest.rigidbody.GetPointVelocity(point) : Vector3.zero;
             var relative = relay.PreviousVelocity + Vector3.Cross(relay.PreviousAngular, point - relay.PreviousCenter) - otherVelocity;
-            Impact(nearest.collider, point, normal, relative);
+            var center=TelekinesisThrowMath.ContactCenter(relay.PreviousCenter,target.Body.worldCenterOfMass,nearest.distance);
+            Impact(nearest.collider, point, normal, relative,center);
             Stop();
         }
 
@@ -196,6 +198,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if(diagnostics!=null&&gap<diagnostics.ClosestDistance){diagnostics.ClosestDistance=gap;diagnostics.Closest=point;}
                 if(contact&&QuickThrowNearMiss.Enabled(quick)&&TelekinesisNetworkManager.Current.NearImpact(SessionId.ToString("N")))
                 {
+                    // Keep flying until the server validates its native path.
+                    // The successful receipt stops the source on its current owner.
                     awaitingNear=true;awaitingResult=true;outcome="NearContactRequested";Stop();return true;
                 }
                 if(reason=="OutsideNearMissTolerance"&&gap<1)outcome="NearMiss";
@@ -210,7 +214,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return false;
         }
 
-        internal void Collide(TelekinesisCollisionRelay relay, Collision collision)
+        internal void Collide(TelekinesisCollisionRelay relay, Collision collision,bool continuation=false)
         {
             if (!active) return;
             try
@@ -222,44 +226,55 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 // Unity may report the ground/wall contact in the same step an item crossed
                 // a creature. Resolve the completed segment before that contact ends its flight.
                 if (item.IsItem||forceSweep) { Sweep(); if (!active) return; }
+                var pair = Pair(relay, collider);
+                var firstDeferred=quick!=null&&!continuation&&contacts.Defer(pair);
                 var predictedOnly=true;
+                var minimumSeparation=float.PositiveInfinity;
                 for(var i=0;i<collision.contactCount;i++)
                 {
                     var contact=collision.GetContact(i);
-                    var atPoint=collision.relativeVelocity+Vector3.Cross(relay.PreviousAngular,contact.point-relay.PreviousCenter);
-                    if(collision.rigidbody)atPoint-=Vector3.Cross(collision.rigidbody.angularVelocity,contact.point-collision.rigidbody.worldCenterOfMass);
-                    if(!TelekinesisThrowMath.SpeculativeDeparture(contact.separation,Vector3.Dot(atPoint,contact.normal)))predictedOnly=false;
+                    minimumSeparation=Mathf.Min(minimumSeparation,contact.separation);
+                    if(!IsSpeculative(contact))predictedOnly=false;
                 }
-                if(quick!=null)
+                if(quick!=null&&(!predictedOnly||firstDeferred))
                 {
                     var first=collision.GetContact(0);
                     QuickThrowDiagnostics.Server(quick,"NativeContact collider="+collider.name+" type="+collider.GetType().Name
                         +" layer="+LayerMask.LayerToName(collider.gameObject.layer)+" separation="+first.separation
-                        +" relative="+collision.relativeVelocity+" normal="+first.normal+" predictedDeparture="+predictedOnly);
+                        +" minimumSeparation="+minimumSeparation+" relative="+collision.relativeVelocity+" normal="+first.normal+" speculativeOnly="+predictedOnly);
                 }
-                // The completed sweep above still wins. This affects neither real
-                // penetration nor approaching contacts, and leaves native physics intact.
+                // A completed sweep still wins. Separated predictions are deferred
+                // irrespective of velocity; approaching contacts are rechecked on Stay.
                 if(quick!=null&&predictedOnly)return;
                 var root = Projectile.FindHitObject(collider);
                 outcome=collider.GetComponentInParent<Character>()?"PhysicalContactReported":"EnvironmentImpact";
-                var pair = Pair(relay, collider);
-                if (!contacts.Enter(root.GetInstanceID(), pair, Time.time, config.RepeatImpactInterval.Value)) return;
+                var entered=quick!=null?contacts.EnterDeferred(root.GetInstanceID(),pair,Time.time,config.RepeatImpactInterval.Value)
+                    :contacts.Enter(root.GetInstanceID(),pair,Time.time,config.RepeatImpactInterval.Value);
+                if (!entered) return;
                 var selected = collision.GetContact(0);
                 var relative = collision.relativeVelocity;
                 var bestSpeed = -1f;
                 for (var i = 0; i < collision.contactCount; i++)
                 {
                     var contact = collision.GetContact(i);
+                    if(quick!=null&&IsSpeculative(contact))continue;
                     var atPoint = collision.relativeVelocity + Vector3.Cross(relay.PreviousAngular, contact.point - relay.PreviousCenter);
                     if (collision.rigidbody)
                         atPoint -= Vector3.Cross(collision.rigidbody.angularVelocity, contact.point - collision.rigidbody.worldCenterOfMass);
                     var speed = Mathf.Abs(Vector3.Dot(atPoint, contact.normal));
                     if (speed > bestSpeed) { bestSpeed = speed; selected = contact; relative = atPoint; }
                 }
+                if(bestSpeed<0){outcome="InvalidContactGeometry";Stop();return;}
                 Impact(collider, selected.point, selected.normal, relative);
                 if (!large) Stop();
             }
             catch (Exception error) { Fail(error); }
+        }
+        private static bool IsSpeculative(ContactPoint contact)
+        {
+            var own=contact.thisCollider;var other=contact.otherCollider;
+            var skin=(own?own.contactOffset:0.01f)+(other?other.contactOffset:0.01f);
+            return TelekinesisThrowMath.SpeculativeContact(contact.separation,skin);
         }
 
         internal void NativeCollision(Rigidbody body, Collision collision)
@@ -268,19 +283,43 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             foreach (var relay in relays)
                 if (relay && relay.Body == body) { Collide(relay, collision); return; }
         }
+        internal void ContinueDeferred(TelekinesisCollisionRelay relay, Collision collision)
+        {
+            if(active&&quick!=null&&collision.collider&&contacts.IsDeferred(Pair(relay,collision.collider)))Collide(relay,collision,true);
+        }
 
-        private void Impact(Collider collider, Vector3 point, Vector3 normal, Vector3 relative)
+        private void Impact(Collider collider, Vector3 point, Vector3 normal, Vector3 relative,Vector3? contactCenter=null)
         {
             if (!TelekinesisThrowMath.Finite(relative)) return;
+            var creature=quick!=null&&collider.GetComponentInParent<Character>();
+            // Capture before synchronous local damage can destroy a target/drop.
+            var center=contactCenter??target.Body.worldCenterOfMass;
             var speed = Mathf.Abs(Vector3.Dot(relative, normal));
-            if (speed < config.MinimumImpactSpeed.Value) return;
+            if (speed < config.MinimumImpactSpeed.Value)
+            {
+                if(creature){StopAtCreature(center);Stop();}
+                return;
+            }
             if (TelekinesisNetworkManager.Current)
             {
                 awaitingResult=quick!=null;
                 TelekinesisNetworkManager.Current.Impact(SessionId.ToString("N"), collider, point, normal, relative);
             }
+            // Send the captured impact velocity first. Stopping is only the
+            // collision response; it cannot reduce damage or submit another hit.
+            if(creature)StopAtCreature(center);
             // Confirmation and item mutation run through the server, after this physics callback.
-            if (item.IsItem) Stop();
+            if (item.IsItem||creature) Stop();
+        }
+        private void StopAtCreature(Vector3 center)
+        {
+            if(quick==null||creatureStopped||!TelekinesisThrowMath.Finite(center)||!target.Body
+                ||!target.View||!target.View.IsValid()||!target.View.IsOwner())return;
+            creatureStopped=true;
+            steering?.Stop("CreatureImpact");
+            // The sweep may have crossed the target during the last physics step.
+            // Rewind only within that completed segment, using a physics pose.
+            TelekinesisImpactStop.Apply(target,center);
         }
 
         internal void Separated(TelekinesisCollisionRelay relay, Collision collision)

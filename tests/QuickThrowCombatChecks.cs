@@ -82,17 +82,77 @@ internal static class QuickThrowCombatChecks
         check(cancelled.Transition(TelekinesisPhase.Released)&&!cancelled.Transition(TelekinesisPhase.Launching)&&!cancelled.AcceptImpact(1),
             "Quick combat: death/disconnect/denied preparation cannot resume launch or damage");
         Stabilization(check);
+        DeferredContactChecks(check);
+        CreatureStopChecks(check);
         HealthAndGeometry(check);
         Inspect(check);
+    }
+    private static void CreatureStopChecks(Action<bool,string> check)
+    {
+        var previous=new Vector3(1,2,3);var current=new Vector3(1,2,4);
+        check(TelekinesisThrowMath.ContactCenter(previous,current,0.25f)==new Vector3(1,2,3.25f),
+            "Quick stop: swept contact places the body on the actual completed segment before the creature");
+        check(TelekinesisThrowMath.ContactCenter(previous,current,0)==previous
+            &&TelekinesisThrowMath.ContactCenter(previous,current,10)==current
+            &&TelekinesisThrowMath.ContactCenter(previous,current,-1)==previous,
+            "Quick stop: contact placement cannot rewind before the last pose or advance beyond the completed step");
+        check(TelekinesisThrowMath.ContactCenter(previous,previous,1)==previous
+            &&TelekinesisThrowMath.ContactCenter(previous,current,float.NaN)==current,
+            "Quick stop: zero travel and invalid distance do not manufacture a remote collision position");
+        var diagonal=new Vector3(2,4,5);var distance=Vector3.Distance(previous,diagonal);
+        foreach(var fraction in new[]{0f,0.1f,0.5f,1f})
+        {
+            var point=TelekinesisThrowMath.ContactCenter(previous,diagonal,distance*fraction);
+            check(Vector3.Distance(point,previous)<=distance+0.0001f&&Vector3.Distance(point,diagonal)<=distance+0.0001f,
+                "Quick stop: diagonal/vertical stop remains within the recorded physics segment "+fraction);
+        }
+    }
+    private static void DeferredContactChecks(Action<bool,string> check)
+    {
+        // Actual failures in Test: the directional filter treated separated CCD
+        // predictions as completed impacts for these velocities and normals.
+        foreach(var sample in new[]{
+            (0.8190635f,new Vector3(-21.11f,-5.92f,-44.80f),new Vector3(0.05f,0.99f,-0.15f)),
+            (0.9957194f,new Vector3(-15.49f,-5.87f,-46.48f),new Vector3(-0.21f,0.98f,0.02f)),
+            (0.8002623f,new Vector3(-35.03f,-6.16f,-34.62f),new Vector3(0.09f,0.98f,-0.19f))})
+        {
+            var normalSpeed=Vector3.Dot(sample.Item2,sample.Item3);
+            check(!TelekinesisThrowMath.SpeculativeDeparture(sample.Item1,normalSpeed)
+                &&TelekinesisThrowMath.SpeculativeContact(sample.Item1,0.02f),"Quick contact: recorded approaching CCD prediction is deferred while surfaces remain apart");
+        }
+        check(!TelekinesisThrowMath.SpeculativeContact(0.015f,0.02f)&&!TelekinesisThrowMath.SpeculativeContact(0.02f,0.02f),
+            "Quick contact: native skin contact is processed even with positive separation");
+        check(!TelekinesisThrowMath.SpeculativeContact(0,0.02f)&&!TelekinesisThrowMath.SpeculativeContact(-0.01f,0.02f),
+            "Quick contact: touching or penetrating floor/wall remains a real obstacle");
+        check(TelekinesisThrowMath.SpeculativeContact(0.8f,1)&&!TelekinesisThrowMath.SpeculativeContact(float.NaN,0.02f)
+            &&!TelekinesisThrowMath.SpeculativeContact(0.8f,float.PositiveInfinity),"Quick contact: skin is capped and invalid evidence fails conservatively");
+        var ledger=new TelekinesisContactLedger();const long pair=100;
+        check(ledger.Defer(pair)&&ledger.IsDeferred(pair)&&!ledger.Defer(pair),"Quick contact: speculative Enter records one pending pair without duplicate logging");
+        for(var i=0;i<20;i++)check(ledger.IsDeferred(pair),"Quick contact: separated Stay retains pending state without consuming contact budget");
+        check(ledger.EnterDeferred(10,pair,1,0.25f)&&!ledger.IsDeferred(pair),"Quick contact: later real Stay earns exactly one actual hit");
+        check(!ledger.IsDeferred(pair),"Quick contact: accepted contact stops Stay forwarding before it can inflate pair counts");
+        ledger.Exit(pair,1.1f);
+        check(!ledger.EnterDeferred(10,pair,1.2f,0.25f),"Quick contact: ordinary Stay after first compound Exit cannot create another hit");
+        ledger.Exit(pair,1.1f);
+        check(ledger.Enter(10,pair,1.4f,0.25f),"Quick contact: two compound Exit events balance two native Enter events after many deferred Stay callbacks");
+        var missed=new TelekinesisContactLedger();missed.Defer(pair);missed.Exit(pair,1);
+        check(!missed.IsDeferred(pair)&&missed.Enter(10,pair,1,0.25f),"Quick contact: speculative exit clears pending pair without inventing a hit or cooldown");
+        var independent=new TelekinesisContactLedger();independent.Defer(100);independent.Defer(101);independent.Exit(100,1);
+        check(!independent.IsDeferred(100)&&independent.IsDeferred(101),"Quick contact: different obstacles have independent pending state");
+        var mixed=new TelekinesisContactLedger();mixed.Defer(pair);mixed.EnterDeferred(10,pair,0,0.25f);mixed.Defer(pair);
+        mixed.Exit(pair,0.1f);
+        check(!mixed.IsDeferred(pair)&&!mixed.Enter(10,pair,0.5f,0.25f),"Quick contact: deferred compound exit does not release another shape's real contact");
+        mixed.Exit(pair,0.6f);mixed.Exit(pair,0.6f);
+        check(mixed.Enter(10,pair,1,0.25f),"Quick contact: mixed native entries still require all exits before a new impact");
     }
     private static void HealthAndGeometry(Action<bool,string> check)
     {
         check(TelekinesisThrowMath.SpeculativeDeparture(0.03f,0)&&TelekinesisThrowMath.SpeculativeDeparture(0.03f,3),
-            "Quick contact: separated tangent/departing speculative contacts do not finish flight");
+            "Quick legacy helper: separated tangent/departing directional classification is retained");
         check(!TelekinesisThrowMath.SpeculativeDeparture(0.03f,-5)&&!TelekinesisThrowMath.SpeculativeDeparture(-0.001f,3)
-            &&!TelekinesisThrowMath.SpeculativeDeparture(0,0),"Quick contact: approaching, penetrating and touching contacts retain normal processing");
+            &&!TelekinesisThrowMath.SpeculativeDeparture(0,0),"Quick legacy helper: directional API retains its previous results; actual processing uses the separation rule");
         check(!TelekinesisThrowMath.SpeculativeDeparture(float.NaN,0)&&!TelekinesisThrowMath.SpeculativeDeparture(1,float.NaN),
-            "Quick contact: uncertain contact data cannot bypass collision processing");
+            "Quick legacy helper: invalid directional inputs retain conservative classification");
         check(QuickThrowTargetHealth.Decision(true,false,40,true,40)=="TargetConfirmed","Quick health: live character with native positive health confirmed");
         check(QuickThrowTargetHealth.Decision(true,false,40,false,0)=="TargetConfirmed","Quick health: full-health spawn with removed ZDO float uses live native health");
         check(QuickThrowTargetHealth.Decision(true,false,0,true,0)=="TargetDead","Quick health: explicit zero is not treated as transient missing data, matching GetHealth");
@@ -225,6 +285,36 @@ internal static class QuickThrowCombatChecks
         check(Method("TelekinesisServer","Receive").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="NearAttempted")
             &&Method("QuickThrowNearMiss","Contact").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="TargetOwner"),"Quick 062: duplicate near requests and target ownership discontinuities are explicitly rejected");
         check(Calls(Method("TelekinesisNetworkManager","Update"),"QuickThrowService","Publish"),"Quick 062: availability flag is republished periodically, not only at the first throw");
+        check(Calls(Method("TelekinesisImpactHandler","Sweep"),"TelekinesisThrowMath","ContactCenter")
+            &&Calls(Method("TelekinesisImpactHandler","Impact"),"TelekinesisImpactHandler","StopAtCreature")
+            &&Calls(Method("TelekinesisImpactHandler","StopAtCreature"),"TelekinesisImpactStop","Apply"),
+            "Quick stop: real swept and native contacts use scoped collision response");
+        check(Calls(Method("TelekinesisServer","Receipt"),"TelekinesisImpactStop","Apply")
+            &&Calls(Method("TelekinesisNetworkManager","ReceiveReply"),"TelekinesisImpactStop","Apply")
+            &&!Calls(Method("TelekinesisImpactHandler","CheckNearContact"),"TelekinesisImpactStop","Apply"),
+            "Quick stop: assisted contact is stopped only after the existing successful receipt, keeping its motion witness intact");
+        var impactInstructions=Method("TelekinesisImpactHandler","Impact").Body.Instructions;
+        var requestIndex=impactInstructions.ToList().FindIndex(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="TelekinesisNetworkManager"&&m.Name=="Impact");
+        check(requestIndex>=0&&impactInstructions.Skip(requestIndex+1).Any(i=>i.Operand is MethodReference m&&m.Name=="StopAtCreature"),
+            "Quick stop: original impact velocity is submitted before the body is stopped");
+        var stop=Method("TelekinesisImpactStop","Apply");
+        check(Calls(stop,"ZNetView","IsOwner")&&Calls(stop,"Rigidbody","set_position")
+            &&Calls(stop,"Rigidbody","set_linearVelocity")&&Calls(stop,"Rigidbody","set_angularVelocity")
+            &&Calls(stop,"ZDO","SetPosition")&&Calls(stop,"ZDOMan","ForceSendZDO"),
+            "Quick stop: only the native owner stops and synchronizes the existing physics body");
+        check(!Calls(stop,"Transform","set_position")&&!Calls(stop,"Rigidbody","set_isKinematic")
+            &&!Calls(stop,"Rigidbody","set_useGravity")&&!Calls(stop,"TelekinesisNetworkManager","Impact")
+            &&Method("TelekinesisImpactHandler","StopAtCreature").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="creatureStopped"),
+            "Quick stop: response is idempotent, preserves gravity/dynamic mode, and cannot submit another hit");
+        var collisionInstructions=Method("TelekinesisImpactHandler","Collide").Body.Instructions;
+        var sweepIndex=collisionInstructions.ToList().FindIndex(i=>i.Operand is MethodReference m&&m.Name=="Sweep");
+        var filterIndex=collisionInstructions.ToList().FindIndex(i=>i.Operand is MethodReference m&&m.Name=="IsSpeculative");
+        check(sweepIndex>=0&&filterIndex>sweepIndex&&Calls(Method("TelekinesisImpactHandler","IsSpeculative"),"Collider","get_contactOffset"),
+            "Quick contact: completed sweep precedes native-skin filtering in the compiled handler");
+        check(Calls(Method("TelekinesisCollisionRelay","OnCollisionStay"),"TelekinesisImpactHandler","ContinueDeferred")
+            &&Calls(Method("TelekinesisImpactHandler","ContinueDeferred"),"TelekinesisContactLedger","IsDeferred")
+            &&Calls(Method("TelekinesisImpactHandler","Collide"),"TelekinesisContactLedger","EnterDeferred"),
+            "Quick contact: actual Stay callback rechecks only pending pairs, including native ImpactEffect bodies");
         check(!Calls(Method("TelekinesisImpactHandler","CheckNearContact"),"QuickThrowDiagnostics","Log")
             &&!Calls(Method("QuickThrowSteering","Tick"),"QuickThrowDiagnostics","Log")
             &&Method("QuickThrowDiagnostics","ActualLaunch").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="launchLogged"),

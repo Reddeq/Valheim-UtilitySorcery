@@ -84,10 +84,10 @@ internal static class AbilitySkillChecks
         foreach (var shiftLevel in new[] { 0f, 50f, 100f })
         {
             native[AbilityIds.Shift].m_level = shiftLevel;
-            var reserve = DefensiveShiftRules.Interpolate(shiftLevel, 30, 20);
-            check(reserve == 30 - shiftLevel / 10
-                && DefensiveShiftRules.AvailableMaximum(100, reserve, true) == 70 + shiftLevel / 10,
-                "passive reservation preserves exact endpoints/midpoint at Shift " + shiftLevel);
+            var cooldown = DefensiveShiftRules.Interpolate(shiftLevel, 20, 10);
+            check(cooldown == 20 - shiftLevel / 10
+                && DefensiveShiftRules.AvailableMaximum(100, 20, true) == 80,
+                "passive cooldown scales while reserve stays fixed at Shift " + shiftLevel);
             foreach (var teleLevel in new[] { 0f, 50f, 100f })
             {
                 native[AbilityIds.Telekinesis].m_level = teleLevel;
@@ -200,10 +200,25 @@ internal static class AbilitySkillChecks
         var shift = Read("Abilities/Shift/ShiftAbility.cs");
         check(shift.Contains("ShiftBalance.Interpolate(context.SkillLevel") && !shift.Contains("SelectedAbility"),
             "ordinary/air/offensive Shift share their cast-specific native level");
-        foreach (var file in new[] { "DefensiveShiftController.cs", "DefensiveShiftService.cs" })
-            check(Read("Abilities/Shift/" + file).Contains("Skills.GetLevel(player, AbilityIds.Shift)")
-                && !Read("Abilities/Shift/" + file).Contains("AddExperience("),
-                "defense uses Shift explicitly without adding defensive XP: " + file);
+        check(Read("Abilities/Shift/DefensiveShiftController.cs").Contains("Skills.GetLevel(player, AbilityIds.Shift)"),
+            "defensive costs and cooldown use Shift level explicitly");
+        var reserveService = Read("Abilities/Shift/DefensiveShiftService.cs");
+        check(reserveService.Contains("var reserve = Config.PassiveDefensiveShiftEitrReserve.Value;")
+            && !reserveService.Contains("Skills.GetLevel("), "passive reservation no longer depends on skill level");
+        var defense = Read("Abilities/Shift/DefensiveShiftController.cs");
+        check(defense.Contains("var gain = service.Balance.ShiftSkillGain.Value;")
+            && defense.Contains("gain > 0f && !service.Skills.AddExperience(player, AbilityIds.Shift, gain)"),
+            "defensive activations share ordinary Shift XP configuration and explicit skill identity");
+        var passiveStart = defense.IndexOf("internal bool TryPrevent", StringComparison.Ordinal);
+        var activeDefense = defense.Substring(0, passiveStart);
+        var passiveDefense = defense.Substring(passiveStart);
+        foreach (var path in new[] { activeDefense, passiveDefense })
+            check(path.IndexOf("if (!teleport.Execute", StringComparison.Ordinal) < path.IndexOf("AwardShiftExperience();", StringComparison.Ordinal)
+                && path.IndexOf("AwardShiftExperience();", StringComparison.Ordinal) >= 0,
+                "defensive XP is awarded after successful teleport, outside rejected paths");
+        check(passiveDefense.IndexOf("lastPassiveFrame = Time.frameCount;", StringComparison.Ordinal)
+            < passiveDefense.IndexOf("AwardShiftExperience();", StringComparison.Ordinal),
+            "passive activation guard is committed before XP can refresh skill-dependent state");
         check(Read("Abilities/Shift/DefensiveShiftHooks.cs").Contains("IsSkillForAbility(skillType, AbilityIds.Shift)"),
             "only Shift skill gain triggers passive reserve refresh");
         var session = Read("Abilities/Telekinesis/TelekinesisSession.cs");
@@ -215,7 +230,7 @@ internal static class AbilitySkillChecks
             "repeated/interrupted session completion cannot grant hold XP twice");
         var launch = Read("Abilities/Telekinesis/TelekinesisThrowController.cs");
         check(launch.Contains("skills.GetLevel(player, AbilityIds.Telekinesis)")
-            && launch.Contains("skills.AddExperience(player, AbilityIds.Telekinesis, config.XPPerThrow.Value)")
+            && launch.Contains("skills.AddExperience(player, AbilityIds.Telekinesis, skillGain)")
             && launch.IndexOf("target.ApplyImpulse(impulse)", StringComparison.Ordinal) < launch.IndexOf("skills.AddExperience", StringComparison.Ordinal),
             "throw level and successful-impulse XP are explicitly Telekinesis");
         check(session.Contains("launched = true;") && session.Contains("return AbilityResult.Failed(AbilityFailure.Pending);")
