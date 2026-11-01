@@ -1,3 +1,5 @@
+> Runic Deer spawn update 01.11.2026: natural spawning now allows Meadows and Black Forest via one combined native biome mask. Existing spawn chance (5%), interval (600 s), nearby cap (2), group size (1), level, drop and gameplay rules are unchanged. One shared spawn row avoids doubling spawn attempts and independent caps on biome borders. Validate both biomes, exclusion of other biomes, config reload, world reload and remote/dedicated spawning in Valheim.
+
 > Offensive Shift buff update 31.10.2026: only a successful rear-target teleport grants a visible native status effect (same modifier icon), lasting 3 seconds. It boosts one whole melee swing by 10 to 25 percent, linearly in Shift skill, captured before cast XP. The first melee execution consumes it even on a miss; all targets of that swing receive the native multiplier. Projectile and magical attacks neither consume nor benefit. Reapplication refreshes without stacking. Configurable duration and bonus endpoints; existing saves, costs, XP and targeting/fallback are unchanged. No new RPC; owner computes native outgoing HitData, normal target authority/PvP/resistances remain in place.
 
 > Skill update 27.10.2026: section 4 and ABILITY_SKILLS.md replace the previous shared-skill design. All Shift formulas read Shift level; all Telekinesis formulas read Telekinesis level. Later historical singular-skill references are interpreted per ability.
@@ -1342,7 +1344,7 @@ both learning dusts use the level-1 workbench explicitly.
 native NeckTailGrilled world model and inventory sprite with violet Shift glow.
 A level-1 cauldron consumes four NeckTailGrilled and one TremblingDust to produce
 four items. RU description: «Так и норовит выбраться наружу.» EN: “Always trying to
-wriggle its way out.” Food properties are unchanged: configurable health 35,
-stamina 12, Eitr 15 and duration 1200 seconds by default, weight 1 and stack 20.
+wriggle its way out.” Food defaults match NeckTailGrilled with added Eitr: health 25,
+stamina 8, Eitr 25 and duration 1200 seconds; native regeneration 2 HP/10s, weight 0.5 and stack 20.
 The four Food configuration keys are named TremblingNeckTailHealth/Stamina/Eitr/Duration.
 Other native food behaviour is retained. No previous item aliases or save migration are required.

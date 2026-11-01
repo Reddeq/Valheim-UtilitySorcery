@@ -46,7 +46,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                 var antler = PrefabManager.Instance.GetPrefab(SorceryPrefabIds.Items.RunicAntler);
                 if (!antler || !PrefabManager.Instance.GetPrefab("Deer")) return;
                 var creatureConfig = new CreatureConfig { Name = SorceryLocalizationKeys.Creatures.RunicDeerName };
-                creatureConfig.AddSpawnConfig(new SpawnConfig { Name = SorceryPrefabIds.Creatures.RunicDeer, Biome = Heightmap.Biome.BlackForest,
+                creatureConfig.AddSpawnConfig(new SpawnConfig { Name = SorceryPrefabIds.Creatures.RunicDeer, Biome = Heightmap.Biome.BlackForest | Heightmap.Biome.Meadows,
                     WorldSpawnEnabled = Config.Enabled.Value, SpawnChance = Config.SpawnChance.Value, SpawnInterval = Config.SpawnInterval.Value,
                     MaxSpawned = Config.MaxSpawned.Value, MinGroupSize = 1, MaxGroupSize = Config.GroupSize.Value,
                     MinLevel = 1, MaxLevel = 1, HuntPlayer = false, MinAltitude = 0.5f, MaxTilt = 35 });
@@ -63,7 +63,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                 creature.Prefab.AddComponent<RunicDeerPresentation>();
                 if (!CreatureManager.Instance.AddCreature(creature)) throw new InvalidOperationException("Runic Deer registration rejected.");
                 Creature = creature;
-                Log.LogInfo("Registered " + SorceryPrefabIds.Creatures.RunicDeer + ", native Deer model/stats/AI/drops; natural biome Black Forest only.");
+                Log.LogInfo("Registered " + SorceryPrefabIds.Creatures.RunicDeer + ", native Deer model/stats/AI/drops; natural biomes Black Forest and Meadows.");
             }
             catch (Exception error) { Log.LogError("Runic Deer registration failed: " + error); }
         }

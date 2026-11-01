@@ -10,7 +10,7 @@ namespace ReddeqsUtilitySorcery.Creatures
         internal RunicDeerConfig(ConfigFile file)
         {
             const string s = SorceryConfigSections.RunicDeer;
-            Enabled = ConfigBindings.Server(file, s, "Enabled", true, "Enable natural Black Forest spawns. Does not remove existing deer.");
+            Enabled = ConfigBindings.Server(file, s, "Enabled", true, "Enable natural Black Forest and Meadows spawns. Does not remove existing deer.");
             SpawnChance = Number(file, "SpawnChance", 5, 0, 100, "Percent chance per native spawn attempt; provisional balance.");
             SpawnInterval = Number(file, "SpawnInterval", 600, 10, 3600, "Seconds between native spawn attempts.");
             MaxSpawned = ConfigBindings.Server(file, s, "MaxSpawned", 2, new ConfigDescription("Native nearby spawn cap.", new AcceptableValueRange<int>(1, 20)));

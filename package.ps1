@@ -43,6 +43,8 @@ $files = [ordered]@{
     'icon.png' = $iconPath
     "$pluginFolder/UtilitySorcery.dll" = $dllPath
 }
+$changelogPath = Join-Path $PSScriptRoot 'CHANGELOG.md'
+if (Test-Path -LiteralPath $changelogPath) { $files['CHANGELOG.md'] = $changelogPath }
 $translationsRoot = Join-Path $PSScriptRoot 'Translations'
 foreach ($file in Get-ChildItem -LiteralPath $translationsRoot -Recurse -Filter '*.json' | Sort-Object FullName) {
     $relative = $file.FullName.Substring($translationsRoot.Length + 1).Replace('\', '/')

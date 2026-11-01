@@ -120,6 +120,7 @@ try {
     Assert-Check ($finish.parts[0].ETag -eq '"first"' -and $finish.parts[1].PartNumber -eq 2) 'Finish request has ETag and PartNumber receipts'
     $submit = [Text.Encoding]::UTF8.GetString($test.Handler.Requests[5].Body) | ConvertFrom-Json
     Assert-Check ($submit.author_name -eq 'example' -and $submit.community_categories.valheim[0] -eq 'mods') 'Submit preserves namespace and community categories'
+    Assert-Check ('categories' -notin $submit.PSObject.Properties.Name) 'Thunderstore omits legacy categories resolved against the wrong default community'
     Assert-Check (-not ([IO.File]::ReadAllText($receiptPath).Contains('test-token'))) 'Publishing receipt contains no credential'
 } finally { $test.Client.Dispose() }
 
@@ -195,4 +196,21 @@ if ($IsWindows) {
     Assert-Check ($restored.Thunderstore -is [Security.SecureString]) 'Windows DPAPI credentials round-trip as SecureString'
     Assert-Check (-not ([IO.File]::ReadAllText($credentialsPath).Contains('test-token-not-a-real-credential'))) 'Credential file contains no plaintext test token'
 }
+function Write-RepackFixture([string]$Path, [string[]]$Dependencies, [string]$Payload) {
+    $zip=[IO.Compression.ZipFile]::Open($Path,[IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach($entry in @(@{Name='manifest.json';Text=(@{name='Example';version_number='1.2.3';dependencies=$Dependencies}|ConvertTo-Json -Compress)},@{Name='payload.txt';Text=$Payload})) {
+            $writer=[IO.StreamWriter]::new($zip.CreateEntry($entry.Name).Open())
+            try{$writer.Write($entry.Text)}finally{$writer.Dispose()}
+        }
+    }finally{$zip.Dispose()}
+}
+$original=Join-Path $directory 'original.zip';$normalized=Join-Path $directory 'normalized.zip';$altered=Join-Path $directory 'altered.zip'
+Write-RepackFixture $original @('denikson-BepInExPack_Valheim-5.4.2351','ValheimModding-Jotunn-2.30.2') 'identical content'
+Write-RepackFixture $normalized @('ValheimModding-Jotunn-2.30.2') 'identical content'
+Write-RepackFixture $altered @('ValheimModding-Jotunn-2.30.2') 'changed content'
+$stream=[IO.File]::OpenRead($normalized)
+try{Test-HexiumRepack $original $stream;Assert-Check $true 'Hexium may remove only its assumed BepInExPack dependency'}finally{$stream.Dispose()}
+$stream=[IO.File]::OpenRead($altered)
+try{Assert-Fails {Test-HexiumRepack $original $stream} 'Hexium file differs'}finally{$stream.Dispose()}
 Write-Output "Passed $script:checks publishing checks. No live upload requests were made."

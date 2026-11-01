@@ -28,6 +28,12 @@ function New-PublishingClient {
     $handler = [Net.Http.HttpClientHandler]::new()
     # Never forward a team token through a redirect to another origin.
     $handler.AllowAutoRedirect = $false
+    $networkPath = Join-Path (Split-Path -Parent $PSScriptRoot) '.tools/publishing/network.json'
+    if (Test-Path -LiteralPath $networkPath) {
+        $network = Get-Content -LiteralPath $networkPath -Raw | ConvertFrom-Json
+        $handler.Proxy = [Net.WebProxy]::new([uri]$network.proxy)
+        $handler.UseProxy = $true
+    }
     $client = [Net.Http.HttpClient]::new($handler)
     $client.Timeout = [TimeSpan]::FromMinutes(10)
     $client.DefaultRequestHeaders.UserAgent.ParseAdd('UtilitySorcery-Release/1.0')
@@ -77,7 +83,7 @@ function Assert-PublishingResponse {
 
 function Get-PublishedVersion {
     param($Client, $Platform, [string]$Name, [string]$Version)
-    $result = Invoke-PublishingApi -Client $Client -Repository $Platform.repository -Path "/api/experimental/package/$($Platform.namespace)/$Name/$Version/"
+    $result = Invoke-PublishingApi -Client $Client -Repository $Platform.repository -Path "/api/experimental/package/$($Platform.namespace)/$Name/$Version/?release_check=$([DateTime]::UtcNow.Ticks)"
     if ($result.Status -eq 404) { return $null }
     Assert-PublishingResponse $result 'Read published version'
     if ($result.Data.namespace -cne $Platform.namespace -or $result.Data.name -cne $Name -or $result.Data.version_number -cne $Version) {
@@ -178,8 +184,40 @@ function Write-PublishingReceipt {
     Move-Item -LiteralPath "$Path.tmp" -Destination $Path -Force
 }
 
+function Test-HexiumRepack {
+    param([string]$LocalPath, [IO.Stream]$RemoteStream)
+    $local = [IO.Compression.ZipFile]::OpenRead($LocalPath)
+    $remote = [IO.Compression.ZipArchive]::new($RemoteStream, [IO.Compression.ZipArchiveMode]::Read, $true)
+    try {
+        if ($local.Entries.Count -ne $remote.Entries.Count) { throw 'Hexium repack has a different file count.' }
+        foreach ($entry in $local.Entries) {
+            $other = $remote.GetEntry($entry.FullName)
+            if (-not $other) { throw "Hexium repack is missing $($entry.FullName)." }
+            if ($entry.FullName -eq 'manifest.json') {
+                $aReader=[IO.StreamReader]::new($entry.Open()); $bReader=[IO.StreamReader]::new($other.Open())
+                try { $a=$aReader.ReadToEnd()|ConvertFrom-Json -AsHashtable; $b=$bReader.ReadToEnd()|ConvertFrom-Json -AsHashtable }
+                finally { $aReader.Dispose();$bReader.Dispose() }
+                if ((($a.Keys|Sort-Object) -join ',') -cne (($b.Keys|Sort-Object) -join ',')) { throw 'Hexium manifest fields changed.' }
+                foreach ($key in $a.Keys) {
+                    # Hexium officially removes the assumed BepInExPack dependency.
+                    $left=$a[$key];$right=$b[$key]
+                    if ($key -eq 'dependencies') {
+                        $left=@($left|Where-Object {$_ -notmatch '^denikson-BepInExPack_Valheim-'}|Sort-Object)
+                        $right=@($right|Where-Object {$_ -notmatch '^denikson-BepInExPack_Valheim-'}|Sort-Object)
+                    }
+                    if (($left|ConvertTo-Json -Depth 12 -Compress) -cne ($right|ConvertTo-Json -Depth 12 -Compress)) { throw "Unexpected Hexium manifest change: $key" }
+                }
+            } else {
+                $aStream=$entry.Open();$bStream=$other.Open();$sha=[Security.Cryptography.SHA256]::Create()
+                try { if ([Convert]::ToHexString($sha.ComputeHash($aStream)) -cne [Convert]::ToHexString($sha.ComputeHash($bStream))) { throw "Hexium file differs: $($entry.FullName)" } }
+                finally {$aStream.Dispose();$bStream.Dispose();$sha.Dispose()}
+            }
+        }
+    } finally {$remote.Dispose();$local.Dispose()}
+}
+
 function Test-RemoteArchive {
-    param($Client, [string]$Url, [string]$ExpectedHash)
+    param($Client, [string]$Url, [string]$ExpectedHash, [string]$LocalArchivePath, [switch]$AllowHexiumRepack)
     $uri = [uri]$Url
     if ($uri.Scheme -ne 'https' -or $uri.UserInfo) { throw 'Repository returned an invalid HTTPS download URL.' }
     # No credentials accompany package downloads or presigned chunk requests.
@@ -198,9 +236,62 @@ function Test-RemoteArchive {
         if (-not $response.IsSuccessStatusCode) { throw "Remote archive verification failed: HTTP $([int]$response.StatusCode)." }
         $stream = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
         $sha = [Security.Cryptography.SHA256]::Create()
-        try { $hash = [Convert]::ToHexString($sha.ComputeHash($stream)) } finally { $sha.Dispose(); $stream.Dispose() }
-        if ($hash -cne $ExpectedHash) { throw 'This version exists remotely with different ZIP bytes. Use a new version; it will not be overwritten.' }
+        $buffer=$null
+        try {
+            if ($AllowHexiumRepack) { $buffer=[IO.MemoryStream]::new();$stream.CopyTo($buffer);$buffer.Position=0;$hash=[Convert]::ToHexString($sha.ComputeHash($buffer)) }
+            else { $hash = [Convert]::ToHexString($sha.ComputeHash($stream)) }
+            if ($hash -cne $ExpectedHash) {
+                if ($AllowHexiumRepack -and $LocalArchivePath -and $uri.Host -eq 'cdn.hexium.gg') {
+                    $buffer.Position=0;Test-HexiumRepack $LocalArchivePath $buffer
+                    Write-Output 'Hexium archive contents verified; only ZIP packaging and the assumed BepInEx dependency may differ.'
+                } else { throw 'This version exists remotely with different ZIP bytes. Use a new version; it will not be overwritten.' }
+            }
+        } finally { if($buffer){$buffer.Dispose()};$sha.Dispose();$stream.Dispose() }
     } finally { if ($response) { $response.Dispose() } }
+}
+
+function Send-PublishingChunkWithCurl {
+    param([uri]$Uri, [byte[]]$Bytes, [int]$PartNumber, [string]$Md5)
+    $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
+    if (-not $curl) { throw 'Native chunk transfer failed and Windows curl is unavailable.' }
+    $temporaryChunk = Join-Path ([IO.Path]::GetTempPath()) ("UtilitySorcery-chunk-$([guid]::NewGuid().ToString('N')).bin")
+    $process = [Diagnostics.Process]::new()
+    try {
+        [IO.File]::WriteAllBytes($temporaryChunk, $Bytes)
+        $process.StartInfo = [Diagnostics.ProcessStartInfo]::new($curl.Source, '--silent --show-error --http1.1 --limit-rate 1M --connect-timeout 30 --max-time 300 --config -')
+        $process.StartInfo.UseShellExecute = $false
+        $process.StartInfo.CreateNoWindow = $true
+        $process.StartInfo.RedirectStandardInput = $true
+        $process.StartInfo.RedirectStandardOutput = $true
+        $process.StartInfo.RedirectStandardError = $true
+        [void]$process.Start()
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        # Signed URL goes through stdin, never command arguments or a config file.
+        $settings = @(
+            ('url = "{0}"' -f $Uri.AbsoluteUri), 'request = "PUT"',
+            ('upload-file = "{0}"' -f $temporaryChunk.Replace('\','/')),
+            ('header = "Content-MD5: {0}"' -f $Md5), 'header = "Expect: 100-continue"',
+            'header = "Content-Type: application/octet-stream"',
+            'dump-header = "-"', 'output = "NUL"', 'write-out = "\n%{http_code}"'
+        )
+        $networkPath = Join-Path (Split-Path -Parent $PSScriptRoot) '.tools/publishing/network.json'
+        if (Test-Path -LiteralPath $networkPath) {
+            $network = Get-Content -LiteralPath $networkPath -Raw | ConvertFrom-Json
+            $settings += ('proxy = "{0}"' -f ($network.proxy -replace '^socks5:', 'socks5h:'))
+        }
+        $settings = $settings -join "`n"
+        $process.StandardInput.WriteLine($settings)
+        $process.StandardInput.Close()
+        $process.WaitForExit()
+        $headers = $stdout.GetAwaiter().GetResult()
+        $transportError = $stderr.GetAwaiter().GetResult() -replace 'https?://\S+', '[URL omitted]'
+        if ($process.ExitCode -ne 0) { throw "Chunk $PartNumber curl transfer failed (exit $($process.ExitCode)): $transportError" }
+        $status = [regex]::Match($headers, '(?m)^(\d{3})$').Groups[1].Value
+        $etag = [regex]::Match($headers, '(?im)^ETag:\s*([^\r\n]+)').Groups[1].Value.Trim()
+        if ($status -notmatch '^2\d\d$' -or -not $etag) { throw "Chunk $PartNumber curl response failed: HTTP $status or missing ETag." }
+        return @{ETag=$etag;PartNumber=$PartNumber}
+    } finally { $process.Dispose(); if (Test-Path -LiteralPath $temporaryChunk) { Remove-Item -LiteralPath $temporaryChunk } }
 }
 
 function Send-PublishingChunk {
@@ -222,7 +313,11 @@ function Send-PublishingChunk {
     $response = $null
     try {
         try { $response = $Client.SendAsync($request).GetAwaiter().GetResult() }
-        catch { throw "Chunk $($Part.part_number) transfer failed. Signed URLs are omitted from logs." }
+        catch {
+            # Retrying a storage part is idempotent; no package submission occurs here.
+            Write-Warning "Retrying chunk $($Part.part_number) via Windows curl after native transport failure."
+            return Send-PublishingChunkWithCurl $uri $bytes ([int]$Part.part_number) ([Convert]::ToBase64String($request.Content.Headers.ContentMD5))
+        }
         if (-not $response.IsSuccessStatusCode -or -not $response.Headers.ETag) { throw "Chunk $($Part.part_number) failed or returned no ETag." }
         return @{ ETag=$response.Headers.ETag.Tag; PartNumber=[int]$Part.part_number }
     } finally { if ($response) { $response.Dispose() }; $request.Dispose() }
@@ -232,7 +327,7 @@ function Publish-ReleaseArchive {
     param($Client, [string]$Name, $Platform, [string]$Community, [Security.SecureString]$Token,
         $Archive, [string]$ReceiptPath)
     $receipt = @{ target=$Name; namespace=$Platform.namespace; package=$Archive.Name; version=$Archive.Version;
-        sha256=$Archive.Hash; status='starting'; uploadUuid=$null; updatedUtc=$null }
+        sha256=$Archive.Hash; status='starting'; uploadUuid=$null; downloadUrl=$null; hidden=$null; updatedUtc=$null }
     if (Test-Path -LiteralPath $ReceiptPath) {
         $saved = Get-Content -LiteralPath $ReceiptPath -Raw | ConvertFrom-Json
         if ($saved.sha256 -cne $Archive.Hash) { throw "$Name already has a receipt for different ZIP bytes at this version. Use a new version." }
@@ -243,7 +338,7 @@ function Publish-ReleaseArchive {
     }
     $existing = Get-PublishedVersion $Client $Platform $Archive.Name $Archive.Version
     if ($existing) {
-        Test-RemoteArchive $Client $existing.download_url $Archive.Hash
+        Test-RemoteArchive $Client $existing.download_url $Archive.Hash -LocalArchivePath $Archive.Path -AllowHexiumRepack:($Name -eq 'Hexium')
         $receipt.status = 'verified'
         Write-PublishingReceipt $ReceiptPath $receipt
         Write-Output "$Name already has the identical release; skipped."
@@ -281,10 +376,14 @@ function Publish-ReleaseArchive {
         Write-PublishingReceipt $ReceiptPath $receipt
         # Record the intent BEFORE the request: after an ambiguous timeout never resubmit blindly.
         $submitted = $true
-        $result = Invoke-PublishingApi -Client $Client -Repository $Platform.repository -Path '/api/experimental/submission/submit/' -Method POST -Token $Token -Body @{
+        $metadata = @{
             author_name=$Platform.namespace; upload_uuid=$uuid; communities=@($Community);
-            categories=@($Platform.categories); community_categories=@{ $Community=@($Platform.categories) }; has_nsfw_content=$false
+            community_categories=@{ $Community=@($Platform.categories) }; has_nsfw_content=$false
         }
+        # Thunderstore's legacy categories field resolves against the domain's default
+        # community, even when community_categories already specifies Valheim.
+        if ($Name -eq 'Hexium') { $metadata.categories = @($Platform.categories) }
+        $result = Invoke-PublishingApi -Client $Client -Repository $Platform.repository -Path '/api/experimental/submission/submit/' -Method POST -Token $Token -Body $metadata
         if ($result.Status -ge 400 -and $result.Status -lt 500) { $submitted = $false }
         Assert-PublishingResponse $result "$Name submit release" @(200,201)
         if ($result.Data.package_version.namespace -cne $Platform.namespace -or
@@ -292,7 +391,11 @@ function Publish-ReleaseArchive {
             throw 'Submission response has a different package identity.'
         }
         $receipt.status = 'submitted'
+        $receipt.downloadUrl = $result.Data.package_version.download_url
+        $hiddenProperty = $result.Data.PSObject.Properties['hidden']
+        if ($hiddenProperty) { $receipt.hidden = $hiddenProperty.Value }
         Write-PublishingReceipt $ReceiptPath $receipt
+        Write-Output "$Name submission accepted; checking repository processing and download."
         $remote = $null
         for ($attempt = 0; $attempt -lt 12; $attempt++) {
             $remote = Get-PublishedVersion $Client $Platform $Archive.Name $Archive.Version
@@ -300,12 +403,12 @@ function Publish-ReleaseArchive {
             Start-Sleep -Seconds 5
         }
         if (-not $remote) { throw 'Submission accepted but version not yet readable. Retry later after repository processing.' }
-        Test-RemoteArchive $Client $remote.download_url $Archive.Hash
+        Test-RemoteArchive $Client $remote.download_url $Archive.Hash -LocalArchivePath $Archive.Path -AllowHexiumRepack:($Name -eq 'Hexium')
         $receipt.status = 'verified'
         Write-PublishingReceipt $ReceiptPath $receipt
         Write-Output "$Name uploaded and SHA-256 verified."
     } catch {
-        $receipt.status = if ($submitted) { 'uncertain' } else { 'failed' }
+        $receipt.status = if ($submitted -and $receipt.status -eq 'submitted') { 'submitted' } elseif ($submitted) { 'uncertain' } else { 'failed' }
         Write-PublishingReceipt $ReceiptPath $receipt
         if (-not $submitted -and $receipt.uploadUuid) {
             try {

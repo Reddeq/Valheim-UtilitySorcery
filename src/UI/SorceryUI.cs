@@ -45,6 +45,7 @@ namespace ReddeqsUtilitySorcery.UI
         private int? displayedSlot;
         private bool rebuilding;
         private int lastActionFrame = -1;
+        private readonly TranceNodeClicks nodeClicks = new TranceNodeClicks();
         private string status;
         private bool localizationChanged;
         internal bool IsOpen => blocked;
@@ -157,7 +158,7 @@ namespace ReddeqsUtilitySorcery.UI
             try
             {
                 circle.Render(registry, data, abilityPage, modifierPage, slotPage, assigningAbility != null,
-                    Select, Preview, Invoke, flashKey);
+                    SelectNode, Preview, InvokeNode, flashKey);
                 flashKey = null;
                 ShowInfo(abilityPage, modifierPage, slotPage);
             }
@@ -168,6 +169,49 @@ namespace ReddeqsUtilitySorcery.UI
             if (!panel || !overlay) return;
             previousSize = overlay.GetComponent<RectTransform>().rect.size;
             panel.transform.localScale = Vector3.one * (float)TranceLayout.Scale(previousSize.x, previousSize.y);
+        }
+        private void SelectNode(string ability, string modifier, int? slot)
+        {
+            var activate = nodeClicks.Register(ability, modifier, slot, Time.unscaledTime);
+            Select(ability, modifier, slot);
+            if (!activate || !registry.TryGet(ability, out var entry)) return;
+            var data = persistence.Snapshot(owner);
+            if (data == null) return;
+            var learnedAbility = SorceryProgression.FindAbility(data, ability) != null;
+            if (modifier == null)
+            {
+                if (!learnedAbility) Purchase(ability, null);
+                else ToggleAssignment(ability);
+                return;
+            }
+            foreach (var parameter in entry.Definition.Parameters)
+                if (parameter.Id == modifier)
+                {
+                    if (!SorceryProgression.ModifierLearned(data, ability, modifier)) Purchase(ability, modifier);
+                    else if (learnedAbility) ToggleModifier(ability, modifier);
+                    return;
+                }
+        }
+        private void ToggleModifier(string abilityId, string modifierId)
+        {
+            var data = persistence.Snapshot(owner);
+            if (data == null) return;
+            var success = progression.SetModifier(owner, abilityId, modifierId,
+                !SorceryProgression.Parameter(data, abilityId, modifierId));
+            status = success ? null : SorceryLocalizationKeys.UI.ProgressionUnavailable;
+            if (success) flashKey = abilityId + "/" + modifierId;
+        }
+        private void ToggleAssignment(string abilityId)
+        {
+            var data = persistence.Snapshot(owner);
+            if (data == null || SorceryProgression.FindAbility(data, abilityId) == null) return;
+            if (data.slots.Count == 0) { status = SorceryLocalizationKeys.UI.TranceNoSlots; return; }
+            if (!data.slots.Exists(slot => slot.abilityId == abilityId))
+            { assigningAbility = abilityId; status = null; return; }
+            var success = true;
+            foreach (var slot in data.slots)
+                if (slot.abilityId == abilityId) success &= progression.AssignSlot(owner, slot.id, null);
+            status = success ? SorceryLocalizationKeys.UI.TranceRemoved : SorceryLocalizationKeys.UI.ProgressionUnavailable;
         }
         private void Select(string ability, string modifier, int? slot)
         {
@@ -258,22 +302,11 @@ namespace ReddeqsUtilitySorcery.UI
                 }
                 else if (parameter != null && learnedAbility)
                     info.Action(active ? SorceryLocalizationKeys.UI.TranceDisable : SorceryLocalizationKeys.UI.TranceEnable, () =>
-                    {
-                        var success = progression.SetModifier(owner, abilityId, modifierId, !active);
-                        status = success ? null : SorceryLocalizationKeys.UI.ProgressionUnavailable;
-                        if (success) flashKey = abilityId + "/" + modifierId;
-                    });
+                        ToggleModifier(abilityId, modifierId));
                 else if (parameter == null)
                 {
                     info.Action(active ? SorceryLocalizationKeys.UI.TranceUnassign : SorceryLocalizationKeys.UI.TranceAssign, () =>
-                    {
-                        if (!active) { assigningAbility = abilityId; status = null; return; }
-                        // One action removes the ability even if it occupies multiple slots.
-                        var success = true;
-                        foreach (var slot in data.slots)
-                            if (slot.abilityId == abilityId) success &= progression.AssignSlot(owner, slot.id, null);
-                        status = success ? SorceryLocalizationKeys.UI.TranceRemoved : SorceryLocalizationKeys.UI.ProgressionUnavailable;
-                    }, data.slots.Count > 0);
+                        ToggleAssignment(abilityId), data.slots.Count > 0);
                     if (data.slots.Count == 0) info.Label(SorceryLocalizationKeys.UI.TranceNoSlots, 19);
                 }
                 if (parameter == null && definition.Parameters.Count > 0)
@@ -333,10 +366,13 @@ namespace ReddeqsUtilitySorcery.UI
             if (!progression.RequestDebug(owner, operation, abilityId, modifierId)) status = SorceryLocalizationKeys.UI.ProgressionOperationUnavailable;
         }
         internal static string Localize(string token) => SorceryLocalization.Translate(token);
-        private void Invoke(Action action)
+        private void Invoke(Action action) => Invoke(action, true);
+        private void InvokeNode(Action action) => Invoke(action, false);
+        private void Invoke(Action action, bool resetClicks)
         {
             if (!IsOpen || lastActionFrame == Time.frameCount) return;
             if (!CanRemainOpen(owner)) { Close(); return; }
+            if (resetClicks) nodeClicks.Reset();
             lastActionFrame = Time.frameCount;
             try { action(); if (IsOpen) Render(); }
             catch (Exception exception) { logger.LogError("Sorcery UI action failed: " + exception); Close(); }
@@ -363,6 +399,7 @@ namespace ReddeqsUtilitySorcery.UI
         internal void Close() => Close(false);
         private void Close(bool immediate)
         {
+            nodeClicks.Reset();
             var wasOpen = blocked;
             if (immediate) DestroyFadingOverlay();
             if (overlay)

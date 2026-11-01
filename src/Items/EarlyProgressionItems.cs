@@ -50,9 +50,8 @@ namespace ReddeqsUtilitySorcery.Items
                 item.ItemDrop.m_itemData.m_shared.m_maxStackSize = 50;
                 item.ItemDrop.m_itemData.m_shared.m_questItem = false;
             }
-            // The new food model must not change the existing food's weight.
-            if (id == SorceryPrefabIds.Items.TremblingNeckTail)
-                item.ItemDrop.m_itemData.m_shared.m_weight = 1f;
+            // Trembling Neck Tail retains the native grilled tail's weight, stack
+            // and regeneration; only its configured food values differ.
             if (id == SorceryPrefabIds.Items.TremblingDust || id == SorceryPrefabIds.Items.WeightlessDust)
             {
                 // The flour prefab supplies only the sack; preserve the learning material's stats.

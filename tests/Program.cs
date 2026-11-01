@@ -35,6 +35,7 @@ internal static class Program
         InternalIdentifierChecks.Run(Check);
         PrefabIdChecks.Run(Check);
         TranceLayoutChecks.Run(Check);
+        TranceNodeClickChecks.Run(Check);
         ConfigReloadChecks.Run(Check);
         ProgressionFoundationChecks.Run(Check);
         PermanentMarkChecks.Run(Check);

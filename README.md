@@ -24,7 +24,7 @@ The first use permanently awakens your character, unlocking Sorcery Trance, your
 
 ### 2. Prepare the material for your first ability
 
-Runic animals can be found in the Black Forest. The Runic Deer drops a **Runic Antler**, and the Runic Bear drops a **Runic Claw**.
+The Runic Deer can be found in the Meadows and Black Forest and drops a **Runic Antler**. The Runic Bear lives in the Black Forest and drops a **Runic Claw**.
 
 At a workbench, combine another portion of Sorcery Dust with an antler to make **Trembling Dust** for Shift, or with a claw to make **Weightless Dust** for Telekinesis. Learning either base ability takes one portion of its corresponding dust.
 
@@ -75,7 +75,7 @@ Values scale smoothly between these levels. Normal Shift has no separate cooldow
 | Modifier | Learning cost | Effect |
 | --- | --- | --- |
 | **Air Shift** | 3 | Allows an airborne destination when no suitable surface is found. Ground and roofs still take priority. |
-| **Offensive Shift** | 5 | Lets you teleport behind a creature when aiming at it. |
+| **Offensive Shift** | 5 | Teleports you behind the aimed creature. A successful rear teleport grants +10–25% damage to your next melee attack, scaling with Shift skill. The buff lasts 3 seconds and is consumed even on a miss; refreshing it does not stack the bonus. |
 | **Active Defensive Shift** | 5 | Replaces the normal dodge with a short teleport of up to 3 m. Eitr cost decreases from 10 to 5 as your skill improves. If you lack Eitr, you perform a normal dodge instead. |
 | **Passive Defensive Shift** | 5 | Automatically moves you 2–3 m away from an eligible hit if a safe destination is found. Reserves 20 maximum Eitr; cooldown decreases from 20 to 10 s as your skill improves. |
 
@@ -128,7 +128,7 @@ Trembling Dust and Weightless Dust are spent through the learning menu in the tr
 
 ### Runic Deer
 
-A rare Black Forest creature with violet magical effects. When threatened, it uses Shift to escape and avoids damage from ordinary attacks. To obtain its antler, approach unnoticed and land a surprise melee weapon strike before it detects you. An obvious attack still will not hurt it even if it has nowhere to teleport.
+A rare creature of the Meadows and Black Forest with violet magical effects. When threatened, it uses Shift to escape and avoids damage from ordinary attacks. To obtain its antler, approach unnoticed and land a surprise melee weapon strike before it detects you. An obvious attack still will not hurt it even if it has nowhere to teleport.
 
 The deer uses the normal spawning system: by default, each attempt has a 5% chance, with a 600 s interval and a cap of two nearby Runic Deer. This does not mean that every twentieth ordinary deer becomes runic.
 
@@ -181,7 +181,7 @@ Please report bugs in the mod's Discord.
 
 ### 2. Подготовьте материал для первой способности
 
-В Чёрном лесу встречаются рунные животные. Рунный олень оставляет **Рунный рог**, а Рунный медведь — **Рунный коготь**.
+Рунный олень встречается в Лугах и Чёрном лесу и оставляет **Рунный рог**. Рунный медведь обитает в Чёрном лесу и оставляет **Рунный коготь**.
 
 На верстаке соедините ещё одну порцию Колдовской пыли с рогом, чтобы получить **Дрожащую пыль** для Сдвига, или с когтем — **Невесомую пыль** для Телекинеза. Для изучения самой способности достаточно одной порции соответствующей пыли.
 
@@ -232,7 +232,7 @@ Please report bugs in the mod's Discord.
 | Модификатор | Стоимость изучения | Что меняется |
 | --- | --- | --- |
 | **Воздушный сдвиг** | 3 | Разрешает прибыть в воздух, если подходящей поверхности нет. Земля и крыши сохраняют приоритет. |
-| **Атакующий сдвиг** | 5 | При наведении на существо позволяет переместиться за его спину. |
+| **Атакующий сдвиг** | 5 | При наведении на существо позволяет переместиться за его спину. Успешный перенос даёт +10–25% урона следующей атаке ближнего боя в зависимости от навыка Сдвига. Баф действует 3 секунды и расходуется даже при промахе; повторное применение обновляет его без суммирования. |
 | **Активный защитный сдвиг** | 5 | Заменяет обычное уклонение короткой телепортацией до 3 м. Расход — от 10 до 5 эйтра с ростом навыка. При нехватке эйтра остаётся обычное уклонение. |
 | **Пассивный защитный сдвиг** | 5 | Автоматически уводит от подходящего удара на 2–3 м, если найдена безопасная точка. Резервирует 20 максимального эйтра; перезарядка сокращается с 20 до 10 с с ростом навыка. |
 
@@ -277,7 +277,7 @@ Please report bugs in the mod's Discord.
 | **Рунный коготь** | 1 с Рунного медведя, дополнительно к обычной добыче | Изготовление Невесомой пыли. |
 | **Дрожащая пыль** | Верстак ур. 1: 1 Рунный рог + 1 Колдовская пыль → 1 порция | Изучение Сдвига и его модификаторов; приготовление еды. |
 | **Невесомая пыль** | Верстак ур. 1: 1 Рунный коготь + 1 Колдовская пыль → 1 порция | Изучение Телекинеза и его модификаторов. |
-| **Дрожащий хвост никса** | Котёл ур. 1: 4 жареных хвоста никса + 1 Дрожащая пыль → 4 порции | Еда: 35 здоровья, 12 выносливости и 15 эйтра на 20 минут. |
+| **Дрожащий хвост никса** | Котёл ур. 1: 4 жареных хвоста никса + 1 Дрожащая пыль → 4 порции | Еда: как жареный хвост никса — 25 здоровья, 8 выносливости, плюс 25 эйтра на 20 минут; лечение 2 HP/10 с, вес 0,5. |
 
 Дрожащая и Невесомая пыль расходуются через меню изучения в трансе. Употреблять их для пробуждения не нужно.
 
@@ -285,7 +285,7 @@ Please report bugs in the mod's Discord.
 
 ### Рунный олень
 
-Редкий обитатель Чёрного леса с фиолетовыми магическими эффектами. Чувствуя опасность, перемещается Сдвигом и избегает урона от обычных атак. Чтобы добыть рог, незаметно подойдите и нанесите внезапный удар оружием ближнего боя, пока олень вас не обнаружил. Даже если ему некуда телепортироваться, заметная атака не становится действенной.
+Редкий обитатель Лугов и Чёрного леса с фиолетовыми магическими эффектами. Чувствуя опасность, перемещается Сдвигом и избегает урона от обычных атак. Чтобы добыть рог, незаметно подойдите и нанесите внезапный удар оружием ближнего боя, пока олень вас не обнаружил. Даже если ему некуда телепортироваться, заметная атака не становится действенной.
 
 Олень появляется через обычную систему спавна: по умолчанию шанс составляет 5% на попытку с интервалом 600 с, с ограничением в два рунных оленя поблизости. Это не означает, что каждый двадцатый обычный олень будет рунным.
 
