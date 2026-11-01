@@ -4,6 +4,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
 {
     internal static class OffensiveShiftRules
     {
+        internal static bool Melee(Attack.AttackType attack, global::Skills.SkillType skill)
+        {
+            if (attack != Attack.AttackType.Horizontal && attack != Attack.AttackType.Vertical && attack != Attack.AttackType.Area) return false;
+            switch (skill)
+            {
+                case global::Skills.SkillType.Swords: case global::Skills.SkillType.Knives:
+                case global::Skills.SkillType.Clubs: case global::Skills.SkillType.Polearms:
+                case global::Skills.SkillType.Spears: case global::Skills.SkillType.Axes:
+                case global::Skills.SkillType.Pickaxes: case global::Skills.SkillType.Unarmed: return true;
+                default: return false;
+            }
+        }
         // Conservative support of the combined world-space bounds along the target's
         // horizontal facing. This also handles compound/irregular character colliders.
         internal static float RearExtent(Vector3 extents, Vector3 forward) =>

@@ -29,6 +29,10 @@ namespace ReddeqsUtilitySorcery.UI
             if (impulse != null && parameter.Id == ModifierIds.Impulse)
                 return SorceryLocalization.Format(parameter.DescriptionToken, impulse.Velocity(0), impulse.Velocity(100), impulse.DamageMultiplier(0), impulse.DamageMultiplier(100),
                     impulse.Cost(0), impulse.Cost(100), impulse.SkillGain.Value);
+            var offensive = OffensiveShiftBuffService.Current?.Config;
+            if (offensive != null && parameter.Id == ModifierIds.OffensiveShift)
+                return SorceryLocalization.Format(parameter.DescriptionToken, offensive.BuffDuration.Value,
+                    offensive.DamageBonusAtSkill0.Value, offensive.DamageBonusAtSkill100.Value);
             var config = DefensiveShiftService.Current?.Config;
             if (config != null && parameter.Id == ModifierIds.ActiveDefensiveShift)
                 return SorceryLocalization.Format(parameter.DescriptionToken, config.ActiveDefensiveShiftDistance.Value,

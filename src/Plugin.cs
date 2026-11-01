@@ -38,6 +38,7 @@ namespace ReddeqsUtilitySorcery
         private QuickThrowService quickThrow;
         private ShiftEffectsSystem shiftEffects;
         private DefensiveShiftService defensiveShifts;
+        private OffensiveShiftBuffService offensiveBuff;
         private SorceryAwakeningService awakening;
         private SorceryDust sorceryDust;
         private DreamManager dreams;
@@ -91,7 +92,9 @@ namespace ReddeqsUtilitySorcery
                 SorceryPlayerHooks.Install(awakening, markVisualAssets, Logger);
 
                 var offensiveConfig = new OffensiveShiftConfig(Config);
-                abilities.Register(new ShiftAbility(config, progression, Logger, shiftEffects, offensiveConfig));
+                offensiveBuff = new OffensiveShiftBuffService(offensiveConfig,
+                    () => skillIcons?.Modifier(AbilityIds.Shift, ModifierIds.OffensiveShift), Logger);
+                abilities.Register(new ShiftAbility(config, progression, Logger, shiftEffects, offensiveConfig, offensiveBuff));
                 var telekinesisConfig = new TelekinesisConfig(Config);
                 var quickThrowConfig=new QuickThrowConfig(Config);
                 quickThrow=new QuickThrowService(quickThrowConfig,progression);
@@ -233,6 +236,8 @@ namespace ReddeqsUtilitySorcery
             if (sorceryEffects) { sorceryEffects.Shutdown(); Destroy(sorceryEffects); }
             AbilityEffectEvents.Log = null;
             OffensiveShiftFacing.Clear();
+            offensiveBuff?.Dispose();
+            offensiveBuff = null;
             defensiveShifts?.Dispose();
             defensiveShifts = null;
             SorceryPlayerHooks.Uninstall();

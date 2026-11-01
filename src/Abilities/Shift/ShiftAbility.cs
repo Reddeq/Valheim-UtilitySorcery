@@ -14,6 +14,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         private readonly ManualLogSource logger;
         private readonly ShiftTargetResolver resolver;
         private readonly OffensiveShiftTargetResolver offensive;
+        private readonly OffensiveShiftBuffService offensiveBuff;
         private readonly ShiftTeleport teleport = new ShiftTeleport();
         public AbilityDefinition Definition { get; } = new AbilityDefinition(
             AbilityIds.Shift, SorceryLocalizationKeys.Abilities.ShiftName, SorceryLocalizationKeys.Abilities.ShiftDescription,
@@ -23,12 +24,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             new AbilityParameterDefinition(ModifierIds.OffensiveShift, SorceryLocalizationKeys.Modifiers.OffensiveShiftName, SorceryLocalizationKeys.Modifiers.OffensiveShiftDescription));
 
         public ShiftAbility(ModConfig config, SorceryPersistence progression, ManualLogSource logger, ShiftEffectsSystem effects = null,
-            OffensiveShiftConfig offensiveConfig = null)
+            OffensiveShiftConfig offensiveConfig = null, OffensiveShiftBuffService offensiveBuff = null)
         {
             this.config = config;
             this.effects = effects;
             this.progression = progression;
             this.logger = logger;
+            this.offensiveBuff = offensiveBuff;
             resolver = new ShiftTargetResolver(config);
             if (offensiveConfig != null) offensive = new OffensiveShiftTargetResolver(offensiveConfig, config);
         }
@@ -76,7 +78,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 var result = teleport.Execute(context.Player, origin, target.Destination, facing);
                 // Execution can still fail/rollback after validation. Publish in the same
                 // frame only on success, with the preserved pre-teleport position.
-                if (result.Success) effects?.Emit(context.Player, origin, context.Player.transform.position);
+                if (result.Success)
+                {
+                    if (facing.HasValue) offensiveBuff?.Grant(context.Player, context.SkillLevel);
+                    effects?.Emit(context.Player, origin, context.Player.transform.position);
+                }
                 return result;
             };
             return AbilityResult.Succeeded();

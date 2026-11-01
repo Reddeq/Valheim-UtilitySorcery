@@ -56,5 +56,45 @@ internal static class OffensiveShiftChecks
             && typeof(Player).GetMethod("UpdateEyeRotation", flags) != null, "native eye access used by scoped camera easing exists");
         check(typeof(GameCamera).GetMethod("GetCameraPosition", flags)?.GetParameters().Length == 3,
             "narrow camera pose hook matches installed native method");
+        var configFile = new BepInEx.Configuration.ConfigFile(System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+            "OffensiveBuff-" + Guid.NewGuid().ToString("N") + ".cfg"), false) { SaveOnConfigSet = false };
+        var balance = new OffensiveShiftConfig(configFile);
+        check(balance.BuffDuration.Value == 3 && balance.Bonus(0) == 10 && balance.Bonus(50) == 17.5f
+            && balance.Bonus(100) == 25 && balance.Bonus(-1) == 10 && balance.Bonus(101) == 25,
+            "offensive buff defaults: three seconds and linearly clamped 10/17.5/25 percent damage");
+        balance.DamageBonusAtSkill100.Value = 40;
+        check(balance.Bonus(50) == 25, "offensive buff reads live configured endpoints");
+        foreach (var skill in new[] { global::Skills.SkillType.Swords, global::Skills.SkillType.Knives,
+            global::Skills.SkillType.Clubs, global::Skills.SkillType.Polearms, global::Skills.SkillType.Spears,
+            global::Skills.SkillType.Axes, global::Skills.SkillType.Pickaxes, global::Skills.SkillType.Unarmed })
+        {
+            foreach (var type in new[] { Attack.AttackType.Horizontal, Attack.AttackType.Vertical, Attack.AttackType.Area })
+                check(OffensiveShiftRules.Melee(type, skill), "offensive buff admits melee swing " + skill + "/" + type);
+            check(!OffensiveShiftRules.Melee(Attack.AttackType.Projectile, skill)
+                && !OffensiveShiftRules.Melee(Attack.AttackType.TriggerProjectile, skill),
+                "offensive buff excludes thrown weapons and projectiles: " + skill);
+        }
+        foreach (var skill in new[] { global::Skills.SkillType.Bows, global::Skills.SkillType.Crossbows,
+            global::Skills.SkillType.ElementalMagic, global::Skills.SkillType.BloodMagic, global::Skills.SkillType.None })
+            check(!OffensiveShiftRules.Melee(Attack.AttackType.Area, skill), "offensive buff excludes non-melee category " + skill);
+        var targets = (System.Collections.Generic.IEnumerable<System.Reflection.MethodBase>)typeof(OffensiveShiftBuffHooks)
+            .GetMethod("TargetMethods", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null, null);
+        var count = 0;
+        foreach (var target in targets)
+        { check(target != null && target.DeclaringType == typeof(Attack) && target.GetParameters().Length == 0,
+            "offensive buff targets verified native attack execution methods"); count++; }
+        check(count == 2, "offensive buff scopes only melee and area executions");
+        // Attack constructor creates native AnimationCurve objects; only managed fields are
+        // required to exercise the real finalizer outside the Unity process.
+        var attack = (Attack)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Attack));
+        attack.m_damageMultiplier = 2.5f;
+        var finalizer = typeof(OffensiveShiftBuffHooks).GetMethod("Finalizer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        var failure = new InvalidOperationException("native attack failed");
+        var restoredError = finalizer.Invoke(null, new object[] { attack,
+            new OffensiveShiftBuffHooks.AttackState { Applied = true, Original = 2f }, failure });
+        check(attack.m_damageMultiplier == 2f && ReferenceEquals(restoredError, failure),
+            "offensive buff restores original damage multiplier after native exception without swallowing it");
+        finalizer.Invoke(null, new object[] { attack, default(OffensiveShiftBuffHooks.AttackState), null });
+        check(attack.m_damageMultiplier == 2f, "unbuffed attacks retain their original damage multiplier");
     }
 }

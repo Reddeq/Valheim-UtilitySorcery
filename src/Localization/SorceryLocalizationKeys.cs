@@ -71,6 +71,7 @@ namespace ReddeqsUtilitySorcery.Localization
         public static class Effects
         {
             public const string DreamingName = "$reddequs_effect_dreaming_name";
+            public const string OffensiveShiftBuffDescription = "$reddequs_modifier_offensive_shift_buff_description";
         }
 
         public static class Commands

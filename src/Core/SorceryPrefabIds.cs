@@ -24,6 +24,7 @@ namespace ReddeqsUtilitySorcery.Core
         public static class Effects
         {
             public const string Dreaming = "ReddeqUS_SE_Dreaming";
+            public const string OffensiveShift = "ReddeqUS_SE_OffensiveShift";
         }
 
         public static class World
