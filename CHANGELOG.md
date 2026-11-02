@@ -1,5 +1,10 @@
 # Changelog / Изменения
 
+## 0.6.16
+
+- Simplified English and Russian modifier descriptions and removed extra Quick Throw assist details from its description.
+- Упрощены русские и английские описания модификаторов; из описания Быстрого броска убраны дополнительные подробности помощи при броске.
+
 ## 0.6.15
 
 - Added double-click actions in Trance: learn abilities and modifiers, toggle modifiers, and assign or remove abilities from slots.
