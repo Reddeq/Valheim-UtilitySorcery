@@ -47,15 +47,18 @@ namespace ReddeqsUtilitySorcery.UI
         private int lastActionFrame = -1;
         private readonly TranceNodeClicks nodeClicks = new TranceNodeClicks();
         private string status;
-        private bool localizationChanged;
+        private bool localizationChanged, configurationChanged;
+        private AbilityStatsProvider statsProvider;
+        private AbilityStats displayedStats = AbilityStats.Empty;
         internal bool IsOpen => blocked;
         // Closing before SorceryInput.Update must not reuse the same key-down event.
         internal static bool GameplayBlocked => inputBlocked || lastCloseFrame == Time.frameCount;
         internal event Action<Player> TranceStarted;
         internal event Action TranceEnded;
         internal void Initialize(SorceryPersistence persistence, AbilityRegistry registry,
-            SorceryAwakeningService awakening, TranceAccessService access, ProgressionService progression, ResourceProgressionService resources, ManualLogSource logger, Effects.SorceryEffectRegistry effects)
+            SorceryAwakeningService awakening, TranceAccessService access, ProgressionService progression, ResourceProgressionService resources, ManualLogSource logger, Effects.SorceryEffectRegistry effects, AbilityStatsProvider statsProvider)
         {
+            this.statsProvider = statsProvider;
             this.persistence = persistence;
             this.registry = registry;
             this.awakening = awakening;
@@ -72,7 +75,7 @@ namespace ReddeqsUtilitySorcery.UI
             LocalizationManager.OnLocalizationAdded += OnLocalizationAdded;
         }
         private void OnLocalizationAdded() => localizationChanged = true;
-        internal void RefreshConfiguration() => localizationChanged = true;
+        internal void RefreshConfiguration() => configurationChanged = true;
         private void OnProgressionChanged(Player player) { if (player == owner) localizationChanged = true; }
         private void OnDebugCompleted(Player player, bool success)
         {
@@ -138,7 +141,7 @@ namespace ReddeqsUtilitySorcery.UI
         }
         private void Render()
         {
-            localizationChanged = false;
+            localizationChanged = configurationChanged = false;
             lastDebugPermission = CanManageProgression;
             var data = persistence.Snapshot(owner);
             if (data == null || data.version != 3) { Close(); return; }
@@ -242,6 +245,9 @@ namespace ReddeqsUtilitySorcery.UI
             var data = persistence.Snapshot(owner);
             if (data == null) return;
             displayedAbility = abilityId; displayedModifier = modifierId; displayedSlot = slotId;
+            displayedStats = assigningAbility == null && !slotId.HasValue
+                ? statsProvider?.Get(owner, abilityId, modifierId) ?? AbilityStats.Empty : AbilityStats.Empty;
+            configurationChanged = false;
             resources.Inspect(owner, abilityId, modifierId, out _, out displayedOwned, out _);
             var overview = abilityId == null && !slotId.HasValue;
             info.Begin(abilityId + "/" + modifierId + "/" + slotId, overview || slotId.HasValue && assigningAbility == null ? null : status);
@@ -277,11 +283,13 @@ namespace ReddeqsUtilitySorcery.UI
                 info.Illustration(parameter == null ? assets.Rune(abilityId) : assets.Modifier(abilityId, modifierId), assets.Color(definition));
                 info.Label(parameter?.NameToken ?? definition.NameToken, 30);
                 if (parameter != null) info.Label(definition.NameToken, 18, assets.Color(definition));
-                info.Label(parameter == null ? definition.DescriptionToken : AbilityUI.Description(parameter), 21);
-                info.Separator();
                 info.Label(learned ? SorceryLocalizationKeys.UI.AbilityLearned : SorceryLocalizationKeys.UI.AbilityUnlearned, 20);
                 if (learned) info.Label(active ? (parameter == null ? SorceryLocalizationKeys.UI.TranceInSlot : SorceryLocalizationKeys.UI.TranceEnabled) : SorceryLocalizationKeys.UI.TranceInactive, 19, active ? assets.Color(definition) : (Color?)null);
                 if (parameter != null && !learnedAbility) info.Label(SorceryLocalizationKeys.UI.TranceRequiresAbility, 19, new Color(0.77f, 0.53f, 0.4f));
+                info.Separator();
+                info.Label(parameter?.DescriptionToken ?? definition.DescriptionToken, 21);
+                info.Statistics(displayedStats);
+                info.Separator();
                 if (!learned)
                 {
                     var hasRule = resources.Inspect(owner, abilityId, modifierId, out var required, out var owned, out var prerequisites);
@@ -388,11 +396,15 @@ namespace ReddeqsUtilitySorcery.UI
             {
                 if (overlay.GetComponent<RectTransform>().rect.size != previousSize) Fit();
                 if (localizationChanged || lastDebugPermission != CanManageProgression) Render();
-                else if (Time.unscaledTime >= inventoryRefreshAt)
+                // Leave pressed controls and scrollbar drags alive until the gesture ends.
+                else if (Time.unscaledTime >= inventoryRefreshAt && !UnityInput.Current.GetMouseButton(0))
                 {
                     inventoryRefreshAt = Time.unscaledTime + 0.5f;
                     resources.Inspect(owner, displayedAbility, displayedModifier, out _, out var owned, out _);
-                    if (owned != displayedOwned) ShowInfo(displayedAbility, displayedModifier, displayedSlot);
+                    var stats = assigningAbility == null && !displayedSlot.HasValue
+                        ? statsProvider?.Get(owner, displayedAbility, displayedModifier) ?? AbilityStats.Empty : AbilityStats.Empty;
+                    if (configurationChanged || owned != displayedOwned || !stats.SameAs(displayedStats))
+                        ShowInfo(displayedAbility, displayedModifier, displayedSlot);
                 }
             }
         }

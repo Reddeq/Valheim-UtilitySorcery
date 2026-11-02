@@ -82,10 +82,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     break;
                 case TelekinesisMessage.Heartbeat:
                     var held = p.ReadSingle(); var spent = p.ReadSingle();
+                    var skill = p.ReadSingle();
                     if (!TelekinesisNetworkState.ValidScalar(held, session.HeldSeconds, Now - session.Started + 2)
-                        || !TelekinesisNetworkState.ValidScalar(spent, session.EitrSpent, float.MaxValue)) return;
+                        || !TelekinesisNetworkState.ValidScalar(spent, session.EitrSpent, float.MaxValue)
+                        || !TelekinesisNetworkState.ValidScalar(skill, 0, 100)) return;
+                    if (session.State.Phase == TelekinesisPhase.Suspended) session.Skill = skill;
                     session.HeldSeconds = held; session.EitrSpent = spent;
                     session.Updated = Now; Broadcast(session); break;
+                case TelekinesisMessage.Suspend:
+                    Suspend(session);
+                    break;
                 case TelekinesisMessage.Launch:
                     if(session.Quick)
                     {
@@ -127,6 +133,27 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         private bool QuickAllowed(TelekinesisLease lease) => QuickThrowService.Current?.Operational==true
             &&PlayerAllowed(lease,out var character)&&character.GetBool(SorceryZdoKeys.Telekinesis.QuickThrowAvailable,false);
+        private void Suspend(TelekinesisLease lease)
+        {
+            var service = SuspensionService.Current;
+            if (!service || !service.Config.Enabled.Value || lease.Quick
+                || lease.State.Phase != TelekinesisPhase.Held || !Valid(lease)
+                || !PlayerAllowed(lease, out var character)
+                || !character.GetBool(SorceryZdoKeys.Telekinesis.SuspensionAvailable, false)) return;
+            var prefab = TelekinesisNetworkObject.Prefab(ZDOMan.instance.GetZDO(lease.Object));
+            if (!TelekinesisNetworkObject.Supported(prefab)) return;
+            var count = SuspensionRules.Capacity(character.GetFloat(SorceryZdoKeys.Telekinesis.SuspensionCapacity, 0),
+                service.Config.EitrReservePerObject.Value);
+            var own = new List<TelekinesisLease>();
+            foreach (var other in sessions.Values)
+                if (other.Peer == lease.Peer && other.State.Phase == TelekinesisPhase.Suspended) own.Add(other);
+            own.Sort((a, b) => a.SuspendedAt.CompareTo(b.SuspendedAt));
+            while (own.Count > 0 && own.Count >= count) { Finish(own[0]); own.RemoveAt(0); }
+            if (count == 0 || !lease.State.Transition(TelekinesisPhase.Suspended)) return;
+            lease.SuspendedAt = Now; lease.Updated = Now;
+            reservations.ReleasePlayer(lease.Peer, lease.Id); // Keep the exclusive object reservation.
+            Broadcast(lease);
+        }
         private void TryQuickLaunch(TelekinesisLease lease)
         {
             if(!lease.QuickLaunchPending)return;
@@ -352,6 +379,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (lease.State.Phase == TelekinesisPhase.Settling) return zdo.GetOwner() == lease.Peer || zdo.IsOwner();
             if (zdo.GetOwner() != lease.Peer) return DenyFlight(lease,"SourceOwnerChanged");
             var point = zdo.GetPosition();
+            if (lease.State.Phase == TelekinesisPhase.Suspended)
+            {
+                var suspension = SuspensionService.Current;
+                if (!suspension || !suspension.Config.Enabled.Value
+                    || !character.GetBool(SorceryZdoKeys.Telekinesis.SuspensionAvailable, false)) return false;
+                // Server uses the existing conservative prefab radius; the local
+                // owner additionally measures the actual nearest collider surface.
+                var outside = Vector3.Distance(character.GetPosition(), point) > Config.Range(lease.Skill) + lease.Radius + 1;
+                if (SuspensionRules.RangeExpired(outside, Now, suspension.Config.OutOfRangeTimeoutSeconds.Value, ref lease.OutsideSince)) return false;
+            }
             if (!TelekinesisPermissions.Allowed(lease.PlayerId, lease.LastPosition, point, lease.Radius)) return DenyFlight(lease,"SourcePathProtected");
             if (lease.State.Phase == TelekinesisPhase.Held || lease.State.Phase == TelekinesisPhase.Launching||lease.State.Phase==TelekinesisPhase.Preparing)
             {
@@ -499,6 +536,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         internal void Tick()
         {
+            TrimSuspensions();
             foreach (var lease in new List<TelekinesisLease>(sessions.Values))
             {
                 CompletePrepare(lease);
@@ -533,6 +571,26 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     || lease.State.Phase == TelekinesisPhase.Launching && Now - lease.LaunchRequestedAt > Config.NetworkTimeout.Value
                     || lease.State.Phase == TelekinesisPhase.Launched && Now - lease.Launched > Config.ProjectileLifetime.Value)
                 { if (HasPending(lease)) lease.Releasing = true; else Finish(lease); }
+            }
+        }
+        private void TrimSuspensions()
+        {
+            var service = SuspensionService.Current;
+            if (!service) return;
+            var peers = new Dictionary<long, List<TelekinesisLease>>();
+            foreach (var lease in sessions.Values)
+            {
+                if (lease.State.Phase != TelekinesisPhase.Suspended) continue;
+                if (!peers.TryGetValue(lease.Peer, out var list)) peers.Add(lease.Peer, list = new List<TelekinesisLease>());
+                list.Add(lease);
+            }
+            foreach (var list in peers.Values)
+            {
+                var character = ZDOMan.instance.GetZDO(list[0].Character);
+                var limit = SuspensionRules.Capacity(character?.GetFloat(SorceryZdoKeys.Telekinesis.SuspensionCapacity, 0) ?? 0,
+                    service.Config.EitrReservePerObject.Value);
+                list.Sort((a, b) => a.SuspendedAt.CompareTo(b.SuspendedAt));
+                for (var i = 0; i < list.Count - limit; i++) Finish(list[i]);
             }
         }
         // Retain the string field for compatibility with the existing network packet format.

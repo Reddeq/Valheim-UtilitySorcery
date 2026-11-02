@@ -13,6 +13,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal int Revision, ImpactSequence;
         internal Vector3 LastPosition, Origin;
         internal bool Item, Releasing;
+        internal float SuspendedAt, OutsideSince = -1;
         internal bool Prepared, DamageSent, Destroyed;
         internal uint PreparedRevision, MinimumRevision;
         internal int ItemStack, ItemQuality;

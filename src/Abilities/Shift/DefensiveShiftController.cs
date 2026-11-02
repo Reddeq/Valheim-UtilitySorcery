@@ -76,8 +76,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (QueueTimer(player) - dt <= 0 || !service.Config.ActiveDefensiveShiftEnabled.Value
                 || !service.ModifierEnabled(player, ModifierIds.ActiveDefensiveShift) || SorceryUI.GameplayBlocked
                 || !player.IsOnGround() || player.InAttack() || player.IsEncumbered() || player.InDodge() || player.IsStaggering()) return false;
-            var cost = DefensiveShiftRules.Interpolate(service.Skills.GetLevel(player, AbilityIds.Shift), service.Config.ActiveDefensiveShiftEitrCostMinSkill.Value,
-                service.Config.ActiveDefensiveShiftEitrCostMaxSkill.Value);
+            var cost = service.Config.ActiveCost(service.Skills.GetLevel(player, AbilityIds.Shift));
             // Native HaveEitr uses > rather than >= and UseEitr scales by world rate.
             // This modifier specifies an exact cost, so use the verified owner debit
             // method once, without adding ordinary Shift or stamina costs.

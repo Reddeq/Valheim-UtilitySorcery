@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 {
-    public enum TelekinesisPhase { Requesting, Held, Launching, Launched, Settling, Released, Preparing }
+    public enum TelekinesisPhase { Requesting, Held, Launching, Launched, Settling, Released, Preparing, Suspended }
 
     // Protocol rules shared by the real server and deterministic checks. No Unity state here.
     public sealed class TelekinesisNetworkState
@@ -18,6 +18,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 || Phase == TelekinesisPhase.Requesting && next == TelekinesisPhase.Held
                 || Phase == TelekinesisPhase.Held && next == TelekinesisPhase.Launching
                 || Phase == TelekinesisPhase.Held && next == TelekinesisPhase.Preparing
+                || Phase == TelekinesisPhase.Held && next == TelekinesisPhase.Suspended
                 || Phase == TelekinesisPhase.Preparing && next == TelekinesisPhase.Launching
                 || Phase == TelekinesisPhase.Launching && next == TelekinesisPhase.Launched
                 || Phase == TelekinesisPhase.Launched && next == TelekinesisPhase.Settling;

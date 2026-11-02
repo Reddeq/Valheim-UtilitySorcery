@@ -22,6 +22,8 @@ namespace ReddeqsUtilitySorcery.Localization
         public static class Modifiers
         {
             public const string QuickThrowName = "$reddequs_modifier_quick_throw_name";
+            public const string SuspensionName = "$reddequs_modifier_suspension_name";
+            public const string SuspensionDescription = "$reddequs_modifier_suspension_description";
             public const string QuickThrowDescription = "$reddequs_modifier_quick_throw_description";
             public const string QuickThrowLiftDescription = "$reddequs_modifier_quick_throw_lift_description";
             public const string QuickThrowAssistDescription = "$reddequs_modifier_quick_throw_assist_description";
@@ -108,6 +110,41 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class UI
         {
+            public const string StatsHeading = "$reddequs_ui_stats_heading";
+            public const string StatsRow = "$reddequs_ui_stats_row";
+            public const string StatsValueState = "$reddequs_ui_stats_value_state";
+            public const string StatsCost = "$reddequs_ui_stats_cost";
+            public const string StatsDrain = "$reddequs_ui_stats_drain";
+            public const string StatsReserve = "$reddequs_ui_stats_reserve";
+            public const string StatsReserveActive = "$reddequs_ui_stats_reserve_active";
+            public const string StatsReserveInactive = "$reddequs_ui_stats_reserve_inactive";
+            public const string StatsReserveUnavailable = "$reddequs_ui_stats_reserve_unavailable";
+            public const string StatsRange = "$reddequs_ui_stats_range";
+            public const string StatsMinRange = "$reddequs_ui_stats_min_range";
+            public const string StatsMaxRange = "$reddequs_ui_stats_max_range";
+            public const string StatsCooldown = "$reddequs_ui_stats_cooldown";
+            public const string StatsDamageBonus = "$reddequs_ui_stats_damage_bonus";
+            public const string StatsDirectDamageBonus = "$reddequs_ui_stats_direct_damage_bonus";
+            public const string StatsSpeedBonus = "$reddequs_ui_stats_speed_bonus";
+            public const string StatsDuration = "$reddequs_ui_stats_duration";
+            public const string StatsBehindDistance = "$reddequs_ui_stats_behind_distance";
+            public const string StatsCaptureHoldRange = "$reddequs_ui_stats_capture_hold_range";
+            public const string StatsThrowCost = "$reddequs_ui_stats_throw_cost";
+            public const string StatsItemRadius = "$reddequs_ui_stats_item_radius";
+            public const string StatsHoldTime = "$reddequs_ui_stats_hold_time";
+            public const string StatsThrowPower = "$reddequs_ui_stats_throw_power";
+            public const string StatsSpeedLimit = "$reddequs_ui_stats_speed_limit";
+            public const string StatsTargetRange = "$reddequs_ui_stats_target_range";
+            public const string StatsReturnSpeed = "$reddequs_ui_stats_return_speed";
+            public const string StatsReservePerObject = "$reddequs_ui_stats_reserve_per_object";
+            public const string StatsActiveReserve = "$reddequs_ui_stats_active_reserve";
+            public const string StatsOutOfRangeDuration = "$reddequs_ui_stats_out_of_range_duration";
+            public const string StatsUnitEitr = "$reddequs_ui_stats_unit_eitr";
+            public const string StatsUnitEitrPerSecond = "$reddequs_ui_stats_unit_eitr_per_second";
+            public const string StatsUnitMetres = "$reddequs_ui_stats_unit_metres";
+            public const string StatsUnitSeconds = "$reddequs_ui_stats_unit_seconds";
+            public const string StatsUnitSpeed = "$reddequs_ui_stats_unit_speed";
+            public const string StatsUnitPercent = "$reddequs_ui_stats_unit_percent";
             public const string AbilityLearned = "$reddequs_ui_ability_learned";
             public const string AbilityLearnFree = "$reddequs_ui_ability_learn_free";
             public const string AbilitySettings = "$reddequs_ui_ability_settings";

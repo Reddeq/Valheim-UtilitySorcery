@@ -54,6 +54,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return true;
         }
 
+        // Opening the native inventory is allowed during passive following. The
+        // harness/helm and every native network owner must still be uncontested.
+        internal override bool CanFollow(Player player)
+        {
+            if (!base.CanRequest(player) || !View.IsOwner() || cart && cart.IsAttached()
+                || ship && ((ship.m_shipControlls && ship.m_shipControlls.HaveValidUser())
+                    || ship.GetSpeedSetting() != Ship.Speed.Stop)) return false;
+            foreach (var view in views) if (!view || !view.IsValid() || !view.IsOwner()) return false;
+            foreach (var container in containers) if (!container || !container.IsOwner()) return false;
+            foreach (var body in bodies) if (!body || body.isKinematic || !body.gameObject.activeInHierarchy) return false;
+            return true;
+        }
+
         protected override bool OwnsCollider(Collider collider)
         {
             foreach (var body in bodies) if (collider.attachedRigidbody == body) return true;

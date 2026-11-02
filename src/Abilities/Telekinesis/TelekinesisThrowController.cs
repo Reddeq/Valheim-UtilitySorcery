@@ -18,7 +18,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var level = skills.GetLevel(player, AbilityIds.Telekinesis);
             if (target.DistanceTo(player.transform.position) > (quick!=null?quick.QuickRadius+(quick.Combat.Lift?quick.Combat.LiftHeight:0):config.Range(level)) + (quick!=null?0:0.5f)) return Fail();
             if(quick!=null&&(!quick.Quick||quick.Phase!=TelekinesisPhase.Launching||!target.AllowsQuickThrow||target.Body.isKinematic))return Fail();
-            var cost = quick!=null?quick.QuickCost:TelekinesisBalance.AtSkill(level, config.ThrowEitrAtSkill0.Value, config.ThrowEitrAtSkill100.Value);
+            var cost = quick!=null?quick.QuickCost:config.ThrowCost(level);
             var actualCost = quick!=null?QuickThrowSelection.ActualCost(cost,Game.m_eitrRate):cost * Game.m_eitrRate;
             if (!TelekinesisBalance.Finite(actualCost) || actualCost < 0 || player.GetEitr() < actualCost)
                 return AbilityResult.Failed(AbilityFailure.InsufficientEitr);

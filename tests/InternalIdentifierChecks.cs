@@ -39,7 +39,7 @@ internal static class InternalIdentifierChecks
         SorceryProgression.Learn(data, AbilityIds.Telekinesis);
         foreach (var modifier in Constants(typeof(ModifierIds)))
         {
-            var owner = modifier == ModifierIds.Impulse || modifier == ModifierIds.Recall||modifier==ModifierIds.QuickThrow ? AbilityIds.Telekinesis : AbilityIds.Shift;
+            var owner = modifier == ModifierIds.Impulse || modifier == ModifierIds.Recall||modifier==ModifierIds.QuickThrow||modifier==ModifierIds.Suspension ? AbilityIds.Telekinesis : AbilityIds.Shift;
             check(SorceryProgression.LearnModifier(data, owner, modifier), "learn distinct ability modifier: " + modifier);
             check(!SorceryProgression.LearnModifier(data, owner, modifier), "duplicate modifier cannot create a second ownership record: " + modifier);
             SorceryProgression.SetParameter(data, owner, modifier, true);
@@ -53,7 +53,7 @@ internal static class InternalIdentifierChecks
             "roundtrip does not introduce a second differently cased Telekinesis");
         foreach (var modifier in Constants(typeof(ModifierIds)))
         {
-            var owner = modifier == ModifierIds.Impulse || modifier == ModifierIds.Recall||modifier==ModifierIds.QuickThrow ? AbilityIds.Telekinesis : AbilityIds.Shift;
+            var owner = modifier == ModifierIds.Impulse || modifier == ModifierIds.Recall||modifier==ModifierIds.QuickThrow||modifier==ModifierIds.Suspension ? AbilityIds.Telekinesis : AbilityIds.Shift;
             check(SorceryProgression.ModifierLearned(restored, owner, modifier)
                 && SorceryProgression.Parameter(restored, owner, modifier), "canonical modifier ownership and enabled state survive serialization: " + modifier);
         }
@@ -117,7 +117,7 @@ internal static class InternalIdentifierChecks
         foreach (var modifier in Constants(typeof(ModifierIds)))
         {
             var name = SorceryAssets.ModifierTextureFile(modifier);
-            var owner = modifier == ModifierIds.Impulse || modifier == ModifierIds.Recall||modifier==ModifierIds.QuickThrow ? AbilityIds.Telekinesis : AbilityIds.Shift;
+            var owner = modifier == ModifierIds.Impulse || modifier == ModifierIds.Recall||modifier==ModifierIds.QuickThrow||modifier==ModifierIds.Suspension ? AbilityIds.Telekinesis : AbilityIds.Shift;
             check(Regex.IsMatch(name, "^[a-z0-9]+(?:_[a-z0-9]+)*\\.png$") && File.Exists(Path.Combine(root.FullName, "assets", "ui", "trance", "modifiers", owner, name)),
                 "modifier ID resolves to its snake_case asset: " + modifier);
             using var stream = assembly.GetManifestResourceStream("ReddeqsUtilitySorcery.Trance.modifiers." + owner + "." + name);
@@ -135,7 +135,7 @@ internal static class InternalIdentifierChecks
         var config = new ConfigFile(path, false) { SaveOnConfigSet = false };
         foreach (var name in new[] { "Core.ModConfig", "Progression.EarlyProgressionConfig", "Creatures.RunicDeerConfig", "Creatures.RunicBearConfig",
             "Dreams.DreamConfig", "Equipment.SorcerersMarkVisualConfig", "Equipment.MarkAbilityReactionConfig", "Equipment.PassiveIndicatorConfig",
-            "Abilities.Shift.DefensiveShiftConfig", "Abilities.Shift.OffensiveShiftConfig", "Abilities.Telekinesis.TelekinesisConfig", "Abilities.Telekinesis.ImpulseConfig", "Abilities.Telekinesis.QuickThrowConfig", "Abilities.Telekinesis.RecallConfig", "Effects.SorceryEffectConfig" })
+            "Abilities.Shift.DefensiveShiftConfig", "Abilities.Shift.OffensiveShiftConfig", "Abilities.Telekinesis.TelekinesisConfig", "Abilities.Telekinesis.ImpulseConfig", "Abilities.Telekinesis.QuickThrowConfig", "Abilities.Telekinesis.RecallConfig", "Abilities.Telekinesis.SuspensionConfig", "Effects.SorceryEffectConfig" })
             Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery." + name, true), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
                 null, new object[] { config }, null);
         foreach (var pair in config)

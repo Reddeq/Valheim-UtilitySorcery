@@ -84,6 +84,16 @@ namespace ReddeqsUtilitySorcery.UI
             text.rectTransform.sizeDelta = new Vector2(400, height);
             y += height + 10;
         }
+        internal void Statistics(AbilityStats stats)
+        {
+            if (stats == null || stats.Rows.Count == 0) return;
+            Separator();
+            Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.StatsHeading,
+                AbilityStatsFormatting.Number(stats.SkillLevel.Value, System.Globalization.CultureInfo.CurrentCulture)), 18, TranceWidgets.Bronze);
+            foreach (var row in stats.Rows)
+                Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.StatsRow,
+                    SorceryLocalization.Translate(row.Label), AbilityStatsFormatting.Value(row)), 19);
+        }
         internal void Separator()
         {
             var line = TranceWidgets.Image("Divider", details, new Vector2(0, -y), new Vector2(400, 1), null, TranceWidgets.Bronze);

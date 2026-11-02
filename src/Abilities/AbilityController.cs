@@ -29,6 +29,14 @@ namespace ReddeqsUtilitySorcery.Abilities
         private IAbilitySession session;
         internal bool HasSession => session!=null;
         internal IAbilitySession ActiveSession=>session;
+        internal AbilityResult SuspendHeld()
+        {
+            var state = ValidatePlayer();
+            var result = state.Success && session is Telekinesis.TelekinesisSession held
+                ? held.Suspend() : AbilityResult.Failed(AbilityFailure.Rejected);
+            AbilityEffectEvents.Failure(player, SelectedAbilityId, result);
+            return result;
+        }
         internal void CancelQuickThrow() { if(session is Telekinesis.QuickThrowSession)EndSession(); }
         internal AbilityResult UseQuickThrow()
         {

@@ -66,10 +66,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     foreach (var id in new List<string>(localRequests))
                     {
                         if (ended.Contains(id)) continue;
-                        if (!LocalPlayerValid()) { Release(id); continue; }
                         var status = Get(id);
+                        if (!LocalPlayerValid(status)) { Release(id); continue; }
                         if (status != null) Send(ServerPeer, TelekinesisMessage.Heartbeat, id,
-                            p => { p.Write(status.HeldSeconds); p.Write(status.EitrSpent); }, false);
+                            p => { p.Write(status.HeldSeconds); p.Write(status.EitrSpent);
+                                p.Write(SuspensionService.Current ? SuspensionService.Current.Level(Player.m_localPlayer) : 0); }, false);
                     }
                 }
                 foreach (var lease in new List<TelekinesisLease>(Leases.Values))
@@ -78,13 +79,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             catch (Exception error) { Log.LogError("Telekinesis network tick: " + error); }
         }
-        private bool LocalPlayerValid()
+        private bool LocalPlayerValid(TelekinesisLease lease)
         {
             var player = Player.m_localPlayer;
             var controller = player ? player.GetComponent<AbilityController>() : null;
             return PlayerAuthority.IsWorldReady && PlayerAuthority.IsLocalOwner(player) && !player.IsDead()
                 && !player.IsTeleporting() && !player.InCutscene() && controller && controller.isActiveAndEnabled
-                && controller.SelectedAbilityId == AbilityIds.Telekinesis && SorceryAwakeningService.Current?.IsAwakened(player) == true;
+                && (lease?.Phase == TelekinesisPhase.Suspended ? SuspensionService.Current && SuspensionService.Current.Enabled(player)
+                    : controller.SelectedAbilityId == AbilityIds.Telekinesis)
+                && SorceryAwakeningService.Current?.IsAwakened(player) == true;
         }
         internal TelekinesisLease Get(string id) => id != null && Leases.TryGetValue(id, out var lease) ? lease : null;
         internal static TelekinesisLease Locked(ZDOID id)
@@ -109,6 +112,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return id;
         }
         internal void Launch(string id) => Send(ServerPeer, TelekinesisMessage.Launch, id, null, false);
+        internal void Suspend(string id) => Send(ServerPeer, TelekinesisMessage.Suspend, id, null, false);
         internal void Launched(string id) => Send(ServerPeer, TelekinesisMessage.Launched, id, null, false);
         internal void QuickPrepare(string id)=>Send(ServerPeer,TelekinesisMessage.QuickPrepare,id,null,false);
         internal void Release(string id)
@@ -177,6 +181,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         Leases[lease.Id] = lease;
                         if (lease.Phase == TelekinesisPhase.Released)
                         { lease.Diagnostics?.Finish("LeaseEndedWithoutConfirmedHit");released.Add(lease.Id); localRequests.Remove(lease.Id); receipts.Remove(lease.Id); }
+                        // Existing authoritative data only; the cosmetic bus isolates subscriber failures.
+                        Effects.AbilityEffectEvents.Emit(Effects.AbilityEffectKind.TelekinesisStateChanged, null, AbilityIds.Telekinesis);
                         break;
                     case TelekinesisMessage.Prepare: Prepare(id); break;
                     case TelekinesisMessage.NearResult:

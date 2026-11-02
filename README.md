@@ -10,7 +10,7 @@
 
 Your journey into sorcery begins in the Black Forest. Awaken your power with Sorcery Dust, enter a trance, and choose what to learn next. Shift can take you onto a roof or behind an enemy, while Telekinesis lets you move a log, reposition a ship, or hurl a nearby object.
 
-The current version includes two abilities with separate skills, seven modifiers, a permanent Sorcerer's Mark, two runic creatures, materials for learning magic, and early-game Eitr food. English and Russian are supported.
+The current version includes two abilities with separate skills, eight modifiers, a permanent Sorcerer's Mark, two runic creatures, materials for learning magic, and early-game Eitr food. English and Russian are supported.
 
 The mod is in active development. Everything below describes the content currently available; all numbers assume the default settings.
 
@@ -53,9 +53,10 @@ Spend more dust to learn modifiers in the trance. A learned modifier must be **a
 | Move the held object closer / farther away | Mouse wheel |
 | Throw the held object | Interaction key, usually **E** |
 | Quick Throw, when the modifier is enabled | Hold **G** for at least **0.7 s**, with no object held |
+| Suspend a held object / release your aimed suspended object | Hold the ability key for **0.7 s**, with Suspension enabled |
 | Close the trance | **Esc** |
 
-The ability and slot-switching keys can be changed in the configuration. With Quick Throw enabled, a short press captures an object when you release the key.
+The ability and slot-switching keys can be changed in the configuration. With Quick Throw or Suspension enabled, a short press captures/releases an object when you release the key. A long hold prioritizes suspending the held object, then releasing your visible aimed suspension, then Quick Throw. Each hold performs one action.
 
 ## Abilities and modifiers
 
@@ -102,6 +103,9 @@ Thrown objects can deal collision damage. Using equipment this way wears it down
 | **Quick Throw** | Holding G selects the nearest suitable visible object within 10 m and launches it toward the crosshair. Includes assistance when aiming at an enemy and a brief trajectory correction. Eitr cost decreases from 20 to 10 as your skill improves. Ships and carts cannot be launched this way. |
 | **Impulse** | Enhances physical weapon projectiles, such as arrows, bolts, and thrown spears. From skill 0 to 100, the velocity multiplier increases from ×1.5 to ×1.75 and direct damage from ×1.2 to ×1.5; Eitr cost decreases from 10 to 5 per projectile. Magic and area attacks are not enhanced. |
 | **Recall** | Automatically returns supported thrown reusable weapons after they land. Reserves 10 maximum Eitr; return speed increases from 25 to 50 m/s. You need room in your inventory to catch the item. |
+| **Suspension** | Suspends any object supported by ordinary Telekinesis: dropped items (including stacks), fallen logs, carts and ships. Each follows your character at its captured height and horizontal offset, reserves 30 maximum Eitr and frees ordinary Telekinesis. |
+
+Suspensions remain active when you select another ability. Turning off the modifier, removing Telekinesis from slots, death, teleportation, ownership loss or leaving the world releases them. If maximum Eitr runs short, the oldest suspensions are released first; other passive reserves have priority. An object outside your current Telekinesis range warns at most once per second and is released after 10 continuous seconds. Suspended drops retain ordinary Telekinesis pickup and stack-merging locks until release. Follow forces preserve native collisions, cargo, water physics and container interaction. Live object and multiplayer acceptance is still required; see [Suspension implementation and checks](docs/TELEKINESIS_SUSPENSION.md).
 
 Impulse and Recall require Telekinesis to be assigned to a slot and the modifier to be enabled. You do not have to keep that slot selected. Recall works with reusable weapons that become world items after a throw; arrows and bolts are not returned to your inventory.
 
@@ -167,7 +171,7 @@ Please report bugs in the mod's Discord.
 
 Магия начинается в Чёрном лесу. Пробудите силу с помощью Колдовской пыли, войдите в транс и выберите, чему учиться дальше. Сдвиг поможет забраться на крышу или оказаться за спиной противника, а Телекинез — перенести бревно, сдвинуть корабль или метнуть лежащий рядом предмет.
 
-В текущей версии есть две способности с отдельными навыками, семь модификаторов, постоянная Метка колдуна, два рунных существа, материалы для изучения магии и ранняя еда с эйтром. Поддерживаются русский и английский языки.
+В текущей версии есть две способности с отдельными навыками, восемь модификаторов, постоянная Метка колдуна, два рунных существа, материалы для изучения магии и ранняя еда с эйтром. Поддерживаются русский и английский языки.
 
 Мод активно развивается. Ниже описан доступный сейчас контент; все числовые значения приведены для настроек по умолчанию.
 
@@ -210,9 +214,10 @@ Please report bugs in the mod's Discord.
 | Приблизить / отдалить удерживаемый предмет | Колесо мыши |
 | Метнуть удерживаемый предмет | Клавиша взаимодействия, обычно **E** |
 | Быстрый бросок, если модификатор включён | Удерживать **G** не менее **0,7 с**, без захваченного предмета |
+| Подвесить удерживаемый объект / снять собственную подвеску под прицелом | Удерживать клавишу способности **0,7 с** при включённой Подвеске |
 | Закрыть транс | **Esc** |
 
-Клавиши использования и переключения можно изменить в конфигурации. При включённом Быстром броске короткое нажатие для обычного захвата срабатывает после отпускания клавиши.
+Клавиши использования и переключения можно изменить в конфигурации. При включённых Быстром броске или Подвеске короткое нажатие для обычного захвата/отпускания срабатывает после отпускания клавиши. Удержание сначала подвешивает удерживаемый объект, затем снимает собственную видимую подвеску под прицелом, иначе выполняет Быстрый бросок. Одно удержание выполняет одно действие.
 
 ## Способности и модификаторы
 
@@ -259,6 +264,9 @@ Please report bugs in the mod's Discord.
 | **Быстрый бросок** | Удержание G подбирает ближайший подходящий видимый предмет в радиусе 10 м и метает его в направлении прицела. Есть помощь в наведении на противника и короткая коррекция полёта. Расход — от 20 до 10 эйтра с ростом навыка. Корабли и телеги этим способом не бросаются. |
 | **Импульс** | Усиливает физические снаряды оружия: например, стрелы, болты и метательные копья. От навыка 0 до 100 множитель скорости растёт с ×1,5 до ×1,75, прямого урона — с ×1,2 до ×1,5; расход снижается с 10 до 5 эйтра за снаряд. Магические и площадные атаки не усиливаются. |
 | **Возврат** | Автоматически возвращает поддерживаемое брошенное многоразовое оружие после его приземления. Резервирует 10 максимального эйтра; скорость возврата растёт с 25 до 50 м/с. Для приёма предмета нужно место в инвентаре. |
+| **Подвеска** | Подвешивает все объекты обычного Телекинеза: выпавшие предметы (включая стопки), поваленные брёвна, тележки и корабли. Объект следует за персонажем с сохранением установленной высоты и горизонтального смещения, резервирует 30 максимального эйтра и освобождает обычный Телекинез. |
+
+Подвески продолжают работать при выборе другой способности. При нехватке максимального эйтра первыми освобождаются старые подвески, а резервы других эффектов имеют приоритет. За пределами текущей дальности Телекинеза общий сигнал звучит не чаще раза в секунду, объект освобождается через 10 непрерывных секунд. Выключение модификатора, снятие способности со слотов, смерть, телепортация, потеря владельца и выход из мира освобождают объекты. Подвешенные предметы сохраняют блокировку подбора и слияния стопок до освобождения. Физика использует штатные столкновения, груз, воду и контейнеры. Игровая и сетевая приёмка ещё требуется: [реализация и проверки Подвески](docs/TELEKINESIS_SUSPENSION.md).
 
 Импульс и Возврат требуют, чтобы Телекинез был назначен в слот, а модификатор включён. Постоянно держать этот слот выбранным не требуется. Возврат работает с многоразовым оружием, которое после броска становится предметом в мире; стрелы и болты обратно в инвентарь не возвращаются.
 

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace ReddeqsUtilitySorcery.Effects
 {
     internal enum AbilityEffectKind { Selected, Failed, Activated, Deactivated, Grabbed, Released, Thrown, Interrupted, QuickThrown, QuickPreparing,
-        ImpulseCommitted, RecallReturnStarted, RecallCaught, RecallCancelled }
+        ImpulseCommitted, RecallReturnStarted, RecallCaught, RecallCancelled, TelekinesisStateChanged }
     internal readonly struct AbilityEffectEvent
     {
         internal readonly AbilityEffectKind Kind;

@@ -1,4 +1,6 @@
 {
+  "reddequs_modifier_suspension_name": "Подвеска",
+  "reddequs_modifier_suspension_description": "Позволяет подвешивать предметы в пространстве при удержании их телекинезом и зажатии клавиши способности. Каждый подвешенный предмет резервирует часть максимального эйтра.",
   "reddequs_modifier_quick_throw_lift_description": "Безопасно приподнимает предмет перед запуском.",
   "reddequs_modifier_quick_throw_assist_description": "Может выбрать противника рядом с прицелом.",
   "reddequs_modifier_quick_throw_prediction_description": "Может учитывать движение противника рядом с прицелом.",

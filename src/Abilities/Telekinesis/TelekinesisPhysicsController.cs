@@ -27,6 +27,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         internal bool TryApply(Player player, float level, float deltaTime)
         {
+            var direction = player.GetLookDir().normalized;
+            if (direction.sqrMagnitude < 0.9f) return false;
+            HoldDistance = TelekinesisBalance.HoldDistance(HoldDistance, 0, 0, config.MinimumHoldDistance.Value, config.Range(level));
+            return TryApplyAt(player.GetEyePoint() + direction * HoldDistance, level, deltaTime);
+        }
+
+        internal bool TryApplyAt(Vector3 destination, float level, float deltaTime)
+        {
             massRefresh -= deltaTime;
             if (massRefresh <= 0f)
             {
@@ -34,10 +42,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 massRefresh = 0.25f;
             }
             if (!TelekinesisBalance.Finite(effectiveMass) || effectiveMass <= 0) return false;
-            var direction = player.GetLookDir().normalized;
-            if (direction.sqrMagnitude < 0.9f) return false;
-            HoldDistance = TelekinesisBalance.HoldDistance(HoldDistance, 0, 0, config.MinimumHoldDistance.Value, config.Range(level));
-            var destination = player.GetEyePoint() + direction * HoldDistance;
             var error = destination - target.Body.worldCenterOfMass;
             var velocity = target.Body.linearVelocity;
             if (!Finite(error) || !Finite(velocity)) return false;

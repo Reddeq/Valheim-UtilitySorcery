@@ -1,5 +1,26 @@
 # Changelog / Изменения
 
+## 0.6.20
+
+- Added dynamic ability and modifier statistics in Trance, reflecting current skills, configuration and Eitr reservations.
+- Added shared Surface Glow effects for held, suspended, thrown and returning Telekinesis objects.
+- Includes Suspension and expanded target support from the changes below. All peers must use the same mod version.
+- Добавлены динамические характеристики способностей и модификаторов в трансе с учётом навыков, настроек и резервов эйтра.
+- Добавлена общая подсветка Surface Glow для удерживаемых, подвешенных, бросаемых и возвращающихся объектов Телекинеза.
+- Включены Подвешивание и расширенная поддержка целей из изменений ниже. Всем участникам нужна одинаковая версия мода.
+
+## 0.6.18
+
+- Suspension now supports every target available to ordinary Telekinesis, including dropped items/stacks and fallen logs. Existing pickup, merging and ownership protections remain active.
+- Подвеска теперь поддерживает все цели обычного Телекинеза, включая выпавшие предметы/стопки и поваленные брёвна. Сохранены проверки владения и блокировки подбора/слияния.
+
+## 0.6.17
+
+- Added Suspension: multiple carts/ships follow independently, reserve maximum Eitr and leave ordinary Telekinesis available. Includes FIFO release, range warnings, lifecycle cleanup and a new menu icon.
+- Added shared ability-key hold priority: suspend held transport, release your aimed suspension, then Quick Throw. Network protocol updated; all peers must use the same mod patch version.
+- Добавлена Подвеска: независимое сопровождение нескольких тележек/кораблей с резервом максимального эйтра, FIFO-освобождением, предупреждениями дальности и новой иконкой. Обычный Телекинез остаётся доступным.
+- Добавлен общий приоритет удержания клавиши: подвесить удерживаемый транспорт, снять собственную подвеску под прицелом, затем Быстрый бросок. Сетевой протокол обновлён; всем участникам нужна одинаковая версия мода.
+
 ## 0.6.16
 
 - Simplified English and Russian modifier descriptions and removed extra Quick Throw assist details from its description.

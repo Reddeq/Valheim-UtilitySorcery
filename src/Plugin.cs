@@ -36,6 +36,7 @@ namespace ReddeqsUtilitySorcery
         private RecallVfxNotifications recallVfx;
         private RecallService recall;
         private QuickThrowService quickThrow;
+        private SuspensionService suspension;
         private ShiftEffectsSystem shiftEffects;
         private DefensiveShiftService defensiveShifts;
         private OffensiveShiftBuffService offensiveBuff;
@@ -107,12 +108,21 @@ namespace ReddeqsUtilitySorcery
                 recallVfx = gameObject.AddComponent<RecallVfxNotifications>();
                 telekinesisNetwork = gameObject.AddComponent<TelekinesisNetworkManager>();
                 telekinesisNetwork.Initialize(telekinesisConfig, Logger);
+                var suspensionConfig = new SuspensionConfig(Config);
+                suspension = gameObject.AddComponent<SuspensionService>();
+                suspension.Initialize(suspensionConfig, telekinesisConfig, progression, awakening, skills, Logger);
                 abilities.Register(new TelekinesisAbility(telekinesisConfig));
                 if (config.DebugAbilityCount.Value > 0) abilities.Register(new DebugAbility(false, Logger));
                 if (config.DebugAbilityCount.Value > 1) abilities.Register(new DebugAbility(true, Logger));
                 var access = new TranceAccessService(progression, config);
                 var progressionService = new ProgressionService(progression, abilities, config);
                 var resources = new ResourceProgressionService(progression, progressionService, access, earlyConfig, Logger);
+                resources.Register(new ResourceProgressionService.Requirement
+                {
+                    Ability = AbilityIds.Telekinesis, Modifier = ModifierIds.Suspension,
+                    Item = SorceryPrefabIds.Items.WeightlessDust, Amount = () => suspensionConfig.UnlockCost.Value,
+                    Prerequisite = data => data.FirstAwakeningCompleted && SorceryProgression.FindAbility(data, AbilityIds.Telekinesis) != null
+                });
                 resources.Register(new ResourceProgressionService.Requirement
                 {
                     Ability=AbilityIds.Telekinesis,Modifier=ModifierIds.QuickThrow,Item=SorceryPrefabIds.Items.WeightlessDust,
@@ -169,7 +179,9 @@ namespace ReddeqsUtilitySorcery
                         impulse.Visuals.Initialize(Logger, effectRegistry.Resolve(AbilityIds.Telekinesis).Primary);
                     }
                     sorceryUI = gameObject.AddComponent<SorceryUI>();
-                    sorceryUI.Initialize(progression, abilities, awakening, access, progressionService, resources, Logger, effectRegistry);
+                    sorceryUI.Initialize(progression, abilities, awakening, access, progressionService, resources, Logger, effectRegistry,
+                        new AbilityStatsProvider(skills, config, defenseConfig, offensiveConfig, telekinesisConfig,
+                            quickThrowConfig, impulseConfig, recallConfig, suspensionConfig));
                     tranceAudio = gameObject.AddComponent<Audio.TranceAudioController>();
                     tranceAudio.Initialize(sorceryUI, Config, Logger);
                     input = gameObject.AddComponent<SorceryInput>();
@@ -228,6 +240,7 @@ namespace ReddeqsUtilitySorcery
             recall?.Dispose();
             recall = null;
             quickThrow?.Dispose();quickThrow=null;
+            if (suspension) { suspension.Shutdown(); Destroy(suspension); }
             if (recallVfx) { recallVfx.enabled=false; Destroy(recallVfx); }
             weaponLaunch?.Dispose();
             weaponLaunch = null;

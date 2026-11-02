@@ -198,7 +198,7 @@ internal static class AbilitySkillChecks
             && !Read("Debugging/DebugAbility.cs").Contains("AddExperience("),
             "debug no-op abilities introduce no real skill XP award");
         var shift = Read("Abilities/Shift/ShiftAbility.cs");
-        check(shift.Contains("ShiftBalance.Interpolate(context.SkillLevel") && !shift.Contains("SelectedAbility"),
+        check((shift.Contains("config.ShiftCost(context.SkillLevel)") && shift.Contains("config.ShiftRange(context.SkillLevel)")) && !shift.Contains("SelectedAbility"),
             "ordinary/air/offensive Shift share their cast-specific native level");
         check(Read("Abilities/Shift/DefensiveShiftController.cs").Contains("Skills.GetLevel(player, AbilityIds.Shift)"),
             "defensive costs and cooldown use Shift level explicitly");

@@ -27,8 +27,28 @@ internal static class Program
         throw new Exception("FAIL: " + description);
     }
 
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--surface-glow")
+        {
+            SurfaceGlowChecks.Run(Check);
+            System.Console.WriteLine("Passed " + checks + " checks.");
+            return;
+        }
+        if (args.Length == 1 && args[0] == "--suspension")
+        {
+            SuspensionChecks.Run(Check);
+            System.Console.WriteLine("Passed " + checks + " checks.");
+            return;
+        }
+        if (args.Length == 1 && args[0] == "--ability-stats")
+        {
+            AbilityStatsChecks.Run(Check);
+            System.Console.WriteLine("Passed " + checks + " checks.");
+            return;
+        }
+        SurfaceGlowChecks.Run(Check);
+        AbilityStatsChecks.Run(Check);
         AbilitySkillChecks.Run(Check);
         TelekinesisModifierBalanceChecks.Run(Check);
         ShiftNamingChecks.Run(Check);
@@ -59,6 +79,7 @@ internal static class Program
         RecallStabilizationChecks.Run(Check);
         RecallHandVfxChecks.Run(Check);
         QuickThrowChecks.Run(Check);
+        SuspensionChecks.Run(Check);
         QuickThrowCombatChecks.Run(Check);
         TelekinesisThrowChecks.Run(Check);
         TelekinesisNetworkChecks.Run(Check);

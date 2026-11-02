@@ -6,5 +6,5 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal const string WardPlayerPrefix = "pu_id";
     }
     internal enum TelekinesisMessage { Hello, Acquire, Prepared, Heartbeat, Launch, Launched, Release, Impact, Receipt,
-        Welcome, Lease, Prepare, ApplyDamage, Result, Reject, QuickAcquire, QuickPrepare, NearImpact, NearResult }
+        Welcome, Lease, Prepare, ApplyDamage, Result, Reject, QuickAcquire, QuickPrepare, NearImpact, NearResult, Suspend }
 }

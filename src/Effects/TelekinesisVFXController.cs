@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using ReddeqsUtilitySorcery.Equipment;
 using UnityEngine;
 
@@ -14,20 +13,11 @@ namespace ReddeqsUtilitySorcery.Effects
         private readonly SorcerersMarkVisualController mark;
         private readonly ParticleSystem stream, trail;
         private readonly ParticleSystem.Particle[] buffer = new ParticleSystem.Particle[128];
-        private readonly List<HighlightSlot> highlights = new List<HighlightSlot>();
         private readonly Rigidbody body;
-        private Light fallback;
+        private SurfaceGlowSystem.Handle overlay;
         private float started, endedAt, emission;
         private bool ending, thrown, disposed;
         private readonly bool preparing;
-        private sealed class HighlightSlot
-        {
-            internal Renderer Renderer;
-            internal int Index;
-            internal MaterialPropertyBlock Original, Working;
-            internal Color Color;
-        }
-        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         internal Rigidbody Body => body;
         internal bool Finished => ending && Time.time >= endedAt + 0.9f;
         internal TelekinesisVFXController(Player player, Rigidbody body, SorceryParticles particles,
@@ -42,42 +32,7 @@ namespace ReddeqsUtilitySorcery.Effects
             {
                 stream = particles.Create(root, "TelekinesisStream");
                 trail = particles.Create(root, "TelekinesisThrowTrail");
-                // Cache bounded slots once, never instantiate or mutate shared materials.
-                var renderers = new List<Renderer>();
-                body.GetComponentsInChildren(false, renderers);
-                var inspected = 0;
-                foreach (var renderer in renderers)
-                {
-                    if (highlights.Count >= 12 || ++inspected > 32) break;
-                    if (!(renderer is MeshRenderer) && !(renderer is SkinnedMeshRenderer)) continue;
-                    var materials = renderer.sharedMaterials;
-                    for (var i = 0; i < materials.Length && i < 16 && highlights.Count < 12; i++)
-                    {
-                        var material = materials[i];
-                        if (!material || !material.HasProperty(EmissionId) || !material.IsKeywordEnabled("_EMISSION")) continue;
-                        var original = new MaterialPropertyBlock();
-                        renderer.GetPropertyBlock(original, i);
-                        var working = new MaterialPropertyBlock();
-                        renderer.GetPropertyBlock(working, i);
-                        // Indexed blocks override the renderer-wide block. Preserve its
-                        // inherited values too when there was no indexed override.
-                        if (working.isEmpty) renderer.GetPropertyBlock(working);
-                        highlights.Add(new HighlightSlot { Renderer = renderer, Index = i, Original = original,
-                            Working = working, Color = working.HasColor(EmissionId) ? working.GetColor(EmissionId) : material.GetColor(EmissionId) });
-                    }
-                }
-                if (highlights.Count == 0)
-                {
-                    // Keep a zero-intensity fallback too, so enabling highlight during
-                    // an existing hold does not require rebuilding the effect/session.
-                    // Unsupported shaders retain their original appearance. A small shadowed
-                    // light is the compatible fallback; it never outlines through walls.
-                    var obj = new GameObject("TelekinesisSoftLight");
-                    obj.transform.SetParent(root, false);
-                    fallback = obj.AddComponent<Light>();
-                    fallback.type = LightType.Point; fallback.color = palette.Primary;
-                    fallback.range = 1.5f; fallback.shadows = LightShadows.Hard;
-                }
+                overlay = SurfaceGlowSystem.Current?.Begin(body.gameObject);
             }
             catch { Dispose(); throw; }
         }
@@ -85,6 +40,7 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             if (ending) return;
             ending = true; thrown = wasThrown; endedAt = Time.time;
+            overlay?.End(wasThrown); overlay = null;
             if (stream)
             {
                 if (thrown) stream.Clear();
@@ -98,30 +54,16 @@ namespace ReddeqsUtilitySorcery.Effects
         }
         internal void QuickEnd()
         {
+            overlay?.End(true, true); overlay = null;
             End(true);
             if(trail&&body)
                 for(var i=0;i<12;i++)SorceryParticles.Emit(trail,body.worldCenterOfMass,Vector3.zero,palette.Primary,0.2f,0.08f);
         }
         internal void Tick()
         {
-            if (!body) { End(false); Restore(); return; }
+            if (!body) { End(false); return; }
             if (!player || player.IsDead()) End(false);
             var fade = ending ? 1f - Mathf.Clamp01((Time.time - endedAt) / 0.25f) : Mathf.Clamp01((Time.time - started) / 0.3f);
-            foreach (var slot in highlights)
-            {
-                if (!slot.Renderer) continue;
-                // Read other properties afresh so another effect's unrelated live values survive.
-                slot.Renderer.GetPropertyBlock(slot.Working, slot.Index);
-                slot.Working.SetColor(EmissionId, slot.Color + palette.Primary * (config.Highlight.Value * fade));
-                slot.Renderer.SetPropertyBlock(slot.Working, slot.Index);
-            }
-            if (fallback)
-            {
-                fallback.transform.position = body.worldCenterOfMass + Vector3.up * 0.3f;
-                fallback.intensity = config.Highlight.Value * fade;
-                fallback.enabled = fallback.intensity > 0f;
-            }
-            if (ending && fade <= 0f) Restore();
             if(preparing&&!ending&&trail)
             {
                 emission+=Time.deltaTime*25f*config.Particles.Value;
@@ -163,18 +105,11 @@ namespace ReddeqsUtilitySorcery.Effects
                     SorceryParticles.Emit(trail, body.worldCenterOfMass, velocity, palette.Primary, 0.35f, 0.04f);
             }
         }
-        private void Restore()
-        {
-            foreach (var slot in highlights) if (slot.Renderer) slot.Renderer.SetPropertyBlock(slot.Original.isEmpty ? null : slot.Original, slot.Index);
-            highlights.Clear();
-            if (fallback) UnityEngine.Object.Destroy(fallback.gameObject);
-            fallback = null;
-        }
         public void Dispose()
         {
             if (disposed) return;
             disposed = true;
-            Restore();
+            overlay?.Dispose(); overlay = null;
             particles.Release(stream);
             particles.Release(trail);
         }

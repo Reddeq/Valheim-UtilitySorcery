@@ -34,6 +34,9 @@ namespace ReddeqsUtilitySorcery.Core
         public ConfigEntry<float> ShiftMaxSlope { get; }
         public ConfigEntry<bool> EnableDebugLogging { get; }
 
+        internal float ShiftCost(float skill) => Abilities.Shift.ShiftBalance.Interpolate(skill, ShiftBaseEitrCost.Value, ShiftMinEitrCost.Value);
+        internal float ShiftRange(float skill) => Abilities.Shift.ShiftBalance.Interpolate(skill, ShiftBaseDistance.Value, ShiftMaxDistance.Value);
+
         private static ConfigEntry<float> Balance(ConfigFile config, string key, float value, float min, float max, string description) =>
             ConfigBindings.Server(config, SorceryConfigSections.Shift, key, value, new ConfigDescription(description, new AcceptableValueRange<float>(min, max)));
 

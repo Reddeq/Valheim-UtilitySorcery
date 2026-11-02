@@ -12,6 +12,7 @@ namespace ReddeqsUtilitySorcery.Effects
     internal sealed class SorceryEffectSystem : MonoBehaviour
     {
         private SorceryParticles particles;
+        private SurfaceGlowSystem surfaceGlow;
         private TelekinesisShockwaveVfx shockwave;
         private RecallHandVfx recallHand;
         private AbilityVFXController vfx;
@@ -31,6 +32,7 @@ namespace ReddeqsUtilitySorcery.Effects
         internal void Initialize(SorceryEffectConfig config, SorceryEffectRegistry registry, ManualLogSource log)
         {
             this.config = config; this.registry = registry; this.log = log;
+            surfaceGlow = new SurfaceGlowSystem(config, log);
             shockwave = gameObject.AddComponent<TelekinesisShockwaveVfx>();
             shockwave.Initialize(config, log);
             particles = new SorceryParticles(log);
@@ -55,6 +57,8 @@ namespace ReddeqsUtilitySorcery.Effects
         }
         private void OnEvent(AbilityEffectEvent message)
         {
+            // Do not miss a complete short Quick Throw between the regular 0.1 s polls.
+            if (message.Kind == AbilityEffectKind.TelekinesisStateChanged) { ObserveRemote(); return; }
             if (!message.Player) return;
             if(message.Kind==AbilityEffectKind.QuickPreparing&&message.Body&&QuickThrowService.Current?.Config.EnableVfx.Value==true)
             {
@@ -101,6 +105,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 recallHand?.Tick();
                 if (Time.unscaledTime >= nextRemotePoll)
                 { nextRemotePoll = Time.unscaledTime + 0.1f; ObserveRemote(); }
+                surfaceGlow?.Tick();
                 finishedPlayers.Clear();
                 foreach (var pair in active)
                 {
@@ -147,7 +152,10 @@ namespace ReddeqsUtilitySorcery.Effects
                     {
                         var casterObject=ZNetScene.instance.FindInstance(lease.Character);var sourceObject=ZNetScene.instance.FindInstance(lease.Object);
                         var caster=casterObject?casterObject.GetComponent<Player>():null;var source=sourceObject?sourceObject.GetComponent<Rigidbody>():null;
-                        if(caster&&source){remote.Add(lease.Id,caster);remoteViews.Add(lease.Id,source.GetComponent<ZNetView>());
+                        var sourceView=source?source.GetComponent<ZNetView>():null;
+                        if(caster&&!caster.IsDead()&&!caster.IsTeleporting()&&sourceView&&sourceView.IsValid()
+                            &&sourceView.GetZDO().GetOwner()==lease.Peer&&sourceView.GetZDO().DataRevision>=lease.MinimumRevision)
+                        {remote.Add(lease.Id,caster);remoteViews.Add(lease.Id,sourceView);
                             AbilityEffectEvents.Emit(AbilityEffectKind.QuickPreparing,caster,AbilityIds.Telekinesis,source);}
                     }
                     if(lease.Peer==ZNet.GetUID()||quickShown.Contains(lease.Id)
@@ -156,7 +164,10 @@ namespace ReddeqsUtilitySorcery.Effects
                     var quickPlayer=quickPlayerObject?quickPlayerObject.GetComponent<Player>():null;
                     var quickObject=ZNetScene.instance.FindInstance(lease.Object);
                     var quickBody=quickObject?quickObject.GetComponent<Rigidbody>():null;
-                    if(quickPlayer&&quickBody){quickShown.Add(lease.Id);AbilityEffectEvents.Emit(AbilityEffectKind.QuickThrown,quickPlayer,AbilityIds.Telekinesis,quickBody);}
+                    var quickView=quickBody?quickBody.GetComponent<ZNetView>():null;
+                    if(quickPlayer&&!quickPlayer.IsDead()&&!quickPlayer.IsTeleporting()&&quickView&&quickView.IsValid()
+                        &&quickView.GetZDO().GetOwner()==lease.Peer&&quickView.GetZDO().DataRevision>=lease.MinimumRevision)
+                    {quickShown.Add(lease.Id);AbilityEffectEvents.Emit(AbilityEffectKind.QuickThrown,quickPlayer,AbilityIds.Telekinesis,quickBody);}
                     continue;
                 }
                 if (lease.Peer == ZNet.GetUID() || remote.ContainsKey(lease.Id)
@@ -181,6 +192,7 @@ namespace ReddeqsUtilitySorcery.Effects
             foreach (var effect in active.Values) effect.Dispose(); active.Clear();
             foreach (var effect in retiring) effect.Dispose(); retiring.Clear(); remote.Clear(); remoteViews.Clear();
             quickShown.Clear();
+            surfaceGlow?.Dispose(); surfaceGlow = null;
             sfx?.Dispose(); sfx = null;
             audio?.Dispose(); audio = null;
             vfx?.Dispose(); vfx = null;
@@ -190,5 +202,6 @@ namespace ReddeqsUtilitySorcery.Effects
             config = null;
         }
         private void OnDestroy() => Shutdown();
+        private void OnDisable() => Shutdown();
     }
 }

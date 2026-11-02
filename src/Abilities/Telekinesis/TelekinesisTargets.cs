@@ -66,6 +66,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         public virtual bool CanControl(Player player) => CanRequest(player) && View.IsOwner();
 
+        internal virtual bool CanFollow(Player player) => CanControl(player);
+
         public virtual bool CanRequest(Player player) => Body && !Body.isKinematic && Body.gameObject.activeInHierarchy
             && View && View.IsValid() && sync && sync.enabled && sync.m_syncPosition
             && sync.m_syncRotation && !Body.GetComponentInParent<Character>()

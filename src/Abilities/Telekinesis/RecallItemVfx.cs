@@ -13,6 +13,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private ZNetView view;
         private float nextPoll;
         private bool active;
+        private SurfaceGlowSystem.Handle overlay;
         private readonly Color color = new Color(85f/255f,207f/255f,1);
         private void Awake()
         {
@@ -32,7 +33,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 {
                     Destroy(this); return;
                 }
-                if (RecallService.Current?.Config.EnableVfx.Value != true) return;
+                if (RecallService.Current?.Config.EnableVfx.Value != true)
+                { overlay?.Dispose(); overlay = null; return; }
+                if (overlay == null) overlay = SurfaceGlowSystem.Current?.Begin(gameObject);
                 if (!particles)
                 {
                     if (pool == null) pool = new SorceryParticles(RecallService.Current.Log);
@@ -46,6 +49,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         private void Release(bool fade = false)
         {
+            overlay?.Dispose(); overlay = null;
             if (particles && pool != null)
             {
                 if (fade) particles.gameObject.AddComponent<RecallParticleTail>().Initialize(pool, particles);
@@ -53,6 +57,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             particles = null;
         }
+        private void OnDisable() { overlay?.Dispose(); overlay = null; }
         private void OnDestroy() { Release(active); if (counted) { observers--; counted = false; } }
         internal static void Shutdown()
         {

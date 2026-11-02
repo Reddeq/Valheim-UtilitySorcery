@@ -7,6 +7,7 @@ namespace ReddeqsUtilitySorcery.Core
         public const string Impulse = "Impulse";
         public const string Recall = "Recall";
         public const string QuickThrow = "QuickThrow";
+        public const string Suspension = "Suspension";
         public const string RunicDeer = "RunicDeer";
         public const string RunicDeerVisual = "RunicDeerVisual";
         public const string RunicBear = "RunicBear";

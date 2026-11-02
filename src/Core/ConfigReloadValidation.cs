@@ -19,6 +19,7 @@ namespace ReddeqsUtilitySorcery.Core
                 || definition.Key == "InstanceSpacing" || definition.Key == "DungeonBaseX"
                 || definition.Key == "DungeonBaseZ")) return ConfigApplyTiming.Restart;
             if (definition.Section == SorceryConfigSections.Recall && definition.Key != "Enabled" && definition.Key != "EitrReserve"
+                || definition.Section == SorceryConfigSections.Suspension && (definition.Key == "ActivationHoldSeconds" || definition.Key == "UnlockCost")
                 || definition.Section==SorceryConfigSections.QuickThrow&&definition.Key!="Enabled"&&definition.Key!="EnableVfx"
                 || definition.Section == SorceryConfigSections.Impulse
                 || definition.Section == SorceryConfigSections.Shift || definition.Section == SorceryConfigSections.Vfx || definition.Section == SorceryConfigSections.Audio

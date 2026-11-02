@@ -46,6 +46,7 @@ namespace ReddeqsUtilitySorcery.Input
         private string gestureAbility;
         private KeyboardShortcut gestureShortcut;
         private IAbilitySession gestureSession;
+        private bool gestureUsesSuspension;
         internal static bool AllowsGameplayInput => current && current.attachedPlayer && current.controller
             && PlayerAuthority.IsLocalOwner(current.attachedPlayer) && PlayerAuthority.IsWorldReady
             && ZInput.instance != null && Hud.instance && GameCamera.instance && !SorceryUI.GameplayBlocked
@@ -128,19 +129,33 @@ namespace ReddeqsUtilitySorcery.Input
                 &&!localPlayer.IsTeleporting()&&!localPlayer.InCutscene()&&!localPlayer.IsAttached();
             if(!quickInputAllowed){gesture.Cancel();controller.CancelQuickThrow();}
             var quick=Abilities.Telekinesis.QuickThrowService.Current;
-            if(gesture.Pending&&(gestureAbility!=controller.SelectedAbilityId||quick?.Available(localPlayer)!=true
+            var suspension=Abilities.Telekinesis.SuspensionService.Current;
+            var suspensionAvailable=suspension&&suspension.Available(localPlayer);
+            if(gesture.Pending&&(gestureAbility!=controller.SelectedAbilityId
+                ||(gestureUsesSuspension?!suspensionAvailable:quick?.Available(localPlayer)!=true)
                 ||!gestureShortcut.Equals(config.UseAbility.Value)||gestureSession!=null&&!ReferenceEquals(gestureSession,controller.ActiveSession)))gesture.Cancel();
-            if(usePressed&&quickInputAllowed&&quick?.Available(localPlayer)==true)
+            if(usePressed&&quickInputAllowed&&(suspensionAvailable||quick?.Available(localPlayer)==true))
             {
                 gestureAbility=controller.SelectedAbilityId;gestureShortcut=config.UseAbility.Value;
                 gestureSession=controller.ActiveSession;
-                gesture.Press(Time.realtimeSinceStartup,quick.Config.HoldThreshold.Value,!controller.HasSession);
+                gestureUsesSuspension=suspensionAvailable&&(controller.ActiveSession is Abilities.Telekinesis.TelekinesisSession
+                    ||suspension.HasAimed(localPlayer)||quick?.Available(localPlayer)!=true);
+                gesture.Press(Time.realtimeSinceStartup,gestureUsesSuspension?suspension.Config.ActivationHoldSeconds.Value:quick.Config.HoldThreshold.Value,
+                    suspensionAvailable&&controller.ActiveSession is Abilities.Telekinesis.TelekinesisSession||!controller.HasSession);
                 usePressed=false;
             }
             var action=gesture.Active?gesture.Tick(KeyHeld(config.UseAbility.Value.MainKey),
                 GameplayShortcut.ModifiersHeld(config.UseAbility.Value,KeyHeld),Time.realtimeSinceStartup):AbilityGestureAction.None;
             if(!gesture.Active)gestureSession=null;
-            if(action==AbilityGestureAction.Hold)controller.UseQuickThrow();
+            if(action==AbilityGestureAction.Hold)
+            {
+                var holdAction=Abilities.Telekinesis.SuspensionRules.HoldAction(suspensionAvailable,
+                    controller.ActiveSession is Abilities.Telekinesis.TelekinesisSession,controller.HasSession,
+                    suspensionAvailable&&!controller.HasSession&&suspension.HasAimed(localPlayer),quick?.Available(localPlayer)==true);
+                if(holdAction==Abilities.Telekinesis.SuspensionHoldAction.Suspend)controller.SuspendHeld();
+                else if(holdAction==Abilities.Telekinesis.SuspensionHoldAction.Release)suspension.ReleaseAimed(localPlayer);
+                else if(holdAction==Abilities.Telekinesis.SuspensionHoldAction.QuickThrow)controller.UseQuickThrow();
+            }
             if (usePressed||action==AbilityGestureAction.Tap)
             {
                 var result = controller.UseSelectedAbility();

@@ -34,6 +34,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             PassiveDefensiveShiftEitrReserve = Float(config, nameof(PassiveDefensiveShiftEitrReserve), 20, 0, 1000, "Maximum Eitr reserved regardless of skill level.");
             PassiveDefensiveShiftUnlockCost = Cost(config, nameof(PassiveDefensiveShiftUnlockCost));
         }
+        internal float ActiveCost(float skill) => DefensiveShiftRules.Interpolate(skill,
+            ActiveDefensiveShiftEitrCostMinSkill.Value, ActiveDefensiveShiftEitrCostMaxSkill.Value);
+
         internal float PassiveCooldown(float skill) => DefensiveShiftRules.Interpolate(skill,
             PassiveDefensiveShiftCooldownMinSkill.Value, PassiveDefensiveShiftCooldownMaxSkill.Value);
 

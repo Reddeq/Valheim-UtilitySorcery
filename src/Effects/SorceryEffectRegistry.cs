@@ -23,8 +23,10 @@ namespace ReddeqsUtilitySorcery.Effects
 
     internal sealed class SorceryEffectConfig
     {
-        internal ConfigEntry<float> Particles, BaseBrightness, HoldBrightness, Highlight, Volume;
+        internal ConfigEntry<float> Particles, BaseBrightness, HoldBrightness, Volume;
         internal ConfigEntry<float> HoldVolume, ImpulseVolume, RecallVolume, RecallCatchVolume;
+        internal ConfigEntry<bool> ObjectOverlayEnabled;
+        internal ConfigEntry<float> ObjectOverlayIntensity, ObjectOverlayOpacity, ObjectOverlayPulse;
         internal ConfigEntry<bool> ShockwaveEnabled;
         internal ConfigEntry<float> ShockwaveIntensity;
         internal ConfigEntry<ShockwaveQuality> ShockwaveQuality;
@@ -38,7 +40,14 @@ namespace ReddeqsUtilitySorcery.Effects
             Particles = Number(file, "ParticleIntensity", 1f, 0f, 2f);
             BaseBrightness = Number(file, "BaseMarkBrightness", 1f, 0f, 3f);
             HoldBrightness = Number(file, "MaximumHoldBrightness", 2f, 1f, 4f);
-            Highlight = Number(file, "ObjectHighlight", 0.15f, 0f, 0.5f);
+            // Read old configurations once; explicit new keys always win in ConfigFile.Bind.
+            var legacy = Number(file, "ObjectHighlight", 0.15f, 0f, 0.5f).Value;
+            file.Remove(new ConfigDefinition(SorceryConfigSections.SorceryEffects, "ObjectHighlight"));
+            ObjectOverlayEnabled = file.Bind(SorceryConfigSections.SorceryEffects, "ObjectOverlayEnabled", legacy > 0,
+                "Client-local surface glow on held, suspended, quick-thrown and returning objects. Applied live.");
+            ObjectOverlayIntensity = Number(file, "ObjectOverlayIntensity", legacy / 0.15f * 0.8f, 0f, 3f);
+            ObjectOverlayOpacity = Number(file, "ObjectOverlayOpacity", 0.16f, 0f, 0.6f);
+            ObjectOverlayPulse = Number(file, "ObjectOverlayPulse", 0.08f, 0f, 0.5f);
             Volume = Number(file, "SfxVolume", 0.7f, 0f, 1f);
             HoldVolume = Number(file, "HoldSfxVolume", 0.18f, 0f, 2f);
             ImpulseVolume = Number(file, "ImpulseSfxVolume", 0.9f, 0f, 2f);

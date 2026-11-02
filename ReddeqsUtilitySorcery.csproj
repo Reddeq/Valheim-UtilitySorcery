@@ -7,7 +7,7 @@
     <AssemblyTitle>Utility Sorcery</AssemblyTitle>
     <Product>Utility Sorcery</Product>
     <Company>Reddeq</Company>
-    <Version>0.6.16</Version>
+    <Version>0.6.20</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <Import Project="Build.local.props" Condition="Exists('Build.local.props')" />
@@ -23,6 +23,11 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src/**/*.cs" />
+    <EmbeddedResource Include="assets/vfx/surfaceglow" LogicalName="ReddeqsUtilitySorcery.Assets.surfaceglow" />
+    <Reference Include="UnityEngine.AssetBundleModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.AssetBundleModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <EmbeddedResource Include="assets/icons/items/*.png" LogicalName="ReddeqsUtilitySorcery.ItemIcons.%(Filename)%(Extension)" />
     <EmbeddedResource Include="assets/audio/trance_ambient.wav" LogicalName="ReddeqsUtilitySorcery.Assets.trance_ambient.wav" />
     <EmbeddedResource Include="assets/ui/trance/**/*.png" LogicalName="$([System.String]::Copy('ReddeqsUtilitySorcery.Trance.%(RecursiveDir)%(Filename)%(Extension)').Replace('\','.').Replace('/','.'))" />
