@@ -19,6 +19,8 @@ namespace ReddeqsUtilitySorcery.Concentration
         private ManualLogSource log;
         private float publishAfter;
         private bool recalculating;
+        private State ordinary;
+        private Player dreamPlayer;
         internal Func<Player, float> Maximum = _ => 20;
         internal Func<Player, float> Regeneration = _ => 1;
         internal Action<Player, ConcentrationPool> RecalculateReservations;
@@ -115,8 +117,33 @@ namespace ReddeqsUtilitySorcery.Concentration
         {
             persistence?.FlushMigration(player);
             // Character.Save owns the durable flush. Do not save/regenerate remotely.
-            var pool = Get(player);
+            var pool = dreamPlayer == player ? ordinary?.Pool : Get(player);
             if (pool != null) player.m_customData[SaveKey] = Encode(pool.Current);
+        }
+        internal IDisposable BeginDream(Player player, float current)
+        {
+            if (dreamPlayer != null) throw new InvalidOperationException("Concentration dream context already active.");
+            Get(player);
+            states.TryGetValue(player, out ordinary);
+            dreamPlayer = player;
+            states.Remove(player);
+            states.Add(player, new State { Writable = true, Pool = new ConcentrationPool(current) });
+            Recalculate(player);
+            return new DreamResource(this, player);
+        }
+        private sealed class DreamResource : IDisposable
+        {
+            private ConcentrationService service;
+            private readonly Player player;
+            internal DreamResource(ConcentrationService service, Player player) { this.service = service; this.player = player; }
+            public void Dispose()
+            {
+                if (service == null) return;
+                service.states.Remove(player);
+                if (service.ordinary != null) service.states.Add(player, service.ordinary);
+                service.ordinary = null; service.dreamPlayer = null;
+                service.Recalculate(player); service = null;
+            }
         }
         internal void Forget(Player player) => states.Remove(player);
         private void OnDestroy()
