@@ -90,7 +90,6 @@ namespace ReddeqsUtilitySorcery
                 var progression = new SorceryPersistence(Logger);
                 dreamRuns = gameObject.AddComponent<DreamRunManager>();
                 dreamRuns.Initialize(dreamConfig, progression, Logger);
-                CommandManager.Instance.AddConsoleCommand(new DreamDebugCommands());
                 var levelRules = new LevelProgressionRules(Config);
                 AbilityBalanceRuntime.Initialize(progression, skills);
                 concentration = gameObject.AddComponent<Concentration.ConcentrationService>();

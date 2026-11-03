@@ -42,9 +42,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 if (Journal.assignments.Exists(a => a.slot == slot)) continue;
                 var assignment = new DreamAssignment { player = player, slot = slot, position = config.RunPosition(slot), size = config.Size.Value };
-                foreach (var other in Journal.assignments)
-                    if (Vector3.Distance(assignment.position, other.position) < 1024) throw new InvalidDataException("Dream assignments overlap.");
-                Floors.CheckVacant(assignment);
+                if (Journal.assignments.Exists(other => Vector3.Distance(assignment.position, other.position) < 1024) || !Floors.IsVacant(assignment)) continue;
                 Journal.assignments.Add(assignment);
                 try { Save(); } catch { Journal.assignments.Remove(assignment); throw; }
                 return assignment;

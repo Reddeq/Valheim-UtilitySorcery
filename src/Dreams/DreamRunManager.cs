@@ -32,6 +32,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal bool Active => context != null && !returning;
         internal string RunId => context?.DreamItemsInstalled == true ? run?.id : null;
         internal int Floor => run?.floor ?? 0;
+        internal DreamSpawnScope.Stamp SpawnStamp => RunId != null ? DreamSpawnScope.Stamp.FromRun(run) : default;
         internal bool Inside(Vector3 point, float margin = 0)
         {
             if (run == null) return false;
@@ -49,21 +50,21 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void Track(ZDO zdo)
         {
             if (!ZNet.instance || !ZNetScene.instance) return;
-            if (zdo.GetPosition().y < 3500 && string.IsNullOrEmpty(zdo.GetString(DreamFloorManager.RunTag, ""))) return;
+            if (string.IsNullOrEmpty(zdo.GetString(DreamFloorManager.RunTag, ""))) return;
             var prefab = ZNetScene.instance.GetPrefab(zdo.GetPrefab());
             if (!prefab || prefab.GetComponent<Player>()) return;
             if (ZNet.instance.IsServer()) server?.Track(zdo);
-            else if (RunId != null && Inside(zdo.GetPosition(), 8)) DreamFloorManager.Tag(zdo, run);
         }
         internal DreamRun DisplayRun => Active && !entering ? run : null;
         internal bool Choosing { get; private set; }
         internal void CancelChoice() => Choosing = false;
         internal void Choose(bool wake) { if (!Choosing) return; Choosing = false; Action(wake ? "wake" : "next"); }
-        internal bool CanResume => initialized && !brokenArchive && run != null && run.state == DreamRunState.Suspended;
+        internal bool CanResume => config.Enabled.Value && initialized && !brokenArchive && run != null && run.state == DreamRunState.Suspended;
         internal bool CanConsume(Player local) => config.Enabled.Value && PlayerAuthority.IsLocalOwner(local) && context == null && !returning;
         internal Vector3? OrdinarySavePosition => returning && run != null ? (Vector3?)run.origin : null;
         internal void Initialize(DreamConfig config, SorceryPersistence progression, ManualLogSource log)
         { this.config = config; this.progression = progression; this.log = log; Current = this; }
+        internal void UnsupportedSaveLayout() => log?.LogError("[DreamRun] Unsupported native Player.Save format/layout; dream entry disabled, ordinary save method left unchanged.");
         private long Server => ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance.GetServerPeer()?.m_uid ?? 0;
         internal bool DebugAllowed => config.Debug.Value && PlayerAuthority.IsLocalOwner(Player.m_localPlayer) && ZNet.instance
             && (ZNet.instance.IsServer() || Jotunn.Managers.SynchronizationManager.Instance.PlayerIsAdmin);
@@ -169,7 +170,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (!config.Enabled.Value || !PlayerAuthority.IsLocalOwner(local)) return false;
             if (local != player || !initialized || brokenArchive || context != null || pending != null || !source || !source.m_spawnPoint
-                || local.IsDead() || local.IsTeleporting() || local.IsAttached() || local.InCutscene()
+                || local.IsDead() || local.GetHealth() <= 0 || local.IsTeleporting() || local.IsAttached() || local.InCutscene()
                 || !PrivateArea.CheckAccess(source.transform.position, 0f, true, false))
             { Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.EntryInvalid); return true; }
             var view = source.GetComponent<ZNetView>();
@@ -223,6 +224,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (operation == "error") { nextRetry = Time.realtimeSinceStartup + 5; Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.EntryFailed); if (context != null) SuspendAndReturn(); return; }
                 if (operation == "potion")
                 { player.GetInventory().AddItem(Jotunn.Managers.PrefabManager.Instance.GetPrefab(SorceryPrefabIds.Items.DreamPotion), 1); return; }
+                if (operation == "region") { log.LogInfo(package.ReadString()); return; }
                 if (operation == "none")
                 {
                     initialized = true;
@@ -232,8 +234,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (operation == "done") return;
                 var received = DreamCodec.Decode<DreamRun>(payload); DreamPersistence.ValidateRun(received);
                 if (received.player != player.GetPlayerID() || received.world != ZNet.instance.GetWorldUID()) return;
-                if (run != null && run.id == received.id) received.checkpoint = Math.Max(run.checkpoint, received.checkpoint);
+                MergePreparedCheckpoint(received, run);
                 run = received; initialized = true;
+                if (operation == "created") { DreamPersistence.Store(player, run); log.LogInfo("[DreamRun] Test floor created: " + run.id); return; }
                 if (operation == "suspended")
                 { DreamPersistence.Store(player, run); if (context != null) BeginReturn(); return; }
                 if (operation == "enter" || operation == "floor")
@@ -267,6 +270,18 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             var bar = UnityEngine.Object.FindFirstObjectByType<HotkeyBar>();
             return bar ? Mathf.Clamp(AccessTools.FieldRefAccess<HotkeyBar, int>("m_selected")(bar), 0, 7) : 0;
+        }
+        internal static void MergePreparedCheckpoint(DreamRun received, DreamRun local)
+        {
+            if (local == null || local.id != received.id || local.player != received.player || local.world != received.world) return;
+            received.checkpoint = Math.Max(local.checkpoint, received.checkpoint);
+            // Entry can crash after the profile flush but before the first ready RPC.
+            // Reuse that exact initial item copy instead of copying a new real item.
+            if (!received.confirmed && received.character == null && local.character != null && local.revision == received.revision && local.floor == received.floor)
+            {
+                received.character = DreamCodec.Copy(local.character);
+                received.character.position = received.destination;
+            }
         }
         private void StartTeleport(bool toRoom)
         {
@@ -302,6 +317,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             returnAttempt++;
             var target = returnAttempt < 9 ? (Vector3)run.origin + new Vector3(Mathf.Cos(returnAttempt) * 3, 1, Mathf.Sin(returnAttempt) * 3) : DreamManager.Fallback();
+            if (returnAttempt >= 9 && ZNetScene.instance.IsAreaReady(target) && ZoneSystem.instance.GetGroundHeight(target, out var height)) target.y = height + 0.15f;
             if (DreamTeleportService.SafeSurface(target, out var safe)) target = safe;
             Teleport.Begin(player, target, Quaternion.Euler(0, run.heading, 0), default, false, config.Timeout.Value);
         }
@@ -369,6 +385,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         private void Action(string operation, bool debug = false)
         {
             if (run == null || pending != null) return;
+            if (context != null && (player.IsDead() || player.GetHealth() <= 0)) { OnDreamDeath(player); return; }
+            if (context != null) Teleport.Protect(player);
             Checkpoint(false);
             Request(operation, p => { p.Write(debug); if (operation == "next") { p.Write(run.checkpoint); p.Write(DreamCodec.Encode(run.character)); } });
         }
@@ -379,12 +397,19 @@ namespace ReddeqsUtilitySorcery.Dreams
             switch (operation)
             {
                 case "potion": Request("potion"); break;
-                case "create": case "enter": if (initialized && context == null && !brokenArchive) Request("enter", p => { p.Write(default(ZDOID)); p.Write(true); }); break;
+                case "create": if (initialized && context == null && !brokenArchive) Request("create"); break;
+                case "enter": if (initialized && context == null && !brokenArchive) Request("enter", p => { p.Write(default(ZDOID)); p.Write(true); }); break;
                 case "exit": case "wake": Action("wake", true); break;
                 case "death": if (context != null) OnDreamDeath(player); break;
                 case "save": Checkpoint(); PersistProfile(); break;
-                case "check": if (run != null) { DreamPersistence.ValidateRun(DreamCodec.Copy(run)); log.LogInfo("[DreamRun] Checkpoint round trip valid."); } break;
-                case "status": case "list": log.LogInfo("[DreamRun] RunId=" + run?.id + " world=" + run?.world + " floor=" + run?.floor + " state=" + run?.state
+                case "check": if (run != null)
+                    {
+                        var checkpoint = DreamCodec.Copy(DreamPersistence.Find(player, run.world)); DreamPersistence.ValidateRun(checkpoint);
+                        log.LogInfo("[DreamRun] Checksum and schema valid; native inventory save/load equal="
+                            + (checkpoint.character != null && DreamCharacterContext.VerifyCheckpoint(player, checkpoint.character)));
+                    } break;
+                case "list": Request("region"); break;
+                case "status": log.LogInfo("[DreamRun] RunId=" + run?.id + " world=" + run?.world + " floor=" + run?.floor + " state=" + run?.state
                     + " slot=" + run?.slot + " region=" + (run == null ? "none" : ((Vector3)run.destination).ToString()) + " revision=" + run?.revision + " checkpoint=" + run?.checkpoint); break;
             }
         }

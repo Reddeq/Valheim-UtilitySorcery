@@ -21,9 +21,19 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public string inventory;
         [DataMember] public float health, maxHealth, stamina, maxStamina, eitr, maxEitr, concentration, guardianCooldown;
         [DataMember] public float staminaTimer, eitrTimer, foodTimer, foodRegenTimer;
+        [DataMember] public float adrenaline, adrenalineTimer, adrenalinePower;
+        [DataMember] public double passiveCooldown;
+        [DataMember] public Dictionary<string, float> cooldowns = new Dictionary<string, float>();
         [DataMember] public DreamPoint position;
+        [DataMember] public DreamSlot hiddenLeft, hiddenRight, ammo;
         [DataMember] public List<DreamFood> foods = new List<DreamFood>();
         [DataMember] public List<DreamEffect> effects = new List<DreamEffect>();
+    }
+    [Serializable, DataContract]
+    internal struct DreamSlot
+    {
+        [DataMember] public bool present;
+        [DataMember] public int x, y;
     }
     [Serializable, DataContract]
     internal sealed class DreamFood

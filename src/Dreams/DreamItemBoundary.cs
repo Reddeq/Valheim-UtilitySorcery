@@ -13,6 +13,13 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal const string ItemTag = "reddeq.utilitysorcery.item.dream_run";
         private sealed class Scope { internal string Run; }
         private static readonly ConditionalWeakTable<Inventory, Scope> Containers = new ConditionalWeakTable<Inventory, Scope>();
+        private static bool TransitionProtected(Humanoid player)
+        {
+            if (!player) return false;
+            var current = DreamRunManager.Current?.Teleport;
+            var legacy = DreamManager.Current?.Teleport;
+            return current != null && current.Protected && current.Player == player || legacy != null && legacy.Protected && legacy.Player == player;
+        }
         private static string Run(Inventory inventory)
         {
             var context = DreamCharacterContext.Current;
@@ -45,8 +52,28 @@ namespace ReddeqsUtilitySorcery.Dreams
         private static class Move
         {
             private static IEnumerable<MethodBase> TargetMethods() => typeof(Inventory).GetMethods().Where(m => m.Name == "MoveItemToThis" || m.Name == "MoveAll" || m.Name == "StackAll");
-            private static bool Prefix(Inventory __instance, Inventory __0) => SameScope(Run(__instance), Run(__0));
+            private static bool Prefix(Inventory __instance, Inventory __0)
+            {
+                var player = Player.m_localPlayer;
+                if (TransitionProtected(player) && (ReferenceEquals(player.GetInventory(), __instance) || ReferenceEquals(player.GetInventory(), __0))) return false;
+                return SameScope(Run(__instance), Run(__0));
+            }
         }
+        [HarmonyPatch(typeof(Humanoid), nameof(Humanoid.DropItem))]
+        private static class Drop
+        {
+            private static bool Prefix(Humanoid __instance) => !TransitionProtected(__instance)
+                && (!DreamCharacterContext.IsDreamInventory(__instance as Player) || DreamRunManager.Current.Inside(__instance.transform.position, 1));
+        }
+        [HarmonyPatch(typeof(Player), nameof(Player.ConsumeItem))]
+        private static class TransitionConsumption
+        {
+            [HarmonyPriority(Priority.First)]
+            private static bool Prefix(Player __instance) => !TransitionProtected(__instance);
+        }
+        [HarmonyPatch(typeof(InventoryGui), nameof(InventoryGui.Show))]
+        private static class TransitionInventory
+        { private static bool Prefix() => !TransitionProtected(Player.m_localPlayer); }
         [HarmonyPatch(typeof(Container), nameof(Container.GetInventory))]
         private static class ContainerInventory
         {

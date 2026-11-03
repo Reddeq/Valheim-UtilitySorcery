@@ -37,6 +37,9 @@ namespace ReddeqsUtilitySorcery.Dreams
             body.useGravity = false;
             body.linearVelocity = Vector3.zero;
             player.StopMovement();
+            // Native DropItem has no teleport guard. Close/cancel inventory crafting
+            // before switching its contents; the transition hooks prevent reopening.
+            if (InventoryGui.instance && InventoryGui.IsVisible()) InventoryGui.instance.Hide();
             HoldAbilities();
             Abilities.Telekinesis.SuspensionService.Current?.ReleaseForTransition(player);
             Abilities.Telekinesis.RecallWorldTracking.ReleaseForTransition(player);

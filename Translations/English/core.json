@@ -2,7 +2,7 @@
   "reddequs_command_config_reload_failure": "Configuration reload failed. Previous settings retained; see BepInEx log.",
   "reddequs_command_config_reload_help": "sorcery config reload - reload settings; clients retain server balance. See BepInEx log for details.",
   "reddequs_command_config_reload_success": "Configuration reloaded. See BepInEx log for applied settings and restart warnings.",
-  "reddequs_command_debug_dream_help": "dream enter | exit | status | list | recover | create (diagnostics in BepInEx LogOutput.log; enter/list require server DreamDebugMode).",
+  "reddequs_command_debug_dream_help": "dream potion | enter | wake | exit | death | save | check | status | list | create | recover (admin and DreamSystem.DebugMode; recover is available to the run owner).",
   "reddequs_command_debug_skill_help": "[DEBUG] rus_debug level <abilityId> | progress <abilityId> | progression | xp <abilityId> <positive amount> (abilityId: shift / telekinesis) | air on | air off | air status | learn telekinesis (admin); output in BepInEx log. | fragments <1..1000000> (test grant; DebugMode and administrator rights required).",
   "reddequs_command_runic_bear_denied": "Requires DebugMode and server administrator rights.",
   "reddequs_command_runic_bear_help": "sorcery bear spawn [1..10] | sorcery bear remove",

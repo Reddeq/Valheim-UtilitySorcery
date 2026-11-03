@@ -11,12 +11,15 @@ namespace ReddeqsUtilitySorcery.Dreams
     internal static class DreamSaveBoundary
     {
         internal static bool Ready { get; private set; }
+        internal const int SupportedPlayerVersion = 34;
         internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
+            var original = new List<CodeInstruction>(instructions);
             var result = new List<CodeInstruction>();
             int inventory = 0, foods = 0, resources = 0, guardian = 0;
-            foreach (var code in instructions)
+            foreach (var source in original)
             {
+                var code = new CodeInstruction(source);
                 string replacement = null;
                 if (code.opcode == OpCodes.Ldfld && code.operand is FieldInfo field)
                 {
@@ -25,6 +28,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (field.DeclaringType == typeof(Player) && field.Name == "m_guardianPowerCooldown") { replacement = nameof(Guardian); guardian++; }
                 }
                 if ((code.opcode == OpCodes.Call || code.opcode == OpCodes.Callvirt) && code.operand is MethodInfo method
+                    && method.ReturnType == typeof(float) && method.GetParameters().Length == 0
                     && (method.DeclaringType == typeof(Character) || method.DeclaringType == typeof(Player)))
                 {
                     switch (method.Name)
@@ -42,8 +46,15 @@ namespace ReddeqsUtilitySorcery.Dreams
                 { code.opcode = OpCodes.Call; code.operand = typeof(DreamSaveBoundary).GetMethod(replacement, BindingFlags.Static | BindingFlags.NonPublic); }
                 result.Add(code);
             }
-            Ready = inventory == 1 && foods == 2 && resources == 6 && guardian == 1;
-            if (!Ready) throw new InvalidOperationException("Player.Save layout changed; Dreams cannot safely initialize.");
+            // Counts alone would miss a future native version adding persisted fields.
+            var supportedVersion = original.Count > 1 && (original[1].opcode == OpCodes.Ldc_I4_S || original[1].opcode == OpCodes.Ldc_I4)
+                && Convert.ToInt32(original[1].operand) == SupportedPlayerVersion;
+            Ready = supportedVersion && inventory == 1 && foods == 2 && resources == 6 && guardian == 1;
+            if (!Ready)
+            {
+                DreamRunManager.Current?.UnsupportedSaveLayout();
+                return original; // Keep ordinary saves/other abilities working; entry checks Ready.
+            }
             return result;
         }
         private static DreamCharacterContext Context(object player) => ReferenceEquals(DreamCharacterContext.Current?.Player, player) ? DreamCharacterContext.Current : null;

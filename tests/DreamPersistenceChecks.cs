@@ -113,6 +113,60 @@ internal static class DreamPersistenceChecks
             "Patched Player.Save cannot directly serialize live dream inventory or food");
         check(projected.Any(i => i.operand is System.Reflection.MethodInfo m && m.DeclaringType == typeof(Skills) && m.Name == "Save"),
             "Actual projection leaves native Skills.Save untouched");
+        var futureInstructions = originalInstructions.Select(i => new CodeInstruction(i)).ToArray();
+        futureInstructions[1].operand = (sbyte)(DreamSaveBoundary.SupportedPlayerVersion + 1);
+        var future = DreamSaveBoundary.Transpiler(futureInstructions).ToArray();
+        check(!DreamSaveBoundary.Ready && !future.Any(i => i.operand is System.Reflection.MethodInfo m && m.DeclaringType == typeof(DreamSaveBoundary)),
+            "Future native save version disables dream entry and leaves ordinary serialization unchanged");
+        DreamSaveBoundary.Transpiler(originalInstructions).ToArray();
+        run.character.hiddenRight = new DreamSlot { present = true, x = 3, y = 0 };
+        run.character.ammo = new DreamSlot { present = true, x = 5, y = 1 };
+        var equipment = DreamCodec.Copy(run).character;
+        check(equipment.hiddenRight.present && equipment.hiddenRight.x == 3 && equipment.ammo.present && equipment.ammo.y == 1,
+            "Hidden weapon and selected ammo references persist as separate inventory slots");
+        var pluginAwake = mod.MainModule.Types.Single(t => t.Name == "Plugin").Methods.Single(m => m.Name == "Awake");
+        var constructors = pluginAwake.Body.Instructions.Where(i => i.OpCode.Code == Mono.Cecil.Cil.Code.Newobj).Select(i => i.Operand).OfType<MethodReference>().ToArray();
+        check(!constructors.Any(m => m.DeclaringType.Name == "DreamDebugCommands") && constructors.Count(m => m.DeclaringType.Name == "ConfigReloadCommand") == 1,
+            "Dream commands reuse the existing sorcery router without replacing config reload");
+        var spend = mod.MainModule.Types.Single(t => t.Name == "ResourceProgressionService").Methods.Single(m => m.Name == "Spend");
+        check(spend.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().Any(m => m.DeclaringType.Name == "DreamCharacterContext" && m.Name == "IsDreamInventory"),
+            "Temporary sorcery materials cannot purchase permanent awakening or learning");
+        var defense = mod.MainModule.Types.Single(t => t.Name == "DefensiveShiftController");
+        check(defense.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<MethodReference>()
+            .Any(m => m.DeclaringType.Name == "DreamCharacterContext" && m.Name == "TrySetPassiveCooldown"),
+            "Passive Shift routes temporary cooldown to the dream context instead of permanent progression");
+        var clock = new ReddeqsUtilitySorcery.Abilities.AbilityCooldowns();
+        clock.Start("shift", 10, 30); var ordinary = clock.Remaining(15);
+        clock.Restore(new System.Collections.Generic.Dictionary<string, float>(), 15); clock.Start("shift", 15, 2);
+        check(clock.IsReady("shift", 17) && ordinary["shift"] == 25, "Dream casts do not mutate the detached ordinary ability cooldown");
+        clock.Restore(ordinary, 100);
+        check(!clock.IsReady("shift", 124) && clock.IsReady("shift", 125), "Ordinary cooldown restores independently of elapsed dream/session time");
+        var boundary = mod.MainModule.Types.Single(t => t.Name == "DreamItemBoundary");
+        check(new[] { "Drop", "TransitionConsumption", "TransitionInventory" }.All(name => boundary.NestedTypes.Single(t => t.Name == name)
+            .Methods.Single(m => m.Name == "Prefix").Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().Any(m => m.Name == "TransitionProtected")),
+            "Transition lock also guards inventory GUI, drops and consumption after ordinary items are restored");
+        var prepared = DreamCodec.Copy(run); var missing = DreamCodec.Copy(run); missing.character = null; missing.confirmed = false;
+        DreamRunManager.MergePreparedCheckpoint(missing, prepared);
+        check(missing.character.inventory == prepared.character.inventory && !ReferenceEquals(missing.character, prepared.character),
+            "Crash before first ready reuses the saved initial item copy rather than copying a second ordinary item");
+        var canonical = DreamCodec.Copy(run); canonical.confirmed = true;
+        prepared.character.inventory = "BAUG";
+        DreamRunManager.MergePreparedCheckpoint(canonical, prepared);
+        check(canonical.character.inventory != prepared.character.inventory, "Confirmed server checkpoint cannot be replaced by a different client temporary inventory");
+        var savedScope = DreamSpawnScope.Begin(DreamSpawnScope.Stamp.FromRun(run));
+        try
+        {
+            check(DreamSpawnScope.Current.Id == run.id, "Verified owned factory carries only its run receipt");
+            var parentScope = DreamSpawnScope.Begin(default);
+            try { check(!DreamSpawnScope.Current.Valid, "An unowned nested factory cannot inherit a dream receipt or claim foreign drops"); }
+            finally { DreamSpawnScope.End(parentScope); }
+            check(DreamSpawnScope.Current.Id == run.id, "Nested source finalization restores its parent receipt");
+        }
+        finally { DreamSpawnScope.End(savedScope); }
+        check(!DreamSpawnScope.Current.Valid, "Factory completion never leaves a dream receipt in ordinary worldgen");
+        var tracking = mod.MainModule.Types.Single(t => t.Name == "DreamRunServer").Methods.Single(m => m.Name == "Track");
+        check(!tracking.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().Any(m => m.DeclaringType.Name == "DreamFloorManager" && m.Name is "Contains" or "Tag"),
+            "Server tracking never claims foreign world objects from their coordinates");
     }
     private static void ExpectFailure(Action action, Action<bool,string> check, string description)
     {

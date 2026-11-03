@@ -16,6 +16,8 @@ namespace ReddeqsUtilitySorcery.Abilities
     public sealed class AbilityController : MonoBehaviour
     {
         private readonly AbilityCooldowns cooldowns = new AbilityCooldowns();
+        internal System.Collections.Generic.Dictionary<string, float> SnapshotCooldowns() => cooldowns.Remaining(Time.time);
+        internal void RestoreCooldowns(System.Collections.Generic.Dictionary<string, float> remaining) => cooldowns.Restore(remaining, Time.time);
         private Player player;
         private AbilityRegistry registry;
         private SkillService skills;

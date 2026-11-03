@@ -60,7 +60,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             // Always run vanilla initialization and every other mod's Setup patch first.
             // Do not catch native weapon errors as if they were Impulse failures.
-            instance.Setup(owner, velocity, hitNoise, hitData, item, ammo);
+            // Reuse this already validated weapon factory, rather than globally
+            // patching IProjectile.Setup. Native errors still propagate unchanged.
+            var previous = Dreams.DreamSpawnScope.Begin(Dreams.DreamSpawnScope.Source(owner));
+            try
+            {
+                instance.Setup(owner, velocity, hitNoise, hitData, item, ammo);
+                Dreams.DreamSpawnScope.TagRoot(instance as UnityEngine.Component);
+            }
+            finally { Dreams.DreamSpawnScope.End(previous); }
             if (!(instance is Projectile projectile)) return;
             try { ImpulseService.Current?.TryEnhance(projectile, owner, hitData, item, source); }
             catch (Exception error) { ImpulseService.Current?.Failure(error); }

@@ -15,6 +15,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         private readonly ZRoutedRpc router;
         private readonly Dictionary<long, float> rate = new Dictionary<long, float>();
         private readonly Dictionary<long, (string request, byte[] reply)> replies = new Dictionary<long, (string, byte[])>();
+        private readonly HashSet<string> liveRuns = new HashSet<string>();
+        private float nextOrphanSweep;
         internal DreamWorldStore Store { get; private set; }
         internal DreamRunServer(DreamConfig config, ManualLogSource log, ZRoutedRpc router)
         { this.config = config; this.log = log; this.router = router; }
@@ -35,6 +37,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                 { Suspend(run); continue; }
                 if (run.state == DreamRunState.Active) Store.Floors.RemoveEscaped(run, Assignment(run));
             }
+            if (Time.realtimeSinceStartup >= nextOrphanSweep)
+            {
+                nextOrphanSweep = Time.realtimeSinceStartup + 5; liveRuns.Clear();
+                foreach (var run in Store.Journal.runs) liveRuns.Add(run.id);
+                Store.Floors.CleanOrphans(liveRuns);
+            }
         }
         private DreamAssignment Assignment(DreamRun run) => Store.Journal.assignments.Find(a => a.player == run.player && a.slot == run.slot);
         private bool Identity(long sender, out long player, out ZDO character)
@@ -49,10 +57,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             return player != 0 && (peer == null || peer.m_playerID == 0 || peer.m_playerID == player);
         }
         private bool Admin(long sender) => config.Debug.Value && (sender == ZNet.GetUID() && !ZNet.instance.IsDedicated() || Jotunn.ZNetExtension.IsAdmin(ZNet.instance, sender));
-        private void Reply(long sender, string op, string request, DreamRun run = null, ZDO room = null)
+        private void Reply(long sender, string op, string request, DreamRun run = null, ZDO room = null, string diagnostic = "")
         {
             var pkg = new ZPackage(); pkg.Write(op); pkg.Write(request);
             pkg.Write(run == null ? "" : DreamCodec.Encode(run)); pkg.Write(room?.m_uid ?? default);
+            pkg.Write(diagnostic);
             replies[sender] = (request, pkg.GetArray());
             router.InvokeRoutedRPC(sender, ReplyRpc, pkg);
         }
@@ -81,11 +90,34 @@ namespace ReddeqsUtilitySorcery.Dreams
                 }
                 if (op == "potion")
                 { if (Admin(sender)) Reply(sender, "potion", request); else Reply(sender, "error", request); return; }
+                if (op == "region")
+                {
+                    if (!Admin(sender)) { Reply(sender, "error", request); return; }
+                    var a = Store.Journal.assignments.Find(item => item.player == player);
+                    Reply(sender, "region", request, diagnostic: a == null ? "[DreamRun] No region assigned." : "[DreamRun] slot=" + a.slot + " region=" + ((Vector3)a.position) + " size=" + a.size);
+                    return;
+                }
+                if (op == "create")
+                {
+                    if (!Admin(sender) || !config.Enabled.Value || !DreamManager.Ordinary(character.GetPosition()) || run != null && run.state != DreamRunState.Suspended)
+                    { Reply(sender, "error", request); return; }
+                    if (run == null)
+                    {
+                        var a = Store.Assign(player);
+                        run = new DreamRun { id = Guid.NewGuid().ToString("N"), world = Store.Journal.world, player = player, slot = a.slot,
+                            size = a.size, origin = character.GetPosition(), destination = (Vector3)a.position + Vector3.up * 0.15f,
+                            seed = Guid.NewGuid().GetHashCode(), state = DreamRunState.Suspended, peer = sender };
+                        Store.Transaction(() => Store.Journal.runs.Add(run));
+                    }
+                    var room = Store.Floors.Ensure(run, Assignment(run));
+                    Reply(sender, "created", request, run, room); return;
+                }
                 if (op == "enter")
                 {
                     var bedId = package.ReadZDOID(); var debug = package.ReadBool();
                     if (!config.Enabled.Value || !DreamSaveBoundary.Ready || !DreamManager.Ordinary(character.GetPosition())
-                        || character.GetBool(ZDOVars.s_dead, false) || debug && !Admin(sender)) { Reply(sender, "error", request); return; }
+                        || character.GetBool(ZDOVars.s_dead, false) || character.GetFloat(ZDOVars.s_health, 0) <= 0
+                        || debug && !Admin(sender)) { Reply(sender, "error", request); return; }
                     if (run != null && Terminal(run)) { Reply(sender, "settle", request, run); return; }
                     if (!debug)
                     {
@@ -187,12 +219,6 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void Track(ZDO zdo)
         {
             if (Store == null) return;
-            if (string.IsNullOrEmpty(zdo.GetString(DreamFloorManager.RunTag, "")))
-            {
-                var run = Store.Journal.runs.Find(r => (r.state == DreamRunState.Active || r.state == DreamRunState.Entering)
-                    && DreamFloorManager.Contains(Assignment(r), zdo.GetPosition(), 8));
-                if (run != null) DreamFloorManager.Tag(zdo, run);
-            }
             if (!string.IsNullOrEmpty(zdo.GetString(DreamFloorManager.RunTag, ""))) Store.Floors.Track(zdo);
         }
         internal bool Allows(long player, Vector3 from, Vector3 to)

@@ -33,9 +33,14 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal void CheckVacant(DreamAssignment assignment)
         {
+            if (!IsVacant(assignment)) throw new InvalidOperationException("Foreign network object occupies reserved dream instance.");
+        }
+        internal bool IsVacant(DreamAssignment assignment)
+        {
             foreach (var zdo in Nearby(assignment.position))
                 if (Contains(assignment, zdo.GetPosition(), 40) && string.IsNullOrEmpty(zdo.GetString(RunTag, "")))
-                    throw new InvalidOperationException("Foreign network object occupies reserved dream instance.");
+                    return false;
+            return true;
         }
         private List<ZDO> Nearby(Vector3 point)
         {
@@ -49,7 +54,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             foreach (var id in tracked.ToArray())
             {
                 var zdo = ZDOMan.instance.GetZDO(id);
-                if (zdo != null && !liveRuns.Contains(zdo.GetString(RunTag, ""))) Destroy(zdo);
+                if (zdo != null && Guid.TryParseExact(zdo.GetString(RunTag, ""), "N", out _) && !liveRuns.Contains(zdo.GetString(RunTag, ""))) Destroy(zdo);
             }
         }
         private List<ZDO> Objects(DreamRun run)
@@ -96,7 +101,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             var saved = new List<DreamObjectState>();
             foreach (var zdo in Objects(run))
             {
-                if (!zdo.Persistent || zdo.GetPrefab() == SorceryPrefabIds.World.DreamRoom.GetStableHashCode()) continue;
+                if (!zdo.Persistent || zdo.GetPrefab() == SorceryPrefabIds.World.DreamRoom.GetStableHashCode()
+                    || zdo.GetInt(FloorTag, -1) != run.floor || zdo.GetInt(RevisionTag, -1) != run.revision) continue;
                 var data = new ZPackage(); zdo.Serialize(data);
                 saved.Add(new DreamObjectState { prefab = zdo.GetPrefab(), position = zdo.GetPosition(), data = Convert.ToBase64String(data.GetArray()) });
             }
@@ -109,7 +115,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void RemoveEscaped(DreamRun run, DreamAssignment assignment)
         {
             foreach (var zdo in Objects(run))
-                if (!Contains(assignment, zdo.GetPosition(), 12)) Destroy(zdo);
+                if (zdo.GetInt(FloorTag, -1) != run.floor || zdo.GetInt(RevisionTag, -1) != run.revision
+                    || !Contains(assignment, zdo.GetPosition(), 12)) Destroy(zdo);
         }
         private void Destroy(ZDO zdo)
         {

@@ -61,7 +61,8 @@ namespace ReddeqsUtilitySorcery.Progression
             required = Cost(ability, modifier);
             owned = 0;
             var data = player ? persistence.Snapshot(player) : null;
-            prerequisites = data != null && data.TranceUnlocked && (rule?.Prerequisite == null || rule.Prerequisite(data));
+            prerequisites = data != null && data.TranceUnlocked && !Dreams.DreamCharacterContext.IsDreamInventory(player)
+                && (rule?.Prerequisite == null || rule.Prerequisite(data));
             if (rule == null || !player) return false;
             foreach (var item in player.GetInventory().GetAllItems())
                 if (item.m_dropPrefab?.name == rule.Item) owned += item.m_stack;
@@ -87,6 +88,8 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         private bool Spend(Player player, string itemId, int amount, Func<bool> grant, ItemDrop.ItemData exact = null)
         {
+            // Temporary copies cannot purchase permanent awakening or learned abilities.
+            if (Dreams.DreamCharacterContext.IsDreamInventory(player)) return false;
             if (busy || lastFrame == Time.frameCount || amount <= 0) return false;
             var inventory = player.GetInventory();
             var available = 0;

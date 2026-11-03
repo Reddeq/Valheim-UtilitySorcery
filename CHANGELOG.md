@@ -1,5 +1,12 @@
 # Changelog / Изменения
 
+## 0.9.0 — Dreams v0.1 (acceptance build)
+
+- Added potion/bed dream entry, isolated transient character state, per-world runs, server-assigned test floors, suspension/resume, native skill-loss policy and idempotent Fragment settlement. Ordinary character saves project the current activation's ordinary inventory/resources while keeping live native skills and permanent progression.
+- Added RU/EN dream HUD/actions and administrator diagnostics through the existing `sorcery dream` router. No potion recipe or procedural generation. All peers must use 0.9.0. In-game acceptance is pending; see `docs/DREAMS_V01.md`.
+- Добавлены вход через зелье и кровать, временное состояние воплощения, забеги по мирам, серверные области, тестовые этажи, продолжение, нативный штраф навыков и однократная выдача Фрагментов. В обычное сохранение попадают настоящие предметы и ресурсы, актуальные навыки и постоянная прогрессия.
+- Добавлены RU/EN HUD, выбор у выхода и диагностика `sorcery dream`. Рецепта зелья и процедурной генерации нет. Версия 0.9.0 необходима всем участникам. Игровая приёмка ещё не выполнена.
+
 ## 0.7.0
 
 - Added an independent character Concentration resource, power levels, fragment upgrades in Trance, migration to save v4 and a separate HUD. Native skills now reduce only Concentration costs and reservations, up to 20%. Vanilla Eitr is unchanged.

@@ -6,6 +6,8 @@
 
 ## Early public release — active testing is underway
 
+**Branch `dreams`: Dreams v0.1 (mod 0.9.0) is prepared for in-game acceptance.** It adds a Dream Potion/bed entry, separate temporary character state, resumable runs, test floors and checkpointed Fragment rewards. Build checks do not replace multiplayer/save acceptance; see [the Dreams audit and validation report](docs/DREAMS_V01.md). Existing local `DreamSystem.Enabled=false` settings are preserved.
+
 **Utility magic for Valheim: teleport with Shift, lift objects with Telekinesis, and develop your abilities by hunting runic creatures.**
 
 Your journey into sorcery begins in the Black Forest. Awaken your power with Sorcery Dust, enter a trance, and choose what to learn next. Shift can take you onto a roof or behind an enemy, while Telekinesis lets you move a log, reposition a ship, or hurl a nearby object.
