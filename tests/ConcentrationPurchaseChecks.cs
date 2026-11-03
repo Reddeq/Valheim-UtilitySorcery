@@ -31,7 +31,7 @@ internal static class ConcentrationPurchaseChecks
         check(rules.SelectPower(data, "shift", null, 1), "Power: can return to cheapest version");
         check(!rules.Purchase(data, UpgradeKind.Modifier, "shift", "airShift", 1), "Purchase: Air Shift has no invented upgrades");
         check(!rules.Purchase(data, UpgradeKind.Ability, "telekinesis", null, 0), "Purchase: unlearned ability cannot be upgraded");
-        rules.AbilityLimit.Value = 2;
+        data.learnedAbilities[0].level = SorceryProgression.MaximumElementLevel;
         original = SorceryDataCodec.Serialize(data);
         check(!rules.Purchase(data, UpgradeKind.Ability, "shift", null, 2) && SorceryDataCodec.Serialize(data) == original,
             "Purchase: configured limit is enforced without a charge");

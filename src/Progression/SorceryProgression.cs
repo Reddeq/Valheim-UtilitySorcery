@@ -7,8 +7,9 @@ namespace ReddeqsUtilitySorcery.Progression
     {
         // Three compact rows fit the existing trance panel with its Mark section.
         public const int MaximumSlots = 3;
-        public static int MarkLevel(PlayerSorceryData data) => HasPermanentMark(data) ? 1 + data.capacityUpgrades + data.regenUpgrades : 0;
-        public static float MaxConcentration(PlayerSorceryData data) => HasPermanentMark(data) ? 20 + data.capacityUpgrades : 0;
+        public const int MaximumElementLevel = 100;
+        public static long MarkLevel(PlayerSorceryData data) => HasPermanentMark(data) ? 1L + data.capacityUpgrades + data.regenUpgrades : 0;
+        public static float MaxConcentration(PlayerSorceryData data) => HasPermanentMark(data) ? 20f + data.capacityUpgrades : 0;
         public static float BaseConcentrationRegen(PlayerSorceryData data) => HasPermanentMark(data) ? 1 + 0.05f * data.regenUpgrades : 0;
         public static int Power(PlayerSorceryData data, string ability, string modifier = null)
         {
@@ -27,6 +28,15 @@ namespace ReddeqsUtilitySorcery.Progression
             data.fragments = data.capacityFragmentsSpent = data.regenFragmentsSpent = 0;
             foreach (var ability in data.learnedAbilities) { ability.level = ability.power = 1; ability.fragmentsSpent = 0; }
             foreach (var modifier in data.learnedModifiers) { modifier.level = modifier.power = 1; modifier.fragmentsSpent = 0; }
+            data.version = 4;
+        }
+        public static void MigrateVersionFour(PlayerSorceryData data)
+        {
+            if (data.version != 4) return;
+            // Subtract only once, after validating the legacy payload. Ownership
+            // remains in the learned lists, including newly studied level zero.
+            foreach (var ability in data.learnedAbilities) { ability.level--; ability.power--; }
+            foreach (var modifier in data.learnedModifiers) { modifier.level--; modifier.power--; }
             data.version = PlayerSorceryData.CurrentVersion;
         }
         public static bool HasPermanentMark(PlayerSorceryData data) => data?.FirstAwakeningCompleted == true;

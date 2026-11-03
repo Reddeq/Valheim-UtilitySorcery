@@ -33,12 +33,14 @@ namespace ReddeqsUtilitySorcery.Progression
                     if (repaired) logger.LogWarning("Recovered scalar-only 0.2.0 Sorcery progression; Slot 1 restored.");
                 }
                 else data = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
-                if (data == null || (data.version != 1 && data.version != 2 && data.version != 3 && data.version != PlayerSorceryData.CurrentVersion))
+                if (data == null || (data.version != 1 && data.version != 2 && data.version != 3 && data.version != 4 && data.version != PlayerSorceryData.CurrentVersion))
                     throw new FormatException("Unsupported progression version.");
                 if (data.version == 1) SorceryProgression.MigrateVersionOne(data);
                 if (data.version == 2) SorceryProgression.MigrateVersionTwo(data);
                 Validate(data);
                 if (data.version == 3) SorceryProgression.MigrateVersionThree(data);
+                Validate(data);
+                if (data.version == 4) SorceryProgression.MigrateVersionFour(data);
                 Validate(data);
             }
             catch (Exception exception)
@@ -51,11 +53,11 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         internal static void Validate(PlayerSorceryData data)
         {
-            if (data == null || data.version != 3 && data.version != PlayerSorceryData.CurrentVersion)
+            if (data == null || data.version != 3 && data.version != 4 && data.version != PlayerSorceryData.CurrentVersion)
                 throw new FormatException("Unsupported progression version.");
-            if (data.version == PlayerSorceryData.CurrentVersion)
+            if (data.version >= 4)
             {
-                if (data.capacityUpgrades < 0 || data.capacityUpgrades > 100000 || data.regenUpgrades < 0 || data.regenUpgrades > 100000
+                if (data.capacityUpgrades < 0 || data.regenUpgrades < 0
                     || data.fragments < 0 || data.capacityFragmentsSpent < 0 || data.regenFragmentsSpent < 0)
                     throw new FormatException("Invalid Concentration progression.");
             }
@@ -71,7 +73,7 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 if (ability == null || string.IsNullOrEmpty(ability.id) || !ids.Add(ability.id) || ability.parameters == null)
                     throw new FormatException("Invalid learned abilities.");
-                if (data.version == PlayerSorceryData.CurrentVersion) ValidateLevel(ability.level, ability.power, ability.fragmentsSpent);
+                if (data.version >= 4) ValidateLevel(ability.level, ability.power, ability.fragmentsSpent, data.version == 4);
                 var parameters = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var parameter in ability.parameters)
                     if (parameter == null || string.IsNullOrEmpty(parameter.id) || !parameters.Add(parameter.id))
@@ -82,14 +84,18 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 if (modifier == null || string.IsNullOrEmpty(modifier.abilityId) || string.IsNullOrEmpty(modifier.id)
                     || !modifiers.Add(modifier.abilityId + "\n" + modifier.id)) throw new FormatException("Invalid learned modifiers.");
-                if (data.version == PlayerSorceryData.CurrentVersion) ValidateLevel(modifier.level, modifier.power, modifier.fragmentsSpent);
+                if (data.version >= 4) ValidateLevel(modifier.level, modifier.power, modifier.fragmentsSpent, data.version == 4);
+                if (data.version == PlayerSorceryData.CurrentVersion && modifier.abilityId == AbilityIds.Shift
+                    && modifier.id == ModifierIds.AirShift && (modifier.level != 0 || modifier.power != 0))
+                    throw new FormatException("Air Shift has no level progression.");
             }
             if (data.highestUnlockedMarkTier < 0 || (data.initiated && data.highestUnlockedMarkTier < 1))
                 throw new FormatException("Invalid initiation state.");
         }
-        private static void ValidateLevel(int level, int power, long spent)
+        private static void ValidateLevel(int level, int power, long spent, bool legacy)
         {
-            if (level < 1 || level > 10000 || power < 1 || power > level || spent < 0)
+            if (level < (legacy ? 1 : 0) || level > (legacy ? 10000 : SorceryProgression.MaximumElementLevel)
+                || power < (legacy ? 1 : 0) || power > level || spent < 0)
                 throw new FormatException("Invalid learned level, power or spending record.");
         }
         // Character selection has loaded custom data but intentionally no ZDO.
@@ -134,10 +140,13 @@ namespace ReddeqsUtilitySorcery.Progression
                 // Verify the actual saved format before committing, not only the in-memory model.
                 Validate(SorceryDataCodec.Deserialize(json, out _));
                 // Keep the exact pre-migration payload for recovery. Never overwrite a backup.
-                if (player.m_customData.TryGetValue(SorcerySaveKeys.Progression, out var original)
-                    && SorceryDataCodec.Deserialize(original, out _).version < PlayerSorceryData.CurrentVersion
-                    && !player.m_customData.ContainsKey(SorcerySaveKeys.ProgressionBackup))
-                    player.m_customData[SorcerySaveKeys.ProgressionBackup] = original;
+                if (player.m_customData.TryGetValue(SorcerySaveKeys.Progression, out var original))
+                {
+                    var originalVersion = SorceryDataCodec.Deserialize(original, out _).version;
+                    var backup = originalVersion == 4 ? SorcerySaveKeys.ProgressionV4Backup : SorcerySaveKeys.ProgressionBackup;
+                    if (originalVersion < PlayerSorceryData.CurrentVersion && !player.m_customData.ContainsKey(backup))
+                        player.m_customData[backup] = original;
+                }
                 player.m_customData[SorcerySaveKeys.Progression] = json;
                 cache.Remove(player);
                 cache.Add(player, new CachedProgression { Json = json, Data = data });

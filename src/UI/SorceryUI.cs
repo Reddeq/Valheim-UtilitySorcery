@@ -379,7 +379,7 @@ namespace ReddeqsUtilitySorcery.UI
             info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionPreview, current, next), 19);
             info.DetailAction(SorceryLocalization.Format(token, quote.Cost), () =>
                 upgrades.Purchase(owner, kind, null, null, quote.Level), quote.CanPurchase);
-            if (quote.Level >= quote.Limit) info.Label(SorceryLocalizationKeys.UI.ProgressionLimit, 17);
+            if (quote.AtLimit) info.Label(SorceryLocalizationKeys.UI.ProgressionLimit, 17);
         }
         private void RenderLevels(PlayerSorceryData data, string ability, string modifier, bool learned)
         {
@@ -395,9 +395,9 @@ namespace ReddeqsUtilitySorcery.UI
                 info.Label(SorceryLocalizationKeys.UI.ProgressionAirPending, 18); return;
             }
             var quote = upgrades.Quote(data, modifier == null ? UpgradeKind.Ability : UpgradeKind.Modifier, ability, modifier);
-            info.DetailAction(SorceryLocalizationKeys.UI.ProgressionPowerDown, () => upgrades.SelectPower(owner, ability, modifier, power - 1), power > 1);
-            info.DetailAction(SorceryLocalizationKeys.UI.ProgressionPowerUp, () => upgrades.SelectPower(owner, ability, modifier, power + 1), power < Math.Min(level, quote.Limit));
-            if (level < quote.Limit)
+            info.DetailAction(SorceryLocalizationKeys.UI.ProgressionPowerDown, () => upgrades.SelectPower(owner, ability, modifier, power - 1), power > 0);
+            info.DetailAction(SorceryLocalizationKeys.UI.ProgressionPowerUp, () => upgrades.SelectPower(owner, ability, modifier, power + 1), power < level);
+            if (!quote.AtLimit)
             {
                 info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionNext, level + 1), 19);
                 info.Statistics(statsProvider.Get(owner, ability, modifier, level + 1));

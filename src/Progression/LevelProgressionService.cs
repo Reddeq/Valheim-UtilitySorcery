@@ -28,7 +28,7 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         internal UpgradeQuote Quote(PlayerSorceryData data, UpgradeKind kind, string ability = null, string modifier = null) =>
             Valid(kind, ability, modifier) ? Rules.Quote(data, kind, ability, modifier) : default;
-        internal bool Purchase(Player player, UpgradeKind kind, string ability, string modifier, int expectedLevel)
+        internal bool Purchase(Player player, UpgradeKind kind, string ability, string modifier, long expectedLevel)
         {
             if (busy || lastFrame == Time.frameCount || !access.CanOpenTrance(player) || !Valid(kind, ability, modifier)) return false;
             busy = true; lastFrame = Time.frameCount;

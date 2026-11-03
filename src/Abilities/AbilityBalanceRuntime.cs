@@ -10,19 +10,18 @@ namespace ReddeqsUtilitySorcery.Abilities
     {
         private static SorceryPersistence progression;
         private static SkillService skills;
-        private static LevelProgressionRules rules;
-        internal static int MaximumPower => rules?.ModifierLimit.Value ?? 100;
+        internal const int MaximumPower = SorceryProgression.MaximumElementLevel;
         internal static float Skill(Player player, string ability) => skills.GetLevel(player, ability);
-        internal static int AbilityLimit => rules?.AbilityLimit.Value ?? 100;
+        internal const int AbilityLimit = SorceryProgression.MaximumElementLevel;
         internal static void Initialize(SorceryPersistence persistence, SkillService skillService, LevelProgressionRules progressionRules)
-        { progression = persistence; skills = skillService; rules = progressionRules; }
-        internal static int Power(Player player, string ability, string modifier = null) => Math.Max(1, Math.Min(
-            modifier == null ? rules.AbilityLimit.Value : modifier == Core.ModifierIds.AirShift ? 1 : rules.ModifierLimit.Value,
+        { progression = persistence; skills = skillService; }
+        internal static int Power(Player player, string ability, string modifier = null) => Math.Max(0, Math.Min(
+            modifier == Core.ModifierIds.AirShift ? 0 : MaximumPower,
             progression.Power(player, ability, modifier)));
         internal static AbilityValues Get(Player player, string ability, string modifier = null) =>
             AbilityBalance.Calculate(ability, modifier, Power(player, ability, modifier), skills.GetLevel(player, ability));
         internal static AbilityValues Offensive(Player player) => AbilityBalance.Offensive(Power(player, Core.AbilityIds.Shift),
             Power(player, Core.AbilityIds.Shift, Core.ModifierIds.OffensiveShift), skills.GetLevel(player, Core.AbilityIds.Shift));
-        internal static void Shutdown() { progression = null; skills = null; rules = null; }
+        internal static void Shutdown() { progression = null; skills = null; }
     }
 }

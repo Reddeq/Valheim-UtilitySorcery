@@ -7,7 +7,7 @@ namespace ReddeqsUtilitySorcery.Progression
     [Serializable, DataContract]
     public sealed class PlayerSorceryData
     {
-        public const int CurrentVersion = 4;
+        public const int CurrentVersion = 5;
         [DataMember] public int capacityUpgrades;
         [DataMember] public int regenUpgrades;
         [DataMember] public long fragments;
@@ -43,8 +43,8 @@ namespace ReddeqsUtilitySorcery.Progression
     [Serializable, DataContract]
     public sealed class LearnedModifierState
     {
-        [DataMember] public int level = 1;
-        [DataMember] public int power = 1;
+        [DataMember] public int level;
+        [DataMember] public int power;
         [DataMember] public long fragmentsSpent;
         [DataMember] public string abilityId;
         [DataMember] public string id;
@@ -60,8 +60,8 @@ namespace ReddeqsUtilitySorcery.Progression
     [Serializable, DataContract]
     public sealed class LearnedAbilityState
     {
-        [DataMember] public int level = 1;
-        [DataMember] public int power = 1;
+        [DataMember] public int level;
+        [DataMember] public int power;
         [DataMember] public long fragmentsSpent;
         [DataMember]
         public string id;
