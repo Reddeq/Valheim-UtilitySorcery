@@ -12,7 +12,7 @@ namespace ReddeqsUtilitySorcery.UI
             if (float.IsNaN(value) || float.IsInfinity(value)) throw new ArgumentOutOfRangeException(nameof(value));
             var magnitude = Math.Abs(value);
             // Keep normal rows short, but never turn a meaningful nonzero stat into zero.
-            var number = value.ToString(magnitude > 0 && magnitude < 0.1f ? "G2" : "0.#", culture);
+            var number = value.ToString(magnitude > 0 && magnitude < 0.01f ? "G2" : "0.##", culture);
             return signed && value > 0 ? "+" + number : number;
         }
         internal static string Value(AbilityStat row)
@@ -25,8 +25,9 @@ namespace ReddeqsUtilitySorcery.UI
         {
             switch (unit)
             {
-                case AbilityStatUnit.Eitr: return K.StatsUnitEitr;
-                case AbilityStatUnit.EitrPerSecond: return K.StatsUnitEitrPerSecond;
+                case AbilityStatUnit.Concentration: return K.StatsUnitEitr;
+                case AbilityStatUnit.ConcentrationPerSecond: return K.StatsUnitEitrPerSecond;
+                case AbilityStatUnit.Count: return K.StatsUnitCount;
                 case AbilityStatUnit.Metres: return K.StatsUnitMetres;
                 case AbilityStatUnit.Seconds: return K.StatsUnitSeconds;
                 case AbilityStatUnit.MetresPerSecond: return K.StatsUnitSpeed;

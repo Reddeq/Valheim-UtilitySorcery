@@ -20,6 +20,7 @@ namespace ReddeqsUtilitySorcery.UI
         private TranceAccessService access;
         private ProgressionService progression;
         private ResourceProgressionService resources;
+        private LevelProgressionService upgrades;
         private bool lastDebugPermission;
         internal bool CanManageProgression => progression != null && progression.CanDebug(owner);
         private ManualLogSource logger;
@@ -56,7 +57,7 @@ namespace ReddeqsUtilitySorcery.UI
         internal event Action<Player> TranceStarted;
         internal event Action TranceEnded;
         internal void Initialize(SorceryPersistence persistence, AbilityRegistry registry,
-            SorceryAwakeningService awakening, TranceAccessService access, ProgressionService progression, ResourceProgressionService resources, ManualLogSource logger, Effects.SorceryEffectRegistry effects, AbilityStatsProvider statsProvider)
+            SorceryAwakeningService awakening, TranceAccessService access, ProgressionService progression, ResourceProgressionService resources, ManualLogSource logger, Effects.SorceryEffectRegistry effects, AbilityStatsProvider statsProvider, LevelProgressionService upgrades)
         {
             this.statsProvider = statsProvider;
             this.persistence = persistence;
@@ -65,6 +66,7 @@ namespace ReddeqsUtilitySorcery.UI
             this.access = access;
             this.progression = progression;
             this.resources = resources;
+            this.upgrades = upgrades;
             persistence.Changed += OnProgressionChanged;
             progression.DebugCompleted += OnDebugCompleted;
             this.logger = logger;
@@ -289,6 +291,7 @@ namespace ReddeqsUtilitySorcery.UI
                 info.Separator();
                 info.Label(parameter?.DescriptionToken ?? definition.DescriptionToken, 21);
                 info.Statistics(displayedStats);
+                RenderLevels(data, abilityId, modifierId, learned);
                 info.Separator();
                 if (!learned)
                 {
@@ -341,15 +344,67 @@ namespace ReddeqsUtilitySorcery.UI
         }
         private void RenderMark(PlayerSorceryData data)
         {
-            var tier = data.highestUnlockedMarkTier;
+            var tier = SorceryProgression.MarkLevel(data);
             info.Illustration(assets.BaseRune, TranceWidgets.Bronze);
             info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.MarkHeading, tier), 26);
             var awakened = awakening.IsAwakened(owner);
             info.Label(awakened ? SorceryLocalizationKeys.UI.MarkAwakened : SorceryLocalizationKeys.UI.MarkDormant, 20);
-            info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.MarkEitrBonus, awakening.GetMarkEitrBonus(owner)), 20);
+            if (awakened)
+            {
+                var maximum = SorceryProgression.MaxConcentration(data);
+                var regen = SorceryProgression.BaseConcentrationRegen(data);
+                info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ConcentrationMaximum, maximum), 20);
+                info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ConcentrationRegen, regen), 20);
+                info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ConcentrationRested, 2 * regen), 19);
+                info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ConcentrationResting, 3 * regen), 19);
+                var pool = Concentration.ConcentrationService.Current?.Get(owner);
+                if (pool != null) info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ConcentrationAvailable, pool.AvailableMaximum, pool.Reserved), 19);
+                RenderCurrency(data);
+                RenderMarkUpgrade(data, UpgradeKind.Capacity, maximum, maximum + 1, SorceryLocalizationKeys.UI.ProgressionCapacity);
+                RenderMarkUpgrade(data, UpgradeKind.Regeneration, regen, regen + 0.05f, SorceryLocalizationKeys.UI.ProgressionRegen);
+            }
             info.VisibilityToggle(SorceryLocalizationKeys.UI.MarkVisible, data.MarkVisible ?? true,
                 visible => awakening.SetMarkVisible(owner, visible), awakened);
             RenderDebugSlots(data);
+        }
+        private void RenderCurrency(PlayerSorceryData data)
+        {
+            info.Separator();
+            info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.FragmentsBalance, data.fragments), 20);
+            info.Label(SorceryLocalizationKeys.UI.ProgressionTestEconomy, 17, TranceWidgets.Bronze);
+        }
+        private void RenderMarkUpgrade(PlayerSorceryData data, UpgradeKind kind, float current, float next, string token)
+        {
+            var quote = upgrades.Quote(data, kind);
+            info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionPreview, current, next), 19);
+            info.DetailAction(SorceryLocalization.Format(token, quote.Cost), () =>
+                upgrades.Purchase(owner, kind, null, null, quote.Level), quote.CanPurchase);
+            if (quote.Level >= quote.Limit) info.Label(SorceryLocalizationKeys.UI.ProgressionLimit, 17);
+        }
+        private void RenderLevels(PlayerSorceryData data, string ability, string modifier, bool learned)
+        {
+            var state = SorceryProgression.FindAbility(data, ability);
+            var mod = modifier == null ? null : data.learnedModifiers.Find(m => m.abilityId == ability && m.id == modifier);
+            var level = modifier == null ? state?.level ?? 0 : mod?.level ?? 0;
+            var power = learned ? AbilityBalanceRuntime.Power(owner, ability, modifier) : 0;
+            info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionLevels, level, power), 20);
+            if (!learned) return;
+            RenderCurrency(data);
+            if (modifier == ModifierIds.AirShift)
+            {
+                info.Label(SorceryLocalizationKeys.UI.ProgressionAirPending, 18); return;
+            }
+            var quote = upgrades.Quote(data, modifier == null ? UpgradeKind.Ability : UpgradeKind.Modifier, ability, modifier);
+            info.DetailAction(SorceryLocalizationKeys.UI.ProgressionPowerDown, () => upgrades.SelectPower(owner, ability, modifier, power - 1), power > 1);
+            info.DetailAction(SorceryLocalizationKeys.UI.ProgressionPowerUp, () => upgrades.SelectPower(owner, ability, modifier, power + 1), power < Math.Min(level, quote.Limit));
+            if (level < quote.Limit)
+            {
+                info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionNext, level + 1), 19);
+                info.Statistics(statsProvider.Get(owner, ability, modifier, level + 1));
+                info.DetailAction(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionBuy, quote.Cost), () =>
+                    upgrades.Purchase(owner, modifier == null ? UpgradeKind.Ability : UpgradeKind.Modifier, ability, modifier, quote.Level), quote.CanPurchase);
+            }
+            else info.Label(SorceryLocalizationKeys.UI.ProgressionLimit, 18);
         }
         private void RenderDebugSlots(PlayerSorceryData data)
         {

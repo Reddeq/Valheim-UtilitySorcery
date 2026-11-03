@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ReddeqsUtilitySorcery.Abilities;
 using ReddeqsUtilitySorcery.Abilities.Shift;
 using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using ReddeqsUtilitySorcery.Core;
@@ -10,7 +11,8 @@ using K = ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.UI;
 
 namespace ReddeqsUtilitySorcery.UI
 {
-    internal enum AbilityStatUnit { Eitr, EitrPerSecond, Metres, Seconds, MetresPerSecond, PercentBonus }
+    internal enum AbilityStatUnit { Concentration, ConcentrationPerSecond, Metres, Seconds, MetresPerSecond, PercentBonus, Count,
+        Eitr = Concentration, EitrPerSecond = ConcentrationPerSecond }
 
     internal readonly struct AbilityStat
     {
@@ -62,7 +64,7 @@ namespace ReddeqsUtilitySorcery.UI
             this.recall = recall; this.suspension = suspension;
         }
 
-        internal AbilityStats Get(Player player, string ability, string modifier)
+        internal AbilityStats Get(Player player, string ability, string modifier, int? previewPower = null)
         {
             // GetLevel's fallback zero is useful for casting but would be a fictional UI value here.
             if (!player || skills == null || player.GetSkills() == null
@@ -85,12 +87,14 @@ namespace ReddeqsUtilitySorcery.UI
                 else if (ability == AbilityIds.Telekinesis && modifier == ModifierIds.Suspension && SuspensionService.Current)
                     reserved = SuspensionService.Current.ReservedEitr(player);
             }
-            return Calculate(ability, modifier, skills.GetLevel(player, ability), Game.m_eitrRate, reserveState, reserved);
+            return Calculate(ability, modifier, skills.GetLevel(player, ability), 1, reserveState, reserved,
+                previewPower ?? AbilityBalanceRuntime.Power(player, ability, modifier),
+                AbilityBalanceRuntime.Power(player, AbilityIds.Shift));
         }
 
         // Separate from Player access so production calculations can be checked on real config instances.
         internal AbilityStats Calculate(string ability, string modifier, float level, float eitrRate,
-            string reserveState = null, float? reserved = null)
+            string reserveState = null, float? reserved = null, int power = 1, int shiftPower = 1)
         {
             if (!TelekinesisBalance.Finite(level) || level < 0 || level > 100) return AbilityStats.Empty;
             var rows = new List<AbilityStat>();
@@ -99,64 +103,69 @@ namespace ReddeqsUtilitySorcery.UI
                 if (TelekinesisBalance.Finite(value) && (value >= 0 || unit == AbilityStatUnit.PercentBonus))
                     rows.Add(new AbilityStat(label, value, unit, state));
             }
-            void Cost(string label, float value) => Add(label,
-                TelekinesisBalance.Finite(eitrRate) && eitrRate >= 0 ? value * eitrRate : float.NaN, AbilityStatUnit.Eitr);
+            if (!AbilityBalance.Supports(ability, modifier) || ability == AbilityIds.Shift && shift == null
+                || ability == AbilityIds.Telekinesis && telekinesis == null) return AbilityStats.Empty;
+            var values = modifier == ModifierIds.OffensiveShift ? AbilityBalance.Offensive(shiftPower, power, level)
+                : AbilityBalance.Calculate(ability, modifier, power, level);
+            Add(K.StatsDiscount, 100 * (1 - AbilityBalance.SkillMultiplier(level)), AbilityStatUnit.PercentBonus);
+            if (values.BaseCost > 0) Add(K.StatsBaseCost, values.BaseCost, AbilityStatUnit.Concentration);
+            if (values.BaseDrain > 0) Add(K.StatsBaseDrain, values.BaseDrain, AbilityStatUnit.ConcentrationPerSecond);
+            if (values.BaseReserve > 0) Add(K.StatsBaseReserve, values.BaseReserve, AbilityStatUnit.Concentration);
             if (ability == AbilityIds.Shift)
             {
                 if (modifier == null && shift != null)
                 {
-                    if (Valid(shift.ShiftBaseEitrCost.Value) && Valid(shift.ShiftMinEitrCost.Value))
-                        Cost(K.StatsCost, shift.ShiftCost(level));
-                    if (Valid(shift.ShiftBaseDistance.Value) && Valid(shift.ShiftMaxDistance.Value))
-                        Add(K.StatsRange, shift.ShiftRange(level), AbilityStatUnit.Metres);
+                    Add(K.StatsCost, values.Cost, AbilityStatUnit.Concentration);
+                    Add(K.StatsRange, values.Range, AbilityStatUnit.Metres);
                     if (shift.ShiftCooldown.Value > 0) Add(K.StatsCooldown, shift.ShiftCooldown.Value, AbilityStatUnit.Seconds);
                 }
                 else if (modifier == ModifierIds.ActiveDefensiveShift && defense != null)
                 {
-                    Add(K.StatsCost, defense.ActiveCost(level), AbilityStatUnit.Eitr); // Exact owner debit, no world rate.
+                    Add(K.StatsCost, values.Cost, AbilityStatUnit.Concentration);
+                    Add(K.StatsAdditionalInvulnerability, values.AdditionalInvulnerability, AbilityStatUnit.Seconds);
                 }
                 else if (modifier == ModifierIds.PassiveDefensiveShift && defense != null)
                 {
-                    Add(K.StatsReserve, defense.PassiveDefensiveShiftEitrReserve.Value, AbilityStatUnit.Eitr, reserveState);
-
-                    if (defense.PassiveCooldown(level) > 0) Add(K.StatsCooldown, defense.PassiveCooldown(level), AbilityStatUnit.Seconds);
+                    Add(K.StatsReserve, values.Reserve, AbilityStatUnit.Concentration, reserveState);
+                    Add(K.StatsCooldown, values.Cooldown, AbilityStatUnit.Seconds);
                 }
                 else if (modifier == ModifierIds.OffensiveShift && offense != null)
                 {
-                    if (Valid(offense.DamageBonusAtSkill0.Value) && Valid(offense.DamageBonusAtSkill100.Value))
-                        Add(K.StatsDamageBonus, offense.Bonus(level), AbilityStatUnit.PercentBonus);
+                    Add(K.StatsCost, values.Cost, AbilityStatUnit.Concentration);
+                    Add(K.StatsRange, values.Range, AbilityStatUnit.Metres);
+                    Add(K.StatsDamageBonus, values.DamageBonusPercent, AbilityStatUnit.PercentBonus);
                 }
             }
             else if (ability == AbilityIds.Telekinesis)
             {
                 if (modifier == null && telekinesis != null)
                 {
-                    Add(K.StatsDrain, TelekinesisBalance.Finite(eitrRate) && eitrRate >= 0
-                        ? telekinesis.Cost(level) * eitrRate : float.NaN, AbilityStatUnit.EitrPerSecond);
+                    Add(K.StatsDrain, values.Drain, AbilityStatUnit.ConcentrationPerSecond);
                     Add(K.StatsCaptureHoldRange, telekinesis.Range(level), AbilityStatUnit.Metres);
-                    Cost(K.StatsThrowCost, telekinesis.ThrowCost(level));
+                    Add(K.StatsThrowCost, values.Cost, AbilityStatUnit.Concentration);
                 }
                 else if (modifier == ModifierIds.QuickThrow && quick != null)
                 {
-                    Add(K.StatsCost, QuickThrowSelection.ActualCost(quick.Cost(level), eitrRate), AbilityStatUnit.Eitr);
-                    Add(K.StatsThrowPower, quick.Power(level), AbilityStatUnit.MetresPerSecond);
-                    Add(K.StatsSpeedLimit, quick.MaximumLaunchSpeed.Value, AbilityStatUnit.MetresPerSecond);
+                    Add(K.StatsCost, values.Cost, AbilityStatUnit.Concentration);
+                    Add(K.StatsThrowPower, values.ThrowSpeed, AbilityStatUnit.MetresPerSecond);
+                    Add(K.StatsSpeedLimit, values.ThrowSpeed, AbilityStatUnit.MetresPerSecond);
                 }
                 else if (modifier == ModifierIds.Impulse && impulse != null)
                 {
-                    Cost(K.StatsCost, impulse.Cost(level));
-                    Add(K.StatsSpeedBonus, (impulse.Velocity(level) - 1) * 100, AbilityStatUnit.PercentBonus);
-                    Add(K.StatsDirectDamageBonus, (impulse.DamageMultiplier(level) - 1) * 100, AbilityStatUnit.PercentBonus);
+                    Add(K.StatsCost, values.Cost, AbilityStatUnit.Concentration);
+                    Add(K.StatsSpeedBonus, values.VelocityBonusPercent, AbilityStatUnit.PercentBonus);
+                    Add(K.StatsDirectDamageBonus, values.DamageBonusPercent, AbilityStatUnit.PercentBonus);
                 }
                 else if (modifier == ModifierIds.Recall && recall != null)
                 {
-                    Add(K.StatsReserve, recall.EitrReserve.Value, AbilityStatUnit.Eitr, reserveState);
-                    Add(K.StatsReturnSpeed, recall.Speed(level), AbilityStatUnit.MetresPerSecond);
+                    Add(K.StatsReserve, values.Reserve, AbilityStatUnit.Concentration, reserveState);
+                    Add(K.StatsReturnSpeed, values.ReturnSpeed, AbilityStatUnit.MetresPerSecond);
                 }
                 else if (modifier == ModifierIds.Suspension && suspension != null)
                 {
-                    Add(K.StatsReservePerObject, suspension.EitrReservePerObject.Value, AbilityStatUnit.Eitr);
-                    if (reserved.HasValue) Add(K.StatsActiveReserve, reserved.Value, AbilityStatUnit.Eitr);
+                    Add(K.StatsReservePerObject, values.Reserve, AbilityStatUnit.Concentration);
+                    Add(K.StatsMaxSuspended, values.MaxSuspendedObjects, AbilityStatUnit.Count);
+                    if (reserved.HasValue) Add(K.StatsActiveReserve, reserved.Value, AbilityStatUnit.Concentration);
                     if (telekinesis != null) Add(K.StatsRange, telekinesis.Range(level), AbilityStatUnit.Metres);
                 }
             }

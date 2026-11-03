@@ -46,6 +46,7 @@ namespace ReddeqsUtilitySorcery
         private DreamManager dreams;
         private DreamPotion dreamPotion;
         private SorceryUI sorceryUI;
+        private ConcentrationHud concentrationHud;
         private TranceAssetRegistry skillIcons;
         private Audio.TranceAudioController tranceAudio;
         private ProgressionDebugNetwork progressionDebug;
@@ -196,9 +197,10 @@ namespace ReddeqsUtilitySorcery
                         impulse.Visuals.Initialize(Logger, effectRegistry.Resolve(AbilityIds.Telekinesis).Primary);
                     }
                     sorceryUI = gameObject.AddComponent<SorceryUI>();
+                    concentrationHud = gameObject.AddComponent<ConcentrationHud>();
                     sorceryUI.Initialize(progression, abilities, awakening, access, progressionService, resources, Logger, effectRegistry,
                         new AbilityStatsProvider(skills, config, defenseConfig, offensiveConfig, telekinesisConfig,
-                            quickThrowConfig, impulseConfig, recallConfig, suspensionConfig));
+                            quickThrowConfig, impulseConfig, recallConfig, suspensionConfig), upgrades);
                     tranceAudio = gameObject.AddComponent<Audio.TranceAudioController>();
                     tranceAudio.Initialize(sorceryUI, Config, Logger);
                     input = gameObject.AddComponent<SorceryInput>();
@@ -243,6 +245,7 @@ namespace ReddeqsUtilitySorcery
             }
             if (tranceAudio) { tranceAudio.enabled = false; Destroy(tranceAudio); }
             if (sorceryUI) { sorceryUI.Close(); Destroy(sorceryUI); }
+            if (concentrationHud) { Destroy(concentrationHud); concentrationHud = null; }
             if (progressionDebug) { progressionDebug.enabled = false; Destroy(progressionDebug); }
             sorceryDust?.Dispose();
             earlyItems?.Dispose();

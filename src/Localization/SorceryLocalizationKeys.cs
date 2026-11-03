@@ -110,6 +110,31 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class UI
         {
+            public const string ConcentrationHud = "$reddequs_ui_concentration_hud";
+            public const string ConcentrationMaximum = "$reddequs_ui_concentration_maximum";
+            public const string ConcentrationRegen = "$reddequs_ui_concentration_regen";
+            public const string ConcentrationRested = "$reddequs_ui_concentration_rested";
+            public const string ConcentrationResting = "$reddequs_ui_concentration_resting";
+            public const string ConcentrationAvailable = "$reddequs_ui_concentration_available";
+            public const string FragmentsBalance = "$reddequs_ui_fragments_balance";
+            public const string ProgressionTestEconomy = "$reddequs_ui_progression_test_economy";
+            public const string ProgressionLevels = "$reddequs_ui_progression_levels";
+            public const string ProgressionNext = "$reddequs_ui_progression_next";
+            public const string ProgressionLimit = "$reddequs_ui_progression_limit";
+            public const string ProgressionBuy = "$reddequs_ui_progression_buy";
+            public const string ProgressionCapacity = "$reddequs_ui_progression_capacity";
+            public const string ProgressionRegen = "$reddequs_ui_progression_regen";
+            public const string ProgressionPreview = "$reddequs_ui_progression_preview";
+            public const string ProgressionPowerDown = "$reddequs_ui_progression_power_down";
+            public const string ProgressionPowerUp = "$reddequs_ui_progression_power_up";
+            public const string ProgressionAirPending = "$reddequs_ui_progression_air_pending";
+            public const string StatsBaseCost = "$reddequs_ui_stats_base_cost";
+            public const string StatsBaseDrain = "$reddequs_ui_stats_base_drain";
+            public const string StatsBaseReserve = "$reddequs_ui_stats_base_reserve";
+            public const string StatsDiscount = "$reddequs_ui_stats_discount";
+            public const string StatsAdditionalInvulnerability = "$reddequs_ui_stats_additional_invulnerability";
+            public const string StatsMaxSuspended = "$reddequs_ui_stats_max_suspended";
+            public const string StatsUnitCount = "$reddequs_ui_stats_unit_count";
             public const string StatsHeading = "$reddequs_ui_stats_heading";
             public const string StatsRow = "$reddequs_ui_stats_row";
             public const string StatsValueState = "$reddequs_ui_stats_value_state";

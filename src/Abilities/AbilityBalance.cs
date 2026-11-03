@@ -13,6 +13,11 @@ namespace ReddeqsUtilitySorcery.Abilities
     // skills affect only Cost/Drain/Reserve, exactly once after power calculation.
     internal static class AbilityBalance
     {
+        internal static bool Supports(string ability, string modifier) => ability == AbilityIds.Shift
+            ? modifier == null || modifier == ModifierIds.AirShift || modifier == ModifierIds.ActiveDefensiveShift
+                || modifier == ModifierIds.PassiveDefensiveShift || modifier == ModifierIds.OffensiveShift
+            : ability == AbilityIds.Telekinesis && (modifier == null || modifier == ModifierIds.Recall || modifier == ModifierIds.Impulse
+                || modifier == ModifierIds.QuickThrow || modifier == ModifierIds.Suspension);
         internal static float SkillMultiplier(float skill)
         {
             if (float.IsNaN(skill) || float.IsInfinity(skill)) throw new ArgumentOutOfRangeException(nameof(skill));
