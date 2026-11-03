@@ -20,6 +20,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private TelekinesisPhysicsController physics;
         private bool ended, launched, launchRequested;
         private bool suspendRequested, transferred;
+        private readonly bool resuming;
+        private bool resumeComplete;
+        private readonly float heldBaseline, concentrationBaseline;
         private float suspendRequestedAt;
         private Vector3 previousPosition;
         private TelekinesisItemImpact itemSnapshot;
@@ -29,16 +32,24 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         public string AbilityId => AbilityIds.Telekinesis;
         public bool CapturesScroll => !ended && physics != null && !launchRequested;
 
-        internal TelekinesisSession(AbilityContext context, TelekinesisConfig config, TelekinesisTargetAdapter target)
+        internal TelekinesisSession(AbilityContext context, TelekinesisConfig config, TelekinesisTargetAdapter target, string resumeLease = null)
         {
             player = context.Player;
             skills = context.Skills;
             this.config = config;
             this.target = target;
             ObjectId = target.View.GetZDO().m_uid;
-            networkId = TelekinesisNetworkManager.Current.Acquire(player, target, skills.GetLevel(player, AbilityId));
+            var network = TelekinesisNetworkManager.Current;
+            resuming = resumeLease != null;
+            networkId = resumeLease ?? network.Acquire(player, target, skills.GetLevel(player, AbilityId));
             SessionId = Guid.ParseExact(networkId, "N");
             previousPosition = target.Body.position;
+            if (resuming)
+            {
+                var lease = network.Get(networkId);
+                heldBaseline = lease?.HeldSeconds ?? 0; concentrationBaseline = lease?.ConcentrationSpent ?? 0;
+                network.Resume(networkId, skills.GetLevel(player, AbilityId));
+            }
         }
 
         public AbilityResult FixedTick(float deltaTime)
@@ -50,6 +61,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 || Time.realtimeSinceStartup - lease.Updated > config.NetworkTimeout.Value)
                 return AbilityResult.Failed(AbilityFailure.Rejected);
             if (lease.Phase == TelekinesisPhase.Requesting) return AbilityResult.Succeeded();
+            if (resuming && !resumeComplete)
+            {
+                if (lease.ResumeRejected) return AbilityResult.Failed(AbilityFailure.Rejected);
+                if (lease.Phase == TelekinesisPhase.Suspended)
+                    return Time.realtimeSinceStartup - StartedAt <= config.NetworkTimeout.Value
+                        ? AbilityResult.Succeeded() : AbilityResult.Failed(AbilityFailure.Rejected);
+                if (lease.Phase != TelekinesisPhase.Held) return AbilityResult.Failed(AbilityFailure.Rejected);
+                resumeComplete = true;
+                if (SuspensionService.Current) SuspensionService.Current.CompleteReclaim(player, networkId);
+            }
             if (physics == null)
             {
                 // A grant is not proof of ownership; wait for the actual owner revision.
@@ -59,7 +80,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (!target.View.IsOwner() || target.View.GetZDO().DataRevision < lease.MinimumRevision) return AbilityResult.Succeeded();
                 if (!target.CanControl(player)) return AbilityResult.Failed(AbilityFailure.Rejected);
                 var item = target.Body.GetComponent<ItemDrop>();
-                if (item) ItemDrop.LoadFromZDO(item.m_itemData, target.View.GetZDO());
+                if (item && !resuming) ItemDrop.LoadFromZDO(item.m_itemData, target.View.GetZDO());
                 Owner = target.View.GetZDO().GetOwner();
                 physics = new TelekinesisPhysicsController(player, target, config, config.Range(AbilityBalanceRuntime.Power(player, AbilityId)));
                 itemSnapshot = new TelekinesisItemImpact(target);
@@ -108,8 +129,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!resource.TrySpend(player, actualCost)) return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
             ConcentrationSpent += actualCost;
             heldSeconds += deltaTime;
-            lease.HeldSeconds = (float)heldSeconds;
-            lease.ConcentrationSpent = (float)ConcentrationSpent;
+            lease.HeldSeconds = heldBaseline + (float)heldSeconds;
+            lease.ConcentrationSpent = concentrationBaseline + (float)ConcentrationSpent;
             return AbilityResult.Succeeded();
         }
 
@@ -153,7 +174,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             ended = true;
             continuousUse?.Dispose();
             if (physics != null && !launched) AbilityEffectEvents.Emit(interrupted && !transferred ? AbilityEffectKind.Interrupted : AbilityEffectKind.Released, player, AbilityId, target.Body);
-            if (!launched && !transferred && TelekinesisNetworkManager.Current) TelekinesisNetworkManager.Current.Release(networkId);
+            var network = TelekinesisNetworkManager.Current;
+            var deniedResume = resuming && !resumeComplete && network && network.Get(networkId)?.ResumeRejected == true
+                && network.Get(networkId)?.Phase == TelekinesisPhase.Suspended;
+            if (!launched && !transferred && !deniedResume && network) network.Release(networkId);
             // No persistent lock and no body settings to restore. Natural momentum is preserved.
             var xp = TelekinesisBalance.HoldExperience(heldSeconds, config.XPPerSecond.Value, config.MaximumHoldXPPerSession.Value);
             if (xp > 0 && PlayerAuthority.IsLocalOwner(player) && !player.IsDead()) skills.AddExperience(player, AbilityId, xp);

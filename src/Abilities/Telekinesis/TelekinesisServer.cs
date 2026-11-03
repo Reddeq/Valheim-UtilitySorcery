@@ -92,6 +92,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 case TelekinesisMessage.Suspend:
                     Suspend(session);
                     break;
+                case TelekinesisMessage.Resume:
+                    Resume(session, p);
+                    break;
                 case TelekinesisMessage.Launch:
                     if(session.Quick)
                     {
@@ -153,6 +156,33 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             reservations.ReleasePlayer(lease.Peer, lease.Id); // Keep the exclusive object reservation.
             Broadcast(lease);
         }
+        private void Resume(TelekinesisLease lease, ZPackage packet)
+        {
+            var order = packet.ReadLong(); var skill = packet.ReadSingle();
+            if (!requests.Accept(lease.Peer, order)) return;
+            var accepted = false;
+            if (!lease.Quick && !lease.Releasing && lease.State.Phase == TelekinesisPhase.Suspended
+                && TelekinesisNetworkState.ValidScalar(skill, 0, 100) && Valid(lease)
+                && PlayerAllowed(lease, out var character) && TelekinesisPowerState.TryRead(character, out var power))
+            {
+                var source = ZDOMan.instance.GetZDO(lease.Object);
+                if (source != null && Vector3.Distance(character.GetPosition(), source.GetPosition()) <= Config.Range(power) + lease.Radius + 1
+                    && reservations.ResumePlayer(lease.Peer, lease.Object.ToString(), lease.Id))
+                {
+                    accepted = lease.State.Transition(TelekinesisPhase.Held);
+                    if (accepted)
+                    {
+                        lease.Skill = skill; lease.Power = power; lease.OutsideSince = -1; lease.Updated = Now;
+                        Broadcast(lease);
+                    }
+                    else reservations.ReleasePlayer(lease.Peer, lease.Id);
+                }
+            }
+            // A denied reclaim leaves the original suspension and its object lock intact.
+            network.Send(lease.Peer, TelekinesisMessage.ResumeResult, lease.Id,
+                reply => { reply.Write(order); reply.Write(accepted); }, true);
+        }
+
         private void TryQuickLaunch(TelekinesisLease lease)
         {
             if(!lease.QuickLaunchPending)return;

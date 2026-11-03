@@ -28,11 +28,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
             var result = TelekinesisTargeting.Resolve(context.Player, config.Range(level), out var target);
             if (!result.Success) return result;
+            var existingLease = TelekinesisNetworkManager.Locked(target.View.GetZDO().m_uid);
             context.PreparedExecution = () =>
             {
                 if (!target.CanRequest(context.Player))
                     return AbilityResult.Failed(AbilityFailure.Rejected);
-                context.StartSession(new TelekinesisSession(context, config, target));
+                if (existingLease != null && (!SuspensionService.Current || !SuspensionService.Current.CanReclaim(context.Player, existingLease.Id)))
+                    return AbilityResult.Failed(AbilityFailure.Rejected);
+                context.StartSession(new TelekinesisSession(context, config, target, existingLease?.Id));
                 return AbilityResult.Succeeded();
             };
             return AbilityResult.Succeeded();

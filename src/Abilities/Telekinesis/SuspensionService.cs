@@ -149,6 +149,26 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
 
         internal bool HasAimed(Player player) => FindAimed(player) >= 0;
+        internal bool CanReclaim(Player player, string id)
+        {
+            if (owner != player || !Available(player)) return false;
+            var lease = TelekinesisNetworkManager.Current ? TelekinesisNetworkManager.Current.Get(id) : null;
+            if (lease == null || lease.Phase != TelekinesisPhase.Suspended || lease.Peer != ZNet.GetUID()
+                || lease.Character != player.GetZDOID()) return false;
+            var entry = entries.Find(value => value.Id == id);
+            return entry != null && entry.Target.CanControl(player) && entry.ItemSnapshot.Unchanged
+                && entry.Target.View.GetZDO().m_uid == lease.Object && entry.Target.View.GetZDO().GetOwner() == entry.Owner;
+        }
+
+        internal void CompleteReclaim(Player player, string id)
+        {
+            if (owner != player) return;
+            var index = entries.FindIndex(value => value.Id == id);
+            if (index < 0) return;
+            entries.RemoveAt(index); // The same live lease now belongs to ordinary Telekinesis.
+            awakening.Recalculate(player);
+        }
+
         internal bool ReleaseAimed(Player player)
         {
             var index = FindAimed(player);
@@ -212,6 +232,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             for (var i = entries.Count - 1; i >= 0; i--)
             {
                 var entry = entries[i]; var target = entry.Target; var lease = network.Get(entry.Id);
+                if (lease != null && lease.Phase == TelekinesisPhase.Held && lease.ResumeOrder > 0)
+                {
+                    entries.RemoveAt(i); changed = true;
+                    continue; // Never add passive forces after the server grants ordinary holding.
+                }
                 if (lease == null || lease.Phase != TelekinesisPhase.Suspended
                     || now - lease.Updated > telekinesis.NetworkTimeout.Value || !target.CanFollow(owner) || !entry.ItemSnapshot.Unchanged
                     || target.View.GetZDO().m_uid != lease.Object || target.View.GetZDO().GetOwner() != entry.Owner

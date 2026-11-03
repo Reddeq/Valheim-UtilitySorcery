@@ -56,7 +56,7 @@ Spend more dust to learn modifiers in the trance. A learned modifier must be **a
 | Suspend a held object / release your aimed suspended object | Hold the ability key for **0.7 s**, with Suspension enabled |
 | Close the trance | **Esc** |
 
-The ability and slot-switching keys can be changed in the configuration. With Quick Throw or Suspension enabled, a short press captures/releases an object when you release the key. A long hold prioritizes suspending the held object, then releasing your visible aimed suspension, then Quick Throw. Each hold performs one action.
+The ability and slot-switching keys can be changed in the configuration. With Quick Throw or Suspension enabled, a short press captures/releases an object when you release the key. A short press aimed directly at your suspended object within ordinary Telekinesis range reclaims it into normal holding and frees its reserved Concentration capacity, without refilling the current resource. A long hold prioritizes suspending the held object, then releasing your visible aimed suspension, then Quick Throw. Each hold performs one action.
 
 ## Abilities and modifiers
 
@@ -219,7 +219,7 @@ Please report bugs in the mod's Discord.
 | Подвесить удерживаемый объект / снять собственную подвеску под прицелом | Удерживать клавишу способности **0,7 с** при включённой Подвеске |
 | Закрыть транс | **Esc** |
 
-Клавиши использования и переключения можно изменить в конфигурации. При включённых Быстром броске или Подвеске короткое нажатие для обычного захвата/отпускания срабатывает после отпускания клавиши. Удержание сначала подвешивает удерживаемый объект, затем снимает собственную видимую подвеску под прицелом, иначе выполняет Быстрый бросок. Одно удержание выполняет одно действие.
+Клавиши использования и переключения можно изменить в конфигурации. При включённых Быстром броске или Подвеске короткое нажатие для обычного захвата/отпускания срабатывает после отпускания клавиши. Короткое нажатие при наведении прямо на собственную подвеску в пределах обычной дальности Телекинеза переводит её в обычное удержание и освобождает резерв Концентрации, не пополняя текущий запас. Удержание сначала подвешивает удерживаемый объект, затем снимает собственную видимую подвеску под прицелом, иначе выполняет Быстрый бросок. Одно удержание выполняет одно действие.
 
 ## Способности и модификаторы
 

@@ -7,6 +7,11 @@
 - Добавлены собственная Концентрация персонажа, уровни мощности, улучшения за Фрагменты в трансе, миграция сохранений v4 и отдельный HUD. Нативные навыки снижают только расход и резервы Концентрации до 20%; ванильный эйтр не меняется.
 - Цены и лимиты явно обозначены как тестовые и настраиваются. Физика Телекинеза остаётся базовой до согласования роста; Воздушный сдвиг ограничен уровнем 1. Игровые источники Фрагментов не добавлены.
 
+## 0.6.21
+
+- A short ability-key press can reclaim your aimed suspended object into ordinary Telekinesis. The server reuses its existing object lease and reserves the holding slot; confirmation releases only that object's maximum-Eitr reserve without refilling current Eitr. A denied reclaim preserves the suspension.
+- Короткое нажатие клавиши способности перехватывает собственную подвеску под прицелом в обычный Телекинез. Сервер сохраняет блокировку объекта и занимает слот удержания; после подтверждения освобождается только резерв максимального эйтра этого объекта без пополнения текущего. При отказе подвеска сохраняется.
+
 ## 0.6.20
 
 - Added dynamic ability and modifier statistics in Trance, reflecting current skills, configuration and Eitr reservations.

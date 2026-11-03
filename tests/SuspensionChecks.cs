@@ -60,6 +60,36 @@ internal static class SuspensionChecks
         check(state.Transition(TelekinesisPhase.Suspended) && !state.Transition(TelekinesisPhase.Suspended)
             && !state.Transition(TelekinesisPhase.Launching) && !state.AcceptImpact(1), "Suspension: transfer occurs once and cannot authorize projectile damage");
         check(state.Transition(TelekinesisPhase.Released) && !state.Transition(TelekinesisPhase.Held), "Suspension: terminated lease cannot resume");
+        var resumed = new TelekinesisNetworkState();
+        resumed.Transition(TelekinesisPhase.Held); resumed.Transition(TelekinesisPhase.Suspended);
+        check(resumed.Transition(TelekinesisPhase.Held) && !resumed.Transition(TelekinesisPhase.Held) && !resumed.AcceptImpact(1),
+            "Suspension: reclaim returns directly to ordinary holding once without a release or projectile damage");
+        check(resumed.Transition(TelekinesisPhase.Suspended) && resumed.Transition(TelekinesisPhase.Held)
+            && resumed.Transition(TelekinesisPhase.Launching), "Suspension: reclaimed object can be suspended again or thrown normally");
+        var resumeLocks = new TelekinesisReservationBook();
+        resumeLocks.Reserve(1, "item", "suspended"); resumeLocks.ReleasePlayer(1, "suspended");
+        check(!resumeLocks.ResumePlayer(1, "item", "wrong") && !resumeLocks.ResumePlayer(1, "missing", "suspended"),
+            "Suspension: reclaim requires the exact existing object reservation");
+        check(resumeLocks.ResumePlayer(1, "item", "suspended") && !resumeLocks.Reserve(2, "item", "foreign")
+            && !resumeLocks.Reserve(1, "another", "other"), "Suspension: reclaim reserves only the holding slot and retains the exclusive object lock");
+        check(!resumeLocks.ResumePlayer(1, "item", "suspended"), "Suspension: repeated reclaim cannot allocate a second active holding slot");
+        resumeLocks.ReleasePlayer(1, "suspended"); resumeLocks.Reserve(1, "busy", "active");
+        check(!resumeLocks.ResumePlayer(1, "item", "suspended") && !resumeLocks.Reserve(2, "item", "foreign"),
+            "Suspension: busy player slot denies reclaim while preserving the original suspension lock");
+        resumeLocks.Release(1, "busy", "active");
+        check(resumeLocks.ResumePlayer(1, "item", "suspended"), "Suspension: denied reclaim can succeed after the actual holding slot is free");
+        resumeLocks.Release(1, "item", "suspended");
+        check(!resumeLocks.ResumePlayer(1, "item", "suspended") && resumeLocks.Reserve(2, "item", "new"),
+            "Suspension: finished suspension cannot be reclaimed or resurrected");
+        var reply = new TelekinesisLease { ResumeOrder = 10 };
+        reply.ReceiveResumeResult(9, false);
+        check(!reply.ResumeRejected, "Suspension: stale denial cannot cancel a newer reclaim");
+        reply.ReceiveResumeResult(10, false);
+        check(reply.ResumeRejected, "Suspension: current server denial is reported without terminating the lease");
+        reply.ResumeOrder = 11; reply.ResumeRejected = false; reply.ReceiveResumeResult(10, false);
+        check(!reply.ResumeRejected, "Suspension: a retry ignores the previous request result");
+        reply.ReceiveResumeResult(11, true);
+        check(!reply.ResumeRejected, "Suspension: matching grant retains the confirmed reclaim");
         var locks = new TelekinesisReservationBook();
         locks.Reserve(1, "cart-a", "a"); locks.ReleasePlayer(1, "a");
         check(locks.Reserve(1, "ship-b", "b") && !locks.Reserve(2, "cart-a", "foreign"),
@@ -115,6 +145,25 @@ internal static class SuspensionChecks
         check(Calls(Method("SuspensionService", "Tick"), "TelekinesisItemImpact", "get_Unchanged")
             && Calls(Method("TelekinesisItemLocks", "Locked"), "TelekinesisNetworkManager", "Locked"),
             "Suspension: item integrity and existing pickup/merge locks remain active while following");
+        check(Calls(Method("TelekinesisTargeting", "Resolve"), "SuspensionService", "CanReclaim")
+            && Calls(Method("TelekinesisTargeting", "Resolve"), "Physics", "RaycastAll")
+            && Calls(Method("SuspensionService", "CanReclaim"), "TelekinesisTargetAdapter", "CanControl"),
+            "Suspension: ordinary capture preserves first-obstacle targeting and only permits reclaimable own suspensions");
+        check(Calls(Method("TelekinesisServer", "Resume"), "TelekinesisServer", "Valid")
+            && Calls(Method("TelekinesisServer", "Resume"), "TelekinesisServer", "PlayerAllowed")
+            && Calls(Method("TelekinesisServer", "Resume"), "TelekinesisReservationBook", "ResumePlayer")
+            && !Calls(Method("TelekinesisServer", "Resume"), "TelekinesisServer", "Finish")
+            && !Calls(Method("TelekinesisServer", "Resume"), "TelekinesisNetworkObject", "SetOwner"),
+            "Suspension: server reclaim checks authority and holding slot without releasing the object or transferring ownership");
+        check(Calls(Method("TelekinesisSession", "FixedTick"), "SuspensionService", "CompleteReclaim")
+            && Calls(Method("SuspensionService", "CompleteReclaim"), "SorceryAwakeningService", "Recalculate")
+            && !Calls(Method("SuspensionService", "CompleteReclaim"), "TelekinesisNetworkManager", "Release")
+            && !Calls(Method("SuspensionService", "CompleteReclaim"), "Player", "AddEitr"),
+            "Suspension: confirmed reclaim detaches only its passive entry and restores maximum Concentration without a release/refill");
+        check(Calls(Method("TelekinesisNetworkManager", "ReceiveReply"), "TelekinesisLease", "ReceiveResumeResult")
+            && Method("TelekinesisSession", "FixedTick").Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "heldBaseline")
+            && Method("TelekinesisSession", "FixedTick").Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "concentrationBaseline"),
+            "Suspension: actual resume replies are correlated and heartbeat totals retain previous holding/resource counters");
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root != null && !File.Exists(Path.Combine(root.FullName, "ReddeqsUtilitySorcery.csproj"))) root = root.Parent;
         var file = new ConfigFile(Path.Combine(root.FullName, ".tools/suspension-check.cfg"), false) { SaveOnConfigSet = false };

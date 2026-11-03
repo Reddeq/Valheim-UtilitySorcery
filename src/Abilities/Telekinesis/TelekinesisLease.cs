@@ -14,6 +14,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal Vector3 LastPosition, Origin;
         internal bool Item, Releasing;
         internal float SuspendedAt, OutsideSince = -1;
+        // Local request correlation, deliberately not part of the replicated lease.
+        internal long ResumeOrder;
+        internal bool ResumeRejected;
+        internal void ReceiveResumeResult(long order, bool accepted)
+        {
+            if (order > 0 && ResumeOrder == order) ResumeRejected = !accepted;
+        }
         internal bool Prepared, DamageSent, Destroyed;
         internal uint PreparedRevision, MinimumRevision;
         internal int ItemStack, ItemQuality;

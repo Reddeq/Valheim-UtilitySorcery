@@ -115,6 +115,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         internal void Launch(string id) => Send(ServerPeer, TelekinesisMessage.Launch, id, null, false);
         internal void Suspend(string id) => Send(ServerPeer, TelekinesisMessage.Suspend, id, null, false);
+        internal void Resume(string id, float skill)
+        {
+            var lease = Get(id);
+            if (lease == null) return;
+            TelekinesisPowerState.Publish(Player.m_localPlayer);
+            lease.ResumeOrder = ++requestOrder; lease.ResumeRejected = false;
+            var order = lease.ResumeOrder;
+            Send(ServerPeer, TelekinesisMessage.Resume, id, p => { p.Write(order); p.Write(skill); }, false);
+        }
         internal void Launched(string id) => Send(ServerPeer, TelekinesisMessage.Launched, id, null, false);
         internal void QuickPrepare(string id)=>Send(ServerPeer,TelekinesisMessage.QuickPrepare,id,null,false);
         internal void Release(string id)
@@ -177,6 +186,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         if (old != null && old.Revision > lease.Revision) return;
                         lease.ImpactSequence = old?.ImpactSequence ?? 0;
                         lease.Diagnostics=old?.Diagnostics;lease.Motion=old?.Motion;
+                        lease.ResumeOrder = old?.ResumeOrder ?? 0; lease.ResumeRejected = old?.ResumeRejected ?? false;
                         lease.Diagnostics?.Confirm(lease);
                         if (lease.Peer == ZNet.GetUID() && old != null)
                         { lease.HeldSeconds = Mathf.Max(lease.HeldSeconds, old.HeldSeconds); lease.ConcentrationSpent = Mathf.Max(lease.ConcentrationSpent, old.ConcentrationSpent); }
@@ -185,6 +195,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         { lease.Diagnostics?.Finish("LeaseEndedWithoutConfirmedHit");released.Add(lease.Id); localRequests.Remove(lease.Id); receipts.Remove(lease.Id); }
                         // Existing authoritative data only; the cosmetic bus isolates subscriber failures.
                         Effects.AbilityEffectEvents.Emit(Effects.AbilityEffectKind.TelekinesisStateChanged, null, AbilityIds.Telekinesis);
+                        break;
+                    case TelekinesisMessage.ResumeResult:
+                        var resumeOrder = p.ReadLong(); var resumeAccepted = p.ReadBool();
+                        Get(id)?.ReceiveResumeResult(resumeOrder, resumeAccepted);
                         break;
                     case TelekinesisMessage.Prepare: Prepare(id); break;
                     case TelekinesisMessage.NearResult:

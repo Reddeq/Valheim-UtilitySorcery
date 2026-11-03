@@ -19,6 +19,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 || Phase == TelekinesisPhase.Held && next == TelekinesisPhase.Launching
                 || Phase == TelekinesisPhase.Held && next == TelekinesisPhase.Preparing
                 || Phase == TelekinesisPhase.Held && next == TelekinesisPhase.Suspended
+                || Phase == TelekinesisPhase.Suspended && next == TelekinesisPhase.Held
                 || Phase == TelekinesisPhase.Preparing && next == TelekinesisPhase.Launching
                 || Phase == TelekinesisPhase.Launching && next == TelekinesisPhase.Launched
                 || Phase == TelekinesisPhase.Launched && next == TelekinesisPhase.Settling;
@@ -69,5 +70,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         // flight is confirmed. Its object reservation survives until settlement.
         public void ReleasePlayer(long peer,string session)
         { if(players.TryGetValue(peer,out var current)&&current==session)players.Remove(peer); }
+
+        // Reclaim the holding slot without releasing the object's exclusive lock.
+        public bool ResumePlayer(long peer, string objectId, string session)
+        {
+            if (string.IsNullOrEmpty(objectId) || string.IsNullOrEmpty(session)
+                || !objects.TryGetValue(objectId, out var owner) || owner != session || players.ContainsKey(peer)) return false;
+            players.Add(peer, session);
+            return true;
+        }
     }
 }

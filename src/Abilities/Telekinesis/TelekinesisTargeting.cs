@@ -26,8 +26,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (!hit.rigidbody || hit.collider.GetComponentInParent<Character>()) break;
                 target = TelekinesisTargets.Resolve(hit.rigidbody);
                 if (target == null) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
-                if (TelekinesisImpactHandler.Find(target.Body) || target.View && target.View.IsValid()
-                    && TelekinesisNetworkManager.Locked(target.View.GetZDO().m_uid) != null)
+                var lease = target.View && target.View.IsValid() ? TelekinesisNetworkManager.Locked(target.View.GetZDO().m_uid) : null;
+                if (TelekinesisImpactHandler.Find(target.Body) || lease != null
+                    && (!SuspensionService.Current || !SuspensionService.Current.CanReclaim(player, lease.Id)))
                     return AbilityResult.Failed(AbilityFailure.Rejected);
                 if (target.DistanceTo(player.transform.position) > range)
                     return AbilityResult.Failed(AbilityFailure.InvalidTarget);

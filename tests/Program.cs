@@ -62,6 +62,7 @@ internal static class Program
         if (args.Length == 1 && args[0] == "--suspension")
         {
             SuspensionChecks.Run(Check);
+            TelekinesisNetworkChecks.Run(Check);
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
