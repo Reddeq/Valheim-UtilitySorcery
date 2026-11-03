@@ -28,5 +28,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             BaseZ = Core.ConfigBindings.Server(file, s, "DungeonBaseZ", 32f, new ConfigDescription("Slot Z; restart world.", new AcceptableValueRange<float>(-4000, 4000)));
         }
         internal Vector3 Position(int index) => new Vector3(BaseX.Value + index * Spacing.Value, Height.Value, BaseZ.Value);
+        // v1 recovery keeps its original layout. New assignments have independent,
+        // conservative horizontal visibility separation and a bounded 4x4 grid.
+        internal Vector3 RunPosition(int index) => new Vector3(BaseX.Value + index % 4 * 1024, Height.Value, BaseZ.Value + index / 4 * 1024);
     }
 }
