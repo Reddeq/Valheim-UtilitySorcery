@@ -14,25 +14,25 @@ internal static class ConfigReloadChecks
         {
             File.WriteAllText(path, "");
             var file = new ConfigFile(path, false) { SaveOnConfigSet = false };
-            var balance = file.Bind("Shift", "BaseDistance", 10f,
+            var balance = file.Bind("Shift", "ProbeDepth", 10f,
                 new ConfigDescription("", new AcceptableValueRange<float>(1, 100)));
             var enabled = file.Bind("Audio", "ShiftSoundEnabled", true);
             var count = file.Bind("Debug", "AbilityCount", 0,
                 new ConfigDescription("", new AcceptableValueRange<int>(0, 2)));
-            var parsed = ConfigReloadValidation.Parse("# comment\n[Shift]\nBaseDistance = 15.5\n[Audio]\nShiftSoundEnabled = false", file, _ => true);
+            var parsed = ConfigReloadValidation.Parse("# comment\n[Shift]\nProbeDepth = 15.5\n[Audio]\nShiftSoundEnabled = false", file, _ => true);
             check((float)parsed[balance.Definition] == 15.5f && !(bool)parsed[enabled.Definition], "reload preflight parses typed values without changing live config");
             check(balance.Value == 10f && enabled.Value, "preflight leaves real BepInEx values unchanged");
             check(File.ReadAllText(path) == "", "preflight never rewrites the cfg");
-            var client = ConfigReloadValidation.Parse("[Shift]\nBaseDistance = NaN\n[Audio]\nShiftSoundEnabled = false", file, entry => entry.Definition.Section == "Audio");
+            var client = ConfigReloadValidation.Parse("[Shift]\nProbeDepth = NaN\n[Audio]\nShiftSoundEnabled = false", file, entry => entry.Definition.Section == "Audio");
             check(client.Count == 1 && !client.ContainsKey(balance.Definition), "client ignores server disk balance including invalid values");
             foreach (var invalid in new[] { "NaN", "Infinity", "-Infinity", "101", "0", "broken" })
             {
                 var failed = false;
-                try { ConfigReloadValidation.Parse("[Audio]\nShiftSoundEnabled = false\n[Shift]\nBaseDistance = " + invalid, file, _ => true); }
+                try { ConfigReloadValidation.Parse("[Audio]\nShiftSoundEnabled = false\n[Shift]\nProbeDepth = " + invalid, file, _ => true); }
                 catch (InvalidDataException) { failed = true; }
                 check(failed && enabled.Value && balance.Value == 10f, "bad config rejected atomically: " + invalid);
             }
-            foreach (var invalid in new[] { "[Shift", "[Shift]\nBaseDistance", "[Shift]\nBaseDistance = 12\nBaseDistance = 13" })
+            foreach (var invalid in new[] { "[Shift", "[Shift]\nProbeDepth", "[Shift]\nProbeDepth = 12\nProbeDepth = 13" })
             {
                 var failed = false;
                 try { ConfigReloadValidation.Parse(invalid, file, _ => true); }
@@ -69,7 +69,7 @@ internal static class ConfigReloadChecks
             check(ConfigReloadValidation.Timing(new ConfigDefinition("Debug", "EnableCommands")) == ConfigApplyTiming.Immediate, "debug command gate changes live");
             check(ConfigReloadValidation.Timing(new ConfigDefinition("DreamSystem", "RoomSize")) == ConfigApplyTiming.Restart, "dream layout stays fixed until restart");
             check(ConfigReloadValidation.Timing(new ConfigDefinition("DreamSystem", "PotionDuration")) == ConfigApplyTiming.NextAction, "new dream potion duration applies on next consumption");
-            File.WriteAllText(path, "[Shift]\nBaseDistance = 16\n");
+            File.WriteAllText(path, "[Shift]\nProbeDepth = 16\n");
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 file.Reload();

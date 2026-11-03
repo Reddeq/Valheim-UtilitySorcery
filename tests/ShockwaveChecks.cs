@@ -23,19 +23,19 @@ internal static class ShockwaveChecks
             check(state.Slots.All(s => !s.Active) && state.Admit(message, Vector3.zero, 0.31f) == -1,
                 "Shockwave: " + action + " expires, but repeated phase/revision cannot reopen it");
         }
-        var payment = new ImpulsePayment(); var eitr = 20f; var messageId = Guid.NewGuid(); var committedWaves = 0;
+        var payment = new ImpulsePayment(); var concentration = 20f; var messageId = Guid.NewGuid(); var committedWaves = 0;
         void Enhance(ImpulsePayment receipt, bool fail = false)
         {
-            var committed = receipt.TryApply(10, () => eitr, cost => eitr -= cost, cost => eitr += cost,
+            var committed = receipt.TryApply(10, () => concentration, cost => concentration -= cost, cost => concentration += cost,
                 () => { if (fail) throw new InvalidOperationException("test rollback"); }, () => { });
             if (committed && state.Admit(Event(ShockwaveAction.ImpulseProjectile, operation: messageId), Vector3.zero, 1) >= 0) committedWaves++;
         }
         state.Clear(); Enhance(payment); Enhance(payment);
-        check(committedWaves == 1 && eitr == 10, "Shockwave: real Impulse payment confirms exactly one launch, including repeated Setup");
-        eitr = 9; Enhance(new ImpulsePayment());
-        check(committedWaves == 1 && eitr == 9, "Shockwave: insufficient Eitr does not produce a wave");
-        eitr = 20; try { Enhance(new ImpulsePayment(), true); } catch (InvalidOperationException) { }
-        check(committedWaves == 1 && eitr == 20, "Shockwave: failed enhancement/refund does not produce a wave");
+        check(committedWaves == 1 && concentration == 10, "Shockwave: real Impulse payment confirms exactly one launch, including repeated Setup");
+        concentration = 9; Enhance(new ImpulsePayment());
+        check(committedWaves == 1 && concentration == 9, "Shockwave: insufficient Concentration does not produce a wave");
+        concentration = 20; try { Enhance(new ImpulsePayment(), true); } catch (InvalidOperationException) { }
+        check(committedWaves == 1 && concentration == 20, "Shockwave: failed enhancement/refund does not produce a wave");
 
         var now = TimeSpan.FromDays(40).Ticks;
         check(ShockwaveState.Fresh(now, now) && ShockwaveState.Fresh(now - TimeSpan.FromMilliseconds(650).Ticks, now),

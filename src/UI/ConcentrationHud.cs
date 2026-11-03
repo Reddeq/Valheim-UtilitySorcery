@@ -16,7 +16,7 @@ namespace ReddeqsUtilitySorcery.UI
         private Player owner;
         private CanvasGroup visibility;
         private Action<string> setNumber;
-        private int lastNumber = -1;
+        private long lastNumber = -1;
         private float idleTime, lastReserved = -1, lastAvailable = -1;
 
         // Follow the native stamina layout after Hud.Update, including building/sailing.
@@ -60,7 +60,7 @@ namespace ReddeqsUtilitySorcery.UI
             reserve.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
                 pool.Maximum > 0 ? width * pool.Reserved / pool.Maximum : 0);
             reserve.localPosition = nativeFill.localPosition + Vector3.right * (width * (1 - nativeFill.pivot.x));
-            var number = Mathf.FloorToInt(pool.Current);
+            var number = DisplayedNumber(pool.Current);
             if (number != lastNumber) { lastNumber = number; setNumber(number.ToString()); }
             // Native Eitr stays visible while below its usable maximum and hides
             // one second after filling. A permanent reserve must not keep it visible.
@@ -70,6 +70,8 @@ namespace ReddeqsUtilitySorcery.UI
             lastReserved = pool.Reserved; lastAvailable = pool.AvailableMaximum;
             visibility.alpha = Mathf.MoveTowards(visibility.alpha, idleTime < 1 ? 1 : 0, Time.unscaledDeltaTime * 5);
         }
+        internal static long DisplayedNumber(float current) => current >= int.MaxValue
+            ? (long)Math.Floor(current) : Mathf.FloorToInt(current);
         private bool Create(Hud hud)
         {
             if (root) Destroy(root.gameObject);

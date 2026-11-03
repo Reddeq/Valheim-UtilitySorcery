@@ -352,6 +352,7 @@ internal static class QuickThrowCombatChecks
         var leaseType=assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisLease",true);
         var wireLease=Activator.CreateInstance(leaseType,true);
         leaseType.GetField("Id",flags).SetValue(wireLease,"health-wire-check");
+        leaseType.GetField("Power",flags).SetValue(wireLease,100);
         leaseType.GetField("Quick",flags).SetValue(wireLease,true);leaseType.GetField("Combat",flags).SetValue(wireLease,read);
         leaseType.GetField("QuickTarget",flags).SetValue(wireLease,new ZDOID(1,8517));
         leaseType.GetField("QuickTargetReason",flags).SetValue(wireLease,"TargetConfirmed");
@@ -360,6 +361,7 @@ internal static class QuickThrowCombatChecks
         // managed harness. Inspect the actual Write payload with real ZPackage;
         // the compiled decoder field assignments are checked separately below.
         leasePacket.ReadString();leasePacket.ReadZDOID();leasePacket.ReadZDOID();leasePacket.ReadLong();leasePacket.ReadLong();
+        check(leasePacket.ReadInt()==100,"Network: lease packet transmits validated power before phase");
         leasePacket.ReadInt();leasePacket.ReadInt();leasePacket.ReadSingle();leasePacket.ReadSingle();leasePacket.ReadBool();
         leasePacket.ReadSingle();leasePacket.ReadSingle();leasePacket.ReadLong();leasePacket.ReadBool();
         for(var i=0;i<4;i++)leasePacket.ReadSingle();leasePacket.ReadVector3();

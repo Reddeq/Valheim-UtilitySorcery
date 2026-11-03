@@ -66,7 +66,7 @@ internal static class PermanentMarkChecks
                 "hidden Mark does not change passive reserve at skill " + skill);
             var markOnly = SorceryProgression.MaxConcentration(data);
             check(DefensiveShiftRules.AvailableMaximum(markOnly, reserve, true) == 0,
-                "insufficient and exact maximum Eitr preserve existing reserve rules at skill " + skill);
+                "insufficient and exact maximum Concentration preserve existing reserve rules at skill " + skill);
         }
     }
 }

@@ -224,7 +224,7 @@ internal static class AbilitySkillChecks
             && session.IndexOf("ended = true;", StringComparison.Ordinal) < session.IndexOf("skills.AddExperience", StringComparison.Ordinal),
             "repeated/interrupted session completion cannot grant hold XP twice");
         var launch = Read("Abilities/Telekinesis/TelekinesisThrowController.cs");
-        check(launch.Contains("skills.GetLevel(player, AbilityIds.Telekinesis)")
+        check(launch.Contains("AbilityBalanceRuntime.Power(player, AbilityIds.Telekinesis)")
             && launch.Contains("skills.AddExperience(player, AbilityIds.Telekinesis, skillGain)")
             && launch.IndexOf("target.ApplyImpulse(impulse)", StringComparison.Ordinal) < launch.IndexOf("skills.AddExperience", StringComparison.Ordinal),
             "throw level and successful-impulse XP are explicitly Telekinesis");

@@ -69,16 +69,16 @@ Instantly teleports you in the direction you are looking. Land on the ground, a 
 | Maximum range | 5 m | 5 m |
 | Concentration cost | 5 | 4 |
 
-This table uses power level 1. Each additional power level adds 0.5 m range and 1 base cost; skill discounts only the cost. Normal Shift has no separate cooldown by default.
+This table uses power level 0. Each additional power level adds 0.5 m range and 1 base cost; skill discounts only the cost. Normal Shift has no separate cooldown by default.
 
 **Learning Shift costs 1 Trembling Dust.** Its modifiers also cost Trembling Dust:
 
 | Modifier | Learning cost | Effect |
 | --- | --- | --- |
 | **Air Shift** | 3 | Allows an airborne destination when no suitable surface is found. Ground and roofs still take priority. |
-| **Offensive Shift** | 5 | Teleports you behind the aimed creature. A successful rear teleport grants +L% damage to your next melee attack at modifier power L, for an additional L Concentration before the skill discount. The buff lasts 3 seconds and is consumed even on a miss; refreshing it does not stack the bonus. |
-| **Active Defensive Shift** | 5 | Replaces the normal dodge with a short teleport of up to 3 m. Base Concentration cost is 5 + (L − 1), with 0.01 × (L − 1) seconds of additional invulnerability. If you lack Concentration, you perform a normal dodge instead. |
-| **Passive Defensive Shift** | 5 | Automatically moves you 2–3 m away from an eligible hit if a safe destination is found. Reserves 10 + (L − 1) Concentration before the skill discount; cooldown is max(0, 30 − 0.2 × (L − 1)) s. |
+| **Offensive Shift** | 5 | Teleports you behind the aimed creature. A successful rear teleport grants +(1 + L)% damage to your next melee attack at modifier power L, for an additional (1 + L) Concentration before the skill discount. The buff lasts 3 seconds and is consumed even on a miss; refreshing it does not stack the bonus. |
+| **Active Defensive Shift** | 5 | Replaces the normal dodge with a short teleport of up to 3 m. Base Concentration cost is 5 + L, with 0.01 × L seconds of additional invulnerability. If you lack Concentration, you perform a normal dodge instead. |
+| **Passive Defensive Shift** | 5 | Automatically moves you 2–3 m away from an eligible hit if a safe destination is found. Reserves 10 + L Concentration before the skill discount; cooldown is max(0, 30 − 0.2 × L) s. |
 
 Both defensive modifiers work while Shift is assigned to a slot and the modifier is enabled. Shift does not have to be your currently selected ability.
 
@@ -91,8 +91,8 @@ You can control dropped items, fallen logs, carts, and ships. Mass matters: heav
 | Parameter | Skill 0 | Skill 100 |
 | --- | --- | --- |
 | Capture and hold range | 15 m | 15 m |
-| Concentration drain at power 1 | 1/s | 0.8/s |
-| Ordinary throw at power 1 | 5 | 4 |
+| Concentration drain at power 0 | 1/s | 0.8/s |
+| Ordinary throw at power 0 | 5 | 4 |
 
 Thrown objects can deal collision damage. Using equipment this way wears it down, and part of a stack of consumable items may be lost on impact. PvP and protected-area restrictions apply.
 
@@ -100,10 +100,10 @@ Thrown objects can deal collision damage. Using equipment this way wears it down
 
 | Modifier | Effect |
 | --- | --- |
-| **Quick Throw** | Holding G selects the nearest suitable visible object within 10 m and launches it toward the crosshair. Includes assistance when aiming at an enemy and a brief trajectory correction. At power 1, cost is 5 Concentration before the skill discount and launch speed is 30 m/s; each additional power level adds 1 to each. Ships and carts cannot be launched this way. |
-| **Impulse** | Enhances physical weapon projectiles, such as arrows, bolts, and thrown spears. At power L, speed and direct damage gain (5 + L − 1)%; base Concentration cost is 5 + (L − 1) per projectile. Magic and area attacks are not enhanced. |
-| **Recall** | Automatically returns supported thrown reusable weapons after they land. At power L, reserves 10 + (L − 1) Concentration before the skill discount and returns at 10 + (L − 1) m/s. You need room in your inventory to catch the item. |
-| **Suspension** | Suspends any object supported by ordinary Telekinesis: dropped items (including stacks), fallen logs, carts and ships. Each follows your character at its captured height and horizontal offset, reserves 20 Concentration before the skill discount and frees ordinary Telekinesis. Power L permits 1 + floor((L − 1) / 10) objects, also limited by capacity. |
+| **Quick Throw** | Holding G selects the nearest suitable visible object within 10 m and launches it toward the crosshair. Includes assistance when aiming at an enemy and a brief trajectory correction. At power 0, cost is 5 Concentration before the skill discount and launch speed is 30 m/s; each additional power level adds 1 to each. Ships and carts cannot be launched this way. |
+| **Impulse** | Enhances physical weapon projectiles, such as arrows, bolts, and thrown spears. At power L, speed and direct damage gain (5 + L)%; base Concentration cost is 5 + L per projectile. Magic and area attacks are not enhanced. |
+| **Recall** | Automatically returns supported thrown reusable weapons after they land. At power L, reserves 10 + L Concentration before the skill discount and returns at 10 + L m/s. You need room in your inventory to catch the item. |
+| **Suspension** | Suspends any object supported by ordinary Telekinesis: dropped items (including stacks), fallen logs, carts and ships. Each follows your character at its captured height and horizontal offset, reserves 20 Concentration before the skill discount and frees ordinary Telekinesis. Power L permits 1 + floor(L / 10) objects, also limited by capacity. |
 
 Suspensions remain active when you select another ability. Turning off the modifier, removing Telekinesis from slots, death, teleportation, ownership loss or leaving the world releases them. If Concentration capacity runs short, the oldest suspensions are released first; other passive reserves have priority. An object outside your current Telekinesis range warns at most once per second and is released after 10 continuous seconds. Suspended drops retain ordinary Telekinesis pickup and stack-merging locks until release. Follow forces preserve native collisions, cargo, water physics and container interaction. Live object and multiplayer acceptance is still required; see [Suspension implementation and checks](docs/TELEKINESIS_SUSPENSION.md).
 
@@ -115,7 +115,7 @@ The Sorcerer's Mark stays with an awakened character through death and logout. Y
 
 The Mark starts at level 1, with 20 Concentration and 1/s regeneration. Capacity upgrades add 1; regeneration upgrades add 0.05/s. Each purchase increases the single Mark level. Rested doubles regeneration and Resting triples it; only the highest multiplier applies. Holding an object pauses regeneration without an extra recovery delay. Passive protection, Recall and Suspension reserve capacity in that order; freeing a reserve does not refill the resource. US works with zero vanilla Eitr.
 
-Upgrades use Fragments of Arcane Knowledge in the trance. Learned levels and selected power are saved separately; the cheaper power remains available. The explicitly labelled test economy uses configurable temporary prices and limits. There are no gameplay fragment sources yet; administrative test grants require DebugMode. Telekinesis retains base physics pending approval of power scaling. See [formulas, migration and validation](docs/CONCENTRATION_MIGRATION.md).
+Upgrades use Fragments of Arcane Knowledge in the trance. Learned levels and selected power are saved separately; the cheaper power remains available. Abilities and modifiers start at learned level and selected power 0, with a fixed maximum of 100; Air Shift stays at 0. The Mark has no gameplay level cap. The test economy uses configurable temporary prices. There are no gameplay fragment sources yet; administrative test grants require DebugMode. Telekinesis range is 15 + 0.2L metres; ordinary reference-mass throw impulse is 18 + L m/s before the unchanged mass response. Holding control remains linear and has no angular-speed parameter. See [formulas, migration and validation](docs/PROGRESSION_ZERO_LEVEL.md).
 
 ## Items and recipes
 
@@ -232,16 +232,16 @@ Please report bugs in the mod's Discord.
 | Максимальная дальность | 5 м | 5 м |
 | Расход Концентрации | 5 | 4 |
 
-Таблица соответствует мощности 1. Каждый следующий уровень мощности добавляет 0,5 м дальности и 1 базовой стоимости; навык снижает только стоимость. У обычного Сдвига по умолчанию нет отдельной перезарядки.
+Таблица соответствует мощности 0. Каждый следующий уровень мощности добавляет 0,5 м дальности и 1 базовой стоимости; навык снижает только стоимость. У обычного Сдвига по умолчанию нет отдельной перезарядки.
 
 **Изучение Сдвига: 1 Дрожащая пыль.** Его модификаторы также изучаются за Дрожащую пыль:
 
 | Модификатор | Стоимость изучения | Что меняется |
 | --- | --- | --- |
 | **Воздушный сдвиг** | 3 | Разрешает прибыть в воздух, если подходящей поверхности нет. Земля и крыши сохраняют приоритет. |
-| **Атакующий сдвиг** | 5 | При наведении на существо позволяет переместиться за его спину. При мощности L успешный перенос даёт +L% урона следующей атаке ближнего боя за дополнительные L Концентрации до скидки навыка. Баф действует 3 секунды и расходуется даже при промахе; повторное применение обновляет его без суммирования. |
-| **Активный защитный сдвиг** | 5 | Заменяет обычное уклонение короткой телепортацией до 3 м. Базовая стоимость — 5 + (L − 1) Концентрации, дополнительная неуязвимость — 0,01 × (L − 1) с. При нехватке Концентрации остаётся обычное уклонение. |
-| **Пассивный защитный сдвиг** | 5 | Автоматически уводит от подходящего удара на 2–3 м, если найдена безопасная точка. Резерв — 10 + (L − 1) Концентрации до скидки навыка; перезарядка — max(0, 30 − 0,2 × (L − 1)) с. |
+| **Атакующий сдвиг** | 5 | При наведении на существо позволяет переместиться за его спину. При мощности L успешный перенос даёт +(1 + L)% урона следующей атаке ближнего боя за дополнительные (1 + L) Концентрации до скидки навыка. Баф действует 3 секунды и расходуется даже при промахе; повторное применение обновляет его без суммирования. |
+| **Активный защитный сдвиг** | 5 | Заменяет обычное уклонение короткой телепортацией до 3 м. Базовая стоимость — 5 + L Концентрации, дополнительная неуязвимость — 0,01 × L с. При нехватке Концентрации остаётся обычное уклонение. |
+| **Пассивный защитный сдвиг** | 5 | Автоматически уводит от подходящего удара на 2–3 м, если найдена безопасная точка. Резерв — 10 + L Концентрации до скидки навыка; перезарядка — max(0, 30 − 0,2 × L) с. |
 
 Оба защитных модификатора работают, пока Сдвиг назначен в слот и сам модификатор включён. Выбирать Сдвиг текущей способностью для них не обязательно.
 
@@ -254,8 +254,8 @@ Please report bugs in the mod's Discord.
 | Параметр | Навык 0 | Навык 100 |
 | --- | --- | --- |
 | Дальность захвата и удержания | 15 м | 15 м |
-| Расход Концентрации при мощности 1 | 1/с | 0,8/с |
-| Обычный бросок при мощности 1 | 5 | 4 |
+| Расход Концентрации при мощности 0 | 1/с | 0,8/с |
+| Обычный бросок при мощности 0 | 5 | 4 |
 
 Брошенные объекты могут наносить урон при столкновении. Такое применение снаряжения изнашивает его, а часть стопки расходных предметов может потеряться при попадании. Действуют ограничения PvP и защищённых территорий.
 
@@ -263,10 +263,10 @@ Please report bugs in the mod's Discord.
 
 | Модификатор | Что меняется |
 | --- | --- |
-| **Быстрый бросок** | Удержание G подбирает ближайший подходящий видимый предмет в радиусе 10 м и метает его в направлении прицела. Есть помощь в наведении на противника и короткая коррекция полёта. При мощности 1 стоимость — 5 Концентрации до скидки навыка, скорость — 30 м/с; каждый следующий уровень добавляет по 1 к обоим значениям. Корабли и телеги этим способом не бросаются. |
-| **Импульс** | Усиливает физические снаряды оружия: например, стрелы, болты и метательные копья. При мощности L скорость и прямой урон получают +(5 + L − 1)%; базовая стоимость — 5 + (L − 1) Концентрации за снаряд. Магические и площадные атаки не усиливаются. |
-| **Возврат** | Автоматически возвращает поддерживаемое брошенное многоразовое оружие после его приземления. При мощности L резервирует 10 + (L − 1) Концентрации до скидки навыка; скорость возврата — 10 + (L − 1) м/с. Для приёма предмета нужно место в инвентаре. |
-| **Подвеска** | Подвешивает все объекты обычного Телекинеза: выпавшие предметы (включая стопки), поваленные брёвна, тележки и корабли. Объект следует за персонажем с сохранением установленной высоты и горизонтального смещения, резервирует 20 Концентрации до скидки навыка и освобождает обычный Телекинез. Мощность L допускает 1 + floor((L − 1) / 10) объектов в пределах доступной ёмкости. |
+| **Быстрый бросок** | Удержание G подбирает ближайший подходящий видимый предмет в радиусе 10 м и метает его в направлении прицела. Есть помощь в наведении на противника и короткая коррекция полёта. При мощности 0 стоимость — 5 Концентрации до скидки навыка, скорость — 30 м/с; каждый следующий уровень добавляет по 1 к обоим значениям. Корабли и телеги этим способом не бросаются. |
+| **Импульс** | Усиливает физические снаряды оружия: например, стрелы, болты и метательные копья. При мощности L скорость и прямой урон получают +(5 + L)%; базовая стоимость — 5 + L Концентрации за снаряд. Магические и площадные атаки не усиливаются. |
+| **Возврат** | Автоматически возвращает поддерживаемое брошенное многоразовое оружие после его приземления. При мощности L резервирует 10 + L Концентрации до скидки навыка; скорость возврата — 10 + L м/с. Для приёма предмета нужно место в инвентаре. |
+| **Подвеска** | Подвешивает все объекты обычного Телекинеза: выпавшие предметы (включая стопки), поваленные брёвна, тележки и корабли. Объект следует за персонажем с сохранением установленной высоты и горизонтального смещения, резервирует 20 Концентрации до скидки навыка и освобождает обычный Телекинез. Мощность L допускает 1 + floor(L / 10) объектов в пределах доступной ёмкости. |
 
 Подвески продолжают работать при выборе другой способности. При нехватке ёмкости Концентрации первыми освобождаются старые подвески, а резервы других эффектов имеют приоритет. За пределами текущей дальности Телекинеза общий сигнал звучит не чаще раза в секунду, объект освобождается через 10 непрерывных секунд. Выключение модификатора, снятие способности со слотов, смерть, телепортация, потеря владельца и выход из мира освобождают объекты. Подвешенные предметы сохраняют блокировку подбора и слияния стопок до освобождения. Физика использует штатные столкновения, груз, воду и контейнеры. Игровая и сетевая приёмка ещё требуется: [реализация и проверки Подвески](docs/TELEKINESIS_SUSPENSION.md).
 
@@ -278,7 +278,7 @@ Please report bugs in the mod's Discord.
 
 Метка начинает с уровня 1, ёмкости 20 и регенерации 1/с. Улучшение ёмкости даёт +1, регенерации — +0,05/с; каждая покупка повышает один общий уровень Метки. Отдохнувший даёт ×2, Отдыхающий — ×3, применяется только наибольший множитель. Удержание приостанавливает восстановление без дополнительной задержки после завершения. Приоритет резервов: пассивная защита → Возврат → Подвеска. Освобождение ёмкости не пополняет запас. Колдовство US работает при нулевом ванильном эйтре.
 
-Улучшения приобретаются в трансе за Фрагменты тайного знания. Изученный уровень и выбранная мощность сохраняются отдельно, дешёвая мощность остаётся доступной. Явно обозначенная тестовая экономика использует настраиваемые временные цены и лимиты. Игровых источников Фрагментов пока нет; тестовая выдача доступна администратору при DebugMode. Физика Телекинеза остаётся базовой до согласования роста. См. [формулы, миграцию и проверки](docs/CONCENTRATION_MIGRATION.md).
+Улучшения приобретаются в трансе за Фрагменты тайного знания. Изученный уровень и выбранная мощность сохраняются отдельно, дешёвая мощность остаётся доступной. Способности и модификаторы начинают с изученного уровня и мощности 0; фиксированный максимум — 100, Воздушный сдвиг остаётся на 0. У Метки нет игрового потолка. Тестовая экономика использует настраиваемые временные цены. Игровых источников Фрагментов пока нет; тестовая выдача доступна администратору при DebugMode. Дальность Телекинеза — 15 + 0,2L м; импульс обычного броска при опорной массе — 18 + L м/с до прежнего массового коэффициента. Управление удержанием остаётся линейным, параметра угловой скорости нет. См. [формулы, миграцию и проверки](docs/PROGRESSION_ZERO_LEVEL.md).
 
 ## Предметы и рецепты
 

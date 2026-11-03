@@ -45,8 +45,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var error = destination - target.Body.worldCenterOfMass;
             var velocity = target.Body.linearVelocity;
             if (!Finite(error) || !Finite(velocity)) return false;
-            const float skill = 1; // Native skill discounts costs only.
-            var acceleration = TelekinesisPhysicsMath.Acceleration(error, velocity, effectiveMass, skill,
+            var acceleration = TelekinesisPhysicsMath.Acceleration(error, velocity, effectiveMass,
                 config.MassReference.Value, config.MassInfluence.Value, config.BaseControlForce.Value,
                 config.Damping.Value, config.MaximumMovementSpeed.Value, config.MaximumAcceleration.Value, deltaTime);
             if (!Finite(acceleration)) return false;

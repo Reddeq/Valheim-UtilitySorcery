@@ -27,13 +27,13 @@ internal static class ConcentrationIntegrationChecks
         var file = new ConfigFile(Path.Combine(Path.GetTempPath(), "ConcentrationPhysics-" + Guid.NewGuid().ToString("N") + ".cfg"), false)
             { SaveOnConfigSet = false };
         var tele = new TelekinesisConfig(file);
-        check(tele.Range(0) == 15 && tele.Range(100) == 15, "Integration: base Telekinesis range independent of skill");
+        check(tele.Range(0) == 15 && tele.Range(100) == 35, "Integration: Telekinesis range follows selected power");
         var physics = types.Single(t => t.Name == "TelekinesisPhysicsController");
         check(!physics.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
             .Any(i => i.Operand is MethodReference m && m.Name == "AtSkill"), "Integration: no hidden skill force multiplier");
         var clock = new DefensiveDodgeClock();
-        clock.Begin(AbilityBalance.Calculate("shift", "activeDefensiveShift", 1, 100).AdditionalInvulnerability);
-        check(clock.RemainingImmunity == 0.35f, "Integration: first-level active defense preserves original immunity");
+        clock.Begin(AbilityBalance.Calculate("shift", "activeDefensiveShift", 0, 100).AdditionalInvulnerability);
+        check(clock.RemainingImmunity == 0.35f, "Integration: zero-level active defense preserves original immunity");
         clock.Begin(0.1f); clock.Tick(0.36f);
         check(clock.Invincible, "Integration: purchased additional immunity survives original deadline");
         clock.Cancel(); check(!clock.Invincible, "Integration: cancellation clears extended immunity");
@@ -63,7 +63,7 @@ internal static class ConcentrationIntegrationChecks
             var afterRecall = RecallRules.Reserve(available, recall, true, out var recallAvailable);
             var count = Math.Min(suspended.MaxSuspendedObjects, SuspensionRules.Capacity(afterRecall, suspended.Reserve));
             var remainder = SuspensionRules.AvailableMaximum(afterRecall, suspended.Reserve, count);
-            check(remainder >= 0 && remainder <= maximum && (!recallAvailable || available - afterRecall == recall)
+            check(remainder >= 0 && remainder <= maximum && (!recallAvailable || Math.Abs(available - afterRecall - recall) < 0.0001f)
                 && count <= 2 && count * suspended.Reserve <= afterRecall,
                 "Integration: priority reservations and object limit stay within independent capacity " + (skill, maximum));
         }

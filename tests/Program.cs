@@ -39,6 +39,7 @@ internal static class Program
         if (args.Length == 1 && args[0] == "--zero-progression")
         {
             ZeroLevelProgressionChecks.Run(Check);
+            ConcentrationCleanupChecks.Run(Check);
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
@@ -73,6 +74,7 @@ internal static class Program
         ConcentrationChecks.Run(Check);
         ZeroLevelProgressionChecks.Run(Check);
         TelekinesisProgressionChecks.Run(Check);
+        ConcentrationCleanupChecks.Run(Check);
         ConcentrationProgressionChecks.Run(Check);
         ConcentrationBalanceChecks.Run(Check);
         ConcentrationIntegrationChecks.Run(Check);

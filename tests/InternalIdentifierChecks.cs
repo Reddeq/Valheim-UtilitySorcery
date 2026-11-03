@@ -145,11 +145,11 @@ internal static class InternalIdentifierChecks
             check(ConfigReloadValidation.Valid(pair.Value, pair.Value.DefaultValue), "real config default lies in its unchanged acceptable range: " + pair.Key);
         }
         check(config[new ConfigDefinition(SorceryConfigSections.RunicDeer, "SpawnChance")].DefaultValue.Equals(5f), "actual RunicDeer SpawnChance default is preserved");
-        check(config[new ConfigDefinition(SorceryConfigSections.Shift, "BaseDistance")].DefaultValue.Equals(10f), "actual Shift base distance default is preserved");
+        check(config[new ConfigDefinition(SorceryConfigSections.Shift, "Cooldown")].DefaultValue.Equals(0f), "actual Shift cooldown default is preserved");
         bool AdminOnly(ConfigEntryBase entry) => entry.Description.Tags.Any(tag => tag != null
             && (tag.GetType().GetField("IsAdminOnly")?.GetValue(tag) ?? tag.GetType().GetProperty("IsAdminOnly")?.GetValue(tag)) is true);
         check(AdminOnly(config[new ConfigDefinition(SorceryConfigSections.RunicDeer, "SpawnChance")])
-            && AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Shift, "BaseDistance")]), "server balance retains its admin-only synchronization tags");
+            && AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Shift, "Cooldown")]), "server balance retains its admin-only synchronization tags");
         check(!AdminOnly(config[new ConfigDefinition(SorceryConfigSections.RunicDeerVisual, "ParticleIntensity")])
             && !AdminOnly(config[new ConfigDefinition(SorceryConfigSections.SorcerersMarkVisual, "OffsetX")]), "client-local visual settings remain separate from server balance");
         check(ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.DreamSystem, "RoomSize")) == ConfigApplyTiming.Restart

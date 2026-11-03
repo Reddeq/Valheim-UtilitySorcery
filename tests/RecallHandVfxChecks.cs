@@ -52,6 +52,6 @@ internal static class RecallHandVfxChecks
         var all = Type("RecallHandVfx").Methods.Where(m => m.HasBody).SelectMany(Calls).ToArray();
         check(!all.Any(c => c.Name is "FindObjectsByType" or "InvokeRoutedRPC" or "UseEitr" or "MovePosition" or "AddItem")
             && !all.Any(c => c.DeclaringType.Namespace == "ReddeqsUtilitySorcery.Audio"),
-            "Recall hand: no scene-wide scans, new RPCs, physics, inventory, Eitr or SFX changes");
+            "Recall hand: no scene-wide scans, new RPCs, physics, inventory, Concentration or SFX changes");
     }
 }

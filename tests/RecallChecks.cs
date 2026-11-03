@@ -123,7 +123,7 @@ internal static class RecallChecks
             check(active && result == sample.Item3, "Recall: reserve follows defensive priority for base=" + sample.Item1 + " defensive=" + sample.Item2);
         }
         check(RecallRules.Reserve(9,10,true,out var insufficient)==9 && !insufficient,
-            "Recall: insufficient remaining maximum preserves enabled state without negative Eitr");
+            "Recall: insufficient remaining maximum preserves enabled state without negative Concentration");
         check(RecallRules.Reserve(20,10,false,out var off)==20 && !off, "Recall: disabled reserve changes no maximum");
         check(RecallRules.Reserve(0,0,true,out var free)==0 && free, "Recall: zero reserve supported at zero maximum");
         foreach (var invalid in new[] { float.NaN,float.PositiveInfinity,float.NegativeInfinity,-1f })
@@ -203,14 +203,14 @@ internal static class RecallChecks
         {
             check(!type.CustomAttributes.Any(a=>a.AttributeType.FullName=="HarmonyLib.HarmonyPatch"), "Recall: optional type excluded from global PatchAll: " + type.Name);
             check(!type.Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Any(i=>i.Operand is MethodReference m && (m.Name=="UseEitr" || m.Name=="Damage" || m.Name=="RaiseSkill")),
-                "Recall: compiled feature invokes no Eitr debit, damage or direct RaiseSkill: " + type.Name);
+                "Recall: compiled feature invokes no Concentration debit, damage or direct RaiseSkill: " + type.Name);
         }
         var root=new DirectoryInfo(AppContext.BaseDirectory); while(root!=null&&!File.Exists(Path.Combine(root.FullName,"ReddeqsUtilitySorcery.csproj"))) root=root.Parent;
         if(root==null)throw new InvalidOperationException("Repository root missing");
         var config=new ConfigFile(Path.Combine(root.FullName,".tools","recall-check.cfg"),false){SaveOnConfigSet=false};
         Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.RecallConfig",true),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,new object[]{config},null);
-        check(config["Recall","EitrReserve"].DefaultValue.Equals(10f)&&config["Recall","UnlockCost"].DefaultValue.Equals(5)
-            &&config["Recall","ReturnDelay"].DefaultValue.Equals(0.5f)&&config["Recall","ReturnSpeedAtSkill100"].DefaultValue.Equals(50f)
+        check(config["Recall","UnlockCost"].DefaultValue.Equals(5)
+            &&config["Recall","ReturnDelay"].DefaultValue.Equals(0.5f)
             &&config["Recall","CatchDistance"].DefaultValue.Equals(1.5f), "Recall: approved balance is bound in real config");
         var loader=assembly.GetType("ReddeqsUtilitySorcery.UI.TranceAssetRegistry",true).GetMethod("ReadAssetBytes",BindingFlags.Static|BindingFlags.NonPublic);
         var png=File.ReadAllBytes(Path.Combine(root.FullName,"assets/ui/trance/modifiers/telekinesis/recall.png"));

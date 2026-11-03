@@ -121,20 +121,20 @@ internal static class TelekinesisSfxChecks
     private static void Payment(Action<bool,string> check)
     {
         var state=new AbilitySfxState();var payment=new ImpulsePayment();var id=Guid.NewGuid();
-        var eitr=20f;var sounds=0;
+        var concentration=20f;var sounds=0;
         void Enhance(ImpulsePayment receipt, bool fail=false)
         {
-            var committed=receipt.TryApply(10,()=>eitr,cost=>eitr-=cost,cost=>eitr+=cost,
+            var committed=receipt.TryApply(10,()=>concentration,cost=>concentration-=cost,cost=>concentration+=cost,
                 ()=>{if(fail)throw new InvalidOperationException("rollback");},()=>{});
             if(committed&&state.Receive(AbilityEffectKind.ImpulseCommitted,AbilityIds.Telekinesis,id)==SfxCommand.Feedback)sounds++;
         }
         Enhance(payment); Enhance(payment);
-        check(sounds==1&&eitr==10,"SFX: actual Impulse payment receipt confirms one sound and suppresses repeated Setup");
-        eitr=9;Enhance(new ImpulsePayment());
-        check(sounds==1&&eitr==9,"SFX: insufficient Eitr cannot emit a confirmed Impulse");
-        eitr=20;
+        check(sounds==1&&concentration==10,"SFX: actual Impulse payment receipt confirms one sound and suppresses repeated Setup");
+        concentration=9;Enhance(new ImpulsePayment());
+        check(sounds==1&&concentration==9,"SFX: insufficient Concentration cannot emit a confirmed Impulse");
+        concentration=20;
         try { Enhance(new ImpulsePayment(),true); } catch(InvalidOperationException) { }
-        check(sounds==1&&eitr==20,"SFX: rolled-back Impulse never sounds and preserves refunded resources");
+        check(sounds==1&&concentration==20,"SFX: rolled-back Impulse never sounds and preserves refunded resources");
     }
     private static void BudgetsAndEnvelopes(Action<bool,string> check)
     {

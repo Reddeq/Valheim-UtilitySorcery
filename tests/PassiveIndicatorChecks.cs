@@ -19,7 +19,7 @@ internal static class PassiveIndicatorChecks
         check(PassiveShiftIndicatorState.Resolve(active, 92, 90) == PassiveEffectState.Cooldown,
             "observer or reconnect reads the actual non-default gameplay deadline");
         check(PassiveShiftIndicatorState.Resolve(suspended, 92, 91) == PassiveEffectState.Unavailable,
-            "insufficient maximum Eitr takes visual priority over cooldown");
+            "insufficient maximum Concentration takes visual priority over cooldown");
         check(PassiveShiftIndicatorState.Resolve(active, 92, 91.5) == PassiveEffectState.Cooldown,
             "restoring reserve before expiry returns to cooldown");
         check(PassiveShiftIndicatorState.Resolve(suspended, 92, 93) == PassiveEffectState.Unavailable,

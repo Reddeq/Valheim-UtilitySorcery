@@ -17,8 +17,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         // Implicit damping keeps the response stable at different fixed timesteps.
         // Return the coefficient for (desiredVelocity - velocity), before vector magnitude limiting.
-        public static float DampingGain(float damping, float response, float skill, float deltaTime) =>
-            damping * response * skill / (1f + damping * response * skill * deltaTime);
+        public static float DampingGain(float damping, float response, float deltaTime) =>
+            damping * response / (1f + damping * response * deltaTime);
 
         public static float TransportMass(float physical, float cargo, float nativeCargoFactor,
             float cargoMultiplier, float passengers, float passengerMultiplier) =>

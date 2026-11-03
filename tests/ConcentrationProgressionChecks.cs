@@ -62,7 +62,7 @@ internal static class ConcentrationProgressionChecks
         check(SorceryProgression.MarkLevel(fresh) == 0 && SorceryProgression.MaxConcentration(fresh) == 0 && fresh.fragments == 0,
             "Progression v4: fresh unawakened character has no resource or automatic currency");
         SorceryPersistence.Validate(fresh);
-        foreach (var version in new[] { -1, 5, 99 })
+        foreach (var version in new[] { -1, 6, 99 })
         {
             var future = SorceryDataCodec.Copy(fresh); future.version = version;
             var rejected = false;

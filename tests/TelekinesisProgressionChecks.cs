@@ -18,6 +18,8 @@ internal static class TelekinesisProgressionChecks
                 "Telekinesis: client/server range and base impulse at " + power);
             check(TelekinesisBalance.HoldDistance(2, -100, 1, 2, config.Range(power)) == values.Range,
                 "Telekinesis: scroll reaches effective range at " + power);
+            check(new TelekinesisLease { Power = power }.SpeedLimit(config) == 30 + power,
+                "Network: ordinary launch ceiling follows validated lease power " + power);
             foreach (var mass in new[] { 1f, 20, 1000, 1200, 5000 })
             {
                 var response = TelekinesisBalance.MassResponse(mass, 20, 0.65f);

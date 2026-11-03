@@ -23,6 +23,13 @@ internal static class ZeroLevelProgressionChecks
         check(!rules.Purchase(data, UpgradeKind.Ability, AbilityIds.Shift, null, 0), "Zero levels: replay cannot purchase twice");
         check(rules.SelectPower(data, AbilityIds.Shift, null, 1) && rules.SelectPower(data, AbilityIds.Shift, null, 0)
             && !rules.SelectPower(data, AbilityIds.Shift, null, 2), "Zero levels: selection includes zero but never exceeds learning");
+        check(rules.Purchase(data, UpgradeKind.Modifier, AbilityIds.Shift, ModifierIds.PassiveDefensiveShift, 0)
+            && data.learnedModifiers[0].level == 1 && data.learnedModifiers[0].power == 0,
+            "Zero levels: modifier purchase raises learned level without changing selected zero");
+        data.learnedModifiers[0].level = 100;
+        var modifierBefore = SorceryDataCodec.Serialize(data);
+        check(!rules.Purchase(data, UpgradeKind.Modifier, AbilityIds.Shift, ModifierIds.PassiveDefensiveShift, 100)
+            && SorceryDataCodec.Serialize(data) == modifierBefore, "Zero levels: modifier 101 cannot charge or mutate progression");
         data.learnedAbilities[0].level = 100;
         var before = SorceryDataCodec.Serialize(data);
         check(rules.Quote(data, UpgradeKind.Ability, AbilityIds.Shift).AtLimit
@@ -48,6 +55,28 @@ internal static class ZeroLevelProgressionChecks
             "Zero levels: migration retains activation, selection and hidden Mark");
         before = SorceryDataCodec.Serialize(legacy); SorceryProgression.MigrateVersionFour(legacy);
         check(before == SorceryDataCodec.Serialize(legacy), "Zero levels: migration only runs once");
+        foreach (var oldLevel in new[] { 1, 2, 11, 100, 101 })
+        {
+            var sample = SorceryDataCodec.Copy(legacy); sample.version = 4;
+            sample.learnedAbilities[0].level = sample.learnedAbilities[0].power = oldLevel;
+            foreach (var mod in sample.learnedModifiers) mod.level = mod.power = 1;
+            var markLevel = SorceryProgression.MarkLevel(sample);
+            SorceryPersistence.Validate(sample); SorceryProgression.MigrateVersionFour(sample);
+            sample = SorceryDataCodec.Copy(sample); SorceryPersistence.Validate(sample);
+            check(sample.learnedAbilities[0].level == oldLevel - 1 && sample.learnedAbilities[0].power == oldLevel - 1
+                && sample.fragments == legacy.fragments && SorceryProgression.MarkLevel(sample) == markLevel,
+                "Migration: boundary levels preserve the exact number of purchases " + oldLevel);
+        }
+        var tooHigh = SorceryDataCodec.Copy(legacy); tooHigh.version = 4;
+        tooHigh.learnedAbilities[0].level = 102;
+        foreach (var mod in tooHigh.learnedModifiers) mod.level = mod.power = 1;
+        before = SorceryDataCodec.Serialize(tooHigh);
+        var migratedCopy = SorceryDataCodec.Copy(tooHigh);
+        SorceryProgression.MigrateVersionFour(migratedCopy);
+        var incompatible = false;
+        try { SorceryPersistence.Validate(migratedCopy); } catch (FormatException) { incompatible = true; }
+        check(incompatible && SorceryDataCodec.Serialize(tooHigh) == before,
+            "Migration: legacy purchases beyond new maximum fail without clamping or destroying original payload");
         var old = new PlayerSorceryData { version = 3 }; SorceryProgression.FirstAwakening(old); SorceryProgression.Learn(old, AbilityIds.Telekinesis);
         SorceryProgression.MigrateVersionThree(old); SorceryProgression.MigrateVersionFour(old); SorceryPersistence.Validate(old);
         check(old.learnedAbilities[0].level == 0 && old.learnedAbilities[0].power == 0, "Zero levels: pre-level saves migrate directly to owned zero");

@@ -14,7 +14,7 @@ internal static class DefensiveShiftChecks
             && DefensiveShiftRules.ActiveDestinationAllowed(4, -1, 0.35f, 3), "active landing permits one metre above or below the source");
         check(!DefensiveShiftRules.ActiveDestinationAllowed(4, 1.001f, 0.35f, 3)
             && !DefensiveShiftRules.ActiveDestinationAllowed(4, -1.001f, 0.35f, 3), "active landing rejects an excessive height change");
-        check(!DefensiveShiftRules.ActiveDestinationAllowed(0.01f, 0, 0.35f, 3), "active search cannot spend Eitr for an effectively stationary result");
+        check(!DefensiveShiftRules.ActiveDestinationAllowed(0.01f, 0, 0.35f, 3), "active search cannot spend Concentration for an effectively stationary result");
         check(!DefensiveShiftRules.ActiveDestinationAllowed(float.NaN, 0, 0.35f, 3)
             && !DefensiveShiftRules.ActiveDestinationAllowed(float.PositiveInfinity, 0, 0.35f, 3), "invalid destination distances are rejected");
         check(!DefensiveShiftRules.ActiveDestinationAllowed(4, float.NaN, 0.35f, 3), "invalid destination heights are rejected");

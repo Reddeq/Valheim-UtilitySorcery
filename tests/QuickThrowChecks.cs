@@ -74,7 +74,7 @@ internal static class QuickThrowChecks
         bool Calls(MethodDefinition method,string owner,string name)=>method.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name==owner&&m.Name==name);
         var session=Type("QuickThrowSession");
         var allCalls=session.Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Select(i=>i.Operand).OfType<MethodReference>().ToArray();
-        check(!allCalls.Any(m=>m.DeclaringType.Name=="TelekinesisPhysicsController"||m.Name=="UseEitr"||m.Name=="AddExperience"),"Quick Throw: quick session cannot apply holding physics, spend holding Eitr or grant holding XP");
+        check(!allCalls.Any(m=>m.DeclaringType.Name=="TelekinesisPhysicsController"||m.Name=="UseEitr"||m.Name=="AddExperience"),"Quick Throw: quick session cannot apply holding physics, spend holding Concentration or grant holding XP");
         check(Calls(Method("QuickThrowSession","FixedTick"),"TelekinesisThrowController","Launch"),"Quick Throw: actual execution reuses the existing throw controller");
         check(Calls(Method("QuickThrowTargeting","Resolve"),"Physics","OverlapSphereNonAlloc")
             &&Calls(Method("QuickThrowTargeting","Resolve"),"TelekinesisTargets","Resolve")
@@ -117,7 +117,7 @@ internal static class QuickThrowChecks
         var root=new DirectoryInfo(AppContext.BaseDirectory);while(root!=null&&!File.Exists(Path.Combine(root.FullName,"ReddeqsUtilitySorcery.csproj")))root=root.Parent;
         var file=new ConfigFile(Path.Combine(root.FullName,".tools/quick-throw-check.cfg"),false){SaveOnConfigSet=false};
         Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.QuickThrowConfig",true),BindingFlags.Instance|BindingFlags.NonPublic,null,new object[]{file},null);
-        foreach(var expected in new[]{("HoldThreshold",0.7f),("SearchRadius",10f),("ConcentrationCostAtSkill0",20f),("ConcentrationCostAtSkill100",10f),("LaunchPowerAtSkill0",40f),("LaunchPowerAtSkill100",80f),("LaunchSpeedLimit",80f),("SkillGain",1f)})
+        foreach(var expected in new[]{("HoldThreshold",0.7f),("SearchRadius",10f),("SkillGain",1f)})
         {
             var entry=file["QuickThrow",expected.Item1];
             check(entry.DefaultValue.Equals(expected.Item2)&&!entry.Description.AcceptableValues.IsValid(float.NaN)
@@ -125,8 +125,8 @@ internal static class QuickThrowChecks
         }
         check(file["QuickThrow","UnlockCost"].DefaultValue.Equals(5),"Quick Throw: five rune hides default learning cost");
         Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisConfig",true),BindingFlags.Instance|BindingFlags.NonPublic,null,new object[]{file},null);
-        check(file["Telekinesis","ThrowPowerAtSkill0"].DefaultValue.Equals(18f)&&file["Telekinesis","ThrowPowerAtSkill100"].DefaultValue.Equals(30f)
-            &&file["Telekinesis","ThrowVelocityLimit"].DefaultValue.Equals(30f),"Quick Throw: ordinary throw balance remains unchanged");
+        check(file["Telekinesis","BaseThrowPower"].DefaultValue.Equals(18f)
+            &&file["Telekinesis","ThrowVelocityLimit"].DefaultValue.Equals(30f),"Quick Throw: ordinary level-zero throw defaults are preserved");
         var loader=assembly.GetType("ReddeqsUtilitySorcery.UI.TranceAssetRegistry",true).GetMethod("ReadAssetBytes",BindingFlags.Static|BindingFlags.NonPublic);
         var png=File.ReadAllBytes(Path.Combine(root.FullName,"assets/ui/trance/modifiers/telekinesis/quick_throw.png"));
         foreach(var folder in new[]{"assets/ui/trance",".tools/missing-quick-assets"})

@@ -58,59 +58,59 @@ internal static class ImpulseChecks
 
     private static void Payment(Action<bool, string> check)
     {
-        float eitr = 10; var paid = 0; var applied = 0; var rollbacks = 0;
+        float concentration = 10; var paid = 0; var applied = 0; var rollbacks = 0;
         var shot = new ImpulsePayment();
-        bool Cast(ImpulsePayment receipt, float cost = 10, float rate = 1) => receipt.TryApply(cost * rate,
-            () => eitr, amount => { eitr -= amount; paid++; }, amount => eitr += amount,
+        bool Cast(ImpulsePayment receipt, float cost = 10) => receipt.TryApply(cost,
+            () => concentration, amount => { concentration -= amount; paid++; }, amount => concentration += amount,
             () => applied++, () => rollbacks++);
-        check(Cast(shot) && eitr == 0 && paid == 1 && applied == 1 && shot.Applied,
-            "Impulse: exact 10 Eitr pays once and applies exactly once");
+        check(Cast(shot) && concentration == 0 && paid == 1 && applied == 1 && shot.Applied,
+            "Impulse: exact 10 Concentration pays once and applies exactly once");
         check(!Cast(shot) && paid == 1 && applied == 1, "Impulse: repeated Setup/observer callbacks cannot pay or multiply twice");
-        eitr = 9.99f;
-        check(!Cast(new ImpulsePayment()) && eitr == 9.99f && applied == 1 && rollbacks == 0,
-            "Impulse: insufficient Eitr leaves resource and projectile untouched");
-        eitr = 20;
-        check(Cast(new ImpulsePayment(), 10, 2) && eitr == 0, "Impulse: world Eitr multiplier is included exactly once");
-        eitr = 100;
-        check(Cast(new ImpulsePayment(), 0.1f) && eitr == 100f - 0.1f,
+        concentration = 9.99f;
+        check(!Cast(new ImpulsePayment()) && concentration == 9.99f && applied == 1 && rollbacks == 0,
+            "Impulse: insufficient Concentration leaves resource and projectile untouched");
+        concentration = 20;
+        check(Cast(new ImpulsePayment(), 20) && concentration == 0, "Impulse: final cost is debited exactly once");
+        concentration = 100;
+        check(Cast(new ImpulsePayment(), 0.1f) && concentration == 100f - 0.1f,
             "Impulse: valid fractional payment survives native float subtraction rounding");
-        eitr = 0; var beforePaid = paid;
-        check(Cast(new ImpulsePayment(), 0) && paid == beforePaid && eitr == 0, "Impulse: zero cost works at zero Eitr without UseEitr");
-        check(Cast(new ImpulsePayment(), 10, 0) && paid == beforePaid, "Impulse: zero world multiplier is a free enhancement");
-        eitr = 25; var enhanced = 0;
+        concentration = 0; var beforePaid = paid;
+        check(Cast(new ImpulsePayment(), 0) && paid == beforePaid && concentration == 0, "Impulse: zero cost works at zero Concentration without UseEitr");
+        check(Cast(new ImpulsePayment(), 0) && paid == beforePaid, "Impulse: zero final cost does not debit resource");
+        concentration = 25; var enhanced = 0;
         for (var i = 0; i < 5; i++) if (Cast(new ImpulsePayment())) enhanced++;
-        check(enhanced == 2 && eitr == 5, "Impulse: a five-projectile burst pays independently and enhances only affordable shots");
-        eitr = 50;
+        check(enhanced == 2 && concentration == 5, "Impulse: a five-projectile burst pays independently and enhances only affordable shots");
+        concentration = 50;
         for (var i = 0; i < 5; i++) Cast(new ImpulsePayment());
-        check(eitr == 0, "Impulse: five enhanced projectiles cost exactly fifty Eitr");
-        eitr = 20; var changed = false;
+        check(concentration == 0, "Impulse: five enhanced projectiles cost exactly fifty Concentration");
+        concentration = 20; var changed = false;
         var failed = new ImpulsePayment();
         try
         {
-            failed.TryApply(10, () => eitr, amount => eitr -= amount, amount => eitr += amount,
+            failed.TryApply(10, () => concentration, amount => concentration -= amount, amount => concentration += amount,
                 () => { changed = true; throw new InvalidOperationException("test apply failure"); }, () => changed = false);
             check(false, "Impulse: apply exception must propagate to the logged weapon boundary");
         }
-        catch (InvalidOperationException) { check(eitr == 20 && !changed && !failed.Applied, "Impulse: failed application rolls back mutation and measured Eitr"); }
-        check(!new ImpulsePayment().TryApply(10, () => eitr, _ => { }, amount => eitr += amount,
-            () => changed = true, () => changed = false) && eitr == 20 && !changed,
+        catch (InvalidOperationException) { check(concentration == 20 && !changed && !failed.Applied, "Impulse: failed application rolls back mutation and measured Concentration"); }
+        check(!new ImpulsePayment().TryApply(10, () => concentration, _ => { }, amount => concentration += amount,
+            () => changed = true, () => changed = false) && concentration == 20 && !changed,
             "Impulse: cancelled native debit cannot grant a free enhancement or duplicate a refund");
-        check(!new ImpulsePayment().TryApply(10, () => eitr, amount => eitr -= 3, amount => eitr += amount,
-            () => changed = true, () => changed = false) && eitr == 20 && !changed,
+        check(!new ImpulsePayment().TryApply(10, () => concentration, amount => concentration -= 3, amount => concentration += amount,
+            () => changed = true, () => changed = false) && concentration == 20 && !changed,
             "Impulse: partial payment refunds only the actual debit");
         try
         {
-            new ImpulsePayment().TryApply(10, () => eitr, amount => { eitr -= 4; throw new InvalidOperationException(); },
-                amount => eitr += amount, () => changed = true, () => changed = false);
+            new ImpulsePayment().TryApply(10, () => concentration, amount => { concentration -= 4; throw new InvalidOperationException(); },
+                amount => concentration += amount, () => changed = true, () => changed = false);
         }
-        catch (InvalidOperationException) { check(eitr == 20 && !changed, "Impulse: exception after partial native debit refunds measured amount"); }
+        catch (InvalidOperationException) { check(concentration == 20 && !changed, "Impulse: exception after partial native debit refunds measured amount"); }
         var reentrant = new ImpulsePayment(); var nested = true;
-        check(reentrant.TryApply(10, () => eitr, amount => eitr -= amount, amount => eitr += amount,
-            () => nested = Cast(reentrant), () => { }) && !nested && eitr == 10,
+        check(reentrant.TryApply(10, () => concentration, amount => concentration -= amount, amount => concentration += amount,
+            () => nested = Cast(reentrant), () => { }) && !nested && concentration == 10,
             "Impulse: reentrant callbacks on the same shot cannot double debit");
         foreach (var invalid in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity, -1f })
         {
-            check(!ImpulseRules.CanPay(100, invalid) && !ImpulseRules.CanPay(100, invalid), "Impulse: invalid cost/rate rejected: " + invalid);
+            check(!ImpulseRules.CanPay(100, invalid), "Impulse: invalid final cost rejected: " + invalid);
             check(!ImpulseRules.ValidBalance(10, invalid, 1.5f) && !ImpulseRules.ValidBalance(invalid, 1.75f, 1.5f)
                 && !ImpulseRules.ValidBalance(10, 1.75f, invalid), "Impulse: invalid balance rejected: " + invalid);
         }
@@ -123,8 +123,8 @@ internal static class ImpulseChecks
     private static void Classification(Action<bool, string> check)
     {
         ImpulseRejection Source(ProjectileType category = ProjectileType.Physical, Skills.SkillType skill = Skills.SkillType.Axes,
-            Attack.AttackType attack = Attack.AttackType.Projectile, bool direct = true, bool owner = true, bool area = false, float eitr = 0) =>
-            ImpulseRules.Classify(direct, owner, attack, skill, skill, eitr, category, area);
+            Attack.AttackType attack = Attack.AttackType.Projectile, bool direct = true, bool owner = true, bool area = false, float concentration = 0) =>
+            ImpulseRules.Classify(direct, owner, attack, skill, skill, concentration, category, area);
         foreach (var category in new[] { ProjectileType.Arrow, ProjectileType.Bolt, ProjectileType.Spear, ProjectileType.Harpoon, ProjectileType.None, ProjectileType.Physical })
             check(Source(category) == ImpulseRejection.None, "Impulse: confirmed physical weapon category accepted without prefab names: " + category);
         check(Source(skill: Skills.SkillType.Axes, attack: Attack.AttackType.TriggerProjectile) == ImpulseRejection.None
@@ -137,7 +137,7 @@ internal static class ImpulseChecks
         check(Source(attack: Attack.AttackType.Horizontal) == ImpulseRejection.UnconfirmedSource, "Impulse: ordinary melee attacks do not qualify");
         check(Source(skill: Skills.SkillType.ElementalMagic) == ImpulseRejection.Magic
             && Source(skill: Skills.SkillType.BloodMagic) == ImpulseRejection.Magic
-            && Source(eitr: 1) == ImpulseRejection.Magic, "Impulse: staff/magic skills and Eitr attacks are excluded");
+            && Source(concentration: 1) == ImpulseRejection.Magic, "Impulse: staff/magic skills and Concentration attacks are excluded");
         check(ImpulseRules.Classify(true, true, Attack.AttackType.Projectile, Skills.SkillType.Bows, Skills.SkillType.ElementalMagic,
             0, ProjectileType.Arrow, false) == ImpulseRejection.Magic, "Impulse: magical hit metadata also vetoes a physical-looking weapon");
         foreach (var category in new[] { ProjectileType.Magic, ProjectileType.Bomb, ProjectileType.AOE, ProjectileType.Fire, ProjectileType.Summon, (ProjectileType)999 })
@@ -170,17 +170,16 @@ internal static class ImpulseChecks
         var config = new ConfigFile(Path.Combine(root.FullName, ".tools", "impulse-check.cfg"), false) { SaveOnConfigSet = false };
         Activator.CreateInstance(Mod.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.ImpulseConfig", true),
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { config }, null);
-        check(config["Impulse", "ConcentrationCostAtSkill0"].DefaultValue.Equals(10f) && config["Impulse", "VelocityAtSkill100"].DefaultValue.Equals(1.75f)
-            && config["Impulse", "DamageAtSkill100"].DefaultValue.Equals(1.5f) && config["Impulse", "UnlockCost"].DefaultValue.Equals(5)
+        check(config["Impulse", "SkillGain"].DefaultValue.Equals(1f) && config["Impulse", "UnlockCost"].DefaultValue.Equals(5)
             && config["Impulse", "Enabled"].DefaultValue.Equals(true) && config["Impulse", "DebugLogging"].DefaultValue.Equals(false),
-            "Impulse: all six actual bound configuration defaults match the approved balance");
+            "Impulse: current configuration defaults preserve XP, learning and availability");
         foreach (var pair in config.Where(pair => pair.Key.Key != "DebugLogging"))
             check(pair.Value.Description.Tags.Any(tag => tag != null && (tag.GetType().GetField("IsAdminOnly")?.GetValue(tag)
                 ?? tag.GetType().GetProperty("IsAdminOnly")?.GetValue(tag)) is true),
                 "Impulse: gameplay setting uses existing Jotunn server synchronization: " + pair.Key.Key);
-        check(!ConfigReloadValidation.Valid(config["Impulse", "VelocityAtSkill100"], float.NaN)
-            && !ConfigReloadValidation.Valid(config["Impulse", "ConcentrationCostAtSkill0"], float.PositiveInfinity)
-            && !ConfigReloadValidation.Valid(config["Impulse", "DamageAtSkill100"], -1f), "Impulse: hot reload rejects nonfinite and negative balance");
+        check(!ConfigReloadValidation.Valid(config["Impulse", "SkillGain"], float.NaN)
+            && !ConfigReloadValidation.Valid(config["Impulse", "SkillGain"], float.PositiveInfinity)
+            && !ConfigReloadValidation.Valid(config["Impulse", "SkillGain"], -1f), "Impulse: hot reload rejects nonfinite and negative XP");
         var ability = (IUtilityAbility)Activator.CreateInstance(Mod.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisAbility", true),
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { null }, null);
         check(ability.Definition.Parameters.Count(p => p.Id == ModifierIds.Impulse) == 1, "Impulse: actual Telekinesis definition exposes its modifier to trance");

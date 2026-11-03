@@ -14,14 +14,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         // Pure PD calculation, independent of Unity's physics world, for numerical verification.
         // Bound commanded speed, then acceleration; never overwrite collision-induced velocity.
         public static Vector3 Acceleration(Vector3 error, Vector3 velocity, float effectiveMass,
-            float skillMultiplier, float referenceMass, float massInfluence, float positionGain,
+            float referenceMass, float massInfluence, float positionGain,
             float damping, float maximumSpeed, float maximumAcceleration, float deltaTime)
         {
             var response = TelekinesisBalance.MassResponse(effectiveMass, referenceMass, massInfluence);
             var desiredVelocity = Vector3.ClampMagnitude(error * (positionGain / damping), maximumSpeed);
             var acceleration = (desiredVelocity - velocity)
-                * TelekinesisBalance.DampingGain(damping, response, skillMultiplier, deltaTime);
-            return Vector3.ClampMagnitude(acceleration, maximumAcceleration * Mathf.Min(1, response * skillMultiplier));
+                * TelekinesisBalance.DampingGain(damping, response, deltaTime);
+            return Vector3.ClampMagnitude(acceleration, maximumAcceleration * Mathf.Min(1, response));
         }
     }
 }

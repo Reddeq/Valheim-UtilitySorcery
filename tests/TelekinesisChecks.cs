@@ -23,19 +23,14 @@ internal static class TelekinesisChecks
         check(TelekinesisBalance.TransportMass(500, 400, 0, 1, 150, 2) == 1200,
             "Ship mass combines hull, full cargo and scaled passengers");
 
-        var light = Acceleration(new Vector3(4, 0, 0), Vector3.zero, 20, 1, 0.02f).x;
-        var heavy = Acceleration(new Vector3(4, 0, 0), Vector3.zero, 1000, 1, 0.02f).x;
-        var skilled = Acceleration(new Vector3(4, 0, 0), Vector3.zero, 1000, 2, 0.02f).x;
+        var light = Acceleration(new Vector3(4, 0, 0), Vector3.zero, 20, 0.02f).x;
+        var heavy = Acceleration(new Vector3(4, 0, 0), Vector3.zero, 1000, 0.02f).x;
         check(heavy > 0 && heavy < light, "Heavy bodies accelerate more slowly without a mass cutoff");
-        check(skilled / heavy > 1.9f && skilled / heavy <= 2f, "Skill 100 approximately doubles heavy-object control");
-        check(Acceleration(Vector3.zero, new Vector3(10, 0, 0), 1000, 2, 0.02f).x
-            < Acceleration(Vector3.zero, new Vector3(10, 0, 0), 1000, 1, 0.02f).x,
-            "Skill also strengthens heavy-object braking");
-        check(Acceleration(new Vector3(1000, 1000, 1000), Vector3.zero, 1, 2, 0.02f).magnitude <= 25.001f,
+        check(Acceleration(new Vector3(1000, 1000, 1000), Vector3.zero, 1, 0.02f).magnitude <= 25.001f,
             "Acceleration limit applies to total vector magnitude");
-        check(Acceleration(new Vector3(100, 0, 0), new Vector3(30, 0, 0), 20, 1, 0.02f).x < 0,
+        check(Acceleration(new Vector3(100, 0, 0), new Vector3(30, 0, 0), 20, 0.02f).x < 0,
             "Excess collision speed receives braking rather than additional acceleration");
-        check(Acceleration(new Vector3(1, 0, 0), Vector3.zero, 1e20f, 1, 0.02f).x > 0,
+        check(Acceleration(new Vector3(1, 0, 0), Vector3.zero, 1e20f, 0.02f).x > 0,
             "Very large finite mass retains a nonzero response");
 
         foreach (var dt in new[] { 0.01f, 0.02f, 0.04f })
@@ -46,7 +41,7 @@ internal static class TelekinesisChecks
             var maxSpeed = 0f;
             for (var i = 0; i < (int)(20 / dt); i++)
             {
-                velocity += Acceleration(destination - position, velocity, 50, 1, dt) * dt;
+                velocity += Acceleration(destination - position, velocity, 50, dt) * dt;
                 position += velocity * dt;
                 maxSpeed = Math.Max(maxSpeed, velocity.magnitude);
             }
@@ -71,6 +66,6 @@ internal static class TelekinesisChecks
         check(SorceryProgression.Selected(loaded) == AbilityIds.Shift, "Pre-Telekinesis save still loads unchanged");
     }
 
-    private static Vector3 Acceleration(Vector3 error, Vector3 velocity, float mass, float skill, float dt) =>
-        TelekinesisPhysicsMath.Acceleration(error, velocity, mass, skill, 20, 0.65f, 12, 7, 10, 25, dt);
+    private static Vector3 Acceleration(Vector3 error, Vector3 velocity, float mass, float dt) =>
+        TelekinesisPhysicsMath.Acceleration(error, velocity, mass, 20, 0.65f, 12, 7, 10, 25, dt);
 }
