@@ -6,7 +6,7 @@ namespace ReddeqsUtilitySorcery.Abilities
     internal struct AbilityValues
     {
         internal float BaseCost, Cost, BaseDrain, Drain, BaseReserve, Reserve;
-        internal float Range, Cooldown, AdditionalInvulnerability, DamageBonusPercent, VelocityBonusPercent, ThrowSpeed, ReturnSpeed;
+        internal float Range, Cooldown, AdditionalInvulnerability, DamageBonusPercent, VelocityBonusPercent, ThrowSpeed, ReturnSpeed, ThrowPower;
         internal int MaxSuspendedObjects;
     }
     // All UI quotes and gameplay consumers use these power-based values. Native
@@ -23,7 +23,7 @@ namespace ReddeqsUtilitySorcery.Abilities
             if (float.IsNaN(skill) || float.IsInfinity(skill)) throw new ArgumentOutOfRangeException(nameof(skill));
             return 1 - 0.002f * Math.Max(0, Math.Min(100, skill));
         }
-        internal static AbilityValues Calculate(string ability, string modifier, int power, float skill)
+        internal static AbilityValues Calculate(string ability, string modifier, int power, float skill, float baseThrowPower = 18)
         {
             if (power < 0 || power > Progression.SorceryProgression.MaximumElementLevel) throw new ArgumentOutOfRangeException(nameof(power));
             var result = new AbilityValues();
@@ -44,7 +44,11 @@ namespace ReddeqsUtilitySorcery.Abilities
             {
                 switch (modifier)
                 {
-                    case null: result.BaseDrain = 1 + 0.1f * n; result.BaseCost = 5 + n; break;
+                    case null:
+                        if (float.IsNaN(baseThrowPower) || float.IsInfinity(baseThrowPower) || baseThrowPower <= 0)
+                            throw new ArgumentOutOfRangeException(nameof(baseThrowPower));
+                        result.BaseDrain = 1 + 0.1f * n; result.BaseCost = 5 + n;
+                        result.Range = 15 + 0.2f * n; result.ThrowPower = baseThrowPower + n; break;
                     case ModifierIds.Recall: result.BaseReserve = 10 + n; result.ReturnSpeed = 10 + n; break;
                     case ModifierIds.Impulse: result.BaseCost = 5 + n; result.VelocityBonusPercent = result.DamageBonusPercent = 5 + n; break;
                     case ModifierIds.QuickThrow: result.BaseCost = 5 + n; result.ThrowSpeed = 30 + n; break;

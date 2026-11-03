@@ -23,6 +23,8 @@ internal static class ConcentrationBalanceChecks
                 && Near(offensive.Cost, (8 + power) * discount), "Balance: offensive combined cost discounted once " + (skill, power));
             var tele = AbilityBalance.Calculate(AbilityIds.Telekinesis, null, power, skill);
             check(Near(tele.Drain, (1 + 0.1f * n) * discount) && Near(tele.Cost, (5 + n) * discount), "Balance: hold and ordinary throw " + (skill, power));
+            check(Near(tele.Range, 15 + 0.2f * power) && tele.ThrowPower == 18 + power,
+                "Balance: Telekinesis range and reference-mass impulse ignore skill " + (skill, power));
             var recall = AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.Recall, power, skill);
             check(recall.ReturnSpeed == 10 + n && Near(recall.Reserve, (10 + n) * discount), "Balance: Recall skill affects reserve only " + (skill, power));
             var impulse = AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.Impulse, power, skill);
