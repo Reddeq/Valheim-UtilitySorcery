@@ -11,7 +11,7 @@ using K = ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.UI;
 
 namespace ReddeqsUtilitySorcery.UI
 {
-    internal enum AbilityStatUnit { Concentration, ConcentrationPerSecond, Metres, Seconds, MetresPerSecond, PercentBonus, Count }
+    internal enum AbilityStatUnit { Concentration, ConcentrationPerSecond, Metres, Seconds, MetresPerSecond, PercentBonus, Count, MetresPerSecondSquared }
 
     internal readonly struct AbilityStat
     {
@@ -145,7 +145,8 @@ namespace ReddeqsUtilitySorcery.UI
                     Add(K.StatsThrowCost, values.Cost, AbilityStatUnit.Concentration);
                     Add(K.StatsThrowPower, values.ThrowPower, AbilityStatUnit.MetresPerSecond);
                     Add(K.StatsSpeedLimit, telekinesis.ThrowSpeedLimit(power), AbilityStatUnit.MetresPerSecond);
-                    Add(K.StatsControlSpeed, telekinesis.MaximumMovementSpeed.Value, AbilityStatUnit.MetresPerSecond);
+                    Add(K.StatsControlSpeed, telekinesis.ControlSpeed(power), AbilityStatUnit.MetresPerSecond);
+                    Add(K.StatsControlAcceleration, telekinesis.ControlAcceleration(power), AbilityStatUnit.MetresPerSecondSquared);
                 }
                 else if (modifier == ModifierIds.QuickThrow && quick != null)
                 {

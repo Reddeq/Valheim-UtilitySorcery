@@ -45,8 +45,11 @@ internal static class AbilityStatsChecks
                 if (modifier == ModifierIds.Suspension) check(Value(stats, K.StatsMaxSuspended) == values.MaxSuspendedObjects
                     && Value(stats, K.StatsRange) == 25, "Stats: Suspension limit and main ability range");
                 if (ability == AbilityIds.Telekinesis && modifier == null) check(Value(stats, K.StatsCaptureHoldRange) == values.Range
-                    && Value(stats, K.StatsThrowPower) == values.ThrowPower && Value(stats, K.StatsControlSpeed) == tele.MaximumMovementSpeed.Value,
-                    "Stats: actual telekinesis range, impulse and linear control limit");
+                    && Value(stats, K.StatsThrowPower) == values.ThrowPower
+                    && Value(stats, K.StatsControlSpeed) == tele.ControlSpeed(power)
+                    && Value(stats, K.StatsControlAcceleration) == tele.ControlAcceleration(power)
+                    && stats.Rows.Single(row => row.Label == K.StatsControlAcceleration).Unit == AbilityStatUnit.MetresPerSecondSquared,
+                    "Stats: actual telekinesis range, impulse and selected-power control limits");
                 if (modifier == ModifierIds.ActiveDefensiveShift) check(Value(stats, K.StatsAdditionalInvulnerability) == values.AdditionalInvulnerability, "Stats: additional immunity");
             }
         }

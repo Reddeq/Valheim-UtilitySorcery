@@ -37,8 +37,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             BaseControlForce = Bind(file, "BaseControlForce", 12, 0.1f, 100, "Position gain at reference mass (acceleration per metre).");
             MassInfluence = Bind(file, "MassInfluence", 0.65f, 0.1f, 2, "Exponent reducing response as effective mass increases.");
             MassReference = Bind(file, "MassReference", 20, 0.1f, 1000, "Reference mass in kilograms.");
-            MaximumMovementSpeed = Bind(file, "MaximumMovementSpeed", 10, 0.5f, 30, "Maximum commanded speed; external impacts are braked with limited force.");
-            MaximumAcceleration = Bind(file, "MaximumAcceleration", 25, 1, 100, "Maximum control acceleration at reference mass; gravity compensation is separate.");
+            MaximumMovementSpeed = Bind(file, "MaximumMovementSpeed", 10, 0.5f, 30, "Level-zero maximum commanded speed in m/s; selected power adds 0.05 m/s per level. External impacts are braked with limited force.");
+            MaximumAcceleration = Bind(file, "MaximumAcceleration", 25, 1, 100, "Level-zero maximum control acceleration at reference mass in m/s squared; selected power adds 0.1 per level. Gravity compensation is separate.");
             Damping = Bind(file, "Damping", 7, 0.1f, 50, "Linear velocity damping at reference mass. Never damps angular velocity.");
             CargoMassMultiplier = Bind(file, "CargoMassMultiplier", 1, 0.1f, 10, "Cargo weight contribution to effective transport mass.");
             PassengerMassMultiplier = Bind(file, "PassengerMassMultiplier", 1, 0.1f, 10, "Passenger body and carried inventory mass contribution.");
@@ -79,6 +79,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
 
         internal float Range(int power) => AbilityBalance.Calculate(AbilityIds.Telekinesis, null, power, 0).Range;
+        internal float ControlSpeed(int power) => MaximumMovementSpeed.Value
+            + AbilityBalance.Calculate(AbilityIds.Telekinesis, null, power, 0).ControlSpeedBonus;
+        internal float ControlAcceleration(int power) => MaximumAcceleration.Value
+            + AbilityBalance.Calculate(AbilityIds.Telekinesis, null, power, 0).ControlAccelerationBonus;
         // Preserve the level-zero cap while allowing the approved +1 impulse per level.
         internal float ThrowSpeedLimit(int power) => ThrowVelocityLimit.Value + power;
     }

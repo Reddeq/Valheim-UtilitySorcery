@@ -87,6 +87,8 @@
   "reddequs_ui_stats_item_radius": "Радиус поиска предмета",
   "reddequs_ui_stats_hold_time": "Время удержания клавиши",
   "reddequs_ui_stats_control_speed": "Предельная скорость удержания",
+  "reddequs_ui_stats_control_acceleration": "Предельное ускорение удержания",
+  "reddequs_ui_stats_unit_acceleration": "{0} м/с²",
   "reddequs_ui_stats_throw_power": "Прибавка скорости при эталонной массе",
   "reddequs_ui_stats_speed_limit": "Предельная скорость броска",
   "reddequs_ui_stats_target_range": "Дальность поиска противника",

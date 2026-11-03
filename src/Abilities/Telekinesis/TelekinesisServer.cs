@@ -446,7 +446,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if(lease.Quick&&(lease.Combat.Steering||lease.Combat.NearMiss)&&lease.QuickTarget!=ZDOID.None
                 &&lease.State.Phase==TelekinesisPhase.Launched&&!QuickMotion(lease,zdo,character))return false;
             var elapsed = Now - lease.LastPositionAt;
-            var maxSpeed = Mathf.Max(Config.MaximumMovementSpeed.Value, lease.SpeedLimit(Config)) + Physics.gravity.magnitude * Config.ProjectileLifetime.Value;
+            var maxSpeed = Mathf.Max(Config.ControlSpeed(lease.Power), lease.SpeedLimit(Config)) + Physics.gravity.magnitude * Config.ProjectileLifetime.Value;
             if ((point - lease.LastPosition).magnitude > maxSpeed * elapsed + 6) return DenyFlight(lease,"SourceDisplacementExceeded");
             lease.LastPosition = point; lease.LastPositionAt = Now;
             return true;

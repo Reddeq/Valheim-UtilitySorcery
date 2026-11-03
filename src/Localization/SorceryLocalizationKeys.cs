@@ -158,6 +158,8 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string StatsItemRadius = "$reddequs_ui_stats_item_radius";
             public const string StatsHoldTime = "$reddequs_ui_stats_hold_time";
             public const string StatsControlSpeed = "$reddequs_ui_stats_control_speed";
+            public const string StatsControlAcceleration = "$reddequs_ui_stats_control_acceleration";
+            public const string StatsUnitAcceleration = "$reddequs_ui_stats_unit_acceleration";
             public const string StatsThrowPower = "$reddequs_ui_stats_throw_power";
             public const string StatsSpeedLimit = "$reddequs_ui_stats_speed_limit";
             public const string StatsTargetRange = "$reddequs_ui_stats_target_range";

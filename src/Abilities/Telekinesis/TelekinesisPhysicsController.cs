@@ -30,10 +30,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var direction = player.GetLookDir().normalized;
             if (direction.sqrMagnitude < 0.9f) return false;
             HoldDistance = TelekinesisBalance.HoldDistance(HoldDistance, 0, 0, config.MinimumHoldDistance.Value, config.Range(level));
-            return TryApplyAt(player.GetEyePoint() + direction * HoldDistance, deltaTime);
+            return TryApplyAt(player.GetEyePoint() + direction * HoldDistance, level, deltaTime);
         }
 
-        internal bool TryApplyAt(Vector3 destination, float deltaTime)
+        internal bool TryApplyAt(Vector3 destination, int power, float deltaTime)
         {
             massRefresh -= deltaTime;
             if (massRefresh <= 0f)
@@ -47,7 +47,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!Finite(error) || !Finite(velocity)) return false;
             var acceleration = TelekinesisPhysicsMath.Acceleration(error, velocity, effectiveMass,
                 config.MassReference.Value, config.MassInfluence.Value, config.BaseControlForce.Value,
-                config.Damping.Value, config.MaximumMovementSpeed.Value, config.MaximumAcceleration.Value, deltaTime);
+                config.Damping.Value, config.ControlSpeed(power), config.ControlAcceleration(power), deltaTime);
             if (!Finite(acceleration)) return false;
             target.ApplyAcceleration(acceleration, -Physics.gravity);
             return true;

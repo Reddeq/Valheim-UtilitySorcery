@@ -31,6 +31,7 @@ namespace ReddeqsUtilitySorcery.UI
                 case AbilityStatUnit.Metres: return K.StatsUnitMetres;
                 case AbilityStatUnit.Seconds: return K.StatsUnitSeconds;
                 case AbilityStatUnit.MetresPerSecond: return K.StatsUnitSpeed;
+                case AbilityStatUnit.MetresPerSecondSquared: return K.StatsUnitAcceleration;
                 case AbilityStatUnit.PercentBonus: return K.StatsUnitPercent;
                 default: throw new ArgumentOutOfRangeException(nameof(unit));
             }

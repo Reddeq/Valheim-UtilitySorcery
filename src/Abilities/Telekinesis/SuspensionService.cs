@@ -250,7 +250,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 entry.Heading = Quaternion.Slerp(entry.Heading, Heading(owner), 1 - Mathf.Exp(-6 * Time.fixedDeltaTime));
                 var destination = owner.transform.position + entry.Heading * entry.Offset;
                 if (!TelekinesisPermissions.Allowed(owner.GetPlayerID(), target.Body.position, destination, lease.Radius)
-                    || !entry.Physics.TryApplyAt(destination, Time.fixedDeltaTime))
+                    || !entry.Physics.TryApplyAt(destination, level, Time.fixedDeltaTime))
                 { ReleaseAt(i); changed = true; }
             }
             if (warned && now >= nextWarning)

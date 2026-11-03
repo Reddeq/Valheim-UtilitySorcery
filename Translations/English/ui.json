@@ -87,6 +87,8 @@
   "reddequs_ui_stats_item_radius": "Object search radius",
   "reddequs_ui_stats_hold_time": "Key hold duration",
   "reddequs_ui_stats_control_speed": "Maximum holding speed",
+  "reddequs_ui_stats_control_acceleration": "Maximum holding acceleration",
+  "reddequs_ui_stats_unit_acceleration": "{0} m/s²",
   "reddequs_ui_stats_throw_power": "Speed gain at reference mass",
   "reddequs_ui_stats_speed_limit": "Throw speed limit",
   "reddequs_ui_stats_target_range": "Enemy targeting range",
