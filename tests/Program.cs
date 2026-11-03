@@ -29,6 +29,12 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--concentration")
+        {
+            ConcentrationChecks.Run(Check);
+            System.Console.WriteLine("Passed " + checks + " checks.");
+            return;
+        }
         if (args.Length == 1 && args[0] == "--surface-glow")
         {
             SurfaceGlowChecks.Run(Check);

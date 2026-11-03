@@ -19,6 +19,8 @@ namespace ReddeqsUtilitySorcery.Progression
                     HadData = __instance.m_customData.TryGetValue(SorcerySaveKeys.Progression, out var json),
                     Json = json
                 };
+                __state.HadResource = __instance.m_customData.TryGetValue(Concentration.ConcentrationService.SaveKey, out __state.Resource);
+                __instance.m_customData.Remove(Concentration.ConcentrationService.SaveKey);
                 __instance.m_customData.Remove(SorcerySaveKeys.Progression);
             }
             private static Exception Finalizer(Player __instance, PreviousData __state, Exception __exception)
@@ -26,6 +28,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 // Native load failures propagate, but must not destroy the previous payload.
                 if (__exception != null && __state != null && __state.HadData)
                     __instance.m_customData[SorcerySaveKeys.Progression] = __state.Json;
+                if (__exception != null && __state != null && __state.HadResource)
+                    __instance.m_customData[Concentration.ConcentrationService.SaveKey] = __state.Resource;
                 return __exception;
             }
         }
@@ -33,6 +37,8 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             internal bool HadData;
             internal string Json;
+            internal bool HadResource;
+            internal string Resource;
         }
     }
 }

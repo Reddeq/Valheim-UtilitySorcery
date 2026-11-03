@@ -41,6 +41,7 @@ namespace ReddeqsUtilitySorcery
         private DefensiveShiftService defensiveShifts;
         private OffensiveShiftBuffService offensiveBuff;
         private SorceryAwakeningService awakening;
+        private Concentration.ConcentrationService concentration;
         private SorceryDust sorceryDust;
         private DreamManager dreams;
         private DreamPotion dreamPotion;
@@ -84,6 +85,8 @@ namespace ReddeqsUtilitySorcery
                     skillIcons = new TranceAssetRegistry(Logger, effectRegistry, bakeRuneColors: true);
                 var skills = AbilitySkills.Register(skillIcons != null ? skillIcons.Rune : (Func<string, Sprite>)null);
                 var progression = new SorceryPersistence(Logger);
+                concentration = gameObject.AddComponent<Concentration.ConcentrationService>();
+                concentration.Initialize(progression, Logger);
                 awakening = new SorceryAwakeningService(progression, config);
                 var defenseConfig = new DefensiveShiftConfig(Config);
                 defensiveShifts = new DefensiveShiftService(defenseConfig, config, skills, awakening, progression, shiftEffects, Logger);
@@ -254,6 +257,7 @@ namespace ReddeqsUtilitySorcery
             defensiveShifts?.Dispose();
             defensiveShifts = null;
             SorceryPlayerHooks.Uninstall();
+            if (concentration) { DestroyImmediate(concentration); concentration = null; }
             awakening?.Dispose();
             awakening = null;
             shiftEffects?.Dispose();
