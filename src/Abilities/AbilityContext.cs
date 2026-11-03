@@ -12,6 +12,7 @@ namespace ReddeqsUtilitySorcery.Abilities
         public bool AddExperience(float amount) => Skills.AddExperience(Player, AbilityId, amount);
         internal Func<AbilityResult> PreparedExecution { get; set; }
         internal bool PreparedOffensive { get; set; }
+        internal float RefundedConcentration { get; set; }
         internal Action<IAbilitySession> StartSession { get; set; }
 
         public AbilityContext(Player player, SkillService skills, string abilityId)

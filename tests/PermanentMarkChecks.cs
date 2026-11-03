@@ -48,26 +48,26 @@ internal static class PermanentMarkChecks
             check(SorceryProgression.SetMarkVisible(data, visible), "visibility change accepted: " + i);
             data = SorceryDataCodec.Copy(data);
             check(SorceryProgression.IsMarkVisible(data) == visible && data.FirstAwakeningCompleted
-                && SorceryProgression.MarkEitrBonus(data, 20) == 20 && SorceryProgression.Selected(data) == "shift"
+                && SorceryProgression.MaxConcentration(data) == 20 && SorceryProgression.Selected(data) == "shift"
                 && data.passiveDefensiveShiftCooldownUntil == 1234.5 && data.passiveDefensiveShiftCooldownWorld == 42,
-                "hide/show and character reload preserve access, Eitr bonus, selection and cooldown: " + i);
+                "hide/show and character reload preserve access, Concentration capacity, selection and cooldown: " + i);
         }
         check(!SorceryProgression.SetMarkVisible(data, true), "repeated visibility request is an idempotent no-op");
         var other = new PlayerSorceryData { version = 3 };
         check(!other.FirstAwakeningCompleted && !SorceryProgression.IsMarkVisible(other),
             "one character's visibility and awakening cannot change another character");
-        check(SorceryProgression.MarkEitrBonus(data, 37.5f) == 37.5f,
-            "existing configured Mark bonus remains live without item stats");
+        check(SorceryProgression.MarkEitrBonus(data, 37.5f) == 0,
+            "legacy Mark Eitr bonus is inactive");
         foreach (var skill in new[] { 0f, 50f, 100f })
         {
             const float reserve = 20;
-            var total = 20 + SorceryProgression.MarkEitrBonus(data, 20);
+            var total = SorceryProgression.MaxConcentration(data);
             var maximum = DefensiveShiftRules.AvailableMaximum(total, reserve, true);
-            check(maximum == 20, "food plus permanent bonus is reserved once at skill " + skill);
+            check(maximum == 0, "permanent Concentration capacity is reserved once at skill " + skill);
             SorceryProgression.SetMarkVisible(data, false);
-            check(DefensiveShiftRules.AvailableMaximum(20 + SorceryProgression.MarkEitrBonus(data, 20), reserve, true) == maximum,
+            check(DefensiveShiftRules.AvailableMaximum(SorceryProgression.MaxConcentration(data), reserve, true) == maximum,
                 "hidden Mark does not change passive reserve at skill " + skill);
-            var markOnly = SorceryProgression.MarkEitrBonus(data, 20);
+            var markOnly = SorceryProgression.MaxConcentration(data);
             check(DefensiveShiftRules.AvailableMaximum(markOnly, reserve, true) == 0,
                 "insufficient and exact maximum Eitr preserve existing reserve rules at skill " + skill);
         }

@@ -12,7 +12,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         internal ConfigEntry<float> BuffDuration { get; }
         internal ConfigEntry<float> DamageBonusAtSkill0 { get; }
         internal ConfigEntry<float> DamageBonusAtSkill100 { get; }
-        internal float Bonus(float skill) => ShiftBalance.Interpolate(skill, DamageBonusAtSkill0.Value, DamageBonusAtSkill100.Value);
+        internal float Bonus(float skill) => AbilityBalance.Calculate(AbilityIds.Shift, ModifierIds.OffensiveShift, 1, skill).DamageBonusPercent;
         internal OffensiveShiftConfig(ConfigFile file)
         {
             BuffDuration = ConfigBindings.Server(file, SorceryConfigSections.Shift, "OffensiveShiftBuffDuration", 3f,

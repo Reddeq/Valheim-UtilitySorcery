@@ -10,9 +10,15 @@ namespace ReddeqsUtilitySorcery.Progression
         public static int MarkLevel(PlayerSorceryData data) => HasPermanentMark(data) ? 1 + data.capacityUpgrades + data.regenUpgrades : 0;
         public static float MaxConcentration(PlayerSorceryData data) => HasPermanentMark(data) ? 20 + data.capacityUpgrades : 0;
         public static float BaseConcentrationRegen(PlayerSorceryData data) => HasPermanentMark(data) ? 1 + 0.05f * data.regenUpgrades : 0;
-        public static int Power(PlayerSorceryData data, string ability, string modifier = null) => modifier == null
-            ? FindAbility(data, ability)?.power ?? 0
-            : data.learnedModifiers.Find(value => value.abilityId == ability && value.id == modifier)?.power ?? 0;
+        public static int Power(PlayerSorceryData data, string ability, string modifier = null)
+        {
+            if (modifier == null)
+            {
+                foreach (var entry in data.learnedAbilities) if (entry.id == ability) return entry.power;
+            }
+            else foreach (var entry in data.learnedModifiers) if (entry.abilityId == ability && entry.id == modifier) return entry.power;
+            return 0;
+        }
         public static void MigrateVersionThree(PlayerSorceryData data)
         {
             if (data.version != 3) return;
@@ -25,7 +31,7 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         public static bool HasPermanentMark(PlayerSorceryData data) => data?.FirstAwakeningCompleted == true;
         public static bool IsMarkVisible(PlayerSorceryData data) => HasPermanentMark(data) && (data.MarkVisible ?? true);
-        public static float MarkEitrBonus(PlayerSorceryData data, float configuredBonus) => HasPermanentMark(data) ? configuredBonus : 0f;
+        public static float MarkEitrBonus(PlayerSorceryData data, float configuredBonus) => 0; // Retained public signature; US no longer provides vanilla Eitr.
         public static bool SetMarkVisible(PlayerSorceryData data, bool visible)
         {
             if (!HasPermanentMark(data) || (data.MarkVisible ?? true) == visible) return false;

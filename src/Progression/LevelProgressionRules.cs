@@ -19,7 +19,7 @@ namespace ReddeqsUtilitySorcery.Progression
         internal readonly ConfigEntry<int> TestBaseCost, TestCostStep, MarkLimit, AbilityLimit, ModifierLimit;
         internal LevelProgressionRules(ConfigFile file)
         {
-            const string section = "Progression.TestEconomy";
+            const string section = SorceryConfigSections.ProgressionTestEconomy;
             TestEconomyEnabled = ConfigBindings.Server(file, section, "Enabled", true,
                 "TEMPORARY TEST ECONOMY. Prices and level limits are provisional, not final balance. No fragment income is added.");
             ConfigEntry<int> Number(string key, int value, int min, int max, string help) =>

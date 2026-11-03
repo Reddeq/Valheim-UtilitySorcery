@@ -1,5 +1,12 @@
 # Changelog / Изменения
 
+## 0.7.0
+
+- Added an independent character Concentration resource, power levels, fragment upgrades in Trance, migration to save v4 and a separate HUD. Native skills now reduce only Concentration costs and reservations, up to 20%. Vanilla Eitr is unchanged.
+- Upgrade prices and caps are explicitly temporary and configurable. Telekinesis keeps its base physics pending approval of power scaling; Air Shift remains level one. Gameplay fragment sources are not added.
+- Добавлены собственная Концентрация персонажа, уровни мощности, улучшения за Фрагменты в трансе, миграция сохранений v4 и отдельный HUD. Нативные навыки снижают только расход и резервы Концентрации до 20%; ванильный эйтр не меняется.
+- Цены и лимиты явно обозначены как тестовые и настраиваются. Физика Телекинеза остаётся базовой до согласования роста; Воздушный сдвиг ограничен уровнем 1. Игровые источники Фрагментов не добавлены.
+
 ## 0.6.20
 
 - Added dynamic ability and modifier statistics in Trance, reflecting current skills, configuration and Eitr reservations.

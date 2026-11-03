@@ -12,6 +12,8 @@ namespace ReddeqsUtilitySorcery.Abilities
         private static SkillService skills;
         private static LevelProgressionRules rules;
         internal static int MaximumPower => rules?.ModifierLimit.Value ?? 100;
+        internal static float Skill(Player player, string ability) => skills.GetLevel(player, ability);
+        internal static int AbilityLimit => rules?.AbilityLimit.Value ?? 100;
         internal static void Initialize(SorceryPersistence persistence, SkillService skillService, LevelProgressionRules progressionRules)
         { progression = persistence; skills = skillService; rules = progressionRules; }
         internal static int Power(Player player, string ability, string modifier = null) => Math.Max(1, Math.Min(

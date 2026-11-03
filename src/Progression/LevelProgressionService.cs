@@ -19,6 +19,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private bool Valid(UpgradeKind kind, string ability, string modifier)
         {
             if (kind == UpgradeKind.Capacity || kind == UpgradeKind.Regeneration) return ability == null && modifier == null;
+            if (!AbilityBalance.Supports(ability, modifier)) return false;
             if (!registry.TryGet(ability, out var definition)) return false;
             if (kind == UpgradeKind.Ability) return modifier == null;
             if (kind != UpgradeKind.Modifier) return false;

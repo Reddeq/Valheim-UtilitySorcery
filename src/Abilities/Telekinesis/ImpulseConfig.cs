@@ -9,9 +9,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal readonly ConfigEntry<float> EitrCostAtSkill0, EitrCostAtSkill100, VelocityAtSkill0, VelocityAtSkill100, DamageAtSkill0, DamageAtSkill100, SkillGain;
         internal readonly ConfigEntry<int> UnlockCost;
 
-        internal float Cost(float skill) => TelekinesisBalance.AtSkill(skill, EitrCostAtSkill0.Value, EitrCostAtSkill100.Value);
-        internal float Velocity(float skill) => TelekinesisBalance.AtSkill(skill, VelocityAtSkill0.Value, VelocityAtSkill100.Value);
-        internal float DamageMultiplier(float skill) => TelekinesisBalance.AtSkill(skill, DamageAtSkill0.Value, DamageAtSkill100.Value);
+        internal float Cost(float skill) => AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.Impulse, 1, skill).Cost;
+        internal float Velocity(float skill) => 1 + AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.Impulse, 1, skill).VelocityBonusPercent / 100;
+        internal float DamageMultiplier(float skill) => 1 + AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.Impulse, 1, skill).DamageBonusPercent / 100;
         private static ConfigEntry<float> Balance(ConfigFile file, string key, float value, float max) =>
             ConfigBindings.Server(file, SorceryConfigSections.Impulse, key, value,
                 new ConfigDescription("Telekinesis balance: skill endpoints interpolate linearly; SkillGain is native XP per committed enhancement.", new AcceptableValueRange<float>(0, max)));

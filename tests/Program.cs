@@ -57,6 +57,11 @@ internal static class Program
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
+        ConcentrationChecks.Run(Check);
+        ConcentrationProgressionChecks.Run(Check);
+        ConcentrationBalanceChecks.Run(Check);
+        ConcentrationIntegrationChecks.Run(Check);
+        ConcentrationPurchaseChecks.Run(Check);
         SurfaceGlowChecks.Run(Check);
         AbilityStatsChecks.Run(Check);
         AbilitySkillChecks.Run(Check);

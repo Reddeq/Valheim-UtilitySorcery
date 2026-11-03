@@ -20,9 +20,8 @@ internal static class ConcentrationIntegrationChecks
             var instructions = type.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions).ToArray();
             check(!instructions.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "Player" && forbidden.Contains(m.Name)),
                 "Integration: shipped type has no vanilla resource calls: " + type.FullName);
-            if (!type.Namespace.StartsWith("ReddeqsUtilitySorcery.UI"))
-                check(!instructions.Any(i => i.Operand is FieldReference f && (f.Name == "m_eitrRate" || f.Name == "m_eitrRegenTimer")),
-                    "Integration: no vanilla multiplier/timer dependency: " + type.FullName);
+            check(!instructions.Any(i => i.Operand is FieldReference f && (f.Name == "m_eitrRate" || f.Name == "m_eitrRegenTimer")),
+                "Integration: no vanilla multiplier/timer dependency: " + type.FullName);
         }
         check(!types.Any(t => t.FullName.EndsWith("SorceryPlayerHooks/FoodEitr")), "Integration: vanilla food hook removed");
         var file = new ConfigFile(Path.Combine(Path.GetTempPath(), "ConcentrationPhysics-" + Guid.NewGuid().ToString("N") + ".cfg"), false)
@@ -54,5 +53,19 @@ internal static class ConcentrationIntegrationChecks
         try { failed.TryApply(5, 1, () => transaction.Current, amount => transaction.TrySpend(amount), transaction.Refund,
             () => throw new InvalidOperationException(), () => { }); } catch (InvalidOperationException) { }
         check(transaction.Current == 15 && !failed.Applied, "Integration: failed Impulse refunds own Concentration payment");
+        foreach (var skill in new[] { 0f, 50, 100 })
+        foreach (var maximum in new[] { 0f, 10, 20, 30, 50 })
+        {
+            var passive = AbilityBalance.Calculate("shift", "passiveDefensiveShift", 1, skill).Reserve;
+            var recall = AbilityBalance.Calculate("telekinesis", "recall", 1, skill).Reserve;
+            var suspended = AbilityBalance.Calculate("telekinesis", "suspension", 11, skill);
+            var available = DefensiveShiftRules.AvailableMaximum(maximum, passive, true);
+            var afterRecall = RecallRules.Reserve(available, recall, true, out var recallAvailable);
+            var count = Math.Min(suspended.MaxSuspendedObjects, SuspensionRules.Capacity(afterRecall, suspended.Reserve));
+            var remainder = SuspensionRules.AvailableMaximum(afterRecall, suspended.Reserve, count);
+            check(remainder >= 0 && remainder <= maximum && (!recallAvailable || available - afterRecall == recall)
+                && count <= 2 && count * suspended.Reserve <= afterRecall,
+                "Integration: priority reservations and object limit stay within independent capacity " + (skill, maximum));
+        }
     }
 }

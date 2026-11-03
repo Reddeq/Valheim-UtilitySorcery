@@ -20,7 +20,7 @@ The mod is in active development. Everything below describes the content current
 
 Obtain a **Greydwarf Shaman trophy** and turn it into **Sorcery Dust** at a level 1 workbench. Use one portion from your inventory.
 
-The first use permanently awakens your character, unlocking Sorcery Trance, your first ability slot, and the **Sorcerer's Mark**, which grants **+20 maximum Eitr**. You do not need to use the dust again for awakening; keep it for crafting.
+The first use permanently awakens your character, unlocking Sorcery Trance, your first ability slot, and the **Sorcerer's Mark**, which grants **20 maximum Concentration and 1/s base regeneration**. You do not need to use the dust again for awakening; keep it for crafting.
 
 ### 2. Prepare the material for your first ability
 
@@ -38,9 +38,9 @@ Then click **Assign to slot** and choose the central seal. You start with one un
 
 ### 4. Practice and unlock modifiers
 
-Stand up, close the trance, and use your ability. Shift and Telekinesis each have **their own skill from 0 to 100**. Successful use improves them: Shift gains range and costs less Eitr, while Telekinesis gives you better control and stronger throws.
+Stand up, close the trance, and use your ability. Shift and Telekinesis each have **their own skill from 0 to 100**. Successful use improves these native skills. Their only bonus is up to 20% less Concentration cost, drain and reservation. Range, damage and other approved characteristics grow with separately purchased power levels.
 
-Spend more dust to learn modifiers in the trance. A learned modifier must be **activated separately**; you can also deactivate it there. Keep an eye on your Eitr: some passive effects reduce your available maximum while they are active.
+Spend more dust to learn modifiers in the trance. A learned modifier must be **activated separately**; you can also deactivate it there. Keep an eye on your Concentration: passive reserves reduce its available capacity. Vanilla Eitr, food and staves are unchanged.
 
 ## Controls
 
@@ -66,19 +66,19 @@ Instantly teleports you in the direction you are looking. Land on the ground, a 
 
 | Parameter | Skill 0 | Skill 100 |
 | --- | --- | --- |
-| Maximum range | 10 m | 20 m |
-| Eitr cost | 20 | 10 |
+| Maximum range | 5 m | 5 m |
+| Concentration cost | 5 | 4 |
 
-Values scale smoothly between these levels. Normal Shift has no separate cooldown by default.
+This table uses power level 1. Each additional power level adds 0.5 m range and 1 base cost; skill discounts only the cost. Normal Shift has no separate cooldown by default.
 
 **Learning Shift costs 1 Trembling Dust.** Its modifiers also cost Trembling Dust:
 
 | Modifier | Learning cost | Effect |
 | --- | --- | --- |
 | **Air Shift** | 3 | Allows an airborne destination when no suitable surface is found. Ground and roofs still take priority. |
-| **Offensive Shift** | 5 | Teleports you behind the aimed creature. A successful rear teleport grants +10–25% damage to your next melee attack, scaling with Shift skill. The buff lasts 3 seconds and is consumed even on a miss; refreshing it does not stack the bonus. |
-| **Active Defensive Shift** | 5 | Replaces the normal dodge with a short teleport of up to 3 m. Eitr cost decreases from 10 to 5 as your skill improves. If you lack Eitr, you perform a normal dodge instead. |
-| **Passive Defensive Shift** | 5 | Automatically moves you 2–3 m away from an eligible hit if a safe destination is found. Reserves 20 maximum Eitr; cooldown decreases from 20 to 10 s as your skill improves. |
+| **Offensive Shift** | 5 | Teleports you behind the aimed creature. A successful rear teleport grants +L% damage to your next melee attack at modifier power L, for an additional L Concentration before the skill discount. The buff lasts 3 seconds and is consumed even on a miss; refreshing it does not stack the bonus. |
+| **Active Defensive Shift** | 5 | Replaces the normal dodge with a short teleport of up to 3 m. Base Concentration cost is 5 + (L − 1), with 0.01 × (L − 1) seconds of additional invulnerability. If you lack Concentration, you perform a normal dodge instead. |
+| **Passive Defensive Shift** | 5 | Automatically moves you 2–3 m away from an eligible hit if a safe destination is found. Reserves 10 + (L − 1) Concentration before the skill discount; cooldown is max(0, 30 − 0.2 × (L − 1)) s. |
 
 Both defensive modifiers work while Shift is assigned to a slot and the modifier is enabled. Shift does not have to be your currently selected ability.
 
@@ -90,9 +90,9 @@ You can control dropped items, fallen logs, carts, and ships. Mass matters: heav
 
 | Parameter | Skill 0 | Skill 100 |
 | --- | --- | --- |
-| Capture and hold range | 15 m | 30 m |
-| Eitr cost while holding | 5/s | 1/s |
-| Additional cost for a normal throw | 10 | 5 |
+| Capture and hold range | 15 m | 15 m |
+| Concentration drain at power 1 | 1/s | 0.8/s |
+| Ordinary throw at power 1 | 5 | 4 |
 
 Thrown objects can deal collision damage. Using equipment this way wears it down, and part of a stack of consumable items may be lost on impact. PvP and protected-area restrictions apply.
 
@@ -100,20 +100,22 @@ Thrown objects can deal collision damage. Using equipment this way wears it down
 
 | Modifier | Effect |
 | --- | --- |
-| **Quick Throw** | Holding G selects the nearest suitable visible object within 10 m and launches it toward the crosshair. Includes assistance when aiming at an enemy and a brief trajectory correction. Eitr cost decreases from 20 to 10 as your skill improves. Ships and carts cannot be launched this way. |
-| **Impulse** | Enhances physical weapon projectiles, such as arrows, bolts, and thrown spears. From skill 0 to 100, the velocity multiplier increases from ×1.5 to ×1.75 and direct damage from ×1.2 to ×1.5; Eitr cost decreases from 10 to 5 per projectile. Magic and area attacks are not enhanced. |
-| **Recall** | Automatically returns supported thrown reusable weapons after they land. Reserves 10 maximum Eitr; return speed increases from 25 to 50 m/s. You need room in your inventory to catch the item. |
-| **Suspension** | Suspends any object supported by ordinary Telekinesis: dropped items (including stacks), fallen logs, carts and ships. Each follows your character at its captured height and horizontal offset, reserves 30 maximum Eitr and frees ordinary Telekinesis. |
+| **Quick Throw** | Holding G selects the nearest suitable visible object within 10 m and launches it toward the crosshair. Includes assistance when aiming at an enemy and a brief trajectory correction. At power 1, cost is 5 Concentration before the skill discount and launch speed is 30 m/s; each additional power level adds 1 to each. Ships and carts cannot be launched this way. |
+| **Impulse** | Enhances physical weapon projectiles, such as arrows, bolts, and thrown spears. At power L, speed and direct damage gain (5 + L − 1)%; base Concentration cost is 5 + (L − 1) per projectile. Magic and area attacks are not enhanced. |
+| **Recall** | Automatically returns supported thrown reusable weapons after they land. At power L, reserves 10 + (L − 1) Concentration before the skill discount and returns at 10 + (L − 1) m/s. You need room in your inventory to catch the item. |
+| **Suspension** | Suspends any object supported by ordinary Telekinesis: dropped items (including stacks), fallen logs, carts and ships. Each follows your character at its captured height and horizontal offset, reserves 20 Concentration before the skill discount and frees ordinary Telekinesis. Power L permits 1 + floor((L − 1) / 10) objects, also limited by capacity. |
 
-Suspensions remain active when you select another ability. Turning off the modifier, removing Telekinesis from slots, death, teleportation, ownership loss or leaving the world releases them. If maximum Eitr runs short, the oldest suspensions are released first; other passive reserves have priority. An object outside your current Telekinesis range warns at most once per second and is released after 10 continuous seconds. Suspended drops retain ordinary Telekinesis pickup and stack-merging locks until release. Follow forces preserve native collisions, cargo, water physics and container interaction. Live object and multiplayer acceptance is still required; see [Suspension implementation and checks](docs/TELEKINESIS_SUSPENSION.md).
+Suspensions remain active when you select another ability. Turning off the modifier, removing Telekinesis from slots, death, teleportation, ownership loss or leaving the world releases them. If Concentration capacity runs short, the oldest suspensions are released first; other passive reserves have priority. An object outside your current Telekinesis range warns at most once per second and is released after 10 continuous seconds. Suspended drops retain ordinary Telekinesis pickup and stack-merging locks until release. Follow forces preserve native collisions, cargo, water physics and container interaction. Live object and multiplayer acceptance is still required; see [Suspension implementation and checks](docs/TELEKINESIS_SUSPENSION.md).
 
 Impulse and Recall require Telekinesis to be assigned to a slot and the modifier to be enabled. You do not have to keep that slot selected. Recall works with reusable weapons that become world items after a throw; arrows and bolts are not returned to your inventory.
 
-### The Mark and Eitr reservation
+### The Mark, Concentration and level progression
 
-The Sorcerer's Mark stays with an awakened character through death and logout. You do not need to craft it, carry it, or equip it. You can hide its appearance in the trance without losing the Eitr bonus, access to magic, or ability effects.
+The Sorcerer's Mark stays with an awakened character through death and logout. You do not need to craft it, carry it, or equip it. You can hide its appearance in the trance without losing Concentration, access to magic, or ability effects.
 
-Passive effects reserve part of your maximum Eitr. For example, the Mark grants 20 Eitr, and Passive Defensive Shift reserves all 20: you will need additional Eitr from food for active spells. An effect will not work if your available maximum is too low to cover its reservation. This makes early-game Eitr food useful even after awakening.
+The Mark starts at level 1, with 20 Concentration and 1/s regeneration. Capacity upgrades add 1; regeneration upgrades add 0.05/s. Each purchase increases the single Mark level. Rested doubles regeneration and Resting triples it; only the highest multiplier applies. Holding an object pauses regeneration without an extra recovery delay. Passive protection, Recall and Suspension reserve capacity in that order; freeing a reserve does not refill the resource. US works with zero vanilla Eitr.
+
+Upgrades use Fragments of Arcane Knowledge in the trance. Learned levels and selected power are saved separately; the cheaper power remains available. The explicitly labelled test economy uses configurable temporary prices and limits. There are no gameplay fragment sources yet; administrative test grants require DebugMode. Telekinesis retains base physics pending approval of power scaling. See [formulas, migration and validation](docs/CONCENTRATION_MIGRATION.md).
 
 ## Items and recipes
 
@@ -181,7 +183,7 @@ Please report bugs in the mod's Discord.
 
 Добудьте **трофей шамана грейдворфов** и изготовьте из него **Колдовскую пыль** на верстаке первого уровня. Используйте одну порцию из инвентаря.
 
-Первое употребление навсегда пробуждает персонажа: открывает Колдовской транс, первый слот способности и **Метку колдуна**, которая даёт **+20 к максимальному эйтру**. Повторно употреблять пыль не нужно: она ещё пригодится в рецептах.
+Первое употребление навсегда пробуждает персонажа: открывает Колдовской транс, первый слот способности и **Метку колдуна**, которая даёт **20 максимальной Концентрации и базовую регенерацию 1/с**. Повторно употреблять пыль не нужно: она ещё пригодится в рецептах.
 
 ### 2. Подготовьте материал для первой способности
 
@@ -199,9 +201,9 @@ Please report bugs in the mod's Discord.
 
 ### 4. Практикуйтесь и открывайте модификаторы
 
-Встаньте, закройте транс и используйте способность. У Сдвига и Телекинеза **свои навыки от 0 до 100**. Они растут от успешного применения: Сдвиг становится дальнобойнее и дешевле, а Телекинез позволяет лучше управлять предметами и сильнее их бросать.
+Встаньте, закройте транс и используйте способность. У Сдвига и Телекинеза **свои навыки от 0 до 100**. Они растут от успешного применения и снижают только расход и резервирование Концентрации — до 20%. Дальность, урон и другие утверждённые характеристики развиваются через отдельные уровни мощности.
 
-Новые порции пыли тратятся на изучение модификаторов в трансе. Изученный модификатор нужно **отдельно активировать**; там же его можно выключить. Следите за запасом эйтра: некоторые пассивные эффекты уменьшают доступный максимум, пока действуют.
+Новые порции пыли тратятся на изучение модификаторов в трансе. Изученный модификатор нужно **отдельно активировать**; там же его можно выключить. Следите за Концентрацией: пассивные эффекты резервируют её ёмкость. Ванильные эйтр, еда и посохи не меняются.
 
 ## Управление
 
@@ -227,19 +229,19 @@ Please report bugs in the mod's Discord.
 
 | Параметр | Навык 0 | Навык 100 |
 | --- | --- | --- |
-| Максимальная дальность | 10 м | 20 м |
-| Расход эйтра | 20 | 10 |
+| Максимальная дальность | 5 м | 5 м |
+| Расход Концентрации | 5 | 4 |
 
-Между этими уровнями значения меняются плавно. По умолчанию отдельной перезарядки у обычного Сдвига нет.
+Таблица соответствует мощности 1. Каждый следующий уровень мощности добавляет 0,5 м дальности и 1 базовой стоимости; навык снижает только стоимость. У обычного Сдвига по умолчанию нет отдельной перезарядки.
 
 **Изучение Сдвига: 1 Дрожащая пыль.** Его модификаторы также изучаются за Дрожащую пыль:
 
 | Модификатор | Стоимость изучения | Что меняется |
 | --- | --- | --- |
 | **Воздушный сдвиг** | 3 | Разрешает прибыть в воздух, если подходящей поверхности нет. Земля и крыши сохраняют приоритет. |
-| **Атакующий сдвиг** | 5 | При наведении на существо позволяет переместиться за его спину. Успешный перенос даёт +10–25% урона следующей атаке ближнего боя в зависимости от навыка Сдвига. Баф действует 3 секунды и расходуется даже при промахе; повторное применение обновляет его без суммирования. |
-| **Активный защитный сдвиг** | 5 | Заменяет обычное уклонение короткой телепортацией до 3 м. Расход — от 10 до 5 эйтра с ростом навыка. При нехватке эйтра остаётся обычное уклонение. |
-| **Пассивный защитный сдвиг** | 5 | Автоматически уводит от подходящего удара на 2–3 м, если найдена безопасная точка. Резервирует 20 максимального эйтра; перезарядка сокращается с 20 до 10 с с ростом навыка. |
+| **Атакующий сдвиг** | 5 | При наведении на существо позволяет переместиться за его спину. При мощности L успешный перенос даёт +L% урона следующей атаке ближнего боя за дополнительные L Концентрации до скидки навыка. Баф действует 3 секунды и расходуется даже при промахе; повторное применение обновляет его без суммирования. |
+| **Активный защитный сдвиг** | 5 | Заменяет обычное уклонение короткой телепортацией до 3 м. Базовая стоимость — 5 + (L − 1) Концентрации, дополнительная неуязвимость — 0,01 × (L − 1) с. При нехватке Концентрации остаётся обычное уклонение. |
+| **Пассивный защитный сдвиг** | 5 | Автоматически уводит от подходящего удара на 2–3 м, если найдена безопасная точка. Резерв — 10 + (L − 1) Концентрации до скидки навыка; перезарядка — max(0, 30 − 0,2 × (L − 1)) с. |
 
 Оба защитных модификатора работают, пока Сдвиг назначен в слот и сам модификатор включён. Выбирать Сдвиг текущей способностью для них не обязательно.
 
@@ -251,9 +253,9 @@ Please report bugs in the mod's Discord.
 
 | Параметр | Навык 0 | Навык 100 |
 | --- | --- | --- |
-| Дальность захвата и удержания | 15 м | 30 м |
-| Расход эйтра при удержании | 5/с | 1/с |
-| Дополнительный расход на обычный бросок | 10 | 5 |
+| Дальность захвата и удержания | 15 м | 15 м |
+| Расход Концентрации при мощности 1 | 1/с | 0,8/с |
+| Обычный бросок при мощности 1 | 5 | 4 |
 
 Брошенные объекты могут наносить урон при столкновении. Такое применение снаряжения изнашивает его, а часть стопки расходных предметов может потеряться при попадании. Действуют ограничения PvP и защищённых территорий.
 
@@ -261,20 +263,22 @@ Please report bugs in the mod's Discord.
 
 | Модификатор | Что меняется |
 | --- | --- |
-| **Быстрый бросок** | Удержание G подбирает ближайший подходящий видимый предмет в радиусе 10 м и метает его в направлении прицела. Есть помощь в наведении на противника и короткая коррекция полёта. Расход — от 20 до 10 эйтра с ростом навыка. Корабли и телеги этим способом не бросаются. |
-| **Импульс** | Усиливает физические снаряды оружия: например, стрелы, болты и метательные копья. От навыка 0 до 100 множитель скорости растёт с ×1,5 до ×1,75, прямого урона — с ×1,2 до ×1,5; расход снижается с 10 до 5 эйтра за снаряд. Магические и площадные атаки не усиливаются. |
-| **Возврат** | Автоматически возвращает поддерживаемое брошенное многоразовое оружие после его приземления. Резервирует 10 максимального эйтра; скорость возврата растёт с 25 до 50 м/с. Для приёма предмета нужно место в инвентаре. |
-| **Подвеска** | Подвешивает все объекты обычного Телекинеза: выпавшие предметы (включая стопки), поваленные брёвна, тележки и корабли. Объект следует за персонажем с сохранением установленной высоты и горизонтального смещения, резервирует 30 максимального эйтра и освобождает обычный Телекинез. |
+| **Быстрый бросок** | Удержание G подбирает ближайший подходящий видимый предмет в радиусе 10 м и метает его в направлении прицела. Есть помощь в наведении на противника и короткая коррекция полёта. При мощности 1 стоимость — 5 Концентрации до скидки навыка, скорость — 30 м/с; каждый следующий уровень добавляет по 1 к обоим значениям. Корабли и телеги этим способом не бросаются. |
+| **Импульс** | Усиливает физические снаряды оружия: например, стрелы, болты и метательные копья. При мощности L скорость и прямой урон получают +(5 + L − 1)%; базовая стоимость — 5 + (L − 1) Концентрации за снаряд. Магические и площадные атаки не усиливаются. |
+| **Возврат** | Автоматически возвращает поддерживаемое брошенное многоразовое оружие после его приземления. При мощности L резервирует 10 + (L − 1) Концентрации до скидки навыка; скорость возврата — 10 + (L − 1) м/с. Для приёма предмета нужно место в инвентаре. |
+| **Подвеска** | Подвешивает все объекты обычного Телекинеза: выпавшие предметы (включая стопки), поваленные брёвна, тележки и корабли. Объект следует за персонажем с сохранением установленной высоты и горизонтального смещения, резервирует 20 Концентрации до скидки навыка и освобождает обычный Телекинез. Мощность L допускает 1 + floor((L − 1) / 10) объектов в пределах доступной ёмкости. |
 
-Подвески продолжают работать при выборе другой способности. При нехватке максимального эйтра первыми освобождаются старые подвески, а резервы других эффектов имеют приоритет. За пределами текущей дальности Телекинеза общий сигнал звучит не чаще раза в секунду, объект освобождается через 10 непрерывных секунд. Выключение модификатора, снятие способности со слотов, смерть, телепортация, потеря владельца и выход из мира освобождают объекты. Подвешенные предметы сохраняют блокировку подбора и слияния стопок до освобождения. Физика использует штатные столкновения, груз, воду и контейнеры. Игровая и сетевая приёмка ещё требуется: [реализация и проверки Подвески](docs/TELEKINESIS_SUSPENSION.md).
+Подвески продолжают работать при выборе другой способности. При нехватке ёмкости Концентрации первыми освобождаются старые подвески, а резервы других эффектов имеют приоритет. За пределами текущей дальности Телекинеза общий сигнал звучит не чаще раза в секунду, объект освобождается через 10 непрерывных секунд. Выключение модификатора, снятие способности со слотов, смерть, телепортация, потеря владельца и выход из мира освобождают объекты. Подвешенные предметы сохраняют блокировку подбора и слияния стопок до освобождения. Физика использует штатные столкновения, груз, воду и контейнеры. Игровая и сетевая приёмка ещё требуется: [реализация и проверки Подвески](docs/TELEKINESIS_SUSPENSION.md).
 
 Импульс и Возврат требуют, чтобы Телекинез был назначен в слот, а модификатор включён. Постоянно держать этот слот выбранным не требуется. Возврат работает с многоразовым оружием, которое после броска становится предметом в мире; стрелы и болты обратно в инвентарь не возвращаются.
 
-### Метка и резерв эйтра
+### Метка, Концентрация и уровни
 
-Метка колдуна остаётся с пробуждённым персонажем после смерти и перезахода. Её не нужно изготавливать, носить в инвентаре или экипировать. В трансе можно скрыть её отображение — бонус эйтра, доступ к магии и эффекты способностей сохранятся.
+Метка колдуна остаётся с пробуждённым персонажем после смерти и перезахода. Её не нужно изготавливать, носить в инвентаре или экипировать. В трансе можно скрыть её отображение — Концентрация, доступ к магии и эффекты способностей сохранятся.
 
-Резерв пассивных эффектов вычитается из максимального эйтра. Например, Метка даёт 20 эйтра, а Пассивный защитный сдвиг резервирует все 20: для активных заклинаний потребуется дополнительный эйтр от еды. Если доступного максимума не хватает на резерв эффекта, тот не действует. Поэтому ранняя еда с эйтром полезна даже после пробуждения.
+Метка начинает с уровня 1, ёмкости 20 и регенерации 1/с. Улучшение ёмкости даёт +1, регенерации — +0,05/с; каждая покупка повышает один общий уровень Метки. Отдохнувший даёт ×2, Отдыхающий — ×3, применяется только наибольший множитель. Удержание приостанавливает восстановление без дополнительной задержки после завершения. Приоритет резервов: пассивная защита → Возврат → Подвеска. Освобождение ёмкости не пополняет запас. Колдовство US работает при нулевом ванильном эйтре.
+
+Улучшения приобретаются в трансе за Фрагменты тайного знания. Изученный уровень и выбранная мощность сохраняются отдельно, дешёвая мощность остаётся доступной. Явно обозначенная тестовая экономика использует настраиваемые временные цены и лимиты. Игровых источников Фрагментов пока нет; тестовая выдача доступна администратору при DebugMode. Физика Телекинеза остаётся базовой до согласования роста. См. [формулы, миграцию и проверки](docs/CONCENTRATION_MIGRATION.md).
 
 ## Предметы и рецепты
 

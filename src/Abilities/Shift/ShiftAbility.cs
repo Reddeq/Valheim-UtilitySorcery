@@ -80,6 +80,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 // frame only on success, with the preserved pre-teleport position.
                 if (result.Success)
                 {
+                    if (context.PreparedOffensive && !facing.HasValue)
+                    {
+                        // A target can disappear after payment. Successful ordinary
+                        // fallback owes only the ordinary Shift price.
+                        context.RefundedConcentration = AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift, ModifierIds.OffensiveShift).Cost;
+                        Concentration.ConcentrationService.Current?.Refund(context.Player, context.RefundedConcentration);
+                    }
                     if (facing.HasValue) offensiveBuff?.Grant(context.Player,
                         AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift, ModifierIds.OffensiveShift).DamageBonusPercent);
                     effects?.Emit(context.Player, origin, context.Player.transform.position);

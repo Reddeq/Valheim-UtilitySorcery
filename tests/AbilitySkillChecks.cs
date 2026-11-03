@@ -198,13 +198,13 @@ internal static class AbilitySkillChecks
             && !Read("Debugging/DebugAbility.cs").Contains("AddExperience("),
             "debug no-op abilities introduce no real skill XP award");
         var shift = Read("Abilities/Shift/ShiftAbility.cs");
-        check((shift.Contains("config.ShiftCost(context.SkillLevel)") && shift.Contains("config.ShiftRange(context.SkillLevel)")) && !shift.Contains("SelectedAbility"),
-            "ordinary/air/offensive Shift share their cast-specific native level");
-        check(Read("Abilities/Shift/DefensiveShiftController.cs").Contains("Skills.GetLevel(player, AbilityIds.Shift)"),
-            "defensive costs and cooldown use Shift level explicitly");
+        check(shift.Contains("AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift)") && !shift.Contains("SelectedAbility"),
+            "ordinary/air/offensive Shift share the owner-specific power calculation");
+        check(Read("Abilities/Shift/DefensiveShiftController.cs").Contains("AbilityBalanceRuntime.Get(player, AbilityIds.Shift"),
+            "defensive costs and cooldown use Shift power and its cost-only native skill");
         var reserveService = Read("Abilities/Shift/DefensiveShiftService.cs");
-        check(reserveService.Contains("var reserve = Config.PassiveDefensiveShiftEitrReserve.Value;")
-            && !reserveService.Contains("Skills.GetLevel("), "passive reservation no longer depends on skill level");
+        check(reserveService.Contains("AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.PassiveDefensiveShift).Reserve"),
+            "passive reservation uses shared power and skill discount");
         var defense = Read("Abilities/Shift/DefensiveShiftController.cs");
         check(defense.Contains("var gain = service.Balance.ShiftSkillGain.Value;")
             && defense.Contains("gain > 0f && !service.Skills.AddExperience(player, AbilityIds.Shift, gain)"),
@@ -241,7 +241,7 @@ internal static class AbilitySkillChecks
             && !all.Contains("reddequs_skill_utility_sorcery"), "no legacy common skill identifier/token remains in production");
         var mark = Read("Progression/SorceryAwakeningService.cs");
         check(!mark.Contains("SkillService") && !mark.Contains("GetLevel(") && !mark.Contains("AddExperience(")
-            && mark.Contains("SetMaxEitr(player, maximum, false)"), "permanent Mark bonus remains independent of skills and never refills Eitr");
+            && !mark.Contains("SetMaxEitr"), "permanent Mark never modifies vanilla Eitr");
         var data = SorceryDataCodec.Serialize(new PlayerSorceryData { version = 3 });
         check(!data.Contains("skillLevel", StringComparison.OrdinalIgnoreCase)
             && !data.Contains("experience", StringComparison.OrdinalIgnoreCase)

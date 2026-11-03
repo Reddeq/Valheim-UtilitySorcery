@@ -87,8 +87,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             public override bool IsValid(object value) => value is float number && TelekinesisBalance.Finite(number) && base.IsValid(number);
         }
 
-        internal float ThrowCost(float skill) => TelekinesisBalance.AtSkill(skill, ThrowEitrAtSkill0.Value, ThrowEitrAtSkill100.Value);
+        internal float ThrowCost(float skill) => AbilityBalance.Calculate(AbilityIds.Telekinesis, null, 1, skill).Cost;
         internal float Range(float skill) => RangeAtSkill0.Value; // Base physics until power scaling is approved.
-        internal float Cost(float skill) => TelekinesisBalance.AtSkill(skill, EitrPerSecondAtSkill0.Value, EitrPerSecondAtSkill100.Value);
+        internal float Cost(float skill) => AbilityBalance.Calculate(AbilityIds.Telekinesis, null, 1, skill).Drain;
     }
 }

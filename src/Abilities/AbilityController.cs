@@ -176,7 +176,7 @@ namespace ReddeqsUtilitySorcery.Abilities
                 if (session == null) AbilityEffectEvents.Emit(AbilityEffectKind.Activated, player, SelectedAbilityId);
                 cooldowns.Start(SelectedAbilityId, Time.time, settings.Cooldown);
                 SuccessfulCastCount++;
-                LastEitrSpent = spent;
+                LastEitrSpent = Mathf.Max(0, spent - context.RefundedConcentration);
                 if (settings.SkillGain > 0f)
                 {
                     if (context.AddExperience(settings.SkillGain)) XpGrantCount++;

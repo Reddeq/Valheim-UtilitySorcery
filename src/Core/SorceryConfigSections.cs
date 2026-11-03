@@ -2,6 +2,7 @@ namespace ReddeqsUtilitySorcery.Core
 {
     public static class SorceryConfigSections
     {
+        public const string ProgressionTestEconomy = "ProgressionTestEconomy";
         public const string Shift = "Shift";
         public const string Telekinesis = "Telekinesis";
         public const string Impulse = "Impulse";

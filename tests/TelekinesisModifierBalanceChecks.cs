@@ -15,23 +15,23 @@ internal static class TelekinesisModifierBalanceChecks
         foreach (var level in new[] { -10f, 0f, 25f, 50f, 75f, 100f, 110f })
         {
             var t = Math.Clamp(level, 0, 100) / 100;
-            check(quick.Cost(level) == 20 - 10 * t && quick.Power(level) == 40 + 40 * t,
+            check(quick.Cost(level) == 5 * (1 - 0.2f * t) && quick.Power(level) == 30,
                 "Quick Throw production cost/power scale at skill " + level);
-            check(impulse.Cost(level) == 10 - 5 * t && impulse.Velocity(level) == 1.5f + 0.25f * t
-                && Math.Abs(impulse.DamageMultiplier(level) - (1.2f + 0.3f * t)) < 0.00001f,
+            check(impulse.Cost(level) == 5 * (1 - 0.2f * t) && impulse.Velocity(level) == 1.05f
+                && Math.Abs(impulse.DamageMultiplier(level) - 1.05f) < 0.00001f,
                 "Impulse production cost/velocity/damage scale at skill " + level);
-            check(recall.Speed(level) == 25 + 25 * t, "Recall production return speed scales at skill " + level);
+            check(recall.Speed(level) == 10, "Recall production return speed scales at skill " + level);
         }
         check(quick.SkillGain.Value == 1 && impulse.SkillGain.Value == 1 && recall.SkillGain.Value == 1,
             "each Telekinesis modifier grants one native XP by default");
         check(quick.MaximumLaunchSpeed.Value >= quick.Power(100)
             && TelekinesisThrowMath.ImpulseVelocity(UnityEngine.Vector3.zero, UnityEngine.Vector3.forward,
-                quick.Power(100), quick.MaximumLaunchSpeed.Value).magnitude == 80,
+                quick.Power(100), quick.MaximumLaunchSpeed.Value).magnitude == 30,
             "Quick Throw speed limit permits full skill-100 impulse at reference mass");
         quick.EitrCostAtSkill100.Value = 6;
         impulse.VelocityAtSkill100.Value = 2;
         recall.ReturnSpeedAtSkill100.Value = 75;
-        check(quick.Cost(50) == 13 && impulse.Velocity(50) == 1.75f && recall.Speed(50) == 50,
+        check(quick.Cost(50) == 4.5f && impulse.Velocity(50) == 1.05f && recall.Speed(50) == 10,
             "modifier interpolation reads live configured endpoints");
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory != null && !File.Exists(Path.Combine(directory.FullName, "ReddeqsUtilitySorcery.csproj"))) directory = directory.Parent;

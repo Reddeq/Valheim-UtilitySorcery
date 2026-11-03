@@ -34,8 +34,9 @@ namespace ReddeqsUtilitySorcery.Core
         public ConfigEntry<float> ShiftMaxSlope { get; }
         public ConfigEntry<bool> EnableDebugLogging { get; }
 
-        internal float ShiftCost(float skill) => Abilities.Shift.ShiftBalance.Interpolate(skill, ShiftBaseEitrCost.Value, ShiftMinEitrCost.Value);
-        internal float ShiftRange(float skill) => Abilities.Shift.ShiftBalance.Interpolate(skill, ShiftBaseDistance.Value, ShiftMaxDistance.Value);
+        // Legacy helpers quote power one. Live casts use the selected power through AbilityBalanceRuntime.
+        internal float ShiftCost(float skill) => Abilities.AbilityBalance.Calculate(AbilityIds.Shift, null, 1, skill).Cost;
+        internal float ShiftRange(float skill) => Abilities.AbilityBalance.Calculate(AbilityIds.Shift, null, 1, skill).Range;
 
         private static ConfigEntry<float> Balance(ConfigFile config, string key, float value, float min, float max, string description) =>
             ConfigBindings.Server(config, SorceryConfigSections.Shift, key, value, new ConfigDescription(description, new AcceptableValueRange<float>(min, max)));

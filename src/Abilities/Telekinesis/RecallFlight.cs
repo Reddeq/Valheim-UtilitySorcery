@@ -51,6 +51,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         private void Tick()
         {
+            if (shot?.Owner) speed = AbilityBalanceRuntime.Get(shot.Owner, AbilityIds.Telekinesis, ModifierIds.Recall).ReturnSpeed;
             if (!drop || !view || !view.IsValid() || !view.IsOwner() || !service.Available(shot.Owner)
                 || !PlayerAuthority.IsWorldReady || drop.m_itemData.m_stack != 1
                 || TelekinesisNetworkManager.Locked(view.GetZDO().m_uid) != null

@@ -11,16 +11,14 @@ namespace ReddeqsUtilitySorcery.Concentration
 {
     internal sealed class ConcentrationService : MonoBehaviour
     {
-        internal const string SaveKey = "reddeq.utilitysorcery.concentration";
-        private const string CurrentKey = "reddeq.utilitysorcery.zdo.concentration.current";
-        private const string MaximumKey = "reddeq.utilitysorcery.zdo.concentration.maximum";
-        private const string ReservedKey = "reddeq.utilitysorcery.zdo.concentration.reserved";
+        internal const string SaveKey = SorcerySaveKeys.Concentration;
         private static readonly int Rested = "Rested".GetStableHashCode(), Resting = "Resting".GetStableHashCode();
         internal static ConcentrationService Current { get; private set; }
         private readonly ConditionalWeakTable<Player, State> states = new ConditionalWeakTable<Player, State>();
         private SorceryPersistence persistence;
         private ManualLogSource log;
         private float publishAfter;
+        private bool recalculating;
         internal Func<Player, float> Maximum = _ => 20;
         internal Func<Player, float> Regeneration = _ => 1;
         internal Action<Player, ConcentrationPool> RecalculateReservations;
@@ -28,6 +26,8 @@ namespace ReddeqsUtilitySorcery.Concentration
         {
             internal ConcentrationPool Pool;
             internal bool Writable;
+            internal float ShiftSkill = -1, TelekinesisSkill = -1;
+            internal int AbilityLimit, ModifierLimit;
         }
         internal void Initialize(SorceryPersistence persistence, ManualLogSource log)
         {
@@ -49,6 +49,7 @@ namespace ReddeqsUtilitySorcery.Concentration
                 state.Pool = new ConcentrationPool(state.Writable ? value : 0);
                 states.Add(player, state);
                 state.Pool.Configure(Maximum(player), Regeneration(player), 0);
+                if (state.Writable) Recalculate(player);
             }
             return state.Writable ? state.Pool : null;
         }
@@ -69,12 +70,17 @@ namespace ReddeqsUtilitySorcery.Concentration
         internal void Recalculate(Player player)
         {
             var pool = Get(player);
-            if (pool == null) return;
+            if (pool == null || recalculating) return;
             // Reservations must be computed before clamping; dropping the old reserve
             // temporarily would allow another effect to spend a capacity it does not own.
-            RecalculateReservations?.Invoke(player, pool);
-            if (RecalculateReservations == null) pool.Configure(Maximum(player), Regeneration(player), 0);
-            Publish(player, pool);
+            recalculating = true;
+            try
+            {
+                RecalculateReservations?.Invoke(player, pool);
+                if (RecalculateReservations == null) pool.Configure(Maximum(player), Regeneration(player), 0);
+                Publish(player, pool);
+            }
+            finally { recalculating = false; }
         }
         private void FixedUpdate()
         {
@@ -85,15 +91,32 @@ namespace ReddeqsUtilitySorcery.Concentration
             var statuses = player.GetSEMan();
             pool.Tick(Time.fixedDeltaTime, statuses.HaveStatusEffect(Rested), statuses.HaveStatusEffect(Resting));
             publishAfter -= Time.fixedDeltaTime;
-            if (publishAfter <= 0) { publishAfter = 0.2f; Publish(player, pool); }
+            if (publishAfter <= 0)
+            {
+                publishAfter = 0.2f;
+                states.TryGetValue(player, out var state);
+                var shift = Abilities.AbilityBalanceRuntime.Skill(player, AbilityIds.Shift);
+                var tele = Abilities.AbilityBalanceRuntime.Skill(player, AbilityIds.Telekinesis);
+                if (state.ShiftSkill != shift || state.TelekinesisSkill != tele
+                    || state.AbilityLimit != Abilities.AbilityBalanceRuntime.AbilityLimit || state.ModifierLimit != Abilities.AbilityBalanceRuntime.MaximumPower)
+                {
+                    state.ShiftSkill = shift; state.TelekinesisSkill = tele;
+                    state.AbilityLimit = Abilities.AbilityBalanceRuntime.AbilityLimit; state.ModifierLimit = Abilities.AbilityBalanceRuntime.MaximumPower;
+                    Recalculate(player);
+                }
+                Publish(player, pool);
+            }
         }
         private static void Publish(Player player, ConcentrationPool pool)
         {
             var zdo = player.GetComponent<ZNetView>().GetZDO();
-            zdo.Set(CurrentKey, pool.Current); zdo.Set(MaximumKey, pool.Maximum); zdo.Set(ReservedKey, pool.Reserved);
+            zdo.Set(SorceryZdoKeys.Concentration.Current, pool.Current);
+            zdo.Set(SorceryZdoKeys.Concentration.Maximum, pool.Maximum);
+            zdo.Set(SorceryZdoKeys.Concentration.Reserved, pool.Reserved);
         }
         internal void Save(Player player)
         {
+            persistence?.FlushMigration(player);
             // Character.Save owns the durable flush. Do not save/regenerate remotely.
             var pool = Get(player);
             if (pool != null) player.m_customData[SaveKey] = Encode(pool.Current);
@@ -113,8 +136,23 @@ namespace ReddeqsUtilitySorcery.Concentration
         [HarmonyPatch(typeof(Player), nameof(Player.Load))]
         private static class CharacterLoad
         {
-            private static void Prefix(Player __instance) => Current?.Forget(__instance);
+            private static void Prefix(Player __instance, out State __state)
+            {
+                __state = null;
+                if (Current == null) return;
+                Current.states.TryGetValue(__instance, out __state);
+                Current.Forget(__instance);
+            }
             private static void Postfix(Player __instance) => Current?.Recalculate(__instance);
+            private static Exception Finalizer(Player __instance, State __state, Exception __exception)
+            {
+                if (__exception != null && Current != null)
+                {
+                    Current.Forget(__instance);
+                    if (__state != null) Current.states.Add(__instance, __state);
+                }
+                return __exception;
+            }
         }
     }
 }

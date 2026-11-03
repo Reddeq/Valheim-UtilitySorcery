@@ -24,7 +24,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private Vector3 previousPosition;
         private TelekinesisItemImpact itemSnapshot;
         private double heldSeconds;
-        private readonly IDisposable continuousUse;
+        private IDisposable continuousUse;
         internal double EitrSpent { get; private set; }
         public string AbilityId => AbilityIds.Telekinesis;
         public bool CapturesScroll => !ended && physics != null && !launchRequested;
@@ -39,7 +39,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             networkId = TelekinesisNetworkManager.Current.Acquire(player, target, skills.GetLevel(player, AbilityId));
             SessionId = Guid.ParseExact(networkId, "N");
             previousPosition = target.Body.position;
-            continuousUse = Concentration.ConcentrationService.Current?.BeginContinuous(player);
         }
 
         public AbilityResult FixedTick(float deltaTime)
@@ -64,6 +63,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 Owner = target.View.GetZDO().GetOwner();
                 physics = new TelekinesisPhysicsController(player, target, config, config.Range(skills.GetLevel(player, AbilityId)));
                 itemSnapshot = new TelekinesisItemImpact(target);
+                continuousUse = Concentration.ConcentrationService.Current?.BeginContinuous(player);
                 AbilityEffectEvents.Emit(AbilityEffectKind.Activated, player, AbilityId);
                 AbilityEffectEvents.Emit(AbilityEffectKind.Grabbed, player, AbilityId, target.Body, SessionId);
             }

@@ -43,9 +43,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 flight.Initialize(player, target, config, mass, sessionId, impulse,quick!=null,quick);
                 if (!resource.TrySpend(player, actualCost)) { flight.Stop(); return AbilityResult.Failed(AbilityFailure.InsufficientEitr); }
                 paid = true;
-                applying=true;
                 target.ApplyImpulse(impulse);
-                var lease = TelekinesisNetworkManager.Current.Get(sessionId.ToString("N"));
+                applying=true;
+                var lease = TelekinesisNetworkManager.Current?.Get(sessionId.ToString("N"));
                 if (lease != null) lease.EitrSpent += actualCost;
             }
             catch

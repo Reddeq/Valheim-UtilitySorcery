@@ -51,6 +51,8 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         internal static void Validate(PlayerSorceryData data)
         {
+            if (data == null || data.version != 3 && data.version != PlayerSorceryData.CurrentVersion)
+                throw new FormatException("Unsupported progression version.");
             if (data.version == PlayerSorceryData.CurrentVersion)
             {
                 if (data.capacityUpgrades < 0 || data.capacityUpgrades > 100000 || data.regenUpgrades < 0 || data.regenUpgrades > 100000
@@ -103,6 +105,11 @@ namespace ReddeqsUtilitySorcery.Progression
         public PlayerSorceryData Snapshot(Player player) => PlayerAuthority.IsLocalOwner(player)
             ? SorceryDataCodec.Copy(Read(player)) : null;
         public bool CanWrite(Player player) => PlayerAuthority.IsLocalOwner(player) && Read(player).version == PlayerSorceryData.CurrentVersion;
+        internal void FlushMigration(Player player)
+        {
+            if (!CanWrite(player) || !player.m_customData.TryGetValue(SorcerySaveKeys.Progression, out var json)) return;
+            if (SorceryDataCodec.Deserialize(json, out _).version < PlayerSorceryData.CurrentVersion) Update(player, _ => true);
+        }
         internal int Power(Player player, string ability, string modifier = null) => CanWrite(player)
             ? SorceryProgression.Power(Read(player), ability, modifier) : 0;
         internal float MaximumConcentration(Player player) => CanWrite(player) ? SorceryProgression.MaxConcentration(Read(player)) : 0;
@@ -129,8 +136,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 // Keep the exact pre-migration payload for recovery. Never overwrite a backup.
                 if (player.m_customData.TryGetValue(SorcerySaveKeys.Progression, out var original)
                     && SorceryDataCodec.Deserialize(original, out _).version < PlayerSorceryData.CurrentVersion
-                    && !player.m_customData.ContainsKey(SorcerySaveKeys.Progression + ".pre-v4"))
-                    player.m_customData[SorcerySaveKeys.Progression + ".pre-v4"] = original;
+                    && !player.m_customData.ContainsKey(SorcerySaveKeys.ProgressionBackup))
+                    player.m_customData[SorcerySaveKeys.ProgressionBackup] = original;
                 player.m_customData[SorcerySaveKeys.Progression] = json;
                 cache.Remove(player);
                 cache.Add(player, new CachedProgression { Json = json, Data = data });

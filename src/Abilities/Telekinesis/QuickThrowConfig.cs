@@ -55,8 +55,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             PreLaunchLiftDuration=Bind(file,"PreLaunchLiftDuration",0.18f,0.08f,0.5f,"Preparation movement duration in seconds.");
             ImprovedLineOfSightEnabled=ConfigBindings.Server(file,section,"ImprovedLineOfSightEnabled",true,"Check visible object surfaces and a safe lift corridor around minor terrain obstruction.");
         }
-        internal float Cost(float skill) => TelekinesisBalance.AtSkill(skill, EitrCostAtSkill0.Value, EitrCostAtSkill100.Value);
-        internal float Power(float skill) => TelekinesisBalance.AtSkill(skill, LaunchPowerAtSkill0.Value, LaunchPowerAtSkill100.Value);
+        internal float Cost(float skill) => AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.QuickThrow, 1, skill).Cost;
+        internal float Power(float skill) => AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.QuickThrow, 1, skill).ThrowSpeed;
         private static ConfigEntry<float> Bind(ConfigFile file,string key,float value,float min,float max,string description) =>
             ConfigBindings.Server(file,SorceryConfigSections.QuickThrow,key,value,new ConfigDescription(description,new FiniteRange(min,max,value)));
         private sealed class FiniteRange : AcceptableValueRange<float>

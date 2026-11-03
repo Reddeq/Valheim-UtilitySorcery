@@ -7,7 +7,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal readonly ConfigEntry<bool> Enabled, EnableVfx, DebugLogging;
         internal readonly ConfigEntry<float> EitrReserve, ReturnDelay, ReturnSpeedAtSkill0, ReturnSpeedAtSkill100, SkillGain, CatchDistance;
         internal readonly ConfigEntry<int> UnlockCost;
-        internal float Speed(float skill) => TelekinesisBalance.AtSkill(skill, ReturnSpeedAtSkill0.Value, ReturnSpeedAtSkill100.Value);
+        internal float Speed(float skill) => AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.Recall, 1, skill).ReturnSpeed;
         internal RecallConfig(ConfigFile file)
         {
             var section = SorceryConfigSections.Recall;

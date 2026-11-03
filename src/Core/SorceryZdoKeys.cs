@@ -2,6 +2,12 @@ namespace ReddeqsUtilitySorcery.Core
 {
     public static class SorceryZdoKeys
     {
+        public static class Concentration
+        {
+            public const string Current = "reddeq.utilitysorcery.zdo.concentration.current";
+            public const string Maximum = "reddeq.utilitysorcery.zdo.concentration.maximum";
+            public const string Reserved = "reddeq.utilitysorcery.zdo.concentration.reserved";
+        }
         public static class Recall
         {
             public const string Indicator = "reddeq.utilitysorcery.zdo.recall.indicator";
@@ -67,8 +73,10 @@ namespace ReddeqsUtilitySorcery.Core
 
     public static class SorcerySaveKeys
     {
-        // Schema versions live in the serialized documents (progression v3; dream session v1).
+        // Schema versions live in the serialized documents (progression v4; dream session v1).
         public const string Progression = "reddeq.utilitysorcery.save.progression";
+        public const string Concentration = "reddeq.utilitysorcery.save.concentration";
+        public const string ProgressionBackup = "reddeq.utilitysorcery.save.progression_backup";
         public const string Dream = "reddeq.utilitysorcery.save.dream";
     }
 }
