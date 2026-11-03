@@ -85,7 +85,7 @@ namespace ReddeqsUtilitySorcery.Abilities
         public string SelectedAbilityId => player && progression != null ? progression.SelectedAbility(player) : null;
         internal int SuccessfulCastCount { get; private set; }
         internal int XpGrantCount { get; private set; }
-        internal float LastEitrSpent { get; private set; }
+        internal float LastConcentrationSpent { get; private set; }
 
         internal void Initialize(Player owner, AbilityRegistry abilities, SkillService skillService, SorceryAwakeningService awakeningService, SorceryPersistence persistence, ManualLogSource log)
         {
@@ -156,18 +156,18 @@ namespace ReddeqsUtilitySorcery.Abilities
                 var validation = ability.Validate(context);
                 if (!validation.Success) return validation;
                 var settings = ability is IAbilityCastSettings policy ? policy.GetCastSettings(context) : default;
-                var actualCost = settings.EitrCost; // Legacy public property name; now Concentration.
+                var actualCost = settings.ConcentrationCost;
                 if (float.IsNaN(actualCost) || float.IsInfinity(actualCost) || actualCost < 0f)
                     return AbilityResult.Failed(AbilityFailure.Rejected);
                 if (Concentration.ConcentrationService.Current?.CanSpend(player, actualCost) != true)
-                    return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
+                    return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
                 // Validation may change state; never execute for a replaced/dead player.
                 state = ValidatePlayer();
                 if (!state.Success) return state;
                 if (!awakening.IsAwakened(player))
                     return AbilityResult.Failed(AbilityFailure.Rejected);
                 if (Concentration.ConcentrationService.Current?.TrySpend(player, actualCost) != true)
-                    return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
+                    return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
                 resourceReserved = actualCost > 0f;
                 spent = actualCost;
                 var result = ability.Execute(context);
@@ -176,7 +176,7 @@ namespace ReddeqsUtilitySorcery.Abilities
                 if (session == null) AbilityEffectEvents.Emit(AbilityEffectKind.Activated, player, SelectedAbilityId);
                 cooldowns.Start(SelectedAbilityId, Time.time, settings.Cooldown);
                 SuccessfulCastCount++;
-                LastEitrSpent = Mathf.Max(0, spent - context.RefundedConcentration);
+                LastConcentrationSpent = Mathf.Max(0, spent - context.RefundedConcentration);
                 if (settings.SkillGain > 0f)
                 {
                     if (context.AddExperience(settings.SkillGain)) XpGrantCount++;

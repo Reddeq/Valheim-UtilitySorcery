@@ -9,13 +9,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal readonly ConfigEntry<bool> NetworkDebugLogging;
         internal readonly ConfigEntry<float> NetworkTimeout;
         internal readonly ConfigEntry<string> AllowedResourcePrefabs;
-        internal readonly ConfigEntry<float> RangeAtSkill0, RangeAtSkill100, EitrPerSecondAtSkill0, EitrPerSecondAtSkill100;
         internal readonly ConfigEntry<float> XPPerSecond, MaximumHoldXPPerSession;
         internal readonly ConfigEntry<float> MinimumHoldDistance, ScrollDistanceStep, BaseControlForce,
-            ControlForceMultiplierAtSkill100, MassInfluence, MassReference, MaximumMovementSpeed,
+            MassInfluence, MassReference, MaximumMovementSpeed,
             MaximumAcceleration, Damping, CargoMassMultiplier, PassengerMassMultiplier;
-        internal readonly ConfigEntry<float> ThrowEitrAtSkill0, ThrowEitrAtSkill100, BaseThrowPower,
-            ThrowPowerAtSkill100, ThrowMassInfluence, ThrowVelocityLimit, BaseDamageMultiplier,
+        internal readonly ConfigEntry<float> BaseThrowPower,
+            ThrowMassInfluence, ThrowVelocityLimit, BaseDamageMultiplier,
             DamageMassExponent, MinimumImpactSpeed, MaximumImpactDamage, CharacterDamageMultiplier,
             StructureDamageMultiplier, ResourceDamageMultiplier, EquipmentDurabilityMultiplier,
             DurabilityLossMinimumPercent, DurabilityLossMaximumPercent, DurabilityLossPercentPerDamage,
@@ -31,16 +30,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 new ConfigDescription("Log network session transitions (not frame updates).", null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
             AllowedResourcePrefabs = file.Bind(SorceryConfigSections.Telekinesis, "AllowedResourcePrefabs", "",
                 new ConfigDescription("Optional comma-separated Destructible resource prefabs allowed in addition to ordinary wood/stone drops. Tool tier and ore restrictions still apply.", null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
-            RangeAtSkill0 = Bind(file, "RangeAtSkill0", 15, 2, 100, "Capture/hold range in metres at skill 0.");
-            RangeAtSkill100 = Bind(file, "RangeAtSkill100", 30, 2, 100, "Capture/hold range in metres at skill 100.");
-            EitrPerSecondAtSkill0 = Bind(file, "EitrPerSecondAtSkill0", 5, 0, 100, "Eitr/second at skill 0; respects the world Eitr multiplier.");
-            EitrPerSecondAtSkill100 = Bind(file, "EitrPerSecondAtSkill100", 1, 0, 100, "Eitr/second at skill 100.");
             XPPerSecond = Bind(file, "XpPerSecond", 0.1f, 0, 10, "Native skill XP per successful second, granted once on release.");
             MaximumHoldXPPerSession = Bind(file, "MaximumHoldXpPerSession", 3, 0, 100, "Maximum holding XP per session.");
             MinimumHoldDistance = Bind(file, "MinimumHoldDistance", 2, 0.5f, 20, "Minimum target distance; clamped to current range.");
             ScrollDistanceStep = Bind(file, "ScrollDistanceStep", 1, 0.1f, 10, "Metres per wheel step.");
             BaseControlForce = Bind(file, "BaseControlForce", 12, 0.1f, 100, "Position gain at reference mass (acceleration per metre).");
-            ControlForceMultiplierAtSkill100 = Bind(file, "ControlForceMultiplierAtSkill100", 2, 1, 10, "Skill 100 control and braking multiplier.");
             MassInfluence = Bind(file, "MassInfluence", 0.65f, 0.1f, 2, "Exponent reducing response as effective mass increases.");
             MassReference = Bind(file, "MassReference", 20, 0.1f, 1000, "Reference mass in kilograms.");
             MaximumMovementSpeed = Bind(file, "MaximumMovementSpeed", 10, 0.5f, 30, "Maximum commanded speed; external impacts are braked with limited force.");
@@ -48,10 +42,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             Damping = Bind(file, "Damping", 7, 0.1f, 50, "Linear velocity damping at reference mass. Never damps angular velocity.");
             CargoMassMultiplier = Bind(file, "CargoMassMultiplier", 1, 0.1f, 10, "Cargo weight contribution to effective transport mass.");
             PassengerMassMultiplier = Bind(file, "PassengerMassMultiplier", 1, 0.1f, 10, "Passenger body and carried inventory mass contribution.");
-            ThrowEitrAtSkill0 = Bind(file, "ThrowEitrAtSkill0", 10, 0, 1000, "Eitr per successful launch at skill 0.");
-            ThrowEitrAtSkill100 = Bind(file, "ThrowEitrAtSkill100", 5, 0, 1000, "Eitr per successful launch at skill 100.");
             BaseThrowPower = Bind(file, "BaseThrowPower", 18, 0.1f, 100, "Level-zero impulse velocity gain at reference mass in metres per second.");
-            ThrowPowerAtSkill100 = Bind(file, "ThrowPowerAtSkill100", 30, 0.1f, 100, "Impulse velocity gain at reference mass, skill 100.");
             ThrowMassInfluence = Bind(file, "ThrowMassInfluence", 0.65f, 0.1f, 2, "Mass response exponent for throwing only.");
             ThrowVelocityLimit = Bind(file, "ThrowVelocityLimit", 30, 1, 100, "Maximum resulting speed from the launch impulse.");
             BaseDamageMultiplier = Bind(file, "BaseDamageMultiplier", 0.15f, 0, 10, "Base damage = multiplier * mass^exponent * normal impact speed^2.");
@@ -87,10 +78,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             public override bool IsValid(object value) => value is float number && TelekinesisBalance.Finite(number) && base.IsValid(number);
         }
 
-        internal float ThrowCost(float skill) => AbilityBalance.Calculate(AbilityIds.Telekinesis, null, 1, skill).Cost;
         internal float Range(int power) => AbilityBalance.Calculate(AbilityIds.Telekinesis, null, power, 0).Range;
         // Preserve the level-zero cap while allowing the approved +1 impulse per level.
         internal float ThrowSpeedLimit(int power) => ThrowVelocityLimit.Value + power;
-        internal float Cost(float skill) => AbilityBalance.Calculate(AbilityIds.Telekinesis, null, 1, skill).Drain;
     }
 }

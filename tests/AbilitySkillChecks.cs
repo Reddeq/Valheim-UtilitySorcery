@@ -82,22 +82,17 @@ internal static class AbilitySkillChecks
             finally { Game.m_skillGainRate = gainRate; }
         }
         foreach (var shiftLevel in new[] { 0f, 50f, 100f })
+        foreach (var teleLevel in new[] { 0f, 50f, 100f })
         {
             native[AbilityIds.Shift].m_level = shiftLevel;
-            var cooldown = DefensiveShiftRules.Interpolate(shiftLevel, 20, 10);
-            check(cooldown == 20 - shiftLevel / 10
-                && DefensiveShiftRules.AvailableMaximum(100, 20, true) == 80,
-                "passive cooldown scales while reserve stays fixed at Shift " + shiftLevel);
-            foreach (var teleLevel in new[] { 0f, 50f, 100f })
-            {
-                native[AbilityIds.Telekinesis].m_level = teleLevel;
-                check(ShiftBalance.Interpolate(native[AbilityIds.Shift].m_level, 10, 20) == 10 + shiftLevel / 10
-                    && ShiftBalance.Interpolate(native[AbilityIds.Shift].m_level, 20, 10) == 20 - shiftLevel / 10,
-                    "Telekinesis " + teleLevel + " cannot change Shift " + shiftLevel + " range/cost");
-                check(TelekinesisBalance.AtSkill(native[AbilityIds.Telekinesis].m_level, 15, 30) == 15 + teleLevel * 0.15f
-                    && TelekinesisBalance.AtSkill(native[AbilityIds.Telekinesis].m_level, 5, 1) == 5 - teleLevel * 0.04f,
-                    "Shift " + shiftLevel + " cannot change Telekinesis " + teleLevel + " range/drain");
-            }
+            native[AbilityIds.Telekinesis].m_level = teleLevel;
+            var shift = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate(AbilityIds.Shift, null, 0, shiftLevel);
+            var tele = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate(AbilityIds.Telekinesis, null, 0, teleLevel);
+            check(shift.Range == 5 && tele.Range == 15 && tele.ThrowPower == 18,
+                "native skill levels cannot change physical power");
+            check(Math.Abs(shift.Cost - 5 * (1 - 0.002f * shiftLevel)) < 0.0001f
+                && Math.Abs(tele.Drain - (1 - 0.002f * teleLevel)) < 0.0001f,
+                "each native skill discounts only its own ability");
         }
         var savedProgress = skills.GetTotalProgress(native[AbilityIds.Shift]);
         native[AbilityIds.Telekinesis].m_accumulator = 42;

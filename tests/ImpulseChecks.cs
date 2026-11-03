@@ -60,8 +60,8 @@ internal static class ImpulseChecks
     {
         float eitr = 10; var paid = 0; var applied = 0; var rollbacks = 0;
         var shot = new ImpulsePayment();
-        bool Cast(ImpulsePayment receipt, float cost = 10, float rate = 1) => receipt.TryApply(cost, rate,
-            () => eitr, amount => { eitr -= amount * rate; paid++; }, amount => eitr += amount,
+        bool Cast(ImpulsePayment receipt, float cost = 10, float rate = 1) => receipt.TryApply(cost * rate,
+            () => eitr, amount => { eitr -= amount; paid++; }, amount => eitr += amount,
             () => applied++, () => rollbacks++);
         check(Cast(shot) && eitr == 0 && paid == 1 && applied == 1 && shot.Applied,
             "Impulse: exact 10 Eitr pays once and applies exactly once");
@@ -87,34 +87,34 @@ internal static class ImpulseChecks
         var failed = new ImpulsePayment();
         try
         {
-            failed.TryApply(10, 1, () => eitr, amount => eitr -= amount, amount => eitr += amount,
+            failed.TryApply(10, () => eitr, amount => eitr -= amount, amount => eitr += amount,
                 () => { changed = true; throw new InvalidOperationException("test apply failure"); }, () => changed = false);
             check(false, "Impulse: apply exception must propagate to the logged weapon boundary");
         }
         catch (InvalidOperationException) { check(eitr == 20 && !changed && !failed.Applied, "Impulse: failed application rolls back mutation and measured Eitr"); }
-        check(!new ImpulsePayment().TryApply(10, 1, () => eitr, _ => { }, amount => eitr += amount,
+        check(!new ImpulsePayment().TryApply(10, () => eitr, _ => { }, amount => eitr += amount,
             () => changed = true, () => changed = false) && eitr == 20 && !changed,
             "Impulse: cancelled native debit cannot grant a free enhancement or duplicate a refund");
-        check(!new ImpulsePayment().TryApply(10, 1, () => eitr, amount => eitr -= 3, amount => eitr += amount,
+        check(!new ImpulsePayment().TryApply(10, () => eitr, amount => eitr -= 3, amount => eitr += amount,
             () => changed = true, () => changed = false) && eitr == 20 && !changed,
             "Impulse: partial payment refunds only the actual debit");
         try
         {
-            new ImpulsePayment().TryApply(10, 1, () => eitr, amount => { eitr -= 4; throw new InvalidOperationException(); },
+            new ImpulsePayment().TryApply(10, () => eitr, amount => { eitr -= 4; throw new InvalidOperationException(); },
                 amount => eitr += amount, () => changed = true, () => changed = false);
         }
         catch (InvalidOperationException) { check(eitr == 20 && !changed, "Impulse: exception after partial native debit refunds measured amount"); }
         var reentrant = new ImpulsePayment(); var nested = true;
-        check(reentrant.TryApply(10, 1, () => eitr, amount => eitr -= amount, amount => eitr += amount,
+        check(reentrant.TryApply(10, () => eitr, amount => eitr -= amount, amount => eitr += amount,
             () => nested = Cast(reentrant), () => { }) && !nested && eitr == 10,
             "Impulse: reentrant callbacks on the same shot cannot double debit");
         foreach (var invalid in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity, -1f })
         {
-            check(!ImpulseRules.CanPay(100, invalid, 1) && !ImpulseRules.CanPay(100, 10, invalid), "Impulse: invalid cost/rate rejected: " + invalid);
+            check(!ImpulseRules.CanPay(100, invalid) && !ImpulseRules.CanPay(100, invalid), "Impulse: invalid cost/rate rejected: " + invalid);
             check(!ImpulseRules.ValidBalance(10, invalid, 1.5f) && !ImpulseRules.ValidBalance(invalid, 1.75f, 1.5f)
                 && !ImpulseRules.ValidBalance(10, 1.75f, invalid), "Impulse: invalid balance rejected: " + invalid);
         }
-        check(ImpulseRules.ValidBalance(0, 0, 0) && !ImpulseRules.CanPay(100, float.MaxValue, 2), "Impulse: zero multipliers allowed and cost overflow rejected");
+        check(ImpulseRules.ValidBalance(0, 0, 0) && !ImpulseRules.CanPay(100, float.PositiveInfinity), "Impulse: zero multipliers allowed and cost overflow rejected");
         var original = new Vector3(12, 3, -4);
         var velocity = ImpulseRules.LaunchVelocity(original, 1.75f);
         check(velocity.x == 21 && velocity.y == 5.25f && velocity.z == -7, "Impulse: final native velocity scales all components including vertical spread");
@@ -170,7 +170,7 @@ internal static class ImpulseChecks
         var config = new ConfigFile(Path.Combine(root.FullName, ".tools", "impulse-check.cfg"), false) { SaveOnConfigSet = false };
         Activator.CreateInstance(Mod.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.ImpulseConfig", true),
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { config }, null);
-        check(config["Impulse", "EitrCostAtSkill0"].DefaultValue.Equals(10f) && config["Impulse", "VelocityAtSkill100"].DefaultValue.Equals(1.75f)
+        check(config["Impulse", "ConcentrationCostAtSkill0"].DefaultValue.Equals(10f) && config["Impulse", "VelocityAtSkill100"].DefaultValue.Equals(1.75f)
             && config["Impulse", "DamageAtSkill100"].DefaultValue.Equals(1.5f) && config["Impulse", "UnlockCost"].DefaultValue.Equals(5)
             && config["Impulse", "Enabled"].DefaultValue.Equals(true) && config["Impulse", "DebugLogging"].DefaultValue.Equals(false),
             "Impulse: all six actual bound configuration defaults match the approved balance");
@@ -179,7 +179,7 @@ internal static class ImpulseChecks
                 ?? tag.GetType().GetProperty("IsAdminOnly")?.GetValue(tag)) is true),
                 "Impulse: gameplay setting uses existing Jotunn server synchronization: " + pair.Key.Key);
         check(!ConfigReloadValidation.Valid(config["Impulse", "VelocityAtSkill100"], float.NaN)
-            && !ConfigReloadValidation.Valid(config["Impulse", "EitrCostAtSkill0"], float.PositiveInfinity)
+            && !ConfigReloadValidation.Valid(config["Impulse", "ConcentrationCostAtSkill0"], float.PositiveInfinity)
             && !ConfigReloadValidation.Valid(config["Impulse", "DamageAtSkill100"], -1f), "Impulse: hot reload rejects nonfinite and negative balance");
         var ability = (IUtilityAbility)Activator.CreateInstance(Mod.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisAbility", true),
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { null }, null);

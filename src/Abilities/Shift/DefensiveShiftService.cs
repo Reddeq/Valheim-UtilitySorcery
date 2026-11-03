@@ -24,7 +24,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             Config = config; Balance = balance; Skills = skills; Awakening = awakening;
             Progression = progression; Effects = effects; Log = log; Current = this;
             config.PassiveDefensiveShiftEnabled.SettingChanged += ConfigChanged;
-            config.PassiveDefensiveShiftEitrReserve.SettingChanged += ConfigChanged;
+
         }
         private void ConfigChanged(object sender, EventArgs args) => Recalculate(Player.m_localPlayer);
         internal void Recalculate(Player player) => Awakening.Recalculate(player);
@@ -40,22 +40,22 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (!controller) { controller = player.gameObject.AddComponent<DefensiveShiftController>(); controller.Initialize(player, this); }
             return controller;
         }
-        internal void ApplyReserve(Player player, ref float eitr)
+        internal void ApplyReserve(Player player, ref float maximum)
         {
             if (!PlayerAuthority.IsLocalOwner(player)) return;
             var reserve = AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.PassiveDefensiveShift).Reserve;
             var selected = Config.PassiveDefensiveShiftEnabled.Value && ModifierEnabled(player, ModifierIds.PassiveDefensiveShift)
                 && !player.IsDead() && Awakening.IsAwakened(player);
             var controller = Controller(player);
-            controller.ReserveAvailable = selected && eitr >= reserve;
+            controller.ReserveAvailable = selected && maximum >= reserve;
             controller.PublishReserveState(selected);
-            eitr = DefensiveShiftRules.AvailableMaximum(eitr, reserve, selected);
+            maximum = DefensiveShiftRules.AvailableMaximum(maximum, reserve, selected);
         }
         public void Dispose()
         {
             if (Current == this) Current = null;
             Config.PassiveDefensiveShiftEnabled.SettingChanged -= ConfigChanged;
-            Config.PassiveDefensiveShiftEitrReserve.SettingChanged -= ConfigChanged;
+
             foreach (var controller in UnityEngine.Object.FindObjectsByType<DefensiveShiftController>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             { controller.Shutdown(); UnityEngine.Object.Destroy(controller); }
             // Removing the service removes only the computed reservation, without a refill.

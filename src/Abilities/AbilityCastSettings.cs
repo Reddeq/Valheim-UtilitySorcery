@@ -10,14 +10,14 @@ namespace ReddeqsUtilitySorcery.Abilities
 
     public readonly struct AbilityCastSettings
     {
-        public float EitrCost { get; }
+        public float ConcentrationCost { get; }
         public float Cooldown { get; }
         public float SkillGain { get; }
-        public AbilityCastSettings(float eitrCost, float cooldown, float skillGain)
+        public AbilityCastSettings(float concentrationCost, float cooldown, float skillGain)
         {
-            if (!Valid(eitrCost) || !Valid(cooldown) || !Valid(skillGain))
-                throw new ArgumentOutOfRangeException(nameof(eitrCost), "Cast settings must be finite and non-negative.");
-            EitrCost = eitrCost;
+            if (!Valid(concentrationCost) || !Valid(cooldown) || !Valid(skillGain))
+                throw new ArgumentOutOfRangeException(nameof(concentrationCost), "Cast settings must be finite and non-negative.");
+            ConcentrationCost = concentrationCost;
             Cooldown = cooldown;
             SkillGain = skillGain;
         }

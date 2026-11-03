@@ -17,8 +17,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         public static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
         public static bool ValidBalance(float cost, float velocity, float damage) => Finite(cost) && cost >= 0
             && Finite(velocity) && velocity >= 0 && Finite(damage) && damage >= 0;
-        public static bool CanPay(float available, float cost, float rate) => Finite(available) && available >= 0
-            && Finite(cost) && cost >= 0 && Finite(rate) && rate >= 0 && Finite(cost * rate) && available >= cost * rate;
+        public static bool CanPay(float available, float cost) => Finite(available) && available >= 0
+            && Finite(cost) && cost >= 0 && available >= cost;
 
         public static ImpulseRejection Classify(bool directWeaponSource, bool playerOwner, Attack.AttackType attack,
             global::Skills.SkillType weaponSkill, global::Skills.SkillType hitSkill, float attackEitr, ProjectileType category, bool areaEffect)

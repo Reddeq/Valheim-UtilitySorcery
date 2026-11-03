@@ -9,12 +9,6 @@ internal static class TelekinesisChecks
     internal static void Run(Action<bool, string> check)
     {
         check(AbilityIds.Telekinesis == "telekinesis", "Telekinesis uses the canonical lowercase ability ID");
-        check(TelekinesisBalance.AtSkill(0, 15, 30) == 15 && TelekinesisBalance.AtSkill(100, 15, 30) == 30
-            && TelekinesisBalance.AtSkill(50, 15, 30) == 22.5f, "Telekinesis range endpoints and midpoint");
-        check(TelekinesisBalance.AtSkill(0, 5, 1) == 5 && TelekinesisBalance.AtSkill(100, 5, 1) == 1
-            && TelekinesisBalance.AtSkill(50, 5, 1) == 3, "Telekinesis Eitr endpoints and midpoint");
-        check(TelekinesisBalance.AtSkill(-10, 15, 30) == 15 && TelekinesisBalance.AtSkill(120, 15, 30) == 30
-            && TelekinesisBalance.AtSkill(float.NaN, 15, 30) == 15, "Telekinesis clamps invalid skill values");
         check(!TelekinesisBalance.Finite(float.NaN) && !TelekinesisBalance.Finite(float.PositiveInfinity)
             && !TelekinesisBalance.Finite(float.NegativeInfinity), "Telekinesis rejects non-finite values");
         check(TelekinesisBalance.HoldDistance(10, 1, 1, 2, 15) == 9

@@ -54,7 +54,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             if(!itemSnapshot.Unchanged)return Fail();
             var cost = AbilityBalanceRuntime.Get(context.Player, AbilityIds.Telekinesis, ModifierIds.QuickThrow).Cost;
-            if(Concentration.ConcentrationService.Current?.CanSpend(context.Player, cost) != true)return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
+            if(Concentration.ConcentrationService.Current?.CanSpend(context.Player, cost) != true)return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
             if(lease.Combat.Lift&&!requested)
             {
                 if(!prepareRequested){prepareRequested=true;network.QuickPrepare(id);return AbilityResult.Succeeded();}

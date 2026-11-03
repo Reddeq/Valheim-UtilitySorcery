@@ -61,7 +61,7 @@ namespace ReddeqsUtilitySorcery.Progression
             private static void Postfix(Humanoid __instance)
             { if (__instance is Player player) { awakening?.Recalculate(player); Attach(player); } }
         }
-        // Loading restores current Eitr later than custom data/food. Defer explicit
+        // Loading restores custom data and native stats in stages. Defer explicit
         // recalculation until it completes; a failed load must not change resources.
         [HarmonyPatch(typeof(Player), nameof(Player.Load))]
         private static class Load

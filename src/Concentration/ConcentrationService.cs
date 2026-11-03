@@ -27,7 +27,6 @@ namespace ReddeqsUtilitySorcery.Concentration
             internal ConcentrationPool Pool;
             internal bool Writable;
             internal float ShiftSkill = -1, TelekinesisSkill = -1;
-            internal int AbilityLimit, ModifierLimit;
         }
         internal void Initialize(SorceryPersistence persistence, ManualLogSource log)
         {
@@ -40,7 +39,7 @@ namespace ReddeqsUtilitySorcery.Concentration
             if (!states.TryGetValue(player, out var state))
             {
                 state = new State { Writable = true };
-                var value = 0f; // New resources start empty; legacy Eitr is never converted.
+                var value = 0f; // New resources start empty.
                 if (player.m_customData.TryGetValue(SaveKey, out var saved) && !TryRead(saved, out value))
                 {
                     state.Writable = false;
@@ -97,11 +96,9 @@ namespace ReddeqsUtilitySorcery.Concentration
                 states.TryGetValue(player, out var state);
                 var shift = Abilities.AbilityBalanceRuntime.Skill(player, AbilityIds.Shift);
                 var tele = Abilities.AbilityBalanceRuntime.Skill(player, AbilityIds.Telekinesis);
-                if (state.ShiftSkill != shift || state.TelekinesisSkill != tele
-                    || state.AbilityLimit != Abilities.AbilityBalanceRuntime.AbilityLimit || state.ModifierLimit != Abilities.AbilityBalanceRuntime.MaximumPower)
+                if (state.ShiftSkill != shift || state.TelekinesisSkill != tele)
                 {
                     state.ShiftSkill = shift; state.TelekinesisSkill = tele;
-                    state.AbilityLimit = Abilities.AbilityBalanceRuntime.AbilityLimit; state.ModifierLimit = Abilities.AbilityBalanceRuntime.MaximumPower;
                     Recalculate(player);
                 }
                 Publish(player, pool);

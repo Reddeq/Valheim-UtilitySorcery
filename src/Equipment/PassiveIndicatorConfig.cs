@@ -22,7 +22,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             OrbitPeriod = Number(file, nameof(OrbitPeriod), 3.5f, 0.5f, 20f, "Seconds per full orbit.");
             ReadyBrightness = Number(file, nameof(ReadyBrightness), 1f, 0f, 1.5f, "Ready orb brightness.");
             CooldownBrightness = Number(file, nameof(CooldownBrightness), 0.2f, 0f, 1f, "Cooldown orb brightness.");
-            UnavailableBrightness = Number(file, nameof(UnavailableBrightness), 0.15f, 0f, 1f, "Unstable orb brightness while maximum Eitr is insufficient.");
+            UnavailableBrightness = Number(file, nameof(UnavailableBrightness), 0.15f, 0f, 1f, "Unstable orb brightness while Concentration capacity is insufficient.");
             EnableTrail = file.Bind(SorceryConfigSections.PassiveIndicators, nameof(EnableTrail), true, "Show three faint motes behind ready orbs.");
         }
 

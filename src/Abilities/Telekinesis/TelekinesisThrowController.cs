@@ -23,7 +23,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var actualCost = values.Cost;
             var resource = Concentration.ConcentrationService.Current;
             if (resource?.CanSpend(player, actualCost) != true)
-                return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
+                return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
             var mass = target.EffectiveMass(config.CargoMassMultiplier.Value, config.PassengerMassMultiplier.Value);
             if (!TelekinesisBalance.Finite(mass) || mass <= 0) return Fail();
             var power = (quick!=null?quick.QuickPower:values.ThrowPower)
@@ -43,12 +43,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 flight = target.Body.gameObject.AddComponent<TelekinesisImpactHandler>();
                 flight.Initialize(player, target, config, mass, sessionId, impulse,quick!=null,quick);
-                if (!resource.TrySpend(player, actualCost)) { flight.Stop(); return AbilityResult.Failed(AbilityFailure.InsufficientEitr); }
+                if (!resource.TrySpend(player, actualCost)) { flight.Stop(); return AbilityResult.Failed(AbilityFailure.InsufficientConcentration); }
                 paid = true;
                 target.ApplyImpulse(impulse);
                 applying=true;
                 var lease = TelekinesisNetworkManager.Current?.Get(sessionId.ToString("N"));
-                if (lease != null) lease.EitrSpent += actualCost;
+                if (lease != null) lease.ConcentrationSpent += actualCost;
             }
             catch
             {

@@ -13,8 +13,7 @@ namespace ReddeqsUtilitySorcery.Abilities
         internal const int MaximumPower = SorceryProgression.MaximumElementLevel;
         internal static float Skill(Player player, string ability) => skills.GetLevel(player, ability);
         internal static int LearnedLevel(Player player, string ability, string modifier = null) => progression.LearnedLevel(player, ability, modifier);
-        internal const int AbilityLimit = SorceryProgression.MaximumElementLevel;
-        internal static void Initialize(SorceryPersistence persistence, SkillService skillService, LevelProgressionRules progressionRules)
+        internal static void Initialize(SorceryPersistence persistence, SkillService skillService)
         { progression = persistence; skills = skillService; }
         internal static int Power(Player player, string ability, string modifier = null) => Math.Max(0, Math.Min(
             modifier == Core.ModifierIds.AirShift ? 0 : MaximumPower,

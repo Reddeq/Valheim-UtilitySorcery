@@ -70,7 +70,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         var status = Get(id);
                         if (!LocalPlayerValid(status)) { Release(id); continue; }
                         if (status != null) Send(ServerPeer, TelekinesisMessage.Heartbeat, id,
-                            p => { p.Write(status.HeldSeconds); p.Write(status.EitrSpent);
+                            p => { p.Write(status.HeldSeconds); p.Write(status.ConcentrationSpent);
                                 p.Write(SuspensionService.Current ? SuspensionService.Current.Level(Player.m_localPlayer) : 0); }, false);
                     }
                 }
@@ -179,7 +179,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         lease.Diagnostics=old?.Diagnostics;lease.Motion=old?.Motion;
                         lease.Diagnostics?.Confirm(lease);
                         if (lease.Peer == ZNet.GetUID() && old != null)
-                        { lease.HeldSeconds = Mathf.Max(lease.HeldSeconds, old.HeldSeconds); lease.EitrSpent = Mathf.Max(lease.EitrSpent, old.EitrSpent); }
+                        { lease.HeldSeconds = Mathf.Max(lease.HeldSeconds, old.HeldSeconds); lease.ConcentrationSpent = Mathf.Max(lease.ConcentrationSpent, old.ConcentrationSpent); }
                         Leases[lease.Id] = lease;
                         if (lease.Phase == TelekinesisPhase.Released)
                         { lease.Diagnostics?.Finish("LeaseEndedWithoutConfirmedHit");released.Add(lease.Id); localRequests.Remove(lease.Id); receipts.Remove(lease.Id); }

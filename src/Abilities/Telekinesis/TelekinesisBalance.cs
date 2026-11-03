@@ -5,8 +5,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     public static class TelekinesisBalance
     {
         public static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
-        public static float AtSkill(float level, float atZero, float atHundred) =>
-            atZero + (atHundred - atZero) * Math.Max(0f, Math.Min(100f, Finite(level) ? level : 0f)) / 100f;
 
         public static float HoldExperience(double seconds, float perSecond, float maximum) =>
             (float)Math.Min(maximum, Math.Max(0d, seconds) * perSecond);

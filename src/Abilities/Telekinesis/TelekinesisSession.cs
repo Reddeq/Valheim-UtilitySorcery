@@ -25,7 +25,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private TelekinesisItemImpact itemSnapshot;
         private double heldSeconds;
         private IDisposable continuousUse;
-        internal double EitrSpent { get; private set; }
+        internal double ConcentrationSpent { get; private set; }
         public string AbilityId => AbilityIds.Telekinesis;
         public bool CapturesScroll => !ended && physics != null && !launchRequested;
 
@@ -102,14 +102,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var actualCost = AbilityBalanceRuntime.Get(player, AbilityId).Drain * deltaTime;
             var resource = Concentration.ConcentrationService.Current;
             if (resource?.CanSpend(player, actualCost) != true)
-                return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
+                return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
             if (!physics.TryApply(player, level, deltaTime))
                 return AbilityResult.Failed(AbilityFailure.Rejected);
-            if (!resource.TrySpend(player, actualCost)) return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
-            EitrSpent += actualCost;
+            if (!resource.TrySpend(player, actualCost)) return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
+            ConcentrationSpent += actualCost;
             heldSeconds += deltaTime;
             lease.HeldSeconds = (float)heldSeconds;
-            lease.EitrSpent = (float)EitrSpent;
+            lease.ConcentrationSpent = (float)ConcentrationSpent;
             return AbilityResult.Succeeded();
         }
 
@@ -124,7 +124,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 || target.View.GetZDO().GetOwner() != Owner)
                 return AbilityResult.Failed(AbilityFailure.Rejected);
             var cost = AbilityBalanceRuntime.Get(player, AbilityId).Cost;
-            if (Concentration.ConcentrationService.Current?.CanSpend(player, cost) != true) return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
+            if (Concentration.ConcentrationService.Current?.CanSpend(player, cost) != true) return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
             launchRequested = true;
             TelekinesisNetworkManager.Current.Launch(networkId);
             return AbilityResult.Failed(AbilityFailure.Pending); // Keep session while the server authorizes launch.
@@ -139,7 +139,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 || !target.CanControl(player) || target.View.GetZDO().m_uid != ObjectId || target.View.GetZDO().GetOwner() != Owner
                 || !SuspensionTargeting.Score(player, target, service.Config.AimToleranceDegrees.Value, out _, out _))
                 return AbilityResult.Failed(AbilityFailure.InvalidTarget);
-            if (!service.Prepare(player)) return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
+            if (!service.Prepare(player)) return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
             suspendRequested = true; suspendRequestedAt = Time.realtimeSinceStartup;
             network.Suspend(networkId);
             return AbilityResult.Succeeded();

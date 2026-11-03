@@ -6,8 +6,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 {
     public static class QuickThrowSelection
     {
-        public static float ActualCost(float configured,float worldMultiplier) => TelekinesisBalance.Finite(configured)
-            &&TelekinesisBalance.Finite(worldMultiplier)&&configured>=0&&worldMultiplier>=0?configured*worldMultiplier:float.NaN;
         public static bool Prefer(float distance,ZDOID id,float best,ZDOID bestId) => TelekinesisBalance.Finite(distance)
             &&distance>=0&&(distance<best||distance==best&&(id.UserID<bestId.UserID||id.UserID==bestId.UserID&&id.ID<bestId.ID));
     }

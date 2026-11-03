@@ -11,17 +11,14 @@ namespace ReddeqsUtilitySorcery.Progression
     {
         internal static SorceryAwakeningService Current { get; private set; }
         private readonly SorceryPersistence persistence;
-        private readonly ModConfig config;
         private readonly HashSet<Player> loading = new HashSet<Player>();
 
-        internal SorceryAwakeningService(SorceryPersistence persistence, ModConfig config)
+        internal SorceryAwakeningService(SorceryPersistence persistence)
         {
-            this.persistence = persistence; this.config = config; Current = this;
+            this.persistence = persistence; Current = this;
             persistence.Changed += Recalculate;
-            config.SorcerersMarkEitrBonus.SettingChanged += ConfigChanged;
         }
         internal bool IsAwakened(Player player) => persistence.IsAwakened(player);
-        internal float GetMarkEitrBonus(Player player) => persistence.MarkEitrBonus(player, config.SorcerersMarkEitrBonus.Value);
         internal bool IsMarkVisible(Player player) => persistence.IsMarkVisible(player);
         internal bool SetMarkVisible(Player player, bool visible) =>
             persistence.Update(player, data => SorceryProgression.SetMarkVisible(data, visible));
@@ -46,7 +43,6 @@ namespace ReddeqsUtilitySorcery.Progression
             loading.Remove(player);
             if (success) Recalculate(player);
         }
-        private void ConfigChanged(object sender, EventArgs args) => Recalculate(Player.m_localPlayer);
         internal void Recalculate(Player player)
         {
             if (!PlayerAuthority.IsLocalOwner(player) || loading.Contains(player)) return;
@@ -57,10 +53,9 @@ namespace ReddeqsUtilitySorcery.Progression
         public void Dispose()
         {
             persistence.Changed -= Recalculate;
-            config.SorcerersMarkEitrBonus.SettingChanged -= ConfigChanged;
             if (Current == this) Current = null;
             loading.Clear();
-            // Hooks are removed first, so this removes our computed bonus without a refill.
+            // Publish the remaining permanent state during teardown.
             Recalculate(Player.m_localPlayer);
         }
     }

@@ -84,10 +84,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     var held = p.ReadSingle(); var spent = p.ReadSingle();
                     var skill = p.ReadSingle();
                     if (!TelekinesisNetworkState.ValidScalar(held, session.HeldSeconds, Now - session.Started + 2)
-                        || !TelekinesisNetworkState.ValidScalar(spent, session.EitrSpent, float.MaxValue)
+                        || !TelekinesisNetworkState.ValidScalar(spent, session.ConcentrationSpent, float.MaxValue)
                         || !TelekinesisNetworkState.ValidScalar(skill, 0, 100)) return;
                     if (session.State.Phase == TelekinesisPhase.Suspended) session.Skill = skill;
-                    session.HeldSeconds = held; session.EitrSpent = spent;
+                    session.HeldSeconds = held; session.ConcentrationSpent = spent;
                     session.Updated = Now; Broadcast(session); break;
                 case TelekinesisMessage.Suspend:
                     Suspend(session);

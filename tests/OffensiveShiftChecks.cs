@@ -59,11 +59,7 @@ internal static class OffensiveShiftChecks
         var configFile = new BepInEx.Configuration.ConfigFile(System.IO.Path.Combine(System.IO.Path.GetTempPath(),
             "OffensiveBuff-" + Guid.NewGuid().ToString("N") + ".cfg"), false) { SaveOnConfigSet = false };
         var balance = new OffensiveShiftConfig(configFile);
-        check(balance.BuffDuration.Value == 3 && balance.Bonus(0) == 1 && balance.Bonus(50) == 1
-            && balance.Bonus(100) == 1 && balance.Bonus(-1) == 1 && balance.Bonus(101) == 1,
-            "offensive buff power one: three seconds and one percent independent of native skill");
-        balance.DamageBonusAtSkill100.Value = 40;
-        check(balance.Bonus(50) == 1, "legacy offensive skill endpoints cannot reintroduce damage bonuses");
+        check(balance.BuffDuration.Value == 3, "offensive buff lasts three seconds");
         foreach (var skill in new[] { global::Skills.SkillType.Swords, global::Skills.SkillType.Knives,
             global::Skills.SkillType.Clubs, global::Skills.SkillType.Polearms, global::Skills.SkillType.Spears,
             global::Skills.SkillType.Axes, global::Skills.SkillType.Pickaxes, global::Skills.SkillType.Unarmed })

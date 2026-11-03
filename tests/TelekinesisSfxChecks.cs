@@ -124,7 +124,7 @@ internal static class TelekinesisSfxChecks
         var eitr=20f;var sounds=0;
         void Enhance(ImpulsePayment receipt, bool fail=false)
         {
-            var committed=receipt.TryApply(10,1,()=>eitr,cost=>eitr-=cost,cost=>eitr+=cost,
+            var committed=receipt.TryApply(10,()=>eitr,cost=>eitr-=cost,cost=>eitr+=cost,
                 ()=>{if(fail)throw new InvalidOperationException("rollback");},()=>{});
             if(committed&&state.Receive(AbilityEffectKind.ImpulseCommitted,AbilityIds.Telekinesis,id)==SfxCommand.Feedback)sounds++;
         }

@@ -22,21 +22,13 @@ namespace ReddeqsUtilitySorcery.Core
         public ConfigEntry<float> ShiftSoundMinDistance { get; }
         public ConfigEntry<float> ShiftSoundMaxDistance { get; }
 
-        public ConfigEntry<float> SorcerersMarkEitrBonus { get; }
-
-        public ConfigEntry<float> ShiftBaseDistance { get; }
-        public ConfigEntry<float> ShiftMaxDistance { get; }
-        public ConfigEntry<float> ShiftBaseEitrCost { get; }
-        public ConfigEntry<float> ShiftMinEitrCost { get; }
         public ConfigEntry<float> ShiftCooldown { get; }
         public ConfigEntry<float> ShiftSkillGain { get; }
         public ConfigEntry<float> ShiftProbeDepth { get; }
         public ConfigEntry<float> ShiftMaxSlope { get; }
         public ConfigEntry<bool> EnableDebugLogging { get; }
 
-        // Legacy helpers quote power one. Live casts use the selected power through AbilityBalanceRuntime.
-        internal float ShiftCost(float skill) => Abilities.AbilityBalance.Calculate(AbilityIds.Shift, null, 1, skill).Cost;
-        internal float ShiftRange(float skill) => Abilities.AbilityBalance.Calculate(AbilityIds.Shift, null, 1, skill).Range;
+       
 
         private static ConfigEntry<float> Balance(ConfigFile config, string key, float value, float min, float max, string description) =>
             ConfigBindings.Server(config, SorceryConfigSections.Shift, key, value, new ConfigDescription(description, new AcceptableValueRange<float>(min, max)));
@@ -60,13 +52,6 @@ namespace ReddeqsUtilitySorcery.Core
             ShiftSoundPitch = config.Bind(SorceryConfigSections.Audio, "ShiftSoundPitch", 1f, new ConfigDescription("Shift sound pitch.", new AcceptableValueRange<float>(0.25f, 3f)));
             ShiftSoundMinDistance = config.Bind(SorceryConfigSections.Audio, "ShiftSoundMinDistance", 2f, new ConfigDescription("Full-volume distance in metres.", new AcceptableValueRange<float>(0.1f, 100f)));
             ShiftSoundMaxDistance = config.Bind(SorceryConfigSections.Audio, "ShiftSoundMaxDistance", 25f, new ConfigDescription("Linear falloff limit in metres; clamped to at least min distance.", new AcceptableValueRange<float>(0.1f, 100f)));
-            SorcerersMarkEitrBonus = ConfigBindings.Server(config, SorceryConfigSections.Equipment, "SorcerersMarkEitrBonus", 20f,
-                new ConfigDescription("Permanent maximum Eitr after first awakening. Independent of Mark visibility; does not refill current Eitr.",
-                    new AcceptableValueRange<float>(0f, 1000f)));
-            ShiftBaseDistance = Balance(config, "BaseDistance", 10f, 1f, 100f, "Range in metres at skill 0.");
-            ShiftMaxDistance = Balance(config, "MaxDistance", 20f, 1f, 100f, "Range in metres at skill 100.");
-            ShiftBaseEitrCost = Balance(config, "BaseEitrCost", 20f, 0f, 1000f, "Eitr cost at skill 0; respects the world Eitr rate.");
-            ShiftMinEitrCost = Balance(config, "MinEitrCost", 10f, 0f, 1000f, "Eitr cost at skill 100.");
             ShiftCooldown = Balance(config, "Cooldown", 0f, 0f, 600f, "Cooldown in seconds after success.");
             ShiftSkillGain = Balance(config, "SkillGain", 1f, 0f, 100f, "Temporary native skill gain per successful Shift.");
             ShiftProbeDepth = Balance(config, "ProbeDepth", 4f, 0.1f, 10f, "Maximum downward surface search in metres.");

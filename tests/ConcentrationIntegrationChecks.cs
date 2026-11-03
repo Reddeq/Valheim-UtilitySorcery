@@ -46,11 +46,11 @@ internal static class ConcentrationIntegrationChecks
         }
         var transaction = new ConcentrationPool(20); transaction.Configure(20, 1, 0);
         var payment = new ImpulsePayment(); var applied = 0;
-        bool Pay() => payment.TryApply(5, 1, () => transaction.Current, amount => transaction.TrySpend(amount), transaction.Refund,
+        bool Pay() => payment.TryApply(5, () => transaction.Current, amount => transaction.TrySpend(amount), transaction.Refund,
             () => applied++, () => applied--);
         check(Pay() && !Pay() && transaction.Current == 15 && applied == 1, "Integration: independent resource paid once per Impulse receipt");
         var failed = new ImpulsePayment();
-        try { failed.TryApply(5, 1, () => transaction.Current, amount => transaction.TrySpend(amount), transaction.Refund,
+        try { failed.TryApply(5, () => transaction.Current, amount => transaction.TrySpend(amount), transaction.Refund,
             () => throw new InvalidOperationException(), () => { }); } catch (InvalidOperationException) { }
         check(transaction.Current == 15 && !failed.Applied, "Integration: failed Impulse refunds own Concentration payment");
         foreach (var skill in new[] { 0f, 50, 100 })

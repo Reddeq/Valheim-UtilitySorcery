@@ -45,25 +45,13 @@ internal static class DefensiveShiftChecks
             | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
         foreach (var field in new[] { "m_queuedDodgeTimer", "m_queuedDodgeDir", "m_dodgeInvincibleCached" })
             check(typeof(Player).GetField(field, members) != null, "native defensive dodge field exists: " + field);
-        foreach (var method in new[] { "UpdateDodge", "RPC_UseEitr", "ClearActionQueue" })
+        foreach (var method in new[] { "UpdateDodge", "ClearActionQueue" })
             check(typeof(Player).GetMethod(method, members) != null, "native defensive dodge method exists: " + method);
         check(typeof(Character).GetMethod("RPC_Damage", members)?.GetParameters()[1].ParameterType == typeof(HitData),
             "incoming hit hook matches installed native HitData pipeline");
-        check(DefensiveShiftRules.Interpolate(0, 10, 5) == 10
-            && DefensiveShiftRules.Interpolate(50, 10, 5) == 7.5f
-            && DefensiveShiftRules.Interpolate(100, 10, 5) == 5, "defensive dodge Eitr endpoints and fractional midpoint");
-        check(DefensiveShiftRules.Interpolate(-20, 20, 10) == 20
-            && DefensiveShiftRules.Interpolate(50, 20, 10) == 15
-            && DefensiveShiftRules.Interpolate(150, 20, 10) == 10, "cooldown interpolation clamps native skill to 0..100");
         var configFile = new BepInEx.Configuration.ConfigFile(System.IO.Path.Combine(System.IO.Path.GetTempPath(),
             "DefensiveShiftBalance-" + Guid.NewGuid().ToString("N") + ".cfg"), false) { SaveOnConfigSet = false };
         var balance = new DefensiveShiftConfig(configFile);
-        foreach (var sample in new[] { (0f, 20f), (25f, 17.5f), (50f, 15f), (75f, 12.5f), (100f, 10f) })
-            check(balance.PassiveCooldown(sample.Item1) == 30
-                && balance.PassiveDefensiveShiftEitrReserve.Value == 20, "production passive defaults at skill " + sample.Item1);
-        balance.PassiveDefensiveShiftCooldownMinSkill.Value = 40;
-        balance.PassiveDefensiveShiftCooldownMaxSkill.Value = 20;
-        check(balance.PassiveCooldown(50) == 30, "legacy skill endpoints cannot change power-one passive cooldown");
         check(DefensiveShiftRules.AvailableMaximum(19, 20, true) == 19
             && DefensiveShiftRules.AvailableMaximum(20, 20, true) == 0
             && DefensiveShiftRules.AvailableMaximum(35, 20, true) == 15, "fixed reserve supports insufficient, exact and food-bonus maxima");

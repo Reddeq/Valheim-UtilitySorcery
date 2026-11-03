@@ -41,7 +41,6 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         public static bool HasPermanentMark(PlayerSorceryData data) => data?.FirstAwakeningCompleted == true;
         public static bool IsMarkVisible(PlayerSorceryData data) => HasPermanentMark(data) && (data.MarkVisible ?? true);
-        public static float MarkEitrBonus(PlayerSorceryData data, float configuredBonus) => 0; // Retained public signature; US no longer provides vanilla Eitr.
         public static bool SetMarkVisible(PlayerSorceryData data, bool visible)
         {
             if (!HasPermanentMark(data) || (data.MarkVisible ?? true) == visible) return false;

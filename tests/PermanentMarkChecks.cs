@@ -18,13 +18,12 @@ internal static class PermanentMarkChecks
                 if (argument.Value is string value && value == "Azumatt.AzuExtendedPlayerInventory") hasAzuDependency = true;
         check(!hasAzuDependency, "compiled plugin declares no AzuEPI dependency");
         var data = new PlayerSorceryData { version = 3 };
-        check(!SorceryProgression.HasPermanentMark(data) && !SorceryProgression.IsMarkVisible(data)
-            && SorceryProgression.MarkEitrBonus(data, 20) == 0, "fresh character has no permanent Mark or bonus");
+        check(!SorceryProgression.HasPermanentMark(data) && !SorceryProgression.IsMarkVisible(data), "fresh character has no permanent Mark or bonus");
         check(!SorceryProgression.SetMarkVisible(data, true), "visibility cannot grant awakening");
         data.TranceUnlocked = true;
         SorceryProgression.AddSlot(data);
         SorceryProgression.Learn(data, "shift");
-        check(!SorceryProgression.HasPermanentMark(data) && SorceryProgression.MarkEitrBonus(data, 20) == 0,
+        check(!SorceryProgression.HasPermanentMark(data),
             "debug trance, slots and learned abilities do not manufacture awakening");
         check(SorceryProgression.FirstAwakening(data) && data.slots.Count == 1
             && SorceryProgression.HasPermanentMark(data) && SorceryProgression.IsMarkVisible(data),
@@ -56,8 +55,6 @@ internal static class PermanentMarkChecks
         var other = new PlayerSorceryData { version = 3 };
         check(!other.FirstAwakeningCompleted && !SorceryProgression.IsMarkVisible(other),
             "one character's visibility and awakening cannot change another character");
-        check(SorceryProgression.MarkEitrBonus(data, 37.5f) == 0,
-            "legacy Mark Eitr bonus is inactive");
         foreach (var skill in new[] { 0f, 50f, 100f })
         {
             const float reserve = 20;

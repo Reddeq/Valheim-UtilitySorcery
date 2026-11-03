@@ -44,7 +44,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             this.awakening = awakening; this.skills = skills; this.log = log; Current = this;
             progression.Changed += Changed;
             config.Enabled.SettingChanged += ConfigChanged;
-            config.EitrReservePerObject.SettingChanged += ConfigChanged;
+
             telekinesis.Enabled.SettingChanged += ConfigChanged;
         }
 
@@ -55,7 +55,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             && progression.ModifierEnabled(player, AbilityIds.Telekinesis, ModifierIds.Suspension);
 
         // Read the same bounded reserve as ApplyReserve without recalculating food or leases.
-        internal float ReservedEitr(Player player) => owner == player
+        internal float ReservedConcentration(Player player) => owner == player
             ? capacity - SuspensionRules.AvailableMaximum(capacity, Reserve(player), entries.Count) : 0;
         private float Reserve(Player player) => AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, ModifierIds.Suspension).Reserve;
         private int Limit(Player player, float maximum) => Math.Min(
@@ -254,7 +254,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (Config != null)
             {
                 Config.Enabled.SettingChanged -= ConfigChanged;
-                Config.EitrReservePerObject.SettingChanged -= ConfigChanged;
+
                 telekinesis.Enabled.SettingChanged -= ConfigChanged;
             }
             awakening?.Recalculate(Player.m_localPlayer);

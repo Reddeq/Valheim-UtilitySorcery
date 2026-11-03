@@ -119,12 +119,11 @@ internal static class SuspensionChecks
         while (root != null && !File.Exists(Path.Combine(root.FullName, "ReddeqsUtilitySorcery.csproj"))) root = root.Parent;
         var file = new ConfigFile(Path.Combine(root.FullName, ".tools/suspension-check.cfg"), false) { SaveOnConfigSet = false };
         var config = new SuspensionConfig(file);
-        check(config.Enabled.Value && config.UnlockCost.Value == 5 && config.EitrReservePerObject.Value == 30
+        check(config.Enabled.Value && config.UnlockCost.Value == 5
             && config.ActivationHoldSeconds.Value == 0.7f && config.OutOfRangeTimeoutSeconds.Value == 10
             && config.OutOfRangeWarningInterval.Value == 1, "Suspension: actual configuration defaults match specification");
         check(file.All(entry => entry.Value.IsSyncable()), "Suspension: every balance setting uses standard server synchronization");
         check(ConfigReloadValidation.Timing(config.ActivationHoldSeconds.Definition) == ConfigApplyTiming.NextAction
-            && ConfigReloadValidation.Timing(config.EitrReservePerObject.Definition) == ConfigApplyTiming.Immediate
             && ConfigReloadValidation.Timing(config.Enabled.Definition) == ConfigApplyTiming.Immediate,
             "Suspension: reload timing distinguishes the next gesture from immediate reserve/disable");
         using var icon = assembly.GetManifestResourceStream("ReddeqsUtilitySorcery.Trance.modifiers.telekinesis.suspension.png");

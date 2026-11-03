@@ -11,8 +11,7 @@ using K = ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.UI;
 
 namespace ReddeqsUtilitySorcery.UI
 {
-    internal enum AbilityStatUnit { Concentration, ConcentrationPerSecond, Metres, Seconds, MetresPerSecond, PercentBonus, Count,
-        Eitr = Concentration, EitrPerSecond = ConcentrationPerSecond }
+    internal enum AbilityStatUnit { Concentration, ConcentrationPerSecond, Metres, Seconds, MetresPerSecond, PercentBonus, Count }
 
     internal readonly struct AbilityStat
     {
@@ -85,7 +84,7 @@ namespace ReddeqsUtilitySorcery.UI
                 else if (ability == AbilityIds.Telekinesis && modifier == ModifierIds.Recall && RecallService.Current != null)
                     reserveState = ReserveState(zdo.GetInt(SorceryZdoKeys.Recall.Indicator));
                 else if (ability == AbilityIds.Telekinesis && modifier == ModifierIds.Suspension && SuspensionService.Current)
-                    reserved = SuspensionService.Current.ReservedEitr(player);
+                    reserved = SuspensionService.Current.ReservedConcentration(player);
             }
             return Calculate(ability, modifier, skills.GetLevel(player, ability), 1, reserveState, reserved,
                 previewPower ?? AbilityBalanceRuntime.Power(player, ability, modifier),

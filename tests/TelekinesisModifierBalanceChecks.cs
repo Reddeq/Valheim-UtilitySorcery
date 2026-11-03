@@ -12,27 +12,8 @@ internal static class TelekinesisModifierBalanceChecks
         var quick = new QuickThrowConfig(file);
         var impulse = new ImpulseConfig(file);
         var recall = new RecallConfig(file);
-        foreach (var level in new[] { -10f, 0f, 25f, 50f, 75f, 100f, 110f })
-        {
-            var t = Math.Clamp(level, 0, 100) / 100;
-            check(quick.Cost(level) == 5 * (1 - 0.2f * t) && quick.Power(level) == 30,
-                "Quick Throw production cost/power scale at skill " + level);
-            check(impulse.Cost(level) == 5 * (1 - 0.2f * t) && impulse.Velocity(level) == 1.05f
-                && Math.Abs(impulse.DamageMultiplier(level) - 1.05f) < 0.00001f,
-                "Impulse production cost/velocity/damage scale at skill " + level);
-            check(recall.Speed(level) == 10, "Recall production return speed scales at skill " + level);
-        }
         check(quick.SkillGain.Value == 1 && impulse.SkillGain.Value == 1 && recall.SkillGain.Value == 1,
             "each Telekinesis modifier grants one native XP by default");
-        check(quick.MaximumLaunchSpeed.Value >= quick.Power(100)
-            && TelekinesisThrowMath.ImpulseVelocity(UnityEngine.Vector3.zero, UnityEngine.Vector3.forward,
-                quick.Power(100), quick.MaximumLaunchSpeed.Value).magnitude == 30,
-            "Quick Throw speed limit permits full skill-100 impulse at reference mass");
-        quick.EitrCostAtSkill100.Value = 6;
-        impulse.VelocityAtSkill100.Value = 2;
-        recall.ReturnSpeedAtSkill100.Value = 75;
-        check(quick.Cost(50) == 4.5f && impulse.Velocity(50) == 1.05f && recall.Speed(50) == 10,
-            "modifier interpolation reads live configured endpoints");
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory != null && !File.Exists(Path.Combine(directory.FullName, "ReddeqsUtilitySorcery.csproj"))) directory = directory.Parent;
         var root = directory?.FullName ?? throw new InvalidOperationException("Repository missing");

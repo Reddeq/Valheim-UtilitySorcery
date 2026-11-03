@@ -25,7 +25,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var level = AbilityBalanceRuntime.Power(context.Player, AbilityIds.Telekinesis);
             var cost = AbilityBalanceRuntime.Get(context.Player, AbilityIds.Telekinesis).Drain * UnityEngine.Time.fixedDeltaTime;
             if (Concentration.ConcentrationService.Current?.CanSpend(context.Player, cost) != true)
-                return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
+                return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
             var result = TelekinesisTargeting.Resolve(context.Player, config.Range(level), out var target);
             if (!result.Success) return result;
             context.PreparedExecution = () =>

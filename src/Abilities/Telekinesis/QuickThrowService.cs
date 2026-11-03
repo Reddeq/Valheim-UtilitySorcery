@@ -45,7 +45,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             Publish(context.Player);
             var cost = AbilityBalanceRuntime.Get(context.Player, AbilityIds.Telekinesis, ModifierIds.QuickThrow).Cost;
             if(Concentration.ConcentrationService.Current?.CanSpend(context.Player, cost) != true)
-            {QuickThrowDiagnostics.AttemptFailed("InsufficientEitr");return AbilityResult.Failed(AbilityFailure.InsufficientEitr);}
+            {QuickThrowDiagnostics.AttemptFailed("InsufficientConcentration");return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);}
             var settings=QuickThrowCombatSettings.Capture(Config);
             var result=QuickThrowTargeting.Resolve(context.Player,Config.SearchRadius.Value,out var target,out var aim,settings);
             if(!result.Success){QuickThrowDiagnostics.AttemptFailed("ItemSelectionFailed:"+result.Failure);return result;}

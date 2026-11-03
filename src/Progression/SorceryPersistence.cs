@@ -128,8 +128,6 @@ namespace ReddeqsUtilitySorcery.Progression
         internal float MaximumConcentration(Player player) => CanWrite(player) ? SorceryProgression.MaxConcentration(Read(player)) : 0;
         internal float ConcentrationRegen(Player player) => CanWrite(player) ? SorceryProgression.BaseConcentrationRegen(Read(player)) : 0;
         internal bool IsAwakened(Player player) => CanWrite(player) && SorceryProgression.HasPermanentMark(Read(player));
-        internal float MarkEitrBonus(Player player, float configuredBonus) => CanWrite(player)
-            ? SorceryProgression.MarkEitrBonus(Read(player), configuredBonus) : 0f;
         internal bool IsMarkVisible(Player player) => CanWrite(player) && SorceryProgression.IsMarkVisible(Read(player));
         internal bool IsTranceUnlocked(Player player) => CanWrite(player) && Read(player).TranceUnlocked;
         // Only assembly-owned services can commit state; external/UI callers cannot supply arbitrary reward mutations.

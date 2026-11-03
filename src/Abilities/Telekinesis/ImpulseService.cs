@@ -35,7 +35,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         internal void TryEnhance(Projectile projectile, Character owner, HitData hit, ItemDrop.ItemData item, Attack attack)
         {
-            // Network observers never debit inventory/Eitr or recalculate shot damage. No
+            // Network observers never debit Concentration or recalculate shot damage. No
             // RPC accepts arbitrary damage/velocity; the normal native projectile owner acts.
             if (!Ready || busy || !projectile || !Config.Enabled.Value || !(owner is Player player)
                 || !PlayerAuthority.IsLocalOwner(player) || !PlayerAuthority.IsWorldReady || player.IsDead()
@@ -73,7 +73,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             busy = true;
             try
             {
-                committed = state.TryApply(cost, 1, () => resource.Amount(player), amount => resource.TrySpend(player, amount), amount => resource.Refund(player, amount),
+                committed = state.TryApply(cost, () => resource.Amount(player), amount => resource.TrySpend(player, amount), amount => resource.Refund(player, amount),
                     () =>
                     {
                         Velocity(projectile) = nextVelocity;

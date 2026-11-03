@@ -17,8 +17,6 @@ internal static class TelekinesisThrowChecks
             "Thin dropped weapons retain a nonzero sweep radius");
         check(Near(TelekinesisThrowMath.SweepRadius(new Vector3(float.NaN, 1, 1)), 0.03f),
             "Invalid collider dimensions cannot produce an invalid physics query");
-        check(TelekinesisBalance.AtSkill(0, 10, 5) == 10 && TelekinesisBalance.AtSkill(50, 10, 5) == 7.5f
-            && TelekinesisBalance.AtSkill(100, 10, 5) == 5, "Throw Eitr endpoints and midpoint");
         var direction = new Vector3(1, 0, 0);
         var gain = TelekinesisThrowMath.ImpulseVelocity(Vector3.zero, direction, 18, 30);
         check(gain.x == 18 && gain.y == 0 && gain.z == 0, "Throw impulse follows aim without lateral stabilization");

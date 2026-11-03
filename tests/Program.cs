@@ -149,19 +149,7 @@ internal static class Program
         Check(!AbilityResult.Failed(AbilityFailure.Rejected).Success
             && AbilityResult.Failed(AbilityFailure.Rejected).Failure == AbilityFailure.Rejected, "explicit rejection");
         Throws<ArgumentException>(() => AbilityResult.Failed(AbilityFailure.None), "failure cannot use success reason");
-        Check(ShiftBalance.Interpolate(0f, 10f, 20f) == 10f, "skill 0 range is 10 m");
-        Check(ShiftBalance.Interpolate(50f, 10f, 20f) == 15f, "skill 50 range is 15 m");
-        Check(ShiftBalance.Interpolate(100f, 10f, 20f) == 20f, "skill 100 range is 20 m");
-        Check(ShiftBalance.Interpolate(0f, 20f, 10f) == 20f, "skill 0 cost is 20 Eitr");
-        Check(ShiftBalance.Interpolate(50f, 20f, 10f) == 15f, "skill 50 cost is 15 Eitr");
-        Check(ShiftBalance.Interpolate(100f, 20f, 10f) == 10f, "skill 100 cost is 10 Eitr");
-        Check(ShiftBalance.Interpolate(25f, 20f, 10f) == 17.5f, "fractional cost remains a float");
-        Check(ShiftBalance.Interpolate(-10f, 10f, 20f) == 10f, "negative skill clamps to zero");
-        Check(ShiftBalance.Interpolate(110f, 10f, 20f) == 20f, "over-cap skill clamps to 100");
-        Check(ShiftBalance.Interpolate(50f, 4f, 8f) == 6f, "custom balance endpoints are used");
-        Throws<ArgumentOutOfRangeException>(() => ShiftBalance.Interpolate(float.NaN, 10f, 20f), "invalid skill rejected");
-        Throws<ArgumentOutOfRangeException>(() => ShiftBalance.Interpolate(0f, float.NaN, 20f), "invalid config rejected");
-        Check(default(AbilityCastSettings).EitrCost == 0f && default(AbilityCastSettings).SkillGain == 0f,
+        Check(default(AbilityCastSettings).ConcentrationCost == 0f && default(AbilityCastSettings).SkillGain == 0f,
             "existing abilities retain zero resource and XP effects");
         Throws<ArgumentOutOfRangeException>(() => new AbilityCastSettings(-1f, 0f, 0f), "negative resource cost rejected");
         Throws<ArgumentOutOfRangeException>(() => new AbilityCastSettings(0f, float.NaN, 0f), "NaN cooldown rejected");

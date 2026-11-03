@@ -9,7 +9,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal long Peer, PlayerId, PreviousOwner;
         internal TelekinesisNetworkState State = new TelekinesisNetworkState();
         internal TelekinesisPhase Phase;
-        internal float Updated, Started, LaunchRequestedAt, Launched, Skill, Radius, Mass, LastPositionAt, HeldSeconds, EitrSpent;
+        internal float Updated, Started, LaunchRequestedAt, Launched, Skill, Radius, Mass, LastPositionAt, HeldSeconds, ConcentrationSpent;
         internal int Revision, ImpactSequence, Power;
         internal Vector3 LastPosition, Origin;
         internal bool Item, Releasing;
@@ -46,7 +46,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             package.Write(Id); package.Write(Object); package.Write(Character); package.Write(Peer); package.Write(PlayerId);
             package.Write(Power); package.Write((int)Phase); package.Write(Revision); package.Write(Radius); package.Write(Mass); package.Write(Item);
-            package.Write(HeldSeconds); package.Write(EitrSpent);
+            package.Write(HeldSeconds); package.Write(ConcentrationSpent);
             package.Write((long)MinimumRevision);
             package.Write(Quick);package.Write(QuickRadius);package.Write(QuickPower);package.Write(QuickSpeed);package.Write(QuickCost);package.Write(QuickAim);
             if(Quick){Combat.Write(package);package.Write(QuickTarget);package.Write(QuickPrepareOrigin);package.Write(QuickTargetReason);}
@@ -56,7 +56,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             Id = p.ReadString(), Object = p.ReadZDOID(), Character = p.ReadZDOID(), Peer = p.ReadLong(), PlayerId = p.ReadLong(),
             Power = p.ReadInt(), Phase = (TelekinesisPhase)p.ReadInt(), Revision = p.ReadInt(), Radius = p.ReadSingle(), Mass = p.ReadSingle(), Item = p.ReadBool(),
-            HeldSeconds = p.ReadSingle(), EitrSpent = p.ReadSingle(),
+            HeldSeconds = p.ReadSingle(), ConcentrationSpent = p.ReadSingle(),
             MinimumRevision = (uint)p.ReadLong(),
             Quick=p.ReadBool(),QuickRadius=p.ReadSingle(),QuickPower=p.ReadSingle(),QuickSpeed=p.ReadSingle(),QuickCost=p.ReadSingle(),QuickAim=p.ReadVector3(),
             Updated = Time.realtimeSinceStartup

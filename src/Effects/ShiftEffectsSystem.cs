@@ -17,7 +17,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private readonly ShiftAudioSystem audio;
         private readonly ShiftVfxSystem vfx;
         private bool disposed;
-        internal float MaximumShiftRange => Mathf.Max(config.ShiftBaseDistance.Value, config.ShiftMaxDistance.Value);
+        internal float MaximumShiftRange => AbilityBalance.Calculate(AbilityIds.Shift, null, Progression.SorceryProgression.MaximumElementLevel, 0).Range;
         internal float MaximumDefensiveRange
         {
             get

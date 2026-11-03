@@ -11,7 +11,7 @@ namespace ReddeqsUtilitySorcery.Abilities
         NoAbilitySelected,
         Rejected,
         UnexpectedError,
-        InsufficientEitr,
+        InsufficientConcentration,
         OnCooldown,
         InvalidTarget,
         Pending

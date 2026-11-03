@@ -48,8 +48,6 @@ internal static class QuickThrowChecks
         check(heavy>0&&heavy<50,"Quick Throw: heavy objects receive less acceleration");
         check((new Vector3(5,0,0)+TelekinesisThrowMath.ImpulseVelocity(new Vector3(5,0,0),Vector3.right,200,50)).magnitude<=50.001f,"Quick Throw: separate velocity cap bounds resulting speed");
         check(TelekinesisThrowMath.Damage(20,50,0.15f,0.5f,2,250)==250,"Quick Throw: existing impact damage cap remains effective at high speed");
-        foreach(var world in new[]{0f,0.5f,1f,2f})check(QuickThrowSelection.ActualCost(20,world)==20*world,"Quick Throw: actual Eitr gate applies world multiplier once: "+world);
-        check(float.IsNaN(QuickThrowSelection.ActualCost(20,float.NaN))&&float.IsNaN(QuickThrowSelection.ActualCost(-1,1)),"Quick Throw: invalid resource settings reject launch");
         var book=new TelekinesisReservationBook();
         check(book.Reserve(10,"first","flight-a")&&!book.Reserve(20,"first","flight-b"),"Quick Throw: competing players cannot reserve the same object");
         book.ReleasePlayer(10,"flight-a");
@@ -119,7 +117,7 @@ internal static class QuickThrowChecks
         var root=new DirectoryInfo(AppContext.BaseDirectory);while(root!=null&&!File.Exists(Path.Combine(root.FullName,"ReddeqsUtilitySorcery.csproj")))root=root.Parent;
         var file=new ConfigFile(Path.Combine(root.FullName,".tools/quick-throw-check.cfg"),false){SaveOnConfigSet=false};
         Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.QuickThrowConfig",true),BindingFlags.Instance|BindingFlags.NonPublic,null,new object[]{file},null);
-        foreach(var expected in new[]{("HoldThreshold",0.7f),("SearchRadius",10f),("EitrCostAtSkill0",20f),("EitrCostAtSkill100",10f),("LaunchPowerAtSkill0",40f),("LaunchPowerAtSkill100",80f),("LaunchSpeedLimit",80f),("SkillGain",1f)})
+        foreach(var expected in new[]{("HoldThreshold",0.7f),("SearchRadius",10f),("ConcentrationCostAtSkill0",20f),("ConcentrationCostAtSkill100",10f),("LaunchPowerAtSkill0",40f),("LaunchPowerAtSkill100",80f),("LaunchSpeedLimit",80f),("SkillGain",1f)})
         {
             var entry=file["QuickThrow",expected.Item1];
             check(entry.DefaultValue.Equals(expected.Item2)&&!entry.Description.AcceptableValues.IsValid(float.NaN)

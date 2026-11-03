@@ -26,7 +26,7 @@ internal static class ShockwaveChecks
         var payment = new ImpulsePayment(); var eitr = 20f; var messageId = Guid.NewGuid(); var committedWaves = 0;
         void Enhance(ImpulsePayment receipt, bool fail = false)
         {
-            var committed = receipt.TryApply(10, 1, () => eitr, cost => eitr -= cost, cost => eitr += cost,
+            var committed = receipt.TryApply(10, () => eitr, cost => eitr -= cost, cost => eitr += cost,
                 () => { if (fail) throw new InvalidOperationException("test rollback"); }, () => { });
             if (committed && state.Admit(Event(ShockwaveAction.ImpulseProjectile, operation: messageId), Vector3.zero, 1) >= 0) committedWaves++;
         }

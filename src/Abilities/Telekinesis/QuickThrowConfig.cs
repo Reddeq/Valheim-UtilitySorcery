@@ -6,7 +6,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     internal sealed class QuickThrowConfig
     {
         internal readonly ConfigEntry<bool> Enabled, EnableVfx, DebugLogging;
-        internal readonly ConfigEntry<float> HoldThreshold, SearchRadius, EitrCostAtSkill0, EitrCostAtSkill100, LaunchPowerAtSkill0, LaunchPowerAtSkill100, MaximumLaunchSpeed, SkillGain;
+        internal readonly ConfigEntry<float> HoldThreshold, SearchRadius, SkillGain;
         internal readonly ConfigEntry<int> UnlockCost;
         internal readonly ConfigEntry<bool> CombatDiagnostics,CombatDebugVisuals,NearMissAssistEnabled,NearMissSmallTargetOnly;
         internal readonly ConfigEntry<float> SteeringMassInfluence,SteeringMaximumTotalAngle,CloseRangeSteeringDistance,
@@ -20,11 +20,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             Enabled=ConfigBindings.Server(file,section,"Enabled",true,"Enable Quick Throw.");
             HoldThreshold=Bind(file,"HoldThreshold",0.7f,0.1f,5,"Ability key hold duration in seconds.");
             SearchRadius=Bind(file,"SearchRadius",10,1,30,"Search radius from player to closest object surface.");
-            EitrCostAtSkill0=Bind(file,"EitrCostAtSkill0",20,0,1000,"Launch Eitr at Telekinesis skill 0, before world multiplier.");
-            EitrCostAtSkill100=Bind(file,"EitrCostAtSkill100",10,0,1000,"Launch Eitr at skill 100.");
-            LaunchPowerAtSkill0=Bind(file,"LaunchPowerAtSkill0",40,1,200,"Reference-mass impulse velocity gain at skill 0.");
-            LaunchPowerAtSkill100=Bind(file,"LaunchPowerAtSkill100",80,1,200,"Reference-mass impulse velocity gain at skill 100.");
-            MaximumLaunchSpeed=Bind(file,"LaunchSpeedLimit",80,1,200,"Maximum commanded launch speed; permits the full skill-scaled impulse.");
             SkillGain=Bind(file,"SkillGain",1,0,100,"Native Telekinesis XP per successful Quick Throw, including misses.");
             UnlockCost=ConfigBindings.Server(file,section,"UnlockCost",5,new ConfigDescription("Weightless Dust required to learn Quick Throw.",new AcceptableValueRange<int>(1,100)));
             EnableVfx=file.Bind(section,"EnableVfx",true,"Show the local cyan launch accent.");
@@ -55,8 +50,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             PreLaunchLiftDuration=Bind(file,"PreLaunchLiftDuration",0.18f,0.08f,0.5f,"Preparation movement duration in seconds.");
             ImprovedLineOfSightEnabled=ConfigBindings.Server(file,section,"ImprovedLineOfSightEnabled",true,"Check visible object surfaces and a safe lift corridor around minor terrain obstruction.");
         }
-        internal float Cost(float skill) => AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.QuickThrow, 1, skill).Cost;
-        internal float Power(float skill) => AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.QuickThrow, 1, skill).ThrowSpeed;
         private static ConfigEntry<float> Bind(ConfigFile file,string key,float value,float min,float max,string description) =>
             ConfigBindings.Server(file,SorceryConfigSections.QuickThrow,key,value,new ConfigDescription(description,new FiniteRange(min,max,value)));
         private sealed class FiniteRange : AcceptableValueRange<float>

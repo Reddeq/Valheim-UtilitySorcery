@@ -166,7 +166,7 @@ namespace ReddeqsUtilitySorcery.Input
                         + "; ability=" + controller.SelectedAbilityId
                         + "; successes=" + controller.SuccessfulCastCount
                         + "; xpGrants=" + controller.XpGrantCount
-                        + "; spent=" + controller.LastEitrSpent
+                        + "; spent=" + controller.LastConcentrationSpent
                         + "; controllers=" + localPlayer.GetComponents<AbilityController>().Length);
                 if (debug) logger.LogInfo("[DEBUG] Use: " + result.Failure + "; selected=" + controller.SelectedAbilityId);
             }
