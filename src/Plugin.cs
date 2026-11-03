@@ -85,7 +85,8 @@ namespace ReddeqsUtilitySorcery
                     skillIcons = new TranceAssetRegistry(Logger, effectRegistry, bakeRuneColors: true);
                 var skills = AbilitySkills.Register(skillIcons != null ? skillIcons.Rune : (Func<string, Sprite>)null);
                 var progression = new SorceryPersistence(Logger);
-                AbilityBalanceRuntime.Initialize(progression, skills);
+                var levelRules = new LevelProgressionRules(Config);
+                AbilityBalanceRuntime.Initialize(progression, skills, levelRules);
                 concentration = gameObject.AddComponent<Concentration.ConcentrationService>();
                 concentration.Initialize(progression, Logger);
                 concentration.Maximum = progression.MaximumConcentration;
@@ -131,6 +132,7 @@ namespace ReddeqsUtilitySorcery
                 if (config.DebugAbilityCount.Value > 1) abilities.Register(new DebugAbility(true, Logger));
                 var access = new TranceAccessService(progression, config);
                 var progressionService = new ProgressionService(progression, abilities, config);
+                var upgrades = new LevelProgressionService(levelRules, progression, access, progressionService, abilities);
                 var resources = new ResourceProgressionService(progression, progressionService, access, earlyConfig, Logger);
                 resources.Register(new ResourceProgressionService.Requirement
                 {
@@ -180,7 +182,7 @@ namespace ReddeqsUtilitySorcery
                 progressionDebug = gameObject.AddComponent<ProgressionDebugNetwork>();
                 progressionDebug.Initialize(config, progressionService, Logger);
                 CommandManager.Instance.AddConsoleCommand(new DebugSkillCommand(skills, Logger, progression, progressionService,
-                    () => config.EnableDebugCommands.Value));
+                    () => config.EnableDebugCommands.Value, upgrades));
 
                 // Headless servers register content/hooks, but never initialize local input.
                 if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null

@@ -16,16 +16,18 @@ namespace ReddeqsUtilitySorcery.Debugging
         private readonly SkillService skills;
         private readonly ManualLogSource logger;
         private readonly System.Func<bool> enabled;
+        private readonly LevelProgressionService upgrades;
         public override string Name => "rus_debug";
         public override string Help => Localization.SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.DebugSkillHelp);
 
-        public DebugSkillCommand(SkillService skills, ManualLogSource logger, SorceryPersistence progression, ProgressionService service, System.Func<bool> enabled)
+        public DebugSkillCommand(SkillService skills, ManualLogSource logger, SorceryPersistence progression, ProgressionService service, System.Func<bool> enabled, LevelProgressionService upgrades = null)
         {
             this.skills = skills;
             this.progression = progression;
             this.service = service;
             this.logger = logger;
             this.enabled = enabled;
+            this.upgrades = upgrades;
         }
 
         public override void Run(string[] args)
@@ -38,6 +40,11 @@ namespace ReddeqsUtilitySorcery.Debugging
                 return;
             }
 
+            if (args.Length == 2 && args[0] == "fragments" && long.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out var fragments))
+            {
+                logger.LogInfo("[DEBUG] Test fragments granted=" + (upgrades?.GrantDebugFragments(player, fragments) == true));
+                return;
+            }
             if (args.Length == 2 && args[0] == "learn" && args[1] == AbilityIds.Telekinesis)
             {
                 var learned = service.RequestDebug(player, DebugProgressionOperation.UnlockAbility, AbilityIds.Telekinesis);
