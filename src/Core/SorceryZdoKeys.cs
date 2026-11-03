@@ -76,21 +76,17 @@ namespace ReddeqsUtilitySorcery.Core
             public const string Seed = "reddeq.utilitysorcery.zdo.dream.seed";
             public const string Origin = "reddeq.utilitysorcery.zdo.dream.origin";
             public const string Permit = "reddeq.utilitysorcery.zdo.dream.permit";
-            public const string Slot = "reddeq.utilitysorcery.zdo.dream.slot";
             public const string Size = "reddeq.utilitysorcery.zdo.dream.size";
-            public const string Session = "reddeq.utilitysorcery.zdo.dream.session";
-            public const string Owner = "reddeq.utilitysorcery.zdo.dream.owner";
         }
     }
 
     public static class SorcerySaveKeys
     {
-        // Schema versions live in the serialized documents (progression v5; dream session v1).
+        // Schema versions live in the serialized documents (progression v5; dream run v1).
         public const string Progression = "reddeq.utilitysorcery.save.progression";
         public const string Concentration = "reddeq.utilitysorcery.save.concentration";
         public const string ProgressionBackup = "reddeq.utilitysorcery.save.progression_backup";
         public const string ProgressionV4Backup = "reddeq.utilitysorcery.save.progression_backup_vfour";
-        public const string Dream = "reddeq.utilitysorcery.save.dream";
         public const string DreamRuns = "reddeq.utilitysorcery.save.dream_runs";
         public const string DreamDeaths = "reddeq.utilitysorcery.save.dream_deaths";
     }

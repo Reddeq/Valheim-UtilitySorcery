@@ -80,7 +80,6 @@ Valheim не запускался. Осталась ручная проверк�
 - `docs/config_example.cfg`
 - `docs/CONFIG_HOT_RELOAD.md`
 - `docs/DEFENSIVE_SHIFT.md`
-- `docs/DREAM_SYSTEM_MVP.md`
 - `docs/DYNAMIC_MARK_RUNES.md`
 - `docs/PERMANENT_MARK.md`
 - `docs/IDENTIFIER_AUDIT.md`

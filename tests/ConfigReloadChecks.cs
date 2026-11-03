@@ -43,8 +43,6 @@ internal static class ConfigReloadChecks
             check(obsolete.Count == 0, "obsolete config entries retain compatibility");
             check(ConfigReloadValidation.Timing(balance.Definition) == ConfigApplyTiming.NextAction, "Shift balance applies on next cast");
             check(ConfigReloadValidation.Timing(count.Definition) == ConfigApplyTiming.Restart, "debug ability registration requires restart");
-            check(ConfigReloadValidation.Timing(new ConfigDefinition("DreamSystem", "PotionRecipeEnabled")) == ConfigApplyTiming.Restart, "dream recipe registration requires restart");
-            check(ConfigReloadValidation.Timing(new ConfigDefinition("DreamSystem", "PotionRecipeEnabled")) == ConfigApplyTiming.Restart, "Dream Potion recipe registration requires restart");
             check(ConfigReloadValidation.Timing(new ConfigDefinition("RunicDeer", "SpawnChance")) == ConfigApplyTiming.Immediate, "RunicDeer spawn settings refresh without a second watcher");
             check(ConfigReloadValidation.Timing(new ConfigDefinition("RunicBear", "StoneRingDamage")) == ConfigApplyTiming.NextAction, "bear balance is snapshotted per cast through the existing reload service");
             check(ConfigReloadValidation.Timing(new ConfigDefinition("RunicBear", "StoneRingSlowEnabled")) == ConfigApplyTiming.Immediate, "bindings can be disabled during an active volley");
@@ -67,8 +65,6 @@ internal static class ConfigReloadChecks
                 check(failed, "bear minimum and maximum distances are validated together before live reload");
             }
             check(ConfigReloadValidation.Timing(new ConfigDefinition("Debug", "EnableCommands")) == ConfigApplyTiming.Immediate, "debug command gate changes live");
-            check(ConfigReloadValidation.Timing(new ConfigDefinition("DreamSystem", "RoomSize")) == ConfigApplyTiming.Restart, "dream layout stays fixed until restart");
-            check(ConfigReloadValidation.Timing(new ConfigDefinition("DreamSystem", "PotionDuration")) == ConfigApplyTiming.NextAction, "new dream potion duration applies on next consumption");
             File.WriteAllText(path, "[Shift]\nProbeDepth = 16\n");
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {

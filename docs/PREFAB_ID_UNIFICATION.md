@@ -74,7 +74,6 @@
 - `tests/Program.cs`
 - `README.md`
 - `docs/PERMANENT_MARK.md`
-- `docs/DREAM_SYSTEM_MVP.md`
 - `docs/PERMANENT_MARK.md`
 - `docs/ITEM_ICONS.md`
 - `docs/MILESTONE_10_MULTIPLAYER.md`

@@ -81,8 +81,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             var room = ZDOMan.instance.CreateNewZDO(assignment.position, SorceryPrefabIds.World.DreamRoom.GetStableHashCode());
             room.SetPrefab(SorceryPrefabIds.World.DreamRoom.GetStableHashCode());
             room.Persistent = true; room.SetType(ZDO.ObjectType.Solid); room.SetRotation(Quaternion.identity);
-            room.Set(SorceryZdoKeys.Dream.Slot, assignment.slot); room.Set(SorceryZdoKeys.Dream.Size, assignment.size);
-            room.Set(SorceryZdoKeys.Dream.Owner, run.player); room.Set(SorceryZdoKeys.Dream.Session, run.id);
+            room.Set(SorceryZdoKeys.Dream.Size, assignment.size);
             Tag(room, run); room.Set(SeedTag, run.seed); Track(room);
             foreach (var saved in run.objects)
             {

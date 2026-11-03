@@ -97,7 +97,6 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (hold || !(user is Player player) || player != Player.m_localPlayer) return false;
             if (DreamRunManager.Current?.Active == true) DreamRunManager.Current.ChooseExit();
-            else DreamManager.Current?.RequestExit();
             return true;
         }
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;

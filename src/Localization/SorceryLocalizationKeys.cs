@@ -100,7 +100,6 @@ namespace ReddeqsUtilitySorcery.Localization
         public static class Dreams
         {
             public const string Ready = "$reddequs_dream_ready";
-            public const string Choice = "$reddequs_dream_choice";
             public const string Continue = "$reddequs_dream_continue";
             public const string Resume = "$reddequs_dream_resume";
             public const string Floor = "$reddequs_dream_floor";
@@ -109,7 +108,6 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string EntryFailed = "$reddequs_dream_entry_failed";
             public const string EntryInvalid = "$reddequs_dream_entry_invalid";
             public const string ExitAction = "$reddequs_dream_exit_action";
-            public const string SessionBusy = "$reddequs_dream_session_busy";
             public const string SessionEntered = "$reddequs_dream_session_entered";
             public const string SessionReturned = "$reddequs_dream_session_returned";
         }

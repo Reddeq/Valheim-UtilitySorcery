@@ -4,7 +4,6 @@ using System.Runtime.Serialization;
 
 namespace ReddeqsUtilitySorcery.Dreams
 {
-    // Separate from the v1 DreamSession recovery format, which remains readable.
     internal enum DreamRunState { Preparing, Entering, Active, Suspended, Returning, RewardPending, DeathPending, Completed }
     [Serializable, DataContract]
     internal sealed class DreamRun

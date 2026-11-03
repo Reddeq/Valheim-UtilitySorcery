@@ -13,7 +13,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static DreamRunManager Current { get; private set; }
         internal readonly DreamTeleportService Teleport = new DreamTeleportService();
         private readonly DreamBedEntry bedEntry = new DreamBedEntry();
-        private DreamConfig config;
+        private Func<bool> debugEnabled;
         private ManualLogSource log;
         private SorceryPersistence progression;
         private ZRoutedRpc router;
@@ -59,24 +59,24 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal bool Choosing { get; private set; }
         internal void CancelChoice() => Choosing = false;
         internal void Choose(bool wake) { if (!Choosing) return; Choosing = false; Action(wake ? "wake" : "next"); }
-        internal bool CanResume => config.Enabled.Value && initialized && !brokenArchive && run != null && run.state == DreamRunState.Suspended;
-        internal bool CanConsume(Player local) => config.Enabled.Value && PlayerAuthority.IsLocalOwner(local) && context == null && !returning;
+        internal bool CanResume => initialized && !brokenArchive && run != null && run.state == DreamRunState.Suspended;
+        internal bool CanConsume(Player local) => PlayerAuthority.IsLocalOwner(local) && context == null && !returning;
         internal Vector3? OrdinarySavePosition => returning && run != null ? (Vector3?)run.origin : null;
-        internal void Initialize(DreamConfig config, SorceryPersistence progression, ManualLogSource log)
-        { this.config = config; this.progression = progression; this.log = log; Current = this; }
+        internal void Initialize(SorceryPersistence progression, Func<bool> debugEnabled, ManualLogSource log)
+        { this.debugEnabled = debugEnabled; this.progression = progression; this.log = log; Current = this; }
         internal void UnsupportedSaveLayout() => log?.LogError("[DreamRun] Unsupported native Player.Save format/layout; dream entry disabled, ordinary save method left unchanged.");
         private long Server => ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance.GetServerPeer()?.m_uid ?? 0;
-        internal bool DebugAllowed => config.Debug.Value && PlayerAuthority.IsLocalOwner(Player.m_localPlayer) && ZNet.instance
+        internal bool DebugAllowed => debugEnabled() && PlayerAuthority.IsLocalOwner(Player.m_localPlayer) && ZNet.instance
             && (ZNet.instance.IsServer() || Jotunn.Managers.SynchronizationManager.Instance.PlayerIsAdmin);
         private void Update()
         {
-            if (config == null) return;
+            if (debugEnabled == null) return;
             if (!ZNet.instance || !ZNetScene.instance || ZRoutedRpc.instance == null)
             { if (router != null) ResetWorld(); return; }
             if (router != ZRoutedRpc.instance)
             {
                 ResetWorld(); router = ZRoutedRpc.instance;
-                server = new DreamRunServer(config, log, router);
+                server = new DreamRunServer(debugEnabled, log, router);
                 router.Register<ZPackage>(SorceryRpcIds.DreamRun.Request, server.Receive);
                 router.Register<ZPackage>(SorceryRpcIds.DreamRun.Reply, Receive);
             }
@@ -168,7 +168,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal bool RequestBed(Bed source, Player local)
         {
-            if (!config.Enabled.Value || !PlayerAuthority.IsLocalOwner(local)) return false;
+            if (!PlayerAuthority.IsLocalOwner(local)) return false;
             if (local != player || !initialized || brokenArchive || context != null || pending != null || !source || !source.m_spawnPoint
                 || local.IsDead() || local.GetHealth() <= 0 || local.IsTeleporting() || local.IsAttached() || local.InCutscene()
                 || !PrivateArea.CheckAccess(source.transform.position, 0f, true, false))
@@ -185,7 +185,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (router == null || !player || pending != null) return;
             pending = Guid.NewGuid().ToString("N"); pendingOp = operation;
             var package = Packet(operation, pending); body?.Invoke(package);
-            requestBytes = package.GetArray(); deadline = Time.realtimeSinceStartup + config.Timeout.Value * 2;
+            requestBytes = package.GetArray(); deadline = Time.realtimeSinceStartup + DreamSettings.TransitionTimeout * 2;
             nextRetry = Time.realtimeSinceStartup + 1; Send(requestBytes);
         }
         private ZPackage Packet(string op, string request)
@@ -287,9 +287,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (toRoom)
             {
-                if (!Teleport.Begin(player, run.character.position, Quaternion.identity, Teleport.Room, true, config.Timeout.Value)) SuspendAndReturn();
+                if (!Teleport.Begin(player, run.character.position, Quaternion.identity, Teleport.Room, true, DreamSettings.TransitionTimeout)) SuspendAndReturn();
             }
-            else if (!Teleport.Begin(player, run.origin, Quaternion.Euler(0, run.heading, 0), default, false, config.Timeout.Value)) RetryReturn();
+            else if (!Teleport.Begin(player, run.origin, Quaternion.Euler(0, run.heading, 0), default, false, DreamSettings.TransitionTimeout)) RetryReturn();
         }
         internal void BeforeTeleportMove(Player local, float timer) => bedEntry.BeforeMove(local, timer);
         internal void SuspendAndReturn(bool capture = true)
@@ -308,7 +308,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             Teleport.Protect(player); bedEntry.Stop();
             context?.Restore(); context = null;
             entering = false; returning = true; returnAttempt = 0;
-            if (!DreamManager.Ordinary(run.origin)) run.origin = DreamManager.Fallback();
+            if (!DreamTeleportService.Ordinary(run.origin)) run.origin = DreamTeleportService.Fallback();
             try { PersistProfile(); }
             catch (Exception e) { log.LogError("[DreamRun] Profile flush failed during recovery; last pre-entry profile remains authoritative: " + e); }
             StartTeleport(false);
@@ -316,10 +316,10 @@ namespace ReddeqsUtilitySorcery.Dreams
         private void RetryReturn()
         {
             returnAttempt++;
-            var target = returnAttempt < 9 ? (Vector3)run.origin + new Vector3(Mathf.Cos(returnAttempt) * 3, 1, Mathf.Sin(returnAttempt) * 3) : DreamManager.Fallback();
+            var target = returnAttempt < 9 ? (Vector3)run.origin + new Vector3(Mathf.Cos(returnAttempt) * 3, 1, Mathf.Sin(returnAttempt) * 3) : DreamTeleportService.Fallback();
             if (returnAttempt >= 9 && ZNetScene.instance.IsAreaReady(target) && ZoneSystem.instance.GetGroundHeight(target, out var height)) target.y = height + 0.15f;
             if (DreamTeleportService.SafeSurface(target, out var safe)) target = safe;
-            Teleport.Begin(player, target, Quaternion.Euler(0, run.heading, 0), default, false, config.Timeout.Value);
+            Teleport.Begin(player, target, Quaternion.Euler(0, run.heading, 0), default, false, DreamSettings.TransitionTimeout);
         }
         private void FinishReturn()
         {

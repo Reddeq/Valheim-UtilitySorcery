@@ -43,7 +43,7 @@ namespace ReddeqsUtilitySorcery
         private SorceryAwakeningService awakening;
         private Concentration.ConcentrationService concentration;
         private SorceryDust sorceryDust;
-        private DreamManager dreams;
+        private DreamDungeonBuilder dreamDungeon;
         private DreamRunManager dreamRuns;
         private DreamRunUI dreamUI;
         private DreamPotion dreamPotion;
@@ -75,10 +75,8 @@ namespace ReddeqsUtilitySorcery
                 effectRegistry.Register(AbilityIds.Shift, new AbilityEffectDefinition(new Color(164f/255f,117f/255f,1f), new Color(0.8f,0.65f,1f), new Color(0.9f,0.8f,1f), SorceryAssets.Textures.ShiftRune));
                 effectRegistry.Register(AbilityIds.Telekinesis, new AbilityEffectDefinition(new Color(85f/255f,207f/255f,1f), new Color(0.1f,0.35f,1f), new Color(0.8f,0.95f,1f), SorceryAssets.Textures.TelekinesisRune));
                 SorceryLocalization.Initialize(Logger);
-                var dreamConfig = new DreamConfig(Config);
-                dreams = gameObject.AddComponent<DreamManager>();
-                dreams.Initialize(dreamConfig, Logger);
-                dreamPotion = new DreamPotion(dreamConfig, Logger);
+                dreamDungeon = new DreamDungeonBuilder(Logger);
+                dreamPotion = new DreamPotion(Logger);
                 var abilities = new AbilityRegistry(message => Logger.LogError(message));
                 shiftEffects = new ShiftEffectsSystem(config, Logger, abilities);
                 // Skills reuse the exact ability rune loader, including local overrides.
@@ -89,7 +87,7 @@ namespace ReddeqsUtilitySorcery
                 var skills = AbilitySkills.Register(skillIcons != null ? skillIcons.Rune : (Func<string, Sprite>)null);
                 var progression = new SorceryPersistence(Logger);
                 dreamRuns = gameObject.AddComponent<DreamRunManager>();
-                dreamRuns.Initialize(dreamConfig, progression, Logger);
+                dreamRuns.Initialize(progression, () => config.EnableDebugCommands.Value, Logger);
                 var levelRules = new LevelProgressionRules(Config);
                 AbilityBalanceRuntime.Initialize(progression, skills);
                 concentration = gameObject.AddComponent<Concentration.ConcentrationService>();
@@ -215,7 +213,6 @@ namespace ReddeqsUtilitySorcery
                 configReload = new ConfigReloadService(Config, Logger, changed =>
                 {
                     if (sorceryUI) sorceryUI.RefreshConfiguration();
-                    if (changed.Contains(dreamConfig.Duration.Definition)) dreamPotion.ApplyConfiguration();
                     if (changed.Any(key => key.Section == SorceryConfigSections.SorcerersMarkVisual)) markVisualAssets.ApplyConfiguration();
                     if (changed.Any(key => key.Section == SorceryConfigSections.Food)) earlyItems.ApplyConfiguration();
                     if (changed.Any(key => key.Section == SorceryConfigSections.RunicDeer)) runicDeer.ApplyConfiguration();
@@ -261,7 +258,7 @@ namespace ReddeqsUtilitySorcery
             if (bearDebug) { bearDebug.enabled = false; Destroy(bearDebug); }
             if (deerDebug) { deerDebug.enabled = false; Destroy(deerDebug); }
             dreamPotion?.Dispose();
-            if (dreams) { dreams.enabled = false; Destroy(dreams); }
+            dreamDungeon?.Dispose();
             TelekinesisImpactHandler.StopAll();
             impulse?.Dispose();
             recall?.Dispose();

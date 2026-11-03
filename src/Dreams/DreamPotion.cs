@@ -11,12 +11,11 @@ namespace ReddeqsUtilitySorcery.Dreams
 {
     internal sealed class DreamPotion : IDisposable
     {
-        private readonly DreamConfig config;
         private readonly ManualLogSource log;
         private StatusEffect effect;
-        internal DreamPotion(DreamConfig config, ManualLogSource log)
+        internal DreamPotion(ManualLogSource log)
         {
-            this.config = config; this.log = log;
+            this.log = log;
             PrefabManager.OnVanillaPrefabsAvailable += Register;
         }
         private void Register()
@@ -31,7 +30,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 effect = ScriptableObject.CreateInstance<StatusEffect>();
                 effect.name = SorceryPrefabIds.Effects.Dreaming; effect.m_name = SorceryLocalizationKeys.Effects.DreamingName;
                 effect.m_tooltip = SorceryLocalizationKeys.Items.DreamPotionDescription;
-                effect.m_icon = shared.m_icons[0]; effect.m_ttl = config.Duration.Value;
+                effect.m_icon = shared.m_icons[0]; effect.m_ttl = DreamSettings.PotionDuration;
                 if (!ItemManager.Instance.AddStatusEffect(new CustomStatusEffect(effect, false))) throw new InvalidOperationException("Dream effect registration rejected.");
                 shared.m_consumeStatusEffect = effect;
                 shared.m_food = 0; shared.m_foodStamina = 0; shared.m_foodEitr = 0;
@@ -45,14 +44,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             finally { PrefabManager.OnVanillaPrefabsAvailable -= Register; }
         }
         public void Dispose() => PrefabManager.OnVanillaPrefabsAvailable -= Register;
-        // Mutate the registered template only. Already consumed effects retain their timer.
-        internal void ApplyConfiguration() { if (effect) effect.m_ttl = config.Duration.Value; }
         // Native inventory/SE ownership is client-side in Valheim. Observe successful
         // native consumption, rather than duplicating its animation/removal pipeline.
         [HarmonyPatch(typeof(Player), nameof(Player.ConsumeItem))]
         private static class Consumption
         {
-            // No public consume veto: old potions must remain items without opening an unfinished dream.
             private static bool Prefix(Player __instance, ItemDrop.ItemData item, ref bool __result)
             {
                 if (item?.m_dropPrefab?.name != SorceryPrefabIds.Items.DreamPotion) return true;

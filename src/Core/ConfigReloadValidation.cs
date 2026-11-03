@@ -12,12 +12,7 @@ namespace ReddeqsUtilitySorcery.Core
     {
         internal static ConfigApplyTiming Timing(ConfigDefinition definition)
         {
-            if (definition.Section == SorceryConfigSections.DreamSystem && definition.Key == "PotionRecipeEnabled") return ConfigApplyTiming.Restart;
-            if (definition.Section == SorceryConfigSections.Debug && definition.Key == "AbilityCount"
-                || definition.Section == SorceryConfigSections.DreamSystem && (definition.Key == "InstanceCount"
-                || definition.Key == "RoomSize" || definition.Key == "DungeonBaseHeight"
-                || definition.Key == "InstanceSpacing" || definition.Key == "DungeonBaseX"
-                || definition.Key == "DungeonBaseZ")) return ConfigApplyTiming.Restart;
+            if (definition.Section == SorceryConfigSections.Debug && definition.Key == "AbilityCount") return ConfigApplyTiming.Restart;
             if (definition.Section == SorceryConfigSections.Recall && definition.Key != "Enabled"
                 || definition.Section == SorceryConfigSections.Suspension && (definition.Key == "ActivationHoldSeconds" || definition.Key == "UnlockCost")
                 || definition.Section==SorceryConfigSections.QuickThrow&&definition.Key!="Enabled"&&definition.Key!="EnableVfx"
@@ -26,9 +21,7 @@ namespace ReddeqsUtilitySorcery.Core
                 || definition.Section == SorceryConfigSections.RunicBear && definition.Key != "PassiveVfxEnabled"
                     && definition.Key != "StoneRingSlowEnabled" && definition.Key != "StoneRingSlowVfxEnabled"
                 || definition.Section == SorceryConfigSections.MarkAbilityReaction && (definition.Key == "InstantDuration"
-                || definition.Key == "ActiveColor")
-                || definition.Section == SorceryConfigSections.DreamSystem && (definition.Key == "PotionDuration"
-                || definition.Key == "TeleportTimeout")) return ConfigApplyTiming.NextAction;
+                || definition.Key == "ActiveColor")) return ConfigApplyTiming.NextAction;
             return ConfigApplyTiming.Immediate;
         }
 

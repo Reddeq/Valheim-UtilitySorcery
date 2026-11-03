@@ -55,6 +55,12 @@ internal static class DreamPersistenceChecks
         check(customDataRead >= 0 && load.Body.Instructions.Skip(customDataRead).Take(5).Any(i => i.Operand is MethodReference m && m.Name == "set_Item"),
             "Native Player.Load rehydrates customData entries from the profile package after load prefixes");
         using var mod = AssemblyDefinition.ReadAssembly(typeof(DreamCodec).Assembly.Location);
+        var oldTypes = new[] { "DreamManager", "DreamServer", "DreamSession", "DreamInstanceManager", "DreamConfig", "DreamDebugCommands" };
+        check(!mod.MainModule.Types.Any(t => oldTypes.Contains(t.Name)), "Legacy dream lifecycle and configuration types are absent from the built mod");
+        var literals = mod.MainModule.Types.SelectMany(t => t.Methods).Where(m => m.HasBody)
+            .SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<string>().ToArray();
+        check(!literals.Any(s => s == "reddeq.utilitysorcery.save.dream" || s.StartsWith("reddeq.utilitysorcery.rpc.dream.")),
+            "Legacy dream save marker and RPC handlers are absent from production");
         var context = mod.MainModule.Types.Single(t => t.Name == "DreamCharacterContext");
         check(!context.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<MethodReference>()
             .Any(m => m.DeclaringType.Name == "Player" && m.Name == "Load"), "Dream context never restores an old full Player.Load snapshot");

@@ -9,12 +9,10 @@ namespace ReddeqsUtilitySorcery.Dreams
     internal sealed class DreamWorldStore
     {
         private readonly string path;
-        private readonly DreamConfig config;
         internal DreamRunJournal Journal { get; private set; }
         internal readonly DreamFloorManager Floors;
-        internal DreamWorldStore(DreamConfig config)
+        internal DreamWorldStore()
         {
-            this.config = config;
             var directory = Path.Combine(Paths.ConfigPath, "UtilitySorceryDreams"); Directory.CreateDirectory(directory);
             path = Path.Combine(directory, ZNet.instance.GetWorldUID() + ".runs");
             Journal = File.Exists(path) ? DreamCodec.Decode<DreamRunJournal>(File.ReadAllText(path)) : new DreamRunJournal { world = ZNet.instance.GetWorldUID() };
@@ -38,10 +36,10 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             var existing = Journal.assignments.Find(a => a.player == player);
             if (existing != null) return existing;
-            for (int slot = 0; slot < config.Count.Value; slot++)
+            for (int slot = 0; slot < DreamSettings.InstanceCount; slot++)
             {
                 if (Journal.assignments.Exists(a => a.slot == slot)) continue;
-                var assignment = new DreamAssignment { player = player, slot = slot, position = config.RunPosition(slot), size = config.Size.Value };
+                var assignment = new DreamAssignment { player = player, slot = slot, position = DreamSettings.Position(slot), size = DreamSettings.RoomSize };
                 if (Journal.assignments.Exists(other => Vector3.Distance(assignment.position, other.position) < 1024) || !Floors.IsVacant(assignment)) continue;
                 Journal.assignments.Add(assignment);
                 try { Save(); } catch { Journal.assignments.Remove(assignment); throw; }

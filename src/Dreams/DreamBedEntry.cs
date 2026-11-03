@@ -19,7 +19,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             // Same attachment, offset and replicated pose as Bed.Interact, but never
             // set s_inBed or call SetSleeping: neither night skip nor spawn changes.
             player.AttachStart(bed.m_spawnPoint, bed.gameObject, true, false, false,
-                DreamIds.BedAnimation, new Vector3(0, 0.5f, 0), null);
+                "attach_bed", new Vector3(0, 0.5f, 0), null);
             Waiting = player.IsAttached();
             readyAt = Time.realtimeSinceStartup + LieDownSeconds;
             return Waiting;

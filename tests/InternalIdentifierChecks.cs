@@ -134,7 +134,7 @@ internal static class InternalIdentifierChecks
         var path = Path.Combine(root, ".tools", "identifier-config-check-" + Guid.NewGuid().ToString("N") + ".cfg");
         var config = new ConfigFile(path, false) { SaveOnConfigSet = false };
         foreach (var name in new[] { "Core.ModConfig", "Progression.EarlyProgressionConfig", "Creatures.RunicDeerConfig", "Creatures.RunicBearConfig",
-            "Dreams.DreamConfig", "Equipment.SorcerersMarkVisualConfig", "Equipment.MarkAbilityReactionConfig", "Equipment.PassiveIndicatorConfig",
+            "Equipment.SorcerersMarkVisualConfig", "Equipment.MarkAbilityReactionConfig", "Equipment.PassiveIndicatorConfig",
             "Abilities.Shift.DefensiveShiftConfig", "Abilities.Shift.OffensiveShiftConfig", "Abilities.Telekinesis.TelekinesisConfig", "Abilities.Telekinesis.ImpulseConfig", "Abilities.Telekinesis.QuickThrowConfig", "Abilities.Telekinesis.RecallConfig", "Abilities.Telekinesis.SuspensionConfig", "Effects.SorceryEffectConfig" })
             Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery." + name, true), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
                 null, new object[] { config }, null);
@@ -152,9 +152,7 @@ internal static class InternalIdentifierChecks
             && AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Shift, "Cooldown")]), "server balance retains its admin-only synchronization tags");
         check(!AdminOnly(config[new ConfigDefinition(SorceryConfigSections.RunicDeerVisual, "ParticleIntensity")])
             && !AdminOnly(config[new ConfigDefinition(SorceryConfigSections.SorcerersMarkVisual, "OffsetX")]), "client-local visual settings remain separate from server balance");
-        check(ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.DreamSystem, "RoomSize")) == ConfigApplyTiming.Restart
-            && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.DreamSystem, "PotionDuration")) == ConfigApplyTiming.NextAction,
-            "renamed Dream config retains layout and potion reload policies");
+        check(!config.Keys.Any(key => key.Section == "DreamSystem"), "removed DreamSystem settings are never registered");
         check(ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.MarkAbilityReaction, "InstantDuration")) == ConfigApplyTiming.NextAction
             && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.MarkAbilityReaction, "ActiveColor")) == ConfigApplyTiming.NextAction
             && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.RunicDeerVisual, "ParticleIntensity")) == ConfigApplyTiming.Immediate,

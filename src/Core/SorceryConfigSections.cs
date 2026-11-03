@@ -13,7 +13,6 @@ namespace ReddeqsUtilitySorcery.Core
         public const string RunicDeerVisual = "RunicDeerVisual";
         public const string RunicBear = "RunicBear";
         public const string RunicBearVisual = "RunicBearVisual";
-        public const string DreamSystem = "DreamSystem";
         public const string SorcerersMarkVisual = "SorcerersMarkVisual";
         public const string MarkAbilityReaction = "MarkAbilityReaction";
         public const string PassiveIndicators = "PassiveIndicators";

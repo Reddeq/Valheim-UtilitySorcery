@@ -50,7 +50,7 @@
 
 ## Синхронизация и защита клиента
 
-`IsAdminOnly` Jötunn используется для DebugMode, баланса Shift, Eitr-бонуса Метки, Telekinesis и Dream System.
+`IsAdminOnly` Jötunn используется для DebugMode, баланса Shift, Eitr-бонуса Метки, Telekinesis.
 Jötunn уже синхронизирует основные ConfigFile плагинов, зависимых от него: новый RPC не нужен.
 Серверная перезагрузка вызывает настоящий `Config.Reload`; существующая подписка SynchronizationManager
 передает клиентам измененные серверные значения. Применение к закэшированным системам также запускается

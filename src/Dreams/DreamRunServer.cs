@@ -10,7 +10,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     {
         internal const string RequestRpc = SorceryRpcIds.DreamRun.Request;
         internal const string ReplyRpc = SorceryRpcIds.DreamRun.Reply;
-        private readonly DreamConfig config;
+        private readonly Func<bool> debugEnabled;
         private readonly ManualLogSource log;
         private readonly ZRoutedRpc router;
         private readonly Dictionary<long, float> rate = new Dictionary<long, float>();
@@ -18,14 +18,14 @@ namespace ReddeqsUtilitySorcery.Dreams
         private readonly HashSet<string> liveRuns = new HashSet<string>();
         private float nextOrphanSweep;
         internal DreamWorldStore Store { get; private set; }
-        internal DreamRunServer(DreamConfig config, ManualLogSource log, ZRoutedRpc router)
-        { this.config = config; this.log = log; this.router = router; }
+        internal DreamRunServer(Func<bool> debugEnabled, ManualLogSource log, ZRoutedRpc router)
+        { this.debugEnabled = debugEnabled; this.log = log; this.router = router; }
         private bool failed;
         internal void Tick()
         {
             if (Store == null && !failed && ZNetScene.instance.GetPrefab(SorceryPrefabIds.World.DreamRoom))
             {
-                try { Store = new DreamWorldStore(config); }
+                try { Store = new DreamWorldStore(); }
                 catch (Exception e) { failed = true; log.LogError("[DreamRun] Journal unavailable; entry disabled, ordinary character remains safe: " + e); }
             }
             if (Store == null) return;
@@ -33,7 +33,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 if (run.peer == 0) continue;
                 var connected = run.peer == ZNet.GetUID() ? Player.m_localPlayer != null && !ZNet.instance.IsDedicated() : ZNet.instance.GetPeer(run.peer) != null;
-                if (!connected || run.state == DreamRunState.Entering && Time.realtimeSinceStartup - run.started > config.Timeout.Value * 3)
+                if (!connected || run.state == DreamRunState.Entering && Time.realtimeSinceStartup - run.started > DreamSettings.TransitionTimeout * 3)
                 { Suspend(run); continue; }
                 if (run.state == DreamRunState.Active) Store.Floors.RemoveEscaped(run, Assignment(run));
             }
@@ -56,7 +56,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             player = character.GetLong(ZDOVars.s_playerID, 0);
             return player != 0 && (peer == null || peer.m_playerID == 0 || peer.m_playerID == player);
         }
-        private bool Admin(long sender) => config.Debug.Value && (sender == ZNet.GetUID() && !ZNet.instance.IsDedicated() || Jotunn.ZNetExtension.IsAdmin(ZNet.instance, sender));
+        private bool Admin(long sender) => debugEnabled() && (sender == ZNet.GetUID() && !ZNet.instance.IsDedicated() || Jotunn.ZNetExtension.IsAdmin(ZNet.instance, sender));
         private void Reply(long sender, string op, string request, DreamRun run = null, ZDO room = null, string diagnostic = "")
         {
             var pkg = new ZPackage(); pkg.Write(op); pkg.Write(request);
@@ -99,7 +99,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 }
                 if (op == "create")
                 {
-                    if (!Admin(sender) || !config.Enabled.Value || !DreamManager.Ordinary(character.GetPosition()) || run != null && run.state != DreamRunState.Suspended)
+                    if (!Admin(sender) || !DreamTeleportService.Ordinary(character.GetPosition()) || run != null && run.state != DreamRunState.Suspended)
                     { Reply(sender, "error", request); return; }
                     if (run == null)
                     {
@@ -115,7 +115,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (op == "enter")
                 {
                     var bedId = package.ReadZDOID(); var debug = package.ReadBool();
-                    if (!config.Enabled.Value || !DreamSaveBoundary.Ready || !DreamManager.Ordinary(character.GetPosition())
+                    if (!DreamSaveBoundary.Ready || !DreamTeleportService.Ordinary(character.GetPosition())
                         || character.GetBool(ZDOVars.s_dead, false) || character.GetFloat(ZDOVars.s_health, 0) <= 0
                         || debug && !Admin(sender)) { Reply(sender, "error", request); return; }
                     if (run != null && Terminal(run)) { Reply(sender, "settle", request, run); return; }
@@ -151,12 +151,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                 { if (op == "returned") Reply(sender, "done", request); return; }
                 if (run.id != id) return;
                 if (op == "death") run.peer = sender; // Only the authenticated owner can forfeit their own run.
-                if (op == "returned" && run.state == DreamRunState.Suspended && DreamManager.Ordinary(character.GetPosition()))
+                if (op == "returned" && run.state == DreamRunState.Suspended && DreamTeleportService.Ordinary(character.GetPosition()))
                 { Reply(sender, "done", request); return; }
                 if (run.peer != sender) return;
                 if (Terminal(run))
                 {
-                    if (op == "returned" && DreamManager.Ordinary(character.GetPosition()))
+                    if (op == "returned" && DreamTeleportService.Ordinary(character.GetPosition()))
                     { Store.Floors.Clean(run); Store.Transaction(() => Store.Journal.runs.Remove(run)); Reply(sender, "done", request); }
                     else Reply(sender, "settle", request, run);
                     return;
@@ -209,7 +209,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     var room = Store.Floors.Ensure(run, Assignment(run));
                     ZDOMan.instance.ForceSendZDO(sender, room.m_uid); Reply(sender, "floor", request, run, room); return;
                 }
-                if (op == "returned" && run.state == DreamRunState.Suspended && DreamManager.Ordinary(character.GetPosition()))
+                if (op == "returned" && run.state == DreamRunState.Suspended && DreamTeleportService.Ordinary(character.GetPosition()))
                 { Store.Floors.Clean(run); Reply(sender, "done", request); }
             }
             catch (Exception e) { log.LogError("[DreamRun] Request failed sender=" + sender + ": " + e); if (request.Length == 32) Reply(sender, "error", request); }

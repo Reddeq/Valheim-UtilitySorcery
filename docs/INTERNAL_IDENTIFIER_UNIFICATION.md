@@ -217,7 +217,6 @@ GUID плагина, GUID внешних модов/слот AzuEPI, коман�
 - `docs/SHIFT_AUDIO.md`
 - `docs/SHIFT_VFX.md`
 - `docs/CONFIG_HOT_RELOAD.md`
-- `docs/DREAM_SYSTEM_MVP.md`
 - `docs/DYNAMIC_MARK_RUNES.md`
 - `docs/PERMANENT_MARK.md`
 - `docs/IDENTIFIER_AUDIT.md`

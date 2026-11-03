@@ -17,8 +17,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (!player) return false;
             var current = DreamRunManager.Current?.Teleport;
-            var legacy = DreamManager.Current?.Teleport;
-            return current != null && current.Protected && current.Player == player || legacy != null && legacy.Protected && legacy.Player == player;
+            return current != null && current.Protected && current.Player == player;
         }
         private static string Run(Inventory inventory)
         {

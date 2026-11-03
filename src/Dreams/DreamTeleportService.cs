@@ -123,10 +123,16 @@ namespace ReddeqsUtilitySorcery.Dreams
             abilitiesEnabled = abilities.enabled;
             abilities.enabled = false;
         }
+        internal static Vector3 Fallback()
+        {
+            if (ZoneSystem.instance && ZoneSystem.instance.GetLocationIcon("StartTemple", out var point)) return point + new Vector3(4, 1, 0);
+            return new Vector3(4, 50, 0);
+        }
+        internal static bool Ordinary(Vector3 p) => !float.IsNaN(p.x) && !float.IsNaN(p.y) && !float.IsNaN(p.z)
+            && Mathf.Abs(p.x) < 9900 && Mathf.Abs(p.z) < 9900 && p.y > -50 && p.y < 1000;
         internal void Gate(Player player, float dt)
         {
             if (!Protected || Player != player || !InFlight || !player.IsTeleporting()) return;
-            DreamManager.Current?.BeforeTeleportMove(player, timer(player) + dt);
             DreamRunManager.Current?.BeforeTeleportMove(player, timer(player) + dt);
             if (body) body.useGravity = false;
             // Native distant teleport can finish on a floor far below its target.
@@ -158,14 +164,14 @@ namespace ReddeqsUtilitySorcery.Dreams
         private static class PortalReadiness
         {
             private static void Prefix(Player __instance, float dt)
-            { DreamManager.Current?.Teleport.Gate(__instance, dt); DreamRunManager.Current?.Teleport.Gate(__instance, dt); }
+            { DreamRunManager.Current?.Teleport.Gate(__instance, dt); }
         }
         [HarmonyPatch(typeof(Player), "TakeInput")]
         private static class TransitionInput
         {
             private static bool Prefix(Player __instance, ref bool __result)
             {
-                var service = DreamRunManager.Current?.Teleport.Protected == true ? DreamRunManager.Current.Teleport : DreamManager.Current?.Teleport;
+                var service = DreamRunManager.Current?.Teleport;
                 if (service == null || !service.Protected || service.Player != __instance) return true;
                 __result = false;
                 return false;
@@ -178,24 +184,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             private static bool Prefix(Character __instance)
             {
-                var service = DreamRunManager.Current?.Teleport.Protected == true ? DreamRunManager.Current.Teleport : DreamManager.Current?.Teleport;
+                var service = DreamRunManager.Current?.Teleport;
                 return service == null || !service.Protected || service.Player != __instance;
-            }
-        }
-        [HarmonyPatch(typeof(Player), nameof(Player.Load))]
-        private static class RecoveryLoad
-        {
-            // Player.Load does not clear custom data on a reused Player object.
-            private static void Prefix(Player __instance, out string __state)
-            {
-                __instance.m_customData.TryGetValue(SorcerySaveKeys.Dream, out __state);
-                __instance.m_customData.Remove(SorcerySaveKeys.Dream);
-            }
-            private static void Postfix(Player __instance) => DreamManager.Current?.Loaded(__instance);
-            private static Exception Finalizer(Player __instance, string __state, Exception __exception)
-            {
-                if (__exception != null && __state != null) __instance.m_customData[SorcerySaveKeys.Dream] = __state;
-                return __exception;
             }
         }
     }
