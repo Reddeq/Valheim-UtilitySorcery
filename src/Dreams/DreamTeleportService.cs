@@ -38,6 +38,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             body.linearVelocity = Vector3.zero;
             player.StopMovement();
             HoldAbilities();
+            Abilities.Telekinesis.SuspensionService.Current?.ReleaseForTransition(player);
+            Abilities.Telekinesis.RecallWorldTracking.ReleaseForTransition(player);
+            foreach (var flight in UnityEngine.Object.FindObjectsByType<Abilities.Telekinesis.RecallFlight>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (flight.Owner == player) flight.Cancel();
         }
         internal bool Begin(Player player, Vector3 target, Quaternion rotation, ZDOID room, bool toRoom, float timeout)
         {
@@ -69,6 +73,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var instance = ZNetScene.instance.FindInstance(Room);
                 var room = instance ? instance.GetComponent<DreamRoom>() : null;
                 if (!room || !room.Ready) return false;
+                if (!string.IsNullOrEmpty(room.Data.GetString(DreamFloorManager.RunTag, "")) && !room.Data.GetBool(DreamFloorManager.CompleteTag, false)) return false;
                 foreach (var collider in instance.GetComponentsInChildren<Collider>())
                     if (!collider.enabled || !collider.gameObject.activeInHierarchy) return false;
                 if (!Physics.Raycast(Target + Vector3.up, Vector3.down, out var hit, 3f,

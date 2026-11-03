@@ -47,8 +47,8 @@ namespace ReddeqsUtilitySorcery.Dreams
     }
     internal static class DreamPersistence
     {
-        internal const string RunsKey = "reddeq.utilitysorcery.save.dream_runs";
-        internal const string DeathsKey = "reddeq.utilitysorcery.save.dream_deaths";
+        internal const string RunsKey = Core.SorcerySaveKeys.DreamRuns;
+        internal const string DeathsKey = Core.SorcerySaveKeys.DreamDeaths;
         internal static DreamArchive Read(Player player)
         {
             var archive = player.m_customData.TryGetValue(RunsKey, out var saved)
@@ -80,7 +80,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (run == null || run.version != 1 || !Guid.TryParseExact(run.id, "N", out _) || run.player == 0 || run.world == 0
                 || run.slot < 0 || run.floor < 1 || run.revision < 1 || run.checkpoint < 0 || run.fragments < 0
                 || !Enum.IsDefined(typeof(DreamRunState), run.state) || !run.origin.Finite || !run.destination.Finite
-                || !DreamPoint.FiniteValue(run.heading) || run.objects == null || run.objects.Count > 1024)
+                || !DreamPoint.FiniteValue(run.heading) || !DreamPoint.FiniteValue(run.size) || run.size < 8 || run.size > 32
+                || run.objects == null || run.objects.Count > 1024)
                 throw new InvalidDataException("Unsupported or damaged dream run.");
             if (run.character != null) DreamCharacterContext.Validate(run.character);
             foreach (var item in run.objects)

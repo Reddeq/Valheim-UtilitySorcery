@@ -14,6 +14,10 @@ namespace ReddeqsUtilitySorcery.Dreams
         private static readonly AccessTools.FieldRef<Player, List<Player.Food>> Foods = AccessTools.FieldRefAccess<Player, List<Player.Food>>("m_foods");
         private static readonly AccessTools.FieldRef<Player, float> Stamina = AccessTools.FieldRefAccess<Player, float>("m_stamina");
         private static readonly AccessTools.FieldRef<Player, float> Eitr = AccessTools.FieldRefAccess<Player, float>("m_eitr");
+        private static readonly AccessTools.FieldRef<Player, float> StaminaTimer = AccessTools.FieldRefAccess<Player, float>("m_staminaRegenTimer");
+        private static readonly AccessTools.FieldRef<Player, float> EitrTimer = AccessTools.FieldRefAccess<Player, float>("m_eitrRegenTimer");
+        private static readonly AccessTools.FieldRef<Player, float> FoodTimer = AccessTools.FieldRefAccess<Player, float>("m_foodUpdateTimer");
+        private static readonly AccessTools.FieldRef<Player, float> FoodRegenTimer = AccessTools.FieldRefAccess<Player, float>("m_foodRegenTimer");
         private static readonly Action<Player, float, bool> SetMaxEitr = AccessTools.MethodDelegate<Action<Player, float, bool>>(AccessTools.Method(typeof(Player), "SetMaxEitr"));
         private static readonly Action<Player> ClearActions = AccessTools.MethodDelegate<Action<Player>>(AccessTools.Method(typeof(Player), "ClearActionQueue"));
         private static readonly Action<Inventory, bool, bool> Changed = AccessTools.MethodDelegate<Action<Inventory, bool, bool>>(AccessTools.Method(typeof(Inventory), "Changed"));
@@ -32,6 +36,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private readonly HashSet<int> realHashes;
         private IDisposable resource;
         internal bool Switching { get; private set; }
+        internal bool DreamItemsInstalled { get; private set; }
         internal static void ForgetDestroyed()
         {
             if (Current == null || Current.Player) return;
@@ -74,11 +79,13 @@ namespace ReddeqsUtilitySorcery.Dreams
                 Effects(player.GetSEMan()) = new List<StatusEffect>();
                 EffectHashes(player.GetSEMan()) = new HashSet<int>();
                 Items(player.GetInventory()) = inventory.GetAllItems();
+                context.DreamItemsInstalled = true;
                 Foods(player) = foods;
                 context.resource = ConcentrationService.Current?.BeginDream(player, dream.concentration);
                 context.Apply(dream);
                 context.RestoreEffects(dream.effects);
                 context.Equip();
+                DreamItemBoundary.TagInventory(player.GetInventory());
                 Changed(player.GetInventory(), false, false);
                 return context;
             }
@@ -93,6 +100,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (Current != this) return;
             Switching = true;
+            DreamItemsInstalled = false;
             // Keep the projection installed until every ordinary field is restored.
             try
             {
@@ -121,6 +129,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             Stamina(Player) = state.stamina;
             Eitr(Player) = state.eitr;
             Player.m_guardianPowerCooldown = state.guardianCooldown;
+            StaminaTimer(Player) = state.staminaTimer; EitrTimer(Player) = state.eitrTimer;
+            FoodTimer(Player) = state.foodTimer; FoodRegenTimer(Player) = state.foodRegenTimer;
         }
         private void Equip()
         {
@@ -138,10 +148,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                 eitr = player.GetEitr(), maxEitr = player.GetMaxEitr(), concentration = ConcentrationService.Current?.Amount(player) ?? 0,
                 guardianCooldown = player.m_guardianPowerCooldown
             };
+            state.staminaTimer = StaminaTimer(player); state.eitrTimer = EitrTimer(player);
+            state.foodTimer = FoodTimer(player); state.foodRegenTimer = FoodRegenTimer(player);
             foreach (var food in player.GetFoods()) state.foods.Add(new DreamFood
             { name = food.m_name, time = food.m_time, health = food.m_health, stamina = food.m_stamina, eitr = food.m_eitr });
             foreach (var effect in player.GetSEMan().GetStatusEffects()) state.effects.Add(new DreamEffect
-            { name = effect.name, time = EffectTime(effect), duration = effect.m_ttl });
+            { name = effect.name, time = EffectTime(effect), duration = effect.m_ttl, fields = DreamEffectState.Capture(effect) });
             return state;
         }
         internal static DreamCharacterState New(Player player, int slot)
@@ -182,6 +194,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 var effect = Player.GetSEMan().AddStatusEffect(state.name.GetStableHashCode());
                 if (!effect) throw new InvalidOperationException("Missing dream status effect: " + state.name);
+                DreamEffectState.Restore(effect, state.fields);
                 effect.m_ttl = state.duration; EffectTime(effect) = state.time;
             }
         }
@@ -192,6 +205,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 throw new FormatException("Invalid dream character checkpoint.");
             foreach (var value in new[] { state.health, state.maxHealth, state.stamina, state.maxStamina, state.eitr, state.maxEitr, state.concentration, state.guardianCooldown })
                 if (!ConcentrationPool.Valid(value)) throw new FormatException("Invalid dream resource.");
+            foreach (var timer in new[] { state.staminaTimer, state.eitrTimer, state.foodTimer, state.foodRegenTimer })
+                if (!DreamPoint.FiniteValue(timer)) throw new FormatException("Invalid dream resource timer.");
             if (state.health <= 0 || state.maxHealth <= 0 || state.health > state.maxHealth || state.stamina > state.maxStamina || state.eitr > state.maxEitr)
                 throw new FormatException("Invalid dream health or capacity.");
             Convert.FromBase64String(state.inventory);
@@ -199,8 +214,14 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (food == null || string.IsNullOrEmpty(food.name) || !ConcentrationPool.Valid(food.time) || !ConcentrationPool.Valid(food.health)
                     || !ConcentrationPool.Valid(food.stamina) || !ConcentrationPool.Valid(food.eitr)) throw new FormatException("Invalid dream food.");
             foreach (var effect in state.effects)
-                if (effect == null || string.IsNullOrEmpty(effect.name) || !ConcentrationPool.Valid(effect.time) || !ConcentrationPool.Valid(effect.duration))
+            {
+                if (effect == null || string.IsNullOrEmpty(effect.name) || !ConcentrationPool.Valid(effect.time) || !ConcentrationPool.Valid(effect.duration)
+                    || effect.fields == null || effect.fields.Count > 512)
                     throw new FormatException("Invalid dream effect.");
+                foreach (var field in effect.fields)
+                    if (field == null || string.IsNullOrEmpty(field.owner) || field.owner.Length > 256 || string.IsNullOrEmpty(field.name)
+                        || field.name.Length > 256 || field.value != null && field.value.Length > 16384) throw new FormatException("Invalid dream effect field.");
+            }
         }
     }
 }

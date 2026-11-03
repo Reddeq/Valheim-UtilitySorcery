@@ -42,6 +42,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 Block(geometry.transform, "South", new Vector3(0, 2, -8), new Vector3(17, 4, 0.5f), material);
                 Block(geometry.transform, "East", new Vector3(8, 2, 0), new Vector3(0.5f, 4, 16), material);
                 Block(geometry.transform, "West", new Vector3(-8, 2, 0), new Vector3(0.5f, 4, 16), material);
+                Block(geometry.transform, "Ceiling", new Vector3(0, 4.25f, 0), new Vector3(17, 0.5f, 17), material);
                 Block(geometry.transform, "Exit", new Vector3(0, 0.65f, 5), new Vector3(1, 1.3f, 1), material).AddComponent<DreamExit>();
                 var lamp = new GameObject("Light");
                 lamp.transform.SetParent(root.transform, false);
@@ -84,7 +85,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             Data = view.GetZDO();
             var size = Mathf.Clamp(Data.GetFloat(SorceryZdoKeys.Dream.Size, 16), 8, 32);
             transform.Find("Geometry").localScale = new Vector3(size / 16, 1, size / 16);
-            Ready = GetComponentsInChildren<Collider>().Length == 6;
+            Ready = GetComponentsInChildren<Collider>().Length == 7;
         }
     }
     public sealed class DreamExit : MonoBehaviour, Hoverable, Interactable

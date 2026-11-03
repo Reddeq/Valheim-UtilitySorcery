@@ -21,8 +21,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             Validate(Journal);
             if (Journal.world != ZNet.instance.GetWorldUID()) throw new InvalidDataException("Dream journal belongs to another world.");
             Floors = new DreamFloorManager();
+            var liveRuns = new HashSet<string>(); foreach (var run in Journal.runs) liveRuns.Add(run.id);
+            Floors.CleanOrphans(liveRuns);
             foreach (var run in Journal.runs)
             {
+                run.peer = 0;
                 // Journal checkpoint is the common inventory/floor checkpoint, regardless
                 // of whether the native world save reached disk before a crash.
                 Floors.Clean(run);

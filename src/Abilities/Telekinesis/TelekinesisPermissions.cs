@@ -32,6 +32,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         internal static bool Allowed(long player, Vector3 from, Vector3 to, float radius, bool damage = false)
         {
+            if (!Dreams.DreamRunManager.AllowsInteraction(player, from, to)) return false;
             foreach (var area in Areas)
             {
                 if (!area || !Enabled(area)) continue;

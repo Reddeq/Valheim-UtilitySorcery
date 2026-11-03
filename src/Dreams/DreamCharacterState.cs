@@ -20,6 +20,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     {
         [DataMember] public string inventory;
         [DataMember] public float health, maxHealth, stamina, maxStamina, eitr, maxEitr, concentration, guardianCooldown;
+        [DataMember] public float staminaTimer, eitrTimer, foodTimer, foodRegenTimer;
         [DataMember] public DreamPoint position;
         [DataMember] public List<DreamFood> foods = new List<DreamFood>();
         [DataMember] public List<DreamEffect> effects = new List<DreamEffect>();
@@ -35,5 +36,11 @@ namespace ReddeqsUtilitySorcery.Dreams
     {
         [DataMember] public string name;
         [DataMember] public float time, duration;
+        [DataMember] public List<DreamScalar> fields = new List<DreamScalar>();
+    }
+    [Serializable, DataContract]
+    internal sealed class DreamScalar
+    {
+        [DataMember] public string owner, name, value;
     }
 }

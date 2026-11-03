@@ -12,6 +12,11 @@ namespace ReddeqsUtilitySorcery.Dreams
         private RectTransform root, panel;
         private Text number, title;
         private bool blocked;
+        private int lastFloor = -1;
+        private long lastFragments = -1;
+        private void OnEnable() => LocalizationManager.OnLocalizationAdded += RefreshLanguage;
+        private void OnDisable() { LocalizationManager.OnLocalizationAdded -= RefreshLanguage; Hide(); }
+        private void RefreshLanguage() => lastFloor = -1;
         private void LateUpdate()
         {
             var manager = DreamRunManager.Current;
@@ -20,9 +25,13 @@ namespace ReddeqsUtilitySorcery.Dreams
             { Hide(); return; }
             if (!root || root.parent != GUIManager.CustomGUIFront.transform) Create();
             root.gameObject.SetActive(!Hud.IsUserHidden() && Hud.instance.IsVisible());
-            number.text = SorceryLocalization.Format(SorceryLocalizationKeys.Dreams.Floor, run.floor, run.fragments);
+            if (lastFloor != run.floor || lastFragments != run.fragments)
+            {
+                lastFloor = run.floor; lastFragments = run.fragments;
+                number.text = SorceryLocalization.Format(SorceryLocalizationKeys.Dreams.Floor, run.floor, run.fragments);
+                title.text = number.text;
+            }
             panel.gameObject.SetActive(manager.Choosing);
-            title.text = number.text;
             if (manager.Choosing != blocked)
             { blocked = manager.Choosing; GUIManager.BlockInput(blocked); }
             if (manager.Choosing && UnityEngine.Input.GetKeyDown(KeyCode.Escape)) manager.CancelChoice();
@@ -45,6 +54,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             ((RectTransform)wake.transform).anchoredPosition = new Vector2(-112, -30);
             ((RectTransform)next.transform).anchoredPosition = new Vector2(112, -30);
             panel.gameObject.SetActive(false);
+            lastFloor = -1;
         }
         private void Hide()
         {

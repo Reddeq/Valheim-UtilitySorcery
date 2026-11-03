@@ -75,6 +75,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
 
         public ShiftTargetResult Validate(Vector3 destination, float range, ShiftDestinationType type)
         {
+            if (Dreams.DreamRunManager.Current?.RunId != null && !Dreams.DreamRunManager.Current.Inside(destination, -0.4f))
+                return ShiftTargetResult.Failed(ShiftFailure.OutOfRange);
             if ((destination - Origin).sqrMagnitude > range * range)
                 return ShiftTargetResult.Failed(ShiftFailure.OutOfRange);
             // Reject effectively stationary casts, including the floor under the caster.

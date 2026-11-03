@@ -39,7 +39,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (replacement != null) resources++;
                 }
                 if (replacement != null)
-                { code.opcode = OpCodes.Call; code.operand = AccessTools.Method(typeof(DreamSaveBoundary), replacement); }
+                { code.opcode = OpCodes.Call; code.operand = typeof(DreamSaveBoundary).GetMethod(replacement, BindingFlags.Static | BindingFlags.NonPublic); }
                 result.Add(code);
             }
             Ready = inventory == 1 && foods == 2 && resources == 6 && guardian == 1;

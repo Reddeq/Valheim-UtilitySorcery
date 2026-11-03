@@ -34,7 +34,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             this.log = log;
             Current = this;
             builder = new DreamDungeonBuilder(log);
-            log.LogInfo("[Dream] New rooms and entry disabled in main builds; saved-session recovery remains available.");
+            log.LogInfo("[Dream] Legacy session recovery initialized; Dreams v0.1 uses the separate run lifecycle.");
         }
         internal void Loaded(Player player)
         {

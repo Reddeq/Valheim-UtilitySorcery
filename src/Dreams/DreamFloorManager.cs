@@ -9,11 +9,12 @@ namespace ReddeqsUtilitySorcery.Dreams
 {
     internal sealed class DreamFloorManager
     {
-        internal const string RunTag = "reddeq.utilitysorcery.zdo.dream.run";
-        internal const string FloorTag = "reddeq.utilitysorcery.zdo.dream.floor";
-        internal const string RevisionTag = "reddeq.utilitysorcery.zdo.dream.revision";
-        internal const string CompleteTag = "reddeq.utilitysorcery.zdo.dream.complete";
-        internal const string SeedTag = "reddeq.utilitysorcery.zdo.dream.seed";
+        internal const string RunTag = SorceryZdoKeys.Dream.Run;
+        internal const string FloorTag = SorceryZdoKeys.Dream.Floor;
+        internal const string RevisionTag = SorceryZdoKeys.Dream.Revision;
+        internal const string CompleteTag = SorceryZdoKeys.Dream.Complete;
+        internal const string SeedTag = SorceryZdoKeys.Dream.Seed;
+        internal const string OriginTag = SorceryZdoKeys.Dream.Origin;
         private readonly List<ZDO> nearby = new List<ZDO>();
         private readonly HashSet<ZDOID> tracked = new HashSet<ZDOID>();
         private static readonly AccessTools.FieldRef<ZDOMan, Dictionary<ZDOID, ZDO>> All = AccessTools.FieldRefAccess<ZDOMan, Dictionary<ZDOID, ZDO>>("m_objectsByID");
@@ -43,6 +44,14 @@ namespace ReddeqsUtilitySorcery.Dreams
             return nearby;
         }
         internal void Track(ZDO zdo) => tracked.Add(zdo.m_uid);
+        internal void CleanOrphans(HashSet<string> liveRuns)
+        {
+            foreach (var id in tracked.ToArray())
+            {
+                var zdo = ZDOMan.instance.GetZDO(id);
+                if (zdo != null && !liveRuns.Contains(zdo.GetString(RunTag, ""))) Destroy(zdo);
+            }
+        }
         private List<ZDO> Objects(DreamRun run)
         {
             foreach (var zdo in Nearby(run.destination))
@@ -80,7 +89,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             return room;
         }
         internal static void Tag(ZDO zdo, DreamRun run)
-        { zdo.Set(RunTag, run.id); zdo.Set(FloorTag, run.floor); zdo.Set(RevisionTag, run.revision); }
+        { zdo.Set(RunTag, run.id); zdo.Set(FloorTag, run.floor); zdo.Set(RevisionTag, run.revision);
+            zdo.Set(OriginTag, (Vector3)run.destination); zdo.Set(SorceryZdoKeys.Dream.Size, run.size); }
         internal List<DreamObjectState> Snapshot(DreamRun run)
         {
             var saved = new List<DreamObjectState>();

@@ -164,6 +164,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             enabled = false;
             Destroy(this);
         }
+        internal Player Owner => shot?.Owner;
         private void OnDisable() { if (service != null) Cancel(); }
     }
 }

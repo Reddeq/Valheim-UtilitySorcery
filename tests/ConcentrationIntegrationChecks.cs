@@ -18,7 +18,11 @@ internal static class ConcentrationIntegrationChecks
         foreach (var type in types)
         {
             var instructions = type.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions).ToArray();
-            check(!instructions.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "Player" && forbidden.Contains(m.Name)),
+            var dreamSerialization = type.FullName == "ReddeqsUtilitySorcery.Dreams.DreamCharacterContext" || type.FullName == "ReddeqsUtilitySorcery.Dreams.DreamSaveBoundary";
+            // Dreams must preserve native Eitr while switching a whole embodiment.
+            // This narrowly permits snapshots/projection, never payment for abilities.
+            check(!instructions.Any(i => i.Operand is MethodReference m && m.DeclaringType.Name == "Player" && forbidden.Contains(m.Name)
+                && !(dreamSerialization && (m.Name == "GetEitr" || m.Name == "GetMaxEitr" || m.Name == "SetMaxEitr"))),
                 "Integration: shipped type has no vanilla resource calls: " + type.FullName);
             check(!instructions.Any(i => i.Operand is FieldReference f && (f.Name == "m_eitrRate" || f.Name == "m_eitrRegenTimer")),
                 "Integration: no vanilla multiplier/timer dependency: " + type.FullName);

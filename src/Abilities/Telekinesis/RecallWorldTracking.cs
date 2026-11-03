@@ -102,6 +102,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             foreach (var tracked in new List<RecallWorldTracking>(Tracked)) if (tracked) tracked.Stop();
             Tracked.Clear();
         }
+        internal static void ReleaseForTransition(Player player)
+        {
+            foreach (var tracked in new List<RecallWorldTracking>(Tracked))
+                if (tracked && tracked.shot?.Owner == player)
+                { tracked.shot.State.MoveTo(RecallPhase.Cancelled); tracked.Stop(); }
+        }
         private void Stop()
         {
             if (stopped) return;

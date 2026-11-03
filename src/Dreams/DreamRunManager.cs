@@ -9,7 +9,7 @@ namespace ReddeqsUtilitySorcery.Dreams
 {
     internal sealed class DreamRunManager : MonoBehaviour
     {
-        internal const string PermitTag = "reddeq.utilitysorcery.zdo.dream.permit";
+        internal const string PermitTag = SorceryZdoKeys.Dream.Permit;
         internal static DreamRunManager Current { get; private set; }
         internal readonly DreamTeleportService Teleport = new DreamTeleportService();
         private readonly DreamBedEntry bedEntry = new DreamBedEntry();
@@ -27,8 +27,34 @@ namespace ReddeqsUtilitySorcery.Dreams
         private float deadline, nextRetry, nextSave, nextServerTick;
         private bool entering, returning, initialized, brokenArchive, settlementAuthorized, checkpointFailed, retryFinish;
         private float nextSaveError;
+        private float nextPermit, nextLifecycleError;
         private int returnAttempt;
         internal bool Active => context != null && !returning;
+        internal string RunId => context?.DreamItemsInstalled == true ? run?.id : null;
+        internal int Floor => run?.floor ?? 0;
+        internal bool Inside(Vector3 point, float margin = 0)
+        {
+            if (run == null) return false;
+            Vector3 origin = run.destination;
+            return Mathf.Abs(point.x - origin.x) <= run.size / 2 + margin && Mathf.Abs(point.z - origin.z) <= run.size / 2 + margin
+                && point.y >= origin.y - 2 - margin && point.y <= origin.y + 6 + margin;
+        }
+        internal static bool AllowsInteraction(long player, Vector3 from, Vector3 to)
+        {
+            var manager = Current;
+            if (!manager) return true;
+            if (ZNet.instance && ZNet.instance.IsServer()) return manager.server?.Allows(player, from, to) ?? true;
+            return manager.RunId == null || manager.player.GetPlayerID() != player || manager.Inside(from, 2) && manager.Inside(to, 2);
+        }
+        internal void Track(ZDO zdo)
+        {
+            if (!ZNet.instance || !ZNetScene.instance) return;
+            if (zdo.GetPosition().y < 3500 && string.IsNullOrEmpty(zdo.GetString(DreamFloorManager.RunTag, ""))) return;
+            var prefab = ZNetScene.instance.GetPrefab(zdo.GetPrefab());
+            if (!prefab || prefab.GetComponent<Player>()) return;
+            if (ZNet.instance.IsServer()) server?.Track(zdo);
+            else if (RunId != null && Inside(zdo.GetPosition(), 8)) DreamFloorManager.Tag(zdo, run);
+        }
         internal DreamRun DisplayRun => Active && !entering ? run : null;
         internal bool Choosing { get; private set; }
         internal void CancelChoice() => Choosing = false;
@@ -50,8 +76,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 ResetWorld(); router = ZRoutedRpc.instance;
                 server = new DreamRunServer(config, log, router);
-                router.Register<ZPackage>(DreamRunServer.RequestRpc, server.Receive);
-                router.Register<ZPackage>(DreamRunServer.ReplyRpc, Receive);
+                router.Register<ZPackage>(SorceryRpcIds.DreamRun.Request, server.Receive);
+                router.Register<ZPackage>(SorceryRpcIds.DreamRun.Reply, Receive);
             }
             try
             {
@@ -67,10 +93,13 @@ namespace ReddeqsUtilitySorcery.Dreams
                     catch (Exception e) { brokenArchive = true; log.LogError("[DreamRun] Character archive preserved; dream entry disabled: " + e); }
                     Request(run?.state == DreamRunState.DeathPending ? "death" : "hello");
                 }
-                player.GetZDOID(); // Require the networked owner before publishing eligibility.
                 if (!initialized && pending == null && Time.realtimeSinceStartup >= nextRetry) Request("hello");
-                player.GetComponent<ZNetView>().GetZDO().Set(PermitTag,
-                    player.GetSEMan().HaveStatusEffect(SorceryPrefabIds.Effects.Dreaming.GetStableHashCode()));
+                if (Time.realtimeSinceStartup >= nextPermit)
+                {
+                    nextPermit = Time.realtimeSinceStartup + 0.2f;
+                    player.GetComponent<ZNetView>().GetZDO().Set(PermitTag,
+                        player.GetSEMan().HaveStatusEffect(SorceryPrefabIds.Effects.Dreaming.GetStableHashCode()));
+                }
                 Teleport.Tick();
                 if (retryFinish && Time.realtimeSinceStartup >= nextSave) { nextSave = Time.realtimeSinceStartup + 5; FinishReturn(); }
                 if (checkpointFailed && context != null && !returning) { checkpointFailed = false; SuspendAndReturn(false); return; }
@@ -108,16 +137,15 @@ namespace ReddeqsUtilitySorcery.Dreams
                 }
                 if (context != null && !entering && !returning && pending == null)
                 {
-                    Vector3 origin = run.destination;
-                    if (Mathf.Abs(player.transform.position.x - origin.x) > 18 || Mathf.Abs(player.transform.position.z - origin.z) > 18
-                        || player.transform.position.y < origin.y - 2 || player.transform.position.y > origin.y + 8)
+                    if (!Inside(player.transform.position, 1))
                     { SuspendAndReturn(); return; }
                     if (Time.realtimeSinceStartup >= nextSave) { nextSave = Time.realtimeSinceStartup + 5; Checkpoint(); }
                 }
             }
             catch (Exception e)
             {
-                log.LogError("[DreamRun] Lifecycle failed; ordinary save projection retained: " + e);
+                if (Time.realtimeSinceStartup >= nextLifecycleError)
+                { nextLifecycleError = Time.realtimeSinceStartup + 10; log.LogError("[DreamRun] Lifecycle failed; ordinary save projection retained: " + e); }
                 if (context != null && !returning) SuspendAndReturn();
             }
         }
@@ -127,7 +155,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             Choosing = false;
             if (context != null)
             {
-                if (context.Player) { Checkpoint(false); context.Restore(); }
+                if (context.Player)
+                {
+                    try { Checkpoint(false); } catch (Exception e) { log.LogError("[DreamRun] World teardown retained the last valid checkpoint: " + e); }
+                    context.Restore();
+                }
                 else DreamCharacterContext.ForgetDestroyed();
             }
             context = null; Teleport.Release(); router = null; server = null; player = null; run = null;
@@ -191,7 +223,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (operation == "error") { nextRetry = Time.realtimeSinceStartup + 5; Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.EntryFailed); if (context != null) SuspendAndReturn(); return; }
                 if (operation == "potion")
                 { player.GetInventory().AddItem(Jotunn.Managers.PrefabManager.Instance.GetPrefab(SorceryPrefabIds.Items.DreamPotion), 1); return; }
-                if (operation == "none") { initialized = true; run = null; return; }
+                if (operation == "none")
+                {
+                    initialized = true;
+                    if (run != null) { brokenArchive = true; log.LogError("[DreamRun] Server journal lacks the character's saved run; local diagnostic archive retained. Ordinary play remains available."); }
+                    return;
+                }
                 if (operation == "done") return;
                 var received = DreamCodec.Decode<DreamRun>(payload); DreamPersistence.ValidateRun(received);
                 if (received.player != player.GetPlayerID() || received.world != ZNet.instance.GetWorldUID()) return;
@@ -221,7 +258,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     nextSave = Time.realtimeSinceStartup + 5; Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.SessionEntered); return;
                 }
                 if (operation == "choice") { ShowChoice(); return; }
-                if (operation == "settle") { settlementAuthorized = true; Settle(); return; }
+                if (operation == "settle") { Settle(); return; }
             }
             catch (Exception e)
             { log.LogError("[DreamRun] Response failed; retaining recovery checkpoint: " + e); if (context != null) SuspendAndReturn(); }
@@ -303,6 +340,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             Teleport.Protect(player); bedEntry.Stop();
             if (!DreamRewardService.Settle(player, run, progression)) throw new InvalidOperationException("Dream settlement could not commit.");
+            settlementAuthorized = true;
             DreamPersistence.Store(player, run);
             if (run.state == DreamRunState.DeathPending) Message(Localization.SorceryLocalizationKeys.Dreams.Death);
             BeginReturn();
@@ -313,11 +351,12 @@ namespace ReddeqsUtilitySorcery.Dreams
             Teleport.Protect(player);
             if (run.state != DreamRunState.DeathPending)
             {
-                ClearRequest(); run.state = DreamRunState.DeathPending;
+                ClearRequest(); run.state = DreamRunState.DeathPending; run.fragments = 0;
                 // A local, real OnDeath is enough to commit the negative outcome.
                 // Its receipt and native skills are flushed in the same profile save.
-                DreamRewardService.Settle(player, run, progression);
                 DreamPersistence.Store(player, run); Request("death");
+                try { DreamRewardService.Settle(player, run, progression); }
+                catch (Exception e) { log.LogError("[DreamRun] Death receipt unavailable; server acknowledgement retained for recovery: " + e); }
                 try { PersistProfile(); } catch (Exception e) { log.LogError("[DreamRun] Death settlement will retry its profile flush: " + e); }
             }
             return true;

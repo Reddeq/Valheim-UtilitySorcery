@@ -270,6 +270,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
 
         private void ReleaseAll() { while (entries.Count > 0) ReleaseAt(0); }
+        internal void ReleaseForTransition(Player player) { if (owner == player) ReleaseAll(); }
 
         internal void Shutdown()
         {

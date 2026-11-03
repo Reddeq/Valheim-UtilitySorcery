@@ -69,6 +69,13 @@ namespace ReddeqsUtilitySorcery.Core
         }
         public static class Dream
         {
+            public const string Run = "reddeq.utilitysorcery.zdo.dream.run";
+            public const string Floor = "reddeq.utilitysorcery.zdo.dream.floor";
+            public const string Revision = "reddeq.utilitysorcery.zdo.dream.revision";
+            public const string Complete = "reddeq.utilitysorcery.zdo.dream.complete";
+            public const string Seed = "reddeq.utilitysorcery.zdo.dream.seed";
+            public const string Origin = "reddeq.utilitysorcery.zdo.dream.origin";
+            public const string Permit = "reddeq.utilitysorcery.zdo.dream.permit";
             public const string Slot = "reddeq.utilitysorcery.zdo.dream.slot";
             public const string Size = "reddeq.utilitysorcery.zdo.dream.size";
             public const string Session = "reddeq.utilitysorcery.zdo.dream.session";
@@ -84,5 +91,7 @@ namespace ReddeqsUtilitySorcery.Core
         public const string ProgressionBackup = "reddeq.utilitysorcery.save.progression_backup";
         public const string ProgressionV4Backup = "reddeq.utilitysorcery.save.progression_backup_vfour";
         public const string Dream = "reddeq.utilitysorcery.save.dream";
+        public const string DreamRuns = "reddeq.utilitysorcery.save.dream_runs";
+        public const string DreamDeaths = "reddeq.utilitysorcery.save.dream_deaths";
     }
 }

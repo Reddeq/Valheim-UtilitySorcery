@@ -18,11 +18,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public bool floorClaimed, confirmed;
         [DataMember] public DreamPoint origin, destination;
         [DataMember] public float heading;
+        [DataMember] public float size = 16;
         [DataMember] public DreamCharacterState character;
         [DataMember] public List<DreamObjectState> objects = new List<DreamObjectState>();
-        public long peer;
-        public string request;
-        public float started;
+        [DataMember] public long peer;
+        [DataMember] public string request;
+        [DataMember] public float started;
         public bool potion;
     }
     [Serializable, DataContract]

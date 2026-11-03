@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Mono.Cecil;
+using HarmonyLib;
 using ReddeqsUtilitySorcery.Dreams;
 
 internal static class DreamPersistenceChecks
@@ -49,6 +50,10 @@ internal static class DreamPersistenceChecks
         check(operands.OfType<MethodReference>().Count(m => new[] {"GetHealth", "GetMaxHealth", "GetStamina", "GetMaxStamina", "GetEitr", "GetMaxEitr"}.Contains(m.Name)) == 6,
             "Installed Player.Save matches all six resource projections");
         check(operands.OfType<MethodReference>().Any(m => m.DeclaringType.Name == "Skills" && m.Name == "Save"), "Native skills remain part of ordinary character serialization");
+        var load = player.Methods.Single(m => m.Name == "Load");
+        var customDataRead = load.Body.Instructions.ToList().FindIndex(i => i.Operand is FieldReference f && f.Name == "m_customData");
+        check(customDataRead >= 0 && load.Body.Instructions.Skip(customDataRead).Take(5).Any(i => i.Operand is MethodReference m && m.Name == "set_Item"),
+            "Native Player.Load rehydrates customData entries from the profile package after load prefixes");
         using var mod = AssemblyDefinition.ReadAssembly(typeof(DreamCodec).Assembly.Location);
         var context = mod.MainModule.Types.Single(t => t.Name == "DreamCharacterContext");
         check(!context.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<MethodReference>()
@@ -85,6 +90,29 @@ internal static class DreamPersistenceChecks
         DreamWorldStore.Validate(journal); check(true, "Distinct assignments at 1024m are valid");
         journal.assignments[1].position = new DreamPoint { x = 256, y = 5000 };
         ExpectFailure(() => DreamWorldStore.Validate(journal), check, "Legacy 256m spacing is rejected for independent runs");
+        check(DreamItemBoundary.SameScope(null, null) && DreamItemBoundary.SameScope(run.id, run.id)
+            && !DreamItemBoundary.SameScope(run.id, null) && !DreamItemBoundary.SameScope(run.id, Guid.NewGuid().ToString("N")),
+            "Item transfer permits ordinary inventories and one dream, rejecting crossings and other runs");
+        check(!DreamItemBoundary.Accepts(null, run.id) && DreamItemBoundary.Accepts(run.id, run.id)
+            && !DreamItemBoundary.Accepts("other", run.id), "Tagged item cannot enter an ordinary or another dream inventory");
+        // Harmony's installed Mono detour bootstrap cannot execute on the .NET
+        // runner. Read real native IL with Cecil, resolving its actual CLR tokens.
+        var opcodes = typeof(System.Reflection.Emit.OpCodes).GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public)
+            .Where(f => f.FieldType == typeof(System.Reflection.Emit.OpCode)).Select(f => (System.Reflection.Emit.OpCode)f.GetValue(null)).ToDictionary(o => o.Value);
+        var originalInstructions = save.Body.Instructions.Select(i =>
+        {
+            object operand = i.Operand;
+            if (operand is MethodReference method) operand = typeof(Player).Module.ResolveMethod(method.MetadataToken.ToInt32());
+            else if (operand is FieldReference field) operand = typeof(Player).Module.ResolveField(field.MetadataToken.ToInt32());
+            return new CodeInstruction(opcodes[i.OpCode.Value], operand);
+        }).ToArray();
+        var projected = DreamSaveBoundary.Transpiler(originalInstructions).ToArray();
+        check(DreamSaveBoundary.Ready && projected.Count(i => i.operand is System.Reflection.MethodInfo m && m.DeclaringType == typeof(DreamSaveBoundary)) == 10,
+            "Actual Harmony transpiler projects all ten native inventory, food, resource and cooldown reads");
+        check(!projected.Any(i => i.operand is System.Reflection.FieldInfo f && (f.Name == "m_inventory" || f.Name == "m_foods")),
+            "Patched Player.Save cannot directly serialize live dream inventory or food");
+        check(projected.Any(i => i.operand is System.Reflection.MethodInfo m && m.DeclaringType == typeof(Skills) && m.Name == "Save"),
+            "Actual projection leaves native Skills.Save untouched");
     }
     private static void ExpectFailure(Action action, Action<bool,string> check, string description)
     {

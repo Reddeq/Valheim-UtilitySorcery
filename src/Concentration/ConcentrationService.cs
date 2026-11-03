@@ -125,10 +125,16 @@ namespace ReddeqsUtilitySorcery.Concentration
             if (dreamPlayer != null) throw new InvalidOperationException("Concentration dream context already active.");
             Get(player);
             states.TryGetValue(player, out ordinary);
+            if (ordinary != null && !ordinary.Writable) throw new InvalidOperationException("Ordinary Concentration data cannot be safely suspended.");
             dreamPlayer = player;
             states.Remove(player);
             states.Add(player, new State { Writable = true, Pool = new ConcentrationPool(current) });
-            Recalculate(player);
+            try { Recalculate(player); }
+            catch
+            {
+                states.Remove(player); if (ordinary != null) states.Add(player, ordinary);
+                ordinary = null; dreamPlayer = null; throw;
+            }
             return new DreamResource(this, player);
         }
         private sealed class DreamResource : IDisposable

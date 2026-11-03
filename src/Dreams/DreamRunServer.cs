@@ -8,8 +8,8 @@ namespace ReddeqsUtilitySorcery.Dreams
 {
     internal sealed class DreamRunServer
     {
-        internal const string RequestRpc = "reddeq.utilitysorcery.rpc.dream_run.request";
-        internal const string ReplyRpc = "reddeq.utilitysorcery.rpc.dream_run.reply";
+        internal const string RequestRpc = SorceryRpcIds.DreamRun.Request;
+        internal const string ReplyRpc = SorceryRpcIds.DreamRun.Reply;
         private readonly DreamConfig config;
         private readonly ManualLogSource log;
         private readonly ZRoutedRpc router;
@@ -101,7 +101,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (run == null)
                     {
                         run = new DreamRun { id = Guid.NewGuid().ToString("N"), world = Store.Journal.world, player = player, slot = assignment.slot,
-                            seed = Guid.NewGuid().GetHashCode(), state = DreamRunState.Preparing };
+                            seed = Guid.NewGuid().GetHashCode(), size = assignment.size, state = DreamRunState.Preparing };
                         Store.Transaction(() => Store.Journal.runs.Add(run));
                     }
                     if (run.confirmed && run.character == null) throw new InvalidOperationException("Dream checkpoint missing.");
@@ -184,6 +184,28 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private bool AtExit(DreamRun run, Vector3 position) => Vector3.Distance(position,
             (Vector3)Assignment(run).position + new Vector3(0, 0.65f, 5 * Assignment(run).size / 16)) <= 3.5f;
+        internal void Track(ZDO zdo)
+        {
+            if (Store == null) return;
+            if (string.IsNullOrEmpty(zdo.GetString(DreamFloorManager.RunTag, "")))
+            {
+                var run = Store.Journal.runs.Find(r => (r.state == DreamRunState.Active || r.state == DreamRunState.Entering)
+                    && DreamFloorManager.Contains(Assignment(r), zdo.GetPosition(), 8));
+                if (run != null) DreamFloorManager.Tag(zdo, run);
+            }
+            if (!string.IsNullOrEmpty(zdo.GetString(DreamFloorManager.RunTag, ""))) Store.Floors.Track(zdo);
+        }
+        internal bool Allows(long player, Vector3 from, Vector3 to)
+        {
+            if (Store == null) return true;
+            foreach (var a in Store.Journal.assignments)
+            {
+                if (!DreamFloorManager.Contains(a, from, 2) && !DreamFloorManager.Contains(a, to, 2)) continue;
+                return a.player == player && Store.Journal.runs.Exists(r => r.player == player && r.state == DreamRunState.Active)
+                    && DreamFloorManager.Contains(a, from, 2) && DreamFloorManager.Contains(a, to, 2);
+            }
+            return true;
+        }
         private static bool Terminal(DreamRun run) => run.state == DreamRunState.RewardPending || run.state == DreamRunState.DeathPending;
         private void Suspend(DreamRun run)
         {
