@@ -31,6 +31,7 @@ internal static class Program
     {
         if (args.Length == 1 && args[0] == "--dreams")
         {
+            DreamFloorChecks.Run(Check);
             DreamPersistenceChecks.Run(Check);
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
@@ -84,6 +85,7 @@ internal static class Program
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
+        DreamFloorChecks.Run(Check);
         DreamPersistenceChecks.Run(Check);
         ConcentrationChecks.Run(Check);
         ZeroLevelProgressionChecks.Run(Check);

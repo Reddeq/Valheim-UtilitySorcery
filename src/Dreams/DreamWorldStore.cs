@@ -23,6 +23,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             Floors.CleanOrphans(liveRuns);
             foreach (var run in Journal.runs)
             {
+                if(run.state==DreamRunState.Entering)DreamRunRules.RollbackTransition(run);
                 run.peer = 0;
                 // Journal checkpoint is the common inventory/floor checkpoint, regardless
                 // of whether the native world save reached disk before a crash.
@@ -39,7 +40,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             for (int slot = 0; slot < DreamSettings.InstanceCount; slot++)
             {
                 if (Journal.assignments.Exists(a => a.slot == slot)) continue;
-                var assignment = new DreamAssignment { player = player, slot = slot, position = DreamSettings.Position(slot), size = DreamSettings.RoomSize };
+                var assignment = new DreamAssignment { player = player, slot = slot, position = DreamSettings.Position(slot) };
                 if (Journal.assignments.Exists(other => Vector3.Distance(assignment.position, other.position) < 1024) || !Floors.IsVacant(assignment)) continue;
                 Journal.assignments.Add(assignment);
                 try { Save(); } catch { Journal.assignments.Remove(assignment); throw; }
@@ -62,7 +63,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 if (a == null || a.player == 0 || a.slot < 0 || !owners.Add(a.player) || !slots.Add(a.slot) || !a.position.Finite
                     || a.position.y < 4000 || a.position.y > 8000 || Math.Abs(a.position.x) > 9500 || Math.Abs(a.position.z) > 9500
-                    || !DreamPoint.FiniteValue(a.size) || a.size < 8 || a.size > 32) throw new InvalidDataException("Invalid dream assignment.");
+                    ) throw new InvalidDataException("Invalid dream assignment.");
                 foreach (var b in journal.assignments)
                     if (a != b && Math.Sqrt(Math.Pow(a.position.x - b.position.x, 2) + Math.Pow(a.position.z - b.position.z, 2)) < 1024)
                         throw new InvalidDataException("Dream assignments intersect network visibility ranges.");

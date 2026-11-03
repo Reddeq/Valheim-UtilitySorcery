@@ -17,9 +17,9 @@ namespace ReddeqsUtilitySorcery.Dreams
             internal string Id;
             internal int Floor, Revision;
             internal Vector3 Origin;
-            internal float Size;
-            internal bool Valid => Guid.TryParseExact(Id, "N", out _) && Floor > 0 && Revision > 0 && Size >= 8 && Size <= 32;
-            internal static Stamp FromRun(DreamRun run) => new Stamp { Id = run.id, Floor = run.floor, Revision = run.revision, Origin = run.destination, Size = run.size };
+            internal DreamVolume Bounds;
+            internal bool Valid => Guid.TryParseExact(Id, "N", out _) && Floor > 0 && Revision > 0 && Bounds != null && Bounds.min.Finite && Bounds.max.Finite;
+            internal static Stamp FromRun(DreamRun run) => new Stamp { Id = run.id, Floor = run.floor, Revision = run.revision, Origin = run.region, Bounds = run.layout?.bounds };
         }
         [ThreadStatic] private static Stamp current;
         internal static Stamp Current => current;
@@ -34,7 +34,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             var data = view.GetZDO(); var id = data.GetString(DreamFloorManager.RunTag, "");
             if (string.IsNullOrEmpty(id)) return default;
             return new Stamp { Id = id, Floor = data.GetInt(DreamFloorManager.FloorTag, 0), Revision = data.GetInt(DreamFloorManager.RevisionTag, 0),
-                Origin = data.GetVec3(DreamFloorManager.OriginTag, data.GetPosition()), Size = data.GetFloat(SorceryZdoKeys.Dream.Size, 16) };
+                Origin = data.GetVec3(DreamFloorManager.OriginTag, data.GetPosition()), Bounds = new DreamVolume { min=data.GetVec3(SorceryZdoKeys.Dream.BoundsMin,Vector3.zero), max=data.GetVec3(SorceryZdoKeys.Dream.BoundsMax,Vector3.zero) } };
         }
         internal static void Tag(ZDO data, Stamp stamp)
         {
@@ -45,7 +45,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 data.Set(DreamFloorManager.RunTag, stamp.Id); data.Set(DreamFloorManager.FloorTag, stamp.Floor);
                 data.Set(DreamFloorManager.RevisionTag, stamp.Revision); data.Set(DreamFloorManager.OriginTag, stamp.Origin);
-                data.Set(SorceryZdoKeys.Dream.Size, stamp.Size);
+                data.Set(SorceryZdoKeys.Dream.BoundsMin,(Vector3)stamp.Bounds.min); data.Set(SorceryZdoKeys.Dream.BoundsMax,(Vector3)stamp.Bounds.max);
             }
             DreamRunManager.Current?.Track(data);
         }

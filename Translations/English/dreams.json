@@ -1,4 +1,5 @@
 {
+  "reddequs_dream_next_floor": "Go to the next floor",
   "reddequs_dream_debug_denied": "Dream development commands are disabled on this server.",
   "reddequs_dream_entry_failed": "The dream could not be reached. Recovering to a safe place.",
   "reddequs_dream_entry_invalid": "You cannot enter a dream here.",
@@ -7,7 +8,6 @@
   "reddequs_dream_session_returned": "You have awakened.",
   "reddequs_effect_dreaming_name": "Drowsiness",
   "reddequs_dream_ready": "Use a bed to enter a dream.",
-  "reddequs_dream_continue": "Continue the dream",
   "reddequs_dream_resume": "Resume dream",
   "reddequs_dream_floor": "Dream • Floor {0} • Temporary Fragments: {1}",
   "reddequs_dream_death": "You died in the dream. Unclaimed Fragments are lost. Native skill loss applies."

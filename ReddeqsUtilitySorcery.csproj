@@ -7,7 +7,7 @@
     <AssemblyTitle>Utility Sorcery</AssemblyTitle>
     <Product>Utility Sorcery</Product>
     <Company>Reddeq</Company>
-    <Version>0.9.0</Version>
+    <Version>0.10.0</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <Import Project="Build.local.props" Condition="Exists('Build.local.props')" />
@@ -63,6 +63,10 @@
     </Reference>
     <Reference Include="Jotunn">
       <HintPath>$(JotunnPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SoftReferenceableAssets">
+      <HintPath>$(ValheimManagedPath)/SoftReferenceableAssets.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="assembly_valheim">

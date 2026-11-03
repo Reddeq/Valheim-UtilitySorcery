@@ -1,4 +1,5 @@
 {
+  "reddequs_dream_next_floor": "Перейти на следующий этаж",
   "reddequs_dream_debug_denied": "Отладочные команды сновидений отключены на сервере.",
   "reddequs_dream_entry_failed": "Не удалось попасть в сновидение. Выполняется безопасное возвращение.",
   "reddequs_dream_entry_invalid": "Здесь нельзя войти в сновидение.",
@@ -7,7 +8,6 @@
   "reddequs_dream_session_returned": "Вы пробудились.",
   "reddequs_effect_dreaming_name": "Сонливость",
   "reddequs_dream_ready": "Воспользуйтесь кроватью, чтобы войти в сновидение.",
-  "reddequs_dream_continue": "Продолжить сон",
   "reddequs_dream_resume": "Продолжить сновидение",
   "reddequs_dream_floor": "Сновидение • Этаж {0} • Временные Фрагменты: {1}",
   "reddequs_dream_death": "Вы погибли во сне. Незакреплённые Фрагменты потеряны. Действует обычный штраф навыков."

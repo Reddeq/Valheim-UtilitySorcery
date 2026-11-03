@@ -23,6 +23,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         private bool failed;
         internal void Tick()
         {
+            DreamRoomCatalog.Current?.Poll();
+            if (DreamRoomCatalog.Current?.Ready != true) return;
             if (Store == null && !failed && ZNetScene.instance.GetPrefab(SorceryPrefabIds.World.DreamRoom))
             {
                 try { Store = new DreamWorldStore(); }
@@ -94,7 +96,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {
                     if (!Admin(sender)) { Reply(sender, "error", request); return; }
                     var a = Store.Journal.assignments.Find(item => item.player == player);
-                    Reply(sender, "region", request, diagnostic: a == null ? "[DreamRun] No region assigned." : "[DreamRun] slot=" + a.slot + " region=" + ((Vector3)a.position) + " size=" + a.size);
+                    Reply(sender, "region", request, diagnostic: a == null ? "[DreamRun] No region assigned." : "[DreamRun] slot=" + a.slot + " region=" + ((Vector3)a.position));
                     return;
                 }
                 if (op == "create")
@@ -105,8 +107,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                     {
                         var a = Store.Assign(player);
                         run = new DreamRun { id = Guid.NewGuid().ToString("N"), world = Store.Journal.world, player = player, slot = a.slot,
-                            size = a.size, origin = character.GetPosition(), destination = (Vector3)a.position + Vector3.up * 0.15f,
+                            region = a.position, origin = character.GetPosition(), destination = (Vector3)a.position + Vector3.up * 0.15f,
                             seed = Guid.NewGuid().GetHashCode(), state = DreamRunState.Suspended, peer = sender };
+                        PrepareFloor(run,a);
                         Store.Transaction(() => Store.Journal.runs.Add(run));
                     }
                     var room = Store.Floors.Ensure(run, Assignment(run));
@@ -133,12 +136,13 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (run == null)
                     {
                         run = new DreamRun { id = Guid.NewGuid().ToString("N"), world = Store.Journal.world, player = player, slot = assignment.slot,
-                            seed = Guid.NewGuid().GetHashCode(), size = assignment.size, state = DreamRunState.Preparing };
+                            seed = Guid.NewGuid().GetHashCode(), region = assignment.position, state = DreamRunState.Preparing };
+                        PrepareFloor(run,assignment);
                         Store.Transaction(() => Store.Journal.runs.Add(run));
                     }
                     if (run.confirmed && run.character == null) throw new InvalidOperationException("Dream checkpoint missing.");
                     run.origin = character.GetPosition(); run.heading = character.GetRotation().eulerAngles.y;
-                    run.destination = (Vector3)assignment.position + Vector3.up * 0.15f;
+                    PrepareFloor(run,assignment);
                     run.peer = sender; run.started = Time.realtimeSinceStartup; run.request = request;
                     run.potion = !run.confirmed && !debug;
                     run.state = DreamRunState.Entering;
@@ -172,39 +176,40 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (run.state != DreamRunState.Active && run.state != DreamRunState.Entering) return;
                     var checkpoint = package.ReadLong(); var state = DreamCodec.Decode<DreamCharacterState>(package.ReadString());
                     DreamCharacterContext.Validate(state);
-                    if (checkpoint <= run.checkpoint || !DreamFloorManager.Contains(Assignment(run), state.position, 2)) return;
+                    if (checkpoint <= run.checkpoint || !DreamFloorManager.Contains(run, state.position, 2)) return;
                     if (op == "ready" && Vector3.Distance(character.GetPosition(), run.destination) > 5) return;
                     Store.Transaction(() =>
                     {
                         run.character = state; run.checkpoint = checkpoint; run.objects = Store.Floors.Snapshot(run);
-                        if (op == "ready") { run.state = DreamRunState.Active; run.confirmed = true; }
+                        if (op == "ready") { run.state = DreamRunState.Active; run.confirmed = true; run.previousFloor=null; }
                     });
-                    if (op == "ready") Reply(sender, "active", request, run);
+                    if (op == "ready") { Store.Floors.CleanPrevious(run); Reply(sender, "active", request, run); }
                     return;
                 }
                 if (op == "suspend")
                 { Suspend(run); Reply(sender, "suspended", request, run); return; }
-                if (op == "choice" || op == "wake" || op == "next")
+                if (op == "wake" || op == "next")
                 {
-                    var debug = package.ReadBool();
-                    if (run.state != DreamRunState.Active || debug && !Admin(sender) || !debug && !AtExit(run, character.GetPosition()))
+                    var debug = package.ReadBool(); var anchor=package.ReadZDOID();
+                    if (run.state != DreamRunState.Active || debug && !Admin(sender) || !debug && !AtExit(run, anchor, character.GetPosition(),op=="next"))
                     { Reply(sender, "error", request); return; }
-                    if (op == "choice")
-                    {
-                        Store.Transaction(() => DreamRunRules.ClaimFloor(run));
-                        Reply(sender, "choice", request, run); return;
-                    }
                     if (op == "wake")
                     { Store.Transaction(() => run.state = DreamRunState.RewardPending); Reply(sender, "settle", request, run); return; }
                     if (run.character == null) return;
                     var nextCheckpoint = package.ReadLong();
                     var nextCharacter = DreamCodec.Decode<DreamCharacterState>(package.ReadString());
                     DreamCharacterContext.Validate(nextCharacter);
-                    if (nextCheckpoint <= run.checkpoint || !DreamFloorManager.Contains(Assignment(run), nextCharacter.position, 2)) return;
-                    // Commit the next revision before destroying the old floor. On restart
-                    // old geometry is discarded and exactly this checkpoint is rebuilt.
-                    Store.Transaction(() => DreamRunRules.Advance(run, nextCharacter, nextCheckpoint));
-                    Store.Floors.Clean(run);
+                    if (nextCheckpoint <= run.checkpoint || !DreamFloorManager.Contains(run, nextCharacter.position, 2)) return;
+                    // Persist both checkpoints before creating the new root. The old floor
+                    // remains recoverable until the client confirms physical readiness.
+                    Store.Transaction(() =>
+                    {
+                        var previous=DreamCodec.Copy(run);
+                        previous.character=DreamCodec.Copy(nextCharacter);previous.checkpoint=nextCheckpoint;
+                        previous.objects=Store.Floors.Snapshot(run);
+                        DreamRunRules.Advance(run, nextCharacter, nextCheckpoint);
+                        run.previousFloor=previous;PrepareFloor(run,Assignment(run));
+                    });
                     run.started = Time.realtimeSinceStartup;
                     var room = Store.Floors.Ensure(run, Assignment(run));
                     ZDOMan.instance.ForceSendZDO(sender, room.m_uid); Reply(sender, "floor", request, run, room); return;
@@ -214,8 +219,25 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             catch (Exception e) { log.LogError("[DreamRun] Request failed sender=" + sender + ": " + e); if (request.Length == 32) Reply(sender, "error", request); }
         }
-        private bool AtExit(DreamRun run, Vector3 position) => Vector3.Distance(position,
-            (Vector3)Assignment(run).position + new Vector3(0, 0.65f, 5 * Assignment(run).size / 16)) <= 3.5f;
+        private void PrepareFloor(DreamRun run,DreamAssignment assignment)
+        {
+            run.region=assignment.position;
+            if(run.layout==null)
+            {
+                run.layout=DreamFloorPlanner.Generate(run.seed,run.floor);
+                if(run.character!=null) run.character.position=DreamFloorPlanner.Add(run.region,run.layout.spawn);
+            }
+            run.destination=DreamFloorPlanner.Add(run.region,run.layout.spawn);
+        }
+        private bool AtExit(DreamRun run,ZDOID anchor,Vector3 position,bool next)
+        {
+            var root=ZDOMan.instance.GetZDO(anchor);
+            return root!=null && Store.Floors.IsRoot(run,anchor) && root.GetPrefab()==SorceryPrefabIds.World.DreamRoom.GetStableHashCode()
+                && root.GetString(DreamFloorManager.RunTag,"")==run.id && root.GetInt(DreamFloorManager.FloorTag,0)==run.floor
+                && root.GetInt(DreamFloorManager.RevisionTag,0)==run.revision && root.GetBool(DreamFloorManager.CompleteTag,false)
+                && Vector3.Distance(root.GetPosition(),Assignment(run).position)<.1f
+                && Vector3.Distance(position,DreamFloorPlanner.Add(run.region,next?run.layout.next:run.layout.wake))<=3.5f;
+        }
         internal void Track(ZDO zdo)
         {
             if (Store == null) return;
@@ -227,15 +249,15 @@ namespace ReddeqsUtilitySorcery.Dreams
             foreach (var a in Store.Journal.assignments)
             {
                 if (!DreamFloorManager.Contains(a, from, 2) && !DreamFloorManager.Contains(a, to, 2)) continue;
-                return a.player == player && Store.Journal.runs.Exists(r => r.player == player && r.state == DreamRunState.Active)
-                    && DreamFloorManager.Contains(a, from, 2) && DreamFloorManager.Contains(a, to, 2);
+                var run=Store.Journal.runs.Find(r=>r.player==player && r.state==DreamRunState.Active);
+                return a.player==player && run!=null && DreamFloorManager.Contains(run,from,2) && DreamFloorManager.Contains(run,to,2);
             }
             return true;
         }
         private static bool Terminal(DreamRun run) => run.state == DreamRunState.RewardPending || run.state == DreamRunState.DeathPending;
         private void Suspend(DreamRun run)
         {
-            Store.Transaction(() => { if (!Terminal(run)) run.state = DreamRunState.Suspended; run.peer = 0; });
+            Store.Transaction(() => { if (!Terminal(run)) { DreamRunRules.RollbackTransition(run); run.state = DreamRunState.Suspended; } run.peer = 0; });
             Store.Floors.Clean(run);
         }
     }

@@ -17,6 +17,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal const string OriginTag = SorceryZdoKeys.Dream.Origin;
         private readonly List<ZDO> nearby = new List<ZDO>();
         private readonly HashSet<ZDOID> tracked = new HashSet<ZDOID>();
+        private readonly Dictionary<string,ZDOID> roots = new Dictionary<string,ZDOID>();
+        internal bool IsRoot(DreamRun run,ZDOID id) => roots.TryGetValue(run.id+":"+run.revision,out var root) && root==id;
         private static readonly AccessTools.FieldRef<ZDOMan, Dictionary<ZDOID, ZDO>> All = AccessTools.FieldRefAccess<ZDOMan, Dictionary<ZDOID, ZDO>>("m_objectsByID");
         internal DreamFloorManager()
         {
@@ -26,19 +28,20 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static bool Contains(DreamAssignment assignment, Vector3 position, float margin = 0)
         {
-            Vector3 origin = assignment.position;
-            return Mathf.Abs(position.x - origin.x) <= assignment.size / 2 + margin
-                && Mathf.Abs(position.z - origin.z) <= assignment.size / 2 + margin
-                && position.y >= origin.y - 2 - margin && position.y <= origin.y + 6 + margin;
+            Vector3 local=position-(Vector3)assignment.position;
+            return Mathf.Abs(local.x)<=DreamFloorPlanner.RegionHalfSize+margin && Mathf.Abs(local.z)<=DreamFloorPlanner.RegionHalfSize+margin
+                && local.y>=-12-margin && local.y<=20+margin;
         }
-        internal void CheckVacant(DreamAssignment assignment)
+        internal static bool Contains(DreamRun run, Vector3 position,float margin=0) => run.layout!=null
+            && run.layout.bounds.Contains(DreamFloorPlanner.Sub(position,run.region),margin);
+        internal void CheckVacant(DreamAssignment assignment,string run)
         {
-            if (!IsVacant(assignment)) throw new InvalidOperationException("Foreign network object occupies reserved dream instance.");
+            if (!IsVacant(assignment,run)) throw new InvalidOperationException("Foreign network object occupies reserved dream instance.");
         }
-        internal bool IsVacant(DreamAssignment assignment)
+        internal bool IsVacant(DreamAssignment assignment,string run=null)
         {
             foreach (var zdo in Nearby(assignment.position))
-                if (Contains(assignment, zdo.GetPosition(), 40) && string.IsNullOrEmpty(zdo.GetString(RunTag, "")))
+                if (Contains(assignment, zdo.GetPosition(), 40) && (run==null || zdo.GetString(RunTag, "")!=run))
                     return false;
             return true;
         }
@@ -74,14 +77,14 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             var existing = Objects(run).Where(z => z.GetPrefab() == SorceryPrefabIds.World.DreamRoom.GetStableHashCode()
                 && z.GetInt(FloorTag, -1) == run.floor && z.GetInt(RevisionTag, -1) == run.revision).ToArray();
-            if (existing.Length == 1 && existing[0].GetBool(CompleteTag, false)) return existing[0];
+            if (existing.Length == 1 && existing[0].GetBool(CompleteTag, false)) { roots[run.id+":"+run.revision]=existing[0].m_uid; return existing[0]; }
             if (existing.Length > 1) throw new InvalidOperationException("Duplicate dream floor roots.");
             if (existing.Length == 1) Clean(run);
-            CheckVacant(assignment);
+            CheckVacant(assignment,run.id);
             var room = ZDOMan.instance.CreateNewZDO(assignment.position, SorceryPrefabIds.World.DreamRoom.GetStableHashCode());
             room.SetPrefab(SorceryPrefabIds.World.DreamRoom.GetStableHashCode());
             room.Persistent = true; room.SetType(ZDO.ObjectType.Solid); room.SetRotation(Quaternion.identity);
-            room.Set(SorceryZdoKeys.Dream.Size, assignment.size);
+            room.Set(SorceryZdoKeys.Dream.Layout,DreamCodec.Encode(run.layout));
             Tag(room, run); room.Set(SeedTag, run.seed); Track(room);
             foreach (var saved in run.objects)
             {
@@ -89,12 +92,19 @@ namespace ReddeqsUtilitySorcery.Dreams
                 zdo.Deserialize(new ZPackage(Convert.FromBase64String(saved.data)));
                 zdo.SetPosition(saved.position); Tag(zdo, run); Track(zdo);
             }
-            room.Set(CompleteTag, true);
+            room.Set(CompleteTag, true); roots[run.id+":"+run.revision]=room.m_uid;
+            UnityEngine.Debug.Log("[DreamFloor] run="+run.id+" floor="+run.floor+" seed="+run.seed
+                +" generator="+run.layout.generator+" catalog="+run.layout.catalog+" rooms="+run.layout.rooms.Count
+                +" transitions="+(run.layout.rooms.Count-1)+" rejected="+run.layout.rejected
+                +" themes=ForestCrypt,SunkenCrypt depth="+DreamFloorPlanner.Depth(run.layout,run.layout.exit)
+                +" attempt="+run.layout.attempt+" fallback=none");
             return room;
         }
         internal static void Tag(ZDO zdo, DreamRun run)
         { zdo.Set(RunTag, run.id); zdo.Set(FloorTag, run.floor); zdo.Set(RevisionTag, run.revision);
-            zdo.Set(OriginTag, (Vector3)run.destination); zdo.Set(SorceryZdoKeys.Dream.Size, run.size); }
+            zdo.Set(OriginTag, (Vector3)run.region);
+            zdo.Set(SorceryZdoKeys.Dream.BoundsMin,(Vector3)run.layout.bounds.min);
+            zdo.Set(SorceryZdoKeys.Dream.BoundsMax,(Vector3)run.layout.bounds.max); }
         internal List<DreamObjectState> Snapshot(DreamRun run)
         {
             var saved = new List<DreamObjectState>();
@@ -107,6 +117,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             return saved;
         }
+        internal void CleanPrevious(DreamRun run)
+        {
+            foreach(var zdo in Objects(run))
+                if(zdo.GetInt(FloorTag,0)!=run.floor || zdo.GetInt(RevisionTag,0)!=run.revision) Destroy(zdo);
+        }
         internal void Clean(DreamRun run)
         {
             foreach (var zdo in Objects(run)) Destroy(zdo);
@@ -115,10 +130,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             foreach (var zdo in Objects(run))
                 if (zdo.GetInt(FloorTag, -1) != run.floor || zdo.GetInt(RevisionTag, -1) != run.revision
-                    || !Contains(assignment, zdo.GetPosition(), 12)) Destroy(zdo);
+                    || !Contains(run, zdo.GetPosition(), 12)) Destroy(zdo);
         }
         private void Destroy(ZDO zdo)
         {
+            if(zdo.GetPrefab()==SorceryPrefabIds.World.DreamRoom.GetStableHashCode())
+                roots.Remove(zdo.GetString(RunTag,"")+":"+zdo.GetInt(RevisionTag,0));
             // ZDOMan validates owner; take authority before queuing destruction on all peers.
             zdo.SetOwner(ZNet.GetUID()); ZDOMan.instance.DestroyZDO(zdo); tracked.Remove(zdo.m_uid);
         }

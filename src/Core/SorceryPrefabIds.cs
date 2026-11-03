@@ -30,7 +30,8 @@ namespace ReddeqsUtilitySorcery.Core
         public static class World
         {
             public const string DreamRoom = "ReddeqUS_DreamRoom";
-            // Local visual templates; neither is registered as a network prefab.
+            // Local geometry/visual templates; not registered as network prefabs.
+            public const string DreamTransition = "ReddeqUS_DreamTransition";
             public const string RunicBearStone = "ReddeqUS_RunicBearStone";
             public const string SorcerersMarkVisual = "ReddeqUS_SorcerersMarkVisual";
         }

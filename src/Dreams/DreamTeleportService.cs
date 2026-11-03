@@ -76,7 +76,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var instance = ZNetScene.instance.FindInstance(Room);
                 var room = instance ? instance.GetComponent<DreamRoom>() : null;
                 if (!room || !room.Ready) return false;
-                if (!string.IsNullOrEmpty(room.Data.GetString(DreamFloorManager.RunTag, "")) && !room.Data.GetBool(DreamFloorManager.CompleteTag, false)) return false;
+                if (!room.Data.GetBool(DreamFloorManager.CompleteTag, false)) return false;
                 foreach (var collider in instance.GetComponentsInChildren<Collider>())
                     if (!collider.enabled || !collider.gameObject.activeInHierarchy) return false;
                 if (!Physics.Raycast(Target + Vector3.up, Vector3.down, out var hit, 3f,
@@ -84,9 +84,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (hit.collider.GetComponentInParent<DreamRoom>() != room || hit.normal.y < 0.7f) return false;
                 // Vanilla interiors can contain local-only colliders below a location
                 // proxy. ZDO scans cannot see those; reject overlaps on the loaded client.
-                var size = room.Data.GetFloat(SorceryZdoKeys.Dream.Size, 16);
-                foreach (var overlap in Physics.OverlapBox(instance.transform.position + Vector3.up * 2,
-                    new Vector3(size / 2 + 0.2f, 2.5f, size / 2 + 0.2f), Quaternion.identity,
+                var min=(Vector3)room.Layout.bounds.min; var max=(Vector3)room.Layout.bounds.max;
+                foreach (var overlap in Physics.OverlapBox(instance.transform.position + (min+max)*.5f,
+                    (max-min)*.5f, Quaternion.identity,
                     LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain"), QueryTriggerInteraction.Ignore))
                     if (overlap.GetComponentInParent<DreamRoom>() != room && !overlap.GetComponentInParent<Character>())
                     {

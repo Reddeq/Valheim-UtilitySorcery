@@ -151,9 +151,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!view || !view.IsValid() || !view.IsOwner()) return;
             var data = view.GetZDO();
             var origin = data.GetVec3(DreamFloorManager.OriginTag, transform.position);
-            var size = data.GetFloat(Core.SorceryZdoKeys.Dream.Size, 16);
-            var p = transform.position;
-            if (Mathf.Abs(p.x - origin.x) > size / 2 + 3 || Mathf.Abs(p.z - origin.z) > size / 2 + 3 || p.y < origin.y - 3 || p.y > origin.y + 9)
+            var bounds=new DreamVolume {min=data.GetVec3(Core.SorceryZdoKeys.Dream.BoundsMin,Vector3.zero),max=data.GetVec3(Core.SorceryZdoKeys.Dream.BoundsMax,Vector3.zero)};
+            if (!bounds.Contains((Vector3)(transform.position-origin),3))
                 ZNetScene.instance.Destroy(gameObject);
         }
     }

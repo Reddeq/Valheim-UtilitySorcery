@@ -17,7 +17,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public bool floorClaimed, confirmed;
         [DataMember] public DreamPoint origin, destination;
         [DataMember] public float heading;
-        [DataMember] public float size = 16;
+        [DataMember] public DreamPoint region;
+        [DataMember] public DreamFloorLayout layout;
+        [DataMember] public DreamRun previousFloor;
         [DataMember] public DreamCharacterState character;
         [DataMember] public List<DreamObjectState> objects = new List<DreamObjectState>();
         [DataMember] public long peer;
@@ -39,7 +41,6 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public int slot;
         [DataMember] public long player;
         [DataMember] public DreamPoint position;
-        [DataMember] public float size;
     }
     [Serializable, DataContract]
     internal sealed class DreamObjectState

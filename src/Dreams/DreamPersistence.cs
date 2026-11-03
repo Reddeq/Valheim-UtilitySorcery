@@ -80,9 +80,22 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (run == null || run.version != 1 || !Guid.TryParseExact(run.id, "N", out _) || run.player == 0 || run.world == 0
                 || run.slot < 0 || run.floor < 1 || run.revision < 1 || run.checkpoint < 0 || run.fragments < 0
                 || !Enum.IsDefined(typeof(DreamRunState), run.state) || !run.origin.Finite || !run.destination.Finite
-                || !DreamPoint.FiniteValue(run.heading) || !DreamPoint.FiniteValue(run.size) || run.size < 8 || run.size > 32
+                || !DreamPoint.FiniteValue(run.heading) || !run.region.Finite
                 || run.objects == null || run.objects.Count > 1024)
                 throw new InvalidDataException("Unsupported or damaged dream run.");
+            if(run.previousFloor!=null)
+            {
+                var previous=run.previousFloor;
+                if(previous.previousFloor!=null || previous.id!=run.id || previous.world!=run.world || previous.player!=run.player
+                    || previous.floor!=run.floor-1 || previous.revision!=run.revision-1)
+                    throw new InvalidDataException("Invalid previous floor checkpoint.");
+                ValidateRun(previous);
+            }
+            if (run.layout != null)
+            {
+                DreamFloorPlanner.Validate(run.layout);
+                if(run.layout.seed!=run.seed || run.layout.floor!=run.floor) throw new InvalidDataException("Mismatched floor checkpoint.");
+            }
             if (run.character != null) DreamCharacterContext.Validate(run.character);
             foreach (var item in run.objects)
                 if (item == null || !item.position.Finite || string.IsNullOrEmpty(item.data) || item.data.Length > 1024 * 1024)

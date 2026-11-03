@@ -1,0 +1,140 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using BepInEx.Logging;
+using SoftReferenceableAssets;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Dreams
+{
+    // An explicit static projection: no source MonoBehaviour or source ZNetView is instantiated.
+    internal static class DreamGeometry
+    {
+        private static readonly HashSet<string> Content = new HashSet<string>
+        { "Character", "Humanoid", "MonsterAI", "AnimalAI", "CreatureSpawner", "SpawnArea", "SpawnSystem",
+          "Container", "Pickable", "PickableItem", "ItemDrop", "Vegvisir", "Destructible", "MineRock", "MineRock5",
+          "DropOnDestroyed", "TreeBase", "TreeLog", "Door", "Trap", "RandomSpawn", "RandomObject", "DungeonGenerator" };
+        internal static GameObject Project(Transform source, Transform parent, bool allowVegvisir = false)
+        {
+            var renderers=new Dictionary<Renderer,Renderer>();
+            var transforms=new Dictionary<Transform,Transform>();
+            GameObject Copy(Transform original, Transform into, bool root)
+            {
+                if(!root && !original.gameObject.activeSelf) return null;
+                if(original.GetComponents<MonoBehaviour>().Any(c=>c && Content.Contains(c.GetType().Name)
+                    && !(allowVegvisir && c is Vegvisir))) return null;
+                var result=new GameObject(original.name); result.SetActive(false);
+                result.layer=LayerMask.NameToLayer("piece"); result.transform.SetParent(into,false);
+                result.transform.localPosition=root?Vector3.zero:original.localPosition;
+                result.transform.localRotation=root?Quaternion.identity:original.localRotation;
+                result.transform.localScale=original.localScale; transforms[original]=result.transform;
+                var mesh=original.GetComponent<MeshFilter>();
+                if(mesh && mesh.sharedMesh) result.AddComponent<MeshFilter>().sharedMesh=mesh.sharedMesh;
+                var renderer=original.GetComponent<MeshRenderer>();
+                if(renderer && mesh)
+                {
+                    var clone=result.AddComponent<MeshRenderer>(); clone.sharedMaterials=renderer.sharedMaterials;
+                    clone.shadowCastingMode=renderer.shadowCastingMode; clone.receiveShadows=renderer.receiveShadows;
+                    renderers[renderer]=clone;
+                }
+                foreach(var collider in original.GetComponents<Collider>())
+                {
+                    if(!collider.enabled || collider.isTrigger) continue;
+                    Collider clone=null;
+                    if(collider is BoxCollider box) {var b=result.AddComponent<BoxCollider>();b.center=box.center;b.size=box.size;clone=b;}
+                    else if(collider is MeshCollider poly) {var m=result.AddComponent<MeshCollider>();m.sharedMesh=poly.sharedMesh;m.convex=poly.convex;clone=m;}
+                    else if(collider is SphereCollider sphere) {var s=result.AddComponent<SphereCollider>();s.center=sphere.center;s.radius=sphere.radius;clone=s;}
+                    else if(collider is CapsuleCollider capsule) {var c=result.AddComponent<CapsuleCollider>();c.center=capsule.center;c.radius=capsule.radius;c.height=capsule.height;c.direction=capsule.direction;clone=c;}
+                    else throw new InvalidOperationException("Unsupported structural collider: "+collider.GetType().Name);
+                    clone.sharedMaterial=collider.sharedMaterial;
+                }
+                var light=original.GetComponent<Light>();
+                if(light) {var l=result.AddComponent<Light>();l.type=light.type;l.color=light.color;l.intensity=light.intensity;l.range=light.range;l.shadows=light.shadows;}
+                foreach(Transform child in original) Copy(child,result.transform,false);
+                result.SetActive(true); return result;
+            }
+            var root=Copy(source,parent,true);
+            if(!root) throw new InvalidOperationException("Unsafe geometry root: "+source.name);
+            foreach(var original in source.GetComponentsInChildren<LODGroup>(true))
+            {
+                if(!transforms.TryGetValue(original.transform,out var target)) continue;
+                var lods=original.GetLODs().Select(l=>new LOD(l.screenRelativeTransitionHeight,
+                    l.renderers.Where(r=>r && renderers.ContainsKey(r)).Select(r=>renderers[r]).ToArray())).ToArray();
+                var group=target.gameObject.AddComponent<LODGroup>(); group.SetLODs(lods);group.RecalculateBounds();
+            }
+            return root;
+        }
+    }
+    internal sealed class DreamRoomCatalog : IDisposable
+    {
+        internal static DreamRoomCatalog Current { get; private set; }
+        private readonly ManualLogSource log;
+        private readonly Dictionary<string,SoftReference<GameObject>> references=new Dictionary<string,SoftReference<GameObject>>();
+        private readonly Dictionary<string,GameObject> geometry=new Dictionary<string,GameObject>();
+        private GameObject container;
+        private bool requested, failed;
+        private float deadline;
+        internal bool Ready { get; private set; }
+        internal GameObject Vegvisir { get; private set; }
+        internal GameObject Adapter { get; private set; }
+        internal DreamRoomCatalog(ManualLogSource log) {this.log=log;Current=this;}
+        internal void Poll()
+        {
+            if(Ready || failed || !DungeonDB.instance) return;
+            try
+            {
+                if(!requested)
+                {
+                    var rooms=DungeonDB.GetRooms();
+                    if(rooms.Count==0) return;
+                    foreach(var def in DreamFloorPlanner.Catalog)
+                    {
+                        var data=rooms.SingleOrDefault(r=>r.m_prefab.Name==def.id)
+                            ?? throw new InvalidOperationException("Missing allowlisted room: "+def.id);
+                        var reference=data.m_prefab; reference.LoadAsync(); references.Add(def.id,reference);
+                    }
+                    requested=true;deadline=Time.realtimeSinceStartup+DreamSettings.TransitionTimeout;
+                }
+                if(references.Values.Any(r=>!r.IsLoaded))
+                {
+                    if(Time.realtimeSinceStartup>deadline) throw new InvalidOperationException("Native room SoftReference load timed out.");
+                    return;
+                }
+                var veg=Jotunn.Managers.PrefabManager.Instance.GetPrefab("Vegvisir_Bonemass");
+                if(!veg) throw new InvalidOperationException("Native Vegvisir_Bonemass prefab unavailable.");
+                container=new GameObject("UtilitySorcery Dream geometry catalog"); container.SetActive(false);
+                UnityEngine.Object.DontDestroyOnLoad(container);
+                foreach(var def in DreamFloorPlanner.Catalog)
+                {
+                    var source=references[def.id].Asset; var room=source.GetComponent<Room>();
+                    if(!room || room.m_size.x!=def.size.x || room.m_size.y!=def.size.y || room.m_size.z!=def.size.z
+                        || (room.m_theme & (def.sunken?Room.Theme.SunkenCrypt:Room.Theme.ForestCrypt))==0)
+                        throw new InvalidOperationException("Native room metadata changed: "+def.id);
+                    var ports=room.GetConnections().OrderBy(c=>c.name,StringComparer.Ordinal).ToArray();
+                    if(ports.Length!=def.ports.Length) throw new InvalidOperationException("Native room ports changed: "+def.id);
+                    for(int p=0;p<ports.Length;p++)
+                    {
+                        var point=source.transform.InverseTransformPoint(ports[p].transform.position);
+                        var inward=source.transform.InverseTransformDirection(ports[p].transform.forward);
+                        if(Vector3.Distance(point,def.ports[p].point)>.02f || Vector3.Dot(-inward,DreamFloorPlanner.Direction(def.ports[p].outward))<.999f
+                            || ports[p].m_type!=def.ports[p].type) throw new InvalidOperationException("Native portal changed: "+def.id);
+                    }
+                    var clean=DreamGeometry.Project(source.transform,container.transform);
+                    if(clean.GetComponentsInChildren<Collider>(true).Length==0) throw new InvalidOperationException("No structural colliders: "+def.id);
+                    geometry.Add(def.id,clean);
+                }
+                Vegvisir=DreamGeometry.Project(veg.transform,container.transform,true);
+                Adapter=DreamRoom.CreateAdapter(container.transform);
+                Ready=true;log.LogInfo("[DreamFloor] Loaded six validated native rooms; geometry catalog 1 ready.");
+            }
+            catch(Exception error) {failed=true;log.LogError("[DreamFloor] Catalog unavailable; entry stays closed: "+error);}
+        }
+        internal GameObject Instantiate(string id,Transform parent) => UnityEngine.Object.Instantiate(geometry[id],parent,false);
+        public void Dispose()
+        {
+            if(container) UnityEngine.Object.Destroy(container);
+            foreach(var reference in references.Values) reference.Release();
+            references.Clear();geometry.Clear();if(Current==this)Current=null;
+        }
+    }
+}

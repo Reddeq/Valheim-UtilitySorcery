@@ -99,8 +99,8 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Dreams
         {
+            public const string NextFloor = "$reddequs_dream_next_floor";
             public const string Ready = "$reddequs_dream_ready";
-            public const string Continue = "$reddequs_dream_continue";
             public const string Resume = "$reddequs_dream_resume";
             public const string Floor = "$reddequs_dream_floor";
             public const string Death = "$reddequs_dream_death";
