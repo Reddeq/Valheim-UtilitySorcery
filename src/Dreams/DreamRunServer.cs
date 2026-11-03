@@ -118,6 +118,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (run == null)
                 { if (op == "returned") Reply(sender, "done", request); return; }
                 if (run.id != id) return;
+                if (op == "death") run.peer = sender; // Only the authenticated owner can forfeit their own run.
                 if (op == "returned" && run.state == DreamRunState.Suspended && DreamManager.Ordinary(character.GetPosition()))
                 { Reply(sender, "done", request); return; }
                 if (run.peer != sender) return;
@@ -127,6 +128,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                     { Store.Floors.Clean(run); Store.Transaction(() => Store.Journal.runs.Remove(run)); Reply(sender, "done", request); }
                     else Reply(sender, "settle", request, run);
                     return;
+                }
+                if (op == "death")
+                {
+                    Store.Transaction(() => { run.state = DreamRunState.DeathPending; run.fragments = 0; });
+                    Reply(sender, "settle", request, run); return;
                 }
                 if (revision != run.revision) { Reply(sender, "error", request); return; }
                 if (op == "checkpoint" || op == "ready")
@@ -146,11 +152,6 @@ namespace ReddeqsUtilitySorcery.Dreams
                 }
                 if (op == "suspend")
                 { Suspend(run); Reply(sender, "suspended", request, run); return; }
-                if (op == "death")
-                {
-                    Store.Transaction(() => { run.state = DreamRunState.DeathPending; run.fragments = 0; });
-                    Reply(sender, "settle", request, run); return;
-                }
                 if (op == "choice" || op == "wake" || op == "next")
                 {
                     var debug = package.ReadBool();

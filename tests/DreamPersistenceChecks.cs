@@ -53,6 +53,23 @@ internal static class DreamPersistenceChecks
         var context = mod.MainModule.Types.Single(t => t.Name == "DreamCharacterContext");
         check(!context.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<MethodReference>()
             .Any(m => m.DeclaringType.Name == "Player" && m.Name == "Load"), "Dream context never restores an old full Player.Load snapshot");
+        var progression = new ReddeqsUtilitySorcery.Progression.PlayerSorceryData { version = 5, fragments = 7 };
+        DreamRewardService.Credit(progression, run.id, 3);
+        check(progression.fragments == 10 && progression.dreamRewardReceipts.Single() == run.id, "Dream balance and receipt commit in the same progression value");
+        progression = ReddeqsUtilitySorcery.Progression.SorceryDataCodec.Copy(progression);
+        DreamRewardService.Credit(progression, run.id, 3);
+        check(progression.fragments == 10 && progression.dreamRewardReceipts.Count == 1, "Payout retry after serialization does not duplicate Fragments");
+        DreamRewardService.Credit(progression, Guid.NewGuid().ToString("N"), 2);
+        check(progression.fragments == 12 && progression.dreamRewardReceipts.Count == 2, "Different RunId can settle independently");
+        var settlement = mod.MainModule.Types.Single(t => t.Name == "DreamRewardService").Methods.Single(m => m.Name == "Settle");
+        var calls = settlement.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().ToArray();
+        check(calls.Any(m => m.DeclaringType.Name == "Skills" && m.Name == "OnDeath") && calls.Any(m => m.DeclaringType.Name == "Skills" && m.Name == "Clear"),
+            "Dream death uses native skill penalty and native reset difficulty branch");
+        check(!calls.Any(m => m.DeclaringType.Name == "Player" && m.Name == "OnDeath" || m.Name.Contains("TombStone") || m.Name == "RequestRespawn"),
+            "Dream settlement does not invoke ordinary death, tombstone or respawn pipeline");
+        var hardDeath = player.Methods.Single(m => m.Name == "HardDeath");
+        check(hardDeath.Body.Instructions.Select(i => i.Operand).OfType<FieldReference>().Any(f => f.Name == "m_hardDeathCooldown"),
+            "Installed native death protection uses the same cooldown tested by dream settlement");
     }
     private static void ExpectFailure(Action action, Action<bool,string> check, string description)
     {
