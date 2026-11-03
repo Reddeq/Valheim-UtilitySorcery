@@ -33,6 +33,7 @@ internal static class Program
         {
             ConcentrationChecks.Run(Check);
             ConcentrationProgressionChecks.Run(Check);
+            ConcentrationBalanceChecks.Run(Check);
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }

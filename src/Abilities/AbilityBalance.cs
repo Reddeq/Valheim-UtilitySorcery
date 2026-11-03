@@ -1,0 +1,67 @@
+using System;
+using ReddeqsUtilitySorcery.Core;
+
+namespace ReddeqsUtilitySorcery.Abilities
+{
+    internal sealed class AbilityValues
+    {
+        internal float BaseCost, Cost, BaseDrain, Drain, BaseReserve, Reserve;
+        internal float Range, Cooldown, AdditionalInvulnerability, DamageBonusPercent, VelocityBonusPercent, ThrowSpeed, ReturnSpeed;
+        internal int MaxSuspendedObjects;
+    }
+    // All UI quotes and gameplay consumers use these power-based values. Native
+    // skills affect only Cost/Drain/Reserve, exactly once after power calculation.
+    internal static class AbilityBalance
+    {
+        internal static float SkillMultiplier(float skill)
+        {
+            if (float.IsNaN(skill) || float.IsInfinity(skill)) throw new ArgumentOutOfRangeException(nameof(skill));
+            return 1 - 0.002f * Math.Max(0, Math.Min(100, skill));
+        }
+        internal static AbilityValues Calculate(string ability, string modifier, int power, float skill)
+        {
+            if (power < 1 || power > 10000) throw new ArgumentOutOfRangeException(nameof(power));
+            var result = new AbilityValues();
+            var n = power - 1;
+            if (ability == AbilityIds.Shift)
+            {
+                switch (modifier)
+                {
+                    case null: result.Range = 5 + 0.5f * n; result.BaseCost = 5 + n; break;
+                    case ModifierIds.PassiveDefensiveShift: result.BaseReserve = 10 + n; result.Cooldown = Math.Max(0, 30 - 0.2f * n); break;
+                    case ModifierIds.ActiveDefensiveShift: result.BaseCost = 5 + n; result.AdditionalInvulnerability = 0.01f * n; break;
+                    case ModifierIds.OffensiveShift: result.BaseCost = power; result.DamageBonusPercent = power; break;
+                    case ModifierIds.AirShift: if (power != 1) throw new ArgumentOutOfRangeException(nameof(power)); break;
+                    default: throw new ArgumentException("Unknown Shift modifier.", nameof(modifier));
+                }
+            }
+            else if (ability == AbilityIds.Telekinesis)
+            {
+                switch (modifier)
+                {
+                    case null: result.BaseDrain = 1 + 0.1f * n; result.BaseCost = 5 + n; break;
+                    case ModifierIds.Recall: result.BaseReserve = 10 + n; result.ReturnSpeed = 10 + n; break;
+                    case ModifierIds.Impulse: result.BaseCost = 5 + n; result.VelocityBonusPercent = result.DamageBonusPercent = 5 + n; break;
+                    case ModifierIds.QuickThrow: result.BaseCost = 5 + n; result.ThrowSpeed = 30 + n; break;
+                    case ModifierIds.Suspension: result.BaseReserve = 20; result.MaxSuspendedObjects = 1 + n / 10; break;
+                    default: throw new ArgumentException("Unknown Telekinesis modifier.", nameof(modifier));
+                }
+            }
+            else throw new ArgumentException("Unknown ability.", nameof(ability));
+            var discount = SkillMultiplier(skill);
+            result.Cost = result.BaseCost * discount;
+            result.Drain = result.BaseDrain * discount;
+            result.Reserve = result.BaseReserve * discount;
+            return result;
+        }
+        internal static AbilityValues Offensive(int shiftPower, int offensivePower, float skill)
+        {
+            var shift = Calculate(AbilityIds.Shift, null, shiftPower, skill);
+            var modifier = Calculate(AbilityIds.Shift, ModifierIds.OffensiveShift, offensivePower, skill);
+            modifier.Range = shift.Range;
+            modifier.BaseCost += shift.BaseCost;
+            modifier.Cost = modifier.BaseCost * SkillMultiplier(skill);
+            return modifier;
+        }
+    }
+}
