@@ -29,6 +29,10 @@ namespace ReddeqsUtilitySorcery.Dreams
         private float nextSaveError;
         private int returnAttempt;
         internal bool Active => context != null && !returning;
+        internal DreamRun DisplayRun => Active && !entering ? run : null;
+        internal bool Choosing { get; private set; }
+        internal void CancelChoice() => Choosing = false;
+        internal void Choose(bool wake) { if (!Choosing) return; Choosing = false; Action(wake ? "wake" : "next"); }
         internal bool CanResume => initialized && !brokenArchive && run != null && run.state == DreamRunState.Suspended;
         internal bool CanConsume(Player local) => config.Enabled.Value && PlayerAuthority.IsLocalOwner(local) && context == null && !returning;
         internal Vector3? OrdinarySavePosition => returning && run != null ? (Vector3?)run.origin : null;
@@ -120,6 +124,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private void ResetWorld()
         {
             bedEntry.Stop();
+            Choosing = false;
             if (context != null)
             {
                 if (context.Player) { Checkpoint(false); context.Restore(); }
@@ -238,6 +243,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void SuspendAndReturn(bool capture = true)
         {
             if (run == null || returning) return;
+            Choosing = false;
             Teleport.Protect(player); bedEntry.Stop(); ClearRequest();
             if (run.state == DreamRunState.DeathPending || run.state == DreamRunState.RewardPending) { BeginReturn(); return; }
             try { if (capture) Checkpoint(); run.state = DreamRunState.Suspended; DreamPersistence.Store(player, run); }
@@ -246,6 +252,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void BeginReturn()
         {
+            Choosing = false;
             Teleport.Protect(player); bedEntry.Stop();
             context?.Restore(); context = null;
             entering = false; returning = true; returnAttempt = 0;
@@ -318,8 +325,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void ChooseExit() { if (context != null && !entering && !returning && pending == null) Request("choice", p => p.Write(false)); }
         private void ShowChoice()
         {
-            UnifiedPopup.Push(new YesNoPopup(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.ExitAction, ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.Choice,
-                () => { UnifiedPopup.Pop(); Action("wake"); }, () => { UnifiedPopup.Pop(); Action("next"); }));
+            Choosing = true;
         }
         private void Action(string operation, bool debug = false)
         {

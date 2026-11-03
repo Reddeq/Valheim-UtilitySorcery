@@ -70,6 +70,21 @@ internal static class DreamPersistenceChecks
         var hardDeath = player.Methods.Single(m => m.Name == "HardDeath");
         check(hardDeath.Body.Instructions.Select(i => i.Operand).OfType<FieldReference>().Any(f => f.Name == "m_hardDeathCooldown"),
             "Installed native death protection uses the same cooldown tested by dream settlement");
+        run.state = DreamRunState.Active; run.fragments = 0; run.character.health = 25;
+        DreamRunRules.ClaimFloor(run); DreamRunRules.ClaimFloor(run);
+        check(run.fragments == 1 && run.floorClaimed, "Repeated exit interaction claims a floor reward once");
+        var nextState = DreamCodec.Copy(run.character); var oldSeed = run.seed;
+        DreamRunRules.Advance(run, nextState, run.checkpoint + 1);
+        check(run.floor == 2 && run.revision == 2 && !run.floorClaimed && run.fragments == 1,
+            "Next floor advances its revision and preserves unclaimed run Fragments");
+        check(run.character.inventory == nextState.inventory && run.seed != oldSeed && run.state == DreamRunState.Entering,
+            "Next floor preserves embodiment inventory and has its own seed");
+        var journal = new DreamRunJournal { world = 100 };
+        journal.assignments.Add(new DreamAssignment { player = 1, slot = 0, position = new DreamPoint { y = 5000 }, size = 16 });
+        journal.assignments.Add(new DreamAssignment { player = 2, slot = 1, position = new DreamPoint { x = 1024, y = 5000 }, size = 16 });
+        DreamWorldStore.Validate(journal); check(true, "Distinct assignments at 1024m are valid");
+        journal.assignments[1].position = new DreamPoint { x = 256, y = 5000 };
+        ExpectFailure(() => DreamWorldStore.Validate(journal), check, "Legacy 256m spacing is rejected for independent runs");
     }
     private static void ExpectFailure(Action action, Action<bool,string> check, string description)
     {

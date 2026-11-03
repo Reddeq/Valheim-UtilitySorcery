@@ -12,6 +12,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal const string RunTag = "reddeq.utilitysorcery.zdo.dream.run";
         internal const string FloorTag = "reddeq.utilitysorcery.zdo.dream.floor";
         internal const string RevisionTag = "reddeq.utilitysorcery.zdo.dream.revision";
+        internal const string CompleteTag = "reddeq.utilitysorcery.zdo.dream.complete";
+        internal const string SeedTag = "reddeq.utilitysorcery.zdo.dream.seed";
         private readonly List<ZDO> nearby = new List<ZDO>();
         private readonly HashSet<ZDOID> tracked = new HashSet<ZDOID>();
         private static readonly AccessTools.FieldRef<ZDOMan, Dictionary<ZDOID, ZDO>> All = AccessTools.FieldRefAccess<ZDOMan, Dictionary<ZDOID, ZDO>>("m_objectsByID");
@@ -58,21 +60,23 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             var existing = Objects(run).Where(z => z.GetPrefab() == SorceryPrefabIds.World.DreamRoom.GetStableHashCode()
                 && z.GetInt(FloorTag, -1) == run.floor && z.GetInt(RevisionTag, -1) == run.revision).ToArray();
-            if (existing.Length == 1) return existing[0];
+            if (existing.Length == 1 && existing[0].GetBool(CompleteTag, false)) return existing[0];
             if (existing.Length > 1) throw new InvalidOperationException("Duplicate dream floor roots.");
+            if (existing.Length == 1) Clean(run);
             CheckVacant(assignment);
             var room = ZDOMan.instance.CreateNewZDO(assignment.position, SorceryPrefabIds.World.DreamRoom.GetStableHashCode());
             room.SetPrefab(SorceryPrefabIds.World.DreamRoom.GetStableHashCode());
             room.Persistent = true; room.SetType(ZDO.ObjectType.Solid); room.SetRotation(Quaternion.identity);
             room.Set(SorceryZdoKeys.Dream.Slot, assignment.slot); room.Set(SorceryZdoKeys.Dream.Size, assignment.size);
             room.Set(SorceryZdoKeys.Dream.Owner, run.player); room.Set(SorceryZdoKeys.Dream.Session, run.id);
-            Tag(room, run); Track(room);
+            Tag(room, run); room.Set(SeedTag, run.seed); Track(room);
             foreach (var saved in run.objects)
             {
                 var zdo = ZDOMan.instance.CreateNewZDO(saved.position, saved.prefab);
                 zdo.Deserialize(new ZPackage(Convert.FromBase64String(saved.data)));
                 zdo.SetPosition(saved.position); Tag(zdo, run); Track(zdo);
             }
+            room.Set(CompleteTag, true);
             return room;
         }
         internal static void Tag(ZDO zdo, DreamRun run)

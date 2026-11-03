@@ -159,7 +159,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     { Reply(sender, "error", request); return; }
                     if (op == "choice")
                     {
-                        Store.Transaction(() => { if (!run.floorClaimed) { run.floorClaimed = true; run.fragments = checked(run.fragments + 1); } });
+                        Store.Transaction(() => DreamRunRules.ClaimFloor(run));
                         Reply(sender, "choice", request, run); return;
                     }
                     if (op == "wake")
@@ -171,10 +171,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (nextCheckpoint <= run.checkpoint || !DreamFloorManager.Contains(Assignment(run), nextCharacter.position, 2)) return;
                     // Commit the next revision before destroying the old floor. On restart
                     // old geometry is discarded and exactly this checkpoint is rebuilt.
-                    Store.Transaction(() => { run.character = nextCharacter; run.checkpoint = nextCheckpoint;
-                        run.floor = checked(run.floor + 1); run.revision = checked(run.revision + 1);
-                        run.seed = unchecked(run.seed * 1664525 + 1013904223); run.floorClaimed = false;
-                        run.objects.Clear(); run.character.position = run.destination; run.state = DreamRunState.Entering; });
+                    Store.Transaction(() => DreamRunRules.Advance(run, nextCharacter, nextCheckpoint));
                     Store.Floors.Clean(run);
                     run.started = Time.realtimeSinceStartup;
                     var room = Store.Floors.Ensure(run, Assignment(run));

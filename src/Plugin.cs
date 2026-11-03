@@ -45,6 +45,7 @@ namespace ReddeqsUtilitySorcery
         private SorceryDust sorceryDust;
         private DreamManager dreams;
         private DreamRunManager dreamRuns;
+        private DreamRunUI dreamUI;
         private DreamPotion dreamPotion;
         private SorceryUI sorceryUI;
         private ConcentrationHud concentrationHud;
@@ -202,6 +203,7 @@ namespace ReddeqsUtilitySorcery
                     }
                     sorceryUI = gameObject.AddComponent<SorceryUI>();
                     concentrationHud = gameObject.AddComponent<ConcentrationHud>();
+                    dreamUI = gameObject.AddComponent<DreamRunUI>();
                     sorceryUI.Initialize(progression, abilities, awakening, access, progressionService, resources, Logger, effectRegistry,
                         new AbilityStatsProvider(skills, config, defenseConfig, offensiveConfig, telekinesisConfig,
                             quickThrowConfig, impulseConfig, recallConfig, suspensionConfig), upgrades);
@@ -241,6 +243,7 @@ namespace ReddeqsUtilitySorcery
 
         private void Shutdown()
         {
+            if (dreamUI) { DestroyImmediate(dreamUI); dreamUI = null; }
             if (dreamRuns) { dreamRuns.enabled = false; DestroyImmediate(dreamRuns); dreamRuns = null; }
             configReload?.Dispose();
             if (input)

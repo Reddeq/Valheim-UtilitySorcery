@@ -70,6 +70,15 @@ namespace ReddeqsUtilitySorcery.Dreams
     }
     internal static class DreamBedPatch
     {
+        [HarmonyPatch(typeof(Bed), nameof(Bed.GetHoverText))]
+        private static class ResumeHint
+        {
+            private static void Postfix(ref string __result)
+            {
+                if (DreamRunManager.Current?.CanResume == true)
+                    __result += "\n[<color=yellow><b>$KEY_Use</b></color>] " + SorceryLocalization.Translate(SorceryLocalizationKeys.Dreams.Resume);
+            }
+        }
         // Bed.Interact changes spawn ownership/point before sleeping. There is no
         // public event before those mutations, so intercept only our status effect.
         [HarmonyPatch(typeof(Bed), nameof(Bed.Interact))]
