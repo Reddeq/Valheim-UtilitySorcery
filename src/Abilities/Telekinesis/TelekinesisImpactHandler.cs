@@ -18,6 +18,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private TelekinesisItemImpact item;
         private TelekinesisCollisionRelay[] relays;
         private CollisionDetectionMode[] previousModes;
+        private float[] previousSpeedLimits, appliedSpeedLimits;
         private ZDOID objectId;
         private long ownerId;
         private float mass, startedAt, slowTime;
@@ -66,12 +67,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             pendingImpulse = impulse;
             relays = new TelekinesisCollisionRelay[target.Bodies.Length];
             previousModes = new CollisionDetectionMode[target.Bodies.Length];
+            previousSpeedLimits = new float[target.Bodies.Length];
+            appliedSpeedLimits = new float[target.Bodies.Length];
+            var launchLimit = quick?.QuickSpeed ?? config.ThrowSpeedLimit(AbilityBalanceRuntime.Power(player, AbilityIds.Telekinesis));
             for (var i = 0; i < relays.Length; i++)
             {
                 var body = target.Bodies[i];
                 if (Find(body)) throw new InvalidOperationException("Body already has a Telekinesis projectile session.");
                 previousModes[i] = body.collisionDetectionMode;
+                previousSpeedLimits[i] = body.maxLinearVelocity;
+                appliedSpeedLimits[i] = Mathf.Max(previousSpeedLimits[i], launchLimit);
                 modesSaved = i + 1;
+                body.maxLinearVelocity = appliedSpeedLimits[i];
                 // Speculative CCD supports angular motion and convex mesh transport colliders.
                 body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
                 var relay = body.gameObject.AddComponent<TelekinesisCollisionRelay>();
@@ -364,6 +371,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var body = target.Bodies[i];
                 if (body && body.collisionDetectionMode == CollisionDetectionMode.ContinuousSpeculative)
                     body.collisionDetectionMode = previousModes[i];
+                if (body && body.maxLinearVelocity == appliedSpeedLimits[i])
+                    body.maxLinearVelocity = previousSpeedLimits[i];
             }
             if (relays != null)
                 for (var i = 0; i < relays.Length; i++)

@@ -25,15 +25,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal void Scroll(float steps, float range) => HoldDistance = TelekinesisBalance.HoldDistance(
             HoldDistance, steps, config.ScrollDistanceStep.Value, config.MinimumHoldDistance.Value, range);
 
-        internal bool TryApply(Player player, float level, float deltaTime)
+        internal bool TryApply(Player player, int level, float deltaTime)
         {
             var direction = player.GetLookDir().normalized;
             if (direction.sqrMagnitude < 0.9f) return false;
             HoldDistance = TelekinesisBalance.HoldDistance(HoldDistance, 0, 0, config.MinimumHoldDistance.Value, config.Range(level));
-            return TryApplyAt(player.GetEyePoint() + direction * HoldDistance, level, deltaTime);
+            return TryApplyAt(player.GetEyePoint() + direction * HoldDistance, deltaTime);
         }
 
-        internal bool TryApplyAt(Vector3 destination, float level, float deltaTime)
+        internal bool TryApplyAt(Vector3 destination, float deltaTime)
         {
             massRefresh -= deltaTime;
             if (massRefresh <= 0f)

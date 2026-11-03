@@ -14,7 +14,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if (!config.Enabled.Value || !PlayerAuthority.IsLocalOwner(player) || !target.CanControl(player)
                 || TelekinesisImpactHandler.Find(target.Body)) return Fail();
-            var level = skills.GetLevel(player, AbilityIds.Telekinesis);
+            var level = AbilityBalanceRuntime.Power(player, AbilityIds.Telekinesis);
+            var ordinaryLease = TelekinesisNetworkManager.Current?.Get(sessionId.ToString("N"));
+            if (quick == null && (ordinaryLease == null || ordinaryLease.Power != level)) return Fail();
             if (target.DistanceTo(player.transform.position) > (quick!=null?quick.QuickRadius+(quick.Combat.Lift?quick.Combat.LiftHeight:0):config.Range(level)) + (quick!=null?0:0.5f)) return Fail();
             if(quick!=null&&(!quick.Quick||quick.Phase!=TelekinesisPhase.Launching||!target.AllowsQuickThrow||target.Body.isKinematic))return Fail();
             var values = AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, quick != null ? ModifierIds.QuickThrow : null);
@@ -24,11 +26,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
             var mass = target.EffectiveMass(config.CargoMassMultiplier.Value, config.PassengerMassMultiplier.Value);
             if (!TelekinesisBalance.Finite(mass) || mass <= 0) return Fail();
-            var power = (quick!=null?quick.QuickPower:config.ThrowPowerAtSkill0.Value)
+            var power = (quick!=null?quick.QuickPower:values.ThrowPower)
                 * (quick!=null?quick.Combat.MassScale:TelekinesisBalance.MassResponse(mass, config.MassReference.Value, config.ThrowMassInfluence.Value));
             var aim=quick!=null?QuickThrowCombatTargeting.Aim(player,target,quick,power):target.Body.worldCenterOfMass+player.GetLookDir();
             var impulse = TelekinesisThrowMath.ImpulseVelocity(target.Body.linearVelocity,
-                aim-target.Body.worldCenterOfMass,power,quick!=null?quick.QuickSpeed:config.ThrowVelocityLimit.Value);
+                aim-target.Body.worldCenterOfMass,power,quick!=null?quick.QuickSpeed:config.ThrowSpeedLimit(level));
             if (impulse.sqrMagnitude <= 0 || !TelekinesisThrowMath.Finite(impulse)) return Fail();
             quick?.Diagnostics?.Launch(aim,aim,0,target.Body.linearVelocity+impulse,quick.QuickTarget==ZDOID.None?"NoTarget":"PredictionDisabledOrUnavailable");
 

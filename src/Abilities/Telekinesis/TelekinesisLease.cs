@@ -10,7 +10,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal TelekinesisNetworkState State = new TelekinesisNetworkState();
         internal TelekinesisPhase Phase;
         internal float Updated, Started, LaunchRequestedAt, Launched, Skill, Radius, Mass, LastPositionAt, HeldSeconds, EitrSpent;
-        internal int Revision, ImpactSequence;
+        internal int Revision, ImpactSequence, Power;
         internal Vector3 LastPosition, Origin;
         internal bool Item, Releasing;
         internal float SuspendedAt, OutsideSince = -1;
@@ -41,11 +41,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal bool HealthInitialLogged,HealthLaunchLogged;
         internal string HealthLastDecision;
         internal string FlightRejection;
-        internal float SpeedLimit(TelekinesisConfig config)=>Quick?QuickSpeed:config.ThrowVelocityLimit.Value;
+        internal float SpeedLimit(TelekinesisConfig config)=>Quick?QuickSpeed:config.ThrowSpeedLimit(Power);
         internal void Write(ZPackage package)
         {
             package.Write(Id); package.Write(Object); package.Write(Character); package.Write(Peer); package.Write(PlayerId);
-            package.Write((int)Phase); package.Write(Revision); package.Write(Radius); package.Write(Mass); package.Write(Item);
+            package.Write(Power); package.Write((int)Phase); package.Write(Revision); package.Write(Radius); package.Write(Mass); package.Write(Item);
             package.Write(HeldSeconds); package.Write(EitrSpent);
             package.Write((long)MinimumRevision);
             package.Write(Quick);package.Write(QuickRadius);package.Write(QuickPower);package.Write(QuickSpeed);package.Write(QuickCost);package.Write(QuickAim);
@@ -55,7 +55,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         { var lease=new TelekinesisLease
         {
             Id = p.ReadString(), Object = p.ReadZDOID(), Character = p.ReadZDOID(), Peer = p.ReadLong(), PlayerId = p.ReadLong(),
-            Phase = (TelekinesisPhase)p.ReadInt(), Revision = p.ReadInt(), Radius = p.ReadSingle(), Mass = p.ReadSingle(), Item = p.ReadBool(),
+            Power = p.ReadInt(), Phase = (TelekinesisPhase)p.ReadInt(), Revision = p.ReadInt(), Radius = p.ReadSingle(), Mass = p.ReadSingle(), Item = p.ReadBool(),
             HeldSeconds = p.ReadSingle(), EitrSpent = p.ReadSingle(),
             MinimumRevision = (uint)p.ReadLong(),
             Quick=p.ReadBool(),QuickRadius=p.ReadSingle(),QuickPower=p.ReadSingle(),QuickSpeed=p.ReadSingle(),QuickCost=p.ReadSingle(),QuickAim=p.ReadVector3(),

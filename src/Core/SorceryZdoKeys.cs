@@ -30,6 +30,11 @@ namespace ReddeqsUtilitySorcery.Core
         }
         public static class Telekinesis
         {
+            public const string Power = "reddeq.utilitysorcery.zdo.telekinesis.power";
+            public const string LearnedLevel = "reddeq.utilitysorcery.zdo.telekinesis.learned_level";
+            public const string QuickThrowLearnedLevel = "reddeq.utilitysorcery.zdo.telekinesis.quick_throw_learned_level";
+            public const string SuspensionPower = "reddeq.utilitysorcery.zdo.telekinesis.suspension_power";
+            public const string SuspensionLearnedLevel = "reddeq.utilitysorcery.zdo.telekinesis.suspension_learned_level";
             public const string QuickThrowPower = "reddeq.utilitysorcery.zdo.telekinesis.quick_throw_power";
             public const string SuspensionReserve = "reddeq.utilitysorcery.zdo.telekinesis.suspension_reserve";
             public const string SuspensionLimit = "reddeq.utilitysorcery.zdo.telekinesis.suspension_limit";
@@ -73,7 +78,7 @@ namespace ReddeqsUtilitySorcery.Core
 
     public static class SorcerySaveKeys
     {
-        // Schema versions live in the serialized documents (progression v4; dream session v1).
+        // Schema versions live in the serialized documents (progression v5; dream session v1).
         public const string Progression = "reddeq.utilitysorcery.save.progression";
         public const string Concentration = "reddeq.utilitysorcery.save.concentration";
         public const string ProgressionBackup = "reddeq.utilitysorcery.save.progression_backup";

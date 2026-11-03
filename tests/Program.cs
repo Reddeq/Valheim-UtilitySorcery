@@ -32,6 +32,7 @@ internal static class Program
         if (args.Length == 1 && args[0] == "--balance")
         {
             ConcentrationBalanceChecks.Run(Check);
+            TelekinesisProgressionChecks.Run(Check);
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
@@ -70,6 +71,8 @@ internal static class Program
             return;
         }
         ConcentrationChecks.Run(Check);
+        ZeroLevelProgressionChecks.Run(Check);
+        TelekinesisProgressionChecks.Run(Check);
         ConcentrationProgressionChecks.Run(Check);
         ConcentrationBalanceChecks.Run(Check);
         ConcentrationIntegrationChecks.Run(Check);

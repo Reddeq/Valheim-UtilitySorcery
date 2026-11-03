@@ -36,6 +36,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!ZNet.instance || !ZNetScene.instance || ZRoutedRpc.instance == null) { ResetWorld(); return; }
             try
             {
+                TelekinesisPowerState.Publish(Player.m_localPlayer);
                 try { QuickThrowService.Current?.Publish(Player.m_localPlayer); }
                 catch(Exception error) { QuickThrowService.Current?.Disable(error,Log); }
                 if (router != ZRoutedRpc.instance)
@@ -102,6 +103,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal string Acquire(Player player, TelekinesisTargetAdapter target, float skill,bool quick=false,Vector3 aim=default,
             ZDOID opponent=default,Vector3 viewOrigin=default,Vector3 viewDirection=default)
         {
+            TelekinesisPowerState.Publish(player);
             var id = Guid.NewGuid().ToString("N");
             localRequests.Add(id);
             Leases[id] = new TelekinesisLease { Id = id, Object = target.View.GetZDO().m_uid,

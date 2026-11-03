@@ -14,7 +14,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal readonly ConfigEntry<float> MinimumHoldDistance, ScrollDistanceStep, BaseControlForce,
             ControlForceMultiplierAtSkill100, MassInfluence, MassReference, MaximumMovementSpeed,
             MaximumAcceleration, Damping, CargoMassMultiplier, PassengerMassMultiplier;
-        internal readonly ConfigEntry<float> ThrowEitrAtSkill0, ThrowEitrAtSkill100, ThrowPowerAtSkill0,
+        internal readonly ConfigEntry<float> ThrowEitrAtSkill0, ThrowEitrAtSkill100, BaseThrowPower,
             ThrowPowerAtSkill100, ThrowMassInfluence, ThrowVelocityLimit, BaseDamageMultiplier,
             DamageMassExponent, MinimumImpactSpeed, MaximumImpactDamage, CharacterDamageMultiplier,
             StructureDamageMultiplier, ResourceDamageMultiplier, EquipmentDurabilityMultiplier,
@@ -50,7 +50,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             PassengerMassMultiplier = Bind(file, "PassengerMassMultiplier", 1, 0.1f, 10, "Passenger body and carried inventory mass contribution.");
             ThrowEitrAtSkill0 = Bind(file, "ThrowEitrAtSkill0", 10, 0, 1000, "Eitr per successful launch at skill 0.");
             ThrowEitrAtSkill100 = Bind(file, "ThrowEitrAtSkill100", 5, 0, 1000, "Eitr per successful launch at skill 100.");
-            ThrowPowerAtSkill0 = Bind(file, "ThrowPowerAtSkill0", 18, 0.1f, 100, "Impulse velocity gain at reference mass, skill 0.");
+            BaseThrowPower = Bind(file, "BaseThrowPower", 18, 0.1f, 100, "Level-zero impulse velocity gain at reference mass in metres per second.");
             ThrowPowerAtSkill100 = Bind(file, "ThrowPowerAtSkill100", 30, 0.1f, 100, "Impulse velocity gain at reference mass, skill 100.");
             ThrowMassInfluence = Bind(file, "ThrowMassInfluence", 0.65f, 0.1f, 2, "Mass response exponent for throwing only.");
             ThrowVelocityLimit = Bind(file, "ThrowVelocityLimit", 30, 1, 100, "Maximum resulting speed from the launch impulse.");
@@ -88,7 +88,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
 
         internal float ThrowCost(float skill) => AbilityBalance.Calculate(AbilityIds.Telekinesis, null, 1, skill).Cost;
-        internal float Range(float skill) => RangeAtSkill0.Value; // Base physics until power scaling is approved.
+        internal float Range(int power) => AbilityBalance.Calculate(AbilityIds.Telekinesis, null, power, 0).Range;
+        // Preserve the level-zero cap while allowing the approved +1 impulse per level.
+        internal float ThrowSpeedLimit(int power) => ThrowVelocityLimit.Value + power;
         internal float Cost(float skill) => AbilityBalance.Calculate(AbilityIds.Telekinesis, null, 1, skill).Drain;
     }
 }

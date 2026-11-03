@@ -61,7 +61,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var item = target.Body.GetComponent<ItemDrop>();
                 if (item) ItemDrop.LoadFromZDO(item.m_itemData, target.View.GetZDO());
                 Owner = target.View.GetZDO().GetOwner();
-                physics = new TelekinesisPhysicsController(player, target, config, config.Range(skills.GetLevel(player, AbilityId)));
+                physics = new TelekinesisPhysicsController(player, target, config, config.Range(AbilityBalanceRuntime.Power(player, AbilityId)));
                 itemSnapshot = new TelekinesisItemImpact(target);
                 continuousUse = Concentration.ConcentrationService.Current?.BeginContinuous(player);
                 AbilityEffectEvents.Emit(AbilityEffectKind.Activated, player, AbilityId);
@@ -95,7 +95,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 network.Launched(networkId);
                 return AbilityResult.Failed(AbilityFailure.Pending); // Ends holding without releasing the launched lease.
             }
-            var level = skills.GetLevel(player, AbilityId);
+            var level = AbilityBalanceRuntime.Power(player, AbilityId);
             // Bounded geometric tolerance, never an unbounded network grace period.
             if (target.DistanceTo(player.transform.position) > config.Range(level) + 0.5f)
                 return AbilityResult.Failed(AbilityFailure.InvalidTarget);
@@ -115,7 +115,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         public void Scroll(float direction)
         {
-            if (!ended && player && physics != null && !launchRequested) physics.Scroll(direction, config.Range(skills.GetLevel(player, AbilityId)));
+            if (!ended && player && physics != null && !launchRequested) physics.Scroll(direction, config.Range(AbilityBalanceRuntime.Power(player, AbilityId)));
         }
 
         public AbilityResult Interact()

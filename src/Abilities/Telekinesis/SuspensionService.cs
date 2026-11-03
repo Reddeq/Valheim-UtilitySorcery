@@ -66,8 +66,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (character == null || !character.GetBool(SorceryZdoKeys.Telekinesis.SuspensionAvailable, false)) return 0;
             var reserve = character.GetFloat(SorceryZdoKeys.Telekinesis.SuspensionReserve, 0);
             var limit = character.GetInt(SorceryZdoKeys.Telekinesis.SuspensionLimit, 0);
+            var power = character.GetInt(SorceryZdoKeys.Telekinesis.SuspensionPower, -1);
+            if (!TelekinesisPowerState.Valid(power, character.GetInt(SorceryZdoKeys.Telekinesis.SuspensionLearnedLevel, -1))
+                || limit != AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.Suspension, power, 0).MaxSuspendedObjects) return 0;
             if (!TelekinesisBalance.Finite(reserve) || reserve < 16 || reserve > 20
-                || limit < 1 || limit > 1 + (AbilityBalanceRuntime.MaximumPower - 1) / 10) return 0;
+                || limit < 1 || limit > 1 + AbilityBalanceRuntime.MaximumPower / 10) return 0;
             return Math.Min(limit, SuspensionRules.Capacity(character.GetFloat(SorceryZdoKeys.Telekinesis.SuspensionCapacity, 0), reserve));
         }
 
@@ -95,12 +98,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             while (entries.Count > count) ReleaseAt(0);
             maximum = SuspensionRules.AvailableMaximum(capacity, Reserve(player), entries.Count);
             var zdo = player.GetComponent<ZNetView>().GetZDO();
-            var changed = zdo.GetBool(SorceryZdoKeys.Telekinesis.SuspensionAvailable, false) != enabled
+            var selectedPower = AbilityBalanceRuntime.Power(player, AbilityIds.Telekinesis, ModifierIds.Suspension);
+            var learnedLevel = AbilityBalanceRuntime.LearnedLevel(player, AbilityIds.Telekinesis, ModifierIds.Suspension);
+            var changed = zdo.GetInt(SorceryZdoKeys.Telekinesis.SuspensionPower, -1) != selectedPower
+                || zdo.GetInt(SorceryZdoKeys.Telekinesis.SuspensionLearnedLevel, -1) != learnedLevel
+                || zdo.GetBool(SorceryZdoKeys.Telekinesis.SuspensionAvailable, false) != enabled
                 || zdo.GetFloat(SorceryZdoKeys.Telekinesis.SuspensionCapacity, -1) != capacity
                 || zdo.GetFloat(SorceryZdoKeys.Telekinesis.SuspensionReserve, -1) != Reserve(player)
                 || zdo.GetInt(SorceryZdoKeys.Telekinesis.SuspensionLimit, 0) != AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, ModifierIds.Suspension).MaxSuspendedObjects;
             if (changed)
             {
+                zdo.Set(SorceryZdoKeys.Telekinesis.SuspensionPower, selectedPower);
+                zdo.Set(SorceryZdoKeys.Telekinesis.SuspensionLearnedLevel, learnedLevel);
                 zdo.Set(SorceryZdoKeys.Telekinesis.SuspensionAvailable, enabled);
                 zdo.Set(SorceryZdoKeys.Telekinesis.SuspensionCapacity, capacity);
                 zdo.Set(SorceryZdoKeys.Telekinesis.SuspensionReserve, Reserve(player));
@@ -196,7 +205,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 || Vector3.Distance(owner.transform.position, previousPlayerPosition) > 20)
             { ReleaseAll(); awakening.Recalculate(owner); return; }
             previousPlayerPosition = owner.transform.position;
-            var level = skills.GetLevel(owner, AbilityIds.Telekinesis);
+            var level = AbilityBalanceRuntime.Power(owner, AbilityIds.Telekinesis);
             var range = telekinesis.Range(level);
             var now = Time.realtimeSinceStartup;
             var warned = false; var changed = false;
@@ -216,7 +225,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 entry.Heading = Quaternion.Slerp(entry.Heading, Heading(owner), 1 - Mathf.Exp(-6 * Time.fixedDeltaTime));
                 var destination = owner.transform.position + entry.Heading * entry.Offset;
                 if (!TelekinesisPermissions.Allowed(owner.GetPlayerID(), target.Body.position, destination, lease.Radius)
-                    || !entry.Physics.TryApplyAt(destination, level, Time.fixedDeltaTime))
+                    || !entry.Physics.TryApplyAt(destination, Time.fixedDeltaTime))
                 { ReleaseAt(i); changed = true; }
             }
             if (warned && now >= nextWarning)

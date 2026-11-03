@@ -118,6 +118,13 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         internal int Power(Player player, string ability, string modifier = null) => CanWrite(player)
             ? SorceryProgression.Power(Read(player), ability, modifier) : 0;
+        internal int LearnedLevel(Player player, string ability, string modifier = null)
+        {
+            if (!CanWrite(player)) return -1;
+            var data = Read(player);
+            return modifier == null ? SorceryProgression.FindAbility(data, ability)?.level ?? -1
+                : data.learnedModifiers.Find(m => m.abilityId == ability && m.id == modifier)?.level ?? -1;
+        }
         internal float MaximumConcentration(Player player) => CanWrite(player) ? SorceryProgression.MaxConcentration(Read(player)) : 0;
         internal float ConcentrationRegen(Player player) => CanWrite(player) ? SorceryProgression.BaseConcentrationRegen(Read(player)) : 0;
         internal bool IsAwakened(Player player) => CanWrite(player) && SorceryProgression.HasPermanentMark(Read(player));

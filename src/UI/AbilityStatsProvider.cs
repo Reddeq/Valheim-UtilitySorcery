@@ -141,7 +141,7 @@ namespace ReddeqsUtilitySorcery.UI
                 if (modifier == null && telekinesis != null)
                 {
                     Add(K.StatsDrain, values.Drain, AbilityStatUnit.ConcentrationPerSecond);
-                    Add(K.StatsCaptureHoldRange, telekinesis.Range(level), AbilityStatUnit.Metres);
+                    Add(K.StatsCaptureHoldRange, values.Range, AbilityStatUnit.Metres);
                     Add(K.StatsThrowCost, values.Cost, AbilityStatUnit.Concentration);
                 }
                 else if (modifier == ModifierIds.QuickThrow && quick != null)
@@ -166,7 +166,7 @@ namespace ReddeqsUtilitySorcery.UI
                     Add(K.StatsReservePerObject, values.Reserve, AbilityStatUnit.Concentration);
                     Add(K.StatsMaxSuspended, values.MaxSuspendedObjects, AbilityStatUnit.Count);
                     if (reserved.HasValue) Add(K.StatsActiveReserve, reserved.Value, AbilityStatUnit.Concentration);
-                    if (telekinesis != null) Add(K.StatsRange, telekinesis.Range(level), AbilityStatUnit.Metres);
+                    if (telekinesis != null) Add(K.StatsRange, telekinesis.Range(shiftPower), AbilityStatUnit.Metres);
                 }
             }
             return rows.Count == 0 ? AbilityStats.Empty : new AbilityStats(level, rows.ToArray());
