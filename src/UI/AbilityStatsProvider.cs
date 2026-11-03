@@ -86,14 +86,15 @@ namespace ReddeqsUtilitySorcery.UI
                 else if (ability == AbilityIds.Telekinesis && modifier == ModifierIds.Suspension && SuspensionService.Current)
                     reserved = SuspensionService.Current.ReservedConcentration(player);
             }
-            return Calculate(ability, modifier, skills.GetLevel(player, ability), 1, reserveState, reserved,
+            return Calculate(ability, modifier, skills.GetLevel(player, ability), reserveState, reserved,
                 previewPower ?? AbilityBalanceRuntime.Power(player, ability, modifier),
-                AbilityBalanceRuntime.Power(player, AbilityIds.Shift));
+                AbilityBalanceRuntime.Power(player, AbilityIds.Shift),
+                AbilityBalanceRuntime.Power(player, AbilityIds.Telekinesis));
         }
 
         // Separate from Player access so production calculations can be checked on real config instances.
-        internal AbilityStats Calculate(string ability, string modifier, float level, float eitrRate,
-            string reserveState = null, float? reserved = null, int power = 1, int shiftPower = 1)
+        internal AbilityStats Calculate(string ability, string modifier, float level,
+            string reserveState = null, float? reserved = null, int power = 0, int shiftPower = 0, int telekinesisPower = 0)
         {
             if (!TelekinesisBalance.Finite(level) || level < 0 || level > 100) return AbilityStats.Empty;
             var rows = new List<AbilityStat>();
@@ -105,7 +106,7 @@ namespace ReddeqsUtilitySorcery.UI
             if (!AbilityBalance.Supports(ability, modifier) || ability == AbilityIds.Shift && shift == null
                 || ability == AbilityIds.Telekinesis && telekinesis == null) return AbilityStats.Empty;
             var values = modifier == ModifierIds.OffensiveShift ? AbilityBalance.Offensive(shiftPower, power, level)
-                : AbilityBalance.Calculate(ability, modifier, power, level);
+                : AbilityBalance.Calculate(ability, modifier, power, level, telekinesis?.BaseThrowPower.Value ?? 18);
             Add(K.StatsDiscount, 100 * (1 - AbilityBalance.SkillMultiplier(level)), AbilityStatUnit.PercentBonus);
             if (values.BaseCost > 0) Add(K.StatsBaseCost, values.BaseCost, AbilityStatUnit.Concentration);
             if (values.BaseDrain > 0) Add(K.StatsBaseDrain, values.BaseDrain, AbilityStatUnit.ConcentrationPerSecond);
@@ -142,6 +143,9 @@ namespace ReddeqsUtilitySorcery.UI
                     Add(K.StatsDrain, values.Drain, AbilityStatUnit.ConcentrationPerSecond);
                     Add(K.StatsCaptureHoldRange, values.Range, AbilityStatUnit.Metres);
                     Add(K.StatsThrowCost, values.Cost, AbilityStatUnit.Concentration);
+                    Add(K.StatsThrowPower, values.ThrowPower, AbilityStatUnit.MetresPerSecond);
+                    Add(K.StatsSpeedLimit, telekinesis.ThrowSpeedLimit(power), AbilityStatUnit.MetresPerSecond);
+                    Add(K.StatsControlSpeed, telekinesis.MaximumMovementSpeed.Value, AbilityStatUnit.MetresPerSecond);
                 }
                 else if (modifier == ModifierIds.QuickThrow && quick != null)
                 {
@@ -165,7 +169,7 @@ namespace ReddeqsUtilitySorcery.UI
                     Add(K.StatsReservePerObject, values.Reserve, AbilityStatUnit.Concentration);
                     Add(K.StatsMaxSuspended, values.MaxSuspendedObjects, AbilityStatUnit.Count);
                     if (reserved.HasValue) Add(K.StatsActiveReserve, reserved.Value, AbilityStatUnit.Concentration);
-                    if (telekinesis != null) Add(K.StatsRange, telekinesis.Range(shiftPower), AbilityStatUnit.Metres);
+                    if (telekinesis != null) Add(K.StatsRange, telekinesis.Range(telekinesisPower), AbilityStatUnit.Metres);
                 }
             }
             return rows.Count == 0 ? AbilityStats.Empty : new AbilityStats(level, rows.ToArray());

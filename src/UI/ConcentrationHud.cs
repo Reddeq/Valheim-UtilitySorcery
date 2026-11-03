@@ -60,7 +60,7 @@ namespace ReddeqsUtilitySorcery.UI
             reserve.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
                 pool.Maximum > 0 ? width * pool.Reserved / pool.Maximum : 0);
             reserve.localPosition = nativeFill.localPosition + Vector3.right * (width * (1 - nativeFill.pivot.x));
-            var number = Mathf.CeilToInt(pool.Current);
+            var number = Mathf.FloorToInt(pool.Current);
             if (number != lastNumber) { lastNumber = number; setNumber(number.ToString()); }
             // Native Eitr stays visible while below its usable maximum and hides
             // one second after filling. A permanent reserve must not keep it visible.

@@ -157,6 +157,7 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string StatsThrowCost = "$reddequs_ui_stats_throw_cost";
             public const string StatsItemRadius = "$reddequs_ui_stats_item_radius";
             public const string StatsHoldTime = "$reddequs_ui_stats_hold_time";
+            public const string StatsControlSpeed = "$reddequs_ui_stats_control_speed";
             public const string StatsThrowPower = "$reddequs_ui_stats_throw_power";
             public const string StatsSpeedLimit = "$reddequs_ui_stats_speed_limit";
             public const string StatsTargetRange = "$reddequs_ui_stats_target_range";
@@ -164,8 +165,8 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string StatsReservePerObject = "$reddequs_ui_stats_reserve_per_object";
             public const string StatsActiveReserve = "$reddequs_ui_stats_active_reserve";
             public const string StatsOutOfRangeDuration = "$reddequs_ui_stats_out_of_range_duration";
-            public const string StatsUnitEitr = "$reddequs_ui_stats_unit_eitr";
-            public const string StatsUnitEitrPerSecond = "$reddequs_ui_stats_unit_eitr_per_second";
+            public const string StatsUnitConcentration = "$reddequs_ui_stats_unit_concentration";
+            public const string StatsUnitConcentrationPerSecond = "$reddequs_ui_stats_unit_concentration_per_second";
             public const string StatsUnitMetres = "$reddequs_ui_stats_unit_metres";
             public const string StatsUnitSeconds = "$reddequs_ui_stats_unit_seconds";
             public const string StatsUnitSpeed = "$reddequs_ui_stats_unit_speed";
@@ -184,7 +185,6 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string CommonSlot = "$reddequs_ui_common_slot";
             public const string MarkAwakened = "$reddequs_ui_mark_awakened";
             public const string MarkDormant = "$reddequs_ui_mark_dormant";
-            public const string MarkEitrBonus = "$reddequs_ui_mark_eitr_bonus";
             public const string MarkVisible = "$reddequs_ui_mark_visible";
             public const string MarkHeading = "$reddequs_ui_mark_heading";
             public const string MarkTier = "$reddequs_ui_mark_tier";

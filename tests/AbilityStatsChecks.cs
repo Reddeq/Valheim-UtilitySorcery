@@ -23,8 +23,7 @@ internal static class AbilityStatsChecks
         float Value(AbilityStats stats, string key) => stats.Rows.Single(row => row.Label == key).Value;
         bool Near(float a, float b) => Math.Abs(a - b) < 0.0001f;
         foreach (var skill in new[] { 0f, 50, 100 })
-        foreach (var power in new[] { 1, 2, 11, 21 })
-        foreach (var rate in new[] { 0f, 1, 2, float.NaN })
+        foreach (var power in new[] { 0, 1, 9, 10, 11, 19, 20, 50, 99, 100 })
         foreach (var ability in new[] { AbilityIds.Shift, AbilityIds.Telekinesis })
         {
             var modifiers = ability == AbilityIds.Shift
@@ -34,38 +33,42 @@ internal static class AbilityStatsChecks
             {
                 var values = modifier == ModifierIds.OffensiveShift ? AbilityBalance.Offensive(2, power, skill)
                     : AbilityBalance.Calculate(ability, modifier, power, skill);
-                var stats = provider.Calculate(ability, modifier, skill, rate, power: power, shiftPower: 2);
+                var stats = provider.Calculate(ability, modifier, skill, power: power, shiftPower: 2, telekinesisPower: 50);
                 check(stats.SkillLevel == skill && stats.Rows.Count > 0, "Stats: real skill and power snapshot " + (ability, modifier, skill, power));
                 if (values.BaseCost > 0)
                     check(Near(Value(stats, K.StatsBaseCost), values.BaseCost)
                         && Near(Value(stats, modifier == null && ability == AbilityIds.Telekinesis ? K.StatsThrowCost : K.StatsCost), values.Cost),
-                        "Stats: base and paid cost match gameplay, independently of vanilla world rate");
+                        "Stats: base and paid cost match gameplay, using selected power");
                 if (values.BaseDrain > 0) check(Near(Value(stats, K.StatsDrain), values.Drain), "Stats: continuous cost matches gameplay");
                 if (values.BaseReserve > 0) check(Near(Value(stats, modifier == ModifierIds.Suspension ? K.StatsReservePerObject : K.StatsReserve), values.Reserve),
                     "Stats: reservation uses same power and single skill discount as gameplay");
-                if (modifier == ModifierIds.Suspension) check(Value(stats, K.StatsMaxSuspended) == values.MaxSuspendedObjects, "Stats: Suspension level limit");
+                if (modifier == ModifierIds.Suspension) check(Value(stats, K.StatsMaxSuspended) == values.MaxSuspendedObjects
+                    && Value(stats, K.StatsRange) == 25, "Stats: Suspension limit and main ability range");
+                if (ability == AbilityIds.Telekinesis && modifier == null) check(Value(stats, K.StatsCaptureHoldRange) == values.Range
+                    && Value(stats, K.StatsThrowPower) == values.ThrowPower && Value(stats, K.StatsControlSpeed) == tele.MaximumMovementSpeed.Value,
+                    "Stats: actual telekinesis range, impulse and linear control limit");
                 if (modifier == ModifierIds.ActiveDefensiveShift) check(Value(stats, K.StatsAdditionalInvulnerability) == values.AdditionalInvulnerability, "Stats: additional immunity");
             }
         }
         check(provider.Get(null, AbilityIds.Shift, null).Rows.Count == 0, "Stats: no fictional player skill");
-        check(provider.Calculate("unknown", null, 0, 1).Rows.Count == 0
-            && provider.Calculate(AbilityIds.Telekinesis, ModifierIds.AirShift, 0, 1).Rows.Count == 0, "Stats: unknown definitions omitted");
+        check(provider.Calculate("unknown", null, 0).Rows.Count == 0
+            && provider.Calculate(AbilityIds.Telekinesis, ModifierIds.AirShift, 0).Rows.Count == 0, "Stats: unknown definitions omitted");
         foreach (var invalid in new[] { float.NaN, float.PositiveInfinity, -1f })
-            check(provider.Calculate(AbilityIds.Shift, null, invalid, 1).Rows.Count == 0, "Stats: invalid native skill omitted");
-        var first = provider.Calculate(AbilityIds.Shift, null, 50, 1);
-        check(first.SameAs(provider.Calculate(AbilityIds.Shift, null, 50, 2)), "Stats: vanilla world rate does not invalidate Concentration");
-        check(!first.SameAs(provider.Calculate(AbilityIds.Shift, null, 100, 1))
-            && !first.SameAs(provider.Calculate(AbilityIds.Shift, null, 50, 1, power: 2)), "Stats: skill and selected power update displayed values");
+            check(provider.Calculate(AbilityIds.Shift, null, invalid).Rows.Count == 0, "Stats: invalid native skill omitted");
+        var first = provider.Calculate(AbilityIds.Shift, null, 50);
+        check(first.SameAs(provider.Calculate(AbilityIds.Shift, null, 50)), "Stats: identical values keep the same display");
+        check(!first.SameAs(provider.Calculate(AbilityIds.Shift, null, 100))
+            && !first.SameAs(provider.Calculate(AbilityIds.Shift, null, 50, power: 2)), "Stats: skill and selected power update displayed values");
         shift.ShiftCooldown.Value = 0.02f;
-        check(!first.SameAs(provider.Calculate(AbilityIds.Shift, null, 50, 1)), "Stats: retained native cooldown config updates UI");
+        check(!first.SameAs(provider.Calculate(AbilityIds.Shift, null, 50)), "Stats: retained native cooldown config updates UI");
         foreach (var state in new[] { 0, 1, 2 })
         {
             var label = AbilityStatsProvider.ReserveState(state);
-            var stats = provider.Calculate(AbilityIds.Telekinesis, ModifierIds.Recall, 50, 3, label);
+            var stats = provider.Calculate(AbilityIds.Telekinesis, ModifierIds.Recall, 50, label);
             check(stats.Rows.Single(row => row.Label == K.StatsReserve).State == label && Value(stats, K.StatsReserve) == 9,
                 "Stats: reserve availability presentation retains published state " + state);
         }
-        var suspended = provider.Calculate(AbilityIds.Telekinesis, ModifierIds.Suspension, 50, 2, reserved: 36);
+        var suspended = provider.Calculate(AbilityIds.Telekinesis, ModifierIds.Suspension, 50, reserved: 36);
         check(Value(suspended, K.StatsActiveReserve) == 36 && !suspended.Rows.Any(r => r.Label == K.StatsCost), "Stats: actual reservation distinct from expenditure");
         foreach (var culture in new[] { CultureInfo.GetCultureInfo("en-US"), CultureInfo.GetCultureInfo("ru-RU") })
         {

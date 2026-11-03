@@ -25,8 +25,8 @@ namespace ReddeqsUtilitySorcery.UI
         {
             switch (unit)
             {
-                case AbilityStatUnit.Concentration: return K.StatsUnitEitr;
-                case AbilityStatUnit.ConcentrationPerSecond: return K.StatsUnitEitrPerSecond;
+                case AbilityStatUnit.Concentration: return K.StatsUnitConcentration;
+                case AbilityStatUnit.ConcentrationPerSecond: return K.StatsUnitConcentrationPerSecond;
                 case AbilityStatUnit.Count: return K.StatsUnitCount;
                 case AbilityStatUnit.Metres: return K.StatsUnitMetres;
                 case AbilityStatUnit.Seconds: return K.StatsUnitSeconds;
