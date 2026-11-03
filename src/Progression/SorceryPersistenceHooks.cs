@@ -21,6 +21,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 };
                 __state.HadResource = __instance.m_customData.TryGetValue(Concentration.ConcentrationService.SaveKey, out __state.Resource);
                 __instance.m_customData.Remove(Concentration.ConcentrationService.SaveKey);
+                __state.HadBackup = __instance.m_customData.TryGetValue(SorcerySaveKeys.Progression + ".pre-v4", out __state.Backup);
+                __instance.m_customData.Remove(SorcerySaveKeys.Progression + ".pre-v4");
                 __instance.m_customData.Remove(SorcerySaveKeys.Progression);
             }
             private static Exception Finalizer(Player __instance, PreviousData __state, Exception __exception)
@@ -30,6 +32,8 @@ namespace ReddeqsUtilitySorcery.Progression
                     __instance.m_customData[SorcerySaveKeys.Progression] = __state.Json;
                 if (__exception != null && __state != null && __state.HadResource)
                     __instance.m_customData[Concentration.ConcentrationService.SaveKey] = __state.Resource;
+                if (__exception != null && __state != null && __state.HadBackup)
+                    __instance.m_customData[SorcerySaveKeys.Progression + ".pre-v4"] = __state.Backup;
                 return __exception;
             }
         }
@@ -39,6 +43,8 @@ namespace ReddeqsUtilitySorcery.Progression
             internal string Json;
             internal bool HadResource;
             internal string Resource;
+            internal bool HadBackup;
+            internal string Backup;
         }
     }
 }

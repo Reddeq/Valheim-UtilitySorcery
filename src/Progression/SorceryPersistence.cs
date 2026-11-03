@@ -32,11 +32,13 @@ namespace ReddeqsUtilitySorcery.Progression
                     data = SorceryDataCodec.Deserialize(json, out var repaired);
                     if (repaired) logger.LogWarning("Recovered scalar-only 0.2.0 Sorcery progression; Slot 1 restored.");
                 }
-                else data = new PlayerSorceryData { version = 3 };
-                if (data == null || (data.version != 1 && data.version != 2 && data.version != 3))
+                else data = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
+                if (data == null || (data.version != 1 && data.version != 2 && data.version != 3 && data.version != PlayerSorceryData.CurrentVersion))
                     throw new FormatException("Unsupported progression version.");
                 if (data.version == 1) SorceryProgression.MigrateVersionOne(data);
                 if (data.version == 2) SorceryProgression.MigrateVersionTwo(data);
+                Validate(data);
+                if (data.version == 3) SorceryProgression.MigrateVersionThree(data);
                 Validate(data);
             }
             catch (Exception exception)
@@ -47,8 +49,14 @@ namespace ReddeqsUtilitySorcery.Progression
             cache.Add(player, new CachedProgression { Json = json, Data = data });
             return data;
         }
-        private static void Validate(PlayerSorceryData data)
+        internal static void Validate(PlayerSorceryData data)
         {
+            if (data.version == PlayerSorceryData.CurrentVersion)
+            {
+                if (data.capacityUpgrades < 0 || data.capacityUpgrades > 100000 || data.regenUpgrades < 0 || data.regenUpgrades > 100000
+                    || data.fragments < 0 || data.capacityFragmentsSpent < 0 || data.regenFragmentsSpent < 0)
+                    throw new FormatException("Invalid Concentration progression.");
+            }
             if (double.IsNaN(data.passiveDefensiveShiftCooldownUntil) || double.IsInfinity(data.passiveDefensiveShiftCooldownUntil)
                 || data.passiveDefensiveShiftCooldownUntil < 0) throw new FormatException("Invalid defensive Shift cooldown.");
             if (data.slots == null || data.learnedAbilities == null || data.learnedModifiers == null || data.abilities?.shift == null)
@@ -61,6 +69,7 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 if (ability == null || string.IsNullOrEmpty(ability.id) || !ids.Add(ability.id) || ability.parameters == null)
                     throw new FormatException("Invalid learned abilities.");
+                if (data.version == PlayerSorceryData.CurrentVersion) ValidateLevel(ability.level, ability.power, ability.fragmentsSpent);
                 var parameters = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var parameter in ability.parameters)
                     if (parameter == null || string.IsNullOrEmpty(parameter.id) || !parameters.Add(parameter.id))
@@ -68,10 +77,18 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             var modifiers = new HashSet<string>(StringComparer.Ordinal);
             foreach (var modifier in data.learnedModifiers)
+            {
                 if (modifier == null || string.IsNullOrEmpty(modifier.abilityId) || string.IsNullOrEmpty(modifier.id)
                     || !modifiers.Add(modifier.abilityId + "\n" + modifier.id)) throw new FormatException("Invalid learned modifiers.");
+                if (data.version == PlayerSorceryData.CurrentVersion) ValidateLevel(modifier.level, modifier.power, modifier.fragmentsSpent);
+            }
             if (data.highestUnlockedMarkTier < 0 || (data.initiated && data.highestUnlockedMarkTier < 1))
                 throw new FormatException("Invalid initiation state.");
+        }
+        private static void ValidateLevel(int level, int power, long spent)
+        {
+            if (level < 1 || level > 10000 || power < 1 || power > level || spent < 0)
+                throw new FormatException("Invalid learned level, power or spending record.");
         }
         // Character selection has loaded custom data but intentionally no ZDO.
         // This read-only cosmetic path cannot grant gameplay authority to a preview.
@@ -81,11 +98,15 @@ namespace ReddeqsUtilitySorcery.Progression
             if (!player || !FejdStartup.instance || FejdStartup.instance.GetPreviewPlayer() != player) return false;
             var data = Read(player);
             visible = SorceryProgression.IsMarkVisible(data);
-            return data.version == 3 && SorceryProgression.HasPermanentMark(data);
+            return data.version == PlayerSorceryData.CurrentVersion && SorceryProgression.HasPermanentMark(data);
         }
         public PlayerSorceryData Snapshot(Player player) => PlayerAuthority.IsLocalOwner(player)
             ? SorceryDataCodec.Copy(Read(player)) : null;
-        public bool CanWrite(Player player) => PlayerAuthority.IsLocalOwner(player) && Read(player).version == 3;
+        public bool CanWrite(Player player) => PlayerAuthority.IsLocalOwner(player) && Read(player).version == PlayerSorceryData.CurrentVersion;
+        internal int Power(Player player, string ability, string modifier = null) => CanWrite(player)
+            ? SorceryProgression.Power(Read(player), ability, modifier) : 0;
+        internal float MaximumConcentration(Player player) => CanWrite(player) ? SorceryProgression.MaxConcentration(Read(player)) : 0;
+        internal float ConcentrationRegen(Player player) => CanWrite(player) ? SorceryProgression.BaseConcentrationRegen(Read(player)) : 0;
         internal bool IsAwakened(Player player) => CanWrite(player) && SorceryProgression.HasPermanentMark(Read(player));
         internal float MarkEitrBonus(Player player, float configuredBonus) => CanWrite(player)
             ? SorceryProgression.MarkEitrBonus(Read(player), configuredBonus) : 0f;
@@ -105,6 +126,11 @@ namespace ReddeqsUtilitySorcery.Progression
                 var json = SorceryDataCodec.Serialize(data);
                 // Verify the actual saved format before committing, not only the in-memory model.
                 Validate(SorceryDataCodec.Deserialize(json, out _));
+                // Keep the exact pre-migration payload for recovery. Never overwrite a backup.
+                if (player.m_customData.TryGetValue(SorcerySaveKeys.Progression, out var original)
+                    && SorceryDataCodec.Deserialize(original, out _).version < PlayerSorceryData.CurrentVersion
+                    && !player.m_customData.ContainsKey(SorcerySaveKeys.Progression + ".pre-v4"))
+                    player.m_customData[SorcerySaveKeys.Progression + ".pre-v4"] = original;
                 player.m_customData[SorcerySaveKeys.Progression] = json;
                 cache.Remove(player);
                 cache.Add(player, new CachedProgression { Json = json, Data = data });

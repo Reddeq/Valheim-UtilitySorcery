@@ -144,7 +144,7 @@ namespace ReddeqsUtilitySorcery.UI
             localizationChanged = configurationChanged = false;
             lastDebugPermission = CanManageProgression;
             var data = persistence.Snapshot(owner);
-            if (data == null || data.version != 3) { Close(); return; }
+            if (data == null || data.version != PlayerSorceryData.CurrentVersion) { Close(); return; }
             if (assigningAbility != null && (SorceryProgression.FindAbility(data, assigningAbility) == null || data.slots.Count == 0)) assigningAbility = null;
             if (slotPage.HasValue && !data.slots.Exists(s => s.id == slotPage)) slotPage = null;
             if (!panel)

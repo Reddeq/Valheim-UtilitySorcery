@@ -32,6 +32,7 @@ internal static class Program
         if (args.Length == 1 && args[0] == "--concentration")
         {
             ConcentrationChecks.Run(Check);
+            ConcentrationProgressionChecks.Run(Check);
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }

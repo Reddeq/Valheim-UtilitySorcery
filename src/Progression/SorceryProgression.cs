@@ -7,6 +7,22 @@ namespace ReddeqsUtilitySorcery.Progression
     {
         // Three compact rows fit the existing trance panel with its Mark section.
         public const int MaximumSlots = 3;
+        public static int MarkLevel(PlayerSorceryData data) => HasPermanentMark(data) ? 1 + data.capacityUpgrades + data.regenUpgrades : 0;
+        public static float MaxConcentration(PlayerSorceryData data) => HasPermanentMark(data) ? 20 + data.capacityUpgrades : 0;
+        public static float BaseConcentrationRegen(PlayerSorceryData data) => HasPermanentMark(data) ? 1 + 0.05f * data.regenUpgrades : 0;
+        public static int Power(PlayerSorceryData data, string ability, string modifier = null) => modifier == null
+            ? FindAbility(data, ability)?.power ?? 0
+            : data.learnedModifiers.Find(value => value.abilityId == ability && value.id == modifier)?.power ?? 0;
+        public static void MigrateVersionThree(PlayerSorceryData data)
+        {
+            if (data.version != 3) return;
+            // Existing Mark tier is unrelated to purchased Concentration improvements.
+            data.capacityUpgrades = data.regenUpgrades = 0;
+            data.fragments = data.capacityFragmentsSpent = data.regenFragmentsSpent = 0;
+            foreach (var ability in data.learnedAbilities) { ability.level = ability.power = 1; ability.fragmentsSpent = 0; }
+            foreach (var modifier in data.learnedModifiers) { modifier.level = modifier.power = 1; modifier.fragmentsSpent = 0; }
+            data.version = PlayerSorceryData.CurrentVersion;
+        }
         public static bool HasPermanentMark(PlayerSorceryData data) => data?.FirstAwakeningCompleted == true;
         public static bool IsMarkVisible(PlayerSorceryData data) => HasPermanentMark(data) && (data.MarkVisible ?? true);
         public static float MarkEitrBonus(PlayerSorceryData data, float configuredBonus) => HasPermanentMark(data) ? configuredBonus : 0f;

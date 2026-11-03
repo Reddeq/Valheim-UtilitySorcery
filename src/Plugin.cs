@@ -87,6 +87,8 @@ namespace ReddeqsUtilitySorcery
                 var progression = new SorceryPersistence(Logger);
                 concentration = gameObject.AddComponent<Concentration.ConcentrationService>();
                 concentration.Initialize(progression, Logger);
+                concentration.Maximum = progression.MaximumConcentration;
+                concentration.Regeneration = progression.ConcentrationRegen;
                 awakening = new SorceryAwakeningService(progression, config);
                 var defenseConfig = new DefensiveShiftConfig(Config);
                 defensiveShifts = new DefensiveShiftService(defenseConfig, config, skills, awakening, progression, shiftEffects, Logger);

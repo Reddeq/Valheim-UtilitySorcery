@@ -7,6 +7,12 @@ namespace ReddeqsUtilitySorcery.Progression
     [Serializable, DataContract]
     public sealed class PlayerSorceryData
     {
+        public const int CurrentVersion = 4;
+        [DataMember] public int capacityUpgrades;
+        [DataMember] public int regenUpgrades;
+        [DataMember] public long fragments;
+        [DataMember] public long capacityFragmentsSpent;
+        [DataMember] public long regenFragmentsSpent;
         // Additive v3 fields; absent in older saves means no previous cooldown.
         [DataMember] public double passiveDefensiveShiftCooldownUntil;
         [DataMember] public long passiveDefensiveShiftCooldownWorld;
@@ -37,6 +43,9 @@ namespace ReddeqsUtilitySorcery.Progression
     [Serializable, DataContract]
     public sealed class LearnedModifierState
     {
+        [DataMember] public int level = 1;
+        [DataMember] public int power = 1;
+        [DataMember] public long fragmentsSpent;
         [DataMember] public string abilityId;
         [DataMember] public string id;
     }
@@ -51,6 +60,9 @@ namespace ReddeqsUtilitySorcery.Progression
     [Serializable, DataContract]
     public sealed class LearnedAbilityState
     {
+        [DataMember] public int level = 1;
+        [DataMember] public int power = 1;
+        [DataMember] public long fragmentsSpent;
         [DataMember]
         public string id;
         [DataMember]
