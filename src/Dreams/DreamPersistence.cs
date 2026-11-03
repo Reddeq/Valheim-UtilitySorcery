@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.Serialization.Json;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace ReddeqsUtilitySorcery.Dreams
+{
+    internal static class DreamCodec
+    {
+        internal const int MaximumBytes = 8 * 1024 * 1024;
+        internal static string Encode<T>(T value)
+        {
+            using (var stream = new MemoryStream())
+            {
+                new DataContractJsonSerializer(typeof(T)).WriteObject(stream, value);
+                var bytes = stream.ToArray();
+                if (bytes.Length > MaximumBytes) throw new InvalidDataException("Dream data exceeds safety limit.");
+                return "1|" + Hash(bytes) + "|" + Convert.ToBase64String(bytes);
+            }
+        }
+        internal static T Decode<T>(string encoded)
+        {
+            if (encoded == null || encoded.Length > MaximumBytes * 2) throw new InvalidDataException("Invalid dream envelope size.");
+            var parts = encoded.Split('|');
+            if (parts.Length != 3 || parts[0] != "1") throw new InvalidDataException("Unsupported dream envelope version.");
+            var bytes = Convert.FromBase64String(parts[2]);
+            if (bytes.Length > MaximumBytes || Hash(bytes) != parts[1]) throw new InvalidDataException("Dream checksum mismatch.");
+            using (var stream = new MemoryStream(bytes)) return (T)new DataContractJsonSerializer(typeof(T)).ReadObject(stream);
+        }
+        internal static T Copy<T>(T data) => Decode<T>(Encode(data));
+        private static string Hash(byte[] bytes)
+        { using (var hash = SHA256.Create()) return Convert.ToBase64String(hash.ComputeHash(bytes)); }
+        internal static void AtomicWrite<T>(string path, T value, Action<T> validate)
+        {
+            validate(value);
+            var encoded = Encode(value);
+            validate(Decode<T>(encoded));
+            if (File.Exists(path)) validate(Decode<T>(File.ReadAllText(path)));
+            var bytes = Encoding.UTF8.GetBytes(encoded);
+            using (var stream = new FileStream(path + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))
+            { stream.Write(bytes, 0, bytes.Length); stream.Flush(true); }
+            if (File.Exists(path)) File.Replace(path + ".tmp", path, path + ".bak");
+            else File.Move(path + ".tmp", path);
+        }
+    }
+    internal static class DreamPersistence
+    {
+        internal const string RunsKey = "reddeq.utilitysorcery.save.dream_runs";
+        internal const string DeathsKey = "reddeq.utilitysorcery.save.dream_deaths";
+        internal static DreamArchive Read(Player player)
+        {
+            var archive = player.m_customData.TryGetValue(RunsKey, out var saved)
+                ? DreamCodec.Decode<DreamArchive>(saved) : new DreamArchive { player = player.GetPlayerID() };
+            Validate(archive, player.GetPlayerID()); return archive;
+        }
+        internal static DreamRun Find(Player player, long world) => Read(player).runs.Find(r => r.world == world);
+        internal static void Store(Player player, DreamRun run)
+        {
+            var archive = Read(player);
+            var previous = archive.runs.Find(r => r.world == run.world);
+            if (previous != null && previous.id == run.id && previous.checkpoint > run.checkpoint)
+                throw new InvalidDataException("Dream checkpoint revision would move backwards.");
+            archive.runs.RemoveAll(r => r.world == run.world);
+            archive.runs.Add(DreamCodec.Copy(run));
+            Validate(archive, player.GetPlayerID());
+            var saved = DreamCodec.Encode(archive);
+            Validate(DreamCodec.Decode<DreamArchive>(saved), player.GetPlayerID());
+            player.m_customData[RunsKey] = saved;
+        }
+        internal static void Remove(Player player, long world, string runId)
+        {
+            var archive = Read(player);
+            archive.runs.RemoveAll(r => r.world == world && r.id == runId);
+            player.m_customData[RunsKey] = DreamCodec.Encode(archive);
+        }
+        internal static void ValidateRun(DreamRun run)
+        {
+            if (run == null || run.version != 1 || !Guid.TryParseExact(run.id, "N", out _) || run.player == 0 || run.world == 0
+                || run.slot < 0 || run.floor < 1 || run.revision < 1 || run.checkpoint < 0 || run.fragments < 0
+                || !Enum.IsDefined(typeof(DreamRunState), run.state) || !run.origin.Finite || !run.destination.Finite
+                || !DreamPoint.FiniteValue(run.heading) || run.objects == null || run.objects.Count > 1024)
+                throw new InvalidDataException("Unsupported or damaged dream run.");
+            if (run.character != null) DreamCharacterContext.Validate(run.character);
+            foreach (var item in run.objects)
+                if (item == null || !item.position.Finite || string.IsNullOrEmpty(item.data) || item.data.Length > 1024 * 1024)
+                    throw new InvalidDataException("Invalid dream floor object.");
+        }
+        private static void Validate(DreamArchive archive, long player)
+        {
+            if (archive == null || archive.version != 1 || archive.player != player || archive.runs == null)
+                throw new InvalidDataException("Unsupported or damaged character dream archive; original preserved.");
+            var worlds = new HashSet<long>();
+            foreach (var run in archive.runs)
+            { ValidateRun(run); if (run.player != player || !worlds.Add(run.world)) throw new InvalidDataException("Duplicate/foreign dream run."); }
+        }
+    }
+}

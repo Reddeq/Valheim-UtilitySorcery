@@ -1,0 +1,58 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.Serialization;
+
+namespace ReddeqsUtilitySorcery.Dreams
+{
+    // Separate from the v1 DreamSession recovery format, which remains readable.
+    internal enum DreamRunState { Preparing, Entering, Active, Suspended, Returning, RewardPending, DeathPending, Completed }
+    [Serializable, DataContract]
+    internal sealed class DreamRun
+    {
+        [DataMember] public int version = 1;
+        [DataMember] public long world, player;
+        [DataMember] public string id;
+        [DataMember] public DreamRunState state;
+        [DataMember] public int slot = -1, floor = 1, seed, revision = 1;
+        [DataMember] public long checkpoint, fragments;
+        [DataMember] public bool floorClaimed, confirmed;
+        [DataMember] public DreamPoint origin, destination;
+        [DataMember] public float heading;
+        [DataMember] public DreamCharacterState character;
+        [DataMember] public List<DreamObjectState> objects = new List<DreamObjectState>();
+        public long peer;
+        public string request;
+        public float started;
+        public bool potion;
+    }
+    [Serializable, DataContract]
+    internal sealed class DreamRunJournal
+    {
+        [DataMember] public int version = 1;
+        [DataMember] public long world;
+        [DataMember] public List<DreamRun> runs = new List<DreamRun>();
+        [DataMember] public List<DreamAssignment> assignments = new List<DreamAssignment>();
+    }
+    [Serializable, DataContract]
+    internal sealed class DreamAssignment
+    {
+        [DataMember] public int slot;
+        [DataMember] public long player;
+        [DataMember] public DreamPoint position;
+        [DataMember] public float size;
+    }
+    [Serializable, DataContract]
+    internal sealed class DreamObjectState
+    {
+        [DataMember] public string data;
+        [DataMember] public DreamPoint position;
+        [DataMember] public int prefab;
+    }
+    [DataContract]
+    internal sealed class DreamArchive
+    {
+        [DataMember] public int version = 1;
+        [DataMember] public long player;
+        [DataMember] public List<DreamRun> runs = new List<DreamRun>();
+    }
+}
