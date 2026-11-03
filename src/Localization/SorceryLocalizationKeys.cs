@@ -99,6 +99,12 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Dreams
         {
+            public const string Ready = "$reddequs_dream_ready";
+            public const string Choice = "$reddequs_dream_choice";
+            public const string Continue = "$reddequs_dream_continue";
+            public const string Resume = "$reddequs_dream_resume";
+            public const string Floor = "$reddequs_dream_floor";
+            public const string Death = "$reddequs_dream_death";
             public const string DebugDenied = "$reddequs_dream_debug_denied";
             public const string EntryFailed = "$reddequs_dream_entry_failed";
             public const string EntryInvalid = "$reddequs_dream_entry_invalid";

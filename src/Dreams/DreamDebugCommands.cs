@@ -8,6 +8,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         public override string Help => Localization.SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.DebugDreamHelp);
         public override void Run(string[] args)
         {
+            if (DreamRunManager.Current && args.Length == 2 && args[0] == "dream")
+            { DreamRunManager.Current.DebugCommand(args[1]); return; }
             var manager = DreamManager.Current;
             if (!manager || args.Length != 2 || args[0] != "dream") return;
             switch (args[1])

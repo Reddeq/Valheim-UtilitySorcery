@@ -6,5 +6,11 @@
   "reddequs_dream_session_busy": "The dream is busy. Try again later.",
   "reddequs_dream_session_entered": "You have entered a dream.",
   "reddequs_dream_session_returned": "You have awakened.",
-  "reddequs_effect_dreaming_name": "Drowsiness"
+  "reddequs_effect_dreaming_name": "Drowsiness",
+  "reddequs_dream_ready": "Use a bed to enter a dream.",
+  "reddequs_dream_choice": "Wake up and keep your Fragments? Choose No to continue to the next floor.",
+  "reddequs_dream_continue": "Continue the dream",
+  "reddequs_dream_resume": "Resume dream",
+  "reddequs_dream_floor": "Dream • Floor {0} • Temporary Fragments: {1}",
+  "reddequs_dream_death": "You died in the dream. Unclaimed Fragments are lost. Native skill loss applies."
 }

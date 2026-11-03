@@ -36,6 +36,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             while (!ZDOMan.instance.GetAllZDOsWithPrefabIterative(SorceryPrefabIds.World.DreamRoom, rooms, ref cursor)) { }
             foreach (var zdo in rooms)
             {
+                // New run roots have their own durable journal and lifecycle.
+                if (!string.IsNullOrEmpty(zdo.GetString(DreamFloorManager.RunTag, ""))) continue;
                 var id = zdo.GetInt(SorceryZdoKeys.Dream.Slot, -1);
                 if (id < 0 || Instances.Exists(r => r.Id == id)) throw new InvalidDataException("Duplicate/invalid Dream room slot: " + id);
                 Instances.Add(new DreamInstance { Id = id, Position = zdo.GetPosition(), Size = zdo.GetFloat(SorceryZdoKeys.Dream.Size, 16), Room = zdo });

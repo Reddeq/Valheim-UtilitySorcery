@@ -11,6 +11,8 @@ namespace ReddeqsUtilitySorcery.Progression
         [DataMember] public int capacityUpgrades;
         [DataMember] public int regenUpgrades;
         [DataMember] public long fragments;
+        // Additive v5 field: balance and payout receipt are one progression transaction.
+        [DataMember] public List<string> dreamRewardReceipts;
         [DataMember] public long capacityFragmentsSpent;
         [DataMember] public long regenFragmentsSpent;
         // Additive v3 fields; absent in older saves means no previous cooldown.

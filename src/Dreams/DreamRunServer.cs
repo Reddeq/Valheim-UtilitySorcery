@@ -1,0 +1,196 @@
+using System;
+using System.Collections.Generic;
+using BepInEx.Logging;
+using ReddeqsUtilitySorcery.Core;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Dreams
+{
+    internal sealed class DreamRunServer
+    {
+        internal const string RequestRpc = "reddeq.utilitysorcery.rpc.dream_run.request";
+        internal const string ReplyRpc = "reddeq.utilitysorcery.rpc.dream_run.reply";
+        private readonly DreamConfig config;
+        private readonly ManualLogSource log;
+        private readonly ZRoutedRpc router;
+        private readonly Dictionary<long, float> rate = new Dictionary<long, float>();
+        private readonly Dictionary<long, (string request, byte[] reply)> replies = new Dictionary<long, (string, byte[])>();
+        internal DreamWorldStore Store { get; private set; }
+        internal DreamRunServer(DreamConfig config, ManualLogSource log, ZRoutedRpc router)
+        { this.config = config; this.log = log; this.router = router; }
+        private bool failed;
+        internal void Tick()
+        {
+            if (Store == null && !failed && ZNetScene.instance.GetPrefab(SorceryPrefabIds.World.DreamRoom))
+            {
+                try { Store = new DreamWorldStore(config); }
+                catch (Exception e) { failed = true; log.LogError("[DreamRun] Journal unavailable; entry disabled, ordinary character remains safe: " + e); }
+            }
+            if (Store == null) return;
+            foreach (var run in Store.Journal.runs.ToArray())
+            {
+                if (run.peer == 0) continue;
+                var connected = run.peer == ZNet.GetUID() ? Player.m_localPlayer != null && !ZNet.instance.IsDedicated() : ZNet.instance.GetPeer(run.peer) != null;
+                if (!connected || run.state == DreamRunState.Entering && Time.realtimeSinceStartup - run.started > config.Timeout.Value * 3)
+                { Suspend(run); continue; }
+                if (run.state == DreamRunState.Active) Store.Floors.RemoveEscaped(run, Assignment(run));
+            }
+        }
+        private DreamAssignment Assignment(DreamRun run) => Store.Journal.assignments.Find(a => a.player == run.player && a.slot == run.slot);
+        private bool Identity(long sender, out long player, out ZDO character)
+        {
+            player = 0; character = null;
+            if (!ZNet.instance || !ZNet.instance.IsServer()) return false;
+            var peer = ZNet.instance.GetPeer(sender);
+            if (peer == null && (sender != ZNet.GetUID() || ZNet.instance.IsDedicated())) return false;
+            character = ZDOMan.instance.GetZDO(sender == ZNet.GetUID() ? ZNet.instance.LocalPlayerCharacterID : peer.m_characterID);
+            if (character == null || character.GetOwner() != sender) return false;
+            player = character.GetLong(ZDOVars.s_playerID, 0);
+            return player != 0 && (peer == null || peer.m_playerID == 0 || peer.m_playerID == player);
+        }
+        private bool Admin(long sender) => config.Debug.Value && (sender == ZNet.GetUID() && !ZNet.instance.IsDedicated() || Jotunn.ZNetExtension.IsAdmin(ZNet.instance, sender));
+        private void Reply(long sender, string op, string request, DreamRun run = null, ZDO room = null)
+        {
+            var pkg = new ZPackage(); pkg.Write(op); pkg.Write(request);
+            pkg.Write(run == null ? "" : DreamCodec.Encode(run)); pkg.Write(room?.m_uid ?? default);
+            replies[sender] = (request, pkg.GetArray());
+            router.InvokeRoutedRPC(sender, ReplyRpc, pkg);
+        }
+        internal void Receive(long sender, ZPackage package)
+        {
+            if (!Identity(sender, out var player, out var character) || package.Size() > 6 * 1024 * 1024) return;
+            if (rate.TryGetValue(sender, out var next) && Time.realtimeSinceStartup < next) return;
+            rate[sender] = Time.realtimeSinceStartup + 0.05f;
+            string request = "";
+            try
+            {
+                var op = package.ReadString(); request = package.ReadString(); var id = package.ReadString(); var revision = package.ReadInt();
+                if (request.Length != 32 || id.Length > 32) return;
+                if (replies.TryGetValue(sender, out var previous) && previous.request == request)
+                { router.InvokeRoutedRPC(sender, ReplyRpc, new ZPackage(previous.reply)); return; }
+                if (Store == null) { Reply(sender, "wait", request); return; }
+                var run = Store.Journal.runs.Find(r => r.player == player);
+                if (op == "hello")
+                {
+                    if (run != null)
+                    {
+                        run.peer = sender;
+                        if (run.state == DreamRunState.Active || run.state == DreamRunState.Entering) Suspend(run);
+                    }
+                    Reply(sender, run == null ? "none" : Terminal(run) ? "settle" : "suspended", request, run); return;
+                }
+                if (op == "potion")
+                { if (Admin(sender)) Reply(sender, "potion", request); else Reply(sender, "error", request); return; }
+                if (op == "enter")
+                {
+                    var bedId = package.ReadZDOID(); var debug = package.ReadBool();
+                    if (!config.Enabled.Value || !DreamSaveBoundary.Ready || !DreamManager.Ordinary(character.GetPosition())
+                        || character.GetBool(ZDOVars.s_dead, false) || debug && !Admin(sender)) { Reply(sender, "error", request); return; }
+                    if (run != null && Terminal(run)) { Reply(sender, "settle", request, run); return; }
+                    if (!debug)
+                    {
+                        var bed = ZDOMan.instance.GetZDO(bedId);
+                        var prefab = bed == null ? null : ZNetScene.instance.GetPrefab(bed.GetPrefab());
+                        if (!prefab || !prefab.GetComponent<Bed>() || Vector3.Distance(bed.GetPosition(), character.GetPosition()) > 5
+                            || bed.GetLong(ZDOVars.s_owner, 0) != 0 && bed.GetLong(ZDOVars.s_owner, 0) != player
+                            || run == null && !character.GetBool(DreamRunManager.PermitTag, false)) { Reply(sender, "error", request); return; }
+                    }
+                    if (run != null && run.state != DreamRunState.Suspended)
+                    { Reply(sender, "error", request); return; }
+                    var assignment = Store.Assign(player);
+                    if (run == null)
+                    {
+                        run = new DreamRun { id = Guid.NewGuid().ToString("N"), world = Store.Journal.world, player = player, slot = assignment.slot,
+                            seed = Guid.NewGuid().GetHashCode(), state = DreamRunState.Preparing };
+                        Store.Transaction(() => Store.Journal.runs.Add(run));
+                    }
+                    if (run.confirmed && run.character == null) throw new InvalidOperationException("Dream checkpoint missing.");
+                    run.origin = character.GetPosition(); run.heading = character.GetRotation().eulerAngles.y;
+                    run.destination = (Vector3)assignment.position + Vector3.up * 0.15f;
+                    run.peer = sender; run.started = Time.realtimeSinceStartup; run.request = request;
+                    run.potion = !run.confirmed && !debug;
+                    run.state = DreamRunState.Entering;
+                    Store.Save();
+                    var room = Store.Floors.Ensure(run, assignment);
+                    ZDOMan.instance.ForceSendZDO(sender, room.m_uid);
+                    Reply(sender, "enter", request, run, room); return;
+                }
+                if (run == null)
+                { if (op == "returned") Reply(sender, "done", request); return; }
+                if (run.id != id) return;
+                if (op == "returned" && run.state == DreamRunState.Suspended && DreamManager.Ordinary(character.GetPosition()))
+                { Reply(sender, "done", request); return; }
+                if (run.peer != sender) return;
+                if (Terminal(run))
+                {
+                    if (op == "returned" && DreamManager.Ordinary(character.GetPosition()))
+                    { Store.Floors.Clean(run); Store.Transaction(() => Store.Journal.runs.Remove(run)); Reply(sender, "done", request); }
+                    else Reply(sender, "settle", request, run);
+                    return;
+                }
+                if (revision != run.revision) { Reply(sender, "error", request); return; }
+                if (op == "checkpoint" || op == "ready")
+                {
+                    if (run.state != DreamRunState.Active && run.state != DreamRunState.Entering) return;
+                    var checkpoint = package.ReadLong(); var state = DreamCodec.Decode<DreamCharacterState>(package.ReadString());
+                    DreamCharacterContext.Validate(state);
+                    if (checkpoint <= run.checkpoint || !DreamFloorManager.Contains(Assignment(run), state.position, 2)) return;
+                    if (op == "ready" && Vector3.Distance(character.GetPosition(), run.destination) > 5) return;
+                    Store.Transaction(() =>
+                    {
+                        run.character = state; run.checkpoint = checkpoint; run.objects = Store.Floors.Snapshot(run);
+                        if (op == "ready") { run.state = DreamRunState.Active; run.confirmed = true; }
+                    });
+                    if (op == "ready") Reply(sender, "active", request, run);
+                    return;
+                }
+                if (op == "suspend")
+                { Suspend(run); Reply(sender, "suspended", request, run); return; }
+                if (op == "death")
+                {
+                    Store.Transaction(() => { run.state = DreamRunState.DeathPending; run.fragments = 0; });
+                    Reply(sender, "settle", request, run); return;
+                }
+                if (op == "choice" || op == "wake" || op == "next")
+                {
+                    var debug = package.ReadBool();
+                    if (run.state != DreamRunState.Active || debug && !Admin(sender) || !debug && !AtExit(run, character.GetPosition()))
+                    { Reply(sender, "error", request); return; }
+                    if (op == "choice")
+                    {
+                        Store.Transaction(() => { if (!run.floorClaimed) { run.floorClaimed = true; run.fragments = checked(run.fragments + 1); } });
+                        Reply(sender, "choice", request, run); return;
+                    }
+                    if (op == "wake")
+                    { Store.Transaction(() => run.state = DreamRunState.RewardPending); Reply(sender, "settle", request, run); return; }
+                    if (run.character == null) return;
+                    var nextCheckpoint = package.ReadLong();
+                    var nextCharacter = DreamCodec.Decode<DreamCharacterState>(package.ReadString());
+                    DreamCharacterContext.Validate(nextCharacter);
+                    if (nextCheckpoint <= run.checkpoint || !DreamFloorManager.Contains(Assignment(run), nextCharacter.position, 2)) return;
+                    // Commit the next revision before destroying the old floor. On restart
+                    // old geometry is discarded and exactly this checkpoint is rebuilt.
+                    Store.Transaction(() => { run.character = nextCharacter; run.checkpoint = nextCheckpoint;
+                        run.floor = checked(run.floor + 1); run.revision = checked(run.revision + 1);
+                        run.seed = unchecked(run.seed * 1664525 + 1013904223); run.floorClaimed = false;
+                        run.objects.Clear(); run.character.position = run.destination; run.state = DreamRunState.Entering; });
+                    Store.Floors.Clean(run);
+                    run.started = Time.realtimeSinceStartup;
+                    var room = Store.Floors.Ensure(run, Assignment(run));
+                    ZDOMan.instance.ForceSendZDO(sender, room.m_uid); Reply(sender, "floor", request, run, room); return;
+                }
+                if (op == "returned" && run.state == DreamRunState.Suspended && DreamManager.Ordinary(character.GetPosition()))
+                { Store.Floors.Clean(run); Reply(sender, "done", request); }
+            }
+            catch (Exception e) { log.LogError("[DreamRun] Request failed sender=" + sender + ": " + e); if (request.Length == 32) Reply(sender, "error", request); }
+        }
+        private bool AtExit(DreamRun run, Vector3 position) => Vector3.Distance(position,
+            (Vector3)Assignment(run).position + new Vector3(0, 0.65f, 5 * Assignment(run).size / 16)) <= 3.5f;
+        private static bool Terminal(DreamRun run) => run.state == DreamRunState.RewardPending || run.state == DreamRunState.DeathPending;
+        private void Suspend(DreamRun run)
+        {
+            Store.Transaction(() => { if (!Terminal(run)) run.state = DreamRunState.Suspended; run.peer = 0; });
+            Store.Floors.Clean(run);
+        }
+    }
+}

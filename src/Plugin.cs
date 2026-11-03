@@ -44,6 +44,7 @@ namespace ReddeqsUtilitySorcery
         private Concentration.ConcentrationService concentration;
         private SorceryDust sorceryDust;
         private DreamManager dreams;
+        private DreamRunManager dreamRuns;
         private DreamPotion dreamPotion;
         private SorceryUI sorceryUI;
         private ConcentrationHud concentrationHud;
@@ -86,6 +87,9 @@ namespace ReddeqsUtilitySorcery
                     skillIcons = new TranceAssetRegistry(Logger, effectRegistry, bakeRuneColors: true);
                 var skills = AbilitySkills.Register(skillIcons != null ? skillIcons.Rune : (Func<string, Sprite>)null);
                 var progression = new SorceryPersistence(Logger);
+                dreamRuns = gameObject.AddComponent<DreamRunManager>();
+                dreamRuns.Initialize(dreamConfig, progression, Logger);
+                CommandManager.Instance.AddConsoleCommand(new DreamDebugCommands());
                 var levelRules = new LevelProgressionRules(Config);
                 AbilityBalanceRuntime.Initialize(progression, skills);
                 concentration = gameObject.AddComponent<Concentration.ConcentrationService>();
@@ -237,6 +241,7 @@ namespace ReddeqsUtilitySorcery
 
         private void Shutdown()
         {
+            if (dreamRuns) { dreamRuns.enabled = false; DestroyImmediate(dreamRuns); dreamRuns = null; }
             configReload?.Dispose();
             if (input)
             {

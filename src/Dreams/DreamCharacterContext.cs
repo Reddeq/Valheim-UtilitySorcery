@@ -32,6 +32,16 @@ namespace ReddeqsUtilitySorcery.Dreams
         private readonly HashSet<int> realHashes;
         private IDisposable resource;
         internal bool Switching { get; private set; }
+        internal static void ForgetDestroyed()
+        {
+            if (Current == null || Current.Player) return;
+            Current.resource?.Dispose(); Current = null;
+        }
+        internal void ConsumePermit()
+        {
+            var hash = Core.SorceryPrefabIds.Effects.Dreaming.GetStableHashCode();
+            realEffects.RemoveAll(effect => effect.NameHash() == hash); realHashes.Remove(hash);
+        }
 
         private DreamCharacterContext(Player player)
         {

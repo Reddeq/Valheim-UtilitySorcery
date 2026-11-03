@@ -6,5 +6,11 @@
   "reddequs_dream_session_busy": "Сновидение занято. Попробуйте позже.",
   "reddequs_dream_session_entered": "Вы вошли в сновидение.",
   "reddequs_dream_session_returned": "Вы пробудились.",
-  "reddequs_effect_dreaming_name": "Сонливость"
+  "reddequs_effect_dreaming_name": "Сонливость",
+  "reddequs_dream_ready": "Воспользуйтесь кроватью, чтобы войти в сновидение.",
+  "reddequs_dream_choice": "Пробудиться и сохранить Фрагменты? Выберите «Нет», чтобы перейти на следующий этаж.",
+  "reddequs_dream_continue": "Продолжить сон",
+  "reddequs_dream_resume": "Продолжить сновидение",
+  "reddequs_dream_floor": "Сновидение • Этаж {0} • Временные Фрагменты: {1}",
+  "reddequs_dream_death": "Вы погибли во сне. Незакреплённые Фрагменты потеряны. Действует обычный штраф навыков."
 }

@@ -64,6 +64,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 var context = DreamCharacterContext.Current;
                 if (context != null) point = context.Real.position;
+                else if (DreamRunManager.Current && DreamRunManager.Current.OrdinarySavePosition is UnityEngine.Vector3 ordinary) point = ordinary;
             }
         }
     }

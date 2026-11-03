@@ -80,7 +80,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                 foreach (var overlap in Physics.OverlapBox(instance.transform.position + Vector3.up * 2,
                     new Vector3(size / 2 + 0.2f, 2.5f, size / 2 + 0.2f), Quaternion.identity,
                     LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain"), QueryTriggerInteraction.Ignore))
-                    if (overlap.GetComponentInParent<DreamRoom>() != room && !overlap.GetComponentInParent<Character>()) return false;
+                    if (overlap.GetComponentInParent<DreamRoom>() != room && !overlap.GetComponentInParent<Character>())
+                    {
+                        var owned = overlap.GetComponentInParent<ZNetView>();
+                        if (!owned || !owned.IsValid() || string.IsNullOrEmpty(room.Data.GetString(DreamFloorManager.RunTag, ""))
+                            || owned.GetZDO().GetString(DreamFloorManager.RunTag, "") != room.Data.GetString(DreamFloorManager.RunTag, "")) return false;
+                    }
                 return Clear(Target);
             }
             return SafeSurface(Target, out var safe) && Vector3.Distance(Target, safe) < 0.3f;
@@ -114,6 +119,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (!Protected || Player != player || !InFlight || !player.IsTeleporting()) return;
             DreamManager.Current?.BeforeTeleportMove(player, timer(player) + dt);
+            DreamRunManager.Current?.BeforeTeleportMove(player, timer(player) + dt);
             if (body) body.useGravity = false;
             // Native distant teleport can finish on a floor far below its target.
             // Keep its fade, input lock and physics hold until OUR support is present.
@@ -143,14 +149,15 @@ namespace ReddeqsUtilitySorcery.Dreams
         [HarmonyPatch(typeof(Player), "UpdateTeleport")]
         private static class PortalReadiness
         {
-            private static void Prefix(Player __instance, float dt) => DreamManager.Current?.Teleport.Gate(__instance, dt);
+            private static void Prefix(Player __instance, float dt)
+            { DreamManager.Current?.Teleport.Gate(__instance, dt); DreamRunManager.Current?.Teleport.Gate(__instance, dt); }
         }
         [HarmonyPatch(typeof(Player), "TakeInput")]
         private static class TransitionInput
         {
             private static bool Prefix(Player __instance, ref bool __result)
             {
-                var service = DreamManager.Current?.Teleport;
+                var service = DreamRunManager.Current?.Teleport.Protected == true ? DreamRunManager.Current.Teleport : DreamManager.Current?.Teleport;
                 if (service == null || !service.Protected || service.Player != __instance) return true;
                 __result = false;
                 return false;
@@ -163,7 +170,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             private static bool Prefix(Character __instance)
             {
-                var service = DreamManager.Current?.Teleport;
+                var service = DreamRunManager.Current?.Teleport.Protected == true ? DreamRunManager.Current.Teleport : DreamManager.Current?.Teleport;
                 return service == null || !service.Protected || service.Player != __instance;
             }
         }

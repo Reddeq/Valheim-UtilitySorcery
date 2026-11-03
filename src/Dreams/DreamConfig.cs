@@ -16,7 +16,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             const string s = SorceryConfigSections.DreamSystem;
             RecipeEnabled = Core.ConfigBindings.Server(file, s, "PotionRecipeEnabled", false, "Enable the saved Dream Potion recipe. Development entry still requires admin and DreamDebugMode. Restart required.");
-            Enabled = Core.ConfigBindings.Server(file, s, "Enabled", false, "Allow new dreams in development builds only. Main builds disable new dreams regardless of this setting. Recovery remains enabled.");
+            Enabled = Core.ConfigBindings.Server(file, s, "Enabled", true, "Allow Dreams v0.1 entry through a bed. Existing disabled settings are preserved. Recovery remains enabled.");
             Debug = Core.ConfigBindings.Server(file, s, "DebugMode", false, "Server-authorized development entry and diagnostics.");
             Duration = Core.ConfigBindings.Server(file, s, "PotionDuration", 180f, new ConfigDescription("Drowsiness seconds.", new AcceptableValueRange<float>(1, 3600)));
             Timeout = Core.ConfigBindings.Server(file, s, "TeleportTimeout", 20f, new ConfigDescription("Transition deadline seconds.", new AcceptableValueRange<float>(10, 120)));

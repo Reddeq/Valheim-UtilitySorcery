@@ -91,6 +91,12 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             if (data.highestUnlockedMarkTier < 0 || (data.initiated && data.highestUnlockedMarkTier < 1))
                 throw new FormatException("Invalid initiation state.");
+            if (data.dreamRewardReceipts != null)
+            {
+                var receipts = new HashSet<string>();
+                foreach (var id in data.dreamRewardReceipts)
+                    if (!Guid.TryParseExact(id, "N", out _) || !receipts.Add(id)) throw new FormatException("Invalid dream payout receipts.");
+            }
         }
         private static void ValidateLevel(int level, int power, long spent, bool legacy)
         {

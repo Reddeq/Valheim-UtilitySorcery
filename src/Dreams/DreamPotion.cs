@@ -25,8 +25,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 var item = new CustomItem(SorceryPrefabIds.Items.DreamPotion, "MeadHealthMinor", new ItemConfig
                 {
-                    Name = SorceryLocalizationKeys.Items.DreamPotionName, Description = SorceryLocalizationKeys.Items.DreamPotionDescription, Amount = 1, Enabled = config.RecipeEnabled.Value,
-                    CraftingStation = "", MinStationLevel = 1, Requirements = new[] { new RequirementConfig("Resin", 1, 0, false) }
+                    Name = SorceryLocalizationKeys.Items.DreamPotionName, Description = SorceryLocalizationKeys.Items.DreamPotionDescription, Amount = 1, Enabled = false
                 });
                 var shared = item.ItemDrop.m_itemData.m_shared;
                 effect = ScriptableObject.CreateInstance<StatusEffect>();
@@ -40,7 +39,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 shared.m_maxStackSize = 10; shared.m_weight = 0.2f; shared.m_value = 0;
                 shared.m_questItem = false; shared.m_useDurability = false;
                 if (!ItemManager.Instance.AddItem(item)) throw new InvalidOperationException("Dream potion registration rejected.");
-                log.LogInfo("[Dream] Registered potion and Drowsiness; inventory recipe: 1 Resin.");
+                log.LogInfo("[Dream] Registered potion and Drowsiness without a crafting recipe.");
             }
             catch (Exception error) { log.LogError("[Dream] Potion registration failed: " + error); }
             finally { PrefabManager.OnVanillaPrefabsAvailable -= Register; }
@@ -57,15 +56,15 @@ namespace ReddeqsUtilitySorcery.Dreams
             private static bool Prefix(Player __instance, ItemDrop.ItemData item, ref bool __result)
             {
                 if (item?.m_dropPrefab?.name != SorceryPrefabIds.Items.DreamPotion) return true;
-                var manager = DreamManager.Current;
-                if (manager && manager.AllowsDevelopmentEntry) return true;
+                var manager = DreamRunManager.Current;
+                if (manager && manager.CanConsume(__instance)) return true;
                 __result = false;
                 return false;
             }
             private static void Postfix(Player __instance, ItemDrop.ItemData item, bool __result)
             {
                 if (__result && item?.m_dropPrefab && item.m_dropPrefab.name == SorceryPrefabIds.Items.DreamPotion)
-                    DreamManager.Current?.PotionConsumed(__instance);
+                    DreamRunManager.Current?.Consumed(__instance);
             }
         }
     }
@@ -78,9 +77,10 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             private static bool Prefix(Bed __instance, Humanoid human, bool repeat, ref bool __result)
             {
-                if (repeat || !(human is Player player) || !PlayerAuthority.IsLocalOwner(player)
-                    || !player.GetSEMan().HaveStatusEffect(SorceryPrefabIds.Effects.Dreaming.GetStableHashCode())) return true;
-                if (DreamManager.Current == null || !DreamManager.Current.RequestBed(__instance, player)) return true;
+                if (repeat || !(human is Player player) || !PlayerAuthority.IsLocalOwner(player)) return true;
+                var manager = DreamRunManager.Current;
+                if (!manager || !manager.CanResume && !player.GetSEMan().HaveStatusEffect(SorceryPrefabIds.Effects.Dreaming.GetStableHashCode())) return true;
+                if (!manager.RequestBed(__instance, player)) return true;
                 __result = false;
                 return false;
             }

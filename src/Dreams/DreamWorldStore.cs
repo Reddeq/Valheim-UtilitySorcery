@@ -19,6 +19,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             path = Path.Combine(directory, ZNet.instance.GetWorldUID() + ".runs");
             Journal = File.Exists(path) ? DreamCodec.Decode<DreamRunJournal>(File.ReadAllText(path)) : new DreamRunJournal { world = ZNet.instance.GetWorldUID() };
             Validate(Journal);
+            if (Journal.world != ZNet.instance.GetWorldUID()) throw new InvalidDataException("Dream journal belongs to another world.");
             Floors = new DreamFloorManager();
             foreach (var run in Journal.runs)
             {
