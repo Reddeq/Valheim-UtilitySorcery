@@ -36,11 +36,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         }
 
         public AbilityCastSettings GetCastSettings(AbilityContext context) => new AbilityCastSettings(
-            config.ShiftCost(context.SkillLevel), config.ShiftCooldown.Value, config.ShiftSkillGain.Value);
+            (context.PreparedOffensive ? AbilityBalanceRuntime.Offensive(context.Player)
+                : AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift)).Cost, config.ShiftCooldown.Value, config.ShiftSkillGain.Value);
 
         public AbilityResult Validate(AbilityContext context)
         {
-            var range = config.ShiftRange(context.SkillLevel);
+            var range = AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift).Range;
             var allowAir = progression.AllowsAirShift(context.Player);
             var target = ShiftTargetResult.Failed(ShiftFailure.NoSurface);
             UnityEngine.Quaternion? facing = null;
@@ -56,6 +57,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 return AbilityResult.Failed(AbilityFailure.InvalidTarget);
             }
             // Prepared state belongs to this single invocation, never to the shared ability.
+            context.PreparedOffensive = facing.HasValue;
             var origin = context.Player.transform.position;
             context.PreparedExecution = () =>
             {
@@ -78,7 +80,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 // frame only on success, with the preserved pre-teleport position.
                 if (result.Success)
                 {
-                    if (facing.HasValue) offensiveBuff?.Grant(context.Player, context.SkillLevel);
+                    if (facing.HasValue) offensiveBuff?.Grant(context.Player,
+                        AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift, ModifierIds.OffensiveShift).DamageBonusPercent);
                     effects?.Emit(context.Player, origin, context.Player.transform.position);
                 }
                 return result;

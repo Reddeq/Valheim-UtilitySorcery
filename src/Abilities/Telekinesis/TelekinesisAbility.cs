@@ -23,8 +23,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!Input.SorceryInput.AllowsGameplayInput || context.StartSession == null)
                 return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
             var level = context.SkillLevel;
-            var cost = config.Cost(level) * UnityEngine.Time.fixedDeltaTime * Game.m_eitrRate;
-            if (!TelekinesisBalance.Finite(cost) || cost < 0 || context.Player.GetEitr() < cost)
+            var cost = AbilityBalanceRuntime.Get(context.Player, AbilityIds.Telekinesis).Drain * UnityEngine.Time.fixedDeltaTime;
+            if (Concentration.ConcentrationService.Current?.CanSpend(context.Player, cost) != true)
                 return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
             var result = TelekinesisTargeting.Resolve(context.Player, config.Range(level), out var target);
             if (!result.Success) return result;

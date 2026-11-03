@@ -38,7 +38,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             }
             catch (Exception error) { log.LogError("Offensive Shift buff registration failed: " + error); }
         }
-        internal void Grant(Player player, float skill)
+        internal void Grant(Player player, float bonusPercent)
         {
             if (!registered || !config.Enabled.Value || !PlayerAuthority.IsLocalOwner(player) || player.IsDead()) return;
             var manager = player.GetSEMan();
@@ -47,7 +47,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             var buff = manager.GetStatusEffect(EffectHash) as OffensiveShiftBuff;
             if (!buff) buff = manager.AddStatusEffect(EffectHash) as OffensiveShiftBuff;
             if (!buff) { log.LogWarning("Successful Offensive Shift could not apply its damage buff."); return; }
-            buff.BonusPercent = config.Bonus(skill);
+            buff.BonusPercent = bonusPercent;
             buff.m_ttl = config.BuffDuration.Value;
             buff.ResetTime();
         }

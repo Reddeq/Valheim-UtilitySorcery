@@ -62,7 +62,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             {
                 var service = DefensiveShiftService.Current;
                 var player = Player.m_localPlayer;
-                if (service != null && player && player.GetSkills() == __instance && service.Skills.IsSkillForAbility(skillType, AbilityIds.Shift))
+                if (service != null && player && player.GetSkills() == __instance
+                    && (service.Skills.IsSkillForAbility(skillType, AbilityIds.Shift) || service.Skills.IsSkillForAbility(skillType, AbilityIds.Telekinesis)))
                     service.Recalculate(player);
             }
         }

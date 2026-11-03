@@ -39,7 +39,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 body, shot.Id, pathLength/speed));
             drop = GetComponent<ItemDrop>(); view = GetComponent<ZNetView>(); body = GetComponent<Rigidbody>();
             start = Time.time + service.Config.ReturnDelay.Value;
-            speed = service.Config.Speed(service.Skills.GetLevel(shot.Owner, AbilityIds.Telekinesis)); catchDistance = service.Config.CatchDistance.Value;
+            speed = AbilityBalanceRuntime.Get(shot.Owner, AbilityIds.Telekinesis, ModifierIds.Recall).ReturnSpeed; catchDistance = service.Config.CatchDistance.Value;
             if (!body || !ImpulseRules.Finite(start) || !ImpulseRules.Finite(speed) || speed <= 0
                 || !ImpulseRules.Finite(catchDistance) || catchDistance <= 0) Cancel();
         }

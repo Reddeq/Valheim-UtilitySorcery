@@ -24,6 +24,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private Vector3 previousPosition;
         private TelekinesisItemImpact itemSnapshot;
         private double heldSeconds;
+        private readonly IDisposable continuousUse;
         internal double EitrSpent { get; private set; }
         public string AbilityId => AbilityIds.Telekinesis;
         public bool CapturesScroll => !ended && physics != null && !launchRequested;
@@ -38,6 +39,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             networkId = TelekinesisNetworkManager.Current.Acquire(player, target, skills.GetLevel(player, AbilityId));
             SessionId = Guid.ParseExact(networkId, "N");
             previousPosition = target.Body.position;
+            continuousUse = Concentration.ConcentrationService.Current?.BeginContinuous(player);
         }
 
         public AbilityResult FixedTick(float deltaTime)
@@ -97,18 +99,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // Bounded geometric tolerance, never an unbounded network grace period.
             if (target.DistanceTo(player.transform.position) > config.Range(level) + 0.5f)
                 return AbilityResult.Failed(AbilityFailure.InvalidTarget);
-            var cost = config.Cost(level) * deltaTime;
-            var actualCost = cost * Game.m_eitrRate;
-            if (!TelekinesisBalance.Finite(actualCost) || actualCost < 0 || player.GetEitr() < actualCost)
+            var actualCost = AbilityBalanceRuntime.Get(player, AbilityId).Drain * deltaTime;
+            var resource = Concentration.ConcentrationService.Current;
+            if (resource?.CanSpend(player, actualCost) != true)
                 return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
             if (!physics.TryApply(player, level, deltaTime))
                 return AbilityResult.Failed(AbilityFailure.Rejected);
-            if (actualCost > 0)
-            {
-                var before = player.GetEitr();
-                player.UseEitr(cost);
-                EitrSpent += Math.Max(0, before - player.GetEitr());
-            }
+            if (!resource.TrySpend(player, actualCost)) return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
+            EitrSpent += actualCost;
             heldSeconds += deltaTime;
             lease.HeldSeconds = (float)heldSeconds;
             lease.EitrSpent = (float)EitrSpent;
@@ -125,8 +123,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (ended || physics == null || launchRequested || suspendRequested || !target.CanControl(player) || target.View.GetZDO().m_uid != ObjectId
                 || target.View.GetZDO().GetOwner() != Owner)
                 return AbilityResult.Failed(AbilityFailure.Rejected);
-            var cost = config.ThrowCost(skills.GetLevel(player, AbilityId)) * Game.m_eitrRate;
-            if (player.GetEitr() < cost) return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
+            var cost = AbilityBalanceRuntime.Get(player, AbilityId).Cost;
+            if (Concentration.ConcentrationService.Current?.CanSpend(player, cost) != true) return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
             launchRequested = true;
             TelekinesisNetworkManager.Current.Launch(networkId);
             return AbilityResult.Failed(AbilityFailure.Pending); // Keep session while the server authorizes launch.
@@ -153,6 +151,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if (ended) return;
             ended = true;
+            continuousUse?.Dispose();
             if (physics != null && !launched) AbilityEffectEvents.Emit(interrupted && !transferred ? AbilityEffectKind.Interrupted : AbilityEffectKind.Released, player, AbilityId, target.Body);
             if (!launched && !transferred && TelekinesisNetworkManager.Current) TelekinesisNetworkManager.Current.Release(networkId);
             // No persistent lock and no body settings to restore. Natural momentum is preserved.

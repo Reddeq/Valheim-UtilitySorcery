@@ -43,7 +43,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         internal void ApplyReserve(Player player, ref float eitr)
         {
             if (!PlayerAuthority.IsLocalOwner(player)) return;
-            var reserve = Config.PassiveDefensiveShiftEitrReserve.Value;
+            var reserve = AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.PassiveDefensiveShift).Reserve;
             var selected = Config.PassiveDefensiveShiftEnabled.Value && ModifierEnabled(player, ModifierIds.PassiveDefensiveShift)
                 && !player.IsDead() && Awakening.IsAwakened(player);
             var controller = Controller(player);

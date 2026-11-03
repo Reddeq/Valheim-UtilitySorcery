@@ -56,7 +56,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         // Read the same bounded reserve as ApplyReserve without recalculating food or leases.
         internal float ReservedEitr(Player player) => owner == player
-            ? capacity - SuspensionRules.AvailableMaximum(capacity, Config.EitrReservePerObject.Value, entries.Count) : 0;
+            ? capacity - SuspensionRules.AvailableMaximum(capacity, Reserve(player), entries.Count) : 0;
+        private float Reserve(Player player) => AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, ModifierIds.Suspension).Reserve;
+        private int Limit(Player player, float maximum) => Math.Min(
+            AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, ModifierIds.Suspension).MaxSuspendedObjects,
+            SuspensionRules.Capacity(maximum, Reserve(player)));
+        internal static int PublishedLimit(ZDO character)
+        {
+            if (character == null || !character.GetBool(SorceryZdoKeys.Telekinesis.SuspensionAvailable, false)) return 0;
+            var reserve = character.GetFloat(SorceryZdoKeys.Telekinesis.SuspensionReserve, 0);
+            var limit = character.GetInt(SorceryZdoKeys.Telekinesis.SuspensionLimit, 0);
+            if (!TelekinesisBalance.Finite(reserve) || reserve < 16 || reserve > 20
+                || limit < 1 || limit > 1 + (AbilityBalanceRuntime.MaximumPower - 1) / 10) return 0;
+            return Math.Min(limit, SuspensionRules.Capacity(character.GetFloat(SorceryZdoKeys.Telekinesis.SuspensionCapacity, 0), reserve));
+        }
 
         internal bool Available(Player player) => Enabled(player) && progression.SelectedAbility(player) == AbilityIds.Telekinesis;
         internal float Level(Player player) => PlayerAuthority.IsLocalOwner(player) ? skills.GetLevel(player, AbilityIds.Telekinesis) : 0;
@@ -78,16 +91,21 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var enabled = Enabled(player);
             capacity = TelekinesisBalance.Finite(maximum) ? Mathf.Max(0, maximum) : 0;
             var count = enabled && (owner == null || owner == player)
-                ? SuspensionRules.Capacity(capacity, Config.EitrReservePerObject.Value) : 0;
+                ? Limit(player, capacity) : 0;
             while (entries.Count > count) ReleaseAt(0);
-            maximum = SuspensionRules.AvailableMaximum(capacity, Config.EitrReservePerObject.Value, entries.Count);
+            maximum = SuspensionRules.AvailableMaximum(capacity, Reserve(player), entries.Count);
             var zdo = player.GetComponent<ZNetView>().GetZDO();
             var changed = zdo.GetBool(SorceryZdoKeys.Telekinesis.SuspensionAvailable, false) != enabled
-                || zdo.GetFloat(SorceryZdoKeys.Telekinesis.SuspensionCapacity, -1) != capacity;
+                || zdo.GetFloat(SorceryZdoKeys.Telekinesis.SuspensionCapacity, -1) != capacity
+                || zdo.GetFloat(SorceryZdoKeys.Telekinesis.SuspensionReserve, -1) != Reserve(player)
+                || zdo.GetInt(SorceryZdoKeys.Telekinesis.SuspensionLimit, 0) != AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, ModifierIds.Suspension).MaxSuspendedObjects;
             if (changed)
             {
                 zdo.Set(SorceryZdoKeys.Telekinesis.SuspensionAvailable, enabled);
                 zdo.Set(SorceryZdoKeys.Telekinesis.SuspensionCapacity, capacity);
+                zdo.Set(SorceryZdoKeys.Telekinesis.SuspensionReserve, Reserve(player));
+                zdo.Set(SorceryZdoKeys.Telekinesis.SuspensionLimit,
+                    AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, ModifierIds.Suspension).MaxSuspendedObjects);
                 ZDOMan.instance?.ForceSendZDO(zdo.m_uid);
             }
         }
@@ -96,7 +114,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if (!Available(player)) return false;
             awakening.Recalculate(player);
-            var limit = SuspensionRules.Capacity(capacity, Config.EitrReservePerObject.Value);
+            var limit = Limit(player, capacity);
             // Even an impossible new request frees the old suspensions, as specified.
             while (entries.Count > 0 && entries.Count >= limit) ReleaseAt(0);
             awakening.Recalculate(player);
@@ -107,7 +125,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if (!Available(player) || !target.CanFollow(player) || entries.Exists(entry => entry.Id == id)) return false;
             awakening.Recalculate(player);
-            if (entries.Count >= SuspensionRules.Capacity(capacity, Config.EitrReservePerObject.Value)) return false;
+            if (entries.Count >= Limit(player, capacity)) return false;
             if (owner != player)
             {
                 ReleaseAll(); owner = player; previousPlayerPosition = player.transform.position;

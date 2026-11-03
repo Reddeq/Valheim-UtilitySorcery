@@ -9,7 +9,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 {
     internal static class TelekinesisThrowController
     {
-        private static readonly AccessTools.FieldRef<Player,float> Regen=AccessTools.FieldRefAccess<Player,float>("m_eitrRegenTimer");
         internal static AbilityResult Launch(Player player, SkillService skills, TelekinesisConfig config,
             TelekinesisTargetAdapter target, Guid sessionId,TelekinesisLease quick=null)
         {
@@ -18,13 +17,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var level = skills.GetLevel(player, AbilityIds.Telekinesis);
             if (target.DistanceTo(player.transform.position) > (quick!=null?quick.QuickRadius+(quick.Combat.Lift?quick.Combat.LiftHeight:0):config.Range(level)) + (quick!=null?0:0.5f)) return Fail();
             if(quick!=null&&(!quick.Quick||quick.Phase!=TelekinesisPhase.Launching||!target.AllowsQuickThrow||target.Body.isKinematic))return Fail();
-            var cost = quick!=null?quick.QuickCost:config.ThrowCost(level);
-            var actualCost = quick!=null?QuickThrowSelection.ActualCost(cost,Game.m_eitrRate):cost * Game.m_eitrRate;
-            if (!TelekinesisBalance.Finite(actualCost) || actualCost < 0 || player.GetEitr() < actualCost)
+            var values = AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, quick != null ? ModifierIds.QuickThrow : null);
+            var actualCost = values.Cost;
+            var resource = Concentration.ConcentrationService.Current;
+            if (resource?.CanSpend(player, actualCost) != true)
                 return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
             var mass = target.EffectiveMass(config.CargoMassMultiplier.Value, config.PassengerMassMultiplier.Value);
             if (!TelekinesisBalance.Finite(mass) || mass <= 0) return Fail();
-            var power = (quick!=null?quick.QuickPower:TelekinesisBalance.AtSkill(level, config.ThrowPowerAtSkill0.Value, config.ThrowPowerAtSkill100.Value))
+            var power = (quick!=null?quick.QuickPower:config.ThrowPowerAtSkill0.Value)
                 * (quick!=null?quick.Combat.MassScale:TelekinesisBalance.MassResponse(mass, config.MassReference.Value, config.ThrowMassInfluence.Value));
             var aim=quick!=null?QuickThrowCombatTargeting.Aim(player,target,quick,power):target.Body.worldCenterOfMass+player.GetLookDir();
             var impulse = TelekinesisThrowMath.ImpulseVelocity(target.Body.linearVelocity,
@@ -36,15 +36,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var launchPosition = target.Body.worldCenterOfMass;
             var launchVelocity = target.Body.linearVelocity + impulse;
             TelekinesisImpactHandler flight = null;
-            var before=player.GetEitr();var regen=Regen(player);var applying=false;
+            var paid = false; var applying=false;
             try
             {
                 flight = target.Body.gameObject.AddComponent<TelekinesisImpactHandler>();
                 flight.Initialize(player, target, config, mass, sessionId, impulse,quick!=null,quick);
-                if(quick!=null&&actualCost>0)player.UseEitr(cost);
+                if (!resource.TrySpend(player, actualCost)) { flight.Stop(); return AbilityResult.Failed(AbilityFailure.InsufficientEitr); }
+                paid = true;
                 applying=true;
                 target.ApplyImpulse(impulse);
-                if (quick==null&&actualCost > 0) player.UseEitr(cost);
                 var lease = TelekinesisNetworkManager.Current.Get(sessionId.ToString("N"));
                 if (lease != null) lease.EitrSpent += actualCost;
             }
@@ -53,8 +53,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 try { if (flight) flight.Stop(); }
                 finally
                 {
-                    if(quick!=null&&!applying&&PlayerAuthority.IsLocalOwner(player))
-                    {var spent=Mathf.Max(0,before-player.GetEitr());if(spent>0)player.AddEitr(spent);Regen(player)=regen;}
+                    if(paid&&!applying&&PlayerAuthority.IsLocalOwner(player)) resource.Refund(player, actualCost);
                 }
                 throw; // The common ability controller logs this unexpected failure and ends holding.
             }

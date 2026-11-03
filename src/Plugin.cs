@@ -85,6 +85,7 @@ namespace ReddeqsUtilitySorcery
                     skillIcons = new TranceAssetRegistry(Logger, effectRegistry, bakeRuneColors: true);
                 var skills = AbilitySkills.Register(skillIcons != null ? skillIcons.Rune : (Func<string, Sprite>)null);
                 var progression = new SorceryPersistence(Logger);
+                AbilityBalanceRuntime.Initialize(progression, skills);
                 concentration = gameObject.AddComponent<Concentration.ConcentrationService>();
                 concentration.Initialize(progression, Logger);
                 concentration.Maximum = progression.MaximumConcentration;
@@ -116,6 +117,15 @@ namespace ReddeqsUtilitySorcery
                 var suspensionConfig = new SuspensionConfig(Config);
                 suspension = gameObject.AddComponent<SuspensionService>();
                 suspension.Initialize(suspensionConfig, telekinesisConfig, progression, awakening, skills, Logger);
+                concentration.RecalculateReservations = (player, pool) =>
+                {
+                    var total = progression.MaximumConcentration(player);
+                    var available = total;
+                    defensiveShifts?.ApplyReserve(player, ref available);
+                    recall?.ApplyReserve(player, ref available);
+                    if (suspension) suspension.ApplyReserve(player, ref available);
+                    pool.Configure(total, progression.ConcentrationRegen(player), total - available);
+                };
                 abilities.Register(new TelekinesisAbility(telekinesisConfig));
                 if (config.DebugAbilityCount.Value > 0) abilities.Register(new DebugAbility(false, Logger));
                 if (config.DebugAbilityCount.Value > 1) abilities.Register(new DebugAbility(true, Logger));
@@ -262,6 +272,7 @@ namespace ReddeqsUtilitySorcery
             if (concentration) { DestroyImmediate(concentration); concentration = null; }
             awakening?.Dispose();
             awakening = null;
+            AbilityBalanceRuntime.Shutdown();
             shiftEffects?.Dispose();
             markVisualAssets?.Dispose();
             skillIcons?.Dispose();

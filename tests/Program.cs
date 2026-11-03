@@ -34,6 +34,7 @@ internal static class Program
             ConcentrationChecks.Run(Check);
             ConcentrationProgressionChecks.Run(Check);
             ConcentrationBalanceChecks.Run(Check);
+            ConcentrationIntegrationChecks.Run(Check);
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }

@@ -61,20 +61,6 @@ namespace ReddeqsUtilitySorcery.Progression
             private static void Postfix(Humanoid __instance)
             { if (__instance is Player player) { awakening?.Recalculate(player); Attach(player); } }
         }
-        // Native food updates overwrite maximum Eitr. There is no public additive
-        // max-Eitr hook: sum the permanent bonus once, then reserve from that sum.
-        [HarmonyPatch(typeof(Player), "GetTotalFoodValue")]
-        private static class FoodEitr
-        {
-            [HarmonyPriority(Priority.Last)]
-            private static void Postfix(Player __instance, ref float eitr)
-            {
-                if (awakening != null) eitr += awakening.GetMarkEitrBonus(__instance);
-                Abilities.Shift.DefensiveShiftService.Current?.ApplyReserve(__instance, ref eitr);
-                Abilities.Telekinesis.RecallService.Current?.ApplyReserve(__instance, ref eitr);
-                Abilities.Telekinesis.SuspensionService.Current?.ApplyReserve(__instance, ref eitr);
-            }
-        }
         // Loading restores current Eitr later than custom data/food. Defer explicit
         // recalculation until it completes; a failed load must not change resources.
         [HarmonyPatch(typeof(Player), nameof(Player.Load))]

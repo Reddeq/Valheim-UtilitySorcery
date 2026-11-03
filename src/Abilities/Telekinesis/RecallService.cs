@@ -46,7 +46,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if (!PlayerAuthority.IsLocalOwner(player)) return;
             var enabled = Enabled(player);
-            maximum = RecallRules.Reserve(maximum, Config.EitrReserve.Value, enabled, out var available);
+            maximum = RecallRules.Reserve(maximum, AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, ModifierIds.Recall).Reserve, enabled, out var available);
             var zdo = player.GetComponent<ZNetView>().GetZDO();
             var state = !enabled ? 0 : available ? 2 : 1;
             if (zdo.GetInt(SorceryZdoKeys.Recall.Indicator) != state) zdo.Set(SorceryZdoKeys.Recall.Indicator, state);

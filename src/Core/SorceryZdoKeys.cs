@@ -24,6 +24,9 @@ namespace ReddeqsUtilitySorcery.Core
         }
         public static class Telekinesis
         {
+            public const string QuickThrowPower = "reddeq.utilitysorcery.zdo.telekinesis.quick_throw_power";
+            public const string SuspensionReserve = "reddeq.utilitysorcery.zdo.telekinesis.suspension_reserve";
+            public const string SuspensionLimit = "reddeq.utilitysorcery.zdo.telekinesis.suspension_limit";
             public const string QuickThrowAvailable = "reddeq.utilitysorcery.zdo.telekinesis.quick_throw_available";
             public const string SuspensionAvailable = "reddeq.utilitysorcery.zdo.telekinesis.suspension_available";
             public const string SuspensionCapacity = "reddeq.utilitysorcery.zdo.telekinesis.suspension_capacity";

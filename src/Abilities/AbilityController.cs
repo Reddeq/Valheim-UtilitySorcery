@@ -15,10 +15,6 @@ namespace ReddeqsUtilitySorcery.Abilities
     [DisallowMultipleComponent]
     public sealed class AbilityController : MonoBehaviour
     {
-        // AddEitr restores the amount but not the regeneration delay set by UseEitr.
-        // Valheim has no public accessor; cache the field delegate once, without patches.
-        private static readonly AccessTools.FieldRef<Player, float> EitrRegenTimer =
-            AccessTools.FieldRefAccess<Player, float>("m_eitrRegenTimer");
         private readonly AbilityCooldowns cooldowns = new AbilityCooldowns();
         private Player player;
         private AbilityRegistry registry;
@@ -152,34 +148,28 @@ namespace ReddeqsUtilitySorcery.Abilities
             float spent = 0f;
             var succeeded = false;
             var resourceReserved = false;
-            var previousRegenTimer = 0f;
             try
             {
                 if (!cooldowns.IsReady(SelectedAbilityId, Time.time))
                     return AbilityResult.Failed(AbilityFailure.OnCooldown);
                 var context = new AbilityContext(player, skills, ability.Definition.Id) { StartSession = BeginSession };
-                var settings = ability is IAbilityCastSettings policy ? policy.GetCastSettings(context) : default;
-                // UseEitr applies the vanilla world multiplier. HaveEitr uses >, which
-                // incorrectly rejects exact cost; compare the owned current resource directly.
-                var actualCost = settings.EitrCost * Game.m_eitrRate;
-                if (float.IsNaN(actualCost) || float.IsInfinity(actualCost) || actualCost < 0f)
-                    return AbilityResult.Failed(AbilityFailure.Rejected);
-                if (player.GetEitr() < actualCost)
-                    return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
                 var validation = ability.Validate(context);
                 if (!validation.Success) return validation;
+                var settings = ability is IAbilityCastSettings policy ? policy.GetCastSettings(context) : default;
+                var actualCost = settings.EitrCost; // Legacy public property name; now Concentration.
+                if (float.IsNaN(actualCost) || float.IsInfinity(actualCost) || actualCost < 0f)
+                    return AbilityResult.Failed(AbilityFailure.Rejected);
+                if (Concentration.ConcentrationService.Current?.CanSpend(player, actualCost) != true)
+                    return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
                 // Validation may change state; never execute for a replaced/dead player.
                 state = ValidatePlayer();
                 if (!state.Success) return state;
                 if (!awakening.IsAwakened(player))
                     return AbilityResult.Failed(AbilityFailure.Rejected);
-                if (player.GetEitr() < actualCost)
+                if (Concentration.ConcentrationService.Current?.TrySpend(player, actualCost) != true)
                     return AbilityResult.Failed(AbilityFailure.InsufficientEitr);
-                var before = player.GetEitr();
-                previousRegenTimer = EitrRegenTimer(player);
                 resourceReserved = actualCost > 0f;
-                if (resourceReserved) player.UseEitr(settings.EitrCost);
-                spent = Mathf.Max(0f, before - player.GetEitr());
+                spent = actualCost;
                 var result = ability.Execute(context);
                 if (!result.Success) return result;
                 succeeded = true;
@@ -201,11 +191,10 @@ namespace ReddeqsUtilitySorcery.Abilities
             }
             finally
             {
-                // Refund the actual amount (including world modifiers) on rejection.
+                // Refund only this transaction on rejection.
                 if (!succeeded && resourceReserved && PlayerAuthority.IsLocalOwner(player))
                 {
-                    if (spent > 0f) player.AddEitr(spent);
-                    EitrRegenTimer(player) = previousRegenTimer;
+                    if (spent > 0f) Concentration.ConcentrationService.Current?.Refund(player, spent);
                 }
                 if (!succeeded) EndSession();
             }

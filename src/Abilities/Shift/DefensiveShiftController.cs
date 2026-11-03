@@ -12,8 +12,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         private static readonly AccessTools.FieldRef<Player, float> QueueTimer = AccessTools.FieldRefAccess<Player, float>("m_queuedDodgeTimer");
         private static readonly AccessTools.FieldRef<Player, Vector3> QueueDirection = AccessTools.FieldRefAccess<Player, Vector3>("m_queuedDodgeDir");
         private static readonly AccessTools.FieldRef<Player, bool> InvincibleCached = AccessTools.FieldRefAccess<Player, bool>("m_dodgeInvincibleCached");
-        private static readonly Action<Player, long, float> SpendEitr = (Action<Player, long, float>)Delegate.CreateDelegate(
-            typeof(Action<Player, long, float>), AccessTools.Method(typeof(Player), "RPC_UseEitr"));
         private static readonly Action<Player> ClearActions = (Action<Player>)Delegate.CreateDelegate(
             typeof(Action<Player>), AccessTools.Method(typeof(Player), "ClearActionQueue"));
         private readonly DefensiveShiftTargetResolver resolver = new DefensiveShiftTargetResolver();
@@ -76,22 +74,24 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (QueueTimer(player) - dt <= 0 || !service.Config.ActiveDefensiveShiftEnabled.Value
                 || !service.ModifierEnabled(player, ModifierIds.ActiveDefensiveShift) || SorceryUI.GameplayBlocked
                 || !player.IsOnGround() || player.InAttack() || player.IsEncumbered() || player.InDodge() || player.IsStaggering()) return false;
-            var cost = service.Config.ActiveCost(service.Skills.GetLevel(player, AbilityIds.Shift));
-            // Native HaveEitr uses > rather than >= and UseEitr scales by world rate.
-            // This modifier specifies an exact cost, so use the verified owner debit
-            // method once, without adding ordinary Shift or stamina costs.
-            if (player.GetEitr() < cost || !resolver.TryResolve(player, QueueDirection(player),
+            var values = AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.ActiveDefensiveShift);
+            var cost = values.Cost;
+            var resource = Concentration.ConcentrationService.Current;
+            if (resource?.CanSpend(player, cost) != true || !resolver.TryResolve(player, QueueDirection(player),
                     service.Config.ActiveDefensiveShiftDistance.Value, service.Balance.ShiftMaxSlope.Value, out var destination)) return false;
             var origin = player.transform.position;
+            if (!resource.TrySpend(player, cost)) return false;
+            var moved = false;
             try
             {
-                if (!teleport.Execute(player, origin, destination).Success) { dodge.Cancel(); return false; }
+                moved = teleport.Execute(player, origin, destination).Success;
+                if (!moved) { dodge.Cancel(); return false; }
             }
             catch (Exception error) { dodge.Cancel(); service.Log.LogError("Active Defensive Shift execution failed: " + error); return false; }
+            finally { if (!moved) resource.Refund(player, cost); }
             QueueTimer(player) = 0;
             ClearActions(player);
-            if (cost > 0) SpendEitr(player, 0, cost);
-            dodge.Begin();
+            dodge.Begin(values.AdditionalInvulnerability);
             SetImmunity(true);
             AwardShiftExperience();
             service.Effects.EmitDefensive(player, origin, destination, false);
@@ -121,13 +121,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 || player.GetHealth() <= 0 || hit.m_dodgeable && player.IsDodgeInvincible()) return false;
             var attacker = hit.GetAttacker();
             if (hit.HaveAttacker() && !attacker || attacker is Player && !player.IsPVPEnabled() && !hit.m_ignorePVP) return false;
-            // A fresh food calculation includes focus/food/other max modifiers and
-            // clamps current Eitr before checking the reservation, without accumulation.
+            // Recompute the priority-ordered Concentration reservations before activation.
             service.Awakening.Recalculate(player);
             if (!ReserveAvailable)
             {
-                DiagnosePassive("insufficient unreserved maximum Eitr (available max=" + player.GetMaxEitr()
-                    + ", reserve=" + service.Config.PassiveDefensiveShiftEitrReserve.Value + ")");
+                DiagnosePassive("insufficient Concentration capacity for passive protection");
                 return false;
             }
             if (player.InGodMode() || player.IsDebugFlying())
@@ -143,7 +141,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             try { if (!teleport.Execute(player, origin, destination).Success) return false; }
             catch (Exception error) { service.Log.LogError("Passive Defensive Shift execution failed: " + error); return false; }
             lastPassiveFrame = Time.frameCount;
-            ready = Now + service.Config.PassiveCooldown(service.Skills.GetLevel(player, AbilityIds.Shift));
+            ready = Now + AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.PassiveDefensiveShift).Cooldown;
             view.GetZDO().Set(SorceryZdoKeys.DefensiveShift.Cooldown, (long)(ready * TimeSpan.TicksPerSecond));
             // Additive v3 save fields retain cooldown on reconnect in the same world.
             if (!service.Progression.Update(player, data =>

@@ -3,7 +3,7 @@ using ReddeqsUtilitySorcery.Core;
 
 namespace ReddeqsUtilitySorcery.Abilities
 {
-    internal sealed class AbilityValues
+    internal struct AbilityValues
     {
         internal float BaseCost, Cost, BaseDrain, Drain, BaseReserve, Reserve;
         internal float Range, Cooldown, AdditionalInvulnerability, DamageBonusPercent, VelocityBonusPercent, ThrowSpeed, ReturnSpeed;

@@ -23,14 +23,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private bool errorLogged;
         private static readonly ConditionalWeakTable<Projectile, ImpulsePayment> Shots = new ConditionalWeakTable<Projectile, ImpulsePayment>();
         private static AccessTools.FieldRef<Projectile, Vector3> Velocity;
-        private static AccessTools.FieldRef<Player, float> RegenTimer;
 
         internal ImpulseService(ImpulseConfig config, SorceryPersistence progression, Skills.SkillService skills, ManualLogSource log)
         {
             // Optional API inspection fails in this constructor, not in a poisoned
             // type initializer that could also break shared launch/UI callbacks.
             Velocity = AccessTools.FieldRefAccess<Projectile, Vector3>("m_vel");
-            RegenTimer = AccessTools.FieldRefAccess<Player, float>("m_eitrRegenTimer");
             Config = config; this.progression = progression; this.skills = skills; this.log = log; Current = this;
             patches = ImpulsePatchInstaller.Install(log);
         }
@@ -53,13 +51,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!ImpulseRules.Available(progression.Snapshot(player))) return;
 
             // Snapshot configuration once. Hot reload affects only subsequent launches.
-            var level = skills.GetLevel(player, AbilityIds.Telekinesis);
-            var cost = Config.Cost(level);
-            var speed = Config.Velocity(level);
-            var multiplier = Config.DamageMultiplier(level);
+            var values = AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, ModifierIds.Impulse);
+            var cost = values.Cost;
+            var speed = 1 + values.VelocityBonusPercent / 100;
+            var multiplier = 1 + values.DamageBonusPercent / 100;
             var skillGain = Config.SkillGain.Value;
-            var rate = Game.m_eitrRate;
-            if (!ImpulseRules.ValidBalance(cost, speed, multiplier) || !ImpulseRules.CanPay(player.GetEitr(), cost, rate)) return;
+            var resource = Concentration.ConcentrationService.Current;
+            if (!ImpulseRules.ValidBalance(cost, speed, multiplier) || resource?.CanSpend(player, cost) != true) return;
             var originalVelocity = Velocity(projectile);
             var nextVelocity = ImpulseRules.LaunchVelocity(originalVelocity, speed);
             var originalDamage = projectile.m_damage;
@@ -71,12 +69,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!ImpulseProjectileClassifier.Finite(originalVelocity) || !ImpulseProjectileClassifier.Finite(nextVelocity)
                 || originalVelocity.sqrMagnitude <= 0 || !ImpulseRules.FiniteDamage(nextDamage)
                 || moveBody && !ImpulseProjectileClassifier.Finite(nextBodyVelocity)) return;
-            var timer = RegenTimer(player);
             var committed = false;
             busy = true;
             try
             {
-                committed = state.TryApply(cost, rate, player.GetEitr, player.UseEitr, player.AddEitr,
+                committed = state.TryApply(cost, 1, () => resource.Amount(player), amount => resource.TrySpend(player, amount), amount => resource.Refund(player, amount),
                     () =>
                     {
                         Velocity(projectile) = nextVelocity;
@@ -96,7 +93,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             finally
             {
-                if (!committed && PlayerAuthority.IsLocalOwner(player)) RegenTimer(player) = timer;
                 busy = false;
             }
             if (committed)

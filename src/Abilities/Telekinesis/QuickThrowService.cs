@@ -25,8 +25,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if(failed)return;
             if(!PlayerAuthority.IsLocalOwner(player))return;
             var zdo=player.GetComponent<ZNetView>().GetZDO();var enabled=Available(player);
-            if(zdo.GetBool(SorceryZdoKeys.Telekinesis.QuickThrowAvailable,false)!=enabled)
+            var power = AbilityBalanceRuntime.Power(player, AbilityIds.Telekinesis, ModifierIds.QuickThrow);
+            if(zdo.GetBool(SorceryZdoKeys.Telekinesis.QuickThrowAvailable,false)!=enabled
+                || zdo.GetInt(SorceryZdoKeys.Telekinesis.QuickThrowPower, 0) != power)
             {
+                zdo.Set(SorceryZdoKeys.Telekinesis.QuickThrowPower, power);
                 zdo.Set(SorceryZdoKeys.Telekinesis.QuickThrowAvailable,enabled);
                 ZDOMan.instance?.ForceSendZDO(zdo.m_uid);
             }
@@ -40,8 +43,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if(!Available(context.Player)||!telekinesis.Enabled.Value||!TelekinesisNetworkManager.Current.Ready)return AbilityResult.Failed(AbilityFailure.Rejected);
             Publish(context.Player);
-            var cost=QuickThrowSelection.ActualCost(Config.Cost(context.SkillLevel),Game.m_eitrRate);
-            if(!TelekinesisBalance.Finite(cost)||cost<0||context.Player.GetEitr()<cost)
+            var cost = AbilityBalanceRuntime.Get(context.Player, AbilityIds.Telekinesis, ModifierIds.QuickThrow).Cost;
+            if(Concentration.ConcentrationService.Current?.CanSpend(context.Player, cost) != true)
             {QuickThrowDiagnostics.AttemptFailed("InsufficientEitr");return AbilityResult.Failed(AbilityFailure.InsufficientEitr);}
             var settings=QuickThrowCombatSettings.Capture(Config);
             var result=QuickThrowTargeting.Resolve(context.Player,Config.SearchRadius.Value,out var target,out var aim,settings);

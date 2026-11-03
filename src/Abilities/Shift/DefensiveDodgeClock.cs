@@ -10,7 +10,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         internal bool Running => remaining > 0;
         internal bool Invincible => Running;
         internal float RemainingImmunity => remaining;
-        internal void Begin() => remaining = Duration;
+        internal void Begin(float additionalImmunity = 0) => remaining = Duration + Math.Max(0, additionalImmunity);
         internal void Tick(float dt)
         {
             if (float.IsNaN(dt) || float.IsInfinity(dt) || dt < 0) { Cancel(); return; }

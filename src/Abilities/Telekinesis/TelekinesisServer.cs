@@ -142,8 +142,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 || !character.GetBool(SorceryZdoKeys.Telekinesis.SuspensionAvailable, false)) return;
             var prefab = TelekinesisNetworkObject.Prefab(ZDOMan.instance.GetZDO(lease.Object));
             if (!TelekinesisNetworkObject.Supported(prefab)) return;
-            var count = SuspensionRules.Capacity(character.GetFloat(SorceryZdoKeys.Telekinesis.SuspensionCapacity, 0),
-                service.Config.EitrReservePerObject.Value);
+            var count = SuspensionService.PublishedLimit(character);
             var own = new List<TelekinesisLease>();
             foreach (var other in sessions.Values)
                 if (other.Peer == lease.Peer && other.State.Phase == TelekinesisPhase.Suspended) own.Add(other);
@@ -207,8 +206,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 LastPositionAt = Now, LastPosition = zdo.GetPosition(), Item = prefab.GetComponent<ItemDrop>() };
             if(quick)
             {
-                lease.Quick=true;lease.QuickRadius=quickConfig.SearchRadius.Value;lease.QuickPower=quickConfig.Power(skill);
-                lease.QuickSpeed=quickConfig.MaximumLaunchSpeed.Value;lease.QuickCost=quickConfig.Cost(skill);lease.QuickAim=aim;
+                var selectedPower = character.GetInt(SorceryZdoKeys.Telekinesis.QuickThrowPower, 1);
+                if (selectedPower < 1 || selectedPower > AbilityBalanceRuntime.MaximumPower) { Reject(peer, id); return; }
+                var values = AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.QuickThrow, selectedPower, skill);
+                lease.Quick=true;lease.QuickRadius=quickConfig.SearchRadius.Value;lease.QuickPower=values.ThrowSpeed;
+                // The selected speed is also the limit: the old 80 m/s cap must not erase progression.
+                lease.QuickSpeed=values.ThrowSpeed;lease.QuickCost=values.Cost;lease.QuickAim=aim;
                 lease.Combat=QuickThrowCombatSettings.Capture(quickConfig);lease.QuickTarget=opponent;
                 lease.QuickViewOrigin=viewOrigin;lease.QuickViewDirection=viewDirection;
                 if(!TelekinesisThrowMath.Finite(viewOrigin)||!TelekinesisThrowMath.Finite(viewDirection)
@@ -587,8 +590,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             foreach (var list in peers.Values)
             {
                 var character = ZDOMan.instance.GetZDO(list[0].Character);
-                var limit = SuspensionRules.Capacity(character?.GetFloat(SorceryZdoKeys.Telekinesis.SuspensionCapacity, 0) ?? 0,
-                    service.Config.EitrReservePerObject.Value);
+                var limit = SuspensionService.PublishedLimit(character);
                 list.Sort((a, b) => a.SuspendedAt.CompareTo(b.SuspendedAt));
                 for (var i = 0; i < list.Count - limit; i++) Finish(list[i]);
             }

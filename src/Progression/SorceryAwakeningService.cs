@@ -10,12 +10,6 @@ namespace ReddeqsUtilitySorcery.Progression
     internal sealed class SorceryAwakeningService : IDisposable
     {
         internal static SorceryAwakeningService Current { get; private set; }
-        private delegate void FoodValues(Player player, out float health, out float stamina, out float eitr);
-        // Valheim has no public stat recomputation method which leaves food timers alone.
-        private static readonly FoodValues GetFoodValues = (FoodValues)Delegate.CreateDelegate(
-            typeof(FoodValues), AccessTools.Method(typeof(Player), "GetTotalFoodValue"));
-        private static readonly Action<Player, float, bool> SetMaxEitr = (Action<Player, float, bool>)Delegate.CreateDelegate(
-            typeof(Action<Player, float, bool>), AccessTools.Method(typeof(Player), "SetMaxEitr"));
         private readonly SorceryPersistence persistence;
         private readonly ModConfig config;
         private readonly HashSet<Player> loading = new HashSet<Player>();
@@ -57,9 +51,7 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             if (!PlayerAuthority.IsLocalOwner(player) || loading.Contains(player)) return;
             Publish(player);
-            GetFoodValues(player, out _, out _, out var maximum);
-            // Native SetMaxEitr clamps only; increasing maximum cannot refill current Eitr.
-            SetMaxEitr(player, maximum, false);
+            Concentration.ConcentrationService.Current?.Recalculate(player);
             player.GetComponent<SorcerersMarkVisualController>()?.Refresh();
         }
         public void Dispose()
