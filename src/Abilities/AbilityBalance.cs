@@ -25,9 +25,9 @@ namespace ReddeqsUtilitySorcery.Abilities
         }
         internal static AbilityValues Calculate(string ability, string modifier, int power, float skill)
         {
-            if (power < 1 || power > 10000) throw new ArgumentOutOfRangeException(nameof(power));
+            if (power < 0 || power > Progression.SorceryProgression.MaximumElementLevel) throw new ArgumentOutOfRangeException(nameof(power));
             var result = new AbilityValues();
-            var n = power - 1;
+            var n = power;
             if (ability == AbilityIds.Shift)
             {
                 switch (modifier)
@@ -35,8 +35,8 @@ namespace ReddeqsUtilitySorcery.Abilities
                     case null: result.Range = 5 + 0.5f * n; result.BaseCost = 5 + n; break;
                     case ModifierIds.PassiveDefensiveShift: result.BaseReserve = 10 + n; result.Cooldown = Math.Max(0, 30 - 0.2f * n); break;
                     case ModifierIds.ActiveDefensiveShift: result.BaseCost = 5 + n; result.AdditionalInvulnerability = 0.01f * n; break;
-                    case ModifierIds.OffensiveShift: result.BaseCost = power; result.DamageBonusPercent = power; break;
-                    case ModifierIds.AirShift: if (power != 1) throw new ArgumentOutOfRangeException(nameof(power)); break;
+                    case ModifierIds.OffensiveShift: result.BaseCost = 1 + n; result.DamageBonusPercent = 1 + n; break;
+                    case ModifierIds.AirShift: if (power != 0) throw new ArgumentOutOfRangeException(nameof(power)); break;
                     default: throw new ArgumentException("Unknown Shift modifier.", nameof(modifier));
                 }
             }

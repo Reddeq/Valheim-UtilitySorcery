@@ -29,6 +29,12 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--balance")
+        {
+            ConcentrationBalanceChecks.Run(Check);
+            System.Console.WriteLine("Passed " + checks + " checks.");
+            return;
+        }
         if (args.Length == 1 && args[0] == "--zero-progression")
         {
             ZeroLevelProgressionChecks.Run(Check);
