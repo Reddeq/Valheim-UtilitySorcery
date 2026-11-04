@@ -161,6 +161,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal void Cancel()
         {
+            DreamAtmosphereController.RestoreCurrent();
             if (Player && InFlight) teleporting(Player) = false;
             InFlight = false;
         }

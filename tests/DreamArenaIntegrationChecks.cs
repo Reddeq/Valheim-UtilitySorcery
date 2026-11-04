@@ -34,7 +34,7 @@ internal static class DreamArenaIntegrationChecks
             "Atmosphere has paired camera entry/exit hooks and releases both subscriptions");
         check(!atmosphereCalls.Any(m => m.Name == "set_skybox" || m.DeclaringType.Name == "ZRoutedRpc" || m.DeclaringType.Name == "ZDO"),
             "Camera atmosphere changes no world skybox asset or network state");
-        var restore = atmosphere.Methods.Single(m => m.Name == "Restore");
+        var restore = atmosphere.Methods.Single(m => m.Name == "RestoreValues");
         var restored = restore.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().Select(m => m.Name).ToArray();
         check(new[] { "set_fog", "set_fogMode", "set_fogColor", "set_fogDensity", "set_ambientMode", "set_ambientLight", "set_reflectionIntensity",
             "set_clearFlags", "set_backgroundColor", "set_farClipPlane", "set_color", "set_intensity", "set_rotation", "set_forceRenderingOff", "SetGlobalFloat", "SetGlobalColor", "SetGlobalVector" }.All(restored.Contains),
@@ -44,7 +44,7 @@ internal static class DreamArenaIntegrationChecks
             .Select(i => i.Operand).OfType<MethodReference>().Any(m => m.DeclaringType.Name == "DreamAtmosphereController" && m.Name == "RestoreCurrent")),
             "World teardown and ordinary return release any interrupted render context");
         var local = atmosphere.Methods.Single(m => m.Name == "BeforeCamera").Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().Select(m => m.Name).ToArray();
-        check(local.Contains("AtmosphereApplies") && local.Contains("GetMainCamera") && local.Contains("RestoreCurrent"),
+        check(local.Contains("AtmosphereApplies") && local.Contains("GetMainCamera") && local.Contains("ReleaseStaleRender"),
             "Atmosphere requires the accepted local run/revision and main camera and releases an abandoned context first");
         var server = types.Single(t => t.Name == "DreamRunServer");
         var serverCalls = Calls(Nested(server));
