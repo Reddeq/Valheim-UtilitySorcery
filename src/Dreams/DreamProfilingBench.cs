@@ -5,6 +5,7 @@ namespace ReddeqsUtilitySorcery.Dreams
 {
     internal static class DreamProfilingBench
     {
+        private static bool optimizedFirst;
         internal static void Run(DreamWorldStore store, DreamFloorLayout saved)
         {
             if (!ZNet.instance || !ZNet.instance.IsServer() || ZNet.instance.IsDedicated() || store == null || DreamRoomCatalog.Current?.Ready != true)
@@ -19,6 +20,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 for (int seed = 0; seed < 1000; seed++)
                 { var layout = DreamFloorPlanner.Generate(seed, 1); if (layout.rooms.Count == count) { layouts.Add(layout); break; } }
             layouts.Add(DreamFloorPlanner.MeasurementLayout(77, 20)); layouts.Add(DreamFloorPlanner.MeasurementLayout(77, 40));
+            optimizedFirst = !optimizedFirst;
             foreach (var layout in layouts)
             {
                 DreamRoom room = null;
@@ -27,12 +29,17 @@ namespace ReddeqsUtilitySorcery.Dreams
                     var geometry = new DreamPreparationProfile(layout, "geometry", true);
                     room = DreamRoom.Measurement(layout, region.position, geometry);
                     using (geometry.Measure(DreamStage.Sync)) Physics.SyncTransforms(); geometry.Finish(true);
-                    var baseline = new DreamPreparationProfile(layout, "baseline-0.10.7", true);
-                    bool before = DreamTraversalReference.Validate(room, out var previousFailure, baseline); baseline.Finish(before);
-                    var optimized = new DreamPreparationProfile(layout, "optimized", true);
-                    bool after = DreamFloorTraversal.Validate(room, out var currentFailure, optimized); optimized.Finish(after);
-                    Debug.Log("[DreamProfile] comparison rooms=" + layout.rooms.Count + " same_result=" + (before == after) + " same_query_count=" + (baseline.Queries == optimized.Queries)
-                        + " baseline_failure=" + previousFailure + " optimized_failure=" + currentFailure);
+                    (bool valid, string failure, int queries) Measure(bool reference)
+                    {
+                        var profile = new DreamPreparationProfile(layout, reference ? "baseline-0.10.7" : "optimized", true);
+                        string failure;
+                        bool valid = reference ? DreamTraversalReference.Validate(room, out failure, profile) : DreamFloorTraversal.Validate(room, out failure, profile);
+                        profile.Finish(valid); return (valid, failure, profile.Queries);
+                    }
+                    var first = Measure(!optimizedFirst); var second = Measure(optimizedFirst);
+                    var baseline = optimizedFirst ? second : first; var optimized = optimizedFirst ? first : second;
+                    Debug.Log("[DreamProfile] comparison rooms=" + layout.rooms.Count + " same_result=" + (baseline.valid == optimized.valid) + " same_query_count=" + (baseline.queries == optimized.queries)
+                        + " baseline_failure=" + baseline.failure + " optimized_failure=" + optimized.failure);
                 }
                 finally
                 {
