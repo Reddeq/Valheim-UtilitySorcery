@@ -1,5 +1,12 @@
 # Changelog / Изменения
 
+## 0.11.0 — Dreams generator 4
+
+- Fixed seed initialization with deterministic SplitMix64 and unbiased bounded choices. New single-theme floors build a 4–6-edge main route before shorter branches and softly discourage consecutive template repeats. Saved generators 1–3 load their exact layouts; historical seedcheck validates stored data without comparing it against generator 4.
+- Moved the existing six room definitions and two endcaps to a validated embedded JSON catalog. Dynamically allocate up to 257 safe grid candidates, retaining all previous slots and coordinates. Added RU/EN exhaustion feedback.
+- Added opt-in preparation/physics/frame profiling and host-only native geometry comparisons for 6/10/20/40 rooms. Optimized exact 0.325 m candidate sampling and collider ownership checks; production floors remain 6–10 rooms. Unity Physics and dedicated-server acceptance remain manual; see docs/DREAMS_GENERATOR_V4.md.
+- Исправлен RNG, добавлены основной маршрут и боковые ветви в рамках одного набора. Каталог вынесен в JSON; области выдаются динамически без переноса старых назначений. Сохранения версий 1–3 продолжают использовать собственные планировки. Добавлены диагностика производительности и точная оптимизация сетки; все участники должны использовать 0.11.0.
+
 ## 0.10.0 — Dreams v0.2 (acceptance build)
 
 - Added server-generated 6–10-room floors from six sanitized native Forest Crypt / Sunken Crypt prefabs, enclosed adapters, persisted layouts and bounds, direct vegvisir transitions and separate voluntary waking. Pending transitions retain the previous checkpoint until geometry readiness.
