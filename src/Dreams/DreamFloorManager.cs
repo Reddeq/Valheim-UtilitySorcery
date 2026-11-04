@@ -104,7 +104,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                 zdo.SetPosition(saved.position); Tag(zdo, run); Track(zdo);
             }
             room.Set(CompleteTag, true); roots[run.id+":"+run.revision]=room.m_uid;
-            UnityEngine.Debug.Log("[DreamFloor] run="+run.id+" floor="+run.floor+" seed="+run.seed
+            if (run.layout.kind == DreamFloorKind.Arena)
+                UnityEngine.Debug.Log("[DreamArena] run=" + run.id + " floor=" + run.floor + " seed=" + run.seed
+                    + " generator=" + run.layout.arena.generator + " preset=" + run.layout.arena.preset + " decorations=" + run.layout.arena.decorations.Count
+                    + " size=" + run.layout.arena.width + "x" + run.layout.arena.length + " roots=1");
+            else UnityEngine.Debug.Log("[DreamFloor] run="+run.id+" floor="+run.floor+" seed="+run.seed
                 +" generator="+run.layout.generator+" catalog="+run.layout.catalog+" rooms="+run.layout.rooms.Count
                 +" transitions="+(run.layout.rooms.Count-1)+" rejected="+run.layout.rejected
                 +" themes="+string.Join(",",run.layout.rooms.Select(p=>DreamFloorPlanner.Definition(p.room).theme).Distinct())+" depth="+DreamFloorPlanner.Depth(run.layout,run.layout.exit)

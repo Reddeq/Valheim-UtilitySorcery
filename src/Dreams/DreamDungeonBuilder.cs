@@ -12,8 +12,9 @@ namespace ReddeqsUtilitySorcery.Dreams
     {
         private readonly ManualLogSource log;
         private readonly DreamRoomCatalog catalog;
+        private readonly DreamArenaCatalog arenaCatalog;
         internal DreamDungeonBuilder(ManualLogSource log)
-        { this.log = log; catalog = new DreamRoomCatalog(log); PrefabManager.OnVanillaPrefabsAvailable += Register; }
+        { this.log = log; catalog = new DreamRoomCatalog(log); arenaCatalog = new DreamArenaCatalog(); PrefabManager.OnVanillaPrefabsAvailable += Register; }
         private void Register()
         {
             try
@@ -30,7 +31,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             catch (Exception error) { log.LogError("[DreamFloor] Root registration failed: " + error); }
             finally { PrefabManager.OnVanillaPrefabsAvailable -= Register; }
         }
-        public void Dispose() { PrefabManager.OnVanillaPrefabsAvailable -= Register; catalog.Dispose(); }
+        public void Dispose() { PrefabManager.OnVanillaPrefabsAvailable -= Register; catalog.Dispose(); arenaCatalog.Dispose(); }
     }
     public sealed class DreamRoom : MonoBehaviour
     {
@@ -39,6 +40,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal bool Ready { get; private set; }
         internal readonly System.Collections.Generic.List<GameObject> CapGeometry = new System.Collections.Generic.List<GameObject>();
         private bool failed;
+        private bool preparing;
         private long preparationStarted;
         internal string FailureReason { get; private set; }
         private string runId;
@@ -50,7 +52,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void Update()
         {
-            if (Ready || failed || measurement) return;
+            if (Ready || failed || preparing || measurement) return;
             var view = GetComponent<ZNetView>();
             if (!view || !view.IsValid()) return;
             Data = view.GetZDO();
@@ -67,6 +69,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 DreamFloorPlanner.Validate(Layout);
                 if (Layout.floor != Data.GetInt(DreamFloorManager.FloorTag, 0)) throw new InvalidOperationException("Mismatched floor layout.");
                 var profile = new DreamPreparationProfile(Layout, readyStarted: preparationStarted);
+                if (Layout.kind == DreamFloorKind.Arena)
+                { preparing = true; StartCoroutine(PrepareArena(catalog, profile)); return; }
                 BuildGeometry(catalog, profile);
                 var id = Data.GetString(DreamFloorManager.RunTag, "");
                 Loaded.TryGetValue(id, out var previous);
@@ -83,6 +87,56 @@ namespace ReddeqsUtilitySorcery.Dreams
             catch (Exception error)
             { failed = true; FailureReason = error.Message; UnityEngine.Debug.LogError("[UtilitySorcery DreamFloor] Floor geometry unavailable: " + error); }
         }
+        private System.Collections.IEnumerator PrepareArena(DreamRoomCatalog catalog, DreamPreparationProfile profile)
+        {
+            var content = new GameObject("Dream arena geometry"); content.transform.SetParent(transform, false);
+            var arena = content.AddComponent<DreamArenaGeometry>();
+            var traversal = new DreamArenaTraversal();
+            var build = arena.Build(this, DreamArenaCatalog.Current, catalog, profile);
+            var validate = traversal.Validate(this, arena, profile);
+            Loaded.TryGetValue(runId, out var previous);
+            var steps = new[] { build, validate };
+            bool accepted = false;
+            try
+            {
+                for (int stage = 0; stage < steps.Length; stage++)
+                {
+                    if (stage == 1)
+                    {
+                        if (previous && previous != this) previous.gameObject.SetActive(false);
+                        using (profile.Measure(DreamStage.Sync)) Physics.SyncTransforms();
+                    }
+                    while (true)
+                    {
+                        bool more;
+                        try { more = steps[stage].MoveNext(); }
+                        catch (Exception error) { RejectArena(error); yield break; }
+                        if (!more) break;
+                        profile.ObserveFrame(); yield return steps[stage].Current;
+                    }
+                }
+                if (traversal.Failure != null) { RejectArena(new InvalidOperationException(traversal.Failure)); yield break; }
+                try
+                {
+                    using (profile.Measure(DreamStage.Atmosphere)) content.AddComponent<DreamAtmosphereController>().Prepare(this);
+                }
+                catch (Exception error) { RejectArena(error); yield break; }
+                Ready = true; Loaded[runId] = this; accepted = true;
+            }
+            finally
+            {
+                foreach (var step in steps) (step as IDisposable)?.Dispose();
+                if (!accepted)
+                {
+                    content.SetActive(false);
+                    if (previous && previous != this) previous.gameObject.SetActive(true);
+                    if (!failed) RejectArena(new InvalidOperationException("Arena preparation was interrupted."));
+                }
+                preparing = false; profile.Finish(accepted);
+            }
+        }
+        private void RejectArena(Exception error)
+        { failed = true; FailureReason = error.Message; UnityEngine.Debug.LogError("[UtilitySorcery DreamArena] Floor rejected: " + error); }
         private bool measurement;
         private void BuildGeometry(DreamRoomCatalog catalog, DreamPreparationProfile profile)
         {

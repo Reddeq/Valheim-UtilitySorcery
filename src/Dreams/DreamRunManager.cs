@@ -34,6 +34,10 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal int Floor => run?.floor ?? 0;
         internal DreamSpawnScope.Stamp SpawnStamp => RunId != null ? DreamSpawnScope.Stamp.FromRun(run) : default;
         internal int Revision => run?.revision ?? 0;
+        internal bool AtmosphereApplies(DreamRoom room) => Active && run?.layout?.kind == DreamFloorKind.Arena
+            && run.state != DreamRunState.DeathPending && run.state != DreamRunState.RewardPending
+            && room.Data != null && room.Data.GetString(DreamFloorManager.RunTag, "") == run.id
+            && room.Data.GetInt(DreamFloorManager.RevisionTag, 0) == run.revision && Inside(player.transform.position, 2);
         internal bool Inside(Vector3 point, float margin = 0) => run?.layout != null
             && run.layout.bounds.Contains(DreamFloorPlanner.Sub(point,run.region),margin);
         internal void UseExit(bool next,ZDOID root) => Action(next?"next":"wake",false,root);
@@ -152,6 +156,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void ResetWorld()
         {
+            DreamAtmosphereController.RestoreCurrent();
             bedEntry.Stop();
             if (context != null)
             {
@@ -238,6 +243,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 MergePreparedCheckpoint(received, run);
                 run = received; initialized = true;
                 if (operation == "created") { DreamPersistence.Store(player, run); log.LogInfo("[DreamRun] Test floor created: " + run.id); return; }
+                if (operation == "scheduled")
+                { DreamPersistence.Store(player, run); log.LogInfo("[DreamRun] Next floor kind=" + run.nextFloorKind + "; use the floor vegvisir for the normal saved transition."); return; }
                 if (operation == "suspended")
                 { DreamPersistence.Store(player, run); if (context != null) BeginReturn(); return; }
                 if (operation == "enter" || operation == "floor")
@@ -303,6 +310,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void BeginReturn()
         {
+            DreamAtmosphereController.RestoreCurrent();
             Teleport.Protect(player); bedEntry.Stop();
             context?.Restore(); context = null;
             entering = false; returning = true; returnAttempt = 0;
@@ -395,12 +403,16 @@ namespace ReddeqsUtilitySorcery.Dreams
                     DreamPreparationProfile.Enabled=!DreamPreparationProfile.Enabled;
                     log.LogInfo("[DreamProfile] Capture="+DreamPreparationProfile.Enabled+"; profilebench compares identical native geometry.");break;
                 case "profilebench":
-                    if(!Teleport.Protected)DreamProfilingBench.Run(server?.Store,run?.layout);
+                    if (run?.layout?.kind == DreamFloorKind.Arena) log.LogInfo("[DreamProfile] Arena preparation is measured automatically; profilebench compares dungeon geometry.");
+                    else if(!Teleport.Protected)DreamProfilingBench.Run(server?.Store,run?.layout);
                     else log.LogWarning("[DreamProfile] Wait for the active transition to finish before benchmarking.");
                     break;
                 case "potion": Request("potion"); break;
                 case "create": if (initialized && context == null && !brokenArchive) Request("create"); break;
                 case "enter": if (initialized && context == null && !brokenArchive) Request("enter", p => { p.Write(default(ZDOID)); p.Write(true); }); break;
+                case "arena": case "dungeon":
+                    if (Active && !entering && pending == null) SendCheckpoint(operation);
+                    break;
                 case "exit": case "wake": Action("wake", true); break;
                 case "death": if (context != null) OnDreamDeath(player); break;
                 case "save": Checkpoint(); PersistProfile(); break;
@@ -413,6 +425,13 @@ namespace ReddeqsUtilitySorcery.Dreams
                 case "layout": case "graph":
                     if(run?.layout!=null)
                     {
+                        if (run.layout.kind == DreamFloorKind.Arena)
+                        {
+                            log.LogInfo("[DreamArena] seed=" + run.seed + " generator=" + run.layout.arena.generator + " preset=" + run.layout.arena.preset
+                                + " decorations=" + run.layout.arena.decorations.Count + " bounds=" + ((Vector3)run.layout.bounds.min) + ".." + ((Vector3)run.layout.bounds.max));
+                            foreach (var m in run.layout.arena.markers) log.LogInfo("[DreamArena] marker=" + m.kind + " pos=" + ((Vector3)m.position) + " radius=" + m.radius);
+                            break;
+                        }
                         log.LogInfo("[DreamFloor] seed="+run.layout.seed+" generator="+run.layout.generator+" catalog="+run.layout.catalog
                             +" rooms="+run.layout.rooms.Count+" entrance=0 exit="+run.layout.exit+" depth="+DreamFloorPlanner.Depth(run.layout,run.layout.exit)
                             +" rejected="+run.layout.rejected+" attempt="+run.layout.attempt);
@@ -425,7 +444,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     break;
                 case "list": Request("region"); break;
                 case "status": log.LogInfo("[DreamRun] RunId=" + run?.id + " world=" + run?.world + " floor=" + run?.floor + " state=" + run?.state
-                    + " slot=" + run?.slot + " region=" + (run == null ? "none" : ((Vector3)run.destination).ToString()) + " revision=" + run?.revision + " checkpoint=" + run?.checkpoint); break;
+                    + " kind=" + run?.layout?.kind + " next=" + run?.nextFloorKind + " slot=" + run?.slot + " region=" + (run == null ? "none" : ((Vector3)run.destination).ToString()) + " revision=" + run?.revision + " checkpoint=" + run?.checkpoint); break;
             }
         }
         private void Message(string token) { if (player) player.Message(MessageHud.MessageType.Center, token); }

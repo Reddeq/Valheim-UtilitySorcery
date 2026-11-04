@@ -55,6 +55,12 @@ namespace ReddeqsUtilitySorcery.Dreams
     [DataContract]
     internal sealed class DreamCap
     { [DataMember] public int room, port; }
+    internal sealed class DreamDungeonLayout
+    {
+        internal int generator = DreamFloorPlanner.GeneratorVersion, catalog = DreamFloorPlanner.CatalogVersion, exit, rejected, attempt;
+        internal List<DreamPlacement> rooms = new List<DreamPlacement>();
+        internal List<DreamCap> caps = new List<DreamCap>();
+    }
     [DataContract]
     internal sealed class DreamFloorLayout
     {
@@ -62,11 +68,28 @@ namespace ReddeqsUtilitySorcery.Dreams
         // Schema 2 carries a typed arena payload; room fields must be empty.
         [DataMember(EmitDefaultValue = false)] public DreamFloorKind kind;
         [DataMember(EmitDefaultValue = false)] public DreamArenaLayout arena;
-        [DataMember] public int version = 1, generator = DreamFloorPlanner.GeneratorVersion, catalog = DreamFloorPlanner.CatalogVersion, seed, floor, exit, rejected, attempt;
-        [DataMember] public List<DreamPlacement> rooms = new List<DreamPlacement>();
-        [DataMember] public List<DreamCap> caps = new List<DreamCap>();
+        internal DreamDungeonLayout dungeon = new DreamDungeonLayout();
+        [DataMember] public int version = 1, seed, floor;
+        // Keep the exact schema-1 member names while storing dungeon generation data
+        // separately. Existing planner code and historical saves need no migration.
+        private DreamDungeonLayout DungeonData => dungeon ?? (dungeon = new DreamDungeonLayout());
+        [DataMember] public int generator { get => dungeon?.generator ?? 0; set => DungeonData.generator = value; }
+        [DataMember] public int catalog { get => dungeon?.catalog ?? 0; set => DungeonData.catalog = value; }
+        [DataMember] public int exit { get => dungeon?.exit ?? 0; set => DungeonData.exit = value; }
+        [DataMember] public int rejected { get => dungeon?.rejected ?? 0; set => DungeonData.rejected = value; }
+        [DataMember] public int attempt { get => dungeon?.attempt ?? 0; set => DungeonData.attempt = value; }
+        [DataMember] public List<DreamPlacement> rooms { get => dungeon?.rooms; set => DungeonData.rooms = value; }
+        [DataMember] public List<DreamCap> caps { get => dungeon?.caps; set => DungeonData.caps = value; }
         [DataMember] public DreamVolume bounds;
         [DataMember] public DreamPoint spawn, next, wake;
+        [OnDeserialized]
+        private void ReadGenerationData(StreamingContext context)
+        {
+            if (kind != DreamFloorKind.Arena) return;
+            if (generator != 0 || catalog != 0 || exit != 0 || rejected != 0 || attempt != 0 || rooms != null || caps != null)
+                throw new InvalidDataException("Arena cannot contain dungeon generation data.");
+            dungeon = null;
+        }
     }
     // Pure cardinal geometry. The same saved placements are used on every peer.
     internal static class DreamFloorPlanner
@@ -192,7 +215,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static void Validate(DreamFloorLayout layout)
         {
             if (layout?.kind == DreamFloorKind.Arena) { DreamArenaPlanner.Validate(layout); return; }
-            if (layout == null || layout.kind != DreamFloorKind.Dungeon || layout.arena != null)
+            if (layout == null || layout.kind != DreamFloorKind.Dungeon || layout.arena != null || layout.dungeon == null)
                 throw new InvalidDataException("Unsupported dream floor kind.");
             ValidateCore(layout,10);
         }

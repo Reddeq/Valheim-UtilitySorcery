@@ -15,7 +15,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         { "Character", "Humanoid", "MonsterAI", "AnimalAI", "CreatureSpawner", "SpawnArea", "SpawnSystem",
           "Container", "Pickable", "PickableItem", "ItemDrop", "Vegvisir", "Destructible", "MineRock", "MineRock5",
           "DropOnDestroyed", "TreeBase", "TreeLog", "Door", "Trap", "RandomSpawn", "RandomObject", "DungeonGenerator" };
-        internal static GameObject Project(Transform source, Transform parent, bool allowVegvisir = false)
+        internal static GameObject Project(Transform source, Transform parent, bool allowVegvisir = false, bool decoration = false, bool solid = true)
         {
             var renderers=new Dictionary<Renderer,Renderer>();
             var transforms=new Dictionary<Transform,Transform>();
@@ -23,8 +23,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             GameObject Copy(Transform original, Transform into, bool root)
             {
                 if(!root && !original.gameObject.activeSelf) return null;
+                if(decoration && original.name.Equals("viewblock", StringComparison.OrdinalIgnoreCase)) return null;
                 if(original.GetComponents<MonoBehaviour>().Any(c=>c && Content.Contains(c.GetType().Name)
-                    && !(allowVegvisir && c is Vegvisir))) return null;
+                    && !(allowVegvisir && c is Vegvisir)
+                    && !(decoration && (c is TreeBase || c is Destructible || c is DropOnDestroyed)))) return null;
                 var result=new GameObject(original.name); result.SetActive(false);
                 result.layer=LayerMask.NameToLayer("piece"); result.transform.SetParent(into,false);
                 result.transform.localPosition=root?Vector3.zero:original.localPosition;
@@ -48,6 +50,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 }
                 foreach(var collider in original.GetComponents<Collider>())
                 {
+                    if(!solid) continue;
                     if(!collider.enabled || collider.isTrigger) continue;
                     Collider clone=null;
                     if(collider is BoxCollider box) {var b=result.AddComponent<BoxCollider>();b.center=box.center;b.size=box.size;clone=b;}

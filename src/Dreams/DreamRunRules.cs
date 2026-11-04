@@ -36,6 +36,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static void Advance(DreamRun run, DreamCharacterState character, long checkpoint)
         {
             if (run.state != DreamRunState.Active || checkpoint <= run.checkpoint) throw new InvalidOperationException("Stale dream floor checkpoint.");
+            if (!Enum.IsDefined(typeof(DreamFloorKind), run.nextFloorKind)) throw new InvalidOperationException("Unknown scheduled dream floor kind.");
             DreamCharacterContext.Validate(character);
             var floor = checked(run.floor + 1); var revision = checked(run.revision + 1);
             run.character = character; run.checkpoint = checkpoint; run.floor = floor; run.revision = revision;

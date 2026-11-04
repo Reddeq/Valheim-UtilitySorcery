@@ -48,16 +48,18 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal readonly string id;
         // Conservative footprint includes the whole scaled native collider, not just its pivot.
         internal readonly float radius;
+        internal readonly float modelScale;
         internal readonly bool solid;
-        internal DreamArenaAsset(string id, float radius, bool solid) { this.id = id; this.radius = radius; this.solid = solid; }
+        internal DreamArenaAsset(string id, float radius, bool solid, float modelScale = 1)
+        { this.id = id; this.radius = radius; this.solid = solid; this.modelScale = modelScale; }
     }
     internal static class DreamArenaPlanner
     {
         internal const int GeneratorVersion = 1;
         internal const float HalfExtent = 54, Bottom = -10, Top = 18, CorridorHalfWidth = 5;
         internal static readonly DreamArenaAsset[] Assets = {
-            new DreamArenaAsset("Birch1", 3, true), new DreamArenaAsset("FirTree", 3, true),
-            new DreamArenaAsset("rock4_forest", 5, true), new DreamArenaAsset("rock4_coast", 5, true),
+            new DreamArenaAsset("Birch1", 4.2f, true, .65f), new DreamArenaAsset("FirTree", 3, true),
+            new DreamArenaAsset("rock4_forest", 5, true, .22f), new DreamArenaAsset("rock4_coast", 5, true, .22f),
             new DreamArenaAsset("Bush01", 2, false)
         };
         internal static DreamArenaAsset Asset(string id) => Assets.SingleOrDefault(a => a.id == id)
@@ -82,7 +84,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             Marker(DreamArenaMarkerKind.Exit, 0, 43, 6, 9);
             Marker(DreamArenaMarkerKind.Wake, 3, 43, 3, 8);
             var layout = new DreamFloorLayout { version = 2, kind = DreamFloorKind.Arena, arena = arena,
-                generator = 0, catalog = 0, rooms = null, caps = null, seed = seed, floor = floor,
+                dungeon = null, seed = seed, floor = floor,
                 bounds = new DreamVolume { min = P(-HalfExtent, Bottom, -HalfExtent), max = P(HalfExtent, Top, HalfExtent) },
                 spawn = P(0, .2f, -43), next = P(0, .1f, 43), wake = P(3, .1f, 43) };
             var terrain = DreamArenaTerrain.Build(layout);
@@ -117,7 +119,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             var a = layout?.arena;
             if (layout == null || layout.version != 2 || layout.kind != DreamFloorKind.Arena || layout.floor < 1
                 || a == null || a.generator != GeneratorVersion || a.preset != "misty-meadow"
-                || layout.generator != 0 || layout.catalog != 0 || layout.rooms != null || layout.caps != null
+                || layout.dungeon != null || layout.generator != 0 || layout.catalog != 0 || layout.rooms != null || layout.caps != null
                 || layout.exit != 0 || layout.rejected != 0 || layout.attempt != 0
                 || a.width != 120 || a.length != 120 || a.cell != 2 || a.amplitude != 1.6f || a.wavelength != 36 || a.octaves != 3 || a.maxGradient != .55f
                 || a.markers == null || a.markers.Count != 5 || a.decorations == null || a.decorations.Count > 120

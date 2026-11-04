@@ -171,14 +171,17 @@ namespace ReddeqsUtilitySorcery.Dreams
                     Reply(sender, "settle", request, run); return;
                 }
                 if (revision != run.revision) { Reply(sender, "error", request); return; }
-                if (op == "checkpoint" || op == "ready")
+                bool schedule = op == "arena" || op == "dungeon";
+                if (op == "checkpoint" || op == "ready" || schedule)
                 {
+                    if (schedule && (!Admin(sender) || run.state != DreamRunState.Active))
+                    { Reply(sender, "error", request); return; }
                     if (run.state != DreamRunState.Active && run.state != DreamRunState.Entering) return;
                     var checkpoint = package.ReadLong(); var state = DreamCodec.Decode<DreamCharacterState>(package.ReadString());
                     DreamCharacterContext.Validate(state);
                     if (checkpoint <= run.checkpoint || !DreamFloorManager.Contains(run, state.position, 2))
                     {
-                        if(op=="ready")
+                        if(op=="ready" || schedule)
                         {
                             log.LogWarning("[DreamRun] Ready rejected invalid checkpoint/region; run="+run.id+" floor="+run.floor);
                             Reply(sender,"error",request);
@@ -193,9 +196,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                     Store.Transaction(() =>
                     {
                         run.character = state; run.checkpoint = checkpoint; run.objects = Store.Floors.Snapshot(run);
+                        if (schedule) run.nextFloorKind = op == "arena" ? DreamFloorKind.Arena : DreamFloorKind.Dungeon;
                         if (op == "ready") { run.state = DreamRunState.Active; run.confirmed = true; run.previousFloor=null; }
                     });
                     if (op == "ready") { Store.Floors.CleanPrevious(run); Reply(sender, "active", request, run); }
+                    else if (schedule) Reply(sender, "scheduled", request, run);
                     return;
                 }
                 if (op == "suspend")
