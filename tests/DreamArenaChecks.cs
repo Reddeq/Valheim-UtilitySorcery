@@ -9,12 +9,13 @@ internal static class DreamArenaChecks
 {
     internal static void Run(Action<bool, string> check)
     {
-        double total = 0, worst = 0; int largest = 0, minDecorations = int.MaxValue;
+        double total = 0, worst = 0; int largest = 0, minDecorations = int.MaxValue, birches = 0, firs = 0;
         for (int seed = 0; seed < 100; seed++)
         {
             var watch = Stopwatch.StartNew(); var layout = DreamArenaPlanner.Generate(seed, 2); watch.Stop();
             total += watch.Elapsed.TotalMilliseconds; worst = Math.Max(worst, watch.Elapsed.TotalMilliseconds);
             var terrain = DreamArenaTerrain.Build(layout); terrain.Validate(layout.arena.maxGradient);
+            birches += layout.arena.decorations.Count(d => d.prefab == "Birch1"); firs += layout.arena.decorations.Count(d => d.prefab == "FirTree");
             check(terrain.vertices.Length == 3721 && terrain.triangles.Length == 21600 && terrain.vertices.All(v => v.Finite), "Arena " + seed + ": bounded finite terrain, 3721 vertices and 7200 upward safe-slope triangles");
             var edges = new Dictionary<(int, int), int>();
             for (int i = 0; i < terrain.triangles.Length; i += 3)
@@ -40,10 +41,16 @@ internal static class DreamArenaChecks
                 "Arena " + seed + ": typed plan, placements and atmosphere round-trip and regenerate exactly");
             check(terrain.vertices.SequenceEqual(DreamArenaTerrain.Build(restored).vertices) && terrain.triangles.SequenceEqual(DreamArenaTerrain.Build(restored).triangles),
                 "Arena " + seed + ": restored mesh is identical");
-            check(restored.rooms == null && restored.caps == null && restored.kind == DreamFloorKind.Arena && restored.version == 2
+            check(restored.dungeon == null && restored.rooms == null && restored.caps == null && restored.kind == DreamFloorKind.Arena && restored.version == 2
                 && DreamArenaPlanner.Assets.All(a => new[] { "Birch1", "FirTree", "Bush01", "rock4_forest", "rock4_coast" }.Contains(a.id)),
                 "Arena " + seed + ": independent arena payload and decoration allowlist, no gameplay content");
+            check(layout.bounds.Contains(layout.spawn) && layout.bounds.Contains(layout.next)
+                && !layout.bounds.Contains(DreamFloorPlanner.P(55, 0, 0), -.4f)
+                && !layout.bounds.Contains(DreamFloorPlanner.P(0, 19, 0), -.4f)
+                && !layout.bounds.Contains(DreamFloorPlanner.P(1024, 0, 0), 12),
+                "Arena " + seed + ": shared movement/object bounds reject the perimeter, flight above it and another allocated region");
         }
+        check(firs < birches, "Misty Meadow uses fewer firs than birches across 100 seeds");
         System.Console.WriteLine($"ARENA_PROFILE seeds=100 plan_average_ms={total / 100:0.###} plan_worst_ms={worst:0.###} payload_max_chars={largest} min_decorations={minDecorations}; pure plan only, not Unity physics/rendering");
         var sample = DreamArenaPlanner.Generate(int.MinValue, 1); DreamFloorPlanner.Validate(sample);
         DreamFloorPlanner.Validate(DreamArenaPlanner.Generate(int.MaxValue, int.MaxValue));
@@ -77,6 +84,10 @@ internal static class DreamArenaChecks
         var restoredJournal = DreamCodec.Copy(journal); DreamWorldStore.Validate(restoredJournal); DreamRunRules.RecoverAfterRestart(restoredJournal.runs[0]);
         check(restoredJournal.runs[0].layout.kind == DreamFloorKind.Arena && restoredJournal.runs[0].character.inventory == "AQID", "Confirmed arena survives production journal validation and restart recovery as an arena");
         check(run.layout.kind == DreamFloorKind.Arena && run.nextFloorKind == DreamFloorKind.Dungeon && run.fragments == 0, "Arena scheduling is one-shot with no empty-floor rewards");
+        var anotherArena = DreamCodec.Copy(run); anotherArena.nextFloorKind = DreamFloorKind.Arena;
+        DreamRunRules.Advance(anotherArena, DreamCodec.Copy(anotherArena.character), 2);
+        check(anotherArena.layout.kind == DreamFloorKind.Arena && anotherArena.seed != run.seed && anotherArena.nextFloorKind == DreamFloorKind.Dungeon,
+            "An explicitly scheduled Arena to Arena transition changes its seed and consumes the assignment");
         old = DreamCodec.Copy(run); DreamRunRules.Advance(run, DreamCodec.Copy(run.character), 2); run.previousFloor = old;
         check(run.layout.kind == DreamFloorKind.Dungeon && run.layout.generator == 4 && run.character.inventory == "AQID", "Arena to Dungeon returns to unchanged generator 4 through shared advancement");
         DreamRunRules.RecoverAfterRestart(run);

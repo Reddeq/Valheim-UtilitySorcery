@@ -32,6 +32,7 @@ internal static class Program
         if (args.Length == 1 && args[0] == "--arenas")
         {
             DreamArenaChecks.Run(Check);
+            DreamArenaIntegrationChecks.Run(Check);
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
@@ -44,6 +45,7 @@ internal static class Program
         if (args.Length == 1 && args[0] == "--dreams")
         {
             DreamArenaChecks.Run(Check);
+            DreamArenaIntegrationChecks.Run(Check);
             InteractionPromptChecks.Run(Check);
             DreamFloorChecks.Run(Check);
             DreamPersistenceChecks.Run(Check);
@@ -107,6 +109,7 @@ internal static class Program
             return;
         }
         DreamArenaChecks.Run(Check);
+        DreamArenaIntegrationChecks.Run(Check);
         InteractionPromptChecks.Run(Check);
         DreamFloorChecks.Run(Check);
         DreamPersistenceChecks.Run(Check);

@@ -6,7 +6,7 @@
 
 ## Early public release — active testing is underway
 
-**Branch dreams: Dreams v0.2 (mod 0.10.0) is prepared for in-game acceptance.** Server-generated floors combine six native Forest Crypt / Sunken Crypt rooms, persist exact layouts and provide direct vegvisir transitions plus voluntary waking. Empty floors grant no new Fragments. See [the generator audit and validation report](docs/DREAMS_V02.md). No public dream configuration is registered.
+**Branch dreams: Dreams v0.3 Open Arenas is implemented and awaits in-game acceptance.** Misty Meadow adds an isolated mesh arena, native decorative geometry, camera-local mist and a next-floor vegvisir through the existing dream lifecycle. Arenas are assigned only with `sorcery dream arena`; ordinary rotation still uses dungeon generator 4. Saved dungeon generators 1–4 remain supported. See [the architecture, validation results and playtest checklist](docs/DREAMS_V03.md). Empty floors grant no new Fragments; no public dream configuration is registered.
 
 **Utility magic for Valheim: teleport with Shift, lift objects with Telekinesis, and develop your abilities by hunting runic creatures.**
 

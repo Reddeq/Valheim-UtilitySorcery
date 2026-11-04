@@ -49,18 +49,19 @@ namespace ReddeqsUtilitySorcery.Dreams
         // Conservative footprint includes the whole scaled native collider, not just its pivot.
         internal readonly float radius;
         internal readonly float modelScale;
+        internal readonly int weight;
         internal readonly bool solid;
-        internal DreamArenaAsset(string id, float radius, bool solid, float modelScale = 1)
-        { this.id = id; this.radius = radius; this.solid = solid; this.modelScale = modelScale; }
+        internal DreamArenaAsset(string id, float radius, bool solid, float modelScale = 1, int weight = 1)
+        { this.id = id; this.radius = radius; this.solid = solid; this.modelScale = modelScale; this.weight = weight; }
     }
     internal static class DreamArenaPlanner
     {
         internal const int GeneratorVersion = 1;
         internal const float HalfExtent = 54, Bottom = -10, Top = 18, CorridorHalfWidth = 5;
         internal static readonly DreamArenaAsset[] Assets = {
-            new DreamArenaAsset("Birch1", 4.2f, true, .65f), new DreamArenaAsset("FirTree", 3, true),
-            new DreamArenaAsset("rock4_forest", 5, true, .22f), new DreamArenaAsset("rock4_coast", 5, true, .22f),
-            new DreamArenaAsset("Bush01", 2, false)
+            new DreamArenaAsset("Birch1", 4.2f, true, .65f, 4), new DreamArenaAsset("FirTree", 3, true),
+            new DreamArenaAsset("rock4_forest", 5, true, .22f, 2), new DreamArenaAsset("rock4_coast", 5, true, .22f, 2),
+            new DreamArenaAsset("Bush01", 2, false, weight: 5)
         };
         internal static DreamArenaAsset Asset(string id) => Assets.SingleOrDefault(a => a.id == id)
             ?? throw new InvalidDataException("Unapproved arena decoration: " + id);
@@ -92,9 +93,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             float Unit() => random.Next(1000000) / 1000000f;
             // Cluster centres and density variation prevent a regular forest grid.
             var clusters = Enumerable.Range(0, 12).Select(_ => P(Unit() * 94 - 47, 0, Unit() * 94 - 47)).ToArray();
+            int totalWeight = Assets.Sum(asset => asset.weight);
             for (int attempt = 0; attempt < 2200 && arena.decorations.Count < 120; attempt++)
             {
-                var asset = Assets[random.Next(Assets.Length)];
+                int ticket = random.Next(totalWeight); var asset = Assets[0];
+                foreach (var option in Assets) { ticket -= option.weight; if (ticket < 0) { asset = option; break; } }
                 var cluster = clusters[random.Next(clusters.Length)];
                 var p = P(cluster.x + (Unit() + Unit() - 1) * 19, 0, cluster.z + (Unit() + Unit() - 1) * 19);
                 var scale = .65f + Unit() * .35f;
