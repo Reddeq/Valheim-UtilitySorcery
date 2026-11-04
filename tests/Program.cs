@@ -29,6 +29,8 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--dream-ambient")
+        { DreamAmbientChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-music")
         { DreamMusicChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-atmosphere")
@@ -58,6 +60,7 @@ internal static class Program
         }
         if (args.Length == 1 && args[0] == "--dreams")
         {
+            DreamAmbientChecks.Run(Check);
             DreamMusicChecks.Run(Check);
             DreamInteriorLightingChecks.Run(Check);
             DreamArenaSurfaceChecks.Run(Check);

@@ -52,6 +52,7 @@ namespace ReddeqsUtilitySorcery
         private TranceAssetRegistry skillIcons;
         private Audio.TranceAudioController tranceAudio;
         private DreamMusicController dreamMusic;
+        private DreamAmbientController dreamAmbient;
         private ProgressionDebugNetwork progressionDebug;
         private SorcerersMarkVisualAssets markVisualAssets;
         private ConfigReloadService configReload;
@@ -209,6 +210,8 @@ namespace ReddeqsUtilitySorcery
                     tranceAudio.Initialize(sorceryUI, Config, Logger);
                     dreamMusic = gameObject.AddComponent<DreamMusicController>();
                     dreamMusic.Initialize(Logger);
+                    dreamAmbient = gameObject.AddComponent<DreamAmbientController>();
+                    dreamAmbient.Initialize(Logger);
                     input = gameObject.AddComponent<SorceryInput>();
                     input.Initialize(config, abilities, skills, awakening, progression, sorceryUI, Logger);
                 }
@@ -242,6 +245,7 @@ namespace ReddeqsUtilitySorcery
 
         private void Shutdown()
         {
+            if (dreamAmbient) { dreamAmbient.enabled = false; DestroyImmediate(dreamAmbient); dreamAmbient = null; }
             if (dreamMusic) { dreamMusic.enabled = false; DestroyImmediate(dreamMusic); dreamMusic = null; }
             if (dreamUI) { DestroyImmediate(dreamUI); dreamUI = null; }
             if (dreamRuns) { dreamRuns.enabled = false; DestroyImmediate(dreamRuns); dreamRuns = null; }

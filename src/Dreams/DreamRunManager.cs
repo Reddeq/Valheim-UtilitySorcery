@@ -34,6 +34,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal int Floor => run?.floor ?? 0;
         internal DreamSpawnScope.Stamp SpawnStamp => RunId != null ? DreamSpawnScope.Stamp.FromRun(run) : default;
         internal int Revision => run?.revision ?? 0;
+        internal DreamFloorLayout AmbientLayout => MusicApplies ? run?.layout : null;
         internal bool MusicApplies => isActiveAndEnabled && Active && run != null && player && player == Player.m_localPlayer
             && !player.IsDead() && player.GetHealth() > 0 && run.state != DreamRunState.DeathPending && run.state != DreamRunState.RewardPending
             && ZNet.instance && ZNetScene.instance && !ZNet.instance.IsDedicated();
