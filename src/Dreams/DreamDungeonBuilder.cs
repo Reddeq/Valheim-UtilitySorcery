@@ -41,14 +41,29 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal readonly System.Collections.Generic.List<GameObject> CapGeometry = new System.Collections.Generic.List<GameObject>();
         private bool failed;
         private bool preparing;
+        private Coroutine arenaRoutine;
+        private System.Collections.IEnumerator arenaPreparation;
         private long preparationStarted;
         internal string FailureReason { get; private set; }
         private string runId;
         private static readonly System.Collections.Generic.Dictionary<string, DreamRoom> Loaded = new System.Collections.Generic.Dictionary<string, DreamRoom>();
         private void OnDestroy()
         {
+            CancelArenaPreparation();
             if (runId != null && Loaded.TryGetValue(runId, out var current) && current == this)
                 Loaded.Remove(runId);
+        }
+        private void OnDisable() => CancelArenaPreparation();
+        private bool HasNewerLoaded() => runId != null && Loaded.TryGetValue(runId, out var current) && current && current != this
+            && current.Data != null && Data != null && current.Data.GetInt(DreamFloorManager.RevisionTag, 0) > Data.GetInt(DreamFloorManager.RevisionTag, 0);
+        private void CancelArenaPreparation()
+        {
+            if (!preparing) return;
+            var pending = arenaPreparation;
+            if (arenaRoutine != null) StopCoroutine(arenaRoutine);
+            // Unity stopping a coroutine is not our resource-release contract.
+            // Explicit Dispose executes our finally even when a callback was interrupted.
+            (pending as IDisposable)?.Dispose();
         }
         private void Update()
         {
@@ -70,7 +85,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (Layout.floor != Data.GetInt(DreamFloorManager.FloorTag, 0)) throw new InvalidOperationException("Mismatched floor layout.");
                 var profile = new DreamPreparationProfile(Layout, readyStarted: preparationStarted);
                 if (Layout.kind == DreamFloorKind.Arena)
-                { preparing = true; StartCoroutine(PrepareArena(catalog, profile)); return; }
+                {
+                    preparing = true; arenaPreparation = PrepareArena(catalog, profile);
+                    var routine = StartCoroutine(arenaPreparation);
+                    if (preparing) arenaRoutine = routine;
+                    return;
+                }
                 BuildGeometry(catalog, profile);
                 var id = Data.GetString(DreamFloorManager.RunTag, "");
                 Loaded.TryGetValue(id, out var previous);
@@ -89,21 +109,22 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private System.Collections.IEnumerator PrepareArena(DreamRoomCatalog catalog, DreamPreparationProfile profile)
         {
-            var content = new GameObject("Dream arena geometry"); content.transform.SetParent(transform, false);
-            var arena = content.AddComponent<DreamArenaGeometry>();
-            var traversal = new DreamArenaTraversal();
-            var build = arena.Build(this, DreamArenaCatalog.Current, catalog, profile);
-            var validate = traversal.Validate(this, arena, profile);
+            GameObject content = null;
+            DreamArenaGeometry arena = null;
+            System.Collections.IEnumerator[] steps = null;
             Loaded.TryGetValue(runId, out var previous);
-            var steps = new[] { build, validate };
-            bool accepted = false;
+            bool accepted = false, previousHidden = false;
             try
             {
+                content = new GameObject("Dream arena geometry"); content.transform.SetParent(transform, false);
+                arena = content.AddComponent<DreamArenaGeometry>();
+                var traversal = new DreamArenaTraversal();
+                steps = new[] { arena.Build(this, DreamArenaCatalog.Current, catalog, profile), traversal.Validate(this, arena, profile) };
                 for (int stage = 0; stage < steps.Length; stage++)
                 {
                     if (stage == 1)
                     {
-                        if (previous && previous != this) previous.gameObject.SetActive(false);
+                        if (previous && previous != this) { previousHidden = true; previous.gameObject.SetActive(false); }
                         using (profile.Measure(DreamStage.Sync)) Physics.SyncTransforms();
                     }
                     while (true)
@@ -116,6 +137,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     }
                 }
                 if (traversal.Failure != null) { RejectArena(new InvalidOperationException(traversal.Failure)); yield break; }
+                if (HasNewerLoaded()) { RejectArena(new InvalidOperationException("A newer floor completed during arena preparation.")); yield break; }
                 try
                 {
                     using (profile.Measure(DreamStage.Atmosphere)) content.AddComponent<DreamAtmosphereController>().Prepare(this);
@@ -125,14 +147,19 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             finally
             {
-                foreach (var step in steps) (step as IDisposable)?.Dispose();
+                if (steps != null) foreach (var step in steps) (step as IDisposable)?.Dispose();
                 if (!accepted)
                 {
-                    content.SetActive(false);
-                    if (previous && previous != this) previous.gameObject.SetActive(true);
+                    if (content)
+                    {
+                        content.SetActive(false);
+                        if (arena) arena.ReleaseResources();
+                        UnityEngine.Object.Destroy(content);
+                    }
+                    if (previousHidden && previous && previous != this && !HasNewerLoaded()) previous.gameObject.SetActive(true);
                     if (!failed) RejectArena(new InvalidOperationException("Arena preparation was interrupted."));
                 }
-                preparing = false; profile.Finish(accepted);
+                preparing = false; arenaRoutine = null; arenaPreparation = null; profile.Finish(accepted);
             }
         }
         private void RejectArena(Exception error)

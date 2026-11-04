@@ -52,5 +52,19 @@ internal static class DreamArenaIntegrationChecks
             "Debug floor assignment remains in the authenticated server transaction and normal advancement path");
         check(!types.Any(t => t.Name == "DreamArenaServer" || t.Name == "DreamArenaRunManager" || t.Name == "DreamArenaPersistence"),
             "Arenas introduce no parallel run, server or persistence lifecycle");
+        var room = types.Single(t => t.Name == "DreamRoom");
+        check(new[] { "OnDisable", "OnDestroy" }.All(name => room.Methods.Single(m => m.Name == name).Body.Instructions
+            .Select(i => i.Operand).OfType<MethodReference>().Any(m => m.Name == "CancelArenaPreparation")), "Both root disable and destruction explicitly cancel arena preparation");
+        var cancelCalls = room.Methods.Single(m => m.Name == "CancelArenaPreparation").Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().Select(m => m.Name).ToArray();
+        check(cancelCalls.Contains("StopCoroutine") && cancelCalls.Contains("Dispose"), "Cancellation stops the Unity coroutine and explicitly disposes its iterator");
+        var cleanup = Calls(Nested(room));
+        check(cleanup.Any(m => m.Name == "ReleaseResources") && cleanup.Any(m => m.Name == "Destroy") && cleanup.Any(m => m.Name == "HasNewerLoaded"),
+            "Failed/stale preparation releases temporary geometry and cannot reenable an older floor over a newer one");
+        var geometry = types.Single(t => t.Name == "DreamArenaGeometry");
+        check(Calls(new[] { geometry }).Any(m => m.Name == "set_sharedMesh") && Calls(new[] { geometry }).Any(m => m.Name == "Destroy")
+            && !Calls(new[] { geometry }).Any(m => m.DeclaringType.Name == "DreamArenaCatalog" && m.Name == "Dispose"),
+            "Instance cleanup detaches and destroys its Mesh without disposing shared catalog resources");
+        var weatherFields = atmosphere.Methods.Single(m => m.Name == "CacheWeather").Body.Instructions.Select(i => i.Operand).OfType<FieldReference>().Select(f => f.Name).ToArray();
+        check(!weatherFields.Contains("renderWeather") && !weatherFields.Contains("hidden"), "Weather cache refresh cannot discard active renderer restoration snapshots");
     }
 }

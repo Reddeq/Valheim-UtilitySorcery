@@ -71,7 +71,14 @@ namespace ReddeqsUtilitySorcery.Dreams
                 wake.transform.localScale = new Vector3(.25f, .55f, .25f); wake.GetComponent<Renderer>().sharedMaterial = catalog.Ground[2]; wake.AddComponent<DreamExit>();
             }
         }
-        private void OnDestroy() { if (surfaceMesh) UnityEngine.Object.Destroy(surfaceMesh); }
+        internal void ReleaseResources()
+        {
+            if (Surface) Surface.sharedMesh = null;
+            var filter = GetComponent<MeshFilter>(); if (filter) filter.sharedMesh = null;
+            if (surfaceMesh) UnityEngine.Object.Destroy(surfaceMesh);
+            surfaceMesh = null; Terrain = null; Barriers.Clear();
+        }
+        private void OnDestroy() => ReleaseResources();
     }
     internal sealed class DreamArenaGrass : MonoBehaviour
     {

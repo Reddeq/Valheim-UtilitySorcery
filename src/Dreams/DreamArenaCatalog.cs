@@ -58,7 +58,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 UnityEngine.Debug.Log("[DreamArena] Cached script-free native templates; ground shader=" + material.shader.name
                     + " grass_texture=" + Ground[0].mainTexture?.name + " dirt_texture=" + Ground[1].mainTexture?.name + "; no Heightmap material or terrain modifiers.");
             }
-            catch { Dispose(); throw; }
+            catch { ReleaseResources(); throw; }
         }
         private Material GroundMaterial(Material source, Texture texture, Color tint)
         {
@@ -95,10 +95,14 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal GameObject Instantiate(string id, Transform parent) => UnityEngine.Object.Instantiate(models[id], parent, false);
         public void Dispose()
         {
+            ReleaseResources();
+            if (Current == this) Current = null;
+        }
+        private void ReleaseResources()
+        {
             if (container) UnityEngine.Object.Destroy(container); container = null; models.Clear();
             foreach (var material in owned) if (material) UnityEngine.Object.Destroy(material);
             owned.Clear(); Ground = null; GrassMaterial = null; GrassMesh = null;
-            if (Current == this) Current = null;
         }
     }
 }
