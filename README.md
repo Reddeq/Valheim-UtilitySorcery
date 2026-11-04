@@ -333,5 +333,5 @@ Please report bugs in the mod's Discord.
 **The Northern Path — Alexander Nakarada — CC BY 4.0**.
 [Композиция на CreatorChords](https://creatorchords.com/music/the-northern-path/),
 [лицензия Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
-Для мода официальный MP3 преобразован в Ogg Vorbis; композиция не обрезана.
+Для мода официальный MP3 преобразован в Ogg Vorbis; тихие края обрезаны, громкость воспроизведения снижена на 25%.
 Музыка поставляется вместе с модом и не требует интернета во время игры.

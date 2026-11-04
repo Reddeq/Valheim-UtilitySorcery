@@ -71,7 +71,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 clip = DownloadHandlerAudioClip.GetContent(request);
                 if (!clip || clip.loadState == AudioDataLoadState.Failed) { Fail("OGG decoder rejected the track"); return; }
                 clip.name = "UtilitySorcery.Dreams.TheNorthernPath";
-                track = new MusicMan.NamedMusic { m_name = clip.name, m_clips = new[] { clip }, m_volume = 1,
+                track = new MusicMan.NamedMusic { m_name = clip.name, m_clips = new[] { clip }, m_volume = 0.75f,
                     m_fadeInTime = FadeSeconds, m_loop = true, m_resume = false, m_enabled = true, m_ambientMusic = false };
             }
             catch (Exception error) when (error is InvalidOperationException || error is ArgumentException || error is UnityException)

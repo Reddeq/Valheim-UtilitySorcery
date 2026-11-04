@@ -109,7 +109,7 @@ continues to apply. `TranceAudioController` already ducks that native master gai
 Dreams neither writes the master gain nor adds a second attenuation controller.
 SFX and ability audio remain on their existing routes.
 
-The full official recording is supplied as `Audio/the_northern_path.ogg` beside
+The official recording, with quiet edges trimmed (source 0.55–198.5 s) and playback gain 0.75, is supplied as `Audio/the_northern_path.ogg` beside
 the installed DLL. UnityWebRequest loads only a `file:` URI with `streamAudio`;
 no internet or managed full-track PCM array is required. Requests and streamed
 clips are disposed/destroyed after playback ends and during teardown. A missing,

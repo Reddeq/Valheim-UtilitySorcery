@@ -46,6 +46,6 @@ listening test; in-game listening and final volume balancing are still required.
 [Official source](https://creatorchords.com/music/the-northern-path/),
 [license](https://creativecommons.org/licenses/by/4.0/).
 The official full MP3 was converted to audio-only Ogg Vorbis, quality 5,
-stereo 44100 Hz, without trimming, normalization or synthesis. Duration: 201.625 s.
+stereo 44100 Hz. Quiet edges trimmed to source interval 0.55–198.5 s, with 20 ms / 50 ms boundary fades. Duration: 197.95 s. No normalization or synthesis; runtime playback gain: 0.75.
 See `DREAM_MUSIC_LICENSE.md` for source and output hashes. Only the OGG ships;
 Unity streams the local file without a managed full-track PCM allocation.
