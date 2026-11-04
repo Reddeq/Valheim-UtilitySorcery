@@ -21,11 +21,8 @@ internal static class DreamRenderLifecycleChecks
             && scope.Exit(auxiliary) == DreamRenderChange.Resume && scope.Exit(main) == DreamRenderChange.End, "Arbitrary nested camera sequence restores each parent context");
         scope.Begin(main, 5); scope.Enter(auxiliary);
         check(scope.Exit(main) == DreamRenderChange.End && scope.Depth == 0, "Parent completion recovers a missing auxiliary post callback");
-        foreach (var reason in new[] { "application exception", "controller destruction", "cancelled teleport", "Arena to Dungeon", "Arena to Arena", "wake", "death", "disconnect", "world change", "generation failure" })
-        {
-            scope.Begin(main, 6); scope.Enter(auxiliary); scope.Clear(); scope.Clear();
-            check(scope.Depth == 0 && scope.Exit(main) == DreamRenderChange.None, "Forced/idempotent scope teardown: " + reason);
-        }
+        scope.Begin(main, 6); scope.Enter(auxiliary); scope.Clear(); scope.Clear();
+        check(scope.Depth == 0 && scope.Exit(main) == DreamRenderChange.None, "Forced scope teardown is idempotent and ignores late post callbacks");
         scope.Begin(main, 7); check(scope.Frame != 8, "Frame identity detects an abandoned main render before the next frame"); scope.Clear();
         scope.Begin(other, 8); check(scope.Exit(main) == DreamRenderChange.None && scope.Exit(other) == DreamRenderChange.End, "Old arena callbacks cannot close the new arena camera scope");
         var stamp = new DreamWeatherStamp<object>(); var env = new object(); var container = new object();

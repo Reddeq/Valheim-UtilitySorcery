@@ -53,7 +53,7 @@ internal static class DreamArenaValidationChecks
         foreach (var entry in cache.Values) entry.GetType().GetField("validated", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
             .SetValue(entry, System.Diagnostics.Stopwatch.GetTimestamp() - (long)((DreamArenaValidationCache.LifetimeSeconds + 1) * System.Diagnostics.Stopwatch.Frequency));
         timing = DreamPersistenceMetrics.Capture(); DreamPersistence.ValidateRun(original);
-        check(timing.Full == 1, "Expired successful results undergo full revalidation");
+        check(timing.Full == 1 && DreamArenaValidationCache.Count == 1, "Expired successful results are removed and undergo full revalidation");
         var journal = new DreamRunJournal { world = 1 }; journal.runs.Add(original); journal.assignments.Add(new DreamAssignment { player = 2, slot = 0, position = DreamFloorPlanner.P(32, 5000, 32) });
         var restored = DreamCodec.Copy(journal); DreamWorldStore.Validate(restored); DreamRunRules.RecoverAfterRestart(restored.runs[0]);
         check(restored.runs[0].layout.kind == DreamFloorKind.Arena && restored.runs[0].character.inventory == "AQID", "Restart recovery still preserves validated arena and temporary inventory");

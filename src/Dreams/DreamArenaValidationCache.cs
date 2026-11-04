@@ -11,8 +11,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal const double LifetimeSeconds = 300;
         private sealed class Entry { internal string content; internal long validated; }
         private static readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>();
+        private static readonly List<string> expired = new List<string>();
         internal static int Count => entries.Count;
-        internal static void Clear() => entries.Clear();
+        internal static void Clear() { entries.Clear(); expired.Clear(); }
         internal static void Validate(DreamRun run)
         {
             var layout = run.layout;
@@ -22,6 +23,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             string content = DreamCodec.Encode(layout);
             string key = run.world + ":" + run.player + ":" + run.id + ":" + run.revision + ":" + run.floor;
             long now = Stopwatch.GetTimestamp();
+            expired.Clear();
+            foreach (var item in entries)
+                if ((now - item.Value.validated) / (double)Stopwatch.Frequency >= LifetimeSeconds) expired.Add(item.Key);
+            foreach (var old in expired) entries.Remove(old);
             if (entries.TryGetValue(key, out var entry) && entry.content == content
                 && (now - entry.validated) / (double)Stopwatch.Frequency < LifetimeSeconds)
             { DreamPersistenceMetrics.Reused++; return; }
