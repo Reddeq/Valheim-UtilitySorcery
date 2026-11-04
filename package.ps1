@@ -42,6 +42,8 @@ $files = [ordered]@{
     'README.md' = (Join-Path $PSScriptRoot 'README.md')
     'icon.png' = $iconPath
     "$pluginFolder/UtilitySorcery.dll" = $dllPath
+    "$pluginFolder/Audio/the_northern_path.ogg" = (Join-Path $PSScriptRoot 'assets/audio/the_northern_path.ogg')
+    "$pluginFolder/Audio/DREAM_MUSIC_LICENSE.md" = (Join-Path $PSScriptRoot 'assets/audio/DREAM_MUSIC_LICENSE.md')
 }
 $changelogPath = Join-Path $PSScriptRoot 'CHANGELOG.md'
 if (Test-Path -LiteralPath $changelogPath) { $files['CHANGELOG.md'] = $changelogPath }

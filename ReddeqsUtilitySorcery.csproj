@@ -23,6 +23,16 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src/**/*.cs" />
+    <None Include="assets/audio/the_northern_path.ogg" Link="Audio/the_northern_path.ogg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="assets/audio/DREAM_MUSIC_LICENSE.md" Link="Audio/DREAM_MUSIC_LICENSE.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Reference Include="UnityEngine.UnityWebRequestModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.UnityWebRequestModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UnityWebRequestAudioModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.UnityWebRequestAudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <EmbeddedResource Include="assets/dreams/ground" LogicalName="UtilitySorcery.Dreams.Ground" />
     <EmbeddedResource Include="assets/dreams/rooms.json" LogicalName="UtilitySorcery.Dreams.Rooms" />
     <EmbeddedResource Include="assets/vfx/surfaceglow" LogicalName="ReddeqsUtilitySorcery.Assets.surfaceglow" />
@@ -167,6 +177,10 @@
     </ItemGroup>
     <MakeDir Directories="$(TestProfilePluginPath)" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(TestProfilePluginPath)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)/assets/audio/the_northern_path.ogg"
+          DestinationFolder="$(TestProfilePluginPath)/Audio" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)/assets/audio/DREAM_MUSIC_LICENSE.md"
+          DestinationFolder="$(TestProfilePluginPath)/Audio" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(_TestProfileTranslation)"
           DestinationFiles="@(_TestProfileTranslation->'$(TestProfilePluginPath)/Translations/%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />

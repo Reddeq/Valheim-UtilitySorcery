@@ -327,3 +327,11 @@ Please report bugs in the mod's Discord.
 После правки файла выполните в игровой консоли `sorcery config reload`. Настройки, требующие перезапуска, будут перечислены в журнале BepInEx. Существующие явно заданные значения конфигурации могут отличаться от значений по умолчанию в этом README.
 
 Обо всех ошибках сообщайте в Discord мода.
+
+## Музыка сновидений
+
+**The Northern Path — Alexander Nakarada — CC BY 4.0**.
+[Композиция на CreatorChords](https://creatorchords.com/music/the-northern-path/),
+[лицензия Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+Для мода официальный MP3 преобразован в Ogg Vorbis; композиция не обрезана.
+Музыка поставляется вместе с модом и не требует интернета во время игры.

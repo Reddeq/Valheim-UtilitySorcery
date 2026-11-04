@@ -39,3 +39,13 @@ The other three files provided no authorship/license metadata.
 The loop seam's maximum channel step is 0.009186 full scale, below the recording's
 99th-percentile adjacent sample step of 0.012970. This measurement is not a
 listening test; in-game listening and final volume balancing are still required.
+
+# Dream music
+
+**The Northern Path — Alexander Nakarada — CC BY 4.0**.
+[Official source](https://creatorchords.com/music/the-northern-path/),
+[license](https://creativecommons.org/licenses/by/4.0/).
+The official full MP3 was converted to audio-only Ogg Vorbis, quality 5,
+stereo 44100 Hz, without trimming, normalization or synthesis. Duration: 201.625 s.
+See `DREAM_MUSIC_LICENSE.md` for source and output hashes. Only the OGG ships;
+Unity streams the local file without a managed full-track PCM allocation.

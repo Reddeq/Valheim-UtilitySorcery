@@ -1,0 +1,47 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Mono.Cecil;
+using ReddeqsUtilitySorcery.Dreams;
+
+internal static class DreamMusicChecks
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        var playback = new DreamMusicPlayback();
+        check(!playback.Update(false, false, false), "Ordinary world never acquires dream music ownership");
+        check(playback.Update(true, false, false) && !playback.Playing, "Entry suppresses biome music while OGG loads");
+        check(playback.Update(true, true, true) && playback.Playing, "Loaded track plays even when the native source was silent");
+        foreach (var transition in new[] { "Dungeon to Dungeon", "Dungeon to Arena", "Arena to Dungeon", "Arena to Arena" })
+            check(playback.Update(true, true, false) && playback.Playing, transition + " retains music ownership");
+        check(playback.Update(false, true, false) && !playback.Playing, "Wake/death retains exclusive ownership until fade completes");
+        check(!playback.Update(false, true, true), "After fade the normal selector regains ownership");
+        check(playback.Update(true, false, true) && !playback.Playing, "Missing/corrupt audio remains silent instead of selecting biome music");
+        check(playback.Update(true, false, true), "Failed audio remains suppressed throughout the dream");
+        playback.Clear();
+        check(!playback.Owned && !playback.Playing, "Disconnect, disable and world reset release ownership immediately");
+        check(playback.Update(true, true, true) && playback.Playing, "A resumed dream can acquire a fresh native source");
+
+        using var mod = AssemblyDefinition.ReadAssembly(typeof(DreamMusicPlayback).Assembly.Location);
+        IEnumerable<TypeDefinition> Nested(TypeDefinition t) => new[] { t }.Concat(t.NestedTypes.SelectMany(Nested));
+        var types = mod.MainModule.Types.SelectMany(Nested).ToArray();
+        var controller = types.Single(t => t.Name == "DreamMusicController");
+        var instructions = Nested(controller).SelectMany(t => t.Methods).Where(m => m.HasBody).SelectMany(m => m.Body.Instructions).ToArray();
+        var calls = instructions.Select(i => i.Operand).OfType<MethodReference>().ToArray();
+        check(!calls.Any(m => m.Name == "AddComponent" || m.Name == "Create" && m.DeclaringType.Name == "AudioClip" || m.Name == "SetData"),
+            "Dream music creates no AudioSource or full PCM buffer; native MusicMan owns playback");
+        check(!instructions.Where(i => i.OpCode.Code == Mono.Cecil.Cil.Code.Stsfld).Select(i => i.Operand).OfType<FieldReference>()
+            .Any(f => f.Name == "m_masterMusicVolume" || f.Name == "ContinousMusic"), "Dream music preserves master volume, trance ducking and continuous-music settings");
+        check(!calls.Any(m => m.DeclaringType.Name == "PlayerPrefs" || m.Name == "SetSFXVolume"), "Dream music writes no saved settings or SFX volume");
+        check(calls.Any(m => m.Name == "set_streamAudio") && calls.Any(m => m.Name == "Dispose") && calls.Any(m => m.Name == "Destroy"),
+            "OGG uses Unity streaming and explicitly releases request and clip resources");
+        check(controller.NestedTypes.Any(t => t.Name == "KeepLooping") && controller.NestedTypes.Any(t => t.Name == "BlockOtherTracks"),
+            "Native stops and competing music starts have dream ownership guards");
+        var manager = types.Single(t => t.Name == "DreamRunManager");
+        check(manager.Methods.Single(m => m.Name == "ResetWorld").Body.Instructions.Select(i => i.Operand).OfType<MethodReference>()
+            .Any(m => m.Name == "ResetCurrent" && m.DeclaringType.Name == controller.Name), "World teardown resets dream music before releasing the run");
+        var applies = manager.Methods.Single(m => m.Name == "get_MusicApplies");
+        check(!applies.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().Any(m => m.Name == "Inside"),
+            "Music does not depend on floor bounds during teleport transitions");
+    }
+}
