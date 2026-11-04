@@ -68,24 +68,29 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         [DataContract] private sealed class Catalog
         {
-            [DataMember(IsRequired=true)] public int version;
-            [DataMember(IsRequired=true)] public Entry[] rooms,endcaps;
+            [DataMember(IsRequired=true)] public int version {get;set;}
+            [DataMember(IsRequired=true)] public Entry[] rooms {get;set;}
+            [DataMember(IsRequired=true)] public Entry[] endcaps {get;set;}
         }
         [DataContract] private sealed class Entry
         {
-            [DataMember(IsRequired=true)] public string id,prefab,theme,kind;
-            [DataMember(IsRequired=true)] public DreamPoint size;
-            [DataMember(IsRequired=true)] public float weight;
-            [DataMember(IsRequired=true)] public bool exitAllowed;
-            [DataMember(IsRequired=true)] public int[] rotations;
-            [DataMember(IsRequired=true)] public Port[] ports;
+            [DataMember(IsRequired=true)] public string id {get;set;}
+            [DataMember(IsRequired=true)] public string prefab {get;set;}
+            [DataMember(IsRequired=true)] public string theme {get;set;}
+            [DataMember(IsRequired=true)] public string kind {get;set;}
+            [DataMember(IsRequired=true)] public DreamPoint size {get;set;}
+            [DataMember(IsRequired=true)] public float weight {get;set;}
+            [DataMember(IsRequired=true)] public bool exitAllowed {get;set;}
+            [DataMember(IsRequired=true)] public int[] rotations {get;set;}
+            [DataMember(IsRequired=true)] public Port[] ports {get;set;}
         }
         [DataContract] private sealed class Port
         {
-            [DataMember(IsRequired=true)] public DreamPoint point;
-            [DataMember(IsRequired=true)] public int outward;
-            [DataMember(IsRequired=true)] public string type;
-            [DataMember(IsRequired=true)] public float width,height;
+            [DataMember(IsRequired=true)] public DreamPoint point {get;set;}
+            [DataMember(IsRequired=true)] public int outward {get;set;}
+            [DataMember(IsRequired=true)] public string type {get;set;}
+            [DataMember(IsRequired=true)] public float width {get;set;}
+            [DataMember(IsRequired=true)] public float height {get;set;}
         }
     }
 }

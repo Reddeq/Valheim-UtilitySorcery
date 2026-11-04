@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+namespace ReddeqsUtilitySorcery.Dreams
+{
+    internal enum DreamStage { Rooms, Caps, Exits, Sync, CapsValidation, Grid, Physics, Connectivity, ExitValidation }
+    internal sealed class DreamPreparationProfile
+    {
+        internal static bool Enabled;
+        private static readonly List<DreamPreparationProfile> pending = new List<DreamPreparationProfile>();
+        private static readonly Dictionary<string, Queue<(double work, double frame)>> history = new Dictionary<string, Queue<(double work, double frame)>>();
+        internal readonly bool Capture;
+        private readonly long[] ticks = new long[9]; private readonly long started;
+        private readonly long readyStarted;
+        private readonly DreamFloorLayout layout; private readonly string mode;
+        private double total, readyElapsed; private int frame; private bool success;
+        internal int Queries { get; private set; }
+        internal DreamPreparationProfile(DreamFloorLayout layout, string mode = "floor", bool force = false, long readyStarted = 0)
+        { this.layout = layout; this.mode = mode; Capture = force || Enabled; started = Capture ? Stopwatch.GetTimestamp() : 0; this.readyStarted = readyStarted > 0 ? readyStarted : started; }
+        internal readonly struct Scope : IDisposable
+        {
+            private readonly DreamPreparationProfile owner; private readonly DreamStage stage; private readonly long start, physics;
+            internal Scope(DreamPreparationProfile owner, DreamStage stage)
+            { this.owner = owner; this.stage = stage; start = owner.Capture ? Stopwatch.GetTimestamp() : 0; physics = owner.ticks[(int)DreamStage.Physics]; }
+            public void Dispose()
+            { if (owner.Capture) owner.ticks[(int)stage] += Stopwatch.GetTimestamp() - start - (stage == DreamStage.Grid ? owner.ticks[(int)DreamStage.Physics] - physics : 0); }
+        }
+        internal Scope Measure(DreamStage stage) => new Scope(this, stage);
+        private long StartQuery() => Capture ? Stopwatch.GetTimestamp() : 0;
+        private void EndQuery(long start) { if (Capture) { ticks[(int)DreamStage.Physics] += Stopwatch.GetTimestamp() - start; Queries++; } }
+        internal bool Raycast(Vector3 origin, Vector3 direction, out RaycastHit hit, float distance, int mask, QueryTriggerInteraction trigger)
+        { long start = StartQuery(); bool result = Physics.Raycast(origin, direction, out hit, distance, mask, trigger); EndQuery(start); return result; }
+        internal bool CheckCapsule(Vector3 a, Vector3 b, float radius, int mask, QueryTriggerInteraction trigger)
+        { long start = StartQuery(); bool result = Physics.CheckCapsule(a, b, radius, mask, trigger); EndQuery(start); return result; }
+        internal bool ColliderRaycast(Collider collider, Ray ray, float distance)
+        { long start = StartQuery(); bool result = collider.Raycast(ray, out _, distance); EndQuery(start); return result; }
+        internal void Finish(bool success)
+        { if (!Capture) return; total = (Stopwatch.GetTimestamp() - started) * 1000d / Stopwatch.Frequency; readyElapsed = (Stopwatch.GetTimestamp() - readyStarted) * 1000d / Stopwatch.Frequency; this.success = success; frame = Time.frameCount; pending.Add(this); }
+        internal static void Flush()
+        {
+            for (int i = pending.Count - 1; i >= 0; i--)
+            {
+                var p = pending[i]; if (Time.frameCount <= p.frame) continue; pending.RemoveAt(i);
+                string key = p.mode + ":" + p.layout.rooms.Count;
+                if (!history.TryGetValue(key, out var samples)) history[key] = samples = new Queue<(double work, double frame)>();
+                samples.Enqueue((p.total, Time.unscaledDeltaTime * 1000d)); if (samples.Count > 64) samples.Dequeue();
+                string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+                var stages = string.Join(" ", Enumerable.Range(0, p.ticks.Length).Select(n => ((DreamStage)n).ToString().ToLowerInvariant() + "_ms=" + Number(p.ticks[n] * 1000d / Stopwatch.Frequency)));
+                var catalog = DreamRoomCatalog.Current;
+                UnityEngine.Debug.Log("[DreamProfile] mode=" + p.mode + " seed=" + p.layout.seed + " rooms=" + p.layout.rooms.Count + " ok=" + p.success + " queries=" + p.Queries
+                    + " " + stages + " ready_elapsed_ms=" + Number(p.readyElapsed) + " total_ms=" + Number(p.total) + " average_ms=" + Number(samples.Average(s => s.work)) + " worst_ms=" + Number(samples.Max(s => s.work))
+                    + " worst_observed_frame_ms=" + Number(samples.Max(s => s.frame)) + " observed_frame_ms=" + Number(Time.unscaledDeltaTime * 1000d) + " catalog_load_wait_ms=" + Number(catalog?.LoadWaitMs ?? 0) + " catalog_prepare_ms=" + Number(catalog?.PreparationMs ?? 0));
+            }
+        }
+    }
+}

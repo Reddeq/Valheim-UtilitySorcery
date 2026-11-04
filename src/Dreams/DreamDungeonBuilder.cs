@@ -13,165 +13,191 @@ namespace ReddeqsUtilitySorcery.Dreams
         private readonly ManualLogSource log;
         private readonly DreamRoomCatalog catalog;
         internal DreamDungeonBuilder(ManualLogSource log)
-        { this.log=log;catalog=new DreamRoomCatalog(log);PrefabManager.OnVanillaPrefabsAvailable+=Register; }
+        { this.log = log; catalog = new DreamRoomCatalog(log); PrefabManager.OnVanillaPrefabsAvailable += Register; }
         private void Register()
         {
             try
             {
-                var root=PrefabManager.Instance.CreateEmptyPrefab(SorceryPrefabIds.World.DreamRoom,true);
+                var root = PrefabManager.Instance.CreateEmptyPrefab(SorceryPrefabIds.World.DreamRoom, true);
                 UnityEngine.Object.DestroyImmediate(root.GetComponent<Collider>());
                 UnityEngine.Object.DestroyImmediate(root.GetComponent<Renderer>());
                 UnityEngine.Object.DestroyImmediate(root.GetComponent<MeshFilter>());
-                var view=root.GetComponent<ZNetView>();view.m_persistent=true;view.m_type=ZDO.ObjectType.Solid;
+                var view = root.GetComponent<ZNetView>(); view.m_persistent = true; view.m_type = ZDO.ObjectType.Solid;
                 root.AddComponent<DreamRoom>();
-                PrefabManager.Instance.AddPrefab(new CustomPrefab(root,false));
+                PrefabManager.Instance.AddPrefab(new CustomPrefab(root, false));
                 log.LogInfo("[DreamFloor] Registered procedural floor root.");
             }
-            catch(Exception error) {log.LogError("[DreamFloor] Root registration failed: "+error);}
-            finally {PrefabManager.OnVanillaPrefabsAvailable-=Register;}
+            catch (Exception error) { log.LogError("[DreamFloor] Root registration failed: " + error); }
+            finally { PrefabManager.OnVanillaPrefabsAvailable -= Register; }
         }
-        public void Dispose() {PrefabManager.OnVanillaPrefabsAvailable-=Register;catalog.Dispose();}
+        public void Dispose() { PrefabManager.OnVanillaPrefabsAvailable -= Register; catalog.Dispose(); }
     }
     public sealed class DreamRoom : MonoBehaviour
     {
-        internal ZDO Data {get;private set;}
-        internal DreamFloorLayout Layout {get;private set;}
-        internal bool Ready {get;private set;}
-        internal readonly System.Collections.Generic.List<GameObject> CapGeometry=new System.Collections.Generic.List<GameObject>();
+        internal ZDO Data { get; private set; }
+        internal DreamFloorLayout Layout { get; private set; }
+        internal bool Ready { get; private set; }
+        internal readonly System.Collections.Generic.List<GameObject> CapGeometry = new System.Collections.Generic.List<GameObject>();
         private bool failed;
+        private long preparationStarted;
         internal string FailureReason { get; private set; }
         private string runId;
-        private static readonly System.Collections.Generic.Dictionary<string,DreamRoom> Loaded = new System.Collections.Generic.Dictionary<string,DreamRoom>();
+        private static readonly System.Collections.Generic.Dictionary<string, DreamRoom> Loaded = new System.Collections.Generic.Dictionary<string, DreamRoom>();
         private void OnDestroy()
         {
-            if(runId!=null && Loaded.TryGetValue(runId,out var current) && current==this)
+            if (runId != null && Loaded.TryGetValue(runId, out var current) && current == this)
                 Loaded.Remove(runId);
         }
         private void Update()
         {
-            if(Ready || failed) return;
-            var view=GetComponent<ZNetView>();
-            if(!view || !view.IsValid()) return;
-            Data=view.GetZDO();
-            if(!Data.GetBool(DreamFloorManager.CompleteTag,false)) return;
-            var catalog=DreamRoomCatalog.Current;catalog?.Poll();
-            if(catalog?.Ready!=true) return;
+            if (Ready || failed || measurement) return;
+            var view = GetComponent<ZNetView>();
+            if (!view || !view.IsValid()) return;
+            Data = view.GetZDO();
+            if (!Data.GetBool(DreamFloorManager.CompleteTag, false)) return;
+            if (preparationStarted == 0) preparationStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+            var catalog = DreamRoomCatalog.Current; catalog?.Poll();
+            if (catalog?.Ready != true) return;
             try
             {
-                runId=Data.GetString(DreamFloorManager.RunTag,"");
-                if(Loaded.TryGetValue(runId,out var newer) && newer && newer.Data.GetInt(DreamFloorManager.RevisionTag,0)>Data.GetInt(DreamFloorManager.RevisionTag,0))
-                {failed=true;gameObject.SetActive(false);return;}
-                Layout=DreamCodec.Decode<DreamFloorLayout>(Data.GetString(SorceryZdoKeys.Dream.Layout,""));
+                runId = Data.GetString(DreamFloorManager.RunTag, "");
+                if (Loaded.TryGetValue(runId, out var newer) && newer && newer.Data.GetInt(DreamFloorManager.RevisionTag, 0) > Data.GetInt(DreamFloorManager.RevisionTag, 0))
+                { failed = true; gameObject.SetActive(false); return; }
+                Layout = DreamCodec.Decode<DreamFloorLayout>(Data.GetString(SorceryZdoKeys.Dream.Layout, ""));
                 DreamFloorPlanner.Validate(Layout);
-                if(Layout.floor!=Data.GetInt(DreamFloorManager.FloorTag,0)) throw new InvalidOperationException("Mismatched floor layout.");
-                foreach(var room in Layout.rooms)
+                if (Layout.floor != Data.GetInt(DreamFloorManager.FloorTag, 0)) throw new InvalidOperationException("Mismatched floor layout.");
+                var profile = new DreamPreparationProfile(Layout, readyStarted: preparationStarted);
+                BuildGeometry(catalog, profile);
+                var id = Data.GetString(DreamFloorManager.RunTag, "");
+                Loaded.TryGetValue(id, out var previous);
+                if (previous && previous != this) previous.gameObject.SetActive(false);
+                using (profile.Measure(DreamStage.Sync)) Physics.SyncTransforms();
+                if (!DreamFloorTraversal.Validate(this, out var failure, profile))
                 {
-                    var model=catalog.Instantiate(room.room,transform);
-                    model.transform.localPosition=room.position;model.transform.localRotation=Quaternion.Euler(0,room.turn*90,0);
+                    if (previous && previous != this) previous.gameObject.SetActive(true);
+                    profile.Finish(false);
+                    throw new InvalidOperationException("Physical room traversal validation failed: " + failure);
                 }
-                var material=PrefabManager.Instance.GetPrefab("wood_floor").GetComponentInChildren<Renderer>(true).sharedMaterial;
+                Ready = true; Loaded[id] = this; profile.Finish(true);
+            }
+            catch (Exception error)
+            { failed = true; FailureReason = error.Message; UnityEngine.Debug.LogError("[UtilitySorcery DreamFloor] Floor geometry unavailable: " + error); }
+        }
+        private bool measurement;
+        private void BuildGeometry(DreamRoomCatalog catalog, DreamPreparationProfile profile)
+        {
+            var material = PrefabManager.Instance.GetPrefab("wood_floor").GetComponentInChildren<Renderer>(true).sharedMaterial;
+            using (profile.Measure(DreamStage.Rooms))
+            {
+                foreach (var room in Layout.rooms)
+                {
+                    var model = catalog.Instantiate(room.room, transform);
+                    model.transform.localPosition = room.position; model.transform.localRotation = Quaternion.Euler(0, room.turn * 90, 0);
+                }
+
                 // Persisted v1/v2 floors still have six-metre gaps. New floors join
                 // native ports directly and need neither adapters nor portal frames.
-                if(Layout.generator<3)
-                    for(int i=1;i<Layout.rooms.Count;i++)
+                if (Layout.generator < 3)
+                    for (int i = 1; i < Layout.rooms.Count; i++)
                     {
-                        var room=Layout.rooms[i];var parent=Layout.rooms[room.parent];
-                        var a=DreamFloorPlanner.Port(parent,room.parentPort);
-                        var direction=(parent.turn+DreamFloorPlanner.Definition(parent.room).ports[room.parentPort].outward)%4;
-                        var adapter=UnityEngine.Object.Instantiate(catalog.Adapter,transform,false);
-                        adapter.transform.localPosition=a;adapter.transform.localRotation=Quaternion.Euler(0,direction*90,0);
-                        Frame(room,room.port,material);Frame(parent,room.parentPort,material);
+                        var room = Layout.rooms[i]; var parent = Layout.rooms[room.parent];
+                        var a = DreamFloorPlanner.Port(parent, room.parentPort);
+                        var direction = (parent.turn + DreamFloorPlanner.Definition(parent.room).ports[room.parentPort].outward) % 4;
+                        var adapter = UnityEngine.Object.Instantiate(catalog.Adapter, transform, false);
+                        adapter.transform.localPosition = a; adapter.transform.localRotation = Quaternion.Euler(0, direction * 90, 0);
+                        Frame(room, room.port, material); Frame(parent, room.parentPort, material);
                     }
-                foreach(var cap in Layout.caps)
+            }
+            using (profile.Measure(DreamStage.Caps))
+            {
+                foreach (var cap in Layout.caps)
                 {
-                    var placement=DreamEndCaps.Placement(Layout.rooms[cap.room],cap.port);
-                    var model=catalog.Instantiate(placement.room,transform);
-                    model.transform.localPosition=placement.position;model.transform.localRotation=Quaternion.Euler(0,placement.turn*90,0);
+                    var placement = DreamEndCaps.Placement(Layout.rooms[cap.room], cap.port);
+                    var model = catalog.Instantiate(placement.room, transform);
+                    model.transform.localPosition = placement.position; model.transform.localRotation = Quaternion.Euler(0, placement.turn * 90, 0);
                     CapGeometry.Add(model);
                 }
-                var exitRoom=Layout.rooms[Layout.exit];
-                var side=(Vector3)DreamFloorPlanner.Rotate(DreamFloorPlanner.P(1,0,0),exitRoom.turn);
-                var entryDirection=(exitRoom.turn+DreamFloorPlanner.Definition(exitRoom.room).ports[exitRoom.port].outward)%4;
-                var veg=UnityEngine.Object.Instantiate(catalog.Vegvisir,transform,false);
-                veg.name="Dream next floor";veg.transform.localPosition=(Vector3)Layout.next+side*DreamExitPresentation.RuneSide;
-                veg.transform.localRotation=Quaternion.Euler(0,((entryDirection+2)%4)*90,0);
-                veg.AddComponent<DreamNextFloor>();
-                Block(transform,"Dream wake",(Vector3)Layout.wake+side*DreamExitPresentation.WakeSide+new Vector3(0,.275f,0),new Vector3(.25f,.55f,.25f),material).AddComponent<DreamExit>();
-                var id=Data.GetString(DreamFloorManager.RunTag,"");
-                Loaded.TryGetValue(id,out var previous);
-                if(previous && previous!=this) previous.gameObject.SetActive(false);
-                Physics.SyncTransforms();
-                if(!DreamFloorTraversal.Validate(this,out var failure))
-                {
-                    if(previous && previous!=this) previous.gameObject.SetActive(true);
-                    throw new InvalidOperationException("Physical room traversal validation failed: "+failure);
-                }
-                Ready=true;Loaded[id]=this;
             }
-            catch(Exception error)
-            {failed=true;FailureReason=error.Message;UnityEngine.Debug.LogError("[UtilitySorcery DreamFloor] Floor geometry unavailable: "+error);}
+            using (profile.Measure(DreamStage.Exits))
+            {
+                var exitRoom = Layout.rooms[Layout.exit];
+                var side = (Vector3)DreamFloorPlanner.Rotate(DreamFloorPlanner.P(1, 0, 0), exitRoom.turn);
+                var entryDirection = (exitRoom.turn + DreamFloorPlanner.Definition(exitRoom.room).ports[exitRoom.port].outward) % 4;
+                var veg = UnityEngine.Object.Instantiate(catalog.Vegvisir, transform, false);
+                veg.name = "Dream next floor"; veg.transform.localPosition = (Vector3)Layout.next + side * DreamExitPresentation.RuneSide;
+                veg.transform.localRotation = Quaternion.Euler(0, ((entryDirection + 2) % 4) * 90, 0);
+                veg.AddComponent<DreamNextFloor>();
+                Block(transform, "Dream wake", (Vector3)Layout.wake + side * DreamExitPresentation.WakeSide + new Vector3(0, .275f, 0), new Vector3(.25f, .55f, .25f), material).AddComponent<DreamExit>();
+            }
+        }
+        internal static DreamRoom Measurement(DreamFloorLayout layout, Vector3 position, DreamPreparationProfile profile)
+        {
+            var root = new GameObject("Dream profiling geometry"); root.transform.position = position;
+            var room = root.AddComponent<DreamRoom>(); room.measurement = true; room.Layout = layout;
+            try { room.BuildGeometry(DreamRoomCatalog.Current, profile); return room; }
+            catch { UnityEngine.Object.DestroyImmediate(root); throw; }
         }
         internal static GameObject CreateAdapter(Transform parent)
         {
-            var material=PrefabManager.Instance.GetPrefab("wood_floor").GetComponentInChildren<Renderer>(true).sharedMaterial;
-            var adapter=new GameObject(SorceryPrefabIds.World.DreamTransition);adapter.transform.SetParent(parent,false);
-            Block(adapter.transform,"Floor",new Vector3(0,-.125f,3),new Vector3(3,.25f,6.1f),material);
-            Block(adapter.transform,"Ceiling",new Vector3(0,3.625f,3),new Vector3(3,.25f,6.1f),material);
-            Block(adapter.transform,"Wall",new Vector3(-1.4f,1.75f,3),new Vector3(.25f,3.5f,6.1f),material);
-            Block(adapter.transform,"Wall",new Vector3(1.4f,1.75f,3),new Vector3(.25f,3.5f,6.1f),material);
+            var material = PrefabManager.Instance.GetPrefab("wood_floor").GetComponentInChildren<Renderer>(true).sharedMaterial;
+            var adapter = new GameObject(SorceryPrefabIds.World.DreamTransition); adapter.transform.SetParent(parent, false);
+            Block(adapter.transform, "Floor", new Vector3(0, -.125f, 3), new Vector3(3, .25f, 6.1f), material);
+            Block(adapter.transform, "Ceiling", new Vector3(0, 3.625f, 3), new Vector3(3, .25f, 6.1f), material);
+            Block(adapter.transform, "Wall", new Vector3(-1.4f, 1.75f, 3), new Vector3(.25f, 3.5f, 6.1f), material);
+            Block(adapter.transform, "Wall", new Vector3(1.4f, 1.75f, 3), new Vector3(.25f, 3.5f, 6.1f), material);
             return adapter;
         }
-        private void Frame(DreamPlacement room,int port,Material material)
+        private void Frame(DreamPlacement room, int port, Material material)
         {
-            var def=DreamFloorPlanner.Definition(room.room);var p=def.ports[port];
-            var frame=new GameObject("Dream portal frame");frame.transform.SetParent(transform,false);
-            frame.transform.localPosition=DreamFloorPlanner.Port(room,port);
-            frame.transform.localRotation=Quaternion.Euler(0,(room.turn+p.outward)*90,0);
-            var corners=new System.Collections.Generic.List<DreamPoint>();
-            foreach(int x in new[]{-1,1})foreach(int z in new[]{-1,1})
-                corners.Add(DreamFloorPlanner.Rotate(DreamFloorPlanner.Sub(DreamFloorPlanner.P(x*def.size.x/2,0,z*def.size.z/2),p.point),-p.outward));
-            float minX=float.MaxValue,maxX=float.MinValue;
-            foreach(var corner in corners){minX=Mathf.Min(minX,corner.x);maxX=Mathf.Max(maxX,corner.x);}
-            float minY=-def.size.y/2-p.point.y,maxY=def.size.y/2-p.point.y;
-            void Panel(float left,float right,float bottom,float top)
+            var def = DreamFloorPlanner.Definition(room.room); var p = def.ports[port];
+            var frame = new GameObject("Dream portal frame"); frame.transform.SetParent(transform, false);
+            frame.transform.localPosition = DreamFloorPlanner.Port(room, port);
+            frame.transform.localRotation = Quaternion.Euler(0, (room.turn + p.outward) * 90, 0);
+            var corners = new System.Collections.Generic.List<DreamPoint>();
+            foreach (int x in new[] { -1, 1 }) foreach (int z in new[] { -1, 1 })
+                    corners.Add(DreamFloorPlanner.Rotate(DreamFloorPlanner.Sub(DreamFloorPlanner.P(x * def.size.x / 2, 0, z * def.size.z / 2), p.point), -p.outward));
+            float minX = float.MaxValue, maxX = float.MinValue;
+            foreach (var corner in corners) { minX = Mathf.Min(minX, corner.x); maxX = Mathf.Max(maxX, corner.x); }
+            float minY = -def.size.y / 2 - p.point.y, maxY = def.size.y / 2 - p.point.y;
+            void Panel(float left, float right, float bottom, float top)
             {
-                if(right-left>.01f && top-bottom>.01f)
-                    Block(frame.transform,"Seal",new Vector3((left+right)/2,(bottom+top)/2,0),new Vector3(right-left,top-bottom,.25f),material);
+                if (right - left > .01f && top - bottom > .01f)
+                    Block(frame.transform, "Seal", new Vector3((left + right) / 2, (bottom + top) / 2, 0), new Vector3(right - left, top - bottom, .25f), material);
             }
-            Panel(minX,-1.25f,minY,maxY);Panel(1.25f,maxX,minY,maxY);
-            Panel(-1.25f,1.25f,3.5f,maxY);Panel(-1.25f,1.25f,minY,0);
+            Panel(minX, -1.25f, minY, maxY); Panel(1.25f, maxX, minY, maxY);
+            Panel(-1.25f, 1.25f, 3.5f, maxY); Panel(-1.25f, 1.25f, minY, 0);
         }
-        private static GameObject Block(Transform parent,string name,Vector3 position,Vector3 scale,Material material)
+        private static GameObject Block(Transform parent, string name, Vector3 position, Vector3 scale, Material material)
         {
-            var block=GameObject.CreatePrimitive(PrimitiveType.Cube);block.name=name;block.layer=LayerMask.NameToLayer("piece");
-            block.transform.SetParent(parent,false);block.transform.localPosition=position;block.transform.localScale=scale;
-            block.GetComponent<Renderer>().sharedMaterial=material;return block;
+            var block = GameObject.CreatePrimitive(PrimitiveType.Cube); block.name = name; block.layer = LayerMask.NameToLayer("piece");
+            block.transform.SetParent(parent, false); block.transform.localPosition = position; block.transform.localScale = scale;
+            block.GetComponent<Renderer>().sharedMaterial = material; return block;
         }
-        internal bool Interact(Player player,bool next)
+        internal bool Interact(Player player, bool next)
         {
-            var manager=DreamRunManager.Current;
-            if(!Ready || !manager || !manager.Active || Data.GetString(DreamFloorManager.RunTag,"")!=manager.RunId
-                || Data.GetInt(DreamFloorManager.FloorTag,0)!=manager.Floor
-                || Data.GetInt(DreamFloorManager.RevisionTag,0)!=manager.Revision) return false;
-            var anchor=transform.TransformPoint(next?Layout.next:Layout.wake);
-            if(Vector3.Distance(player.transform.position,anchor)>3.5f) return false;
-            manager.UseExit(next,Data.m_uid);return true;
+            var manager = DreamRunManager.Current;
+            if (!Ready || !manager || !manager.Active || Data.GetString(DreamFloorManager.RunTag, "") != manager.RunId
+                || Data.GetInt(DreamFloorManager.FloorTag, 0) != manager.Floor
+                || Data.GetInt(DreamFloorManager.RevisionTag, 0) != manager.Revision) return false;
+            var anchor = transform.TransformPoint(next ? Layout.next : Layout.wake);
+            if (Vector3.Distance(player.transform.position, anchor) > 3.5f) return false;
+            manager.UseExit(next, Data.m_uid); return true;
         }
     }
-    public sealed class DreamNextFloor : MonoBehaviour,Hoverable,Interactable
+    public sealed class DreamNextFloor : MonoBehaviour, Hoverable, Interactable
     {
-        public float GetHoverOffset()=>0;
-        public string GetHoverName()=>global::Localization.instance.Localize(SorceryLocalizationKeys.Dreams.NextFloor);
-        public string GetHoverText()=>DreamInteractionPrompt.Action(SorceryLocalizationKeys.Dreams.NextFloor);
-        public bool Interact(Humanoid user,bool hold,bool alt)=>!hold && user is Player p && p==Player.m_localPlayer && GetComponentInParent<DreamRoom>().Interact(p,true);
-        public bool UseItem(Humanoid user,ItemDrop.ItemData item)=>false;
+        public float GetHoverOffset() => 0;
+        public string GetHoverName() => global::Localization.instance.Localize(SorceryLocalizationKeys.Dreams.NextFloor);
+        public string GetHoverText() => DreamInteractionPrompt.Action(SorceryLocalizationKeys.Dreams.NextFloor);
+        public bool Interact(Humanoid user, bool hold, bool alt) => !hold && user is Player p && p == Player.m_localPlayer && GetComponentInParent<DreamRoom>().Interact(p, true);
+        public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
     }
-    public sealed class DreamExit : MonoBehaviour,Hoverable,Interactable
+    public sealed class DreamExit : MonoBehaviour, Hoverable, Interactable
     {
-        public float GetHoverOffset()=>0;
-        public string GetHoverName()=>global::Localization.instance.Localize(SorceryLocalizationKeys.Dreams.ExitAction);
-        public string GetHoverText()=>DreamInteractionPrompt.Action(SorceryLocalizationKeys.Dreams.ExitAction);
-        public bool Interact(Humanoid user,bool hold,bool alt)=>!hold && user is Player p && p==Player.m_localPlayer && GetComponentInParent<DreamRoom>().Interact(p,false);
-        public bool UseItem(Humanoid user,ItemDrop.ItemData item)=>false;
+        public float GetHoverOffset() => 0;
+        public string GetHoverName() => global::Localization.instance.Localize(SorceryLocalizationKeys.Dreams.ExitAction);
+        public string GetHoverText() => DreamInteractionPrompt.Action(SorceryLocalizationKeys.Dreams.ExitAction);
+        public bool Interact(Humanoid user, bool hold, bool alt) => !hold && user is Player p && p == Player.m_localPlayer && GetComponentInParent<DreamRoom>().Interact(p, false);
+        public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
     }
 }

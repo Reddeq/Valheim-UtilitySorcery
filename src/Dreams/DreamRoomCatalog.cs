@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Collections.Generic;
 using System.Linq;
 using BepInEx.Logging;
@@ -83,6 +84,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         private GameObject container;
         private bool requested, failed;
         private float deadline;
+        private long loadStarted;
+        internal double LoadWaitMs {get;private set;}
+        internal double PreparationMs {get;private set;}
         internal bool Ready { get; private set; }
         internal GameObject Vegvisir { get; private set; }
         internal GameObject Adapter { get; private set; }
@@ -96,6 +100,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {
                     var rooms=DungeonDB.GetRooms();
                     if(rooms.Count==0) return;
+                    loadStarted=Stopwatch.GetTimestamp();
                     foreach(var def in DreamFloorPlanner.Catalog.Concat(DreamEndCaps.Catalog))
                     {
                         var data=rooms.SingleOrDefault(r=>r.m_prefab.Name==def.prefab)
@@ -109,6 +114,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if(Time.realtimeSinceStartup>deadline) throw new InvalidOperationException("Native room SoftReference load timed out.");
                     return;
                 }
+                LoadWaitMs=(Stopwatch.GetTimestamp()-loadStarted)*1000d/Stopwatch.Frequency;
+                long preparing=Stopwatch.GetTimestamp();
                 var veg=Jotunn.Managers.PrefabManager.Instance.GetPrefab("Vegvisir_Bonemass");
                 if(!veg) throw new InvalidOperationException("Native Vegvisir_Bonemass prefab unavailable.");
                 container=new GameObject("UtilitySorcery Dream geometry catalog"); container.SetActive(false);
@@ -134,7 +141,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 }
                 Vegvisir=DreamExitPresentation.Rune(DreamGeometry.Project(veg.transform,container.transform,true),container.transform);
                 Adapter=DreamRoom.CreateAdapter(container.transform);
-                Ready=true;log.LogInfo("[DreamFloor] Loaded six native rooms and two native endcaps; geometry catalog 1 ready.");
+                PreparationMs=(Stopwatch.GetTimestamp()-preparing)*1000d/Stopwatch.Frequency;
+                Ready=true;log.LogInfo("[DreamFloor] Loaded "+DreamFloorPlanner.Catalog.Length+" native rooms and "+DreamEndCaps.Catalog.Length+" native endcaps; geometry catalog "+DreamFloorPlanner.CatalogVersion+" ready.");
             }
             catch(Exception error) {failed=true;log.LogError("[DreamFloor] Catalog unavailable; entry stays closed: "+error);}
         }

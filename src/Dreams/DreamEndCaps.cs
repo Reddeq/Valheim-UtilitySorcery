@@ -26,7 +26,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 for(float y=.35f;y<p.height-.3f;y+=1)
                     yield return DreamFloorPlanner.Add(origin,DreamFloorPlanner.Rotate(DreamFloorPlanner.P(side*p.width/2,y,0),turn));
         }
-        internal static bool Validate(DreamRoom room,out string failure)
+        internal static bool Validate(DreamRoom room,out string failure,DreamPreparationProfile profile=null)
         {
             failure=null;
             if(room.CapGeometry.Count!=room.Layout.caps.Count)
@@ -45,7 +45,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 foreach(var sample in Samples(placement,saved.port))
                 {
                     var ray=new Ray(room.transform.position+(Vector3)sample-forward*reach,forward);
-                    if(colliders.Any(c=>c.Raycast(ray,out _,reach*2)))continue;
+                    if(colliders.Any(c=>profile!=null?profile.ColliderRaycast(c,ray,reach*2):c.Raycast(ray,out _,reach*2)))continue;
                     failure="Open endcap at room="+saved.room+" port="+saved.port+" model="+room.CapGeometry[i].name+" sample="+((Vector3)sample);
                     return false;
                 }

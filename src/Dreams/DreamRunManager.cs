@@ -65,6 +65,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private void Update()
         {
             if (debugEnabled == null) return;
+            DreamPreparationProfile.Flush();
             if (!ZNet.instance || !ZNetScene.instance || ZRoutedRpc.instance == null)
             { if (router != null) ResetWorld(); return; }
             if (router != ZRoutedRpc.instance)
@@ -390,6 +391,13 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!DebugAllowed) { Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.DebugDenied); return; }
             switch (operation)
             {
+                case "profile":
+                    DreamPreparationProfile.Enabled=!DreamPreparationProfile.Enabled;
+                    log.LogInfo("[DreamProfile] Capture="+DreamPreparationProfile.Enabled+"; profilebench compares identical native geometry.");break;
+                case "profilebench":
+                    if(!Teleport.Protected)DreamProfilingBench.Run(server?.Store,run?.layout);
+                    else log.LogWarning("[DreamProfile] Wait for the active transition to finish before benchmarking.");
+                    break;
                 case "potion": Request("potion"); break;
                 case "create": if (initialized && context == null && !brokenArchive) Request("create"); break;
                 case "enter": if (initialized && context == null && !brokenArchive) Request("enter", p => { p.Write(default(ZDOID)); p.Write(true); }); break;
