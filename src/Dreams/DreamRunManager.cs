@@ -411,8 +411,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     }
                     break;
                 case "seedcheck":
-                    if(run?.layout!=null) log.LogInfo("[DreamFloor] Current seed reproduces saved layout="
-                        +(DreamCodec.Encode(DreamFloorPlanner.Generate(run.seed,run.floor))==DreamCodec.Encode(run.layout)));
+                    if(run?.layout!=null)log.LogInfo("[DreamFloor] "+DreamFloorPlanner.SeedCheck(run.layout));
                     break;
                 case "list": Request("region"); break;
                 case "status": log.LogInfo("[DreamRun] RunId=" + run?.id + " world=" + run?.world + " floor=" + run?.floor + " state=" + run?.state

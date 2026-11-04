@@ -81,7 +81,7 @@ internal static class DreamFloorChecks
         catch(InvalidDataException) {check(true,"Direct-join version rejects a saved six-metre gap without silently moving rooms");}
         int maximumAttempts=0;var selectedThemes=new System.Collections.Generic.HashSet<Room.Theme>();
         var rotations=new System.Collections.Generic.HashSet<int>();
-        for(int seed=0;seed<100;seed++)
+        for(int seed=0;seed<1000;seed++)
         {
             var layout=DreamFloorPlanner.Generate(seed,1);
             DreamFloorPlanner.Validate(layout);
@@ -106,9 +106,9 @@ internal static class DreamFloorChecks
             var next=DreamFloorPlanner.Generate(seed,2);
             check(DreamCodec.Encode(next)!=DreamCodec.Encode(layout),"Seed "+seed+": next floor participates in generation seed");
         }
-        check(rotations.SetEquals(new[]{0,1,2,3}),"Direct native joins cover all four cardinal rotations across 100 seeds");
-        check(selectedThemes.SetEquals(new[]{Room.Theme.ForestCrypt,Room.Theme.SunkenCrypt}),"Random floor selection covers both native sets across 100 seeds");
-        System.Console.WriteLine("100 seeds: maximum successful retry index="+maximumAttempts);
+        check(rotations.SetEquals(new[]{0,1,2,3}),"Direct native joins cover all four cardinal rotations across 1000 seeds");
+        check(selectedThemes.SetEquals(new[]{Room.Theme.ForestCrypt,Room.Theme.SunkenCrypt}),"Random floor selection covers both native sets across 1000 seeds");
+        System.Console.WriteLine("1000 seeds: maximum successful retry index="+maximumAttempts);
         var sample=DreamFloorPlanner.Generate(77,1);
         void Reject(Action<DreamFloorLayout> mutate,string description)
         {
@@ -121,7 +121,7 @@ internal static class DreamFloorChecks
             state=DreamRunState.Active,character=new DreamCharacterState {inventory="AQID",health=25,maxHealth=25,stamina=50,maxStamina=50}};
         var old=DreamCodec.Copy(run);
         DreamRunRules.Advance(run,DreamCodec.Copy(run.character),1);
-        check(run.layout.generator==3 && DreamFloorPlanner.Volumes(run.layout).Count()==run.layout.rooms.Count
+        check(run.layout.generator==DreamFloorPlanner.GeneratorVersion && DreamFloorPlanner.Volumes(run.layout).Count()==run.layout.rooms.Count
             && run.id==old.id && run.character.inventory==old.character.inventory,
             "Advancing a saved old floor creates a direct-join floor and preserves run identity and inventory");
         run.previousFloor=old;

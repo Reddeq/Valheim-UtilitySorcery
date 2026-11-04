@@ -63,7 +63,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     // Pure cardinal geometry. The same saved placements are used on every peer.
     internal static class DreamFloorPlanner
     {
-        internal const int GeneratorVersion = 3, CatalogVersion = 1;
+        internal const int GeneratorVersion = 4, CatalogVersion = 1;
         private const float SavedAdapterLength = 6;
         internal const float RegionHalfSize = 128;
         internal static readonly DreamRoomDefinition[] Catalog =
@@ -109,66 +109,83 @@ namespace ReddeqsUtilitySorcery.Dreams
             return new DreamVolume { min=P(Math.Min(a.x,b.x)-(alongX?0:1.5f),a.y-.25f,Math.Min(a.z,b.z)-(alongX?1.5f:0)),
                 max=P(Math.Max(a.x,b.x)+(alongX?0:1.5f),a.y+3.75f,Math.Max(a.z,b.z)+(alongX?1.5f:0)) };
         }
-        private sealed class Rng
+        internal static DreamFloorLayout Generate(int seed,int floor) => GenerateCore(seed,floor,0);
+        // Only administrator measurements use larger layouts; persistence still accepts 6-10.
+        internal static DreamFloorLayout MeasurementLayout(int seed,int count)
         {
-            private uint state;
-            internal Rng(int seed) { state=unchecked((uint)seed)|1u; }
-            internal int Next(int n) { state^=state<<13; state^=state>>17; state^=state<<5; return (int)(state%(uint)n); }
+            if(count!=20 && count!=40)throw new ArgumentOutOfRangeException(nameof(count));
+            return GenerateCore(seed,1,count);
         }
-        internal static DreamFloorLayout Generate(int seed, int floor)
+        private static double Weight(DreamFloorLayout layout,DreamPlacement parent,DreamRoomDefinition candidate)
         {
-            int baseSeed=unchecked(seed ^ floor*73856093 ^ GeneratorVersion*19349663 ^ CatalogVersion*1640531513);
+            double weight=candidate.weight;
+            if(parent.room==candidate.id)
+            {
+                weight*=.35;
+                if(parent.parent>=0 && layout.rooms[parent.parent].room==candidate.id)weight*=.35;
+            }
+            return weight;
+        }
+        private static DreamFloorLayout GenerateCore(int seed,int floor,int measurementCount)
+        {
+            ulong baseSeed=unchecked(((ulong)(uint)floor<<32)|(uint)seed);
+            baseSeed^=unchecked((ulong)GeneratorVersion*0xD6E8FEB86659FD93UL^(ulong)CatalogVersion*0xA0761D6478BD642FUL);
             var themes=Catalog.Select(d=>d.theme).Distinct().ToArray();
-            var theme=themes[new Rng(baseSeed).Next(themes.Length)];
-            var options=Catalog.Where(d=>d.theme==theme).ToArray();
-            var entrance=options[0];
+            var theme=themes[new DreamRandom(baseSeed).Next(themes.Length)];
+            var options=Catalog.Where(d=>d.theme==theme).ToArray();var entrance=options[0];
             for(int attempt=0;attempt<24;attempt++)
             {
-                var rng=new Rng(unchecked(baseSeed ^ attempt*83492791));
+                var rng=new DreamRandom(unchecked(baseSeed+(ulong)attempt*0x9E3779B97F4A7C15UL));
                 var result=new DreamFloorLayout {seed=seed,floor=floor,attempt=attempt};
                 result.rooms.Add(new DreamPlacement {room=entrance.id,position=P(0,-entrance.ports[0].point.y,0)});
-                int target=6+rng.Next(5);
+                int target=measurementCount>0?measurementCount:6+rng.Next(5);
+                int mainCount=measurementCount>0?Math.Min(12,target/2+1):Math.Min(target-1,5+rng.Next(3)),mainDepth=mainCount-1;
                 var open=new List<(int room,int port)>();
-                for(int p=0;p<entrance.ports.Length;p++) open.Add((0,p));
-                for(int tries=0;result.rooms.Count<target && tries<500 && open.Count>0;tries++)
+                for(int p=0;p<entrance.ports.Length;p++)open.Add((0,p));
+                for(int tries=0;result.rooms.Count<target && tries<(measurementCount>0?5000:500) && open.Count>0;tries++)
                 {
-                    int selected=rng.Next(open.Count); var source=open[selected]; var parent=result.rooms[source.room];
-                    double ticket=rng.Next(1000000)/1000000.0*options.Sum(d=>d.weight);
-                    var def=options[0];
-                    foreach(var option in options) { ticket-=option.weight; if(ticket<0) {def=option;break;} }
+                    bool main=result.rooms.Count<mainCount;
+                    var eligible=Enumerable.Range(0,open.Count).Where(i=>main ? open[i].room==result.rooms.Count-1
+                        : Depth(result,open[i].room)<mainDepth-1).ToArray();
+                    if(eligible.Length==0)break;
+                    int selected=eligible[rng.Next(eligible.Length)];var source=open[selected];var parent=result.rooms[source.room];
+                    var candidates=options.Where(d=>!main || result.rooms.Count!=mainCount-1 || d.exitAllowed).ToArray();
+                    if(candidates.Length==0)break;
+                    double ticket=rng.Next(1000000)/1000000.0*candidates.Sum(d=>Weight(result,parent,d));
+                    var def=candidates[0];
+                    foreach(var option in candidates){ticket-=Weight(result,parent,option);if(ticket<0){def=option;break;}}
                     int port=rng.Next(def.ports.Length);
-                    var parentDef=Definition(parent.room); var from=parentDef.ports[source.port]; var to=def.ports[port];
-                    if(from.type!=to.type || Math.Min(from.width,to.width)<1.2f || Math.Min(from.height,to.height)<2) {result.rejected++;continue;}
-                    int direction=(parent.turn+from.outward)%4;
-                    int turn=(direction+2-to.outward+4)%4;
-                    if(!def.allowQuarterTurns && turn!=0) {result.rejected++;continue;}
-                    var point=Port(parent,source.port);
-                    var placement=new DreamPlacement {room=def.id,turn=turn,position=Sub(point,Rotate(to.point,turn)),
+                    var parentDef=Definition(parent.room);var from=parentDef.ports[source.port];var to=def.ports[port];
+                    if(from.type!=to.type || Math.Min(from.width,to.width)<1.2f || Math.Min(from.height,to.height)<2){result.rejected++;continue;}
+                    int direction=(parent.turn+from.outward)%4,turn=(direction+2-to.outward+4)%4;
+                    if(!def.allowQuarterTurns && turn!=0){result.rejected++;continue;}
+                    var placement=new DreamPlacement {room=def.id,turn=turn,position=Sub(Port(parent,source.port),Rotate(to.point,turn)),
                         parent=source.room,parentPort=source.port,port=port};
                     var box=Box(placement);
-                    if(!InRegion(box) || result.rooms.Any(r=>Box(r).Intersects(box))) {result.rejected++;continue;}
-                    result.rooms.Add(placement); int index=result.rooms.Count-1;
-                    open.RemoveAt(selected);
-                    for(int i=0;i<def.ports.Length;i++) if(i!=port) open.Add((index,i));
+                    if(!InRegion(box) || result.rooms.Any(r=>Box(r).Intersects(box))){result.rejected++;continue;}
+                    result.rooms.Add(placement);int index=result.rooms.Count-1;open.RemoveAt(selected);
+                    for(int i=0;i<def.ports.Length;i++)if(i!=port)open.Add((index,i));
                 }
-                if(result.rooms.Count<target) continue;
-                int depth=0;
-                for(int i=1;i<result.rooms.Count;i++)
-                { int d=Depth(result,i); if(d>depth && Definition(result.rooms[i].room).exitAllowed) {depth=d;result.exit=i;} }
-                if(depth<3) continue;
-                result.caps=open.Select(c=>new DreamCap {room=c.room,port=c.port}).ToList();
-                result.spawn=P(0,0.2f,0);
-                var last=result.rooms[result.exit]; var localFloor=Definition(last.room).ports[0].point.y;
-                result.next=Add(last.position,Rotate(P(0,localFloor+0.1f,1.2f),last.turn));
-                result.wake=Add(last.position,Rotate(P(0,localFloor+0.1f,-1.2f),last.turn));
-                result.bounds=Bounds(result);
-                if(!InRegion(result.bounds))continue;
-                Validate(result); return result;
+                if(result.rooms.Count<target)continue;
+                result.exit=mainCount-1;result.caps=open.Select(c=>new DreamCap {room=c.room,port=c.port}).ToList();
+                result.spawn=P(0,.2f,0);
+                var last=result.rooms[result.exit];var localFloor=Definition(last.room).ports[0].point.y;
+                result.next=Add(last.position,Rotate(P(0,localFloor+.1f,1.2f),last.turn));
+                result.wake=Add(last.position,Rotate(P(0,localFloor+.1f,-1.2f),last.turn));
+                result.bounds=Bounds(result);if(!InRegion(result.bounds))continue;
+                ValidateCore(result,measurementCount>0?measurementCount:10);return result;
             }
             throw new InvalidOperationException("Dream floor generation exhausted 24 bounded attempts.");
         }
+        internal static string SeedCheck(DreamFloorLayout layout)
+        {
+            Validate(layout);
+            return layout.generator==GeneratorVersion ? "Current seed reproduces saved layout="
+                +(DreamCodec.Encode(Generate(layout.seed,layout.floor))==DreamCodec.Encode(layout))
+                : "Saved layout is valid; generator="+layout.generator+"; regeneration of this historical version is unavailable.";
+        }
         internal static int Depth(DreamFloorLayout layout,int room)
-        { int depth=0; while(room>0) { room=layout.rooms[room].parent; if(++depth>10) throw new InvalidDataException("Cyclic floor graph."); } return depth; }
+        { int depth=0; while(room>0) { room=layout.rooms[room].parent; if(++depth>layout.rooms.Count) throw new InvalidDataException("Cyclic floor graph."); } return depth; }
         private static bool InRegion(DreamVolume box) => box.min.x>=-RegionHalfSize && box.max.x<=RegionHalfSize
             && box.min.z>=-RegionHalfSize && box.max.z<=RegionHalfSize && box.min.y>=-12 && box.max.y<=20;
         private static DreamVolume Bounds(DreamFloorLayout layout)
@@ -177,10 +194,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             return new DreamVolume {min=P(boxes.Min(b=>b.min.x)-1,boxes.Min(b=>b.min.y)-1,boxes.Min(b=>b.min.z)-1),
                 max=P(boxes.Max(b=>b.max.x)+1,boxes.Max(b=>b.max.y)+1,boxes.Max(b=>b.max.z)+1)};
         }
-        internal static void Validate(DreamFloorLayout layout)
+        internal static void Validate(DreamFloorLayout layout) => ValidateCore(layout,10);
+        private static void ValidateCore(DreamFloorLayout layout,int maximumRooms)
         {
             if(layout==null || layout.version!=1 || (layout.generator<1 || layout.generator>GeneratorVersion) || layout.catalog!=CatalogVersion || layout.floor<1
-                || layout.rooms==null || layout.rooms.Count<6 || layout.rooms.Count>10 || layout.exit<1 || layout.exit>=layout.rooms.Count
+                || layout.rooms==null || layout.rooms.Count<6 || layout.rooms.Count>maximumRooms || layout.exit<1 || layout.exit>=layout.rooms.Count
                 || layout.caps==null || layout.bounds==null || !layout.bounds.min.Finite || !layout.bounds.max.Finite
                 || !layout.spawn.Finite || !layout.next.Finite || !layout.wake.Finite) throw new InvalidDataException("Unsupported dream layout.");
             var used=new HashSet<string>(); var links=new List<DreamVolume>();
