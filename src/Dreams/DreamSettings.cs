@@ -7,7 +7,6 @@ namespace ReddeqsUtilitySorcery.Dreams
     {
         internal const float PotionDuration = 180f;
         internal const float TransitionTimeout = 20f;
-        internal const int InstanceCount = 2;
-        internal static Vector3 Position(int slot) => new Vector3(32 + slot % 4 * 1024, 5000, 32 + slot / 4 * 1024);
+        internal static Vector3 Position(int slot) => DreamRegionAllocator.Position(slot);
     }
 }

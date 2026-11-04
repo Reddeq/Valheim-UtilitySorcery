@@ -37,17 +37,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             var existing = Journal.assignments.Find(a => a.player == player);
             if (existing != null) return existing;
-            for (int slot = 0; slot < DreamSettings.InstanceCount; slot++)
-            {
-                if (Journal.assignments.Exists(a => a.slot == slot)) continue;
-                var assignment = new DreamAssignment { player = player, slot = slot, position = DreamSettings.Position(slot) };
-                if (Journal.assignments.Exists(other => Vector3.Distance(assignment.position, other.position) < 1024) || !Floors.IsVacant(assignment)) continue;
-                Journal.assignments.Add(assignment);
-                try { Save(); } catch { Journal.assignments.Remove(assignment); throw; }
-                return assignment;
-            }
-            throw new InvalidOperationException("No unassigned dream region is available.");
+            var assignment=DreamRegionAllocator.Find(player,Journal.assignments,a=>Floors.IsVacant(a));
+            Journal.assignments.Add(assignment);
+            try {Save();}catch {Journal.assignments.Remove(assignment);throw;}
+            return assignment;
         }
+
         internal void Save() => DreamCodec.AtomicWrite(path, Journal, Validate);
         internal void Transaction(Action mutation)
         {
@@ -65,7 +60,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     || a.position.y < 4000 || a.position.y > 8000 || Math.Abs(a.position.x) > 9500 || Math.Abs(a.position.z) > 9500
                     ) throw new InvalidDataException("Invalid dream assignment.");
                 foreach (var b in journal.assignments)
-                    if (a != b && Math.Sqrt(Math.Pow(a.position.x - b.position.x, 2) + Math.Pow(a.position.z - b.position.z, 2)) < 1024)
+                    if (a != b && DreamRegionAllocator.DistanceSquared(a.position,b.position)<DreamRegionAllocator.Spacing*DreamRegionAllocator.Spacing)
                         throw new InvalidDataException("Dream assignments intersect network visibility ranges.");
             }
             owners.Clear();

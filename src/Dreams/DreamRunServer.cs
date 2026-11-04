@@ -229,6 +229,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (op == "returned" && run.state == DreamRunState.Suspended && DreamTeleportService.Ordinary(character.GetPosition()))
                 { Store.Floors.Clean(run); Reply(sender, "done", request); }
             }
+            catch(DreamRegionUnavailableException e)
+            {log.LogWarning("[DreamRun] "+e.Message);if(request.Length==32)Reply(sender,"full",request);}
             catch (Exception e) { log.LogError("[DreamRun] Request failed sender=" + sender + ": " + e); if (request.Length == 32) Reply(sender, "error", request); }
         }
         private void PrepareFloor(DreamRun run,DreamAssignment assignment)

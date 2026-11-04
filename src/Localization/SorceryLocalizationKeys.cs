@@ -106,6 +106,7 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string Death = "$reddequs_dream_death";
             public const string DebugDenied = "$reddequs_dream_debug_denied";
             public const string EntryFailed = "$reddequs_dream_entry_failed";
+            public const string RegionsFull = "$reddequs_dream_regions_full";
             public const string EntryInvalid = "$reddequs_dream_entry_invalid";
             public const string ExitAction = "$reddequs_dream_exit_action";
             public const string SessionEntered = "$reddequs_dream_session_entered";

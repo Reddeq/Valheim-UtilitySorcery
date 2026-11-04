@@ -220,6 +220,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 ClearRequest();
                 if (operation == "wait") { nextRetry = Time.realtimeSinceStartup + 5; return; }
                 if (operation == "error") { nextRetry = Time.realtimeSinceStartup + 5; Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.EntryFailed); if (context != null) SuspendAndReturn(); return; }
+                if(operation=="full")
+                {nextRetry=Time.realtimeSinceStartup+5;Message(Localization.SorceryLocalizationKeys.Dreams.RegionsFull);if(context!=null)SuspendAndReturn();return;}
                 if (operation == "potion")
                 { player.GetInventory().AddItem(Jotunn.Managers.PrefabManager.Instance.GetPrefab(SorceryPrefabIds.Items.DreamPotion), 1); return; }
                 if (operation == "region") { log.LogInfo(package.ReadString()); return; }

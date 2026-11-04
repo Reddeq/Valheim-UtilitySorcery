@@ -45,6 +45,7 @@ internal static class Program
             DreamLayoutCompatibilityChecks.Run(Check);
             DreamGeneratorV4Checks.Run(Check);
             DreamCatalogChecks.Run(Check);
+            DreamRegionAllocatorChecks.Run(Check);
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
@@ -105,6 +106,7 @@ internal static class Program
         DreamLayoutCompatibilityChecks.Run(Check);
         DreamGeneratorV4Checks.Run(Check);
         DreamCatalogChecks.Run(Check);
+        DreamRegionAllocatorChecks.Run(Check);
         ConcentrationChecks.Run(Check);
         ZeroLevelProgressionChecks.Run(Check);
         TelekinesisProgressionChecks.Run(Check);
