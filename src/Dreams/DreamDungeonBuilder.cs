@@ -25,6 +25,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 UnityEngine.Object.DestroyImmediate(root.GetComponent<MeshFilter>());
                 var view = root.GetComponent<ZNetView>(); view.m_persistent = true; view.m_type = ZDO.ObjectType.Solid;
                 root.AddComponent<DreamRoom>();
+                root.AddComponent<DreamContentView>();
                 PrefabManager.Instance.AddPrefab(new CustomPrefab(root, false));
                 log.LogInfo("[DreamFloor] Registered procedural floor root.");
             }

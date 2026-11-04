@@ -26,6 +26,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private byte[] requestBytes;
         private float deadline, nextRetry, nextSave, nextServerTick;
         private bool entering, returning, initialized, brokenArchive, settlementAuthorized, checkpointFailed, retryFinish;
+        private bool contentPending;
         private float nextSaveError;
         private float nextPermit, nextLifecycleError;
         private int returnAttempt;
@@ -61,6 +62,23 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (ZNet.instance.IsServer()) server?.Track(zdo);
         }
         internal DreamRun DisplayRun => Active && !entering ? run : null;
+        internal bool CanUseContent => DisplayRun?.state == DreamRunState.Active && !returning && pending == null && !Teleport.Protected;
+        internal void UseContent(string operation, string target, int x = -1, int y = -1, int quality = 0)
+        {
+            if (!CanUseContent || run.content == null || !player || player.IsDead() || player.GetHealth() <= 0) return;
+            Teleport.Protect(player);
+            try
+            {
+                Checkpoint(false);
+                contentPending = true;
+                Request(operation, p =>
+                {
+                    p.Write(run.floor); p.Write(run.content.sequence); p.Write(run.checkpoint); p.Write(DreamCodec.Encode(run.character));
+                    p.Write(target); p.Write(x); p.Write(y); p.Write(quality);
+                });
+            }
+            catch { contentPending = false; SuspendAndReturn(false); throw; }
+        }
         internal bool CanResume => initialized && !brokenArchive && run != null && run.state == DreamRunState.Suspended;
         internal bool CanConsume(Player local) => PlayerAuthority.IsLocalOwner(local) && context == null && !returning;
         internal Vector3? OrdinarySavePosition => returning && run != null ? (Vector3?)run.origin : null;
@@ -120,7 +138,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (context != null)
                     {
                         if (run.state == DreamRunState.DeathPending) BeginReturn();
-                        else SuspendAndReturn();
+                        else SuspendAndReturn(!contentPending);
                     }
                 }
                 if (bedEntry.Waiting)
@@ -174,7 +192,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 else DreamCharacterContext.ForgetDestroyed();
             }
             context = null; Teleport.Release(); router = null; server = null; player = null; run = null;
-            entering = returning = initialized = brokenArchive = settlementAuthorized = checkpointFailed = retryFinish = false; ClearRequest();
+            entering = returning = initialized = brokenArchive = settlementAuthorized = checkpointFailed = retryFinish = contentPending = false; ClearRequest();
         }
         internal bool RequestBed(Bed source, Player local)
         {
@@ -205,7 +223,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private void ClearRequest() { pending = pendingOp = null; requestBytes = null; }
         internal void Checkpoint(bool send = true)
         {
-            if (context == null || context.Switching || returning || run == null || player.GetHealth() <= 0) return;
+            if (context == null || context.Switching || returning || contentPending || run == null || player.GetHealth() <= 0) return;
             var validationTiming = DreamPersistenceMetrics.Capture();
             var candidate = DreamCodec.Copy(run);
             candidate.character = DreamCharacterContext.Capture(player); candidate.checkpoint = checked(run.checkpoint + 1);
@@ -214,14 +232,14 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (send && !entering)
             {
                 var package = Packet("checkpoint", Guid.NewGuid().ToString("N"));
-                package.Write(run.checkpoint); package.Write(DreamCodec.Encode(run.character)); Send(package.GetArray());
+                package.Write(run.content?.sequence ?? 0); package.Write(run.checkpoint); package.Write(DreamCodec.Encode(run.character)); Send(package.GetArray());
             }
         }
         private void SendCheckpoint(string op)
         {
             if (pending != null) return;
             Checkpoint(false);
-            Request(op, p => { p.Write(run.checkpoint); p.Write(DreamCodec.Encode(run.character)); });
+            Request(op, p => { p.Write(run.content?.sequence ?? 0); p.Write(run.checkpoint); p.Write(DreamCodec.Encode(run.character)); });
         }
         private void Receive(long sender, ZPackage package)
         {
@@ -232,6 +250,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (request != pending) return;
                 var payload = package.ReadString(); var room = package.ReadZDOID();
                 ClearRequest();
+                if (operation == "contentDenied") { contentPending = false; Teleport.Release(); return; }
                 if (operation == "wait") { nextRetry = Time.realtimeSinceStartup + 5; return; }
                 if (operation == "error") { nextRetry = Time.realtimeSinceStartup + 5; Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.EntryFailed); if (context != null) SuspendAndReturn(); return; }
                 if(operation=="full")
@@ -248,6 +267,16 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (operation == "done") return;
                 var received = DreamCodec.Decode<DreamRun>(payload); DreamPersistence.ValidateRun(received);
                 if (received.player != player.GetPlayerID() || received.world != ZNet.instance.GetWorldUID()) return;
+                if (operation == "content")
+                {
+                    if (!contentPending || received.id != run.id || received.revision != run.revision || received.floor != run.floor
+                        || !received.content.operations.Contains(request)) throw new InvalidOperationException("Mismatched dream operation receipt.");
+                    // Server checkpoint is durable already. If local installation fails,
+                    // return without uploading the old inventory; resume uses the journal.
+                    context.InstallEconomyInventory(received.character);
+                    DreamPersistence.Store(player, received); run = received;
+                    contentPending = false; Teleport.Release(); nextSave = Time.realtimeSinceStartup + 5; return;
+                }
                 MergePreparedCheckpoint(received, run);
                 run = received; initialized = true;
                 if (operation == "created") { DreamPersistence.Store(player, run); log.LogInfo("[DreamRun] Test floor created: " + run.id); return; }
@@ -279,7 +308,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (operation == "settle") { Settle(); return; }
             }
             catch (Exception e)
-            { log.LogError("[DreamRun] Response failed; retaining recovery checkpoint: " + e); if (context != null) SuspendAndReturn(); }
+            { log.LogError("[DreamRun] Response failed; retaining recovery checkpoint: " + e); if (context != null) SuspendAndReturn(!contentPending); }
         }
         private static int SelectedSlot()
         {
@@ -312,9 +341,9 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (run == null || returning) return;
             Teleport.Protect(player); bedEntry.Stop(); ClearRequest();
             if (run.state == DreamRunState.DeathPending || run.state == DreamRunState.RewardPending) { BeginReturn(); return; }
-            try { if (capture) Checkpoint(); run.state = DreamRunState.Suspended; DreamPersistence.Store(player, run); }
+            try { if (capture && !contentPending) Checkpoint(); run.state = DreamRunState.Suspended; DreamPersistence.Store(player, run); }
             catch (Exception e) { log.LogError("[DreamRun] Last valid checkpoint retained during recovery: " + e); }
-            Request("suspend"); BeginReturn();
+            contentPending = false; Request("suspend"); BeginReturn();
         }
         private void BeginReturn()
         {
@@ -399,7 +428,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             try { Checkpoint(false); }
             catch(Exception error)
             { log.LogError("[DreamRun] Transition checkpoint failed; keeping the accepted floor: "+error); SuspendAndReturn(false); return; }
-            Request(operation, p => { p.Write(debug); p.Write(root); if (operation == "next") { p.Write(run.checkpoint); p.Write(DreamCodec.Encode(run.character)); } });
+            Request(operation, p => { p.Write(debug); p.Write(root); if (operation == "next") { p.Write(run.content?.sequence ?? 0); p.Write(run.checkpoint); p.Write(DreamCodec.Encode(run.character)); } });
         }
         internal void DebugCommand(string operation)
         {

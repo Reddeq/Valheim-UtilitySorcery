@@ -89,7 +89,7 @@ internal static class DreamArenaChecks
         check(anotherArena.layout.kind == DreamFloorKind.Arena && anotherArena.seed != run.seed && anotherArena.nextFloorKind == DreamFloorKind.Dungeon,
             "An explicitly scheduled Arena to Arena transition changes its seed and consumes the assignment");
         old = DreamCodec.Copy(run); DreamRunRules.Advance(run, DreamCodec.Copy(run.character), 2); run.previousFloor = old;
-        check(run.layout.kind == DreamFloorKind.Dungeon && run.layout.generator == 4 && run.character.inventory == "AQID", "Arena to Dungeon returns to unchanged generator 4 through shared advancement");
+        check(run.layout.kind == DreamFloorKind.Dungeon && run.layout.generator == DreamFloorPlanner.GeneratorVersion && run.character.inventory == "AQID", "Arena to Dungeon uses the current generator through shared advancement");
         DreamRunRules.RecoverAfterRestart(run);
         check(run.layout.kind == DreamFloorKind.Arena && run.character.inventory == "AQID", "Interrupted Arena to Dungeon transition recovers the exact arena and temporary inventory");
     }

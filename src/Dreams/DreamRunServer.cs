@@ -171,6 +171,31 @@ namespace ReddeqsUtilitySorcery.Dreams
                     Reply(sender, "settle", request, run); return;
                 }
                 if (revision != run.revision) { Reply(sender, "error", request); return; }
+                if (op == "loot")
+                {
+                    var floor = package.ReadInt(); var sequence = package.ReadInt();
+                    var checkpoint = package.ReadLong(); var state = DreamCodec.Decode<DreamCharacterState>(package.ReadString());
+                    var target = package.ReadString(); var x = package.ReadInt(); var y = package.ReadInt(); var quality = package.ReadInt();
+                    if (run.state != DreamRunState.Active || run.floor != floor || run.content == null || target.Length > 32
+                        || character.GetBool(ZDOVars.s_dead, false) || character.GetFloat(ZDOVars.s_health, 0) <= 0)
+                    { Reply(sender, "contentDenied", request); return; }
+                    if (run.content.operations.Contains(request)) { Reply(sender, "content", request, run); return; }
+                    DreamCharacterContext.Validate(state);
+                    if (!DreamContentTransactions.Matches(run, floor, sequence, checkpoint) || !Store.Floors.HasRoot(run)
+                        || !DreamFloorManager.Contains(run, character.GetPosition(), 1) || !DreamFloorManager.Contains(run, state.position, 1))
+                    { Reply(sender, "contentDenied", request); return; }
+                    // Work exclusively on a detached copy. Payment/grant and receipt
+                    // share one atomic journal replacement, before any acknowledgement.
+                    var candidate = DreamCodec.Copy(run);
+                    if (!DreamContentTransactions.Apply(candidate, op, target, x, y, quality, state, character.GetPosition()))
+                    { Reply(sender, "contentDenied", request); return; }
+                    candidate.character = state; candidate.checkpoint = checked(checkpoint + 1);
+                    candidate.content.sequence++; candidate.content.lastOperation = request; candidate.content.operations.Add(request);
+                    candidate.objects = Store.Floors.Snapshot(run);
+                    Store.Transaction(() => Store.Journal.runs[Store.Journal.runs.IndexOf(run)] = candidate);
+                    Store.Floors.PublishContent(candidate);
+                    Reply(sender, "content", request, candidate); return;
+                }
                 bool schedule = op == "arena" || op == "dungeon";
                 if (op == "checkpoint" || op == "ready" || schedule)
                 {
@@ -178,6 +203,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (schedule && (!Admin(sender) || run.state != DreamRunState.Active))
                     { Reply(sender, "error", request); return; }
                     if (run.state != DreamRunState.Active && run.state != DreamRunState.Entering) return;
+                    var sequence = package.ReadInt();
+                    if (sequence != (run.content?.sequence ?? 0)) { if (op != "checkpoint") Reply(sender, "error", request); return; }
                     var checkpoint = package.ReadLong(); var state = DreamCodec.Decode<DreamCharacterState>(package.ReadString());
                     DreamCharacterContext.Validate(state);
                     if (checkpoint <= run.checkpoint || !DreamFloorManager.Contains(run, state.position, 2))
@@ -215,6 +242,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (op == "wake")
                     { Store.Transaction(() => run.state = DreamRunState.RewardPending); Reply(sender, "settle", request, run); return; }
                     if (run.character == null) return;
+                    if (package.ReadInt() != (run.content?.sequence ?? 0)) { Reply(sender, "error", request); return; }
                     var nextCheckpoint = package.ReadLong();
                     var nextCharacter = DreamCodec.Decode<DreamCharacterState>(package.ReadString());
                     DreamCharacterContext.Validate(nextCharacter);
@@ -246,9 +274,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             if(run.layout==null)
             {
                 run.layout=DreamFloorPlanner.Generate(run.seed,run.floor);
+                run.content=DreamLootPlanner.Generate(run.layout);
                 if(run.character!=null) run.character.position=DreamFloorPlanner.Add(run.region,run.layout.spawn);
             }
             run.destination=DreamFloorPlanner.Add(run.region,run.layout.spawn);
+            DreamContentPlacement.Resolve(run);
         }
         private bool AtExit(DreamRun run,ZDOID anchor,Vector3 position,bool next)
         {

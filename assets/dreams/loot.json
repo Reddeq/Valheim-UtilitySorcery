@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "weights": [40, 22, 18, 20],
+  "maximumFinds": 4,
+  "additionalChance": 0.65,
+  "merchantChance": 0.18,
+  "craftsmanChance": 0.18,
+  "tiers": [
+    { "level": 1, "firstFloor": 1, "food": ["CookedMeat", "NeckTailGrilled"], "weapons": ["Club", "SpearFlint", "KnifeFlint"], "equipment": ["ShieldWood", "ArmorRagsChest", "ArmorLeatherLegs"] },
+    { "level": 2, "firstFloor": 4, "food": ["DeerStew", "CarrotSoup"], "weapons": ["SwordBronze", "AxeBronze"], "equipment": ["ShieldBronzeBuckler", "ArmorBronzeChest"] },
+    { "level": 3, "firstFloor": 8, "food": ["Sausages", "TurnipStew"], "weapons": ["MaceIron", "SwordIron"], "equipment": ["ShieldBanded", "ArmorIronChest"] },
+    { "level": 4, "firstFloor": 12, "food": ["WolfMeatSkewer", "WolfJerky"], "weapons": ["SwordSilver", "SpearWolfFang"], "equipment": ["ShieldSilver", "ArmorWolfChest"] },
+    { "level": 5, "firstFloor": 16, "food": ["Bread", "LoxPie"], "weapons": ["SwordBlackmetal", "KnifeBlackMetal"], "equipment": ["ShieldBlackmetal", "ArmorPaddedCuirass"] }
+  ]
+}

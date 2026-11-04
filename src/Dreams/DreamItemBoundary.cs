@@ -26,6 +26,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             return inventory != null && Containers.TryGetValue(inventory, out var scope) ? scope.Run : null;
         }
         internal static bool SameScope(string source, string destination) => (source ?? "") == (destination ?? "");
+        internal static void Bind(Inventory inventory, string run) => Containers.GetValue(inventory, _ => new Scope()).Run = run;
         internal static bool Accepts(string destination, string itemRun) => string.IsNullOrEmpty(itemRun) || !string.IsNullOrEmpty(destination) && destination == itemRun;
         internal static void TagInventory(Inventory inventory)
         {
@@ -100,6 +101,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             private static bool Prefix(Humanoid __instance, GameObject __0)
             {
+                if (TransitionProtected(__instance)) return false;
                 if (!__0) return true;
                 var view = __0.GetComponent<ZNetView>();
                 var itemRun = view && view.IsValid() ? view.GetZDO().GetString(DreamFloorManager.RunTag, "") : "";

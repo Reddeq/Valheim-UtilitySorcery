@@ -94,7 +94,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     // Pure cardinal geometry. The same saved placements are used on every peer.
     internal static class DreamFloorPlanner
     {
-        internal const int GeneratorVersion = 4, CatalogVersion = 1;
+        internal const int GeneratorVersion = 5, CatalogVersion = 1;
         private const float SavedAdapterLength = 6;
         internal const float RegionHalfSize = 128;
         internal static DreamRoomDefinition[] Catalog => DreamCatalogData.Current.Rooms;
@@ -165,7 +165,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                         : Depth(result,open[i].room)<mainDepth-1).ToArray();
                     if(eligible.Length==0)break;
                     int selected=eligible[rng.Next(eligible.Length)];var source=open[selected];var parent=result.rooms[source.room];
-                    var candidates=options.Where(d=>!main || result.rooms.Count!=mainCount-1 || d.exitAllowed).ToArray();
+                    var candidates=options.Where(d=>(result.rooms.Count!=1 || d.kind==DreamRoomKind.Room)
+                        && (!main || result.rooms.Count!=mainCount-1 || d.exitAllowed)).ToArray();
                     if(candidates.Length==0)break;
                     double ticket=rng.Next(1000000)/1000000.0*candidates.Sum(d=>Weight(result,parent,d));
                     var def=candidates[0];

@@ -183,6 +183,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             var state = new DreamCharacterState
             {
                 inventory = Convert.ToBase64String(package.GetArray()), position = player.transform.position,
+                inventoryWidth = player.GetInventory().GetWidth(), inventoryHeight = player.GetInventory().GetHeight(),
                 health = player.GetHealth(), maxHealth = player.GetMaxHealth(), stamina = player.GetStamina(), maxStamina = player.GetMaxStamina(),
                 eitr = player.GetEitr(), maxEitr = player.GetMaxEitr(), concentration = ConcentrationService.Current?.Amount(player) ?? 0,
                 guardianCooldown = player.m_guardianPowerCooldown
@@ -207,6 +208,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (selected != null) Items(inventory).Add(selected);
             var package = new ZPackage(); inventory.Save(package);
             return new DreamCharacterState { inventory = Convert.ToBase64String(package.GetArray()),
+                inventoryWidth = inventory.GetWidth(), inventoryHeight = inventory.GetHeight(),
                 health = player.m_baseHP, maxHealth = player.m_baseHP, stamina = player.m_baseStamina, maxStamina = player.m_baseStamina };
         }
         private static Inventory DecodeInventory(string encoded, Inventory template)
@@ -226,6 +228,25 @@ namespace ReddeqsUtilitySorcery.Dreams
             var inventory = DecodeInventory(state.inventory, player.GetInventory());
             var package = new ZPackage(); inventory.Save(package);
             return Convert.ToBase64String(package.GetArray()) == state.inventory;
+        }
+        internal void InstallEconomyInventory(DreamCharacterState state)
+        {
+            if (!DreamItemsInstalled || Switching) throw new InvalidOperationException("Dream inventory is unavailable.");
+            var target = Player.GetInventory();
+            var decoded = DecodeInventory(state.inventory, target);
+            // Preserve live ItemData references (including the equipped upgrade target).
+            // Server operations only change stack, quality and durability on old items.
+            var items = decoded.GetAllItems().Select(saved =>
+            {
+                var live = target.GetItemAt(saved.m_gridPos.x, saved.m_gridPos.y);
+                if (live == null || live.m_dropPrefab != saved.m_dropPrefab) return saved;
+                live.m_stack = saved.m_stack; live.m_quality = saved.m_quality; live.m_durability = saved.m_durability;
+                return live;
+            }).ToList();
+            Items(target) = items;
+            DreamItemBoundary.TagInventory(target);
+            Changed(target, false, false);
+            SetupVisuals(Player, Player.GetVisEquipment(), false);
         }
         private static List<Player.Food> DecodeFoods(List<DreamFood> saved)
         {
@@ -255,6 +276,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 || state.foods == null || state.effects == null || state.cooldowns == null || state.cooldowns.Count > 64
                 || state.foods.Count > 32 || state.effects.Count > 128 || !state.position.Finite)
                 throw new FormatException("Invalid dream character checkpoint.");
+            if (state.inventoryWidth < 0 || state.inventoryHeight < 0 || state.inventoryWidth > 32 || state.inventoryHeight > 32
+                || (state.inventoryWidth == 0) != (state.inventoryHeight == 0)) throw new FormatException("Invalid dream inventory dimensions.");
             foreach (var value in new[] { state.health, state.maxHealth, state.stamina, state.maxStamina, state.eitr, state.maxEitr, state.concentration, state.guardianCooldown })
                 if (!ConcentrationPool.Valid(value)) throw new FormatException("Invalid dream resource.");
             foreach (var timer in new[] { state.staminaTimer, state.eitrTimer, state.foodTimer, state.foodRegenTimer, state.adrenaline, state.adrenalineTimer, state.adrenalinePower })

@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.Serialization;
+
+namespace ReddeqsUtilitySorcery.Dreams
+{
+    [DataContract]
+    internal sealed class DreamFind
+    {
+        [DataMember] public string id, prefab;
+        [DataMember] public DreamLootCategory category;
+        [DataMember] public int room, amount, tier;
+        [DataMember] public bool taken, guaranteed;
+        [DataMember] public DreamPoint position;
+    }
+    [DataContract]
+    internal sealed class DreamFloorContent
+    {
+        [DataMember] public int version = 1, sequence;
+        [DataMember] public bool placed;
+        [DataMember] public string lastOperation;
+        [DataMember] public List<string> operations = new List<string>();
+        [DataMember] public List<DreamFind> finds = new List<DreamFind>();
+        internal static void Validate(DreamFloorContent content, DreamFloorLayout layout)
+        {
+            if (content == null) return; // Historical floors deliberately remain empty.
+            if (layout?.kind != DreamFloorKind.Dungeon || content.version != 1 || content.sequence < 0
+                || content.finds == null || content.finds.Count > 8 || content.operations == null || content.operations.Count > 512
+                || content.sequence != content.operations.Count || content.operations.Distinct().Count() != content.operations.Count
+                || content.operations.Any(id => !Guid.TryParseExact(id, "N", out _))
+                || content.lastOperation != null && !Guid.TryParseExact(content.lastOperation, "N", out _))
+                throw new InvalidDataException("Invalid dream floor content.");
+            var ids = new HashSet<string>();
+            foreach (var find in content.finds)
+                if (find == null || string.IsNullOrEmpty(find.id) || !ids.Add(find.id) || find.id.Length > 32
+                    || string.IsNullOrEmpty(find.prefab) || !Enum.IsDefined(typeof(DreamLootCategory), find.category)
+                    || find.room < 0 || find.room >= layout.rooms.Count || DreamFloorPlanner.Definition(layout.rooms[find.room].room).kind != DreamRoomKind.Room
+                    || find.amount < 1 || find.amount > 100 || find.tier < 1 || find.tier > DreamLootCatalog.Current.Tier(layout.floor).level
+                    || !find.position.Finite || content.placed && !DreamFloorPlanner.Box(layout.rooms[find.room]).Contains(find.position)
+                    || find.category == DreamLootCategory.Coins && find.prefab != "Coins"
+                    || find.category != DreamLootCategory.Coins && DreamLootCatalog.Current.Technology(find.prefab) != find.tier)
+                    throw new InvalidDataException("Invalid dream find.");
+            if (layout.floor == 1 && (!content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Food && f.tier == 1)
+                || !content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Weapon && f.tier == 1)))
+                throw new InvalidDataException("Dream first-floor guarantees missing.");
+        }
+    }
+    internal static class DreamLootPlanner
+    {
+        internal static DreamFloorContent Generate(DreamFloorLayout layout)
+        {
+            if (layout.kind != DreamFloorKind.Dungeon) return null;
+            var catalog = DreamLootCatalog.Current;
+            var rng = new DreamRandom(unchecked(((ulong)(uint)layout.seed | (ulong)(uint)layout.floor << 32)
+                ^ (ulong)catalog.version * 0xD6E8FEB86659FD93UL));
+            var rooms = Enumerable.Range(0, layout.rooms.Count)
+                .Where(i => DreamFloorPlanner.Definition(layout.rooms[i].room).kind == DreamRoomKind.Room).ToArray();
+            if (rooms.Length == 0) throw new InvalidOperationException("New dream floor has no room for loot.");
+            var content = new DreamFloorContent();
+            void Add(DreamLootCategory category, bool guaranteed)
+            {
+                var tier = catalog.Tier(layout.floor);
+                // Current tier dominates, with a small chance of the previous tier.
+                if (!guaranteed && tier.level > 1 && rng.Next(4) == 0) tier = catalog.tiers[tier.level - 2];
+                var items = tier.Items(category);
+                content.finds.Add(new DreamFind { id = "find-" + content.finds.Count, category = category,
+                    prefab = category == DreamLootCategory.Coins ? "Coins" : items[rng.Next(items.Length)],
+                    amount = category == DreamLootCategory.Coins ? 5 + rng.Next(8) + (tier.level - 1) * 3 : 1,
+                    tier = tier.level, guaranteed = guaranteed,
+                    room = guaranteed ? rooms[0] : rooms[rng.Next(rooms.Length)] });
+            }
+            if (layout.floor == 1) { Add(DreamLootCategory.Food, true); Add(DreamLootCategory.Weapon, true); }
+            int attempts = Math.Min(catalog.maximumFinds - content.finds.Count, Math.Max(2, layout.rooms.Count / 3));
+            for (int i = 0; i < attempts; i++)
+            {
+                if (rng.Next(10000) >= catalog.additionalChance * 10000) continue;
+                int ticket = rng.Next(catalog.weights.Sum()), category = 0;
+                while (ticket >= catalog.weights[category]) ticket -= catalog.weights[category++];
+                Add((DreamLootCategory)category, false);
+            }
+            DreamFloorContent.Validate(content, layout);
+            return content;
+        }
+    }
+}

@@ -19,6 +19,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         private readonly HashSet<ZDOID> tracked = new HashSet<ZDOID>();
         private readonly Dictionary<string,ZDOID> roots = new Dictionary<string,ZDOID>();
         internal bool IsRoot(DreamRun run,ZDOID id) => roots.TryGetValue(run.id+":"+run.revision,out var root) && root==id;
+        internal bool HasRoot(DreamRun run) => roots.TryGetValue(run.id + ":" + run.revision, out var id)
+            && ZDOMan.instance.GetZDO(id)?.GetBool(CompleteTag, false) == true;
         private static readonly AccessTools.FieldRef<ZDOMan, Dictionary<ZDOID, ZDO>> All = AccessTools.FieldRefAccess<ZDOMan, Dictionary<ZDOID, ZDO>>("m_objectsByID");
         internal DreamFloorManager()
         {
@@ -96,6 +98,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             room.SetPrefab(SorceryPrefabIds.World.DreamRoom.GetStableHashCode());
             room.Persistent = true; room.SetType(ZDO.ObjectType.Solid); room.SetRotation(Quaternion.identity);
             room.Set(SorceryZdoKeys.Dream.Layout,DreamCodec.Encode(run.layout));
+            if (run.content != null) room.Set(SorceryZdoKeys.Dream.Content, DreamCodec.Encode(run.content));
             Tag(room, run); room.Set(SeedTag, run.seed); Track(room);
             foreach (var saved in run.objects)
             {
@@ -114,6 +117,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                 +" themes="+string.Join(",",run.layout.rooms.Select(p=>DreamFloorPlanner.Definition(p.room).theme).Distinct())+" depth="+DreamFloorPlanner.Depth(run.layout,run.layout.exit)
                 +" attempt="+run.layout.attempt+" fallback=none");
             return room;
+        }
+        internal void PublishContent(DreamRun run)
+        {
+            if (roots.TryGetValue(run.id + ":" + run.revision, out var id))
+                ZDOMan.instance.GetZDO(id)?.Set(SorceryZdoKeys.Dream.Content, DreamCodec.Encode(run.content));
         }
         internal static void Tag(ZDO zdo, DreamRun run)
         { zdo.Set(RunTag, run.id); zdo.Set(FloorTag, run.floor); zdo.Set(RevisionTag, run.revision);

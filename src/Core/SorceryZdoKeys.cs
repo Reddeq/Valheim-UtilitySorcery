@@ -77,6 +77,7 @@ namespace ReddeqsUtilitySorcery.Core
             public const string Origin = "reddeq.utilitysorcery.zdo.dream.origin";
             public const string Permit = "reddeq.utilitysorcery.zdo.dream.permit";
             public const string Layout = "reddeq.utilitysorcery.zdo.dream.layout";
+            public const string Content = "reddeq.utilitysorcery.zdo.dream.content";
             public const string BoundsMin = "reddeq.utilitysorcery.zdo.dream.bounds_min";
             public const string BoundsMax = "reddeq.utilitysorcery.zdo.dream.bounds_max";
         }

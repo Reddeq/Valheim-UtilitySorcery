@@ -24,7 +24,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 .Take(4).Select(Path);
             return "floor=[" + string.Join("; ", rays) + "] blockers=[" + string.Join("; ", blockers) + "]";
         }
-        internal static bool Validate(DreamRoom room, out string failure, DreamPreparationProfile profile = null)
+        internal static bool Validate(DreamRoom room, out string failure, DreamPreparationProfile profile = null, Action<List<Vector3>> reachable = null)
         {
             profile = profile ?? new DreamPreparationProfile(room.Layout);
             using (profile.Measure(DreamStage.CapsValidation))
@@ -100,6 +100,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 if (!Near(layout.next, 2.5f) || !Near(layout.wake, 2.5f))
                 { failure = "Unreachable exit anchors; nextDistance=" + reached.Min(k => Vector3.Distance(walk[k], origin + (Vector3)layout.next)) + " wakeDistance=" + reached.Min(k => Vector3.Distance(walk[k], origin + (Vector3)layout.wake)) + " reached=" + reached.Count + "; " + Summary() + "; " + Probe(origin + (Vector3)layout.next, radius, height, mask); return false; }
+                reachable?.Invoke(reached.OrderBy(k => k.x).ThenBy(k => k.z).Select(k => walk[k]).ToList());
                 return true;
             }
         }
