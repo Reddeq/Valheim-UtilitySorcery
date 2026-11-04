@@ -29,8 +29,10 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--checkpoint-cost")
+        { DreamCheckpointCostChecks.Run(Check); return; }
         if (args.Length == 1 && args[0] == "--dream-fixes")
-        { DreamRenderLifecycleChecks.Run(Check); DreamArenaIntegrationChecks.Run(Check); return; }
+        { DreamRenderLifecycleChecks.Run(Check); DreamArenaIntegrationChecks.Run(Check); DreamArenaValidationChecks.Run(Check); return; }
         if (args.Length == 1 && args[0] == "--arenas")
         {
             DreamArenaChecks.Run(Check);
@@ -46,6 +48,7 @@ internal static class Program
         }
         if (args.Length == 1 && args[0] == "--dreams")
         {
+            DreamArenaValidationChecks.Run(Check);
             DreamRenderLifecycleChecks.Run(Check);
             DreamArenaChecks.Run(Check);
             DreamArenaIntegrationChecks.Run(Check);
@@ -111,6 +114,7 @@ internal static class Program
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
+        DreamArenaValidationChecks.Run(Check);
         DreamRenderLifecycleChecks.Run(Check);
         DreamArenaChecks.Run(Check);
         DreamArenaIntegrationChecks.Run(Check);

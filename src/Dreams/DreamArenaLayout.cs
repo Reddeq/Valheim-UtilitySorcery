@@ -116,9 +116,18 @@ namespace ReddeqsUtilitySorcery.Dreams
                 && Math.Abs(point.x) > CorridorHalfWidth + radius
                 && arena.markers.All(m => Distance(m.position, point) > m.radius + radius + 2);
         internal static bool Equal(DreamPoint a, DreamPoint b) => Math.Abs(a.x - b.x) < .001f && Math.Abs(a.y - b.y) < .001f && Math.Abs(a.z - b.z) < .001f;
-        internal static void Validate(DreamFloorLayout layout) => Validate(layout, null);
+        internal static void Validate(DreamFloorLayout layout)
+        {
+            Validate(layout, null);
+        }
         private static void Validate(DreamFloorLayout layout, DreamArenaTerrain terrain)
         {
+            ValidateStructure(layout);
+            ValidateGeometry(layout, terrain);
+        }
+        internal static void ValidateStructure(DreamFloorLayout layout)
+        {
+            using var timing = DreamPersistenceMetrics.Measure(DreamPersistenceStage.Structure);
             var a = layout?.arena;
             if (layout == null || layout.version != 2 || layout.kind != DreamFloorKind.Arena || layout.floor < 1
                 || a == null || a.generator != GeneratorVersion || a.preset != "misty-meadow"
@@ -150,6 +159,18 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (atmosphere == null || atmosphere.id != canonical.id || !Equal(atmosphere.sky, canonical.sky) || !Equal(atmosphere.fog, canonical.fog)
                 || !Equal(atmosphere.ambient, canonical.ambient) || atmosphere.fogDensity != canonical.fogDensity || atmosphere.edgeDensity != canonical.edgeDensity
                 || atmosphere.lightIntensity != canonical.lightIntensity) throw new InvalidDataException("Invalid arena atmosphere.");
+            foreach (var d in a.decorations)
+            {
+                if (d == null || !d.position.Finite || !DreamPoint.FiniteValue(d.scale) || d.scale < .65f || d.scale > 1
+                    || !DreamPoint.FiniteValue(d.yaw) || d.yaw < 0 || d.yaw >= 360) throw new InvalidDataException("Invalid arena decoration.");
+                Asset(d.prefab);
+            }
+        }
+        internal static void ValidateGeometry(DreamFloorLayout layout, DreamArenaTerrain terrain = null)
+        {
+            DreamPersistenceMetrics.FullChecks++;
+            using var timing = DreamPersistenceMetrics.Measure(DreamPersistenceStage.Full);
+            var a = layout.arena;
             terrain = terrain ?? DreamArenaTerrain.Build(layout);
             terrain.Validate(a.maxGradient);
             foreach (var m in a.markers)

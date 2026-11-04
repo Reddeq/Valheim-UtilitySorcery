@@ -174,6 +174,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 bool schedule = op == "arena" || op == "dungeon";
                 if (op == "checkpoint" || op == "ready" || schedule)
                 {
+                    var validationTiming = DreamPersistenceMetrics.Capture();
                     if (schedule && (!Admin(sender) || run.state != DreamRunState.Active))
                     { Reply(sender, "error", request); return; }
                     if (run.state != DreamRunState.Active && run.state != DreamRunState.Entering) return;
@@ -201,6 +202,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     });
                     if (op == "ready") { Store.Floors.CleanPrevious(run); Reply(sender, "active", request, run); }
                     else if (schedule) Reply(sender, "scheduled", request, run);
+                    if (DreamPreparationProfile.Enabled) log.LogInfo("[DreamCheckpoint] side=server " + validationTiming.Report());
                     return;
                 }
                 if (op == "suspend")

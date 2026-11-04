@@ -156,6 +156,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void ResetWorld()
         {
+            DreamArenaValidationCache.Clear();
             DreamAtmosphereController.RestoreCurrent();
             bedEntry.Stop();
             if (context != null)
@@ -200,9 +201,11 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void Checkpoint(bool send = true)
         {
             if (context == null || context.Switching || returning || run == null || player.GetHealth() <= 0) return;
+            var validationTiming = DreamPersistenceMetrics.Capture();
             var candidate = DreamCodec.Copy(run);
             candidate.character = DreamCharacterContext.Capture(player); candidate.checkpoint = checked(run.checkpoint + 1);
             DreamPersistence.Store(player, candidate); run = candidate;
+            if (DreamPreparationProfile.Enabled) log.LogInfo("[DreamCheckpoint] side=client " + validationTiming.Report());
             if (send && !entering)
             {
                 var package = Packet("checkpoint", Guid.NewGuid().ToString("N"));
