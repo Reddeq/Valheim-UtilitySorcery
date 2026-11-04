@@ -19,14 +19,17 @@ namespace ReddeqsUtilitySorcery.Dreams
     internal sealed class DreamFloorContent
     {
         [DataMember] public int version = 1, sequence;
+        [DataMember(EmitDefaultValue = false)] public int tableVersion, technology;
         [DataMember] public bool placed;
         [DataMember] public string lastOperation;
         [DataMember] public List<string> operations = new List<string>();
         [DataMember] public List<DreamFind> finds = new List<DreamFind>();
+        [DataMember(EmitDefaultValue = false)] public DreamEncounter encounter;
         internal static void Validate(DreamFloorContent content, DreamFloorLayout layout)
         {
             if (content == null) return; // Historical floors deliberately remain empty.
             if (layout?.kind != DreamFloorKind.Dungeon || content.version != 1 || content.sequence < 0
+                || content.tableVersion < 0 || content.tableVersion > 1000000 || content.technology < 0 || content.technology > 5
                 || content.finds == null || content.finds.Count > 8 || content.operations == null || content.operations.Count > 512
                 || content.sequence != content.operations.Count || content.operations.Distinct().Count() != content.operations.Count
                 || content.operations.Any(id => !Guid.TryParseExact(id, "N", out _))
@@ -35,16 +38,16 @@ namespace ReddeqsUtilitySorcery.Dreams
             var ids = new HashSet<string>();
             foreach (var find in content.finds)
                 if (find == null || string.IsNullOrEmpty(find.id) || !ids.Add(find.id) || find.id.Length > 32
-                    || string.IsNullOrEmpty(find.prefab) || !Enum.IsDefined(typeof(DreamLootCategory), find.category)
+                    || string.IsNullOrEmpty(find.prefab) || find.prefab.Length > 128 || !Enum.IsDefined(typeof(DreamLootCategory), find.category)
                     || find.room < 0 || find.room >= layout.rooms.Count || DreamFloorPlanner.Definition(layout.rooms[find.room].room).kind != DreamRoomKind.Room
-                    || find.amount < 1 || find.amount > 100 || find.tier < 1 || find.tier > DreamLootCatalog.Current.Tier(layout.floor).level
+                    || find.amount < 1 || find.amount > 100 || find.tier < 1 || find.tier > (content.technology == 0 ? 5 : content.technology)
                     || !find.position.Finite || content.placed && !DreamFloorPlanner.Box(layout.rooms[find.room]).Contains(find.position)
-                    || find.category == DreamLootCategory.Coins && find.prefab != "Coins"
-                    || find.category != DreamLootCategory.Coins && DreamLootCatalog.Current.Technology(find.prefab) != find.tier)
+                    || find.category == DreamLootCategory.Coins && find.prefab != "Coins")
                     throw new InvalidDataException("Invalid dream find.");
             if (layout.floor == 1 && (!content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Food && f.tier == 1)
                 || !content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Weapon && f.tier == 1)))
                 throw new InvalidDataException("Dream first-floor guarantees missing.");
+            DreamEncounter.Validate(content.encounter, layout, content.placed, content.technology == 0 ? 5 : content.technology);
         }
     }
     internal static class DreamLootPlanner
@@ -58,7 +61,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             var rooms = Enumerable.Range(0, layout.rooms.Count)
                 .Where(i => DreamFloorPlanner.Definition(layout.rooms[i].room).kind == DreamRoomKind.Room).ToArray();
             if (rooms.Length == 0) throw new InvalidOperationException("New dream floor has no room for loot.");
-            var content = new DreamFloorContent();
+            var content = new DreamFloorContent { tableVersion = catalog.version, technology = catalog.Tier(layout.floor).level };
             void Add(DreamLootCategory category, bool guaranteed)
             {
                 var tier = catalog.Tier(layout.floor);
@@ -80,6 +83,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 while (ticket >= catalog.weights[category]) ticket -= catalog.weights[category++];
                 Add((DreamLootCategory)category, false);
             }
+            content.encounter = DreamEncounter.Generate(layout);
             DreamFloorContent.Validate(content, layout);
             return content;
         }

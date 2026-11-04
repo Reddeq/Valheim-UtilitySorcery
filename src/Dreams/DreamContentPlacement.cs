@@ -47,6 +47,17 @@ namespace ReddeqsUtilitySorcery.Dreams
                     // capsule; small, non-solid visuals cannot obstruct its path.
                     var point = candidates[0]; used.Add(point); find.position = point - origin;
                 }
+                var npc = run.content.encounter;
+                if (npc != null)
+                {
+                    var points = walk.Where(p => Allowed(run.layout, npc.room, p - origin)
+                        && used.All(u => Vector3.Distance(u, p) >= 2)
+                        && !Physics.CheckBox(p + Vector3.up, new Vector3(1.4f, .95f, 1.4f), Quaternion.identity,
+                            LayerMask.GetMask("piece", "Default", "static_solid", "Default_small", "terrain"), QueryTriggerInteraction.Ignore))
+                        .OrderBy(p => Vector3.SqrMagnitude(p - origin - (Vector3)run.layout.rooms[npc.room].position)).ToArray();
+                    if (points.Length == 0) run.content.encounter = null;
+                    else npc.position = points[0] - origin;
+                }
                 run.content.placed = true;
                 DreamFloorContent.Validate(run.content, run.layout);
             }

@@ -171,7 +171,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     Reply(sender, "settle", request, run); return;
                 }
                 if (revision != run.revision) { Reply(sender, "error", request); return; }
-                if (op == "loot")
+                if (op == "loot" || op == "buy")
                 {
                     var floor = package.ReadInt(); var sequence = package.ReadInt();
                     var checkpoint = package.ReadLong(); var state = DreamCodec.Decode<DreamCharacterState>(package.ReadString());

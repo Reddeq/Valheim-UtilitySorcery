@@ -47,8 +47,33 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static void SaveInventory(Inventory inventory, DreamCharacterState state)
         { var package = new ZPackage(); inventory.Save(package); state.inventory = Convert.ToBase64String(package.GetArray()); }
+        internal static int Coins(Inventory inventory) => inventory.GetAllItems()
+            .Where(i => i.m_dropPrefab && i.m_dropPrefab.name == "Coins").Sum(i => i.m_stack);
+        internal static bool Pay(Inventory inventory, int price)
+        {
+            if (price < 1 || Coins(inventory) < price) return false;
+            foreach (var coins in inventory.GetAllItems().Where(i => i.m_dropPrefab && i.m_dropPrefab.name == "Coins").ToArray())
+            {
+                int amount = Math.Min(coins.m_stack, price);
+                if (!inventory.RemoveItem(coins, amount)) throw new InvalidOperationException("Dream coin removal failed.");
+                price -= amount; if (price == 0) return true;
+            }
+            throw new InvalidOperationException("Dream currency count changed during detached transaction.");
+        }
         internal static bool Apply(DreamRun run, string operation, string target, int x, int y, int quality, DreamCharacterState state, DreamPoint position)
         {
+            if (operation == "buy")
+            {
+                var npc = run.content.encounter;
+                if (npc?.kind != DreamEncounterKind.Merchant || !Near(run, npc.position, position) || !Near(run, npc.position, state.position)) return false;
+                var offer = npc.offers.Find(o => o.id == target);
+                if (offer == null || offer.sold) return false;
+                var items = Decode(state, run.id);
+                // Grant checks capacity before payment. Even a partially failed native
+                // AddItem only touches this detached candidate, never the live run.
+                if (Coins(items) < offer.price || !Grant(items, run.id, offer.prefab, offer.amount) || !Pay(items, offer.price)) return false;
+                SaveInventory(items, state); offer.sold = true; return true;
+            }
             var find = run.content.finds.Find(f => f.id == target);
             if (operation != "loot" || find == null || find.taken || !Near(run, find.position, position) || !Near(run, find.position, state.position)) return false;
             var inventory = Decode(state, run.id);

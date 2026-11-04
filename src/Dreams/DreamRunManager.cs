@@ -347,6 +347,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void BeginReturn()
         {
+            contentPending = false;
             DreamAtmosphereController.RestoreCurrent();
             Teleport.Protect(player); bedEntry.Stop();
             context?.Restore(); context = null;

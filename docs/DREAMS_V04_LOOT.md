@@ -56,6 +56,42 @@ assemblies, and prefab IDs/metadata in the installed SoftRef bundles using
 
 ## Validation and manual acceptance
 
+## Stage B: merchant
+
+The separate encounter stream rolls 18% for a merchant, with at most one encounter.
+Only sufficiently large `Room` placements qualify. The NPC needs a free 2.8x2.8x1.9
+metre box, reachable from spawn and clear of finds and protected anchors. Failed NPC
+placement omits the optional encounter. Haldor's active model is projected with
+skinned meshes/bone remapping and a local idle Animator; no source script, Trader,
+LookAt, AnimationEffect, AI, terrain snapping, dialogue or audio is copied.
+
+Merchant stock has 3–5 unique offers, including food, weapon and equipment. Food
+costs `6*tier` for two units; equipment/weapons cost `18*tier` for one. Each offer
+can be bought once. The saved price/stack/tier and sold flag stay authoritative for
+this floor. Changing catalog data doesn't recalculate saved stock; table version
+and unlocked technology are recorded in the content checkpoint. Catalogue balancing
+requires editing data and bumping its version, then rebuilding the embedded resource.
+
+The dedicated Dreams window uses vanilla item icons, names, Coins and cancel labels;
+buttons show the price and are disabled for sold stock, insufficient coins, no native
+inventory capacity or a pending operation. It closes on death, return, floor teardown
+or leaving interaction range. No StoreGui or native progression purchases are used.
+Purchase validates the canonical offer, price and NPC position on the server, then
+grants and pays on the detached inventory. Failed capacity/payment/serialization
+never commits that candidate. A successful purchase uses the same durable operation
+ledger and combined inventory/content journal commit as pickup.
+
+Stage B results: 12,280 targeted checks passed, including 1000 encounter seeds and
+the complete loot/persistence subset. Release build and Test deployment succeeded.
+Native buy/payment and actual network retransmission still require manual acceptance.
+
+Additional manual checks: buy with too few coins and with every slot occupied;
+buy the same offer twice, including after reconnect/server restart; inject a crash
+after payment but before acknowledgement; try another player's NPC and a stale floor.
+Confirm no native trader marker, global key, inventory expansion or ordinary bonus changes.
+
+## Validation and manual acceptance
+
 Targeted runner: `--dream-loot`. It checks 1000 seeds at ten floor values,
 determinism, first-floor room guarantees, progression gates, bounded population,
 serialization/receipts, stale protocol inputs, atomic-write failure, historical

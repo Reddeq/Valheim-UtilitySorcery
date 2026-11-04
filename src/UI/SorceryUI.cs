@@ -53,7 +53,7 @@ namespace ReddeqsUtilitySorcery.UI
         private AbilityStats displayedStats = AbilityStats.Empty;
         internal bool IsOpen => blocked;
         // Closing before SorceryInput.Update must not reuse the same key-down event.
-        internal static bool GameplayBlocked => inputBlocked || lastCloseFrame == Time.frameCount;
+        internal static bool GameplayBlocked => inputBlocked || Dreams.DreamEncounterUI.Opened || lastCloseFrame == Time.frameCount;
         internal event Action<Player> TranceStarted;
         internal event Action TranceEnded;
         internal void Initialize(SorceryPersistence persistence, AbilityRegistry registry,

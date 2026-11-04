@@ -32,6 +32,7 @@ internal static class DreamLootChecks
         var run = new DreamRun { id = Guid.NewGuid().ToString("N"), player = 20, world = 10, slot = 0, seed = 123,
             layout = DreamFloorPlanner.Generate(123, 1), state = DreamRunState.Active };
         run.content = DreamLootPlanner.Generate(run.layout);
+        run.content.encounter = null;
         // Geometry isn't simulated by this runner. These are schema/protocol checks.
         run.content.placed = true;
         foreach (var find in run.content.finds) find.position = run.layout.rooms[find.room].position;

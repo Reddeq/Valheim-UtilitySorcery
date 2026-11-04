@@ -1,0 +1,65 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.Serialization;
+
+namespace ReddeqsUtilitySorcery.Dreams
+{
+    internal enum DreamEncounterKind { Merchant, Craftsman }
+    [DataContract]
+    internal sealed class DreamOffer
+    {
+        [DataMember] public string id, prefab;
+        [DataMember] public int amount, price, tier;
+        [DataMember] public bool sold;
+    }
+    [DataContract]
+    internal sealed class DreamEncounter
+    {
+        [DataMember] public DreamEncounterKind kind;
+        [DataMember] public int room;
+        [DataMember] public DreamPoint position;
+        [DataMember] public List<DreamOffer> offers = new List<DreamOffer>();
+        internal static DreamEncounter Generate(DreamFloorLayout layout)
+        {
+            var catalog = DreamLootCatalog.Current;
+            var rng = new DreamRandom(unchecked(((ulong)(uint)layout.seed | (ulong)(uint)layout.floor << 32)
+                ^ (ulong)catalog.version * 0xA0761D6478BD642FUL));
+            if (rng.Next(10000) >= catalog.merchantChance * 10000) return null;
+            var rooms = Enumerable.Range(0, layout.rooms.Count).Where(i => DreamFloorPlanner.Definition(layout.rooms[i].room).kind == DreamRoomKind.Room
+                && DreamFloorPlanner.Definition(layout.rooms[i].room).size.x >= 8 && DreamFloorPlanner.Definition(layout.rooms[i].room).size.z >= 8).ToArray();
+            if (rooms.Length == 0) return null;
+            var encounter = new DreamEncounter { kind = DreamEncounterKind.Merchant, room = rooms[rng.Next(rooms.Length)] };
+            var tier = catalog.Tier(layout.floor);
+            var categories = new[] { tier.food, tier.weapons, tier.equipment };
+            var stock = categories.SelectMany(a => a).ToList();
+            int count = 3 + rng.Next(3);
+            for (int i = 0; i < count; i++)
+            {
+                // The first three offers cover food, a weapon and equipment.
+                var pool = i < 3 ? categories[i].Where(stock.Contains).ToArray() : stock.ToArray();
+                var prefab = pool[rng.Next(pool.Length)]; stock.Remove(prefab);
+                bool food = tier.food.Contains(prefab);
+                encounter.offers.Add(new DreamOffer { id = "offer-" + i, prefab = prefab, tier = tier.level,
+                    amount = food ? 2 : 1, price = tier.level * (food ? 6 : 18) });
+            }
+            return encounter;
+        }
+        internal static void Validate(DreamEncounter encounter, DreamFloorLayout layout, bool placed, int technology)
+        {
+            if (encounter == null) return;
+            if (!Enum.IsDefined(typeof(DreamEncounterKind), encounter.kind) || encounter.room < 0 || encounter.room >= layout.rooms.Count
+                || DreamFloorPlanner.Definition(layout.rooms[encounter.room].room).kind != DreamRoomKind.Room
+                || !encounter.position.Finite || placed && !DreamContentPlacement.Allowed(layout, encounter.room, encounter.position)
+                || encounter.offers == null || encounter.offers.Count < 3 || encounter.offers.Count > 5
+                || encounter.offers.Select(o => o?.id).Distinct().Count() != encounter.offers.Count)
+                throw new InvalidDataException("Invalid dream encounter.");
+            foreach (var offer in encounter.offers)
+                if (offer == null || string.IsNullOrEmpty(offer.id) || offer.id.Length > 32 || string.IsNullOrEmpty(offer.prefab)
+                    || offer.prefab.Length > 128 || offer.tier < 1
+                    || offer.tier > technology || offer.amount < 1 || offer.amount > 10 || offer.price < 1 || offer.price > 10000)
+                    throw new InvalidDataException("Invalid dream merchant stock.");
+        }
+    }
+}

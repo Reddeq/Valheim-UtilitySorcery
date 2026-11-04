@@ -27,6 +27,22 @@ namespace ReddeqsUtilitySorcery.Dreams
                 return result;
             }
             var root = Copy(source, parent); root.transform.localPosition = Vector3.zero;
+            foreach (var skin in source.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if (!map.TryGetValue(skin.transform, out var target)) continue;
+                var clone = target.gameObject.AddComponent<SkinnedMeshRenderer>();
+                clone.sharedMesh = skin.sharedMesh; clone.sharedMaterials = skin.sharedMaterials;
+                clone.bones = skin.bones.Select(b => b && map.TryGetValue(b, out var bone) ? bone : null).ToArray();
+                clone.rootBone = skin.rootBone && map.TryGetValue(skin.rootBone, out var rootBone) ? rootBone : null;
+                clone.localBounds = skin.localBounds;
+            }
+            foreach (var animator in source.GetComponentsInChildren<Animator>())
+            {
+                if (!map.TryGetValue(animator.transform, out var target)) continue;
+                var clone = target.gameObject.AddComponent<Animator>();
+                clone.avatar = animator.avatar; clone.runtimeAnimatorController = animator.runtimeAnimatorController;
+                clone.applyRootMotion = false;
+            }
             return root;
         }
         internal static void Fit(GameObject visual, float maximumSize)
@@ -74,9 +90,26 @@ namespace ReddeqsUtilitySorcery.Dreams
                     var hit = anchor.AddComponent<SphereCollider>(); hit.radius = .3f; hit.center = Vector3.up * .32f;
                     anchor.AddComponent<DreamFindInteraction>().Initialize(room, find, item.GetComponent<ItemDrop>().m_itemData.m_shared.m_name);
                 }
+                if (content.encounter != null) CreateEncounter(content.encounter);
             }
             catch (Exception error)
             { if (visuals) { visuals.SetActive(false); Destroy(visuals); } Debug.LogError("[DreamLoot] Content projection failed: " + error); }
+        }
+        private void CreateEncounter(DreamEncounter npc)
+        {
+            var prefab = Jotunn.Managers.PrefabManager.Instance.GetPrefab(npc.kind == DreamEncounterKind.Merchant ? "Haldor" : "Hildir");
+            if (!prefab || !prefab.GetComponent<Trader>()) throw new InvalidOperationException("Vanilla dream NPC model unavailable.");
+            // Only the active model child, not the prefab root, outfit alternatives,
+            // LookAt, AnimationEffect, Trader, SnapToGround or source audio.
+            var model = prefab.GetComponentsInChildren<Animator>().FirstOrDefault(a => a.gameObject.activeSelf);
+            if (!model) throw new InvalidOperationException("Vanilla dream NPC animator unavailable.");
+            var anchor = new GameObject(npc.kind == DreamEncounterKind.Merchant ? "DreamMerchant" : "DreamCraftsman");
+            anchor.layer = LayerMask.NameToLayer("piece"); anchor.transform.SetParent(visuals.transform, false);
+            anchor.transform.localPosition = npc.position;
+            var visual = DreamContentVisual.Project(model.transform, anchor.transform); DreamContentVisual.Fit(visual, 1.8f);
+            var collider = anchor.AddComponent<CapsuleCollider>(); collider.radius = .35f; collider.height = 1.8f; collider.center = Vector3.up * .9f;
+            var interaction = anchor.AddComponent<DreamMerchant>();
+            interaction.Initialize(room, prefab.GetComponent<Trader>().m_name);
         }
     }
     public sealed class DreamFindInteraction : MonoBehaviour, Hoverable, Interactable
@@ -96,6 +129,17 @@ namespace ReddeqsUtilitySorcery.Dreams
                 || room.Data.GetInt(DreamFloorManager.RevisionTag, 0) != manager.Revision) return false;
             manager.UseContent("loot", find.id); return true;
         }
+        public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
+    }
+    public sealed class DreamMerchant : MonoBehaviour, Hoverable, Interactable
+    {
+        private DreamRoom room;
+        private string npcName;
+        internal void Initialize(DreamRoom source, string name) { room = source; npcName = name; }
+        public float GetHoverOffset() => 0;
+        public string GetHoverName() => global::Localization.instance.Localize(npcName);
+        public string GetHoverText() => GetHoverName() + "\n" + DreamInteractionPrompt.Action("$raven_interact");
+        public bool Interact(Humanoid user, bool hold, bool alt) => !hold && user == Player.m_localPlayer && DreamEncounterUI.Open(room);
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
     }
 }
