@@ -76,7 +76,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             try
             {
                 var op = package.ReadString(); request = package.ReadString(); var id = package.ReadString(); var revision = package.ReadInt();
-                if (request.Length != 32 || id.Length > 32) return;
+                if (!Guid.TryParseExact(request, "N", out _) || id.Length > 32) return;
                 if (replies.TryGetValue(sender, out var previous) && previous.request == request)
                 { router.InvokeRoutedRPC(sender, ReplyRpc, new ZPackage(previous.reply)); return; }
                 if (Store == null) { Reply(sender, "wait", request); return; }
@@ -171,17 +171,18 @@ namespace ReddeqsUtilitySorcery.Dreams
                     Reply(sender, "settle", request, run); return;
                 }
                 if (revision != run.revision) { Reply(sender, "error", request); return; }
-                if (op == "loot" || op == "buy")
+                if (op == "loot" || op == "buy" || op == "upgrade")
                 {
                     var floor = package.ReadInt(); var sequence = package.ReadInt();
                     var checkpoint = package.ReadLong(); var state = DreamCodec.Decode<DreamCharacterState>(package.ReadString());
                     var target = package.ReadString(); var x = package.ReadInt(); var y = package.ReadInt(); var quality = package.ReadInt();
-                    if (run.state != DreamRunState.Active || run.floor != floor || run.content == null || target.Length > 32
+                    if (run.state != DreamRunState.Active || run.floor != floor || run.content == null || target.Length > 128
                         || character.GetBool(ZDOVars.s_dead, false) || character.GetFloat(ZDOVars.s_health, 0) <= 0)
                     { Reply(sender, "contentDenied", request); return; }
-                    if (run.content.operations.Contains(request)) { Reply(sender, "content", request, run); return; }
+                    var admission = DreamContentTransactions.Admit(run, floor, sequence, checkpoint, request);
+                    if (admission == DreamContentAdmission.Replay) { Reply(sender, "content", request, run); return; }
                     DreamCharacterContext.Validate(state);
-                    if (!DreamContentTransactions.Matches(run, floor, sequence, checkpoint) || !Store.Floors.HasRoot(run)
+                    if (admission != DreamContentAdmission.Apply || !Store.Floors.HasRoot(run)
                         || !DreamFloorManager.Contains(run, character.GetPosition(), 1) || !DreamFloorManager.Contains(run, state.position, 1))
                     { Reply(sender, "contentDenied", request); return; }
                     // Work exclusively on a detached copy. Payment/grant and receipt

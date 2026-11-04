@@ -20,6 +20,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     {
         [DataMember] public int version = 1, sequence;
         [DataMember(EmitDefaultValue = false)] public int tableVersion, technology;
+        [DataMember(EmitDefaultValue = false)] public int upgradeBaseCost;
         [DataMember] public bool placed;
         [DataMember] public string lastOperation;
         [DataMember] public List<string> operations = new List<string>();
@@ -30,11 +31,14 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (content == null) return; // Historical floors deliberately remain empty.
             if (layout?.kind != DreamFloorKind.Dungeon || content.version != 1 || content.sequence < 0
                 || content.tableVersion < 0 || content.tableVersion > 1000000 || content.technology < 0 || content.technology > 5
+                || content.upgradeBaseCost < 0 || content.upgradeBaseCost > 100
                 || content.finds == null || content.finds.Count > 8 || content.operations == null || content.operations.Count > 512
                 || content.sequence != content.operations.Count || content.operations.Distinct().Count() != content.operations.Count
                 || content.operations.Any(id => !Guid.TryParseExact(id, "N", out _))
                 || content.lastOperation != null && !Guid.TryParseExact(content.lastOperation, "N", out _))
                 throw new InvalidDataException("Invalid dream floor content.");
+            if (content.sequence == 0 ? content.lastOperation != null : content.operations[content.sequence - 1] != content.lastOperation)
+                throw new InvalidDataException("Invalid dream operation ledger.");
             var ids = new HashSet<string>();
             foreach (var find in content.finds)
                 if (find == null || string.IsNullOrEmpty(find.id) || !ids.Add(find.id) || find.id.Length > 32
@@ -61,7 +65,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             var rooms = Enumerable.Range(0, layout.rooms.Count)
                 .Where(i => DreamFloorPlanner.Definition(layout.rooms[i].room).kind == DreamRoomKind.Room).ToArray();
             if (rooms.Length == 0) throw new InvalidOperationException("New dream floor has no room for loot.");
-            var content = new DreamFloorContent { tableVersion = catalog.version, technology = catalog.Tier(layout.floor).level };
+            var content = new DreamFloorContent { tableVersion = catalog.version, technology = catalog.Tier(layout.floor).level,
+                upgradeBaseCost = catalog.upgradeBaseCost };
             void Add(DreamLootCategory category, bool guaranteed)
             {
                 var tier = catalog.Tier(layout.floor);

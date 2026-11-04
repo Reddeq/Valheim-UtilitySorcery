@@ -8,7 +8,7 @@ internal static class DreamEconomyChecks
 {
     internal static void Run(Action<bool, string> check)
     {
-        int merchants = 0;
+        int merchants = 0, craftsmen = 0;
         DreamFloorLayout example = null; DreamFloorContent stock = null;
         for (int seed = 0; seed < 1000; seed++)
         {
@@ -16,6 +16,8 @@ internal static class DreamEconomyChecks
             var content = DreamLootPlanner.Generate(layout); var npc = content.encounter;
             check(DreamCodec.Encode(content) == DreamCodec.Encode(DreamLootPlanner.Generate(layout)), "Encounter seed " + seed + " is deterministic");
             if (npc == null) continue;
+            if (npc.kind == DreamEncounterKind.Craftsman)
+            { craftsmen++; check(npc.offers.Count == 0, "Craftsman has no merchant stock: " + seed); continue; }
             merchants++;
             check(npc.offers.Count >= 3 && npc.offers.Count <= 5
                 && npc.offers.All(o => o.tier <= DreamLootCatalog.Current.Tier(floor).level && o.price > 0)
@@ -24,6 +26,7 @@ internal static class DreamEconomyChecks
             if (stock == null) { example = layout; stock = content; }
         }
         check(merchants > 120 && merchants < 240, "1000 seeds keep merchant encounters rare near the configured 18 percent");
+        check(craftsmen > 120 && craftsmen < 240 && merchants + craftsmen < 450, "1000 seeds keep craftsmen rare with at most one encounter per floor");
         stock.encounter.offers[0].sold = true;
         var saved = DreamCodec.Copy(stock);
         check(saved.encounter.offers[0].sold && !saved.encounter.offers[1].sold
@@ -40,7 +43,8 @@ internal static class DreamEconomyChecks
             "Payment checks coin balance before native removal");
         var apply = transactions.Methods.Single(m => m.Name == "Apply");
         calls = apply.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().ToArray();
-        check(Array.FindIndex(calls, m => m.Name == "Grant") < Array.FindIndex(calls, m => m.Name == "Pay"),
+        int grantIndex = Array.FindIndex(calls, m => m.Name == "Grant");
+        check(grantIndex >= 0 && Array.FindIndex(calls, grantIndex, m => m.Name == "Pay") > grantIndex,
             "Purchase grants only to a detached inventory after capacity validation and before payment");
         var grant = transactions.Methods.Single(m => m.Name == "Grant");
         calls = grant.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().ToArray();

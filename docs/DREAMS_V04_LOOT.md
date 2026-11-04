@@ -54,15 +54,13 @@ strings are introduced in this stage. Native APIs are inspected in the installed
 assemblies, and prefab IDs/metadata in the installed SoftRef bundles using
 `tools/AuditDreamLootAssets.py` (local UnityPy; no game asset export).
 
-## Validation and manual acceptance
-
 ## Stage B: merchant
 
 The separate encounter stream rolls 18% for a merchant, with at most one encounter.
 Only sufficiently large `Room` placements qualify. The NPC needs a free 2.8x2.8x1.9
 metre box, reachable from spawn and clear of finds and protected anchors. Failed NPC
 placement omits the optional encounter. Haldor's active model is projected with
-skinned meshes/bone remapping and a local idle Animator; no source script, Trader,
+skinned meshes/bone remapping and a sampled default pose (Animator then disabled); no source script, Trader,
 LookAt, AnimationEffect, AI, terrain snapping, dialogue or audio is copied.
 
 Merchant stock has 3–5 unique offers, including food, weapon and equipment. Food
@@ -90,6 +88,59 @@ buy the same offer twice, including after reconnect/server restart; inject a cra
 after payment but before acknowledgement; try another player's NPC and a stale floor.
 Confirm no native trader marker, global key, inventory expansion or ordinary bonus changes.
 
+## Stage C: craftsman
+
+The mutually exclusive roll is 18% merchant, 18% craftsman, 64% neither, before
+physical placement. There is never more than one NPC, and none is guaranteed on
+floor 1. The craftsman uses Hildir's projected model and its own Dreams interaction.
+The window pages through eligible temporary equipment, showing icon/name, current
+and next quality, coin cost and disabled availability. Maximum quality is shown with
+the existing vanilla label. It uses the existing mouse-button UI conventions; gamepad
+navigation and actual screen layout still need in-game acceptance.
+
+Price is `upgradeBaseCost * itemTechnology * currentQuality²`, with base cost 8.
+The floor snapshots the base cost. Generated loot supports technologies 1–5. An
+additional 153 explicitly listed vanilla prefabs support carried starting equipment
+through technology 8; these lists do **not** add advanced items to loot or merchant
+stock. Unknown mod items/IDs are excluded rather than receiving an invented tier.
+The complete identifier lists are in [the data catalog](../assets/dreams/loot.json).
+Actual eligibility also requires single-stack durable weapon, armor, shield or tool,
+the current RunId tag, valid quality and native maximum quality greater than one.
+Consumables, Coins and ordinary inventory are excluded.
+
+The server validates NPC kind/position, the selected slot, prefab and expected quality.
+It checks native maximum quality and pays in the detached inventory. The existing
+ItemData is modified in place; no replacement item is granted. Native
+`GetMaxDurability(quality)` determines both maxima. Durability keeps its previous
+fraction (broken stays broken; undamaged stays full), clamped to the new maximum.
+Custom data, variant and crafter survive. On the client, installation retains the
+existing ItemData references in unchanged slots, including the equipped upgrade target.
+
+Receipt admission distinguishes Apply/Replay/Reject. Replaying an older operation
+after another operation also remains a replay. Suspended runs reject operations.
+Client checkpoint packets carry the content sequence, preventing a delayed old inventory
+from overwriting a committed spend/grant/upgrade. This remains a client-checkpoint
+trust model, not anti-cheat inventory authority.
+
+After selecting positions, the server repeats the flood test with the exact loot/NPC
+interaction colliders and a minimum 0.5 m player radius. It checks approach distance
+to every find. An NPC obstructing connectivity is omitted and checked again; a still
+obstructed floor fails preparation. These are implemented runtime guards, not claims
+that Unity physics was exercised by the command-line tests.
+
+## Drop prefab table
+
+| Floors / technology | Food | Weapons | Equipment |
+| --- | --- | --- | --- |
+| 1–3 / Meadows | CookedMeat, NeckTailGrilled | Club, SpearFlint, KnifeFlint | ShieldWood, ArmorRagsChest, ArmorLeatherLegs |
+| 4–7 / Black Forest | DeerStew, CarrotSoup | SwordBronze, AxeBronze | ShieldBronzeBuckler, ArmorBronzeChest |
+| 8–11 / Swamp | Sausages, TurnipStew | MaceIron, SwordIron | ShieldBanded, ArmorIronChest |
+| 12–15 / Mountains | WolfMeatSkewer, WolfJerky | SwordSilver, SpearWolfFang | ShieldSilver, ArmorWolfChest |
+| 16+ / Plains | Bread, LoxPie | SwordBlackmetal, KnifeBlackMetal | ShieldBlackmetal, ArmorPaddedCuirass |
+
+All bands also allow vanilla `Coins`. Category weights and the 75/25 current/previous
+technology selection are applied before selecting a prefab within that category.
+
 ## Validation and manual acceptance
 
 Targeted runner: `--dream-loot`. It checks 1000 seeds at ten floor values,
@@ -101,6 +152,27 @@ Stage A results: 11,090 targeted checks and 15,529 Dreams regression checks pass
 Release build and the existing Test-profile deployment target succeeded. Native
 33-item metadata (including Coins) and Haldor/Hildir prefabs were read from installed
 bundles. Build emits the existing MSB3277 framework-reference conflicts; no C# warnings.
+
+Final stage C results: **12,569 targeted loot/economy/upgrade checks passed**, including
+1000 seeds across ten floor values, 1000 encounter rolls, signed seed boundaries,
+durable duplicate-ID admission and real installed ItemData quality/durability checks.
+**15,529 Dreams regression checks passed**, including Dungeon/Arena transitions,
+historical layouts, save projection, restart state recovery and region isolation.
+The two suites overlap in persistence coverage and are not distinct live game scenarios.
+All 186 item prefabs plus Haldor/Hildir (188 assets) were read from installed bundles;
+no assets or dependency binaries were committed. Release **0.12.0** compiled and the
+existing `DeployToTestProfile` target succeeded. The patch-strict network version was
+bumped because checkpoint RPC bodies now include the content sequence.
+
+Build still has the same two MSB3277 framework-reference conflicts seen in the prior
+v0.3 build (`System.Net.Http`, `System.IO.Compression`); no new C# warnings. Actual
+native inventory grant/payment, Unity rendering/physics, live RPC retries, process
+crashes and simultaneous dedicated-server clients have **not** been exercised in game.
+The game/server was not launched or restarted. The final gameplay acceptance criterion
+therefore remains unverified. The implemented guards must pass the checklist below.
+
+Logical commits: stage A `942a519`, stage B `5ba5a64`, and stage C
+`Add dream craftsmen and safe native quality upgrades` (see branch history for its hash).
 
 Manual acceptance (game is not launched automatically):
 
@@ -116,3 +188,9 @@ Manual acceptance (game is not launched automatically):
    distant/foreign/run/floor/revision mismatches cannot take it.
 6. Two dedicated-server clients: isolated simultaneous runs, independent finds,
    clean suspension/resumption and no objects left after final settlement.
+7. Craftsman: test partial/full/broken durability, equipped and carried gear, maximum
+   quality, no coins, missing/changed slot, foreign run tag and duplicate upgrade RPC.
+   Check variant, crafter and third-party custom data before/after reconnect.
+8. Interrupt a purchase/upgrade before journal replacement, after replacement but
+   before reply, and during local installation. Resume must show either the entire
+   previous state or the entire committed result, with no second payment/grant.

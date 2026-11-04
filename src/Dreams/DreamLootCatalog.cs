@@ -16,12 +16,20 @@ namespace ReddeqsUtilitySorcery.Dreams
             : category == DreamLootCategory.Weapon ? weapons : equipment;
     }
     [DataContract]
+    internal sealed class DreamUpgradeTier
+    {
+        [DataMember] public int technology;
+        [DataMember] public string[] items;
+    }
+    [DataContract]
     internal sealed class DreamLootCatalog
     {
         [DataMember] public int version, maximumFinds;
         [DataMember] public int[] weights;
         [DataMember] public double additionalChance, merchantChance, craftsmanChance;
         [DataMember] public DreamLootTier[] tiers;
+        [DataMember] public int upgradeBaseCost;
+        [DataMember] public DreamUpgradeTier[] upgrades;
         private static readonly Lazy<DreamLootCatalog> current = new Lazy<DreamLootCatalog>(Read);
         internal static DreamLootCatalog Current => current.Value;
         private static DreamLootCatalog Read()
@@ -41,10 +49,15 @@ namespace ReddeqsUtilitySorcery.Dreams
                     || new[] { tier.food, tier.weapons, tier.equipment }.Any(a => a == null || a.Length == 0 || a.Any(string.IsNullOrEmpty)))
                     throw new InvalidDataException("Invalid dream loot tier.");
             }
+            if (data.upgradeBaseCost < 1 || data.upgradeBaseCost > 100 || data.upgrades == null || data.upgrades.Length != 8
+                || data.upgrades.Any(t => t.technology < 1 || t.technology > 8 || t.items == null || t.items.Any(string.IsNullOrEmpty))
+                || data.upgrades.SelectMany(t => t.items).Distinct().Count() != data.upgrades.Sum(t => t.items.Length))
+                throw new InvalidDataException("Invalid dream upgrade catalog.");
             return data;
         }
         private static bool Probability(double p) => !double.IsNaN(p) && p >= 0 && p <= 1;
         internal DreamLootTier Tier(int floor) => tiers.Last(t => t.firstFloor <= floor);
-        internal int Technology(string prefab) => tiers.FirstOrDefault(t => t.food.Concat(t.weapons).Concat(t.equipment).Contains(prefab))?.level ?? 0;
+        internal int Technology(string prefab) => tiers.FirstOrDefault(t => t.food.Concat(t.weapons).Concat(t.equipment).Contains(prefab))?.level
+            ?? upgrades.FirstOrDefault(t => t.items.Contains(prefab))?.technology ?? 0;
     }
 }

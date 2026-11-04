@@ -29,6 +29,11 @@ internal static class DreamLootChecks
         }
         check(catalog.Tier(3).level == 1 && catalog.Tier(4).level == 2 && catalog.Tier(8).level == 3
             && catalog.Tier(12).level == 4 && catalog.Tier(16).level == 5, "Progression gates stronger equipment by floor");
+        foreach (int seed in new[] { -1, int.MinValue, int.MaxValue })
+        {
+            var edge = DreamLootPlanner.Generate(DreamFloorPlanner.Generate(seed, 1));
+            check(edge.finds.Count(f => f.guaranteed && f.tier == 1) == 2, "Signed seed boundary retains both guarantees: " + seed);
+        }
         var run = new DreamRun { id = Guid.NewGuid().ToString("N"), player = 20, world = 10, slot = 0, seed = 123,
             layout = DreamFloorPlanner.Generate(123, 1), state = DreamRunState.Active };
         run.content = DreamLootPlanner.Generate(run.layout);
@@ -49,6 +54,18 @@ internal static class DreamLootChecks
         var copy = DreamCodec.Copy(run);
         check(copy.content.finds[0].taken && copy.content.operations.Contains(operation) && copy.content.sequence == 1,
             "Pickup availability and durable operation receipt survive serialization");
+        check(DreamContentTransactions.Admit(copy, 1, 0, 1, operation) == DreamContentAdmission.Replay,
+            "Duplicate operation after journal reload replays without applying inventory changes");
+        var later = Guid.NewGuid().ToString("N");
+        check(DreamContentTransactions.Admit(copy, 1, 0, 1, later) == DreamContentAdmission.Reject
+            && DreamContentTransactions.Admit(copy, 1, 1, 1, later) == DreamContentAdmission.Apply,
+            "New operation needs the latest content sequence");
+        copy.content.operations.Add(later); copy.content.sequence++; copy.content.lastOperation = later;
+        check(DreamContentTransactions.Admit(copy, 1, 0, 1, operation) == DreamContentAdmission.Replay,
+            "Older operation ID remains idempotent after an intervening operation");
+        copy.state = DreamRunState.Suspended;
+        check(DreamContentTransactions.Admit(copy, 1, 0, 1, operation) == DreamContentAdmission.Reject,
+            "Suspended run cannot replay or start inventory operations");
         var directory = Path.Combine(Path.GetTempPath(), "DreamLootChecks-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory); var path = Path.Combine(directory, "run");
         try
@@ -68,7 +85,7 @@ internal static class DreamLootChecks
         using var mod = AssemblyDefinition.ReadAssembly(typeof(DreamLootPlanner).Assembly.Location);
         var server = mod.MainModule.Types.Single(t => t.Name == "DreamRunServer").Methods.Single(m => m.Name == "Receive");
         var calls = server.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().ToArray();
-        check(calls.Any(m => m.DeclaringType.Name == "DreamContentTransactions" && m.Name == "Matches")
+        check(calls.Any(m => m.DeclaringType.Name == "DreamContentTransactions" && m.Name == "Admit")
             && calls.Any(m => m.DeclaringType.Name == "DreamContentTransactions" && m.Name == "Apply"),
             "Shipped server routes operations through sequence and inventory validation");
         DreamPersistenceChecks.Run(check); DreamLayoutCompatibilityChecks.Run(check);

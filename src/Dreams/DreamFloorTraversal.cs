@@ -24,7 +24,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 .Take(4).Select(Path);
             return "floor=[" + string.Join("; ", rays) + "] blockers=[" + string.Join("; ", blockers) + "]";
         }
-        internal static bool Validate(DreamRoom room, out string failure, DreamPreparationProfile profile = null, Action<List<Vector3>> reachable = null)
+        internal static bool Validate(DreamRoom room, out string failure, DreamPreparationProfile profile = null, Action<List<Vector3>> reachable = null, float minimumRadius = 0)
         {
             profile = profile ?? new DreamPreparationProfile(room.Layout);
             using (profile.Measure(DreamStage.CapsValidation))
@@ -33,6 +33,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             int missing = 0, foreign = 0, slope = 0, elevation = 0, blocked = 0;
             var avatar = Player.m_localPlayer ? Player.m_localPlayer.GetComponent<CapsuleCollider>() : null;
             float radius = avatar ? Mathf.Max(.3f, avatar.radius) : .35f;
+            radius = Mathf.Max(radius, minimumRadius);
             float height = avatar ? Mathf.Max(1.8f, avatar.height) : 1.8f;
             var layout = room.Layout;
             var origin = room.transform.position;

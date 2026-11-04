@@ -26,11 +26,14 @@ namespace ReddeqsUtilitySorcery.Dreams
             var catalog = DreamLootCatalog.Current;
             var rng = new DreamRandom(unchecked(((ulong)(uint)layout.seed | (ulong)(uint)layout.floor << 32)
                 ^ (ulong)catalog.version * 0xA0761D6478BD642FUL));
-            if (rng.Next(10000) >= catalog.merchantChance * 10000) return null;
+            int roll = rng.Next(10000);
+            if (roll >= (catalog.merchantChance + catalog.craftsmanChance) * 10000) return null;
             var rooms = Enumerable.Range(0, layout.rooms.Count).Where(i => DreamFloorPlanner.Definition(layout.rooms[i].room).kind == DreamRoomKind.Room
                 && DreamFloorPlanner.Definition(layout.rooms[i].room).size.x >= 8 && DreamFloorPlanner.Definition(layout.rooms[i].room).size.z >= 8).ToArray();
             if (rooms.Length == 0) return null;
-            var encounter = new DreamEncounter { kind = DreamEncounterKind.Merchant, room = rooms[rng.Next(rooms.Length)] };
+            var encounter = new DreamEncounter { kind = roll < catalog.merchantChance * 10000 ? DreamEncounterKind.Merchant : DreamEncounterKind.Craftsman,
+                room = rooms[rng.Next(rooms.Length)] };
+            if (encounter.kind == DreamEncounterKind.Craftsman) return encounter;
             var tier = catalog.Tier(layout.floor);
             var categories = new[] { tier.food, tier.weapons, tier.equipment };
             var stock = categories.SelectMany(a => a).ToList();
@@ -52,7 +55,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!Enum.IsDefined(typeof(DreamEncounterKind), encounter.kind) || encounter.room < 0 || encounter.room >= layout.rooms.Count
                 || DreamFloorPlanner.Definition(layout.rooms[encounter.room].room).kind != DreamRoomKind.Room
                 || !encounter.position.Finite || placed && !DreamContentPlacement.Allowed(layout, encounter.room, encounter.position)
-                || encounter.offers == null || encounter.offers.Count < 3 || encounter.offers.Count > 5
+                || encounter.offers == null || encounter.kind == DreamEncounterKind.Merchant && (encounter.offers.Count < 3 || encounter.offers.Count > 5)
+                || encounter.kind == DreamEncounterKind.Craftsman && encounter.offers.Count != 0
                 || encounter.offers.Select(o => o?.id).Distinct().Count() != encounter.offers.Count)
                 throw new InvalidDataException("Invalid dream encounter.");
             foreach (var offer in encounter.offers)

@@ -5,8 +5,15 @@ using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Dreams
 {
+    internal enum DreamContentAdmission { Reject, Apply, Replay }
     internal static class DreamContentTransactions
     {
+        internal static DreamContentAdmission Admit(DreamRun run, int floor, int sequence, long checkpoint, string request)
+        {
+            if (run.state != DreamRunState.Active || run.floor != floor || run.content?.placed != true) return DreamContentAdmission.Reject;
+            if (run.content.operations.Contains(request)) return DreamContentAdmission.Replay;
+            return Matches(run, floor, sequence, checkpoint) ? DreamContentAdmission.Apply : DreamContentAdmission.Reject;
+        }
         internal static bool Matches(DreamRun run, int floor, int sequence, long checkpoint)
             => run.state == DreamRunState.Active && run.content?.placed == true && run.floor == floor
                 && run.content.sequence == sequence && run.content.sequence < 512 && checkpoint > run.checkpoint;
@@ -29,6 +36,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             foreach (var item in inventory.GetAllItems())
                 if (item.m_gridPos.x < 0 || item.m_gridPos.x >= inventory.GetWidth() || item.m_gridPos.y < 0 || item.m_gridPos.y >= inventory.GetHeight()
                     || !slots.Add(item.m_gridPos) || item.m_stack < 1 || item.m_stack > item.m_shared.m_maxStackSize
+                    || !DreamPoint.FiniteValue(item.m_durability) || item.m_durability < 0
                     || item.m_quality < 1 || item.m_quality > item.m_shared.m_maxQuality
                     || !item.m_customData.TryGetValue(DreamItemBoundary.ItemTag, out var tag) || tag != run)
                     throw new FormatException("Invalid or foreign dream transaction item.");
@@ -62,6 +70,18 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static bool Apply(DreamRun run, string operation, string target, int x, int y, int quality, DreamCharacterState state, DreamPoint position)
         {
+            if (operation == "upgrade")
+            {
+                var npc = run.content.encounter;
+                if (npc?.kind != DreamEncounterKind.Craftsman
+                    || !Near(run, npc.position, position) || !Near(run, npc.position, state.position)) return false;
+                var items = Decode(state, run.id); var item = items.GetItemAt(x, y);
+                if (!DreamUpgradeRules.Eligible(item, run.id, out int technology) || item.m_dropPrefab.name != target
+                    || item.m_quality != quality || quality >= item.m_shared.m_maxQuality) return false;
+                int price = DreamUpgradeRules.Price(technology, quality, run.content.upgradeBaseCost == 0 ? 8 : run.content.upgradeBaseCost);
+                if (!Pay(items, price) || !DreamUpgradeRules.UpgradeItem(item)) return false;
+                SaveInventory(items, state); return true;
+            }
             if (operation == "buy")
             {
                 var npc = run.content.encounter;

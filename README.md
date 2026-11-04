@@ -6,7 +6,7 @@
 
 ## Early public release — active testing is underway
 
-**Branch dreams: Dreams v0.4 loot is implemented and awaits in-game acceptance.** New dungeon floors use generator 5 with an early room, deterministic finds and atomic inventory/availability checkpoints. Saved dungeon generators 1–4 remain supported without retroactive population. See [loot, persistence and playtest details](docs/DREAMS_V04_LOOT.md). Misty Meadow arenas remain available only with `sorcery dream arena`; see [arena documentation](docs/DREAMS_V03.md). Empty floors grant no new Fragments; no public dream configuration is registered.
+**Branch dreams: Dreams v0.4 Loot & Encounters is implemented and awaits in-game acceptance (mod 0.12.0).** New dungeon floors use generator 5 with an early room, deterministic finds, rare merchants/craftsmen and atomic inventory/economy checkpoints. Saved dungeon generators 1–4 remain supported without retroactive population. See [loot tables, transactions and playtest details](docs/DREAMS_V04_LOOT.md). Misty Meadow arenas remain available only with `sorcery dream arena`; see [arena documentation](docs/DREAMS_V03.md). Empty floors grant no new Fragments; no public dream configuration is registered.
 
 **Utility magic for Valheim: teleport with Shift, lift objects with Telekinesis, and develop your abilities by hunting runic creatures.**
 

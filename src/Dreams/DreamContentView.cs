@@ -42,6 +42,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var clone = target.gameObject.AddComponent<Animator>();
                 clone.avatar = animator.avatar; clone.runtimeAnimatorController = animator.runtimeAnimatorController;
                 clone.applyRootMotion = false;
+                // Sample the vanilla default pose once. Source animation-event
+                // receivers and audio are absent; no idle event loop is retained.
+                clone.Rebind(); clone.Update(0); clone.enabled = false;
             }
             return root;
         }
@@ -61,22 +64,27 @@ namespace ReddeqsUtilitySorcery.Dreams
     {
         private DreamRoom room;
         private string encoded;
+        private string visualState;
         private float next;
         private GameObject visuals;
         private void Awake() => room = GetComponent<DreamRoom>();
         private void Update()
         {
-            if (!room || !room.Ready || Time.realtimeSinceStartup < next) return;
+            if (!room || !room.Ready || ZNet.instance && ZNet.instance.IsDedicated() || Time.realtimeSinceStartup < next) return;
             next = Time.realtimeSinceStartup + .2f;
             string value = room.Data.GetString(SorceryZdoKeys.Dream.Content, "");
             if (value == encoded) return;
             encoded = value;
-            if (visuals) { visuals.SetActive(false); Destroy(visuals); }
-            if (value.Length == 0) return;
+            if (value.Length == 0)
+            { if (visuals) { visuals.SetActive(false); Destroy(visuals); } visualState = null; return; }
             try
             {
                 var content = DreamCodec.Decode<DreamFloorContent>(value); DreamFloorContent.Validate(content, room.Layout);
                 if (!content.placed) throw new InvalidOperationException("Unplaced dream content published.");
+                var state = string.Join(",", content.finds.Where(f => !f.taken).Select(f => f.id)) + "|" + content.encounter?.kind;
+                if (state == visualState) return;
+                visualState = state;
+                if (visuals) { visuals.SetActive(false); Destroy(visuals); }
                 visuals = new GameObject("Dream floor finds"); visuals.transform.SetParent(transform, false);
                 foreach (var find in content.finds.Where(f => !f.taken))
                 {
@@ -93,7 +101,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (content.encounter != null) CreateEncounter(content.encounter);
             }
             catch (Exception error)
-            { if (visuals) { visuals.SetActive(false); Destroy(visuals); } Debug.LogError("[DreamLoot] Content projection failed: " + error); }
+            { visualState = null; if (visuals) { visuals.SetActive(false); Destroy(visuals); } Debug.LogError("[DreamLoot] Content projection failed: " + error); }
         }
         private void CreateEncounter(DreamEncounter npc)
         {
@@ -108,7 +116,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             anchor.transform.localPosition = npc.position;
             var visual = DreamContentVisual.Project(model.transform, anchor.transform); DreamContentVisual.Fit(visual, 1.8f);
             var collider = anchor.AddComponent<CapsuleCollider>(); collider.radius = .35f; collider.height = 1.8f; collider.center = Vector3.up * .9f;
-            var interaction = anchor.AddComponent<DreamMerchant>();
+            DreamEncounterInteraction interaction = npc.kind == DreamEncounterKind.Merchant
+                ? (DreamEncounterInteraction)anchor.AddComponent<DreamMerchant>() : anchor.AddComponent<DreamCraftsman>();
             interaction.Initialize(room, prefab.GetComponent<Trader>().m_name);
         }
     }
@@ -131,7 +140,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
     }
-    public sealed class DreamMerchant : MonoBehaviour, Hoverable, Interactable
+    public abstract class DreamEncounterInteraction : MonoBehaviour, Hoverable, Interactable
     {
         private DreamRoom room;
         private string npcName;
@@ -142,4 +151,6 @@ namespace ReddeqsUtilitySorcery.Dreams
         public bool Interact(Humanoid user, bool hold, bool alt) => !hold && user == Player.m_localPlayer && DreamEncounterUI.Open(room);
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
     }
+    public sealed class DreamMerchant : DreamEncounterInteraction { }
+    public sealed class DreamCraftsman : DreamEncounterInteraction { }
 }
