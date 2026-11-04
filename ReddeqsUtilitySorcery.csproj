@@ -33,6 +33,10 @@
       <HintPath>$(ValheimManagedPath)/UnityEngine.UnityWebRequestAudioModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="assembly_sunshafts">
+      <HintPath>$(ValheimManagedPath)/assembly_sunshafts.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <EmbeddedResource Include="assets/dreams/ground" LogicalName="UtilitySorcery.Dreams.Ground" />
     <EmbeddedResource Include="assets/dreams/rooms.json" LogicalName="UtilitySorcery.Dreams.Rooms" />
     <EmbeddedResource Include="assets/vfx/surfaceglow" LogicalName="ReddeqsUtilitySorcery.Assets.surfaceglow" />

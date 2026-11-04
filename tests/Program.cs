@@ -31,6 +31,12 @@ internal static class Program
     {
         if (args.Length == 1 && args[0] == "--dream-music")
         { DreamMusicChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-atmosphere")
+        {
+            DreamMusicChecks.Run(Check); DreamInteriorLightingChecks.Run(Check); DreamRenderLifecycleChecks.Run(Check);
+            DreamArenaIntegrationChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check);
+            System.Console.WriteLine("Passed " + checks + " checks."); return;
+        }
         if (args.Length == 1 && args[0] == "--arena-visuals")
         { DreamArenaSurfaceChecks.Run(Check); DreamArenaIntegrationChecks.Run(Check); DreamRenderLifecycleChecks.Run(Check); return; }
         if (args.Length == 1 && args[0] == "--checkpoint-cost")
@@ -53,6 +59,7 @@ internal static class Program
         if (args.Length == 1 && args[0] == "--dreams")
         {
             DreamMusicChecks.Run(Check);
+            DreamInteriorLightingChecks.Run(Check);
             DreamArenaSurfaceChecks.Run(Check);
             DreamArenaValidationChecks.Run(Check);
             DreamRenderLifecycleChecks.Run(Check);

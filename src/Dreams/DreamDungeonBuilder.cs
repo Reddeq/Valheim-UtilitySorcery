@@ -102,6 +102,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     profile.Finish(false);
                     throw new InvalidOperationException("Physical room traversal validation failed: " + failure);
                 }
+                using (profile.Measure(DreamStage.Atmosphere)) gameObject.AddComponent<DreamAtmosphereController>().Prepare(this);
                 Ready = true; Loaded[id] = this; profile.Finish(true);
             }
             catch (Exception error)

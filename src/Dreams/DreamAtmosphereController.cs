@@ -14,16 +14,22 @@ namespace ReddeqsUtilitySorcery.Dreams
         private static readonly AccessTools.FieldRef<EnvMan, GameObject> Environment = AccessTools.FieldRefAccess<EnvMan, GameObject>("m_currentEnvObject");
         private static readonly int Sun = Shader.PropertyToID("_SunColor"), Ambient = Shader.PropertyToID("_AmbientColor"), SunFog = Shader.PropertyToID("_SunFogColor"), SunDir = Shader.PropertyToID("_SunDir");
         private static readonly int Wet = Shader.PropertyToID("_Wet"), Rain = Shader.PropertyToID("_Rain");
+        private static readonly int SkySunDir = Shader.PropertyToID("_SkyboxSunDir");
         private static DreamAtmosphereController rendering;
+        private static DreamAtmosphereController postEffects;
+        private int postFrame;
         private DreamRoom room;
         private DreamArenaAtmosphere settings;
+        private string interiorName;
+        private EnvMan interiorOwner;
+        private EnvSetup interior;
         private bool subscribed, applied;
         private bool measured;
         private readonly DreamRenderScope<Camera> scope = new DreamRenderScope<Camera>();
         private Camera camera;
         private CameraClearFlags clearFlags;
         private Color background, fogColor, ambientLight, sunColor, shaderSun, shaderAmbient, shaderFog;
-        private Vector4 shaderDirection;
+        private Vector4 shaderDirection, shaderSkyDirection;
         private bool fog;
         private FogMode fogMode;
         private AmbientMode ambientMode;
@@ -37,7 +43,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void Prepare(DreamRoom owner)
         {
             OnDisable();
-            room = owner; settings = owner.Layout.arena.atmosphere;
+            room = owner; settings = owner.Layout.arena?.atmosphere;
+            interiorName = DreamInteriorProfile.EnvironmentName(owner.Layout); interiorOwner = null; interior = null;
             if (ZNet.instance && ZNet.instance.IsDedicated()) return;
             Camera.onPreCull += BeforeCamera; Camera.onPostRender += AfterCamera; subscribed = true;
         }
@@ -68,12 +75,15 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!room || !room.Ready || !DreamRunManager.Current || !DreamRunManager.Current.AtmosphereApplies(room)
                 || !target || target != Utils.GetMainCamera() || !EnvMan.instance) return;
             long started = measured ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
-            var env = EnvMan.instance; CacheWeather(env);
+            var env = EnvMan.instance;
+            if (interiorName != null && !ResolveInterior(env)) return;
+            CacheWeather(env);
             camera = target;
             fog = RenderSettings.fog; fogMode = RenderSettings.fogMode; fogColor = RenderSettings.fogColor; density = RenderSettings.fogDensity;
             ambientMode = RenderSettings.ambientMode; ambientLight = RenderSettings.ambientLight; reflection = RenderSettings.reflectionIntensity;
             clearFlags = camera.clearFlags; background = camera.backgroundColor;
             shaderSun = Shader.GetGlobalColor(Sun); shaderAmbient = Shader.GetGlobalColor(Ambient); shaderFog = Shader.GetGlobalColor(SunFog); shaderDirection = Shader.GetGlobalVector(SunDir);
+            shaderSkyDirection = Shader.GetGlobalVector(SkySunDir);
             wet = Shader.GetGlobalFloat(Wet); rain = Shader.GetGlobalFloat(Rain);
             sunLight = env.m_dirLight;
             if (sunLight) { sunColor = sunLight.color; sunIntensity = sunLight.intensity; sunRotation = sunLight.transform.rotation; }
@@ -84,17 +94,55 @@ namespace ReddeqsUtilitySorcery.Dreams
             try
             {
                 ApplyValues();
+                postEffects = this; postFrame = Time.frameCount;
                 if (!measured)
                 {
                     measured = true;
                     double elapsed = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000d / System.Diagnostics.Stopwatch.Frequency;
-                    UnityEngine.Debug.Log("[DreamArenaAtmosphere] seed=" + room.Layout.seed + " first_apply_ms="
+                    UnityEngine.Debug.Log("[DreamAtmosphere] profile=" + (interiorName ?? "Misty Meadow") + " seed=" + room.Layout.seed + " first_apply_ms="
                         + elapsed.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " scope=local-main-camera");
                 }
             }
             catch { Restore(); throw; }
         }
         private void ApplyValues()
+        {
+                if (interiorName != null) ApplyInteriorValues();
+                else ApplyArenaValues();
+                for (int i = 0; i < renderWeather.Count; i++) if (renderWeather[i]) renderWeather[i].forceRenderingOff = true;
+        }
+        private bool ResolveInterior(EnvMan env)
+        {
+            if (interiorOwner == env) return interior != null;
+            interiorOwner = env; interior = env.m_environments.Find(e => e.m_name == interiorName);
+            if (interior == null) UnityEngine.Debug.LogWarning("[DreamAtmosphere] Native interior environment is missing: " + interiorName);
+            return interior != null;
+        }
+        private void ApplyInteriorValues()
+        {
+                // The audited native profiles have identical day/night ambient and zero
+                // directional intensity. Fix the sample to night, independent of world time.
+                var ambient = interior.m_ambColorNight;
+                RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Exponential;
+                RenderSettings.fogColor = interior.m_fogColorNight; RenderSettings.fogDensity = interior.m_fogDensityNight;
+                RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = ambient;
+                // Outdoor sky reflections are a separate source of daylight. Point lights,
+                // emissive materials and ability VFX are left to their native renderers.
+                RenderSettings.reflectionIntensity = 0;
+                camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = interior.m_fogColorNight;
+                if (sunLight)
+                {
+                    sunLight.color = interior.m_sunColorNight; sunLight.intensity = interior.m_lightIntensityNight;
+                    sunLight.transform.rotation = Quaternion.Euler(-90 + interior.m_sunAngle, 0, 0)
+                        * Quaternion.Euler(0, -90, 0) * Quaternion.Euler(90, 0, 0);
+                    Shader.SetGlobalVector(SunDir, -sunLight.transform.forward);
+                    Shader.SetGlobalVector(SkySunDir, -sunLight.transform.forward);
+                }
+                Shader.SetGlobalColor(Sun, interior.m_sunColorNight * interior.m_lightIntensityNight);
+                Shader.SetGlobalColor(Ambient, ambient); Shader.SetGlobalColor(SunFog, interior.m_fogColorSunNight);
+                Shader.SetGlobalFloat(Wet, interior.m_isWet ? 1 : 0); Shader.SetGlobalFloat(Rain, 0);
+        }
+        private void ApplyArenaValues()
         {
                 var local = camera.transform.position - room.transform.position;
                 float edge = Mathf.InverseLerp(30, 51, Mathf.Max(Mathf.Abs(local.x), Mathf.Abs(local.z)));
@@ -117,7 +165,6 @@ namespace ReddeqsUtilitySorcery.Dreams
                 Shader.SetGlobalColor(Sun, new Color(.72f, .81f, .9f) * settings.lightIntensity);
                 Shader.SetGlobalColor(Ambient, ambient); Shader.SetGlobalColor(SunFog, mist);
                 Shader.SetGlobalFloat(Wet, 0); Shader.SetGlobalFloat(Rain, 0);
-                for (int i = 0; i < renderWeather.Count; i++) if (renderWeather[i]) renderWeather[i].forceRenderingOff = true;
         }
         private void Change(DreamRenderChange change)
         {
@@ -130,9 +177,12 @@ namespace ReddeqsUtilitySorcery.Dreams
             catch { Restore(); throw; }
         }
         private void AfterCamera(Camera target) { if (applied) Change(scope.Exit(target)); }
-        internal static void RestoreCurrent() { if (rendering) rendering.Restore(); }
+        internal static void RestoreCurrent() { postEffects = null; if (rendering) rendering.Restore(); }
         private static void ReleaseStaleRender()
-        { if (rendering && rendering.scope.Frame != Time.frameCount) RestoreCurrent(); }
+        {
+            if (postEffects && postEffects.postFrame != Time.frameCount) postEffects = null;
+            if (rendering && rendering.scope.Frame != Time.frameCount) RestoreCurrent();
+        }
         private void Update()
         {
             ReleaseStaleRender();
@@ -152,11 +202,13 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (camera) { camera.clearFlags = clearFlags; camera.backgroundColor = background; }
             if (sunLight) { sunLight.color = sunColor; sunLight.intensity = sunIntensity; sunLight.transform.rotation = sunRotation; }
             Shader.SetGlobalColor(Sun, shaderSun); Shader.SetGlobalColor(Ambient, shaderAmbient); Shader.SetGlobalColor(SunFog, shaderFog); Shader.SetGlobalVector(SunDir, shaderDirection);
+            Shader.SetGlobalVector(SkySunDir, shaderSkyDirection);
             Shader.SetGlobalFloat(Wet, wet); Shader.SetGlobalFloat(Rain, rain);
             for (int i = 0; i < renderWeather.Count; i++) if (renderWeather[i]) renderWeather[i].forceRenderingOff = hidden[i];
         }
         private void OnDisable()
         {
+            if (postEffects == this) postEffects = null;
             Restore();
             if (subscribed) { Camera.onPreCull -= BeforeCamera; Camera.onPostRender -= AfterCamera; subscribed = false; }
         }
@@ -166,6 +218,21 @@ namespace ReddeqsUtilitySorcery.Dreams
             { Camera.onPreCull += BeforeCamera; Camera.onPostRender += AfterCamera; subscribed = true; }
         }
         private void OnDestroy() { OnDisable(); }
+        [HarmonyPatch(typeof(UnityStandardAssets.ImageEffects.SunShafts), "OnRenderImage")]
+        private static class InteriorSunShafts
+        {
+            // Image effects can run after Camera.onPostRender has restored the render
+            // snapshot. Bypass only this sun effect for the accepted interior camera;
+            // do not toggle the component (OnDisable destroys its cached materials).
+            private static bool Prefix(UnityStandardAssets.ImageEffects.SunShafts __instance, RenderTexture source, RenderTexture destination)
+            {
+                var atmosphere = postEffects;
+                if (!atmosphere || atmosphere.postFrame != Time.frameCount || atmosphere.interiorName == null || !atmosphere.room || !atmosphere.room.Ready
+                    || !DreamRunManager.Current || !DreamRunManager.Current.AtmosphereApplies(atmosphere.room)
+                    || __instance.GetComponent<Camera>() != Utils.GetMainCamera()) return true;
+                Graphics.Blit(source, destination); return false;
+            }
+        }
         [HarmonyPatch(typeof(EnvMan), "Update")]
         private static class ReleaseAbortedRender
         { private static void Prefix() => ReleaseStaleRender(); }

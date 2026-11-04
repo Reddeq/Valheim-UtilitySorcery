@@ -37,7 +37,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal bool MusicApplies => isActiveAndEnabled && Active && run != null && player && player == Player.m_localPlayer
             && !player.IsDead() && player.GetHealth() > 0 && run.state != DreamRunState.DeathPending && run.state != DreamRunState.RewardPending
             && ZNet.instance && ZNetScene.instance && !ZNet.instance.IsDedicated();
-        internal bool AtmosphereApplies(DreamRoom room) => Active && run?.layout?.kind == DreamFloorKind.Arena
+        internal bool AtmosphereApplies(DreamRoom room) => MusicApplies && run?.layout != null
             && run.state != DreamRunState.DeathPending && run.state != DreamRunState.RewardPending
             && room.Data != null && room.Data.GetString(DreamFloorManager.RunTag, "") == run.id
             && room.Data.GetInt(DreamFloorManager.RevisionTag, 0) == run.revision && Inside(player.transform.position, 2);
