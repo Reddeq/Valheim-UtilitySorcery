@@ -25,21 +25,24 @@ namespace ReddeqsUtilitySorcery.Dreams
         { point = P(x, y, z); outward = direction; this.type = type; this.width=width; this.height=height; }
         internal static DreamPoint P(float x, float y, float z) => new DreamPoint { x = x, y = y, z = z };
     }
-    internal enum DreamRoomKind { Corridor, Room }
+    internal enum DreamRoomKind { Corridor, Room, EndCap }
     internal sealed class DreamRoomDefinition
     {
-        internal readonly string id;
+        internal readonly string id,prefab;
         internal readonly Room.Theme theme;
         internal bool sunken => theme==Room.Theme.SunkenCrypt;
         internal readonly DreamPoint size;
         internal readonly DreamPort[] ports;
         internal readonly float weight;
         internal DreamRoomKind kind;
-        internal bool allowQuarterTurns = true;
+        internal readonly int[] rotations;
+        internal bool Allows(int turn)=>Array.IndexOf(rotations,turn)>=0;
         internal bool exitAllowed = true;
-        internal DreamRoomDefinition(string id, Room.Theme theme, float x, float y, float z, float weight, params DreamPort[] ports)
-        { this.id = id; this.theme = theme; size = DreamPort.P(x, y, z); this.ports = ports; this.weight = weight;
-          kind = ports.Length>3?DreamRoomKind.Room:DreamRoomKind.Corridor; }
+        internal DreamRoomDefinition(string id,string prefab,Room.Theme theme,DreamPoint size,float weight,DreamPort[] ports,
+            DreamRoomKind kind,bool exitAllowed,int[] rotations)
+        {this.id=id;this.prefab=prefab;this.theme=theme;this.size=size;this.weight=weight;this.ports=ports;
+            this.kind=kind;this.exitAllowed=exitAllowed;this.rotations=rotations;}
+
     }
     [DataContract]
     internal sealed class DreamPlacement
@@ -66,23 +69,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal const int GeneratorVersion = 4, CatalogVersion = 1;
         private const float SavedAdapterLength = 6;
         internal const float RegionHalfSize = 128;
-        internal static readonly DreamRoomDefinition[] Catalog =
-        {
-            new DreamRoomDefinition("forestcrypt_Corridor1", Room.Theme.ForestCrypt, 4,5,8,1,
-                new DreamPort(0,-1,4,0), new DreamPort(0,-1,-4,2), new DreamPort(-2,-1,0,3)),
-            new DreamRoomDefinition("forestcrypt_Corridor3", Room.Theme.ForestCrypt, 8,5,10,1,
-                new DreamPort(0,-1,5,0), new DreamPort(2,-1,-5,2), new DreamPort(-4,-1,-1,3)),
-            new DreamRoomDefinition("sunkencrypt_new_Corridor1", Room.Theme.SunkenCrypt, 12,10,10,5,
-                new DreamPort(-6,-2.5f,0,3), new DreamPort(6,-2.5f,0,1)),
-            new DreamRoomDefinition("forestcrypt_room1", Room.Theme.ForestCrypt, 8,6,8,1,
-                new DreamPort(4,-1.5f,2,1), new DreamPort(-4,-1.5f,0,3), new DreamPort(0,-1.5f,4,0)) {kind=DreamRoomKind.Room},
-            new DreamRoomDefinition("sunkencrypt_new_Room1", Room.Theme.SunkenCrypt, 12,10,12,1,
-                new DreamPort(-6,-2.5f,0,3), new DreamPort(6,-2.5f,0,1), new DreamPort(0,-2.5f,6,0), new DreamPort(0,-2.5f,-6,2)),
-            new DreamRoomDefinition("sunkencrypt_new_Corridor2", Room.Theme.SunkenCrypt, 12,10,8,0.5f,
-                new DreamPort(-6,-2.5f,0,3), new DreamPort(6,-2.5f,0,1))
-        };
-        internal static DreamRoomDefinition Definition(string id) => Catalog.SingleOrDefault(r => r.id == id)
-            ?? throw new InvalidDataException("Unavailable dream room: " + id);
+        internal static DreamRoomDefinition[] Catalog => DreamCatalogData.Current.Rooms;
+        internal static DreamRoomDefinition Definition(string id) => DreamCatalogData.Current.Room(id);
         internal static DreamPoint P(float x, float y, float z) => DreamPort.P(x,y,z);
         internal static DreamPoint Add(DreamPoint a, DreamPoint b) => P(a.x+b.x,a.y+b.y,a.z+b.z);
         internal static DreamPoint Sub(DreamPoint a, DreamPoint b) => P(a.x-b.x,a.y-b.y,a.z-b.z);
@@ -137,7 +125,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 var rng=new DreamRandom(unchecked(baseSeed+(ulong)attempt*0x9E3779B97F4A7C15UL));
                 var result=new DreamFloorLayout {seed=seed,floor=floor,attempt=attempt};
-                result.rooms.Add(new DreamPlacement {room=entrance.id,position=P(0,-entrance.ports[0].point.y,0)});
+                result.rooms.Add(new DreamPlacement {room=entrance.id,turn=entrance.rotations[0],position=P(0,-entrance.ports[0].point.y,0)});
                 int target=measurementCount>0?measurementCount:6+rng.Next(5);
                 int mainCount=measurementCount>0?Math.Min(12,target/2+1):Math.Min(target-1,5+rng.Next(3)),mainDepth=mainCount-1;
                 var open=new List<(int room,int port)>();
@@ -158,7 +146,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     var parentDef=Definition(parent.room);var from=parentDef.ports[source.port];var to=def.ports[port];
                     if(from.type!=to.type || Math.Min(from.width,to.width)<1.2f || Math.Min(from.height,to.height)<2){result.rejected++;continue;}
                     int direction=(parent.turn+from.outward)%4,turn=(direction+2-to.outward+4)%4;
-                    if(!def.allowQuarterTurns && turn!=0){result.rejected++;continue;}
+                    if(!def.Allows(turn)){result.rejected++;continue;}
                     var placement=new DreamPlacement {room=def.id,turn=turn,position=Sub(Port(parent,source.port),Rotate(to.point,turn)),
                         parent=source.room,parentPort=source.port,port=port};
                     var box=Box(placement);
@@ -204,7 +192,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             var used=new HashSet<string>(); var links=new List<DreamVolume>();
             for(int i=0;i<layout.rooms.Count;i++)
             {
-                var p=layout.rooms[i]; if(p==null || !p.position.Finite || p.turn<0 || p.turn>3 || !InRegion(Box(p))) throw new InvalidDataException("Invalid room placement.");
+                var p=layout.rooms[i]; if(p==null || !p.position.Finite || p.turn<0 || p.turn>3 || !Definition(p.room).Allows(p.turn) || !InRegion(Box(p))) throw new InvalidDataException("Invalid room placement.");
                 if(i==0) {if(p.parent!=-1) throw new InvalidDataException("Invalid entrance.");}
                 else
                 {

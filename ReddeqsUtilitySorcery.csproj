@@ -23,6 +23,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src/**/*.cs" />
+    <EmbeddedResource Include="assets/dreams/rooms.json" LogicalName="UtilitySorcery.Dreams.Rooms" />
     <EmbeddedResource Include="assets/vfx/surfaceglow" LogicalName="ReddeqsUtilitySorcery.Assets.surfaceglow" />
     <Reference Include="UnityEngine.AssetBundleModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.AssetBundleModule.dll</HintPath>

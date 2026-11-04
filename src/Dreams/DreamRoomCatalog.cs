@@ -98,7 +98,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if(rooms.Count==0) return;
                     foreach(var def in DreamFloorPlanner.Catalog.Concat(DreamEndCaps.Catalog))
                     {
-                        var data=rooms.SingleOrDefault(r=>r.m_prefab.Name==def.id)
+                        var data=rooms.SingleOrDefault(r=>r.m_prefab.Name==def.prefab)
                             ?? throw new InvalidOperationException("Missing allowlisted room: "+def.id);
                         var reference=data.m_prefab; reference.LoadAsync(); references.Add(def.id,reference);
                     }

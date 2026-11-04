@@ -1,0 +1,384 @@
+{
+  "version": 1,
+  "rooms": [
+    {
+      "id": "forestcrypt_Corridor1",
+      "prefab": "forestcrypt_Corridor1",
+      "theme": "ForestCrypt",
+      "kind": "Corridor",
+      "size": {
+        "x": 4,
+        "y": 5,
+        "z": 8
+      },
+      "weight": 1,
+      "exitAllowed": true,
+      "rotations": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ports": [
+        {
+          "point": {
+            "x": 0,
+            "y": -1,
+            "z": 4
+          },
+          "outward": 0,
+          "type": "",
+          "width": 2,
+          "height": 3
+        },
+        {
+          "point": {
+            "x": 0,
+            "y": -1,
+            "z": -4
+          },
+          "outward": 2,
+          "type": "",
+          "width": 2,
+          "height": 3
+        },
+        {
+          "point": {
+            "x": -2,
+            "y": -1,
+            "z": 0
+          },
+          "outward": 3,
+          "type": "",
+          "width": 2,
+          "height": 3
+        }
+      ]
+    },
+    {
+      "id": "forestcrypt_Corridor3",
+      "prefab": "forestcrypt_Corridor3",
+      "theme": "ForestCrypt",
+      "kind": "Corridor",
+      "size": {
+        "x": 8,
+        "y": 5,
+        "z": 10
+      },
+      "weight": 1,
+      "exitAllowed": true,
+      "rotations": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ports": [
+        {
+          "point": {
+            "x": 0,
+            "y": -1,
+            "z": 5
+          },
+          "outward": 0,
+          "type": "",
+          "width": 2,
+          "height": 3
+        },
+        {
+          "point": {
+            "x": 2,
+            "y": -1,
+            "z": -5
+          },
+          "outward": 2,
+          "type": "",
+          "width": 2,
+          "height": 3
+        },
+        {
+          "point": {
+            "x": -4,
+            "y": -1,
+            "z": -1
+          },
+          "outward": 3,
+          "type": "",
+          "width": 2,
+          "height": 3
+        }
+      ]
+    },
+    {
+      "id": "sunkencrypt_new_Corridor1",
+      "prefab": "sunkencrypt_new_Corridor1",
+      "theme": "SunkenCrypt",
+      "kind": "Corridor",
+      "size": {
+        "x": 12,
+        "y": 10,
+        "z": 10
+      },
+      "weight": 5,
+      "exitAllowed": true,
+      "rotations": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ports": [
+        {
+          "point": {
+            "x": -6,
+            "y": -2.5,
+            "z": 0
+          },
+          "outward": 3,
+          "type": "",
+          "width": 2,
+          "height": 3
+        },
+        {
+          "point": {
+            "x": 6,
+            "y": -2.5,
+            "z": 0
+          },
+          "outward": 1,
+          "type": "",
+          "width": 2,
+          "height": 3
+        }
+      ]
+    },
+    {
+      "id": "forestcrypt_room1",
+      "prefab": "forestcrypt_room1",
+      "theme": "ForestCrypt",
+      "kind": "Room",
+      "size": {
+        "x": 8,
+        "y": 6,
+        "z": 8
+      },
+      "weight": 1,
+      "exitAllowed": true,
+      "rotations": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ports": [
+        {
+          "point": {
+            "x": 4,
+            "y": -1.5,
+            "z": 2
+          },
+          "outward": 1,
+          "type": "",
+          "width": 2,
+          "height": 3
+        },
+        {
+          "point": {
+            "x": -4,
+            "y": -1.5,
+            "z": 0
+          },
+          "outward": 3,
+          "type": "",
+          "width": 2,
+          "height": 3
+        },
+        {
+          "point": {
+            "x": 0,
+            "y": -1.5,
+            "z": 4
+          },
+          "outward": 0,
+          "type": "",
+          "width": 2,
+          "height": 3
+        }
+      ]
+    },
+    {
+      "id": "sunkencrypt_new_Room1",
+      "prefab": "sunkencrypt_new_Room1",
+      "theme": "SunkenCrypt",
+      "kind": "Room",
+      "size": {
+        "x": 12,
+        "y": 10,
+        "z": 12
+      },
+      "weight": 1,
+      "exitAllowed": true,
+      "rotations": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ports": [
+        {
+          "point": {
+            "x": -6,
+            "y": -2.5,
+            "z": 0
+          },
+          "outward": 3,
+          "type": "",
+          "width": 2,
+          "height": 3
+        },
+        {
+          "point": {
+            "x": 6,
+            "y": -2.5,
+            "z": 0
+          },
+          "outward": 1,
+          "type": "",
+          "width": 2,
+          "height": 3
+        },
+        {
+          "point": {
+            "x": 0,
+            "y": -2.5,
+            "z": 6
+          },
+          "outward": 0,
+          "type": "",
+          "width": 2,
+          "height": 3
+        },
+        {
+          "point": {
+            "x": 0,
+            "y": -2.5,
+            "z": -6
+          },
+          "outward": 2,
+          "type": "",
+          "width": 2,
+          "height": 3
+        }
+      ]
+    },
+    {
+      "id": "sunkencrypt_new_Corridor2",
+      "prefab": "sunkencrypt_new_Corridor2",
+      "theme": "SunkenCrypt",
+      "kind": "Corridor",
+      "size": {
+        "x": 12,
+        "y": 10,
+        "z": 8
+      },
+      "weight": 0.5,
+      "exitAllowed": true,
+      "rotations": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ports": [
+        {
+          "point": {
+            "x": -6,
+            "y": -2.5,
+            "z": 0
+          },
+          "outward": 3,
+          "type": "",
+          "width": 2,
+          "height": 3
+        },
+        {
+          "point": {
+            "x": 6,
+            "y": -2.5,
+            "z": 0
+          },
+          "outward": 1,
+          "type": "",
+          "width": 2,
+          "height": 3
+        }
+      ]
+    }
+  ],
+  "endcaps": [
+    {
+      "id": "forestcrypt_EndCap",
+      "prefab": "forestcrypt_EndCap",
+      "theme": "ForestCrypt",
+      "kind": "EndCap",
+      "size": {
+        "x": 2,
+        "y": 4,
+        "z": 0
+      },
+      "weight": 1,
+      "exitAllowed": true,
+      "rotations": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ports": [
+        {
+          "point": {
+            "x": 0,
+            "y": -1.5,
+            "z": 0
+          },
+          "outward": 0,
+          "type": "",
+          "width": 2,
+          "height": 3
+        }
+      ]
+    },
+    {
+      "id": "sunkencrypt_new_Endcap3",
+      "prefab": "sunkencrypt_new_Endcap3",
+      "theme": "SunkenCrypt",
+      "kind": "EndCap",
+      "size": {
+        "x": 0,
+        "y": 10,
+        "z": 4
+      },
+      "weight": 1,
+      "exitAllowed": true,
+      "rotations": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ports": [
+        {
+          "point": {
+            "x": 0,
+            "y": -2.5,
+            "z": 0
+          },
+          "outward": 1,
+          "type": "",
+          "width": 2,
+          "height": 3
+        }
+      ]
+    }
+  ]
+}

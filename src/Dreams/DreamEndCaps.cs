@@ -8,11 +8,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     internal static class DreamEndCaps
     {
         // Thin native endcaps close the doorway without extending saved room bounds.
-        internal static readonly DreamRoomDefinition[] Catalog =
-        {
-            new DreamRoomDefinition("forestcrypt_EndCap",Room.Theme.ForestCrypt,2,4,0,1,new DreamPort(0,-1.5f,0,0)),
-            new DreamRoomDefinition("sunkencrypt_new_Endcap3",Room.Theme.SunkenCrypt,0,10,4,1,new DreamPort(0,-2.5f,0,1))
-        };
+        internal static DreamRoomDefinition[] Catalog => DreamCatalogData.Current.EndCaps;
         internal static DreamPlacement Placement(DreamPlacement room,int port)
         {
             var definition=DreamFloorPlanner.Definition(room.room);

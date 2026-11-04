@@ -35,6 +35,7 @@
     <Reference Include="UnityEngine.AudioModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.AudioModule.dll</HintPath>
     </Reference>
+    <EmbeddedResource Include="Fixtures/DreamCatalog-v1.json" LogicalName="DreamCatalog-v1.json" />
     <EmbeddedResource Include="Fixtures/DreamFloor-*.json" LogicalName="%(Filename)%(Extension)" />
     <ProjectReference Include="../ReddeqsUtilitySorcery.csproj" />
     <!-- Friend access runs pure internal logic from the shipped DLL, without compiling copies. -->
