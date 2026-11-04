@@ -1,4 +1,4 @@
-param([Parameter(Mandatory = $true)][string]$UnityEditor, [switch]$Verify)
+param([Parameter(Mandatory = $true)][string]$UnityEditor, [switch]$Verify, [switch]$TerrainTextures)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $project = Join-Path $root 'unity/Reddeq-UtilitySorceryAssets'
@@ -17,7 +17,7 @@ try {
         [IO.File]::WriteAllText($metadata.FullName, $text, [Text.UTF8Encoding]::new($false))
     }
     $log = Join-Path $root $(if ($Verify) { '.tools/dream-arena-ground-render.log' } else { '.tools/dream-arena-ground-build.log' })
-    $method = if ($Verify) { 'DreamArenaGroundBuild.Verify' } else { 'DreamArenaGroundBuild.Build' }
+    $method = if ($Verify -and $TerrainTextures) { 'DreamArenaGroundBuild.VerifyTerrainTextures' } elseif ($Verify) { 'DreamArenaGroundBuild.Verify' } else { 'DreamArenaGroundBuild.Build' }
     $graphics = if ($Verify) { '-force-d3d11' } else { '-nographics' }
     $arguments = '-batchmode {0} -quit -projectPath "{1}" -executeMethod {2} -logFile "{3}"' -f $graphics, $project, $method, $log
     $process = Start-Process -FilePath $UnityEditor -ArgumentList $arguments -WindowStyle Hidden -PassThru

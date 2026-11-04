@@ -47,8 +47,6 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (!material) throw new InvalidOperationException("Native mesh-compatible stonefloor material unavailable.");
                 MarkerMaterial = material;
                 // Use a mesh-only opaque shader, without Piece's world visibility/noise inputs.
-                var textures = Resources.FindObjectsOfTypeAll<Texture2D>();
-                Texture2D Texture(params string[] names) => names.Select(n => textures.FirstOrDefault(t => t.name.Equals(n, StringComparison.OrdinalIgnoreCase))).FirstOrDefault(t => t);
                 using (var stream = typeof(DreamArenaCatalog).Assembly.GetManifestResourceStream("UtilitySorcery.Dreams.Ground"))
                 using (var bytes = new MemoryStream())
                 {
@@ -58,13 +56,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var groundShader = groundBundle ? groundBundle.LoadAsset<Shader>("Assets/DreamArena/DreamArenaGround.shader") : null;
                 if (!groundShader || !groundShader.isSupported) throw new InvalidOperationException("Arena ground shader unsupported.");
                 Ground = new Material(groundShader) { name = "Dream arena opaque ground" }; owned.Add(Ground);
-                var grassTexture = Texture("grass", "grass_d"); var dirtTexture = Texture("dirt_d", "dirtfloor_d");
-                Ground.SetTexture("_GrassTex", grassTexture ? grassTexture : material.mainTexture);
-                Ground.SetTexture("_DirtTex", dirtTexture ? dirtTexture : material.mainTexture);
-                Ground.SetTexture("_RockTex", material.mainTexture);
-                Ground.SetColor("_GrassTint", grassTexture ? Color.white : new Color(.48f, .59f, .36f));
-                Ground.SetColor("_DirtTint", dirtTexture ? Color.white : new Color(.51f, .44f, .33f));
-                Ground.SetColor("_RockTint", new Color(.8f, .84f, .83f));
+                DreamArenaGroundTextures.Configure(Ground);
                 var grass = ClutterSystem.instance ? ClutterSystem.instance.m_clutter
                     .Select(c => c.m_prefab ? c.m_prefab.GetComponent<InstanceRenderer>() : null)
                     .FirstOrDefault(c => c && c.m_mesh && c.m_material && c.m_material.name == "grasscross_meadows") : null;
@@ -72,7 +64,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 GrassMesh = grass.m_mesh; GrassScale = grass.m_scale;
                 GrassMaterial = new Material(grass.m_material) { name = "Dream meadow grass", enableInstancing = true }; owned.Add(GrassMaterial);
                 UnityEngine.Debug.Log("[DreamArena] Cached script-free native templates; ground shader=" + Ground.shader.name
-                    + " grass_texture=" + grassTexture?.name + " dirt_texture=" + dirtTexture?.name + "; opaque vertex blending, no Heightmap or Piece visibility inputs.");
+                    + "; opaque vertex blending, no Heightmap or Piece visibility inputs.");
             }
             catch { ReleaseResources(); throw; }
         }

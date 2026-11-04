@@ -114,4 +114,60 @@ public static class DreamArenaGroundBuild
         }
         bundle.Unload(false);
     }
+    public static void VerifyTerrainTextures()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var directory = Path.Combine(Root, ".tools", "DreamArenaGroundPreview", "NativeTextures");
+        var array = new Texture2DArray(256, 256, 16, TextureFormat.RGBA32, false, false)
+        { name = "terrain_d_array preview", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point };
+        for (int layer = 0; layer < 16; layer++)
+        {
+            var image = new Texture2D(2, 2);
+            if (!image.LoadImage(File.ReadAllBytes(Path.Combine(directory, "layer-" + layer + ".png"))))
+                throw new InvalidOperationException("Run AuditDreamArenaTerrainTextures.py before the native texture preview.");
+            if (image.width != 256 || image.height != 256) throw new InvalidOperationException("Unexpected native terrain texture size.");
+            array.SetPixels(image.GetPixels(), layer); UnityEngine.Object.DestroyImmediate(image);
+        }
+        array.Apply(false, false);
+        var bundle = AssetBundle.LoadFromFile(Path.Combine(Root, "assets", "dreams", "ground"));
+        var shader = bundle ? bundle.LoadAsset<Shader>(ShaderPath) : null;
+        if (!shader || !shader.isSupported) throw new InvalidOperationException("Packaged ground shader unavailable.");
+        var material = new Material(shader); material.SetTexture("_TerrainArray", array);
+        material.SetVector("_TerrainLayers", new Vector4(0, 3, 4, 0)); material.EnableKeyword("ARENA_TERRAIN_ARRAY");
+        var vertices = new System.Collections.Generic.List<Vector3>(); var uv = new System.Collections.Generic.List<Vector2>();
+        var colors = new System.Collections.Generic.List<Color>(); var triangles = new System.Collections.Generic.List<int>();
+        for (int z = 0; z <= 32; z++) for (int x = 0; x <= 32; x++)
+        {
+            vertices.Add(new Vector3(x - 16, Mathf.Sin(x * .15f) * Mathf.Cos(z * .12f) * .4f, z - 16));
+            uv.Add(new Vector2(x * .25f, z * .25f));
+            float t = x / 16f, grass = Mathf.Max(1 - t, 0), rock = Mathf.Max(t - 1, 0);
+            colors.Add(new Color(grass, 1 - grass - rock, rock, 1));
+            if (x == 32 || z == 32) continue;
+            int a = z * 33 + x; triangles.AddRange(new[] { a, a + 33, a + 1, a + 1, a + 33, a + 34 });
+        }
+        var mesh = new Mesh(); mesh.SetVertices(vertices); mesh.SetUVs(0, uv); mesh.SetColors(colors); mesh.SetTriangles(triangles, 0);
+        mesh.RecalculateNormals(); mesh.RecalculateTangents();
+        var ground = new GameObject("Actual terrain albedo preview"); ground.AddComponent<MeshFilter>().sharedMesh = mesh; ground.AddComponent<MeshRenderer>().sharedMaterial = material;
+        // Neutral light isolates albedo selection from the game's cold fog/color grading.
+        var sun = new GameObject("Native albedo verification light").AddComponent<Light>(); sun.type = LightType.Directional;
+        sun.transform.rotation = Quaternion.Euler(55, 30, 0); sun.color = Color.white; sun.intensity = .9f;
+        RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = Color.gray; RenderSettings.fog = false;
+        var camera = new GameObject("Native terrain preview camera").AddComponent<Camera>(); camera.renderingPath = RenderingPath.DeferredShading;
+        camera.transform.position = new Vector3(0, 24, -27); camera.transform.LookAt(Vector3.zero);
+        camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = new Color(.39f, .47f, .54f);
+        camera.targetTexture = new RenderTexture(1024, 768, 24); camera.Render();
+        if (camera.actualRenderingPath != RenderingPath.DeferredShading) throw new InvalidOperationException("Deferred preview fell back.");
+        RenderTexture.active = camera.targetTexture; var output = new Texture2D(1024, 768, TextureFormat.RGB24, false);
+        output.ReadPixels(new Rect(0, 0, 1024, 768), 0, 0); output.Apply(); RenderTexture.active = null;
+        int greenPixels = 0, earthPixels = 0;
+        foreach (var pixel in output.GetPixels32())
+        {
+            if (pixel.g > pixel.r + 8 && pixel.g > pixel.b + 8) greenPixels++;
+            if (pixel.r > pixel.b + 8 && pixel.g > pixel.b + 4) earthPixels++;
+        }
+        File.WriteAllBytes(Path.Combine(Root, ".tools", "DreamArenaGroundPreview", "NativeTerrain.png"), output.EncodeToPNG());
+        if (greenPixels < 1024 || earthPixels < 1024) throw new InvalidOperationException("Native grass/earth layers were not rendered; grass=" + greenPixels + " earth=" + earthPixels);
+        Debug.Log("Arena native texture GPU preview passed: terrain_d_array layers 0/3/4, eight repeats over 32 m, actual Deferred; grass_pixels=" + greenPixels + " earth_pixels=" + earthPixels);
+        bundle.Unload(false);
+    }
 }
