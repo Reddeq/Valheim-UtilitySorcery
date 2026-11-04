@@ -10,5 +10,6 @@
   "reddequs_dream_ready": "Use a bed to enter a dream.",
   "reddequs_dream_resume": "Resume dream",
   "reddequs_dream_floor": "Dream • Floor {0} • Temporary Fragments: {1}",
-  "reddequs_dream_death": "You died in the dream. Unclaimed Fragments are lost. Native skill loss applies."
+  "reddequs_dream_death": "You died in the dream. Unclaimed Fragments are lost. Native skill loss applies.",
+  "reddequs_dream_regions_full": "No free dream regions remain."
 }
