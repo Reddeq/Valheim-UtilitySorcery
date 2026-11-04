@@ -42,6 +42,7 @@ internal static class Program
             DreamPersistenceChecks.Run(Check);
             DreamRegionOccupancyChecks.Run(Check);
             DreamEndCapChecks.Run(Check);
+            DreamLayoutCompatibilityChecks.Run(Check);
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
@@ -99,6 +100,7 @@ internal static class Program
         DreamPersistenceChecks.Run(Check);
         DreamRegionOccupancyChecks.Run(Check);
         DreamEndCapChecks.Run(Check);
+        DreamLayoutCompatibilityChecks.Run(Check);
         ConcentrationChecks.Run(Check);
         ZeroLevelProgressionChecks.Run(Check);
         TelekinesisProgressionChecks.Run(Check);
