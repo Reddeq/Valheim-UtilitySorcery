@@ -23,6 +23,9 @@ internal static class DreamLayoutCompatibilityChecks
             check(DreamCodec.Encode(restored.runs[0].layout)==encoded,"Saved generator "+layout.generator+" journal reload preserves exact layout: "+name);
             check(restored.runs[0].character.position.x==run.character.position.x && restored.runs[0].character.inventory=="AQID",
                 "Saved generator "+layout.generator+" reload preserves checkpoint position and temporary inventory");
+            DreamRunRules.RecoverAfterRestart(restored.runs[0]);
+            check(restored.runs[0].state==DreamRunState.Suspended && restored.runs[0].peer==0 && DreamCodec.Encode(restored.runs[0].layout)==encoded,
+                "Actual restart recovery suspends generator "+layout.generator+" without rebuilding it");
             var archive=new DreamArchive {player=run.player};archive.runs.Add(run);
             archive.runs.Add(new DreamRun {id=Guid.NewGuid().ToString("N"),world=999,player=run.player});
             var worlds=DreamCodec.Copy(archive);
@@ -32,7 +35,7 @@ internal static class DreamLayoutCompatibilityChecks
             run.previousFloor=previous;
             check(run.layout.generator==DreamFloorPlanner.GeneratorVersion && run.character.inventory=="AQID" && run.id==previous.id,
                 "Generator "+layout.generator+" advances only its next floor using the current generator");
-            var interrupted=DreamCodec.Copy(run);DreamRunRules.RollbackTransition(interrupted);
+            var interrupted=DreamCodec.Copy(run);DreamRunRules.RecoverAfterRestart(interrupted);
             check(DreamCodec.Encode(interrupted.layout)==encoded && interrupted.character.position.x==previous.character.position.x
                 && interrupted.character.inventory==previous.character.inventory,"Unacknowledged transition restores exact generator "+layout.generator+" checkpoint");
         }

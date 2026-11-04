@@ -16,6 +16,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static bool BlocksRegion(long assignedPlayer,long occupantPlayer,string taggedRun,string allowedRun)
             => !(assignedPlayer!=0 && occupantPlayer==assignedPlayer)
                 && (string.IsNullOrEmpty(allowedRun) || taggedRun!=allowedRun);
+        internal static void RecoverAfterRestart(DreamRun run)
+        {
+            if(run.state==DreamRunState.Entering)RollbackTransition(run);
+            run.peer=0;
+            if(run.state!=DreamRunState.RewardPending && run.state!=DreamRunState.DeathPending)run.state=DreamRunState.Suspended;
+        }
         internal static void RollbackTransition(DreamRun run)
         {
             var previous=run.previousFloor;

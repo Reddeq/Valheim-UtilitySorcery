@@ -23,13 +23,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             Floors.CleanOrphans(liveRuns);
             foreach (var run in Journal.runs)
             {
-                if(run.state==DreamRunState.Entering)DreamRunRules.RollbackTransition(run);
-                run.peer = 0;
+                DreamRunRules.RecoverAfterRestart(run);
                 // Journal checkpoint is the common inventory/floor checkpoint, regardless
                 // of whether the native world save reached disk before a crash.
                 Floors.Clean(run);
-                if (run.state != DreamRunState.RewardPending && run.state != DreamRunState.DeathPending)
-                    run.state = DreamRunState.Suspended;
             }
             Save();
         }
