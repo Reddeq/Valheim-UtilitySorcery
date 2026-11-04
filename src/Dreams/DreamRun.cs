@@ -19,6 +19,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public float heading;
         [DataMember] public DreamPoint region;
         [DataMember] public DreamFloorLayout layout;
+        [DataMember(EmitDefaultValue = false)] public DreamFloorKind nextFloorKind;
         [DataMember] public DreamRun previousFloor;
         [DataMember] public DreamCharacterState character;
         [DataMember] public List<DreamObjectState> objects = new List<DreamObjectState>();

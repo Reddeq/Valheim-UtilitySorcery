@@ -29,6 +29,12 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--arenas")
+        {
+            DreamArenaChecks.Run(Check);
+            System.Console.WriteLine("Passed " + checks + " checks.");
+            return;
+        }
         if (args.Length == 1 && args[0] == "--interaction-prompts")
         {
             InteractionPromptChecks.Run(Check);
@@ -37,6 +43,7 @@ internal static class Program
         }
         if (args.Length == 1 && args[0] == "--dreams")
         {
+            DreamArenaChecks.Run(Check);
             InteractionPromptChecks.Run(Check);
             DreamFloorChecks.Run(Check);
             DreamPersistenceChecks.Run(Check);
@@ -99,6 +106,7 @@ internal static class Program
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
+        DreamArenaChecks.Run(Check);
         InteractionPromptChecks.Run(Check);
         DreamFloorChecks.Run(Check);
         DreamPersistenceChecks.Run(Check);

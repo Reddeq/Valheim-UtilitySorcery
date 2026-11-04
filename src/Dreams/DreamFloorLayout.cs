@@ -6,6 +6,7 @@ using System.Runtime.Serialization;
 
 namespace ReddeqsUtilitySorcery.Dreams
 {
+    internal enum DreamFloorKind { Dungeon, Arena }
     [DataContract]
     internal sealed class DreamVolume
     {
@@ -57,6 +58,10 @@ namespace ReddeqsUtilitySorcery.Dreams
     [DataContract]
     internal sealed class DreamFloorLayout
     {
+        // Schema 1 is the unchanged dungeon contract (including generator 1–4).
+        // Schema 2 carries a typed arena payload; room fields must be empty.
+        [DataMember(EmitDefaultValue = false)] public DreamFloorKind kind;
+        [DataMember(EmitDefaultValue = false)] public DreamArenaLayout arena;
         [DataMember] public int version = 1, generator = DreamFloorPlanner.GeneratorVersion, catalog = DreamFloorPlanner.CatalogVersion, seed, floor, exit, rejected, attempt;
         [DataMember] public List<DreamPlacement> rooms = new List<DreamPlacement>();
         [DataMember] public List<DreamCap> caps = new List<DreamCap>();
@@ -168,6 +173,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static string SeedCheck(DreamFloorLayout layout)
         {
             Validate(layout);
+            if (layout.kind == DreamFloorKind.Arena)
+                return "Arena seed reproduces saved layout=" + (DreamCodec.Encode(DreamArenaPlanner.Generate(layout.seed, layout.floor)) == DreamCodec.Encode(layout));
             return layout.generator==GeneratorVersion ? "Current seed reproduces saved layout="
                 +(DreamCodec.Encode(Generate(layout.seed,layout.floor))==DreamCodec.Encode(layout))
                 : "Saved layout is valid; generator="+layout.generator+"; regeneration of this historical version is unavailable.";
@@ -182,7 +189,13 @@ namespace ReddeqsUtilitySorcery.Dreams
             return new DreamVolume {min=P(boxes.Min(b=>b.min.x)-1,boxes.Min(b=>b.min.y)-1,boxes.Min(b=>b.min.z)-1),
                 max=P(boxes.Max(b=>b.max.x)+1,boxes.Max(b=>b.max.y)+1,boxes.Max(b=>b.max.z)+1)};
         }
-        internal static void Validate(DreamFloorLayout layout) => ValidateCore(layout,10);
+        internal static void Validate(DreamFloorLayout layout)
+        {
+            if (layout?.kind == DreamFloorKind.Arena) { DreamArenaPlanner.Validate(layout); return; }
+            if (layout == null || layout.kind != DreamFloorKind.Dungeon || layout.arena != null)
+                throw new InvalidDataException("Unsupported dream floor kind.");
+            ValidateCore(layout,10);
+        }
         private static void ValidateCore(DreamFloorLayout layout,int maximumRooms)
         {
             if(layout==null || layout.version!=1 || (layout.generator<1 || layout.generator>GeneratorVersion) || layout.catalog!=CatalogVersion || layout.floor<1
