@@ -1,5 +1,7 @@
 # Dreams v0.1 — audit and design
 
+> Historical v0.1 report. Current procedural floors are documented in [Dreams v0.2](DREAMS_V02.md).
+
 Base: progression eaa01f9 (verified against origin/progression on 2026-11-03). Work: dreams.
 
 ## Native boundary (installed Valheim assemblies)

@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Dreams
 {
-    // An explicit static projection: no source MonoBehaviour or source ZNetView is instantiated.
+    // An explicit structural and visual projection: no source MonoBehaviour or source ZNetView is instantiated.
     internal static class DreamGeometry
     {
         private static readonly HashSet<string> Content = new HashSet<string>
@@ -18,6 +18,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             var renderers=new Dictionary<Renderer,Renderer>();
             var transforms=new Dictionary<Transform,Transform>();
+            var particles=new Dictionary<ParticleSystem,ParticleSystem>();
             GameObject Copy(Transform original, Transform into, bool root)
             {
                 if(!root && !original.gameObject.activeSelf) return null;
@@ -36,6 +37,13 @@ namespace ReddeqsUtilitySorcery.Dreams
                     var clone=result.AddComponent<MeshRenderer>(); clone.sharedMaterials=renderer.sharedMaterials;
                     clone.shadowCastingMode=renderer.shadowCastingMode; clone.receiveShadows=renderer.receiveShadows;
                     renderers[renderer]=clone;
+                }
+                var sourceParticles=original.GetComponent<ParticleSystem>();
+                if(sourceParticles)
+                {
+                    var clone=DreamParticleProjection.Copy(sourceParticles,result);
+                    particles.Add(sourceParticles,clone);
+                    renderers[sourceParticles.GetComponent<ParticleSystemRenderer>()]=clone.GetComponent<ParticleSystemRenderer>();
                 }
                 foreach(var collider in original.GetComponents<Collider>())
                 {
@@ -62,6 +70,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     l.renderers.Where(r=>r && renderers.ContainsKey(r)).Select(r=>renderers[r]).ToArray())).ToArray();
                 var group=target.gameObject.AddComponent<LODGroup>(); group.SetLODs(lods);group.RecalculateBounds();
             }
+            DreamParticleProjection.Remap(particles,transforms);
             return root;
         }
     }
@@ -108,7 +117,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {
                     var source=references[def.id].Asset; var room=source.GetComponent<Room>();
                     if(!room || room.m_size.x!=def.size.x || room.m_size.y!=def.size.y || room.m_size.z!=def.size.z
-                        || (room.m_theme & (def.sunken?Room.Theme.SunkenCrypt:Room.Theme.ForestCrypt))==0)
+                        || (room.m_theme & def.theme)==0)
                         throw new InvalidOperationException("Native room metadata changed: "+def.id);
                     var ports=room.GetConnections().OrderBy(c=>c.name,StringComparer.Ordinal).ToArray();
                     if(ports.Length!=def.ports.Length) throw new InvalidOperationException("Native room ports changed: "+def.id);

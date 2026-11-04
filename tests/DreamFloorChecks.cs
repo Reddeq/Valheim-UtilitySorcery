@@ -10,12 +10,21 @@ internal static class DreamFloorChecks
         using var mod=Mono.Cecil.AssemblyDefinition.ReadAssembly(typeof(DreamFloorPlanner).Assembly.Location);
         var types=mod.MainModule.Types;
         var geometry=types.Single(t=>t.Name=="DreamGeometry");
-        check(!geometry.Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions)
+        System.Collections.Generic.IEnumerable<Mono.Cecil.TypeDefinition> Nested(Mono.Cecil.TypeDefinition t)
+            => new[]{t}.Concat(t.NestedTypes.SelectMany(Nested));
+        check(!Nested(geometry).SelectMany(t=>t.Methods).Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions)
             .Select(i=>i.Operand).OfType<Mono.Cecil.MethodReference>().Any(m=>m.Name=="Instantiate"),
             "Sanitization projects components without instantiating a source prefab or its scripts");
         var removed=(System.Collections.Generic.HashSet<string>)typeof(DreamGeometry).GetField("Content",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static).GetValue(null);
         check(new[]{"CreatureSpawner","Container","Pickable","ItemDrop","Destructible","Trap","Vegvisir","Door"}.All(removed.Contains),
             "Native content and closed gameplay doors are filtered before geometry activation");
+        var modules=(string[])typeof(DreamParticleProjection).GetField("Modules",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static).GetValue(null);
+        check(modules.All(name=>typeof(UnityEngine.ParticleSystem).GetProperty(name)?.CanRead==true)
+            && !modules.Contains("collision") && !modules.Contains("trigger") && !modules.Contains("externalForces"),
+            "Visual particle modules use real native APIs and exclude gameplay event modules");
+        check(types.Single(t=>t.Name=="DreamParticleProjection").Methods.Where(m=>m.HasBody)
+            .SelectMany(m=>m.Body.Instructions).Select(i=>i.Operand).OfType<Mono.Cecil.MethodReference>()
+            .All(m=>m.Name!="Instantiate"),"Particle projection never instantiates source GameObjects or scripts");
         var server=types.Single(t=>t.Name=="DreamRunServer");
         check(server.Methods.Single(m=>m.Name=="AtExit").Body.Instructions.Select(i=>i.Operand).OfType<Mono.Cecil.MethodReference>()
             .Any(m=>m.Name=="IsRoot"),"Exit RPC requires the canonical server-issued root, not merely copied tags");

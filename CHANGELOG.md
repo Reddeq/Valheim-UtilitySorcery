@@ -1,5 +1,12 @@
 # Changelog / Изменения
 
+## 0.10.0 — Dreams v0.2 (acceptance build)
+
+- Added server-generated 6–10-room floors from six sanitized native Forest Crypt / Sunken Crypt prefabs, enclosed adapters, persisted layouts and bounds, direct vegvisir transitions and separate voluntary waking. Pending transitions retain the previous checkpoint until geometry readiness.
+- Empty floors no longer award test Fragments. Native skills, transient character isolation and settlement remain in place. Added layout/graph/seedcheck diagnostics; all peers require 0.10.0. Actual in-game acceptance is pending; see docs/DREAMS_V02.md.
+- Добавлены процедурные этажи из 6–10 ванильных помещений, смешивание тематик, переходные секции, сохранение точной планировки и границ, прямой переход через вегвизир и отдельное пробуждение. До подтверждения нового этажа сохраняется предыдущая контрольная точка.
+- Пустые этажи больше не выдают тестовые Фрагменты. Все участники должны использовать 0.10.0. Игровая приёмка ещё не выполнялась.
+
 ## 0.9.0 — Dreams v0.1 (acceptance build)
 
 - Added potion/bed dream entry, isolated transient character state, per-world runs, server-assigned test floors, suspension/resume, native skill-loss policy and idempotent Fragment settlement. Ordinary character saves project the current activation's ordinary inventory/resources while keeping live native skills and permanent progression.

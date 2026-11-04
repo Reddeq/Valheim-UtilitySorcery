@@ -96,7 +96,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             UnityEngine.Debug.Log("[DreamFloor] run="+run.id+" floor="+run.floor+" seed="+run.seed
                 +" generator="+run.layout.generator+" catalog="+run.layout.catalog+" rooms="+run.layout.rooms.Count
                 +" transitions="+(run.layout.rooms.Count-1)+" rejected="+run.layout.rejected
-                +" themes=ForestCrypt,SunkenCrypt depth="+DreamFloorPlanner.Depth(run.layout,run.layout.exit)
+                +" themes="+string.Join(",",run.layout.rooms.Select(p=>DreamFloorPlanner.Definition(p.room).theme).Distinct())+" depth="+DreamFloorPlanner.Depth(run.layout,run.layout.exit)
                 +" attempt="+run.layout.attempt+" fallback=none");
             return room;
         }

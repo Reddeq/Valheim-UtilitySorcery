@@ -6,7 +6,7 @@
 
 ## Early public release — active testing is underway
 
-**Branch `dreams`: Dreams v0.1 (mod 0.9.0) is prepared for in-game acceptance.** It adds a Dream Potion/bed entry, separate temporary character state, resumable runs, test floors and checkpointed Fragment rewards. Build checks do not replace multiplayer/save acceptance; see [the Dreams audit and validation report](docs/DREAMS_V01.md). Dreams currently register no public configuration settings.
+**Branch dreams: Dreams v0.2 (mod 0.10.0) is prepared for in-game acceptance.** Server-generated floors combine six native Forest Crypt / Sunken Crypt rooms, persist exact layouts and provide direct vegvisir transitions plus voluntary waking. Empty floors grant no new Fragments. See [the generator audit and validation report](docs/DREAMS_V02.md). No public dream configuration is registered.
 
 **Utility magic for Valheim: teleport with Shift, lift objects with Telekinesis, and develop your abilities by hunting runic creatures.**
 

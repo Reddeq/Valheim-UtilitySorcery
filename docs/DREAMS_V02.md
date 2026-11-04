@@ -1,22 +1,108 @@
-# Dreams v0.2 — audit and implementation
-Native audit uses the installed Valheim DLLs, Jötunn 2.30.2 and the actual SoftRef manifests/bundles. No guessed room APIs or downloaded assets.
+# UtilitySorcery — Dreams v0.2
+Дата отчёта: 2026-11-04. Ветка: dreams. Версия мода: 0.10.0.
 
-## Choice
-DungeonGenerator owns static placed/open room lists, global Unity Random, vanilla room spawning, doors/endcaps and soft-reference lifetime. Calling it on an isolated instance does not isolate those side effects. Jötunn DungeonManager.GetRoom returns registered CustomRoom entries, not arbitrary native soft references. CustomRoom registration would also add geometry to ordinary generation. Use a small server-only graph planner and a private geometry catalog instead; do not register custom rooms in DungeonDB.
+Код подготовлен для внутриигровой приёмки. Сборка и автоматические проверки выполнены; запуск игры, прохождение комнат и dedicated-server проверка не выполнялись. Финальные игровые критерии пока не подтверждены.
 
-DungeonDB.GetRooms exposes RoomData.m_prefab. RoomInPrefab only returns an already loaded asset. SoftReference.LoadAsync/IsLoaded/Asset/Release provide explicit lifetime. The main SoftRef manifest contains native room references missing from manifest_extended. RoomConnection rotations point into these rooms; outward direction is the negative forward vector. Native collision tests use Room.m_size minus 0.1 m against placed room bounds.
+## Аудит и выбранная архитектура
+Исследованы установленные assembly_valheim.dll, SoftReferenceableAssets.dll, UnityEngine.ParticleSystemModule.dll, Jötunn 2.30.2 и реальные SoftRef manifests/bundles. Имена, размеры, трансформации RoomConnection и опорные коллайдеры взяты из этих ассетов.
 
-## Audited initial allowlist
-| ID | Native size | Theme | Connections |
-| --- | --- | --- | --- |
-| forestcrypt_Corridor1 | 4 × 5 × 8 | ForestCrypt (also Hildir flag) | 3 |
-| forestcrypt_Corridor3 | 8 × 5 × 10 | ForestCrypt (also Hildir flag) | 3 |
-| sunkencrypt_new_Corridor1 | 12 × 10 × 10 | SunkenCrypt | 2 |
-| sunkencrypt_new_Corridor2 | 12 × 10 × 8 | SunkenCrypt | 2 |
+Изолированный экземпляр DungeonGenerator не изолирует его статические placed/open room lists, Unity Random и подготовку vanilla RandomSpawn/RandomObject. Его PlaceRoom временно меняет исходные объекты, вызывает штатное наполнение, размещает двери и заглушки, управляет загрузкой ссылок. Для чистых воспроизводимых этажей выбран небольшой специализированный планировщик. Копия всего native генератора и патчи его глобального поведения не добавлены.
 
-All four have empty native connection type strings. Forest port centers are y=-1; Sunken port centers y=-2.5. Direct string matching therefore proves neither floor alignment nor clearance. Explicit enclosed adapters separate placements, align port centers and provide a common passage. Static geometry and player clearance still require runtime checks. Stairs, water endcaps, special entrances, burial chambers and other rooms are excluded from the allowlist.
+DungeonDB.GetRooms возвращает RoomData.m_prefab. RoomInPrefab только читает уже загруженный ассет. Используются LoadAsync, IsLoaded, Asset и Release; ссылки удерживаются до teardown. Основной manifest содержит комнатные ссылки, отсутствующие в manifest_extended. DungeonManager.GetRoom ищет CustomRoom, зарегистрированные через Jötunn; этот API не является библиотекой произвольных native комнат. Наши комнаты не регистрируются в DungeonDB и не участвуют в обычном worldgen. PrefabManager.GetPrefab для вегвизира подтверждённо поддерживает Jötunn SoftReference cache.
 
-Only transforms, mesh rendering, supported solid colliders, LODs and lighting are projected from source assets. Branches with creatures, spawners, items, containers, pickables, destructible loot, traps and vanilla vegvisirs are excluded before activation. Original prefabs are never modified or instantiated with their scripts. Shared asset references remain held until teardown.
+Компоненты:
+- DreamFloorPlanner — чистая серверная генерация, граф, cardinal transforms, объёмы, совместимость, caps, anchors и валидация.
+- DreamRoomCatalog — закрытый allowlist, асинхронные native assets и проверка метаданных перед использованием.
+- DreamGeometry / DreamParticleProjection — изолированные структурные и визуальные копии.
+- DreamFloorManager / DreamRoom — один сетевой корень с сохранённой планировкой, клиентская сборка и очистка.
+- DreamFloorTraversal — ограниченная физическая проверка пола, капсулы и связности перед готовностью.
+- DreamRunServer / DreamRunRules — авторизация выхода, сохранение двух checkpoint во время перехода, ACK и откат.
+- DreamNextFloor / DreamExit — отдельные действия перехода и добровольного пробуждения.
 
-## Validation boundary
-Offline metadata/graph tests do not prove mesh traversal in Unity. Native loading, portal clearance, floors, visible seams, save/restart and two clients remain mandatory in-game acceptance. No game is launched automatically.
+## Каталог и фактическая совместимость
+GeneratorVersion=1, RoomCatalogVersion=1. Каталог содержит только шесть явно выбранных комнат:
+
+| Native ID | Размер X/Y/Z | Тематика | Тип | Порты | Пол у портов |
+| --- | --- | --- | --- | --- | --- |
+| forestcrypt_Corridor1 | 4 / 5 / 8 | ForestCrypt | коридор | 3 | -1 |
+| forestcrypt_Corridor3 | 8 / 5 / 10 | ForestCrypt | коридор | 3 | -1 |
+| forestcrypt_room1 | 8 / 6 / 8 | ForestCrypt | помещение | 3 | -1.5 |
+| sunkencrypt_new_Corridor1 | 12 / 10 / 10 | SunkenCrypt | коридор | 2 | -2.5 |
+| sunkencrypt_new_Corridor2 | 12 / 10 / 8 | SunkenCrypt | коридор | 2 | -2.5 |
+| sunkencrypt_new_Room1 | 12 / 10 / 12 | SunkenCrypt | помещение | 4 | -2.5 |
+
+Координаты в таблице локальные. Forest префабы также могут иметь Hildir theme flag; каталог использует ForestCrypt bit. Размеры и порты повторно сверяются с native Room при загрузке. Изменение ID, размеров, ориентации или типа порта закрывает вход с диагностикой.
+
+Все выбранные порты имеют пустую строку m_type. Этого недостаточно для совместимости. RoomConnection направлен внутрь комнаты; наружное направление — минус forward. В этих ассетах точки соединения находятся на поверхности пола. Это проверено у каждого порта по полной иерархии TRS и BoxCollider, включая повёрнутые дочерние stone-коллайдеры Sunken floor; верхние боковые бортики не принимались за пол прохода.
+
+Каждое ребро использует частный prefab-шаблон ReddeqUS_DreamTransition длиной 6 м с полом, стенами и потолком. Рамки вокруг проёмов закрывают лишнее пространство до границ комнаты, оставляя общий проход; неиспользуемый порт закрывается полностью. Адаптеры не имеют отдельного ZNetView: это воспроизводимые дочерние части сетевого корня. Их пол выравнивается с точками соединения. Каталог хранит native Theme, размер, порты/типы/профиль прохода, вес, тип помещения, пригодность выхода и допустимость поворотов. Новые подходящие наборы добавляются метаданными; лестницы и сложные многоуровневые профили потребуют расширения физической проверки.
+
+Аудит портов и алгоритмические тесты не доказывают отсутствие видимых швов и физическую проходимость в Unity. Для каждого созданного этажа выполняется дополнительный runtime flood test на действительных коллайдерах.
+
+## Санитизация и сохранение визуала
+Оригинальные префабы не модифицируются и не Instantiate с их scripts. Создаются новые GameObject, в которые переносятся transforms, MeshFilter/MeshRenderer, поддерживаемые solid colliders, LOD, Light и визуальные ParticleSystem. Используются shared meshes/materials. Исходные Rigidbody, ZNetView, MonoBehaviour, игровые triggers и callbacks не переносятся.
+
+До активации исключаются ветки с существами, спавнерами, Container, Pickable, ItemDrop, loot-разрушаемыми объектами, vanilla Vegvisir, ловушками, RandomSpawn/RandomObject, закрытыми gameplay-дверями и вложенным DungeonGenerator. Поэтому enemy/chest не появляется на кадр с последующим удалением.
+
+В частицах копируются визуальные значения модулей, bursts и renderer; внутренние sub-emitter и custom simulation-space связи переназначаются на копии. Collision, Trigger и ExternalForces не переносятся, StopAction не может уничтожить комнату. Зависимость от внешнего world-object в поддерживаемых связях отвергается. Исходная логика мерцания, аудиоконтроллеры и иные MonoBehaviour не запускаются; внешний вид частиц и освещения требует игровой проверки.
+
+## Алгоритм
+Генерация использует собственный xorshift RNG, смешивая Seed, FloorIndex, GeneratorVersion, RoomCatalogVersion и индекс попытки. Глобальный UnityEngine.Random не используется для планировки.
+
+Стартовый узел один. Цель — 6–10 комнат. Из открытого порта выбирается взвешенный кандидат, вычисляется допустимый поворот на 90 градусов и размещение через адаптер. Проверяются тип/профиль порта, совпадение направлений и высот, room bounds, пересечения room/adapter и резервный объём. Вторая комната имеет другую тематику; в текущем каталоге каждый успешный этаж содержит Forest Crypt и Sunken Crypt.
+
+Граф — дерево. После размещения закрываются все оставшиеся порты. По графовой глубине выбирается самая удалённая пригодная комната, минимум три перехода. Максимальная глубина дерева даёт тупиковый узел. В нём сохраняются отдельные anchors вегвизира и пробуждения.
+
+Ограничение — 24 детерминированные попытки, по 500 placement attempts. При исчерпании генерация отказывает до создания частичного этажа. Резервный шаблон не используется. Ошибка возвращается существующему безопасному recovery.
+
+## Границы и физическая готовность
+Разделены центр назначенной области, резервный объём, фактические bounds, spawn и два exit anchors. Резерв: X/Z ±128 м, Y от -12 до +20 относительно центра; шаг областей — 1024 м, высота — 5000. Число назначений по-прежнему два; публичных настроек снов не добавлено.
+
+DreamFloorManager.Contains, DreamRunManager.Inside, checkpoint validation, серверный Телекинез, object guard и spawn tags используют реальные bounds этажа. Резерв применяется к выделению и проверкам чужих объектов. Размер одной комнаты больше не задаёт размер всей области.
+
+После загрузки корня клиент восстанавливает геометрию строго по серверным transforms. Физический flood test с шагом 0.65 м проверяет опору и габариты капсулы, достижимость комнат, обоих концов каждого перехода и подхода к выходам. Это одна ограниченная проверка при сборке, без глобального поиска каждый кадр. Дополнительно проверяются опора в точке телепорта и чужие загруженные коллайдеры. При отказе защита не снимается, вход заканчивается recovery.
+
+## Вегвизир, пробуждение и награды
+Используется визуальная геометрия native Vegvisir_Bonemass. Штатный компонент Vegvisir не копируется, ключи и карта босса не открываются. Новый DreamNextFloor показывает «Перейти на следующий этаж» и сразу запрашивает next. Окна «Пробудиться / Продолжить» нет.
+
+Сервер проверяет authenticated owner, RunId, floor, revision, Active state, расстояние до вычисленного anchor и canonical ZDOID корня, выданного сервером. Копии тегов на постороннем объекте недостаточно. Один root создаёт ровно один действующий переходной вегвизир. Отдельный DreamExit позволяет пробудиться обычным взаимодействием.
+
+ClaimFloor удалён: достижение выхода и переход пустых этажей не создают Фрагменты. Механизм безопасного settlement и уже накопленные Фрагменты сохранены.
+
+## Сохранение, синхронизация и переход
+DreamRun.layout содержит schema/generator/catalog versions, seed, floor, точные room IDs, позиции, повороты, parent/ports, caps, bounds, spawn/next/wake, exit index и диагностику попытки. Данные проходят checksum/валидацию существующего DreamCodec и сохраняются в серверном .runs и character archive. Для уже построенного этажа повторный случайный выбор не выполняется. Неизвестный каталог или исчезнувший префаб не заменяется молча другой планировкой.
+
+Один persistent Solid ZDO несёт encoded layout. Клиенты не генерируют случайные комнаты; на headless сервере нет зависимости от HUD. В 100 проверенных seed encoded layout меньше 16 KiB. Снимки временного персонажа и динамических ZDO сохраняются прежним механизмом.
+
+При next клиент сначала защищает персонажа и сохраняет свежий временный checkpoint. Сервер сохраняет previousFloor и следующий layout до создания нового корня. Предыдущие ZDO сохраняются до ready ACK; при сборке готового нового корня старая локальная геометрия отключается. После физической проверки сервер фиксирует новый active checkpoint и очищает предыдущую ревизию. При отказе, обрыве или рестарте до ACK восстанавливается previousFloor; его инвентарь и layout не теряются.
+
+Незавершённый v0.1-забег без layout получает процедурную планировку при первом продолжении, сохраняя временное состояние персонажа. После этого возобновляется сохранённый layout. Обычный Player.Load не используется для переключения; проекция Save, Concentration, настоящие Skills и нативный death penalty сохранены.
+
+## Очистка и диагностика
+RunId/FloorIndex/Revision помечают корень и динамические сетевые объекты. Дочерние комнаты, caps, адаптеры, VFX и вегвизир удаляются вместе с корнем. Собственные orphan и старые ревизии чистятся ограниченным индексом; обычный мир и другие забеги не выбираются по одной лишь близости координат.
+
+Лог создания содержит RunId, floor, seed, generator/catalog versions, число комнат/переходов, rejected count, темы, глубину, attempt и fallback=none.
+
+Через существующий sorcery dream, при Debug.EnableCommands и серверной admin-проверке, доступны layout, graph и seedcheck. Первые выводят room IDs, transforms, рёбра и дальний выход; seedcheck сравнивает повторную генерацию текущего seed с сохранённой. Существующие status/list/create/enter/save/check/recover/wake/death сохранены. Отладка не меняет активный seed произвольно.
+
+## Автоматические результаты
+Полный набор: **6750 проверок прошли**. Seed 0–99 прошли все проверки; наибольший индекс успешной повторной попытки — 1. RU/EN: 201 ключ на язык, 0 ошибок и предупреждений. Release 0.10.0 собрана с 0 ошибок; сохранились два прежних MSB3277, новых C# warnings нет. DeployToTestProfile завершён, DLL и все 12 файлов локализации совпали с выходом сборки. SHA-256 DLL: 8DCC72FB14D3CE7741CBA7BE662F388DC6B036F1C79DE2820AD552CE507BA7C6. Полный список коммитов приведён в локальном TestResults/Dreams-v0.2-report.md. Подробные логи находятся в .tools/v02-final-checks.log, v02-localization.log и v02-final-release.log.
+
+Проверены seed 0–99: размер 6–10, достижимость графа, отсутствие пересечений расчётных объёмов, совместимость портов, полное закрытие свободных портов, обе тематики, один дальний exit, точная повторяемость и round trip. Дополнительно проверены floor 2, размер payload, неизвестный каталог, циклы, пересечения, повреждённые anchors/caps, canonical root, отсутствие source Instantiate/игровых particle callbacks и откат previousFloor. Это не исполнение Unity-сцены.
+
+## Обязательная внутриигровая приёмка
+1. Зелье → кровать → появление на безопасном полу; обычное сохранение и оригинальные предметы остаются корректными.
+2. Пройти все комнаты, включая переход Forest ↔ Sunken; проверить швы, потолки, невидимые стены, ровный пол, caps и свет/VFX.
+3. Убедиться в отсутствии врагов, спавнеров, сундуков, добычи, ловушек и vanilla-вегвизиров с первого кадра.
+4. Проверить единственный переходной вегвизир в дальней комнате, прямой next без диалога и отличающуюся следующую планировку.
+5. Проверить temporary inventory/еда/Concentration/cooldown, настоящий XP и штраф смерти; повторить обычную смерть вне сна.
+6. Пробудиться отдельным объектом; пустые этажи не увеличивают постоянную валюту.
+7. Приостановить и продолжить: сравнить все IDs/transforms/caps/anchors с layout, также после рестарта сервера.
+8. Оборвать процесс/связь до и после ready ACK; проверить откат или продолжение правильной checkpoint-пары.
+9. Два клиента на dedicated: разные области, одинаковое представление своего этажа, запрет чужого вегвизира/устаревших RPC, независимая очистка.
+10. Проверить обычные vanilla-подземелья и vanilla-вегвизир с открытием босса, local/cloud saves и изменения настоящего персонажа между мирами.
+
+## Ограничения
+Поддерживаются только перечисленные шесть комнат, cardinal rotations и выбранный плоский профиль. Runtime clearance test намеренно закрывает вход при несовместимой геометрии. Он не заменяет прохождение и визуальную проверку; точные mesh-пересечения не доказаны одними AABB тестами. Стоимость физического flood test и particle visuals нужно измерить в игре. Особые stairs/water/endcap rooms, произвольные сторонние VFX world-reference chains и совместимость со всеми модами не заявляются. Полная поддержка будущего многоуровневого каталога потребует отдельной физической проверки.
+
+Коммиты текущей работы: 8fa279b — native audit; cb6a428 — генератор, sync/persistence, границы и переходы. Финальный коммит VFX/валидации и документации приведён в локальном итоговом отчёте. Main/progression не менялись; merge/push не выполнялись.

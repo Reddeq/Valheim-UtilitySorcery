@@ -20,24 +20,25 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal readonly DreamPoint point;
         internal readonly int outward;
         internal readonly string type;
-        internal readonly float width = 2, height = 3;
-        internal DreamPort(float x, float y, float z, int direction, string type = "")
-        { point = P(x, y, z); outward = direction; this.type = type; }
+        internal readonly float width, height;
+        internal DreamPort(float x, float y, float z, int direction, string type = "", float width = 2, float height = 3)
+        { point = P(x, y, z); outward = direction; this.type = type; this.width=width; this.height=height; }
         internal static DreamPoint P(float x, float y, float z) => new DreamPoint { x = x, y = y, z = z };
     }
     internal enum DreamRoomKind { Corridor, Room }
     internal sealed class DreamRoomDefinition
     {
         internal readonly string id;
-        internal readonly bool sunken;
+        internal readonly Room.Theme theme;
+        internal bool sunken => theme==Room.Theme.SunkenCrypt;
         internal readonly DreamPoint size;
         internal readonly DreamPort[] ports;
         internal readonly float weight;
         internal DreamRoomKind kind;
-        internal readonly bool allowQuarterTurns = true;
-        internal readonly bool exitAllowed = true;
-        internal DreamRoomDefinition(string id, bool sunken, float x, float y, float z, float weight, params DreamPort[] ports)
-        { this.id = id; this.sunken = sunken; size = DreamPort.P(x, y, z); this.ports = ports; this.weight = weight;
+        internal bool allowQuarterTurns = true;
+        internal bool exitAllowed = true;
+        internal DreamRoomDefinition(string id, Room.Theme theme, float x, float y, float z, float weight, params DreamPort[] ports)
+        { this.id = id; this.theme = theme; size = DreamPort.P(x, y, z); this.ports = ports; this.weight = weight;
           kind = ports.Length>3?DreamRoomKind.Room:DreamRoomKind.Corridor; }
     }
     [DataContract]
@@ -67,17 +68,17 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal const float RegionHalfSize = 128;
         internal static readonly DreamRoomDefinition[] Catalog =
         {
-            new DreamRoomDefinition("forestcrypt_Corridor1", false, 4,5,8,1,
+            new DreamRoomDefinition("forestcrypt_Corridor1", Room.Theme.ForestCrypt, 4,5,8,1,
                 new DreamPort(0,-1,4,0), new DreamPort(0,-1,-4,2), new DreamPort(-2,-1,0,3)),
-            new DreamRoomDefinition("forestcrypt_Corridor3", false, 8,5,10,1,
+            new DreamRoomDefinition("forestcrypt_Corridor3", Room.Theme.ForestCrypt, 8,5,10,1,
                 new DreamPort(0,-1,5,0), new DreamPort(2,-1,-5,2), new DreamPort(-4,-1,-1,3)),
-            new DreamRoomDefinition("sunkencrypt_new_Corridor1", true, 12,10,10,5,
+            new DreamRoomDefinition("sunkencrypt_new_Corridor1", Room.Theme.SunkenCrypt, 12,10,10,5,
                 new DreamPort(-6,-2.5f,0,3), new DreamPort(6,-2.5f,0,1)),
-            new DreamRoomDefinition("forestcrypt_room1", false, 8,6,8,1,
+            new DreamRoomDefinition("forestcrypt_room1", Room.Theme.ForestCrypt, 8,6,8,1,
                 new DreamPort(4,-1.5f,2,1), new DreamPort(-4,-1.5f,0,3), new DreamPort(0,-1.5f,4,0)) {kind=DreamRoomKind.Room},
-            new DreamRoomDefinition("sunkencrypt_new_Room1", true, 12,10,12,1,
+            new DreamRoomDefinition("sunkencrypt_new_Room1", Room.Theme.SunkenCrypt, 12,10,12,1,
                 new DreamPort(-6,-2.5f,0,3), new DreamPort(6,-2.5f,0,1), new DreamPort(0,-2.5f,6,0), new DreamPort(0,-2.5f,-6,2)),
-            new DreamRoomDefinition("sunkencrypt_new_Corridor2", true, 12,10,8,0.5f,
+            new DreamRoomDefinition("sunkencrypt_new_Corridor2", Room.Theme.SunkenCrypt, 12,10,8,0.5f,
                 new DreamPort(-6,-2.5f,0,3), new DreamPort(6,-2.5f,0,1))
         };
         internal static DreamRoomDefinition Definition(string id) => Catalog.SingleOrDefault(r => r.id == id)
@@ -125,15 +126,16 @@ namespace ReddeqsUtilitySorcery.Dreams
                 for(int tries=0;result.rooms.Count<target && tries<500 && open.Count>0;tries++)
                 {
                     int selected=rng.Next(open.Count); var source=open[selected]; var parent=result.rooms[source.room];
-                    var options=Catalog.Where(d=>result.rooms.Count!=1 || d.sunken).ToArray();
-                    int weight=options.Sum(d=>(int)(d.weight*2)), ticket=rng.Next(weight);
+                    var options=Catalog.Where(d=>result.rooms.Count!=1 || d.theme!=Definition(result.rooms[0].room).theme).ToArray();
+                    double ticket=rng.Next(1000000)/1000000.0*options.Sum(d=>d.weight);
                     var def=options[0];
-                    foreach(var option in options) { ticket-=(int)(option.weight*2); if(ticket<0) {def=option;break;} }
+                    foreach(var option in options) { ticket-=option.weight; if(ticket<0) {def=option;break;} }
                     int port=rng.Next(def.ports.Length);
                     var parentDef=Definition(parent.room); var from=parentDef.ports[source.port]; var to=def.ports[port];
                     if(from.type!=to.type || Math.Min(from.width,to.width)<1.2f || Math.Min(from.height,to.height)<2) {result.rejected++;continue;}
                     int direction=(parent.turn+from.outward)%4;
                     int turn=(direction+2-to.outward+4)%4;
+                    if(!def.allowQuarterTurns && turn!=0) {result.rejected++;continue;}
                     var d=Direction(direction);
                     var point=Add(Port(parent,source.port),P(d.x*LinkLength,0,d.z*LinkLength));
                     var placement=new DreamPlacement {room=def.id,turn=turn,position=Sub(point,Rotate(to.point,turn)),
@@ -209,8 +211,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if(cap==null || cap.room<0 || cap.room>=layout.rooms.Count || cap.port<0 || cap.port>=Definition(layout.rooms[cap.room].room).ports.Length
                     || !used.Add(cap.room+":"+cap.port)) throw new InvalidDataException("Invalid or duplicate cap.");
             if(used.Count!=layout.rooms.Sum(p=>Definition(p.room).ports.Length) || Depth(layout,layout.exit)<3
-                || Depth(layout,layout.exit)!=Enumerable.Range(0,layout.rooms.Count).Max(i=>Depth(layout,i))
-                || !layout.rooms.Any(p=>Definition(p.room).sunken) || !layout.rooms.Any(p=>!Definition(p.room).sunken))
+                || !Definition(layout.rooms[layout.exit].room).exitAllowed
+                || Depth(layout,layout.exit)!=Enumerable.Range(0,layout.rooms.Count).Where(i=>Definition(layout.rooms[i].room).exitAllowed).Max(i=>Depth(layout,i))
+                || layout.rooms.Select(p=>Definition(p.room).theme).Distinct().Count()<2)
                 throw new InvalidDataException("Incomplete, unmixed or unreachable floor.");
             var bounds=Bounds(layout);
             if(!layout.bounds.Contains(bounds.min) || !layout.bounds.Contains(bounds.max) || !InRegion(layout.bounds)
