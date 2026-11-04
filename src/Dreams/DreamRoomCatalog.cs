@@ -96,7 +96,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {
                     var rooms=DungeonDB.GetRooms();
                     if(rooms.Count==0) return;
-                    foreach(var def in DreamFloorPlanner.Catalog)
+                    foreach(var def in DreamFloorPlanner.Catalog.Concat(DreamEndCaps.Catalog))
                     {
                         var data=rooms.SingleOrDefault(r=>r.m_prefab.Name==def.id)
                             ?? throw new InvalidOperationException("Missing allowlisted room: "+def.id);
@@ -113,10 +113,10 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if(!veg) throw new InvalidOperationException("Native Vegvisir_Bonemass prefab unavailable.");
                 container=new GameObject("UtilitySorcery Dream geometry catalog"); container.SetActive(false);
                 UnityEngine.Object.DontDestroyOnLoad(container);
-                foreach(var def in DreamFloorPlanner.Catalog)
+                foreach(var def in DreamFloorPlanner.Catalog.Concat(DreamEndCaps.Catalog))
                 {
                     var source=references[def.id].Asset; var room=source.GetComponent<Room>();
-                    if(!room || room.m_size.x!=def.size.x || room.m_size.y!=def.size.y || room.m_size.z!=def.size.z
+                    if(!room || (DreamEndCaps.Catalog.Contains(def) && !room.m_endCap) || room.m_size.x!=def.size.x || room.m_size.y!=def.size.y || room.m_size.z!=def.size.z
                         || (room.m_theme & def.theme)==0)
                         throw new InvalidOperationException("Native room metadata changed: "+def.id);
                     var ports=room.GetConnections().OrderBy(c=>c.name,StringComparer.Ordinal).ToArray();
@@ -132,9 +132,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if(clean.GetComponentsInChildren<Collider>(true).Length==0) throw new InvalidOperationException("No structural colliders: "+def.id);
                     geometry.Add(def.id,clean);
                 }
-                Vegvisir=DreamGeometry.Project(veg.transform,container.transform,true);
+                Vegvisir=DreamExitPresentation.Rune(DreamGeometry.Project(veg.transform,container.transform,true),container.transform);
                 Adapter=DreamRoom.CreateAdapter(container.transform);
-                Ready=true;log.LogInfo("[DreamFloor] Loaded six validated native rooms; geometry catalog 1 ready.");
+                Ready=true;log.LogInfo("[DreamFloor] Loaded six native rooms and two native endcaps; geometry catalog 1 ready.");
             }
             catch(Exception error) {failed=true;log.LogError("[DreamFloor] Catalog unavailable; entry stays closed: "+error);}
         }

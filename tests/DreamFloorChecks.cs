@@ -30,15 +30,74 @@ internal static class DreamFloorChecks
             .Any(m=>m.Name=="IsRoot"),"Exit RPC requires the canonical server-issued root, not merely copied tags");
         check(!types.Single(t=>t.Name=="DreamRunUI").Methods.Any(m=>m.Name=="ShowChoice"),
             "Procedural traversal exposes no wake-or-next choice dialog");
-        int maximumAttempts=0;
+        // Pure bounds arithmetic uses a deliberately offset, oversized model; Unity physics
+        // still performs the actual collider validation when the floor is built in game.
+        var min=DreamFloorPlanner.P(-2,-.4f,-3);var max=DreamFloorPlanner.P(4,5.6f,1);
+        var size=DreamFloorPlanner.Sub(max,min);var fit=DreamExitPresentation.FitScale(size);
+        var offset=DreamExitPresentation.Offset(min,max,fit);
+        check(size.x*fit<=.50001f && size.z*fit<=.50001f && size.y*fit<=1.35001f,
+            "Oversized exit geometry fits the bounded crypt interaction footprint with uniform scale");
+        check(Math.Abs((min.x+max.x)*.5f*fit+offset.x)<.00001f
+            && Math.Abs(min.y*fit+offset.y)<.00001f
+            && Math.Abs((min.z+max.z)*.5f*fit+offset.z)<.00001f,
+            "Offset native pivots become horizontally centered with their bottom on the floor");
+        check(DreamExitPresentation.FitScale(DreamFloorPlanner.P(.2f,1,.1f))==1,
+            "Small exit geometry is never enlarged");
+        foreach(var bad in new[]{DreamFloorPlanner.P(0,1,0),DreamFloorPlanner.P(1,0,1),DreamFloorPlanner.P(float.NaN,1,1)})
+        {
+            try {DreamExitPresentation.FitScale(bad);throw new Exception("Invalid marker bounds accepted");}
+            catch(ArgumentOutOfRangeException) {check(true,"Invalid exit geometry bounds fail closed");}
+        }
+        // A 0.98 m body must have a sampled route around both markers in a 2 m passage.
+        // The previous 0.65 m grid can miss this narrow but valid strip beside the rune.
+        float routeSample=-.325f,body=.49f;
+        check(Math.Abs(routeSample)+body<1 && DreamExitPresentation.RuneSide-DreamExitPresentation.Footprint/2-routeSample>body
+            && DreamExitPresentation.WakeSide-.125f-routeSample>body,
+            "Narrow crypt passage retains a sampled body-width route beside both solid exit markers");
+        using var fixture=typeof(DreamFloorChecks).Assembly.GetManifestResourceStream("DreamFloor-v1.json");
+        var regression=(DreamFloorLayout)new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(DreamFloorLayout)).ReadObject(fixture);
+        DreamFloorPlanner.Validate(regression);
+        check(regression.rooms.Count==9 && regression.exit==5 && regression.rooms[5].room=="forestcrypt_Corridor1"
+            && regression.rooms[5].turn==3 && Math.Abs(regression.next.x+49.2f)<.001f && Math.Abs(regression.wake.x+46.8f)<.001f,
+            "Reported seed retains its exact rotated corridor and persisted exit anchors");
+        var changedPolicy=DreamCodec.Copy(regression);changedPolicy.generator=DreamFloorPlanner.GeneratorVersion;
+        try {DreamFloorPlanner.Validate(changedPolicy);throw new Exception("New generator accepted mixed sets");}
+        catch(InvalidDataException) {check(true,"Current generator rejects mixed-set floors while the saved v1 floor remains readable");}
+        var futureGenerator=DreamCodec.Copy(regression);futureGenerator.generator=99;
+        try {DreamFloorPlanner.Validate(futureGenerator);throw new Exception("Unknown generator accepted");}
+        catch(InvalidDataException) {check(true,"Unknown generator cannot enter the saved floor pipeline");}
+        check(DreamCodec.Encode(DreamCodec.Copy(regression))==DreamCodec.Encode(regression),"Existing mixed floor round-trips without regenerated geometry or changed anchors");
+        var savedV2=new DreamFloorLayout {generator=2,exit=5,floor=1,spawn=DreamFloorPlanner.P(0,.2f,0),
+            next=DreamFloorPlanner.P(90,.1f,1.2f),wake=DreamFloorPlanner.P(90,.1f,-1.2f),
+            bounds=new DreamVolume {min=DreamFloorPlanner.P(-7,-3.5f,-6),max=DreamFloorPlanner.P(97,8.5f,6)}};
+        for(int i=0;i<6;i++)savedV2.rooms.Add(new DreamPlacement {room="sunkencrypt_new_Corridor1",position=DreamFloorPlanner.P(18*i,2.5f,0),
+            parent=i-1,parentPort=i==0?-1:1,port=i==0?-1:0});
+        savedV2.caps.Add(new DreamCap {room=0,port=0});savedV2.caps.Add(new DreamCap {room=5,port=1});
+        DreamFloorPlanner.Validate(savedV2);
+        check(DreamFloorPlanner.Volumes(savedV2).Count()==11 && DreamCodec.Encode(DreamCodec.Copy(savedV2))==DreamCodec.Encode(savedV2),
+            "A saved single-set v2 floor retains its six-metre gaps and exact room/adapter volumes");
+        var invalidJoin=DreamCodec.Copy(savedV2);invalidJoin.generator=3;
+        try {DreamFloorPlanner.Validate(invalidJoin);throw new Exception("Direct joins accepted six-metre gaps");}
+        catch(InvalidDataException) {check(true,"Direct-join version rejects a saved six-metre gap without silently moving rooms");}
+        int maximumAttempts=0;var selectedThemes=new System.Collections.Generic.HashSet<Room.Theme>();
+        var rotations=new System.Collections.Generic.HashSet<int>();
         for(int seed=0;seed<100;seed++)
         {
             var layout=DreamFloorPlanner.Generate(seed,1);
             DreamFloorPlanner.Validate(layout);
             maximumAttempts=Math.Max(maximumAttempts,layout.attempt);
             check(layout.rooms.Count>=6 && layout.rooms.Count<=10, "Seed "+seed+": 6-10 rooms, validated collision-free connected graph and caps");
-            check(layout.rooms.Any(r=>DreamFloorPlanner.Definition(r.room).sunken)
-                && layout.rooms.Any(r=>!DreamFloorPlanner.Definition(r.room).sunken), "Seed "+seed+": real mixed-theme connection");
+            foreach(var room in layout.rooms)rotations.Add(room.turn);
+            check(layout.rooms.Skip(1).All(room=>
+            {
+                var delta=DreamFloorPlanner.Sub(DreamFloorPlanner.Port(room,room.port),DreamFloorPlanner.Port(layout.rooms[room.parent],room.parentPort));
+                return Math.Abs(delta.x)<.001 && Math.Abs(delta.y)<.001 && Math.Abs(delta.z)<.001;
+            }),"Seed "+seed+": every native connection meets directly without a gap or bridge");
+            check(DreamFloorPlanner.Volumes(layout).Count()==layout.rooms.Count,"Seed "+seed+": physical sampling has only native room volumes");
+            var theme=DreamFloorPlanner.Definition(layout.rooms[0].room).theme;selectedThemes.Add(theme);
+            check(layout.rooms.All(r=>DreamFloorPlanner.Definition(r.room).theme==theme), "Seed "+seed+": every room belongs to the selected set");
+            check(Math.Abs(layout.rooms[0].position.y+DreamFloorPlanner.Definition(layout.rooms[0].room).ports[0].point.y)<.001,
+                "Seed "+seed+": selected entrance floor is aligned to the teleport plane");
             check(DreamFloorPlanner.Depth(layout,layout.exit)>=3,"Seed "+seed+": one distant exit at maximum graph depth");
             check(DreamCodec.Encode(layout)==DreamCodec.Encode(DreamFloorPlanner.Generate(seed,1)),"Seed "+seed+": reproducible exact layout");
             check(DreamCodec.Encode(layout).Length<16384,"Seed "+seed+": compact layout stays below 16 KiB");
@@ -47,6 +106,8 @@ internal static class DreamFloorChecks
             var next=DreamFloorPlanner.Generate(seed,2);
             check(DreamCodec.Encode(next)!=DreamCodec.Encode(layout),"Seed "+seed+": next floor participates in generation seed");
         }
+        check(rotations.SetEquals(new[]{0,1,2,3}),"Direct native joins cover all four cardinal rotations across 100 seeds");
+        check(selectedThemes.SetEquals(new[]{Room.Theme.ForestCrypt,Room.Theme.SunkenCrypt}),"Random floor selection covers both native sets across 100 seeds");
         System.Console.WriteLine("100 seeds: maximum successful retry index="+maximumAttempts);
         var sample=DreamFloorPlanner.Generate(77,1);
         void Reject(Action<DreamFloorLayout> mutate,string description)
@@ -56,10 +117,13 @@ internal static class DreamFloorChecks
             catch(InvalidDataException) {check(true,description);return;}
             throw new Exception("Invalid layout accepted: "+description);
         }
-        var run=new DreamRun {id=Guid.NewGuid().ToString("N"),world=1,player=2,slot=0,seed=77,layout=DreamCodec.Copy(sample),
+        var run=new DreamRun {id=Guid.NewGuid().ToString("N"),world=1,player=2,slot=0,seed=regression.seed,layout=DreamCodec.Copy(regression),
             state=DreamRunState.Active,character=new DreamCharacterState {inventory="AQID",health=25,maxHealth=25,stamina=50,maxStamina=50}};
         var old=DreamCodec.Copy(run);
         DreamRunRules.Advance(run,DreamCodec.Copy(run.character),1);
+        check(run.layout.generator==3 && DreamFloorPlanner.Volumes(run.layout).Count()==run.layout.rooms.Count
+            && run.id==old.id && run.character.inventory==old.character.inventory,
+            "Advancing a saved old floor creates a direct-join floor and preserves run identity and inventory");
         run.previousFloor=old;
         var resumed=DreamCodec.Copy(run);DreamPersistence.ValidateRun(resumed);
         DreamRunRules.RollbackTransition(resumed);

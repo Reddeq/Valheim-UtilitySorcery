@@ -37,7 +37,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal ZDO Data {get;private set;}
         internal DreamFloorLayout Layout {get;private set;}
         internal bool Ready {get;private set;}
+        internal readonly System.Collections.Generic.List<GameObject> CapGeometry=new System.Collections.Generic.List<GameObject>();
         private bool failed;
+        internal string FailureReason { get; private set; }
         private string runId;
         private static readonly System.Collections.Generic.Dictionary<string,DreamRoom> Loaded = new System.Collections.Generic.Dictionary<string,DreamRoom>();
         private void OnDestroy()
@@ -68,40 +70,46 @@ namespace ReddeqsUtilitySorcery.Dreams
                     model.transform.localPosition=room.position;model.transform.localRotation=Quaternion.Euler(0,room.turn*90,0);
                 }
                 var material=PrefabManager.Instance.GetPrefab("wood_floor").GetComponentInChildren<Renderer>(true).sharedMaterial;
-                for(int i=1;i<Layout.rooms.Count;i++)
-                {
-                    var room=Layout.rooms[i];var parent=Layout.rooms[room.parent];
-                    var a=DreamFloorPlanner.Port(parent,room.parentPort);
-                    var direction=(parent.turn+DreamFloorPlanner.Definition(parent.room).ports[room.parentPort].outward)%4;
-                    var adapter=UnityEngine.Object.Instantiate(catalog.Adapter,transform,false);
-                    adapter.transform.localPosition=a;adapter.transform.localRotation=Quaternion.Euler(0,direction*90,0);
-                }
-                for(int i=1;i<Layout.rooms.Count;i++)
-                {
-                    var child=Layout.rooms[i];Frame(child,child.port,false,material);
-                    Frame(Layout.rooms[child.parent],child.parentPort,false,material);
-                }
+                // Persisted v1/v2 floors still have six-metre gaps. New floors join
+                // native ports directly and need neither adapters nor portal frames.
+                if(Layout.generator<3)
+                    for(int i=1;i<Layout.rooms.Count;i++)
+                    {
+                        var room=Layout.rooms[i];var parent=Layout.rooms[room.parent];
+                        var a=DreamFloorPlanner.Port(parent,room.parentPort);
+                        var direction=(parent.turn+DreamFloorPlanner.Definition(parent.room).ports[room.parentPort].outward)%4;
+                        var adapter=UnityEngine.Object.Instantiate(catalog.Adapter,transform,false);
+                        adapter.transform.localPosition=a;adapter.transform.localRotation=Quaternion.Euler(0,direction*90,0);
+                        Frame(room,room.port,material);Frame(parent,room.parentPort,material);
+                    }
                 foreach(var cap in Layout.caps)
                 {
-                    Frame(Layout.rooms[cap.room],cap.port,true,material);
+                    var placement=DreamEndCaps.Placement(Layout.rooms[cap.room],cap.port);
+                    var model=catalog.Instantiate(placement.room,transform);
+                    model.transform.localPosition=placement.position;model.transform.localRotation=Quaternion.Euler(0,placement.turn*90,0);
+                    CapGeometry.Add(model);
                 }
+                var exitRoom=Layout.rooms[Layout.exit];
+                var side=(Vector3)DreamFloorPlanner.Rotate(DreamFloorPlanner.P(1,0,0),exitRoom.turn);
+                var entryDirection=(exitRoom.turn+DreamFloorPlanner.Definition(exitRoom.room).ports[exitRoom.port].outward)%4;
                 var veg=UnityEngine.Object.Instantiate(catalog.Vegvisir,transform,false);
-                veg.name="Dream next floor";veg.transform.localPosition=Layout.next;
+                veg.name="Dream next floor";veg.transform.localPosition=(Vector3)Layout.next+side*DreamExitPresentation.RuneSide;
+                veg.transform.localRotation=Quaternion.Euler(0,((entryDirection+2)%4)*90,0);
                 veg.AddComponent<DreamNextFloor>();
-                Block(transform,"Dream wake",Layout.wake+new Vector3(0,.5f,0),new Vector3(.65f,1,.65f),material).AddComponent<DreamExit>();
+                Block(transform,"Dream wake",(Vector3)Layout.wake+side*DreamExitPresentation.WakeSide+new Vector3(0,.275f,0),new Vector3(.25f,.55f,.25f),material).AddComponent<DreamExit>();
                 var id=Data.GetString(DreamFloorManager.RunTag,"");
                 Loaded.TryGetValue(id,out var previous);
                 if(previous && previous!=this) previous.gameObject.SetActive(false);
                 Physics.SyncTransforms();
-                if(!DreamFloorTraversal.Validate(this))
+                if(!DreamFloorTraversal.Validate(this,out var failure))
                 {
                     if(previous && previous!=this) previous.gameObject.SetActive(true);
-                    throw new InvalidOperationException("Physical room/adapter traversal validation failed.");
+                    throw new InvalidOperationException("Physical room traversal validation failed: "+failure);
                 }
                 Ready=true;Loaded[id]=this;
             }
             catch(Exception error)
-            {failed=true;UnityEngine.Debug.LogError("[UtilitySorcery DreamFloor] Floor geometry unavailable: "+error);}
+            {failed=true;FailureReason=error.Message;UnityEngine.Debug.LogError("[UtilitySorcery DreamFloor] Floor geometry unavailable: "+error);}
         }
         internal static GameObject CreateAdapter(Transform parent)
         {
@@ -113,7 +121,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             Block(adapter.transform,"Wall",new Vector3(1.4f,1.75f,3),new Vector3(.25f,3.5f,6.1f),material);
             return adapter;
         }
-        private void Frame(DreamPlacement room,int port,bool closed,Material material)
+        private void Frame(DreamPlacement room,int port,Material material)
         {
             var def=DreamFloorPlanner.Definition(room.room);var p=def.ports[port];
             var frame=new GameObject("Dream portal frame");frame.transform.SetParent(transform,false);
@@ -130,12 +138,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if(right-left>.01f && top-bottom>.01f)
                     Block(frame.transform,"Seal",new Vector3((left+right)/2,(bottom+top)/2,0),new Vector3(right-left,top-bottom,.25f),material);
             }
-            if(closed)Panel(minX,maxX,minY,maxY);
-            else
-            {
-                Panel(minX,-1.25f,minY,maxY);Panel(1.25f,maxX,minY,maxY);
-                Panel(-1.25f,1.25f,3.5f,maxY);Panel(-1.25f,1.25f,minY,0);
-            }
+            Panel(minX,-1.25f,minY,maxY);Panel(1.25f,maxX,minY,maxY);
+            Panel(-1.25f,1.25f,3.5f,maxY);Panel(-1.25f,1.25f,minY,0);
         }
         private static GameObject Block(Transform parent,string name,Vector3 position,Vector3 scale,Material material)
         {
@@ -158,7 +162,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     {
         public float GetHoverOffset()=>0;
         public string GetHoverName()=>global::Localization.instance.Localize(SorceryLocalizationKeys.Dreams.NextFloor);
-        public string GetHoverText()=>GetHoverName()+"\n[<color=yellow><b>$KEY_Use</b></color>] "+GetHoverName();
+        public string GetHoverText()=>DreamInteractionPrompt.Action(SorceryLocalizationKeys.Dreams.NextFloor);
         public bool Interact(Humanoid user,bool hold,bool alt)=>!hold && user is Player p && p==Player.m_localPlayer && GetComponentInParent<DreamRoom>().Interact(p,true);
         public bool UseItem(Humanoid user,ItemDrop.ItemData item)=>false;
     }
@@ -166,7 +170,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     {
         public float GetHoverOffset()=>0;
         public string GetHoverName()=>global::Localization.instance.Localize(SorceryLocalizationKeys.Dreams.ExitAction);
-        public string GetHoverText()=>GetHoverName()+"\n[<color=yellow><b>$KEY_Use</b></color>] "+GetHoverName();
+        public string GetHoverText()=>DreamInteractionPrompt.Action(SorceryLocalizationKeys.Dreams.ExitAction);
         public bool Interact(Humanoid user,bool hold,bool alt)=>!hold && user is Player p && p==Player.m_localPlayer && GetComponentInParent<DreamRoom>().Interact(p,false);
         public bool UseItem(Humanoid user,ItemDrop.ItemData item)=>false;
     }

@@ -62,6 +62,15 @@ namespace ReddeqsUtilitySorcery.Dreams
             InFlight = true;
             return true;
         }
+        internal string GeometryFailure
+        {
+            get
+            {
+                if(!ToRoom || !ZNetScene.instance)return null;
+                var instance=ZNetScene.instance.FindInstance(Room);
+                return instance?instance.GetComponent<DreamRoom>()?.FailureReason:null;
+            }
+        }
         internal bool Ready()
         {
             if (Time.realtimeSinceStartup < nextReadyCheck) return lastReady;

@@ -72,7 +72,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             private static void Postfix(ref string __result)
             {
                 if (DreamRunManager.Current?.CanResume == true)
-                    __result += "\n[<color=yellow><b>$KEY_Use</b></color>] " + SorceryLocalization.Translate(SorceryLocalizationKeys.Dreams.Resume);
+                    __result = DreamInteractionPrompt.ResumeBed(__result, SorceryLocalization.Translate(SorceryLocalizationKeys.Dreams.Resume));
             }
         }
         // Bed.Interact changes spawn ownership/point before sleeping. There is no

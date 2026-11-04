@@ -8,17 +8,34 @@ namespace ReddeqsUtilitySorcery.Dreams
     // One bounded physical flood test per floor, during protected entry, never every frame.
     internal static class DreamFloorTraversal
     {
-        internal static bool Validate(DreamRoom room)
+        private static string Path(Collider collider)
         {
-            const float step=.65f;
+            var names=new List<string>();var node=collider.transform;
+            for(int i=0;node && i<8;i++,node=node.parent)names.Add(node.name);
+            names.Reverse();return string.Join("/",names)+" ["+collider.GetType().Name+"]";
+        }
+        private static string Probe(Vector3 feet,float radius,float height,int mask)
+        {
+            var hits=Physics.RaycastAll(feet+Vector3.up*1.5f,Vector3.down,4,mask,QueryTriggerInteraction.Ignore)
+                .OrderBy(h=>h.distance).ToArray();
+            var rays=hits.Take(4).Select(h=>Path(h.collider)+" y="+h.point.y);
+            var standing=hits.Length>0?hits[0].point+Vector3.up*.05f:feet;
+            var blockers=Physics.OverlapCapsule(standing+Vector3.up*radius,standing+Vector3.up*(height-radius),radius,mask,QueryTriggerInteraction.Ignore)
+                .Take(4).Select(Path);
+            return "floor=["+string.Join("; ",rays)+"] blockers=["+string.Join("; ",blockers)+"]";
+        }
+        internal static bool Validate(DreamRoom room,out string failure)
+        {
+            if(!DreamEndCaps.Validate(room,out failure))return false;
+            const float step=.325f;
+            int missing=0,foreign=0,slope=0,elevation=0,blocked=0;
             var avatar=Player.m_localPlayer?Player.m_localPlayer.GetComponent<CapsuleCollider>():null;
             float radius=avatar?Mathf.Max(.3f,avatar.radius):.35f;
             float height=avatar?Mathf.Max(1.8f,avatar.height):1.8f;
             var layout=room.Layout;
             var origin=room.transform.position;
             int mask=LayerMask.GetMask("piece","Default","static_solid","Default_small","terrain");
-            var boxes=layout.rooms.Select(DreamFloorPlanner.Box)
-                .Concat(Enumerable.Range(1,layout.rooms.Count-1).Select(i=>DreamFloorPlanner.Link(layout,i))).ToArray();
+            var boxes=DreamFloorPlanner.Volumes(layout).ToArray();
             var walk=new Dictionary<(int x,int z),Vector3>();
             int minX=(int)Math.Floor(layout.bounds.min.x/step),maxX=(int)Math.Ceiling(layout.bounds.max.x/step);
             int minZ=(int)Math.Floor(layout.bounds.min.z/step),maxZ=(int)Math.Ceiling(layout.bounds.max.z/step);
@@ -27,15 +44,19 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var local=new Vector3(x*step,.2f,z*step);
                 if(!boxes.Any(b=>b.Contains(local)))continue;
                 var start=origin+local+Vector3.up*1.5f;
-                if(!Physics.Raycast(start,Vector3.down,out var floor,4,mask,QueryTriggerInteraction.Ignore)
-                    || floor.normal.y<.7f || floor.collider.GetComponentInParent<DreamRoom>()!=room
-                    || Mathf.Abs(floor.point.y-origin.y)>.5f)continue;
+                if(!Physics.Raycast(start,Vector3.down,out var floor,4,mask,QueryTriggerInteraction.Ignore)){missing++;continue;}
+                if(floor.collider.GetComponentInParent<DreamRoom>()!=room){foreign++;continue;}
+                if(floor.normal.y<.7f){slope++;continue;}
+                if(Mathf.Abs(floor.point.y-origin.y)>.5f){elevation++;continue;}
                 var feet=floor.point+Vector3.up*.05f;
-                if(Physics.CheckCapsule(feet+Vector3.up*radius,feet+Vector3.up*(height-radius),radius,mask,QueryTriggerInteraction.Ignore))continue;
+                if(Physics.CheckCapsule(feet+Vector3.up*radius,feet+Vector3.up*(height-radius),radius,mask,QueryTriggerInteraction.Ignore)){blocked++;continue;}
                 walk.Add((x,z),feet);
             }
             var startKey=((int)Math.Round(layout.spawn.x/step),(int)Math.Round(layout.spawn.z/step));
-            if(!walk.ContainsKey(startKey))return false;
+            string Summary() => "seed="+layout.seed+" walk="+walk.Count+" missing="+missing+" foreign="+foreign
+                +" slope="+slope+" elevation="+elevation+" blocked="+blocked+" capsule="+radius+"/"+height;
+            if(!walk.ContainsKey(startKey))
+            {failure="Spawn has no walkable sample; "+Summary()+"; "+Probe(origin+(Vector3)layout.spawn,radius,height,mask);return false;}
             var reached=new HashSet<(int x,int z)> {startKey};var queue=new Queue<(int x,int z)>();queue.Enqueue(startKey);
             var offsets=new[] {(1,0),(-1,0),(0,1),(0,-1)};
             while(queue.Count>0)
@@ -50,14 +71,18 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             bool Near(DreamPoint p,float range) => reached.Any(key=>Vector3.Distance(walk[key],origin+(Vector3)p)<range);
             foreach(var placement in layout.rooms)
-                if(!reached.Any(key=>DreamFloorPlanner.Box(placement).Contains(walk[key]-origin)))return false;
+                if(!reached.Any(key=>DreamFloorPlanner.Box(placement).Contains(walk[key]-origin)))
+                {failure="Unreachable room="+layout.rooms.IndexOf(placement)+" id="+placement.room+" reached="+reached.Count+"; "+Summary()+"; "+Probe(origin+DreamFloorPlanner.Add(placement.position,DreamFloorPlanner.P(0,DreamFloorPlanner.Definition(placement.room).ports[0].point.y+.2f,0)),radius,height,mask);return false;}
             for(int i=1;i<layout.rooms.Count;i++)
             {
                 var placement=layout.rooms[i];
                 if(!Near(DreamFloorPlanner.Port(placement,placement.port),2.2f)
-                    || !Near(DreamFloorPlanner.Port(layout.rooms[placement.parent],placement.parentPort),2.2f))return false;
+                    || !Near(DreamFloorPlanner.Port(layout.rooms[placement.parent],placement.parentPort),2.2f))
+                {failure="Unreachable portal at room="+i+" reached="+reached.Count+"; "+Summary()+"; "+Probe(origin+DreamFloorPlanner.Add(placement.position,DreamFloorPlanner.P(0,DreamFloorPlanner.Definition(placement.room).ports[0].point.y+.2f,0)),radius,height,mask);return false;}
             }
-            return Near(layout.next,2.5f) && Near(layout.wake,2.5f);
+            if(!Near(layout.next,2.5f) || !Near(layout.wake,2.5f))
+            {failure="Unreachable exit anchors; nextDistance="+reached.Min(k=>Vector3.Distance(walk[k],origin+(Vector3)layout.next))+" wakeDistance="+reached.Min(k=>Vector3.Distance(walk[k],origin+(Vector3)layout.wake))+" reached="+reached.Count+"; "+Summary()+"; "+Probe(origin+(Vector3)layout.next,radius,height,mask);return false;}
+            return true;
         }
     }
 }

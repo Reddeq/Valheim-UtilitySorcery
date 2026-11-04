@@ -90,6 +90,24 @@ internal static class DreamPersistenceChecks
             "Next floor advances its revision and preserves unclaimed run Fragments");
         check(run.character.inventory == nextState.inventory && run.seed != oldSeed && run.state == DreamRunState.Entering,
             "Next floor preserves embodiment inventory and has its own seed");
+        run.region=DreamFloorPlanner.P(0,5000,0);
+        run.destination=DreamFloorPlanner.Add(run.region,run.layout.spawn);
+        run.character.position=DreamFloorPlanner.Add(run.region,run.layout.next);
+        check(DreamRunRules.AtEntry(run,run.character.position) && !DreamRunRules.AtEntry(run,run.destination),
+            "Resume accepts the persisted exit checkpoint rather than waiting for a player at the original entrance");
+        var fresh=DreamCodec.Copy(run);fresh.character=null;
+        check(DreamRunRules.AtEntry(fresh,fresh.destination),"First entry without an embodiment checkpoint uses the assigned entrance");
+        check(!DreamRunRules.AtEntry(run,DreamFloorPlanner.P(float.NaN,5000,0)),"Nonfinite ready positions fail closed");
+        check(!DreamRunRules.AtEntry(run,DreamFloorPlanner.Add(run.character.position,DreamFloorPlanner.P(6,0,0))),
+            "Ready rejects a character outside the accepted checkpoint range");
+        run.character.position=run.destination;
+        check(DreamRunRules.AtEntry(run,run.destination),"Next-floor ready accepts its new entrance checkpoint");
+        check(!DreamRunRules.BlocksRegion(200,200,"",run.id),"A region owner waiting in their old floor cannot block replacement geometry");
+        check(DreamRunRules.BlocksRegion(200,201,"",run.id),"A different player still blocks reserved-region creation");
+        check(DreamRunRules.BlocksRegion(200,0,"",run.id) && DreamRunRules.BlocksRegion(200,0,"other",run.id),
+            "Untagged world objects and another run remain foreign occupancy");
+        check(!DreamRunRules.BlocksRegion(200,0,run.id,run.id) && DreamRunRules.BlocksRegion(200,0,"",null),
+            "Only this run's geometry is allowed when replacing an assigned floor");
         var journal = new DreamRunJournal { world = 100 };
         journal.assignments.Add(new DreamAssignment { player = 1, slot = 0, position = new DreamPoint { y = 5000 } });
         journal.assignments.Add(new DreamAssignment { player = 2, slot = 1, position = new DreamPoint { x = 1024, y = 5000 } });

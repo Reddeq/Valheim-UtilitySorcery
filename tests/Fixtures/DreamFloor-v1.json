@@ -1,0 +1,177 @@
+{
+  "attempt": 0,
+  "bounds": {
+    "max": {
+      "x": 9,
+      "y": 8.5,
+      "z": 41
+    },
+    "min": {
+      "x": -53,
+      "y": -3.5,
+      "z": -55
+    }
+  },
+  "caps": [
+    {
+      "port": 0,
+      "room": 5
+    },
+    {
+      "port": 2,
+      "room": 5
+    },
+    {
+      "port": 2,
+      "room": 6
+    },
+    {
+      "port": 0,
+      "room": 7
+    },
+    {
+      "port": 1,
+      "room": 8
+    },
+    {
+      "port": 2,
+      "room": 8
+    },
+    {
+      "port": 3,
+      "room": 8
+    }
+  ],
+  "catalog": 1,
+  "exit": 5,
+  "floor": 1,
+  "generator": 1,
+  "next": {
+    "x": -49.2,
+    "y": 0.100000024,
+    "z": 0
+  },
+  "rejected": 0,
+  "rooms": [
+    {
+      "parent": -1,
+      "parentPort": -1,
+      "port": -1,
+      "position": {
+        "x": 0,
+        "y": 1,
+        "z": 0
+      },
+      "room": "forestcrypt_Corridor1",
+      "turn": 0
+    },
+    {
+      "parent": 0,
+      "parentPort": 1,
+      "port": 1,
+      "position": {
+        "x": 0,
+        "y": 2.5,
+        "z": -16
+      },
+      "room": "sunkencrypt_new_Corridor1",
+      "turn": 3
+    },
+    {
+      "parent": 0,
+      "parentPort": 2,
+      "port": 1,
+      "position": {
+        "x": -14,
+        "y": 2.5,
+        "z": 0
+      },
+      "room": "sunkencrypt_new_Corridor1",
+      "turn": 0
+    },
+    {
+      "parent": 2,
+      "parentPort": 0,
+      "port": 1,
+      "position": {
+        "x": -32,
+        "y": 2.5,
+        "z": 0
+      },
+      "room": "sunkencrypt_new_Corridor1",
+      "turn": 0
+    },
+    {
+      "parent": 0,
+      "parentPort": 0,
+      "port": 0,
+      "position": {
+        "x": 0,
+        "y": 2.5,
+        "z": 16
+      },
+      "room": "sunkencrypt_new_Corridor1",
+      "turn": 3
+    },
+    {
+      "parent": 3,
+      "parentPort": 0,
+      "port": 1,
+      "position": {
+        "x": -48,
+        "y": 1,
+        "z": 0
+      },
+      "room": "forestcrypt_Corridor1",
+      "turn": 3
+    },
+    {
+      "parent": 1,
+      "parentPort": 0,
+      "port": 1,
+      "position": {
+        "x": 0,
+        "y": 1.5,
+        "z": -32
+      },
+      "room": "forestcrypt_room1",
+      "turn": 1
+    },
+    {
+      "parent": 4,
+      "parentPort": 1,
+      "port": 1,
+      "position": {
+        "x": 0,
+        "y": 2.5,
+        "z": 34
+      },
+      "room": "sunkencrypt_new_Corridor1",
+      "turn": 1
+    },
+    {
+      "parent": 6,
+      "parentPort": 0,
+      "port": 0,
+      "position": {
+        "x": 2,
+        "y": 2.5,
+        "z": -48
+      },
+      "room": "sunkencrypt_new_Room1",
+      "turn": 1
+    }
+  ],
+  "seed": 1480962667,
+  "spawn": {
+    "x": 0,
+    "y": 0.2,
+    "z": 0
+  },
+  "version": 1,
+  "wake": {
+    "x": -46.8,
+    "y": 0.100000024,
+    "z": 0
+  }
+}

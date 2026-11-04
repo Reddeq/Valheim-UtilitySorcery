@@ -36,13 +36,24 @@ namespace ReddeqsUtilitySorcery.Dreams
             && run.layout.bounds.Contains(DreamFloorPlanner.Sub(position,run.region),margin);
         internal void CheckVacant(DreamAssignment assignment,string run)
         {
-            if (!IsVacant(assignment,run)) throw new InvalidOperationException("Foreign network object occupies reserved dream instance.");
+            if (!IsVacant(assignment,run,out var blocker)) throw new InvalidOperationException("Foreign network object occupies reserved dream instance: "+blocker);
         }
-        internal bool IsVacant(DreamAssignment assignment,string run=null)
+        internal bool IsVacant(DreamAssignment assignment,string run=null) => IsVacant(assignment,run,out _);
+        private bool IsVacant(DreamAssignment assignment,string run,out string blocker)
         {
+            blocker=null;
             foreach (var zdo in Nearby(assignment.position))
-                if (Contains(assignment, zdo.GetPosition(), 40) && (run==null || zdo.GetString(RunTag, "")!=run))
+            {
+                if(!Contains(assignment,zdo.GetPosition(),40))continue;
+                var prefab=ZNetScene.instance.GetPrefab(zdo.GetPrefab());
+                long occupant=prefab && prefab.GetComponent<Player>() ? zdo.GetLong(ZDOVars.s_playerID,0) : 0;
+                if(DreamRunRules.BlocksRegion(assignment.player,occupant,zdo.GetString(RunTag,""),run))
+                {
+                    if(DreamRegionOccupancy.IsTransientEffect(zdo,prefab))continue;
+                    blocker="prefab="+(prefab?prefab.name:zdo.GetPrefab().ToString())+" position="+zdo.GetPosition()+" occupant="+occupant;
                     return false;
+                }
+            }
             return true;
         }
         private List<ZDO> Nearby(Vector3 point)

@@ -121,6 +121,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                 }
                 if (Teleport.InFlight)
                 {
+                    if(Teleport.GeometryFailure is string geometryFailure)
+                    {
+                        log.LogError("[DreamRun] Floor rejected; returning immediately: "+geometryFailure);
+                        Teleport.Cancel();SuspendAndReturn(false);return;
+                    }
                     if (Time.realtimeSinceStartup > Teleport.Deadline)
                     { Teleport.Cancel(); if (returning) RetryReturn(); else SuspendAndReturn(); return; }
                     if (!player.IsTeleporting() && Teleport.Ready() && Vector3.Distance(player.transform.position, Teleport.Target) < 3)
@@ -279,7 +284,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (toRoom)
             {
-                if (!Teleport.Begin(player, run.character.position, Quaternion.identity, Teleport.Room, true, DreamSettings.TransitionTimeout)) SuspendAndReturn();
+                if (!Teleport.Begin(player, DreamRunRules.EntryTarget(run), Quaternion.identity, Teleport.Room, true, DreamSettings.TransitionTimeout)) SuspendAndReturn();
             }
             else if (!Teleport.Begin(player, run.origin, Quaternion.Euler(0, run.heading, 0), default, false, DreamSettings.TransitionTimeout)) RetryReturn();
         }

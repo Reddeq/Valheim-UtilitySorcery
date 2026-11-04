@@ -29,10 +29,19 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--interaction-prompts")
+        {
+            InteractionPromptChecks.Run(Check);
+            System.Console.WriteLine("Passed " + checks + " checks.");
+            return;
+        }
         if (args.Length == 1 && args[0] == "--dreams")
         {
+            InteractionPromptChecks.Run(Check);
             DreamFloorChecks.Run(Check);
             DreamPersistenceChecks.Run(Check);
+            DreamRegionOccupancyChecks.Run(Check);
+            DreamEndCapChecks.Run(Check);
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
@@ -85,8 +94,11 @@ internal static class Program
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
+        InteractionPromptChecks.Run(Check);
         DreamFloorChecks.Run(Check);
         DreamPersistenceChecks.Run(Check);
+        DreamRegionOccupancyChecks.Run(Check);
+        DreamEndCapChecks.Run(Check);
         ConcentrationChecks.Run(Check);
         ZeroLevelProgressionChecks.Run(Check);
         TelekinesisProgressionChecks.Run(Check);

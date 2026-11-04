@@ -4,6 +4,18 @@ namespace ReddeqsUtilitySorcery.Dreams
 {
     internal static class DreamRunRules
     {
+        // A resumed character may be far from the floor entrance. Both peers must
+        // use the accepted checkpoint, not the initial destination, for entry.
+        internal static DreamPoint EntryTarget(DreamRun run) => run.character?.position ?? run.destination;
+        internal static bool AtEntry(DreamRun run,DreamPoint position)
+        {
+            var target=EntryTarget(run);
+            var d=DreamFloorPlanner.Sub(position,target);
+            return position.Finite && d.x*d.x+d.y*d.y+d.z*d.z<=25;
+        }
+        internal static bool BlocksRegion(long assignedPlayer,long occupantPlayer,string taggedRun,string allowedRun)
+            => !(assignedPlayer!=0 && occupantPlayer==assignedPlayer)
+                && (string.IsNullOrEmpty(allowedRun) || taggedRun!=allowedRun);
         internal static void RollbackTransition(DreamRun run)
         {
             var previous=run.previousFloor;

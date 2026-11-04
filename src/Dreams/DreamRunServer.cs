@@ -176,8 +176,20 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (run.state != DreamRunState.Active && run.state != DreamRunState.Entering) return;
                     var checkpoint = package.ReadLong(); var state = DreamCodec.Decode<DreamCharacterState>(package.ReadString());
                     DreamCharacterContext.Validate(state);
-                    if (checkpoint <= run.checkpoint || !DreamFloorManager.Contains(run, state.position, 2)) return;
-                    if (op == "ready" && Vector3.Distance(character.GetPosition(), run.destination) > 5) return;
+                    if (checkpoint <= run.checkpoint || !DreamFloorManager.Contains(run, state.position, 2))
+                    {
+                        if(op=="ready")
+                        {
+                            log.LogWarning("[DreamRun] Ready rejected invalid checkpoint/region; run="+run.id+" floor="+run.floor);
+                            Reply(sender,"error",request);
+                        }
+                        return;
+                    }
+                    if (op == "ready" && (!DreamRunRules.AtEntry(run,character.GetPosition()) || !DreamRunRules.AtEntry(run,state.position)))
+                    {
+                        log.LogWarning("[DreamRun] Ready rejected outside accepted entry target; run="+run.id+" floor="+run.floor);
+                        Reply(sender,"error",request);return;
+                    }
                     Store.Transaction(() =>
                     {
                         run.character = state; run.checkpoint = checkpoint; run.objects = Store.Floors.Snapshot(run);
