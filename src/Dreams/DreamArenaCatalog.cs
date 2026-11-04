@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using Jotunn.Managers;
 using UnityEngine;
 
@@ -14,7 +15,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         private GameObject container;
         private readonly Dictionary<string, GameObject> models = new Dictionary<string, GameObject>();
         private readonly List<Material> owned = new List<Material>();
-        internal Material[] Ground { get; private set; }
+        private AssetBundle groundBundle;
+        internal Material Ground { get; private set; }
+        internal Material MarkerMaterial { get; private set; }
         internal Mesh GrassMesh { get; private set; }
         internal Material GrassMaterial { get; private set; }
         internal Vector3 GrassScale { get; private set; }
@@ -37,37 +40,41 @@ namespace ReddeqsUtilitySorcery.Dreams
                     models.Add(asset.id, model);
                 }
                 if (ZNet.instance && ZNet.instance.IsDedicated())
-                { Ground = new Material[3]; return; } // No camera, clutter or texture dependency on headless peers.
+                { return; } // No camera, clutter or texture dependency on headless peers.
                 var stone = PrefabManager.Instance.GetPrefab("stone_floor_2x2");
                 var material = stone ? stone.GetComponentsInChildren<MeshRenderer>(true).SelectMany(r => r.sharedMaterials)
                     .FirstOrDefault(m => m && m.name == "stonefloor_2x2") : null;
                 if (!material) throw new InvalidOperationException("Native mesh-compatible stonefloor material unavailable.");
-                // The terrain shader needs Heightmap paint/biome inputs. Use an ordinary
-                // native mesh shader and loaded vanilla textures instead; never mutate it.
+                MarkerMaterial = material;
+                // Use a mesh-only opaque shader, without Piece's world visibility/noise inputs.
                 var textures = Resources.FindObjectsOfTypeAll<Texture2D>();
                 Texture2D Texture(params string[] names) => names.Select(n => textures.FirstOrDefault(t => t.name.Equals(n, StringComparison.OrdinalIgnoreCase))).FirstOrDefault(t => t);
-                Ground = new[] { GroundMaterial(material, Texture("grass", "grass_d"), new Color(.48f, .59f, .36f)),
-                    GroundMaterial(material, Texture("dirt_d", "dirtfloor_d"), new Color(.51f, .44f, .33f)),
-                    GroundMaterial(material, null, new Color(.53f, .57f, .56f)) };
+                using (var stream = typeof(DreamArenaCatalog).Assembly.GetManifestResourceStream("UtilitySorcery.Dreams.Ground"))
+                using (var bytes = new MemoryStream())
+                {
+                    if (stream == null) throw new InvalidOperationException("Arena ground shader bundle unavailable.");
+                    stream.CopyTo(bytes); groundBundle = AssetBundle.LoadFromMemory(bytes.ToArray());
+                }
+                var groundShader = groundBundle ? groundBundle.LoadAsset<Shader>("Assets/DreamArena/DreamArenaGround.shader") : null;
+                if (!groundShader || !groundShader.isSupported) throw new InvalidOperationException("Arena ground shader unsupported.");
+                Ground = new Material(groundShader) { name = "Dream arena opaque ground" }; owned.Add(Ground);
+                var grassTexture = Texture("grass", "grass_d"); var dirtTexture = Texture("dirt_d", "dirtfloor_d");
+                Ground.SetTexture("_GrassTex", grassTexture ? grassTexture : material.mainTexture);
+                Ground.SetTexture("_DirtTex", dirtTexture ? dirtTexture : material.mainTexture);
+                Ground.SetTexture("_RockTex", material.mainTexture);
+                Ground.SetColor("_GrassTint", grassTexture ? Color.white : new Color(.48f, .59f, .36f));
+                Ground.SetColor("_DirtTint", dirtTexture ? Color.white : new Color(.51f, .44f, .33f));
+                Ground.SetColor("_RockTint", new Color(.8f, .84f, .83f));
                 var grass = ClutterSystem.instance ? ClutterSystem.instance.m_clutter
                     .Select(c => c.m_prefab ? c.m_prefab.GetComponent<InstanceRenderer>() : null)
                     .FirstOrDefault(c => c && c.m_mesh && c.m_material && c.m_material.name == "grasscross_meadows") : null;
                 if (!grass) throw new InvalidOperationException("Audited native Meadows grass source unavailable.");
                 GrassMesh = grass.m_mesh; GrassScale = grass.m_scale;
                 GrassMaterial = new Material(grass.m_material) { name = "Dream meadow grass", enableInstancing = true }; owned.Add(GrassMaterial);
-                UnityEngine.Debug.Log("[DreamArena] Cached script-free native templates; ground shader=" + material.shader.name
-                    + " grass_texture=" + Ground[0].mainTexture?.name + " dirt_texture=" + Ground[1].mainTexture?.name + "; no Heightmap material or terrain modifiers.");
+                UnityEngine.Debug.Log("[DreamArena] Cached script-free native templates; ground shader=" + Ground.shader.name
+                    + " grass_texture=" + grassTexture?.name + " dirt_texture=" + dirtTexture?.name + "; opaque vertex blending, no Heightmap or Piece visibility inputs.");
             }
             catch { ReleaseResources(); throw; }
-        }
-        private Material GroundMaterial(Material source, Texture texture, Color tint)
-        {
-            var result = new Material(source) { name = "Dream arena ground", color = tint }; owned.Add(result);
-            if (texture) { result.mainTexture = texture; result.SetTexture("_BumpMap", null); }
-            foreach (var property in new[] { "_AddRain", "_AddSnow", "_TriplanarMap", "_Glossiness", "_Metallic" })
-                if (result.HasProperty(property)) result.SetFloat(property, 0);
-            if (result.HasProperty("_UVScale")) result.SetFloat("_UVScale", 1);
-            return result;
         }
         private void VerifyFootprint(GameObject model, DreamArenaAsset asset)
         {
@@ -103,6 +110,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (container) UnityEngine.Object.Destroy(container); container = null; models.Clear();
             foreach (var material in owned) if (material) UnityEngine.Object.Destroy(material);
             owned.Clear(); Ground = null; GrassMaterial = null; GrassMesh = null;
+            MarkerMaterial = null;
+            if (groundBundle) groundBundle.Unload(true); groundBundle = null;
         }
     }
 }

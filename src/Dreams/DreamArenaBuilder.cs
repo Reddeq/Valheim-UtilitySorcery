@@ -23,20 +23,14 @@ namespace ReddeqsUtilitySorcery.Dreams
                 surfaceMesh = new Mesh { name = "Dream arena terrain" };
                 surfaceMesh.vertices = Terrain.vertices.Select(v => (Vector3)v).ToArray();
                 surfaceMesh.uv = Terrain.vertices.Select(v => new Vector2(v.x * .25f, v.z * .25f)).ToArray();
-                var indices = new[] { new List<int>(), new List<int>(), new List<int>() };
-                for (int i = 0; i < Terrain.triangles.Length; i += 3)
-                {
-                    var p = Terrain.vertices[Terrain.triangles[i]];
-                    float noise = DreamArenaTerrain.Noise(layout.seed ^ 701, p.x / 17, p.z / 17);
-                    int material = Math.Abs(p.x) < 3 || noise < -.35f ? 1 : noise > .48f ? 2 : 0;
-                    indices[material].Add(Terrain.triangles[i]); indices[material].Add(Terrain.triangles[i + 1]); indices[material].Add(Terrain.triangles[i + 2]);
-                }
-                surfaceMesh.subMeshCount = 3;
-                for (int i = 0; i < 3; i++) surfaceMesh.SetTriangles(indices[i], i);
+                surfaceMesh.colors = Terrain.vertices.Select(v => {
+                    var w = DreamArenaSurface.Weights(layout.seed, v.x, v.z); return new Color(w.x, w.y, w.z, 1);
+                }).ToArray();
+                surfaceMesh.triangles = Terrain.triangles;
                 surfaceMesh.RecalculateNormals(); surfaceMesh.RecalculateTangents(); surfaceMesh.RecalculateBounds();
                 gameObject.layer = LayerMask.NameToLayer("piece");
                 gameObject.AddComponent<MeshFilter>().sharedMesh = surfaceMesh;
-                if (!ZNet.instance.IsDedicated()) gameObject.AddComponent<MeshRenderer>().sharedMaterials = catalog.Ground;
+                if (!ZNet.instance.IsDedicated()) gameObject.AddComponent<MeshRenderer>().sharedMaterial = catalog.Ground;
             }
             yield return null;
             using (profile.Measure(DreamStage.Colliders))
@@ -68,7 +62,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 veg.transform.localRotation = Quaternion.Euler(0, 180, 0); veg.AddComponent<DreamNextFloor>();
                 var wake = GameObject.CreatePrimitive(PrimitiveType.Cube); wake.name = "Dream wake"; wake.layer = LayerMask.NameToLayer("piece");
                 wake.transform.SetParent(transform, false); wake.transform.localPosition = (Vector3)layout.wake + Vector3.up * .275f;
-                wake.transform.localScale = new Vector3(.25f, .55f, .25f); wake.GetComponent<Renderer>().sharedMaterial = catalog.Ground[2]; wake.AddComponent<DreamExit>();
+                wake.transform.localScale = new Vector3(.25f, .55f, .25f); wake.GetComponent<Renderer>().sharedMaterial = catalog.MarkerMaterial; wake.AddComponent<DreamExit>();
             }
         }
         internal void ReleaseResources()

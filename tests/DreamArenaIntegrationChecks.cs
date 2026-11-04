@@ -37,8 +37,12 @@ internal static class DreamArenaIntegrationChecks
         var restore = atmosphere.Methods.Single(m => m.Name == "RestoreValues");
         var restored = restore.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().Select(m => m.Name).ToArray();
         check(new[] { "set_fog", "set_fogMode", "set_fogColor", "set_fogDensity", "set_ambientMode", "set_ambientLight", "set_reflectionIntensity",
-            "set_clearFlags", "set_backgroundColor", "set_farClipPlane", "set_color", "set_intensity", "set_rotation", "set_forceRenderingOff", "SetGlobalFloat", "SetGlobalColor", "SetGlobalVector" }.All(restored.Contains),
+            "set_clearFlags", "set_backgroundColor", "set_color", "set_intensity", "set_rotation", "set_forceRenderingOff", "SetGlobalFloat", "SetGlobalColor", "SetGlobalVector" }.All(restored.Contains),
             "Atmosphere restores every category of render state it changes, including camera, light, weather and shader globals");
+        check(!atmosphereCalls.Any(m => m.Name == "set_farClipPlane" || m.Name == "set_projectionMatrix" || m.Name == "ResetProjectionMatrix"),
+            "Arena atmosphere leaves camera clip planes and TAA projection matrices untouched");
+        check(typeof(DreamArenaPlanner).Assembly.GetManifestResourceNames().Contains("UtilitySorcery.Dreams.Ground"),
+            "Opaque ground shader is packaged in the shipped mod");
         var manager = types.Single(t => t.Name == "DreamRunManager");
         check(new[] { "ResetWorld", "BeginReturn" }.All(name => manager.Methods.Single(m => m.Name == name).Body.Instructions
             .Select(i => i.Operand).OfType<MethodReference>().Any(m => m.DeclaringType.Name == "DreamAtmosphereController" && m.Name == "RestoreCurrent")),

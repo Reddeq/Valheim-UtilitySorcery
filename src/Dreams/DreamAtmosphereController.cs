@@ -27,7 +27,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private bool fog;
         private FogMode fogMode;
         private AmbientMode ambientMode;
-        private float density, farClip, sunIntensity, wet, rain, reflection;
+        private float density, sunIntensity, wet, rain, reflection;
         private Light sunLight;
         private Quaternion sunRotation;
         private readonly DreamWeatherStamp<UnityEngine.Object> weatherStamp = new DreamWeatherStamp<UnityEngine.Object>();
@@ -72,7 +72,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             camera = target;
             fog = RenderSettings.fog; fogMode = RenderSettings.fogMode; fogColor = RenderSettings.fogColor; density = RenderSettings.fogDensity;
             ambientMode = RenderSettings.ambientMode; ambientLight = RenderSettings.ambientLight; reflection = RenderSettings.reflectionIntensity;
-            clearFlags = camera.clearFlags; background = camera.backgroundColor; farClip = camera.farClipPlane;
+            clearFlags = camera.clearFlags; background = camera.backgroundColor;
             shaderSun = Shader.GetGlobalColor(Sun); shaderAmbient = Shader.GetGlobalColor(Ambient); shaderFog = Shader.GetGlobalColor(SunFog); shaderDirection = Shader.GetGlobalVector(SunDir);
             wet = Shader.GetGlobalFloat(Wet); rain = Shader.GetGlobalFloat(Rain);
             sunLight = env.m_dirLight;
@@ -105,7 +105,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                 // An opaque local camera backdrop bypasses Valheim's skybox. Clouds and
                 // weather geometry are hidden only for this camera. Edge mist blends the
                 // finite ground into this backdrop; no world skybox material is changed.
-                camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = Color.Lerp(sky, mist, edge); camera.farClipPlane = 180;
+                // TAA owns the camera projection. A per-render far-clip change can
+                // disagree with its jittered/depth matrices and the deferred fog pass.
+                camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = Color.Lerp(sky, mist, edge);
                 if (sunLight)
                 {
                     sunLight.color = new Color(.72f, .81f, .9f); sunLight.intensity = settings.lightIntensity;
@@ -147,7 +149,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             RenderSettings.fog = fog; RenderSettings.fogMode = fogMode; RenderSettings.fogColor = fogColor; RenderSettings.fogDensity = density;
             RenderSettings.ambientMode = ambientMode; RenderSettings.ambientLight = ambientLight; RenderSettings.reflectionIntensity = reflection;
-            if (camera) { camera.clearFlags = clearFlags; camera.backgroundColor = background; camera.farClipPlane = farClip; }
+            if (camera) { camera.clearFlags = clearFlags; camera.backgroundColor = background; }
             if (sunLight) { sunLight.color = sunColor; sunLight.intensity = sunIntensity; sunLight.transform.rotation = sunRotation; }
             Shader.SetGlobalColor(Sun, shaderSun); Shader.SetGlobalColor(Ambient, shaderAmbient); Shader.SetGlobalColor(SunFog, shaderFog); Shader.SetGlobalVector(SunDir, shaderDirection);
             Shader.SetGlobalFloat(Wet, wet); Shader.SetGlobalFloat(Rain, rain);
