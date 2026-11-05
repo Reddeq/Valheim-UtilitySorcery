@@ -15,10 +15,10 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static DreamCatalogData Current => current.Value;
         private static readonly Lazy<DreamCatalogData> legacy=new Lazy<DreamCatalogData>(()=>ReadEmbedded("UtilitySorcery.Dreams.RoomsV1"));
         internal static DreamCatalogData Legacy => legacy.Value;
-        internal readonly DreamRoomDefinition[] Rooms,EndCaps;
+        internal readonly DreamRoomDefinition[] Rooms,EndCaps,GenerationRooms;
         private readonly Dictionary<string,DreamRoomDefinition> byId;
         private DreamCatalogData(DreamRoomDefinition[] rooms,DreamRoomDefinition[] caps)
-        {Rooms=rooms;EndCaps=caps;byId=rooms.ToDictionary(d=>d.id,StringComparer.Ordinal);}
+        {Rooms=rooms;EndCaps=caps;GenerationRooms=rooms.Where(d=>d.generationAllowed).ToArray();byId=rooms.ToDictionary(d=>d.id,StringComparer.Ordinal);}
         internal DreamRoomDefinition Room(string id) => id!=null && byId.TryGetValue(id,out var room)?room
             :throw new InvalidDataException("Unavailable dream room: "+id);
         private static DreamCatalogData ReadEmbedded(string resource)
@@ -85,15 +85,15 @@ namespace ReddeqsUtilitySorcery.Dreams
                         throw new InvalidDataException("Invalid dream connection: "+e.id);
                     ports.Add(new DreamPort(port.point.x,port.point.y,port.point.z,port.outward,port.type,port.width,port.height) {connectable=port.connectable??true});
                 }
-                if(e.startAllowed && ports.Count(p=>p.connectable)<2)
+                if(e.startAllowed && (e.generationAllowed==false || ports.Count(p=>p.connectable)<2))
                     throw new InvalidDataException("Start room needs continuing ports: "+e.id);
-                return new DreamRoomDefinition(e.id,e.prefab,theme,e.size,e.weight,ports.ToArray(),kind,e.exitAllowed,e.rotations) {startAllowed=e.startAllowed,branchOnly=e.branchOnly,minimumDepth=e.minimumDepth,exitOffset=e.exitOffset??1.2f};
+                return new DreamRoomDefinition(e.id,e.prefab,theme,e.size,e.weight,ports.ToArray(),kind,e.exitAllowed,e.rotations) {generationAllowed=e.generationAllowed??true,startAllowed=e.startAllowed,branchOnly=e.branchOnly,minimumDepth=e.minimumDepth,exitOffset=e.exitOffset??1.2f};
             }
             var rooms=dto.rooms.Select(e=>Read(e,false)).ToArray();var caps=dto.endcaps.Select(e=>Read(e,true)).ToArray();
             if(caps.GroupBy(c=>new {c.theme,c.ports[0].type}).Any(g=>g.Count()!=1)
                 || rooms.Any(r=>r.ports.Any(p=>!caps.Any(c=>c.theme==r.theme && c.ports[0].type==p.type))))
                 throw new InvalidDataException("Each portal profile needs exactly one thin native endcap.");
-            if(dto.version>=2 && rooms.Select(r=>r.theme).Distinct().Any(t=>!rooms.Any(r=>r.theme==t && r.startAllowed)))
+            if(dto.version>=2 && rooms.Select(r=>r.theme).Distinct().Any(t=>!rooms.Any(r=>r.theme==t && r.startAllowed && r.generationAllowed)))
                 throw new InvalidDataException("Each room theme needs an explicit start room.");
             return new DreamCatalogData(rooms,caps);
         }
@@ -105,6 +105,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         [DataContract] private sealed class Entry
         {
+            [DataMember] public bool? generationAllowed {get;set;}
             [DataMember] public bool startAllowed {get;set;}
             [DataMember] public bool branchOnly {get;set;}
             [DataMember] public int minimumDepth {get;set;}

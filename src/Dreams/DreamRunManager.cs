@@ -133,6 +133,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (pending != null && Time.realtimeSinceStartup > deadline)
                 {
                     var operation = pendingOp; ClearRequest();
+                    log.LogWarning("[DreamRun] Request timed out; operation="+operation+" floor="+run?.floor+" seed="+run?.seed);
                     if (operation == "hello") { Request("hello"); return; }
                     Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.EntryFailed);
                     if (context != null)
@@ -154,7 +155,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                         Teleport.Cancel();SuspendAndReturn(false);return;
                     }
                     if (Time.realtimeSinceStartup > Teleport.Deadline)
-                    { Teleport.Cancel(); if (returning) RetryReturn(); else SuspendAndReturn(); return; }
+                    {
+                        log.LogWarning("[DreamRun] Teleport timed out; returning="+returning+" floor="+run?.floor+" seed="+run?.seed
+                            +" position="+player.transform.position+" target="+Teleport.Target+" room="+Teleport.Room
+                            +" areaReady="+(ZNetScene.instance && ZNetScene.instance.IsAreaReady(Teleport.Target)));
+                        Teleport.Cancel(); if (returning) RetryReturn(); else SuspendAndReturn(); return;
+                    }
                     if (!player.IsTeleporting() && Teleport.Ready() && Vector3.Distance(player.transform.position, Teleport.Target) < 3)
                     {
                         Teleport.InFlight = false;

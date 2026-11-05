@@ -7,12 +7,12 @@ internal static class DreamLayoutCompatibilityChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        foreach(var name in new[]{"DreamFloor-v1","DreamFloor-v2","DreamFloor-v3-ForestCrypt","DreamFloor-v3-SunkenCrypt","DreamFloor-v4-ForestCrypt","DreamFloor-v4-SunkenCrypt","DreamFloor-v5-ForestCrypt","DreamFloor-v5-SunkenCrypt"})
+        foreach(var name in new[]{"DreamFloor-v1","DreamFloor-v2","DreamFloor-v3-ForestCrypt","DreamFloor-v3-SunkenCrypt","DreamFloor-v4-ForestCrypt","DreamFloor-v4-SunkenCrypt","DreamFloor-v5-ForestCrypt","DreamFloor-v5-SunkenCrypt","DreamFloor-v6-ForestCrypt","DreamFloor-v6-SunkenCrypt"})
         {
             using var stream=typeof(DreamLayoutCompatibilityChecks).Assembly.GetManifestResourceStream(name+".json");
             var layout=(DreamFloorLayout)new DataContractJsonSerializer(typeof(DreamFloorLayout)).ReadObject(stream);
             DreamFloorPlanner.Validate(layout);
-            check(DreamRoomCatalog.LegacyProjection(layout.catalog),"Saved generator "+layout.generator+" selects original physical geometry");var encoded=DreamCodec.Encode(layout);
+            check(DreamRoomCatalog.LegacyProjection(layout.catalog)==(layout.catalog==1),"Saved generator "+layout.generator+" retains its saved projection version");var encoded=DreamCodec.Encode(layout);
             var run=new DreamRun {id=Guid.NewGuid().ToString("N"),world=123,player=456,slot=0,seed=layout.seed,floor=layout.floor,
                 region=DreamFloorPlanner.P(32,5000,32),layout=layout,state=DreamRunState.Active,confirmed=true,checkpoint=8,
                 character=new DreamCharacterState {inventory="AQID",health=25,maxHealth=25,stamina=50,maxStamina=50}};

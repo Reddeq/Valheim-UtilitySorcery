@@ -11,8 +11,22 @@ internal static class DreamRoomExpansionChecks
     internal static void Run(Action<bool,string> check)
     {
         var catalog=DreamFloorPlanner.Catalog;
-        check(DreamFloorPlanner.GeneratorVersion==6 && DreamFloorPlanner.CatalogVersion==2,"Expansion has a distinct generator/catalog pair");
-        check(catalog.Count(d=>d.sunken)==10 && catalog.Count(d=>!d.sunken)==14,"All 24 audited compatible rooms are available");
+        check(DreamFloorPlanner.GeneratorVersion==7 && DreamFloorPlanner.CatalogVersion==2,"Corrected generator has its own version and retains catalog 2 geometry");
+        check(catalog.Count(d=>d.sunken)==10 && catalog.Count(d=>!d.sunken)==13,"23 room templates remain eligible for new floors");
+        check(!DreamFloorPlanner.Definition("forestcrypt_EndCap3").generationAllowed && !catalog.Any(d=>d.id=="forestcrypt_EndCap3"),
+            "Solid EndCap3 remains a known historical definition but is excluded from generation");
+        var reported=DreamFloorPlanner.Generate(-1829642191,6);
+        check(reported.rooms.All(r=>r.room!="forestcrypt_EndCap3") && DreamCodec.Encode(reported)==DreamCodec.Encode(DreamFloorPlanner.Generate(-1829642191,6)),
+            "Reported floor-6 seed deterministically generates without the blocked EndCap3");
+        using(var stream=typeof(DreamRoomExpansionChecks).Assembly.GetManifestResourceStream("DreamFloor-v6-ForestCrypt.json"))
+        {
+            var old=(DreamFloorLayout)new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(DreamFloorLayout)).ReadObject(stream);
+            DreamFloorPlanner.Validate(old);
+            check(old.rooms[8].room=="forestcrypt_EndCap3" && old.generator==6,"Exact reported v6 candidate remains readable without replacing its room");
+            var invalid=DreamCodec.Copy(old);invalid.generator=DreamFloorPlanner.GeneratorVersion;
+            try {DreamFloorPlanner.Validate(invalid);throw new Exception("Retired template accepted by new generator");}
+            catch(InvalidDataException) {check(true,"New generation contract rejects retired room placements");}
+        }
         check(catalog.Where(d=>d.ports.Length==1).All(d=>d.branchOnly && !d.startAllowed && !d.exitAllowed),"One-port rooms have explicit terminal branch roles");
         check(catalog.Where(d=>d.startAllowed).Select(d=>d.id).Order().SequenceEqual(new[]{"forestcrypt_Corridor1","sunkencrypt_new_Corridor1"}),"Entrance selection uses explicit compatible starts");
         var water=catalog.Single(d=>d.id=="sunkencrypt_new_Room4");
@@ -34,7 +48,7 @@ internal static class DreamRoomExpansionChecks
             var theme=DreamFloorPlanner.Definition(layout.rooms[0].room).theme;
             themes[theme]=themes.GetValueOrDefault(theme)+1;maxRetry=Math.Max(maxRetry,layout.attempt);
             DreamFloorPlanner.Validate(layout);
-            check(layout.catalog==2 && layout.generator==6 && DreamCodec.Encode(layout)==DreamCodec.Encode(DreamFloorPlanner.Generate(layout.seed,1)),"Expansion deterministic saved layout seed="+layout.seed);
+            check(layout.catalog==2 && layout.generator==7 && DreamCodec.Encode(layout)==DreamCodec.Encode(DreamFloorPlanner.Generate(layout.seed,1)),"Expansion deterministic saved layout seed="+layout.seed);
             check(layout.rooms.Take(layout.exit).All(p=>DreamFloorPlanner.Definition(p.room).ports.Count(q=>q.connectable)>=2)
                 && layout.rooms.Skip(1).All(p=>DreamFloorPlanner.Definition(p.room).ports[p.port].connectable),"Expansion never consumes a sealed-only or dead-end intermediate port seed="+layout.seed);
             foreach(var room in layout.rooms)
@@ -70,10 +84,11 @@ internal static class DreamRoomExpansionChecks
             Reject(n=>{foreach(var room in n["rooms"].AsArray())room["startAllowed"]=false;},"Catalog rejects a theme without a start role");
             Reject(n=>{foreach(var port in n["rooms"][0]["ports"].AsArray())port["connectable"]=false;},"Catalog rejects a start without continuing ports");
             Reject(n=>n["rooms"].AsArray().First(r=>r["branchOnly"].GetValue<bool>())["branchOnly"]=false,"Catalog rejects an unclassified one-port room");
+            Reject(n=>n["rooms"][0]["generationAllowed"]=false,"Catalog rejects a disabled start room");
             Reject(n=>n["rooms"][0]["exitOffset"]=100,"Catalog rejects unbounded exit anchors");
         }
         var sample=DreamFloorPlanner.Generate(0,1);
-        foreach(var pair in new[]{(5,2),(6,1),(7,2)})
+        foreach(var pair in new[]{(5,2),(6,1),(8,2)})
         {
             var bad=DreamCodec.Copy(sample);bad.generator=pair.Item1;bad.catalog=pair.Item2;
             try {DreamFloorPlanner.Validate(bad);throw new Exception("Invalid version pair accepted");}

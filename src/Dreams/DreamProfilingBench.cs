@@ -22,8 +22,9 @@ namespace ReddeqsUtilitySorcery.Dreams
             layouts.Add(DreamFloorPlanner.MeasurementLayout(77, 20)); layouts.Add(DreamFloorPlanner.MeasurementLayout(77, 40));
             // A bounded native-physics acceptance pass covers every catalog template,
             // including rare terminal branches. No gallery or persisted run is created.
+            var eligible=new HashSet<string>(Array.ConvertAll(DreamFloorPlanner.Catalog,d=>d.id));
             var seen = new HashSet<string>();
-            foreach(var layout in layouts) foreach(var room in layout.rooms) seen.Add(room.room);
+            foreach(var layout in layouts) foreach(var room in layout.rooms) if(eligible.Contains(room.room)) seen.Add(room.room);
             for(int seed=0;seen.Count<DreamFloorPlanner.Catalog.Length && seed<4096;seed++)
             {
                 var layout=DreamFloorPlanner.Generate(seed,1);

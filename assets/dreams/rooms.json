@@ -559,7 +559,8 @@
       ],
       "startAllowed": false,
       "branchOnly": true,
-      "minimumDepth": 0
+      "minimumDepth": 0,
+      "generationAllowed": false
     },
     {
       "id": "forestcrypt_new_BurialChamber01",

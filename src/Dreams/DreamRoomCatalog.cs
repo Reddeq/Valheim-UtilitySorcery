@@ -118,7 +118,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if(rooms.Count==0) return;
                     loadStarted=Stopwatch.GetTimestamp();
                     pending.AddRange(DreamCatalogData.Legacy.Rooms.Concat(DreamCatalogData.Legacy.EndCaps).Select(d=>(d,1)));
-                    pending.AddRange(DreamFloorPlanner.Catalog.Concat(DreamEndCaps.Catalog).Select(d=>(d,2)));
+                    pending.AddRange(DreamCatalogData.Current.Rooms.Concat(DreamEndCaps.Catalog).Select(d=>(d,2)));
                     foreach(var def in pending.Select(p=>p.definition).GroupBy(d=>d.id).Select(g=>g.First()))
                     {
                         var data=rooms.SingleOrDefault(r=>r.m_prefab.Name==def.prefab)
@@ -169,7 +169,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 Vegvisir=DreamExitPresentation.Rune(DreamGeometry.Project(veg.transform,container.transform,true),container.transform);
                 Adapter=DreamRoom.CreateAdapter(container.transform);
                 PreparationMs+=(Stopwatch.GetTimestamp()-preparing)*1000d/Stopwatch.Frequency;
-                Ready=true;log.LogInfo("[DreamFloor] Loaded "+DreamFloorPlanner.Catalog.Length+" native rooms and "+DreamEndCaps.Catalog.Length+" native endcaps; geometry catalog "+DreamFloorPlanner.CatalogVersion+" ready (historical v1 retained).");
+                Ready=true;log.LogInfo("[DreamFloor] Loaded "+DreamCatalogData.Current.Rooms.Length+" native room templates ("+DreamFloorPlanner.Catalog.Length+" for new floors) and "+DreamEndCaps.Catalog.Length+" native endcaps; geometry catalog "+DreamFloorPlanner.CatalogVersion+" ready (historical v1 retained).");
             }
             catch(Exception error) {failed=true;log.LogError("[DreamFloor] Catalog unavailable; entry stays closed: "+error);}
         }

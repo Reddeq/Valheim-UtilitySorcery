@@ -39,6 +39,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal DreamRoomKind kind;
         internal readonly int[] rotations;
         internal bool startAllowed, branchOnly;
+        internal bool generationAllowed=true;
         internal int minimumDepth;
         internal float exitOffset=1.2f;
         internal bool Allows(int turn)=>Array.IndexOf(rotations,turn)>=0;
@@ -98,10 +99,10 @@ namespace ReddeqsUtilitySorcery.Dreams
     // Pure cardinal geometry. The same saved placements are used on every peer.
     internal static class DreamFloorPlanner
     {
-        internal const int GeneratorVersion = 6, CatalogVersion = 2;
+        internal const int GeneratorVersion = 7, CatalogVersion = 2;
         private const float SavedAdapterLength = 6;
         internal const float RegionHalfSize = 128;
-        internal static DreamRoomDefinition[] Catalog => DreamCatalogData.Current.Rooms;
+        internal static DreamRoomDefinition[] Catalog => DreamCatalogData.Current.GenerationRooms;
         internal static DreamRoomDefinition Definition(string id) => DreamCatalogData.Current.Room(id);
         internal static DreamPoint P(float x, float y, float z) => DreamPort.P(x,y,z);
         internal static DreamPoint Add(DreamPoint a, DreamPoint b) => P(a.x+b.x,a.y+b.y,a.z+b.z);
@@ -239,7 +240,13 @@ namespace ReddeqsUtilitySorcery.Dreams
                 || layout.caps==null || layout.bounds==null || !layout.bounds.min.Finite || !layout.bounds.max.Finite
                 || !layout.spawn.Finite || !layout.next.Finite || !layout.wake.Finite) throw new InvalidDataException("Unsupported dream layout.");
             var definitions=layout.catalog==1?DreamCatalogData.Legacy:DreamCatalogData.Current;
-            foreach(var placement in layout.rooms) definitions.Room(placement?.room);
+            foreach(var placement in layout.rooms)
+            {
+                var definition=definitions.Room(placement?.room);
+                // Retired templates remain readable with their exact saved geometry.
+                if(layout.generator>=7 && !definition.generationAllowed)
+                    throw new InvalidDataException("Retired room in new dream layout: "+definition.id);
+            }
             if(layout.catalog>=2 && !Definition(layout.rooms[0].room).startAllowed) throw new InvalidDataException("Invalid start room role.");
             var used=new HashSet<string>(); var links=new List<DreamVolume>();
             for(int i=0;i<layout.rooms.Count;i++)
