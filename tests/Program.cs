@@ -29,6 +29,8 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--dream-spawn-points")
+        { DreamSpawnPointChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-preparation")
         { DreamPreparationChecks.Run(Check); DreamGraphChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check); DreamArenaIntegrationChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-rooms")
