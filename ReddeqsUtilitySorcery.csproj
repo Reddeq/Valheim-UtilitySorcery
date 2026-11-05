@@ -46,6 +46,11 @@
     <EmbeddedResource Include="assets/dreams/rooms-v1.json" LogicalName="UtilitySorcery.Dreams.RoomsV1" />
     <EmbeddedResource Include="assets/dreams/rooms-v2.json" LogicalName="UtilitySorcery.Dreams.RoomsV2" />
     <EmbeddedResource Include="assets/dreams/loot.json" LogicalName="UtilitySorcery.Dreams.Loot" />
+    <EmbeddedResource Include="assets/dreams/spawn_points.json" LogicalName="UtilitySorcery.Dreams.SpawnPoints" />
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <EmbeddedResource Include="assets/vfx/surfaceglow" LogicalName="ReddeqsUtilitySorcery.Assets.surfaceglow" />
     <Reference Include="UnityEngine.AssetBundleModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.AssetBundleModule.dll</HintPath>

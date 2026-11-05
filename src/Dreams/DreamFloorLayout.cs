@@ -90,6 +90,10 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public List<DreamCap> caps { get => dungeon?.caps; set => DungeonData.caps = value; }
         [DataMember] public DreamVolume bounds;
         [DataMember] public DreamPoint spawn, next, wake;
+        [DataMember(EmitDefaultValue = false)] public int spawnPointVersion;
+        [DataMember(EmitDefaultValue = false)] public string spawnPointHash, nextMarker, wakeMarker;
+        [DataMember(EmitDefaultValue = false)] public int nextRoom, wakeRoom;
+        [DataMember(EmitDefaultValue = false)] public float nextYaw, wakeYaw;
         [OnDeserialized]
         private void ReadGenerationData(StreamingContext context)
         {
@@ -103,6 +107,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     internal static class DreamFloorPlanner
     {
         internal const int GeneratorVersion = 8, CatalogVersion = 3;
+        internal const int AuthoredGeneratorVersion = 9;
         private const float SavedAdapterLength = 6;
         internal const float RegionHalfSize = 128;
         internal static DreamRoomDefinition[] Catalog => DreamCatalogData.Current.GenerationRooms;
@@ -135,7 +140,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             return new DreamVolume { min=P(Math.Min(a.x,b.x)-(alongX?0:1.5f),a.y-.25f,Math.Min(a.z,b.z)-(alongX?1.5f:0)),
                 max=P(Math.Max(a.x,b.x)+(alongX?0:1.5f),a.y+3.75f,Math.Max(a.z,b.z)+(alongX?1.5f:0)) };
         }
-        internal static DreamFloorLayout Generate(int seed,int floor) => GenerateCore(seed,floor,0);
+        internal static DreamFloorLayout Generate(int seed,int floor) => DreamSpawnPointCatalog.Current.Enabled
+            ? GenerateAuthored(seed, floor, DreamSpawnPointCatalog.Current) : GenerateCore(seed,floor,0);
+        internal static DreamFloorLayout GenerateAuthored(int seed, int floor, DreamSpawnPointCatalog markers)
+        { markers.Validate(); return GenerateCore(seed, floor, 0, markers); }
 #if DREAM_DIAGNOSTICS
         // Only administrator measurements use larger layouts; persistence still accepts 6-10.
         internal static DreamFloorLayout MeasurementLayout(int seed,int count)
@@ -154,10 +162,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             return weight;
         }
-        private static DreamFloorLayout GenerateCore(int seed,int floor,int measurementCount)
+        private static DreamFloorLayout GenerateCore(int seed,int floor,int measurementCount,DreamSpawnPointCatalog markers=null)
         {
+            int generator = markers == null ? GeneratorVersion : AuthoredGeneratorVersion;
             ulong baseSeed=unchecked(((ulong)(uint)floor<<32)|(uint)seed);
-            baseSeed^=unchecked((ulong)GeneratorVersion*0xD6E8FEB86659FD93UL^(ulong)CatalogVersion*0xA0761D6478BD642FUL);
+            baseSeed^=unchecked((ulong)generator*0xD6E8FEB86659FD93UL^(ulong)CatalogVersion*0xA0761D6478BD642FUL);
             var themes=Catalog.Select(d=>d.theme).Distinct().ToArray();
             var theme=themes[new DreamRandom(baseSeed).Next(themes.Length)];
             var options=Catalog.Where(d=>d.theme==theme).ToArray();
@@ -166,7 +175,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             for(int attempt=0;attempt<24;attempt++)
             {
                 var rng=new DreamRandom(unchecked(baseSeed+(ulong)attempt*0x9E3779B97F4A7C15UL));
-                var result=new DreamFloorLayout {seed=seed,floor=floor,attempt=attempt};
+                var result=new DreamFloorLayout {seed=seed,floor=floor,attempt=attempt,generator=generator};
                 result.rooms.Add(new DreamPlacement {room=entrance.id,turn=entrance.rotations[0],position=P(0,-entrance.ports[0].point.y,0)});
                 int target=measurementCount>0?measurementCount:6+rng.Next(5);
                 int mainCount=measurementCount>0?Math.Min(12,target/2+1):Math.Min(target-1,5+rng.Next(3)),mainDepth=mainCount-1;
@@ -211,6 +220,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 result.wake=Add(last.position,Rotate(P(0,localFloor+.1f,-Definition(last.room).exitOffset),last.turn));
                 if(!DreamEndCaps.Choose(result,rng))continue;
                 result.bounds=Bounds(result);if(!InRegion(result.bounds))continue;
+                if(markers!=null && !markers.PlanExits(result))continue;
                 ValidateCore(result,measurementCount>0?measurementCount:10);return result;
             }
             throw new InvalidOperationException("Dream floor generation exhausted 24 bounded attempts.");
@@ -220,8 +230,12 @@ namespace ReddeqsUtilitySorcery.Dreams
             Validate(layout);
             if (layout.kind == DreamFloorKind.Arena)
                 return "Arena seed reproduces saved layout=" + (DreamCodec.Encode(DreamArenaPlanner.Generate(layout.seed, layout.floor)) == DreamCodec.Encode(layout));
+            if (layout.generator == AuthoredGeneratorVersion)
+                return layout.spawnPointHash == DreamSpawnPointCatalog.Current.Fingerprint
+                    ? "Authored seed reproduces saved layout=" + (DreamCodec.Encode(GenerateAuthored(layout.seed,layout.floor,DreamSpawnPointCatalog.Current)) == DreamCodec.Encode(layout))
+                    : "Saved authored layout is valid; its marker catalog revision is unavailable.";
             return layout.generator==GeneratorVersion ? "Current seed reproduces saved layout="
-                +(DreamCodec.Encode(Generate(layout.seed,layout.floor))==DreamCodec.Encode(layout))
+                +(DreamCodec.Encode(GenerateCore(layout.seed,layout.floor,0))==DreamCodec.Encode(layout))
                 : "Saved layout is valid; generator="+layout.generator+"; regeneration of this historical version is unavailable.";
         }
         internal static int Depth(DreamFloorLayout layout,int room)
@@ -243,7 +257,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private static void ValidateCore(DreamFloorLayout layout,int maximumRooms)
         {
-            if(layout==null || layout.version!=1 || (layout.generator<1 || layout.generator>GeneratorVersion) || !(layout.generator<=5 ? layout.catalog==1 : layout.generator<=7 ? layout.catalog==2 : layout.catalog==CatalogVersion) || layout.floor<1
+            if(layout==null || layout.version!=1 || (layout.generator<1 || layout.generator>AuthoredGeneratorVersion) || !(layout.generator<=5 ? layout.catalog==1 : layout.generator<=7 ? layout.catalog==2 : layout.catalog==CatalogVersion) || layout.floor<1
                 || layout.rooms==null || layout.rooms.Count<6 || layout.rooms.Count>maximumRooms || layout.exit<1 || layout.exit>=layout.rooms.Count
                 || layout.caps==null || layout.bounds==null || !layout.bounds.min.Finite || !layout.bounds.max.Finite
                 || !layout.spawn.Finite || !layout.next.Finite || !layout.wake.Finite) throw new InvalidDataException("Unsupported dream layout.");
@@ -315,9 +329,24 @@ namespace ReddeqsUtilitySorcery.Dreams
             var expectedNext=Add(exitRoom.position,Rotate(P(0,floorY+.1f,offset),exitRoom.turn));
             var expectedWake=Add(exitRoom.position,Rotate(P(0,floorY+.1f,-offset),exitRoom.turn));
             bool Equal(DreamPoint a,DreamPoint b) => Math.Abs(a.x-b.x)<.01 && Math.Abs(a.y-b.y)<.01 && Math.Abs(a.z-b.z)<.01;
-            if(!Equal(layout.spawn,P(0,.2f,0)) || !Equal(layout.next,expectedNext) || !Equal(layout.wake,expectedWake)
+            if(!Equal(layout.spawn,P(0,.2f,0)) || layout.generator<9 && (!Equal(layout.next,expectedNext) || !Equal(layout.wake,expectedWake))
                 || !Equal(layout.bounds.min,bounds.min) || !Equal(layout.bounds.max,bounds.max))
                 throw new InvalidDataException("Changed saved floor anchors or bounds.");
+            if(layout.generator>=9)
+            {
+                if(layout.spawnPointVersion!=1 || layout.spawnPointHash==null || !System.Text.RegularExpressions.Regex.IsMatch(layout.spawnPointHash,"^[A-F0-9]{64}$")
+                    || !DreamSpawnPointCatalog.Identifier(layout.nextMarker) || !DreamSpawnPointCatalog.Identifier(layout.wakeMarker)
+                    || layout.nextRoom<0 || layout.nextRoom>=layout.rooms.Count || layout.wakeRoom<0 || layout.wakeRoom>=layout.rooms.Count
+                    || layout.nextRoom==layout.wakeRoom && layout.nextMarker==layout.wakeMarker
+                    || !Box(layout.rooms[layout.nextRoom]).Contains(layout.next) || !Box(layout.rooms[layout.wakeRoom]).Contains(layout.wake)
+                    || !DreamSpawnPointCatalog.Separate(layout.next,layout.wake)
+                    || !DreamPoint.FiniteValue(layout.nextYaw) || layout.nextYaw<0 || layout.nextYaw>=360
+                    || !DreamPoint.FiniteValue(layout.wakeYaw) || layout.wakeYaw<0 || layout.wakeYaw>=360)
+                    throw new InvalidDataException("Invalid saved authored exits.");
+            }
+            else if(layout.spawnPointVersion!=0 || layout.spawnPointHash!=null || layout.nextMarker!=null || layout.wakeMarker!=null
+                || layout.nextRoom!=0 || layout.wakeRoom!=0 || layout.nextYaw!=0 || layout.wakeYaw!=0)
+                throw new InvalidDataException("Authored markers in historical layout.");
         }
     }
 }

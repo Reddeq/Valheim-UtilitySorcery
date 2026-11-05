@@ -14,6 +14,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public int room, amount, tier;
         [DataMember] public bool taken, guaranteed;
         [DataMember] public DreamPoint position;
+        [DataMember(EmitDefaultValue = false)] public string marker;
+        [DataMember(EmitDefaultValue = false)] public float yaw;
     }
     [DataContract]
     internal sealed class DreamFloorContent
@@ -28,7 +30,11 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember(EmitDefaultValue = false)] public DreamEncounter encounter;
         internal static void Validate(DreamFloorContent content, DreamFloorLayout layout)
         {
-            if (content == null) return; // Historical floors deliberately remain empty.
+            if (content == null)
+            {
+                if(layout?.generator>=9)throw new InvalidDataException("Authored dream content missing.");
+                return; // Historical floors deliberately remain empty.
+            }
             if (layout?.kind != DreamFloorKind.Dungeon || content.version != 1 || content.sequence < 0
                 || content.tableVersion < 0 || content.tableVersion > 1000000 || content.technology < 0 || content.technology > 5
                 || content.upgradeBaseCost < 0 || content.upgradeBaseCost > 100
@@ -40,15 +46,20 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (content.sequence == 0 ? content.lastOperation != null : content.operations[content.sequence - 1] != content.lastOperation)
                 throw new InvalidDataException("Invalid dream operation ledger.");
             var ids = new HashSet<string>();
+            if(layout.generator>=9 && (!content.placed || content.finds.Select(f=>f==null?null:f.room+":"+f.marker).Distinct().Count()!=content.finds.Count
+                || content.finds.Where(f=>f!=null).Select(f=>f.position).Distinct().Count()!=content.finds.Count))
+                throw new InvalidDataException("Unplaced or duplicate authored dream content.");
             foreach (var find in content.finds)
                 if (find == null || string.IsNullOrEmpty(find.id) || !ids.Add(find.id) || find.id.Length > 32
                     || string.IsNullOrEmpty(find.prefab) || find.prefab.Length > 128 || !Enum.IsDefined(typeof(DreamLootCategory), find.category)
-                    || find.room < 0 || find.room >= layout.rooms.Count || DreamFloorPlanner.Definition(layout.rooms[find.room].room).kind != DreamRoomKind.Room
+                    || find.room < 0 || find.room >= layout.rooms.Count || layout.generator<9 && DreamFloorPlanner.Definition(layout.rooms[find.room].room).kind != DreamRoomKind.Room
                     || find.amount < 1 || find.amount > 100 || find.tier < 1 || find.tier > (content.technology == 0 ? 5 : content.technology)
                     || !find.position.Finite || content.placed && !DreamFloorPlanner.Box(layout.rooms[find.room]).Contains(find.position)
+                    || !DreamPoint.FiniteValue(find.yaw) || find.yaw<0 || find.yaw>=360
+                    || layout.generator>=9 && !DreamSpawnPointCatalog.Identifier(find.marker)
                     || find.category == DreamLootCategory.Coins && find.prefab != "Coins")
                     throw new InvalidDataException("Invalid dream find.");
-            if (layout.generator<8 && layout.floor == 1 && (!content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Food && f.tier == 1)
+            if ((layout.generator<8 || layout.generator>=9) && layout.floor == 1 && (!content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Food && f.tier == 1)
                 || !content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Weapon && f.tier == 1)))
                 throw new InvalidDataException("Dream first-floor guarantees missing.");
             DreamEncounter.Validate(content.encounter, layout, content.placed, content.technology == 0 ? 5 : content.technology);
@@ -59,6 +70,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static DreamFloorContent Generate(DreamFloorLayout layout)
         {
             if (layout.kind != DreamFloorKind.Dungeon) return null;
+            if (layout.generator >= 9) return DreamAuthoredContent.Generate(layout, DreamSpawnPointCatalog.Current);
             var catalog = DreamLootCatalog.Current;
             var rng = new DreamRandom(unchecked(((ulong)(uint)layout.seed | (ulong)(uint)layout.floor << 32)
                 ^ (ulong)catalog.version * 0xD6E8FEB86659FD93UL));

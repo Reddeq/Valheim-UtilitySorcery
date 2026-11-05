@@ -20,19 +20,32 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public DreamEncounterKind kind;
         [DataMember] public int room;
         [DataMember] public DreamPoint position;
+        [DataMember(EmitDefaultValue = false)] public float yaw;
+        [DataMember(EmitDefaultValue = false)] public string marker;
         [DataMember] public List<DreamOffer> offers = new List<DreamOffer>();
-        internal static DreamEncounter Generate(DreamFloorLayout layout)
+        internal static DreamEncounter Generate(DreamFloorLayout layout, DreamSpawnPointCatalog markers = null)
         {
             var catalog = DreamLootCatalog.Current;
-            var rng = new DreamRandom(unchecked(((ulong)(uint)layout.seed | (ulong)(uint)layout.floor << 32)
-                ^ (ulong)catalog.version * 0xA0761D6478BD642FUL));
+            var rng = markers != null ? markers.Random(layout, DreamSpawnPointCatalog.NpcStream, catalog.version)
+                : new DreamRandom(unchecked(((ulong)(uint)layout.seed | (ulong)(uint)layout.floor << 32)
+                    ^ (ulong)catalog.version * 0xA0761D6478BD642FUL));
             int roll = rng.Next(10000);
             if (roll >= (catalog.merchantChance + catalog.craftsmanChance) * 10000) return null;
-            var rooms = Enumerable.Range(0, layout.rooms.Count).Where(i => DreamFloorPlanner.Definition(layout.rooms[i].room).kind == DreamRoomKind.Room
-                && DreamFloorPlanner.Definition(layout.rooms[i].room).size.x >= 8 && DreamFloorPlanner.Definition(layout.rooms[i].room).size.z >= 8).ToArray();
-            if (rooms.Length == 0) return null;
-            var encounter = new DreamEncounter { kind = roll < catalog.merchantChance * 10000 ? DreamEncounterKind.Merchant : DreamEncounterKind.Craftsman,
-                room = rooms[rng.Next(rooms.Length)] };
+            var encounter = new DreamEncounter { kind = roll < catalog.merchantChance * 10000 ? DreamEncounterKind.Merchant : DreamEncounterKind.Craftsman };
+            if (markers != null)
+            {
+                var points = markers.Points(layout, encounter.kind == DreamEncounterKind.Merchant ? DreamMarkerType.Merchant : DreamMarkerType.Craftsman);
+                if (points.Count == 0) return null;
+                var point = points[rng.Next(points.Count)];
+                encounter.room = point.room; encounter.position = point.position; encounter.yaw = point.yaw; encounter.marker = point.id;
+            }
+            else
+            {
+                var rooms = Enumerable.Range(0, layout.rooms.Count).Where(i => DreamFloorPlanner.Definition(layout.rooms[i].room).kind == DreamRoomKind.Room
+                    && DreamFloorPlanner.Definition(layout.rooms[i].room).size.x >= 8 && DreamFloorPlanner.Definition(layout.rooms[i].room).size.z >= 8).ToArray();
+                if (rooms.Length == 0) return null;
+                encounter.room = rooms[rng.Next(rooms.Length)];
+            }
             if (encounter.kind == DreamEncounterKind.Craftsman) return encounter;
             var tier = catalog.Tier(layout.floor);
             var categories = new[] { tier.food, tier.weapons, tier.equipment };
@@ -53,8 +66,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (encounter == null) return;
             if (!Enum.IsDefined(typeof(DreamEncounterKind), encounter.kind) || encounter.room < 0 || encounter.room >= layout.rooms.Count
-                || DreamFloorPlanner.Definition(layout.rooms[encounter.room].room).kind != DreamRoomKind.Room
-                || !encounter.position.Finite || placed && !DreamContentPlacement.Allowed(layout, encounter.room, encounter.position)
+                || layout.generator<9 && DreamFloorPlanner.Definition(layout.rooms[encounter.room].room).kind != DreamRoomKind.Room
+                || !encounter.position.Finite || placed && (layout.generator>=9
+                    ? !DreamFloorPlanner.Box(layout.rooms[encounter.room]).Contains(encounter.position)
+                    : !DreamContentPlacement.Allowed(layout, encounter.room, encounter.position))
+                || !DreamPoint.FiniteValue(encounter.yaw) || encounter.yaw<0 || encounter.yaw>=360
+                || layout.generator>=9 && !DreamSpawnPointCatalog.Identifier(encounter.marker)
                 || encounter.offers == null || encounter.kind == DreamEncounterKind.Merchant && (encounter.offers.Count < 3 || encounter.offers.Count > 5)
                 || encounter.kind == DreamEncounterKind.Craftsman && encounter.offers.Count != 0
                 || encounter.offers.Select(o => o?.id).Distinct().Count() != encounter.offers.Count)

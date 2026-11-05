@@ -92,6 +92,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (!item || !item.GetComponent<ItemDrop>()) throw new InvalidOperationException("Dream item unavailable: " + find.prefab);
                     var anchor = new GameObject(find.id); anchor.layer = LayerMask.NameToLayer("piece");
                     anchor.transform.SetParent(visuals.transform, false); anchor.transform.localPosition = find.position;
+                    anchor.transform.localRotation = Quaternion.Euler(0, find.yaw, 0);
                     var attach = item.transform.Find("attach");
                     var visual = DreamContentVisual.Project(attach ? attach : item.transform, anchor.transform);
                     DreamContentVisual.Fit(visual, .65f);
@@ -114,6 +115,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             var anchor = new GameObject(npc.kind == DreamEncounterKind.Merchant ? "DreamMerchant" : "DreamCraftsman");
             anchor.layer = LayerMask.NameToLayer("piece"); anchor.transform.SetParent(visuals.transform, false);
             anchor.transform.localPosition = npc.position;
+            anchor.transform.localRotation = Quaternion.Euler(0, npc.yaw, 0);
             var visual = DreamContentVisual.Project(model.transform, anchor.transform); DreamContentVisual.Fit(visual, 1.8f);
             var collider = anchor.AddComponent<CapsuleCollider>(); collider.radius = .35f; collider.height = 1.8f; collider.center = Vector3.up * .9f;
             DreamEncounterInteraction interaction = npc.kind == DreamEncounterKind.Merchant

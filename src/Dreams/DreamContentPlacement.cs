@@ -36,6 +36,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (run.content == null || run.content.placed) return;
             DreamFloorPlanner.Validate(run.layout);
             DreamFloorContent.Validate(run.content,run.layout);
+            if(run.layout.generator>=9)
+            { run.content.placed=true; return; } // Saved authored transforms need no geometry or physics probes.
             if(run.content.finds.Count==0 && run.content.encounter==null) {run.content.placed=true;return;}
             ResolvePending(run);
         }
