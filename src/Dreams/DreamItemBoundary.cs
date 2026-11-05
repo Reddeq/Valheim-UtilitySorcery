@@ -22,7 +22,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         private static string Run(Inventory inventory)
         {
             var context = DreamCharacterContext.Current;
-            if (context?.DreamItemsInstalled == true && ReferenceEquals(inventory, context.Player.GetInventory())) return DreamRunManager.Current?.RunId;
+            // Enter tags the decoded items before the manager receives its context.
+            // The installing context already owns the authoritative run identity.
+            if (context?.DreamItemsInstalled == true && ReferenceEquals(inventory, context.Player.GetInventory())) return context.RunId;
             return inventory != null && Containers.TryGetValue(inventory, out var scope) ? scope.Run : null;
         }
         internal static bool SameScope(string source, string destination) => (source ?? "") == (destination ?? "");

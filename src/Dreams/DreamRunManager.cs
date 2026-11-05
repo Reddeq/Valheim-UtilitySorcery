@@ -300,7 +300,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     {
                         if (run.character == null) { run.character = DreamCharacterContext.New(player, SelectedSlot()); run.character.position = run.destination; }
                         DreamPersistence.Store(player, run); PersistProfile();
-                        context = DreamCharacterContext.Enter(player, run.character);
+                        context = DreamCharacterContext.Enter(player, run.character, run.id);
                     }
                     entering = true; returning = false;
                     Teleport.Room = room;

@@ -35,6 +35,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private static readonly AccessTools.FieldRef<StatusEffect, float> EffectTime = AccessTools.FieldRefAccess<StatusEffect, float>("m_time");
 
         internal static DreamCharacterContext Current { get; private set; }
+        internal readonly string RunId;
         internal readonly Player Player;
         internal readonly Inventory RealInventory;
         internal readonly DreamCharacterState Real;
@@ -63,8 +64,9 @@ namespace ReddeqsUtilitySorcery.Dreams
             realEffects.RemoveAll(effect => effect.NameHash() == hash); realHashes.Remove(hash);
         }
 
-        private DreamCharacterContext(Player player)
+        private DreamCharacterContext(Player player, string runId)
         {
+            RunId = runId;
             Player = player;
             Real = Capture(player);
             // Immutable native projection also preserves equipped flags if another
@@ -76,14 +78,15 @@ namespace ReddeqsUtilitySorcery.Dreams
             realEffects = Effects(player.GetSEMan());
             realHashes = EffectHashes(player.GetSEMan());
         }
-        internal static DreamCharacterContext Enter(Player player, DreamCharacterState dream)
+        internal static DreamCharacterContext Enter(Player player, DreamCharacterState dream, string runId)
         {
             if (Current != null || !DreamSaveBoundary.Ready) throw new InvalidOperationException("Dream save boundary unavailable or already active.");
+            if (!Guid.TryParseExact(runId, "N", out _)) throw new ArgumentException("Invalid dream run identity.", nameof(runId));
             Validate(dream);
             // Decode before detaching any ordinary data. Missing mod prefabs fail closed.
             var inventory = DecodeInventory(dream.inventory, player.GetInventory());
             var foods = DecodeFoods(dream.foods);
-            var context = new DreamCharacterContext(player);
+            var context = new DreamCharacterContext(player, runId);
             Current = context;
             try
             {
