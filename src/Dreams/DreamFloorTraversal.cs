@@ -24,17 +24,41 @@ namespace ReddeqsUtilitySorcery.Dreams
                 .Take(4).Select(Path);
             return "floor=[" + string.Join("; ", rays) + "] blockers=[" + string.Join("; ", blockers) + "]";
         }
+        internal static (float radius,float height) Body()
+        {
+            var model=Player.m_localPlayer ? Player.m_localPlayer.gameObject : ZNetScene.instance ? ZNetScene.instance.GetPrefab("Player") : null;
+            var avatar=model?model.GetComponent<CapsuleCollider>():null;
+            return (avatar?Math.Max(.3f,avatar.radius):.35f,avatar?Math.Max(1.8f,avatar.height):1.8f);
+        }
+        // A platform can be high above the entrance while each intervening step is
+        // small. Physics supplies standing samples; connectivity uses local rises.
+        internal static HashSet<(int x,int z)> Connected(IReadOnlyDictionary<(int x,int z),Vector3> walk,(int x,int z) start)
+        {
+            var reached=new HashSet<(int x,int z)>();
+            if(!walk.ContainsKey(start))return reached;
+            var queue=new Queue<(int x,int z)>();queue.Enqueue(start);reached.Add(start);
+            var offsets=new[]{(1,0),(-1,0),(0,1),(0,-1)};
+            while(queue.Count>0)
+            {
+                var key=queue.Dequeue();
+                foreach(var offset in offsets)
+                {
+                    var next=(key.x+offset.Item1,key.z+offset.Item2);
+                    if(!reached.Contains(next) && walk.TryGetValue(next,out var point) && Math.Abs(point.y-walk[key].y)<.35f)
+                    {reached.Add(next);queue.Enqueue(next);}
+                }
+            }
+            return reached;
+        }
         internal static bool Validate(DreamRoom room, out string failure, DreamPreparationProfile profile = null, Action<List<Vector3>> reachable = null, float minimumRadius = 0)
         {
             profile = profile ?? new DreamPreparationProfile(room.Layout);
             using (profile.Measure(DreamStage.CapsValidation))
-                if (!DreamEndCaps.Validate(room, out failure, profile)) return false;
+                if (!DreamEndCaps.Validate(room, out failure, profile))
+                {failure+="; seed="+room.Layout.seed+" generator="+room.Layout.generator+" catalog="+room.Layout.catalog;return false;}
             const float step = .325f;
             int missing = 0, foreign = 0, slope = 0, elevation = 0, blocked = 0;
-            var avatar = Player.m_localPlayer ? Player.m_localPlayer.GetComponent<CapsuleCollider>() : null;
-            float radius = avatar ? Mathf.Max(.3f, avatar.radius) : .35f;
-            radius = Mathf.Max(radius, minimumRadius);
-            float height = avatar ? Mathf.Max(1.8f, avatar.height) : 1.8f;
+            var body=Body();float radius=Math.Max(body.radius,minimumRadius);float height=body.height;
             var layout = room.Layout;
             var origin = room.transform.position;
             int mask = LayerMask.GetMask("piece", "Default", "static_solid", "Default_small", "terrain");
@@ -50,7 +74,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (!profile.Raycast(start, Vector3.down, out var floor, 4, mask, QueryTriggerInteraction.Ignore)) { missing++; continue; }
                     if (!owned.Contains(floor.collider)) { foreign++; continue; }
                     if (floor.normal.y < .7f) { slope++; continue; }
-                    if (Mathf.Abs(floor.point.y - origin.y) > .5f) { elevation++; continue; }
+                    if (layout.generator<8 && Math.Abs(floor.point.y - origin.y) > .5f) { elevation++; continue; }
                     var feet = floor.point + Vector3.up * .05f;
                     if (profile.CheckCapsule(feet + Vector3.up * radius, feet + Vector3.up * (height - radius), radius, mask, QueryTriggerInteraction.Ignore)) { blocked++; continue; }
                     walk.Add((x, z), feet);
@@ -61,7 +85,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 + " slope=" + slope + " elevation=" + elevation + " blocked=" + blocked + " capsule=" + radius + "/" + height;
             if (!walk.ContainsKey(startKey))
             { failure = "Spawn has no walkable sample; " + Summary() + "; " + Probe(origin + (Vector3)layout.spawn, radius, height, mask); return false; }
-            var reached = new HashSet<(int x, int z)> { startKey }; var queue = new Queue<(int x, int z)>(); queue.Enqueue(startKey);
+            HashSet<(int x,int z)> reached=null;
             bool Near(DreamPoint p, float range)
             {
                 Vector3 target = origin + (Vector3)p;
@@ -70,17 +94,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             using (profile.Measure(DreamStage.Connectivity))
             {
-                var offsets = new[] { (1, 0), (-1, 0), (0, 1), (0, -1) };
-                while (queue.Count > 0)
-                {
-                    var key = queue.Dequeue();
-                    foreach (var offset in offsets)
-                    {
-                        var next = (key.x + offset.Item1, key.z + offset.Item2);
-                        if (!reached.Contains(next) && walk.TryGetValue(next, out var point) && Mathf.Abs(point.y - walk[key].y) < .35f)
-                        { reached.Add(next); queue.Enqueue(next); }
-                    }
-                }
+                reached=Connected(walk,startKey);
 
                 foreach (var placement in layout.rooms)
                 {

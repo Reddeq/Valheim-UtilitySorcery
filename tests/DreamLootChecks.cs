@@ -14,17 +14,13 @@ internal static class DreamLootChecks
             var layout = DreamFloorPlanner.Generate(seed, 1);
             var content = DreamLootPlanner.Generate(layout);
             check(DreamCodec.Encode(content) == DreamCodec.Encode(DreamLootPlanner.Generate(layout)), "Loot seed " + seed + " is deterministic");
-            check(content.finds.Count >= 2 && content.finds.Count <= catalog.maximumFinds
-                && content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Food && f.tier == 1)
-                && content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Weapon && f.tier == 1)
-                && content.finds.Where(f => f.guaranteed).All(f => f.room <= 2)
-                && content.finds.All(f => DreamFloorPlanner.Definition(layout.rooms[f.room].room).kind == DreamRoomKind.Room),
-                "Loot seed " + seed + " guarantees food and Meadows weapon in an early room");
+            check(content.finds.Count==0,"New floor seed "+seed+" has no temporary procedural finds");
+            DreamFloorContent.Validate(content,layout);
             foreach (int floor in new[] { 3, 4, 7, 8, 11, 12, 15, 16, 30 })
             {
                 var next = DreamFloorPlanner.Generate(seed, floor); var drops = DreamLootPlanner.Generate(next);
-                check(drops.finds.All(f => f.tier <= catalog.Tier(floor).level) && drops.finds.Count <= catalog.maximumFinds,
-                    "Loot seed " + seed + " floor " + floor + " respects progression and find budget");
+                check(drops.finds.Count==0,"Temporary random loot remains paused at seed "+seed+" floor "+floor);
+                DreamFloorContent.Validate(drops,next);
             }
         }
         check(catalog.Tier(3).level == 1 && catalog.Tier(4).level == 2 && catalog.Tier(8).level == 3
@@ -32,11 +28,14 @@ internal static class DreamLootChecks
         foreach (int seed in new[] { -1, int.MinValue, int.MaxValue })
         {
             var edge = DreamLootPlanner.Generate(DreamFloorPlanner.Generate(seed, 1));
-            check(edge.finds.Count(f => f.guaranteed && f.tier == 1) == 2, "Signed seed boundary retains both guarantees: " + seed);
+            check(edge.finds.Count==0,"Signed seed boundary respects paused loot: "+seed);
         }
-        var run = new DreamRun { id = Guid.NewGuid().ToString("N"), player = 20, world = 10, slot = 0, seed = 123,
-            layout = DreamFloorPlanner.Generate(123, 1), state = DreamRunState.Active };
+        using var fixture=typeof(DreamLootChecks).Assembly.GetManifestResourceStream("DreamFloor-v5-SunkenCrypt.json");
+        var historical=(DreamFloorLayout)new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(DreamFloorLayout)).ReadObject(fixture);
+        var run = new DreamRun { id = Guid.NewGuid().ToString("N"), player = 20, world = 10, slot = 0, seed = historical.seed,
+            layout = historical, state = DreamRunState.Active };
         run.content = DreamLootPlanner.Generate(run.layout);
+        check(run.content.finds.Count>=2 && run.content.finds.Count(f=>f.guaranteed)==2,"Historical floor loot keeps both original guarantees");
         run.content.encounter = null;
         // Geometry isn't simulated by this runner. These are schema/protocol checks.
         run.content.placed = true;

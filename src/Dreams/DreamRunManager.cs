@@ -481,6 +481,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                             +" rejected="+run.layout.rejected+" attempt="+run.layout.attempt);
                         for(int i=0;i<run.layout.rooms.Count;i++)
                         {var r=run.layout.rooms[i];log.LogInfo("[DreamFloor] room="+i+" id="+r.room+" pos="+((Vector3)r.position)+" turn="+r.turn+" parent="+r.parent+" ports="+r.parentPort+"/"+r.port);}
+                        foreach(var cap in run.layout.caps)
+                        {
+                            var placed=DreamEndCaps.Placement(run.layout.rooms[cap.room],cap.port,run.layout.catalog,cap.template);
+                            log.LogInfo("[DreamFloor] cap room="+cap.room+" port="+cap.port+" id="+placed.room+" pos="+((Vector3)placed.position)+" turn="+placed.turn);
+                        }
                     }
                     break;
                 case "seedcheck":

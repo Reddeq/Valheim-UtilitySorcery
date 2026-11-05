@@ -143,7 +143,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {
                     var work=pending[prepared];var def=work.definition;
                     var source=references[def.id].Asset; var room=source.GetComponent<Room>();
-                    if(!room || (def.kind==DreamRoomKind.EndCap && !room.m_endCap) || room.m_size.x!=def.size.x || room.m_size.y!=def.size.y || room.m_size.z!=def.size.z
+                    if(!room || ((def.kind==DreamRoomKind.EndCap)!=room.m_endCap) || room.m_size.x!=def.size.x || room.m_size.y!=def.size.y || room.m_size.z!=def.size.z
                         || (room.m_theme & def.theme)==0)
                         throw new InvalidOperationException("Native room metadata changed: "+def.id);
                     var ports=room.GetConnections().OrderBy(c=>c.name,StringComparer.Ordinal).ToArray();
@@ -158,7 +158,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     var clean=DreamGeometry.Project(source.transform,container.transform,restored:!LegacyProjection(work.version));
                     if(clean.GetComponentsInChildren<Collider>(true).Length==0) throw new InvalidOperationException("No structural colliders: "+def.id);
                     geometry.Add(Key(def.id,work.version),clean);prepared++;
-                    if(DreamPreparationProfile.Enabled) log.LogInfo("[DreamProjection] catalog="+work.version+" id="+def.id
+                    if(DreamPreparationProfile.Enabled) log.LogInfo("[DreamProjection] projection="+work.version+" id="+def.id
                         +" objects="+clean.GetComponentsInChildren<Transform>(true).Length+" meshes="+clean.GetComponentsInChildren<MeshRenderer>(true).Length
                         +" colliders="+clean.GetComponentsInChildren<Collider>(true).Length+" lights="+clean.GetComponentsInChildren<Light>(true).Length);
                     PreparationMs+=(Stopwatch.GetTimestamp()-preparing)*1000d/Stopwatch.Frequency;
@@ -173,7 +173,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             catch(Exception error) {failed=true;log.LogError("[DreamFloor] Catalog unavailable; entry stays closed: "+error);}
         }
-        internal GameObject Instantiate(string id,Transform parent,int version) => UnityEngine.Object.Instantiate(geometry[Key(id,version)],parent,false);
+        internal GameObject Instantiate(string id,Transform parent,int version) => UnityEngine.Object.Instantiate(geometry[Key(id,LegacyProjection(version)?1:2)],parent,false);
         public void Dispose()
         {
             if(container) UnityEngine.Object.Destroy(container);

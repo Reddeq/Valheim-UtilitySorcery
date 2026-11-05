@@ -12,7 +12,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             minX = (int)Math.Floor(layout.bounds.min.x / Step); minZ = (int)Math.Floor(layout.bounds.min.z / Step);
             width = (int)Math.Ceiling(layout.bounds.max.x / Step) - minX + 1; height = (int)Math.Ceiling(layout.bounds.max.z / Step) - minZ + 1;
             marked = new bool[checked(width * height)];
-            foreach (var box in DreamFloorPlanner.Volumes(layout))
+            foreach (var box in DreamFloorPlanner.WalkVolumes(layout))
             {
                 int x0 = Math.Max(minX, (int)Math.Floor(box.min.x / Step)), x1 = Math.Min(minX + width - 1, (int)Math.Ceiling(box.max.x / Step));
                 int z0 = Math.Max(minZ, (int)Math.Floor(box.min.z / Step)), z1 = Math.Min(minZ + height - 1, (int)Math.Ceiling(box.max.z / Step));
@@ -28,7 +28,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         // The 0.10.7 candidate predicate is kept for measurement/regression only.
         internal static IEnumerable<(int x, int z)> Baseline(DreamFloorLayout layout)
         {
-            var boxes = DreamFloorPlanner.Volumes(layout).ToArray();
+            var boxes = DreamFloorPlanner.WalkVolumes(layout).ToArray();
             int minX = (int)Math.Floor(layout.bounds.min.x / Step), maxX = (int)Math.Ceiling(layout.bounds.max.x / Step);
             int minZ = (int)Math.Floor(layout.bounds.min.z / Step), maxZ = (int)Math.Ceiling(layout.bounds.max.z / Step);
             for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++)

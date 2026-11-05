@@ -21,6 +21,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static void Resolve(DreamRun run)
         {
             if (run.content == null || run.content.placed) return;
+            if(run.content.finds.Count==0 && run.content.encounter==null) {run.content.placed=true;return;}
             foreach (var find in run.content.finds)
             {
                 var prefab = ObjectDB.instance ? ObjectDB.instance.GetItemPrefab(find.prefab) : null;
@@ -37,8 +38,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 Physics.SyncTransforms();
                 List<Vector3> walk = null;
-                if (!DreamFloorTraversal.Validate(room, out var failure, profile, points => walk = points, .5f))
-                    throw new InvalidOperationException("Dream loot traversal rejected: " + failure);
+                if (!DreamFloorTraversal.Validate(room, out var failure, profile, points => walk = points))
+                    throw new InvalidOperationException("Dream content traversal rejected: " + failure);
                 var used = new List<Vector3>();
                 foreach (var find in run.content.finds.ToArray())
                 {
@@ -80,11 +81,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                     var collider = npcClearance.AddComponent<CapsuleCollider>(); collider.radius = .35f; collider.height = 1.8f; collider.center = Vector3.up * .9f;
                 }
                 Physics.SyncTransforms();
-                bool traversable = DreamFloorTraversal.Validate(room, out failure, profile, points => walk = points, .5f);
+                bool traversable = DreamFloorTraversal.Validate(room, out failure, profile, points => walk = points);
                 if (!traversable && npcClearance)
                 {
                     npcClearance.SetActive(false); run.content.encounter = null; Physics.SyncTransforms();
-                    traversable = DreamFloorTraversal.Validate(room, out failure, profile, points => walk = points, .5f);
+                    traversable = DreamFloorTraversal.Validate(room, out failure, profile, points => walk = points);
                 }
                 if (!traversable) throw new InvalidOperationException("Populated dream floor is obstructed: " + failure);
                 foreach (var find in run.content.finds)

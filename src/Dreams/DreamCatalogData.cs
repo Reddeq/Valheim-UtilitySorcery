@@ -15,12 +15,21 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static DreamCatalogData Current => current.Value;
         private static readonly Lazy<DreamCatalogData> legacy=new Lazy<DreamCatalogData>(()=>ReadEmbedded("UtilitySorcery.Dreams.RoomsV1"));
         internal static DreamCatalogData Legacy => legacy.Value;
+        private static readonly Lazy<DreamCatalogData> previous=new Lazy<DreamCatalogData>(()=>ReadEmbedded("UtilitySorcery.Dreams.RoomsV2"));
+        internal static DreamCatalogData Previous => previous.Value;
+        internal static DreamCatalogData ForVersion(int version)=>version==1?Legacy:version==2?Previous:version==3?Current
+            :throw new InvalidDataException("Unavailable dream catalog: "+version);
         internal readonly DreamRoomDefinition[] Rooms,EndCaps,GenerationRooms;
         private readonly Dictionary<string,DreamRoomDefinition> byId;
         private DreamCatalogData(DreamRoomDefinition[] rooms,DreamRoomDefinition[] caps)
-        {Rooms=rooms;EndCaps=caps;GenerationRooms=rooms.Where(d=>d.generationAllowed).ToArray();byId=rooms.ToDictionary(d=>d.id,StringComparer.Ordinal);}
-        internal DreamRoomDefinition Room(string id) => id!=null && byId.TryGetValue(id,out var room)?room
+        {Rooms=rooms;EndCaps=caps;GenerationRooms=rooms.Where(d=>d.generationAllowed).ToArray();byId=rooms.Concat(caps).ToDictionary(d=>d.id,StringComparer.Ordinal);}
+        internal DreamRoomDefinition Definition(string id) => id!=null && byId.TryGetValue(id,out var room)?room
             :throw new InvalidDataException("Unavailable dream room: "+id);
+        internal DreamRoomDefinition Room(string id)
+        {
+            var definition=Definition(id);
+            return definition.kind!=DreamRoomKind.EndCap?definition:throw new InvalidDataException("Endcap used as a room: "+id);
+        }
         private static DreamCatalogData ReadEmbedded(string resource)
         {
             using(var stream=typeof(DreamCatalogData).Assembly.GetManifestResourceStream(resource))
@@ -32,7 +41,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {
                     // Geometry helpers resolve stable IDs without a layout argument.
                     // Refuse changed historical geometry instead of silently migrating it.
-                    foreach(var old in Legacy.Rooms.Concat(Legacy.EndCaps))
+                    foreach(var old in Legacy.Rooms.Concat(Legacy.EndCaps).Concat(Previous.Rooms).Concat(Previous.EndCaps))
                     {
                         var definition=data.Rooms.Concat(data.EndCaps).SingleOrDefault(d=>d.id==old.id);
                         if(definition==null || !SameGeometry(old,definition))
@@ -45,7 +54,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private static bool SameGeometry(DreamRoomDefinition a,DreamRoomDefinition b)
         {
             bool Point(DreamPoint p,DreamPoint q)=>p.x==q.x && p.y==q.y && p.z==q.z;
-            return a.prefab==b.prefab && a.theme==b.theme && a.kind==b.kind && Point(a.size,b.size)
+            return a.prefab==b.prefab && a.theme==b.theme && (a.kind==b.kind || a.ports.Length==1 && b.kind==DreamRoomKind.EndCap) && Point(a.size,b.size)
                 && a.exitAllowed==b.exitAllowed && a.rotations.SequenceEqual(b.rotations) && a.ports.Length==b.ports.Length
                 && a.ports.Select((p,i)=>Point(p.point,b.ports[i].point) && p.outward==b.ports[i].outward
                     && p.type==b.ports[i].type && p.width==b.ports[i].width && p.height==b.ports[i].height).All(v=>v);
@@ -55,7 +64,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             Catalog dto;
             using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(json)))
                 dto=(Catalog)new DataContractJsonSerializer(typeof(Catalog)).ReadObject(stream);
-            if(dto==null || (dto.version!=1 && dto.version!=2) || dto.rooms==null || dto.rooms.Length==0 || dto.endcaps==null || dto.endcaps.Length==0)
+            if(dto==null || (dto.version<1 || dto.version>3) || dto.rooms==null || dto.rooms.Length==0 || dto.endcaps==null || dto.endcaps.Length==0)
                 throw new InvalidDataException("Unsupported dream catalog.");
             var ids=new HashSet<string>(StringComparer.Ordinal);
             DreamRoomDefinition Read(Entry e,bool endcap)
@@ -67,7 +76,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     || (theme!=global::Room.Theme.ForestCrypt && theme!=global::Room.Theme.SunkenCrypt)
                     || !Enum.TryParse(e.kind,out DreamRoomKind kind) || !Enum.IsDefined(typeof(DreamRoomKind),kind)
                     || (kind==DreamRoomKind.EndCap)!=endcap || !e.size.Finite || e.size.x<0 || e.size.y<=0 || e.size.z<0
-                    || (!endcap && (e.size.x<=0 || e.size.z<=0)) || (endcap && !((e.size.x==0)^(e.size.z==0)))
+                    || (!endcap && (e.size.x<=0 || e.size.z<=0)) || (endcap && (dto.version<3 ? !((e.size.x==0)^(e.size.z==0)) : e.size.x==0 && e.size.z==0))
                     || !DreamPoint.FiniteValue(e.weight) || e.weight<=0 || e.weight>10000
                     || e.rotations==null || e.rotations.Length==0 || e.rotations.Any(t=>t<0 || t>3)
                     || e.rotations.Distinct().Count()!=e.rotations.Length || e.ports==null || e.ports.Length==0
@@ -90,9 +99,10 @@ namespace ReddeqsUtilitySorcery.Dreams
                 return new DreamRoomDefinition(e.id,e.prefab,theme,e.size,e.weight,ports.ToArray(),kind,e.exitAllowed,e.rotations) {generationAllowed=e.generationAllowed??true,startAllowed=e.startAllowed,branchOnly=e.branchOnly,minimumDepth=e.minimumDepth,exitOffset=e.exitOffset??1.2f};
             }
             var rooms=dto.rooms.Select(e=>Read(e,false)).ToArray();var caps=dto.endcaps.Select(e=>Read(e,true)).ToArray();
-            if(caps.GroupBy(c=>new {c.theme,c.ports[0].type}).Any(g=>g.Count()!=1)
-                || rooms.Any(r=>r.ports.Any(p=>!caps.Any(c=>c.theme==r.theme && c.ports[0].type==p.type))))
-                throw new InvalidDataException("Each portal profile needs exactly one thin native endcap.");
+            if(caps.GroupBy(c=>new {c.theme,c.ports[0].type}).Any(g=>g.Count(c=>c.size.x==0 || c.size.z==0)!=1 || dto.version<3 && g.Count()!=1)
+                || rooms.Any(r=>r.ports.Any(p=>!caps.Any(c=>c.theme==r.theme && c.ports[0].type==p.type
+                    && c.ports[0].width==p.width && c.ports[0].height==p.height && (c.size.x==0 || c.size.z==0)))))
+                throw new InvalidDataException("Each portal profile needs a thin native fallback endcap.");
             if(dto.version>=2 && rooms.Select(r=>r.theme).Distinct().Any(t=>!rooms.Any(r=>r.theme==t && r.startAllowed && r.generationAllowed)))
                 throw new InvalidDataException("Each room theme needs an explicit start room.");
             return new DreamCatalogData(rooms,caps);

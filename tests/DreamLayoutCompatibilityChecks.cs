@@ -7,7 +7,7 @@ internal static class DreamLayoutCompatibilityChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        foreach(var name in new[]{"DreamFloor-v1","DreamFloor-v2","DreamFloor-v3-ForestCrypt","DreamFloor-v3-SunkenCrypt","DreamFloor-v4-ForestCrypt","DreamFloor-v4-SunkenCrypt","DreamFloor-v5-ForestCrypt","DreamFloor-v5-SunkenCrypt","DreamFloor-v6-ForestCrypt","DreamFloor-v6-SunkenCrypt"})
+        foreach(var name in new[]{"DreamFloor-v1","DreamFloor-v2","DreamFloor-v3-ForestCrypt","DreamFloor-v3-SunkenCrypt","DreamFloor-v4-ForestCrypt","DreamFloor-v4-SunkenCrypt","DreamFloor-v5-ForestCrypt","DreamFloor-v5-SunkenCrypt","DreamFloor-v6-ForestCrypt","DreamFloor-v6-SunkenCrypt","DreamFloor-v7-ForestCrypt","DreamFloor-v7-SunkenCrypt"})
         {
             using var stream=typeof(DreamLayoutCompatibilityChecks).Assembly.GetManifestResourceStream(name+".json");
             var layout=(DreamFloorLayout)new DataContractJsonSerializer(typeof(DreamFloorLayout)).ReadObject(stream);

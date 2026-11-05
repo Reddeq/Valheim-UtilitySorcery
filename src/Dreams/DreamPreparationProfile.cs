@@ -38,6 +38,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         { long start = StartQuery(); bool result = Physics.Raycast(origin, direction, out hit, distance, mask, trigger); EndQuery(start); return result; }
         internal bool CheckCapsule(Vector3 a, Vector3 b, float radius, int mask, QueryTriggerInteraction trigger)
         { long start = StartQuery(); bool result = Physics.CheckCapsule(a, b, radius, mask, trigger); EndQuery(start); return result; }
+        internal RaycastHit[] CapsuleCastAll(Vector3 a,Vector3 b,float radius,Vector3 direction,float distance,int mask)
+        {long start=StartQuery();var result=Physics.CapsuleCastAll(a,b,radius,direction,distance,mask,QueryTriggerInteraction.Ignore);EndQuery(start);return result;}
         internal bool ColliderRaycast(Collider collider, Ray ray, float distance)
         { long start = StartQuery(); bool result = collider.Raycast(ray, out _, distance); EndQuery(start); return result; }
         internal void ObserveGeometry(GameObject root)

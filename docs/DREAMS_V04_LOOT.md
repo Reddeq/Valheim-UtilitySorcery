@@ -1,5 +1,7 @@
 # Dreams v0.4 — loot and encounters
 
+> Update 2026-11-05: temporary procedural finds (including first-floor guarantees) are paused for new generator-8 floors pending authored loot points. Stored finds, inventories and transactions are preserved; merchant/craftsman encounters remain enabled. See [current closure and traversal behavior](DREAMS_NATIVE_CLOSURES.md). The implementation details below describe the historical loot prototype.
+
 ## Stage A: loot
 
 New dungeon floors use generator 5: the second placement is a native `Room`.

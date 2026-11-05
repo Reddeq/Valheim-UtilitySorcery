@@ -93,7 +93,7 @@ internal static class DreamFloorChecks
                 var delta=DreamFloorPlanner.Sub(DreamFloorPlanner.Port(room,room.port),DreamFloorPlanner.Port(layout.rooms[room.parent],room.parentPort));
                 return Math.Abs(delta.x)<.001 && Math.Abs(delta.y)<.001 && Math.Abs(delta.z)<.001;
             }),"Seed "+seed+": every native connection meets directly without a gap or bridge");
-            check(DreamFloorPlanner.Volumes(layout).Count()==layout.rooms.Count,"Seed "+seed+": physical sampling has only native room volumes");
+            check(DreamFloorPlanner.WalkVolumes(layout).Count()==layout.rooms.Count,"Seed "+seed+": walk sampling uses native room volumes, not cap interiors");
             var theme=DreamFloorPlanner.Definition(layout.rooms[0].room).theme;selectedThemes.Add(theme);
             check(layout.rooms.All(r=>DreamFloorPlanner.Definition(r.room).theme==theme), "Seed "+seed+": every room belongs to the selected set");
             check(Math.Abs(layout.rooms[0].position.y+DreamFloorPlanner.Definition(layout.rooms[0].room).ports[0].point.y)<.001,
@@ -121,7 +121,7 @@ internal static class DreamFloorChecks
             state=DreamRunState.Active,character=new DreamCharacterState {inventory="AQID",health=25,maxHealth=25,stamina=50,maxStamina=50}};
         var old=DreamCodec.Copy(run);
         DreamRunRules.Advance(run,DreamCodec.Copy(run.character),1);
-        check(run.layout.generator==DreamFloorPlanner.GeneratorVersion && DreamFloorPlanner.Volumes(run.layout).Count()==run.layout.rooms.Count
+        check(run.layout.generator==DreamFloorPlanner.GeneratorVersion && DreamFloorPlanner.WalkVolumes(run.layout).Count()==run.layout.rooms.Count
             && run.id==old.id && run.character.inventory==old.character.inventory,
             "Advancing a saved old floor creates a direct-join floor and preserves run identity and inventory");
         run.previousFloor=old;

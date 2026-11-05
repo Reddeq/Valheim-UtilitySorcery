@@ -37,7 +37,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             var layout = room.Layout;
             var origin = room.transform.position;
             int mask = LayerMask.GetMask("piece", "Default", "static_solid", "Default_small", "terrain");
-            var boxes = DreamFloorPlanner.Volumes(layout).ToArray();
+            var boxes = DreamFloorPlanner.WalkVolumes(layout).ToArray();
             var walk = new Dictionary<(int x, int z), Vector3>();
             int minX = (int)Math.Floor(layout.bounds.min.x / step), maxX = (int)Math.Ceiling(layout.bounds.max.x / step);
             int minZ = (int)Math.Floor(layout.bounds.min.z / step), maxZ = (int)Math.Ceiling(layout.bounds.max.z / step);

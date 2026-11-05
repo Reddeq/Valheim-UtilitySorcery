@@ -59,7 +59,10 @@ namespace ReddeqsUtilitySorcery.Dreams
     }
     [DataContract]
     internal sealed class DreamCap
-    { [DataMember] public int room, port; }
+    {
+        [DataMember] public int room, port;
+        [DataMember(EmitDefaultValue=false)] public string template;
+    }
     internal sealed class DreamDungeonLayout
     {
         internal int generator = DreamFloorPlanner.GeneratorVersion, catalog = DreamFloorPlanner.CatalogVersion, exit, rejected, attempt;
@@ -99,11 +102,11 @@ namespace ReddeqsUtilitySorcery.Dreams
     // Pure cardinal geometry. The same saved placements are used on every peer.
     internal static class DreamFloorPlanner
     {
-        internal const int GeneratorVersion = 7, CatalogVersion = 2;
+        internal const int GeneratorVersion = 8, CatalogVersion = 3;
         private const float SavedAdapterLength = 6;
         internal const float RegionHalfSize = 128;
         internal static DreamRoomDefinition[] Catalog => DreamCatalogData.Current.GenerationRooms;
-        internal static DreamRoomDefinition Definition(string id) => DreamCatalogData.Current.Room(id);
+        internal static DreamRoomDefinition Definition(string id) => DreamCatalogData.Current.Definition(id);
         internal static DreamPoint P(float x, float y, float z) => DreamPort.P(x,y,z);
         internal static DreamPoint Add(DreamPoint a, DreamPoint b) => P(a.x+b.x,a.y+b.y,a.z+b.z);
         internal static DreamPoint Sub(DreamPoint a, DreamPoint b) => P(a.x-b.x,a.y-b.y,a.z-b.z);
@@ -121,8 +124,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             return new DreamVolume { min=P(p.position.x-s.x/2,p.position.y-s.y/2,p.position.z-s.z/2),
                 max=P(p.position.x+s.x/2,p.position.y+s.y/2,p.position.z+s.z/2) };
         }
-        internal static IEnumerable<DreamVolume> Volumes(DreamFloorLayout layout) => layout.rooms.Select(Box)
+        internal static IEnumerable<DreamVolume> WalkVolumes(DreamFloorLayout layout) => layout.rooms.Select(Box)
             .Concat(layout.generator<3 ? Enumerable.Range(1,layout.rooms.Count-1).Select(i=>Link(layout,i)) : Enumerable.Empty<DreamVolume>());
+        internal static IEnumerable<DreamVolume> Volumes(DreamFloorLayout layout) => WalkVolumes(layout)
+            .Concat(layout.generator>=8 ? layout.caps.Select(c=>Box(DreamEndCaps.Placement(layout.rooms[c.room],c.port,layout.catalog,c.template))) : Enumerable.Empty<DreamVolume>());
         private static DreamVolume Link(DreamFloorLayout layout, int child)
         {
             var p=layout.rooms[child]; var a=Port(layout.rooms[p.parent],p.parentPort); var b=Port(p,p.port);
@@ -202,6 +207,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var last=result.rooms[result.exit];var localFloor=Definition(last.room).ports[0].point.y;
                 result.next=Add(last.position,Rotate(P(0,localFloor+.1f,Definition(last.room).exitOffset),last.turn));
                 result.wake=Add(last.position,Rotate(P(0,localFloor+.1f,-Definition(last.room).exitOffset),last.turn));
+                if(!DreamEndCaps.Choose(result,rng))continue;
                 result.bounds=Bounds(result);if(!InRegion(result.bounds))continue;
                 ValidateCore(result,measurementCount>0?measurementCount:10);return result;
             }
@@ -218,7 +224,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static int Depth(DreamFloorLayout layout,int room)
         { int depth=0; while(room>0) { room=layout.rooms[room].parent; if(++depth>layout.rooms.Count) throw new InvalidDataException("Cyclic floor graph."); } return depth; }
-        private static bool InRegion(DreamVolume box) => box.min.x>=-RegionHalfSize && box.max.x<=RegionHalfSize
+        internal static bool InRegion(DreamVolume box) => box.min.x>=-RegionHalfSize && box.max.x<=RegionHalfSize
             && box.min.z>=-RegionHalfSize && box.max.z<=RegionHalfSize && box.min.y>=-12 && box.max.y<=20;
         private static DreamVolume Bounds(DreamFloorLayout layout)
         {
@@ -235,11 +241,11 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private static void ValidateCore(DreamFloorLayout layout,int maximumRooms)
         {
-            if(layout==null || layout.version!=1 || (layout.generator<1 || layout.generator>GeneratorVersion) || !(layout.generator<=5 ? layout.catalog==1 : layout.catalog==CatalogVersion) || layout.floor<1
+            if(layout==null || layout.version!=1 || (layout.generator<1 || layout.generator>GeneratorVersion) || !(layout.generator<=5 ? layout.catalog==1 : layout.generator<=7 ? layout.catalog==2 : layout.catalog==CatalogVersion) || layout.floor<1
                 || layout.rooms==null || layout.rooms.Count<6 || layout.rooms.Count>maximumRooms || layout.exit<1 || layout.exit>=layout.rooms.Count
                 || layout.caps==null || layout.bounds==null || !layout.bounds.min.Finite || !layout.bounds.max.Finite
                 || !layout.spawn.Finite || !layout.next.Finite || !layout.wake.Finite) throw new InvalidDataException("Unsupported dream layout.");
-            var definitions=layout.catalog==1?DreamCatalogData.Legacy:DreamCatalogData.Current;
+            var definitions=DreamCatalogData.ForVersion(layout.catalog);
             foreach(var placement in layout.rooms)
             {
                 var definition=definitions.Room(placement?.room);
@@ -276,9 +282,22 @@ namespace ReddeqsUtilitySorcery.Dreams
                 }
                 for(int j=0;j<i;j++) if(Box(p).Intersects(Box(layout.rooms[j]))) throw new InvalidDataException("Intersecting rooms.");
             }
+            var capBoxes=new List<DreamVolume>();
             foreach(var cap in layout.caps)
+            {
                 if(cap==null || cap.room<0 || cap.room>=layout.rooms.Count || cap.port<0 || cap.port>=Definition(layout.rooms[cap.room].room).ports.Length
                     || !used.Add(cap.room+":"+cap.port)) throw new InvalidDataException("Invalid or duplicate cap.");
+                if(layout.generator<8)
+                {
+                    if(cap.template!=null) throw new InvalidDataException("Explicit cap in a historical layout.");
+                    continue;
+                }
+                if(string.IsNullOrEmpty(cap.template)) throw new InvalidDataException("Missing saved endcap template.");
+                var box=Box(DreamEndCaps.Placement(layout.rooms[cap.room],cap.port,layout.catalog,cap.template));
+                if(!InRegion(box) || layout.rooms.Any(r=>Box(r).Intersects(box)) || capBoxes.Any(b=>b.Intersects(box)))
+                    throw new InvalidDataException("Intersecting or out-of-region endcap.");
+                capBoxes.Add(box);
+            }
             if(used.Count!=layout.rooms.Sum(p=>Definition(p.room).ports.Length) || Depth(layout,layout.exit)<3
                 || !Definition(layout.rooms[layout.exit].room).exitAllowed
                 || Depth(layout,layout.exit)!=Enumerable.Range(0,layout.rooms.Count).Where(i=>Definition(layout.rooms[i].room).exitAllowed).Max(i=>Depth(layout,i))

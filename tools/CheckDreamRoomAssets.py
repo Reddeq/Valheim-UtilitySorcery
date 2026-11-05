@@ -20,6 +20,7 @@ def compare(audit_path, catalog_path, historical_path, source_path, output):
     for d in definitions:
         r = native[d['prefab']]
         assert d['size'] == r['flags']['m_size'], d['id']
+        assert (d['kind'] == 'EndCap') == bool(r['flags']['m_endCap']), d['id']
         assert r['flags']['m_theme'] & (2 if d['theme'] == 'SunkenCrypt' else 8), d['id']
         assert len(d['ports']) == len(r['ports']), d['id']
         assert d['rotations'] == [0, 1, 2, 3], d['id']
@@ -87,7 +88,7 @@ def compare(audit_path, catalog_path, historical_path, source_path, output):
     print('Validated', len(native), 'native rooms;', len(definitions), 'catalog sources; unchanged historical definitions:', len(old_ids))
     for key in ('before', 'after'):
         print('Historical 8 templates', key, {k:sum(r[key][k] for r in rows if r['historical']) for k in ('objects','meshes','colliders','lights')})
-    print('All 27 v2 templates:', {k:sum(r['after'][k] for r in rows) for k in ('objects','meshes','colliders','lights')})
+    print('All', len(definitions), 'catalog', catalog['version'], 'templates:', {k:sum(r['after'][k] for r in rows) for k in ('objects','meshes','colliders','lights')})
 
 
 if __name__ == '__main__':

@@ -40,6 +40,7 @@
     <EmbeddedResource Include="assets/dreams/ground" LogicalName="UtilitySorcery.Dreams.Ground" />
     <EmbeddedResource Include="assets/dreams/rooms.json" LogicalName="UtilitySorcery.Dreams.Rooms" />
     <EmbeddedResource Include="assets/dreams/rooms-v1.json" LogicalName="UtilitySorcery.Dreams.RoomsV1" />
+    <EmbeddedResource Include="assets/dreams/rooms-v2.json" LogicalName="UtilitySorcery.Dreams.RoomsV2" />
     <EmbeddedResource Include="assets/dreams/loot.json" LogicalName="UtilitySorcery.Dreams.Loot" />
     <EmbeddedResource Include="assets/vfx/surfaceglow" LogicalName="ReddeqsUtilitySorcery.Assets.surfaceglow" />
     <Reference Include="UnityEngine.AssetBundleModule">

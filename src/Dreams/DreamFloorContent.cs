@@ -48,7 +48,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     || !find.position.Finite || content.placed && !DreamFloorPlanner.Box(layout.rooms[find.room]).Contains(find.position)
                     || find.category == DreamLootCategory.Coins && find.prefab != "Coins")
                     throw new InvalidDataException("Invalid dream find.");
-            if (layout.floor == 1 && (!content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Food && f.tier == 1)
+            if (layout.generator<8 && layout.floor == 1 && (!content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Food && f.tier == 1)
                 || !content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Weapon && f.tier == 1)))
                 throw new InvalidDataException("Dream first-floor guarantees missing.");
             DreamEncounter.Validate(content.encounter, layout, content.placed, content.technology == 0 ? 5 : content.technology);
@@ -79,14 +79,19 @@ namespace ReddeqsUtilitySorcery.Dreams
                     tier = tier.level, guaranteed = guaranteed,
                     room = guaranteed ? rooms[0] : rooms[rng.Next(rooms.Length)] });
             }
-            if (layout.floor == 1) { Add(DreamLootCategory.Food, true); Add(DreamLootCategory.Weapon, true); }
-            int attempts = Math.Min(catalog.maximumFinds - content.finds.Count, Math.Max(2, layout.rooms.Count / 3));
-            for (int i = 0; i < attempts; i++)
+            // The random test loot is paused for new floors until authored markers
+            // are available. Historical content and independent encounters remain valid.
+            if(layout.generator<8)
             {
-                if (rng.Next(10000) >= catalog.additionalChance * 10000) continue;
-                int ticket = rng.Next(catalog.weights.Sum()), category = 0;
-                while (ticket >= catalog.weights[category]) ticket -= catalog.weights[category++];
-                Add((DreamLootCategory)category, false);
+                if (layout.floor == 1) { Add(DreamLootCategory.Food, true); Add(DreamLootCategory.Weapon, true); }
+                int attempts = Math.Min(catalog.maximumFinds - content.finds.Count, Math.Max(2, layout.rooms.Count / 3));
+                for (int i = 0; i < attempts; i++)
+                {
+                    if (rng.Next(10000) >= catalog.additionalChance * 10000) continue;
+                    int ticket = rng.Next(catalog.weights.Sum()), category = 0;
+                    while (ticket >= catalog.weights[category]) ticket -= catalog.weights[category++];
+                    Add((DreamLootCategory)category, false);
+                }
             }
             content.encounter = DreamEncounter.Generate(layout);
             DreamFloorContent.Validate(content, layout);

@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "rooms": [
     {
       "id": "forestcrypt_Corridor1",
@@ -490,79 +490,6 @@
       "minimumDepth": 0
     },
     {
-      "id": "forestcrypt_EndCap2",
-      "prefab": "forestcrypt_EndCap2",
-      "theme": "ForestCrypt",
-      "kind": "Corridor",
-      "size": {
-        "x": 2,
-        "y": 4,
-        "z": 2
-      },
-      "weight": 0.6,
-      "exitAllowed": false,
-      "rotations": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "ports": [
-        {
-          "point": {
-            "x": 0.0,
-            "y": -1.5,
-            "z": -1.0002
-          },
-          "outward": 2,
-          "type": "",
-          "width": 2,
-          "height": 3,
-          "connectable": true
-        }
-      ],
-      "startAllowed": false,
-      "branchOnly": true,
-      "minimumDepth": 0
-    },
-    {
-      "id": "forestcrypt_EndCap3",
-      "prefab": "forestcrypt_EndCap3",
-      "theme": "ForestCrypt",
-      "kind": "Corridor",
-      "size": {
-        "x": 2,
-        "y": 4,
-        "z": 2
-      },
-      "weight": 0.6,
-      "exitAllowed": false,
-      "rotations": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "ports": [
-        {
-          "point": {
-            "x": 0.0,
-            "y": -1.5,
-            "z": -1.0
-          },
-          "outward": 2,
-          "type": "",
-          "width": 2,
-          "height": 3,
-          "connectable": true
-        }
-      ],
-      "startAllowed": false,
-      "branchOnly": true,
-      "minimumDepth": 0,
-      "generationAllowed": false
-    },
-    {
       "id": "forestcrypt_new_BurialChamber01",
       "prefab": "forestcrypt_new_BurialChamber01",
       "theme": "ForestCrypt",
@@ -959,78 +886,6 @@
       "minimumDepth": 0
     },
     {
-      "id": "sunkencrypt_new_Endcap1",
-      "prefab": "sunkencrypt_new_Endcap1",
-      "theme": "SunkenCrypt",
-      "kind": "Corridor",
-      "size": {
-        "x": 4,
-        "y": 10,
-        "z": 4
-      },
-      "weight": 0.6,
-      "exitAllowed": false,
-      "rotations": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "ports": [
-        {
-          "point": {
-            "x": 2.0,
-            "y": -2.5,
-            "z": 0.0
-          },
-          "outward": 1,
-          "type": "",
-          "width": 2,
-          "height": 3,
-          "connectable": true
-        }
-      ],
-      "startAllowed": false,
-      "branchOnly": true,
-      "minimumDepth": 0
-    },
-    {
-      "id": "sunkencrypt_new_Endcap2",
-      "prefab": "sunkencrypt_new_Endcap2",
-      "theme": "SunkenCrypt",
-      "kind": "Corridor",
-      "size": {
-        "x": 4,
-        "y": 10,
-        "z": 4
-      },
-      "weight": 0.6,
-      "exitAllowed": false,
-      "rotations": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "ports": [
-        {
-          "point": {
-            "x": 2.0,
-            "y": -2.5,
-            "z": 0.0
-          },
-          "outward": 1,
-          "type": "",
-          "width": 2,
-          "height": 3,
-          "connectable": true
-        }
-      ],
-      "startAllowed": false,
-      "branchOnly": true,
-      "minimumDepth": 0
-    },
-    {
       "id": "sunkencrypt_new_Room2",
       "prefab": "sunkencrypt_new_Room2",
       "theme": "SunkenCrypt",
@@ -1300,6 +1155,189 @@
           "width": 2,
           "height": 3,
           "connectable": false
+        }
+      ],
+      "startAllowed": false,
+      "branchOnly": false,
+      "minimumDepth": 0
+    },
+    {
+      "id": "forestcrypt_EndCap2",
+      "prefab": "forestcrypt_EndCap2",
+      "theme": "ForestCrypt",
+      "kind": "EndCap",
+      "size": {
+        "x": 2,
+        "y": 4,
+        "z": 2
+      },
+      "weight": 0.6,
+      "exitAllowed": false,
+      "rotations": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ports": [
+        {
+          "point": {
+            "x": 0.0,
+            "y": -1.5,
+            "z": -1.0002
+          },
+          "outward": 2,
+          "type": "",
+          "width": 2,
+          "height": 3,
+          "connectable": true
+        }
+      ],
+      "startAllowed": false,
+      "branchOnly": true,
+      "minimumDepth": 0,
+      "generationAllowed": true
+    },
+    {
+      "id": "forestcrypt_EndCap3",
+      "prefab": "forestcrypt_EndCap3",
+      "theme": "ForestCrypt",
+      "kind": "EndCap",
+      "size": {
+        "x": 2,
+        "y": 4,
+        "z": 2
+      },
+      "weight": 0.6,
+      "exitAllowed": false,
+      "rotations": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ports": [
+        {
+          "point": {
+            "x": 0.0,
+            "y": -1.5,
+            "z": -1.0
+          },
+          "outward": 2,
+          "type": "",
+          "width": 2,
+          "height": 3,
+          "connectable": true
+        }
+      ],
+      "startAllowed": false,
+      "branchOnly": true,
+      "minimumDepth": 0,
+      "generationAllowed": true
+    },
+    {
+      "id": "sunkencrypt_new_Endcap1",
+      "prefab": "sunkencrypt_new_Endcap1",
+      "theme": "SunkenCrypt",
+      "kind": "EndCap",
+      "size": {
+        "x": 4,
+        "y": 10,
+        "z": 4
+      },
+      "weight": 0.6,
+      "exitAllowed": false,
+      "rotations": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ports": [
+        {
+          "point": {
+            "x": 2.0,
+            "y": -2.5,
+            "z": 0.0
+          },
+          "outward": 1,
+          "type": "",
+          "width": 2,
+          "height": 3,
+          "connectable": true
+        }
+      ],
+      "startAllowed": false,
+      "branchOnly": true,
+      "minimumDepth": 0,
+      "generationAllowed": true
+    },
+    {
+      "id": "sunkencrypt_new_Endcap2",
+      "prefab": "sunkencrypt_new_Endcap2",
+      "theme": "SunkenCrypt",
+      "kind": "EndCap",
+      "size": {
+        "x": 4,
+        "y": 10,
+        "z": 4
+      },
+      "weight": 0.6,
+      "exitAllowed": false,
+      "rotations": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ports": [
+        {
+          "point": {
+            "x": 2.0,
+            "y": -2.5,
+            "z": 0.0
+          },
+          "outward": 1,
+          "type": "",
+          "width": 2,
+          "height": 3,
+          "connectable": true
+        }
+      ],
+      "startAllowed": false,
+      "branchOnly": true,
+      "minimumDepth": 0,
+      "generationAllowed": true
+    },
+    {
+      "id": "sunkencrypt_new_EndcapWater2",
+      "prefab": "sunkencrypt_new_EndcapWater2",
+      "theme": "SunkenCrypt",
+      "kind": "EndCap",
+      "size": {
+        "x": 4,
+        "y": 10,
+        "z": 4
+      },
+      "weight": 0.6,
+      "exitAllowed": false,
+      "rotations": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "ports": [
+        {
+          "point": {
+            "x": 2.0,
+            "y": -4.0,
+            "z": 0.0
+          },
+          "outward": 1,
+          "type": "water",
+          "width": 2,
+          "height": 3
         }
       ],
       "startAllowed": false,
