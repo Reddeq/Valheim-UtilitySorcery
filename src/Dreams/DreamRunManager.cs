@@ -61,6 +61,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!prefab || prefab.GetComponent<Player>()) return;
             if (ZNet.instance.IsServer()) server?.Track(zdo);
         }
+        internal void EnemyRemoved(ZDO zdo) => server?.EnemyRemoved(zdo);
         internal DreamRun DisplayRun => Active && !entering ? run : null;
         internal bool CanUseContent => DisplayRun?.state == DreamRunState.Active && !returning && pending == null && !Teleport.Protected;
         internal void UseContent(string operation, string target, int x = -1, int y = -1, int quality = 0)

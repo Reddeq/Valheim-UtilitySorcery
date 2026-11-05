@@ -35,6 +35,16 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (markers != null)
             {
                 var points = markers.Points(layout, encounter.kind == DreamEncounterKind.Merchant ? DreamMarkerType.Merchant : DreamMarkerType.Craftsman);
+                if (layout.generator >= 10)
+                {
+                    var loot = markers.Points(layout, DreamMarkerType.Loot);
+                    // First-floor guarantees take priority over an optional encounter.
+                    points = points.Where(p => layout.floor != 1 || loot.Where(l => l.room != p.room
+                        && !l.position.Equals(layout.next) && !l.position.Equals(layout.wake))
+                        .Select(l => l.position).Distinct().Count() >= 2).ToList();
+                    var awayFromExits = points.Where(p => p.room != layout.nextRoom && p.room != layout.wakeRoom).ToList();
+                    if (awayFromExits.Count > 0) points = awayFromExits;
+                }
                 if (points.Count == 0) return null;
                 var point = points[rng.Next(points.Count)];
                 encounter.room = point.room; encounter.position = point.position; encounter.yaw = point.yaw; encounter.marker = point.id;
@@ -49,6 +59,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (encounter.kind == DreamEncounterKind.Craftsman) return encounter;
             var tier = catalog.Tier(layout.floor);
             var categories = new[] { tier.food, tier.weapons, tier.equipment };
+            if (layout.generator >= 10) categories = categories.Select(a => a.OrderBy(p => p,StringComparer.Ordinal).ToArray()).ToArray();
             var stock = categories.SelectMany(a => a).ToList();
             int count = 3 + rng.Next(3);
             for (int i = 0; i < count; i++)

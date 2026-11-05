@@ -135,6 +135,9 @@ namespace ReddeqsUtilitySorcery.Dreams
             var next = far[rng.Next(far.Count)];
             var wakes = exits.Where(p => Separate(p.position, next.position)).ToList();
             var wake = wakes[rng.Next(wakes.Count)];
+            if (layout.generator >= 10 && layout.floor == 1 && Points(layout,DreamMarkerType.Loot)
+                .Where(p=>!p.position.Equals(next.position) && !p.position.Equals(wake.position))
+                .Select(p=>p.position).Distinct().Count()<2) return false;
             layout.spawnPointVersion = version; layout.spawnPointHash = Fingerprint;
             layout.next = next.position; layout.nextYaw = next.yaw; layout.nextRoom = next.room; layout.nextMarker = next.id;
             layout.wake = wake.position; layout.wakeYaw = wake.yaw; layout.wakeRoom = wake.room; layout.wakeMarker = wake.id;

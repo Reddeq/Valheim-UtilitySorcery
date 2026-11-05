@@ -7,6 +7,28 @@ namespace ReddeqsUtilitySorcery.Dreams
     // interaction footprint for the narrowest selected crypt rooms.
     internal static class DreamExitPresentation
     {
+        internal static GameObject Prop(DreamExitProp prop, Transform parent, DreamPoint position, float yaw, bool next)
+        {
+            var prefab = Jotunn.Managers.PrefabManager.Instance.GetPrefab(prop.prefab);
+            if (!prefab) throw new InvalidOperationException("Dream exit prefab unavailable: " + prop.prefab);
+            var root = new GameObject(next ? "Dream next floor" : "Dream wake");
+            root.layer = LayerMask.NameToLayer("piece_nonsolid");
+            root.transform.SetParent(parent, false); root.transform.localPosition = position;
+            root.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+            var pivot = new GameObject("Visual offset"); pivot.transform.SetParent(root.transform, false);
+            pivot.transform.localPosition = prop.offset;
+            pivot.transform.localRotation = Quaternion.Euler(prop.rotation);
+            // Copy meshes only. No source furniture, ItemDrop, destructible, collider or ZNetView.
+            var attach = prefab.transform.Find("attach");
+            var visual = DreamContentVisual.Project(attach ? attach : prefab.transform, pivot.transform);
+            visual.transform.localRotation = Quaternion.identity; visual.transform.localScale *= prop.scale;
+            // Normalize the pivot to the floor without moving the authored anchor.
+            DreamContentVisual.Fit(visual, .85f);
+            var hit = root.AddComponent<CapsuleCollider>();
+            hit.radius = .4f; hit.height = 1.1f; hit.center = Vector3.up * .55f;
+            if (next) root.AddComponent<DreamNextFloor>(); else root.AddComponent<DreamExit>();
+            return root;
+        }
         internal const float Footprint=.5f, Height=1.35f, RuneSide=.65f, WakeSide=.85f;
         internal static float FitScale(DreamPoint size)
         {

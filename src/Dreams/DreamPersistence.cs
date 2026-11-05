@@ -109,6 +109,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             foreach (var item in run.objects)
                 if (item == null || !item.position.Finite || string.IsNullOrEmpty(item.data) || item.data.Length > 1024 * 1024)
                     throw new InvalidDataException("Invalid dream floor object.");
+            var enemyObjects = new HashSet<string>();
+            foreach (var item in run.objects)
+                if (item.enemy != null && (!DreamEnemyLedger.Alive(run,item.enemy) || !enemyObjects.Add(item.enemy)
+                    || item.prefab != run.content.enemies.Find(e => e.id == item.enemy).prefab.GetStableHashCode()))
+                    throw new InvalidDataException("Invalid or duplicate dream enemy snapshot.");
         }
         internal static void Validate(DreamArchive archive, long player)
         {

@@ -36,6 +36,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             using var stream = typeof(DreamLootCatalog).Assembly.GetManifestResourceStream("UtilitySorcery.Dreams.Loot");
             var data = (DreamLootCatalog)new DataContractJsonSerializer(typeof(DreamLootCatalog)).ReadObject(stream);
+            if (data.tiers != null) data.tiers = data.tiers.OrderBy(t => t?.level ?? 0).ToArray();
+            if (data.upgrades != null) data.upgrades = data.upgrades.OrderBy(t => t?.technology ?? 0).ToArray();
             if (data.version < 1 || data.version > 1000000 || data.maximumFinds < 2 || data.maximumFinds > 8 || data.weights?.Length != 4
                 || data.weights.Any(w => w < 1 || w > 1000) || data.tiers?.Length != 5
                 || !Probability(data.additionalChance) || !Probability(data.merchantChance) || !Probability(data.craftsmanChance)

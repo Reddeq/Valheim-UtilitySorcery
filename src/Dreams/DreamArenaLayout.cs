@@ -134,6 +134,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 || layout.dungeon != null || layout.generator != 0 || layout.catalog != 0 || layout.rooms != null || layout.caps != null
                 || layout.exit != 0 || layout.rejected != 0 || layout.attempt != 0
                 || layout.spawnPointVersion != 0 || layout.spawnPointHash != null || layout.nextMarker != null || layout.wakeMarker != null
+                || layout.exitPropVersion != 0 || layout.nextProp != null || layout.wakeProp != null
                 || layout.nextRoom != 0 || layout.wakeRoom != 0 || layout.nextYaw != 0 || layout.wakeYaw != 0
                 || a.width != 120 || a.length != 120 || a.cell != 2 || a.amplitude != 1.6f || a.wavelength != 36 || a.octaves != 3 || a.maxGradient != .55f
                 || a.markers == null || a.markers.Count != 5 || a.decorations == null || a.decorations.Count > 120

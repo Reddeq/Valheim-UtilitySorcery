@@ -50,6 +50,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public string data;
         [DataMember] public DreamPoint position;
         [DataMember] public int prefab;
+        [DataMember(EmitDefaultValue = false)] public string enemy;
     }
     [DataContract]
     internal sealed class DreamArchive

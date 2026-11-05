@@ -28,6 +28,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public List<string> operations = new List<string>();
         [DataMember] public List<DreamFind> finds = new List<DreamFind>();
         [DataMember(EmitDefaultValue = false)] public DreamEncounter encounter;
+        [DataMember(EmitDefaultValue = false)] public int enemyTableVersion;
+        [DataMember(EmitDefaultValue = false)] public List<DreamEnemy> enemies;
         internal static void Validate(DreamFloorContent content, DreamFloorLayout layout)
         {
             if (content == null)
@@ -35,7 +37,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if(layout?.generator>=9)throw new InvalidDataException("Authored dream content missing.");
                 return; // Historical floors deliberately remain empty.
             }
-            if (layout?.kind != DreamFloorKind.Dungeon || content.version != 1 || content.sequence < 0
+            if (layout?.kind != DreamFloorKind.Dungeon || content.version != (layout.generator >= 10 ? 2 : 1) || content.sequence < 0
                 || content.tableVersion < 0 || content.tableVersion > 1000000 || content.technology < 0 || content.technology > 5
                 || content.upgradeBaseCost < 0 || content.upgradeBaseCost > 100
                 || content.finds == null || content.finds.Count > 8 || content.operations == null || content.operations.Count > 512
@@ -63,6 +65,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                 || !content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Weapon && f.tier == 1)))
                 throw new InvalidDataException("Dream first-floor guarantees missing.");
             DreamEncounter.Validate(content.encounter, layout, content.placed, content.technology == 0 ? 5 : content.technology);
+            DreamEnemyCatalog.ValidateSaved(content, layout);
+            if (layout.generator >= 10 && content.encounter != null && content.finds.Any(f => f.room == content.encounter.room))
+                throw new InvalidDataException("Loot in a reserved dream NPC room.");
         }
     }
     internal static class DreamLootPlanner

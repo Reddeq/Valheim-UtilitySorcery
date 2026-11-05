@@ -50,6 +50,10 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal string FailureReason { get; private set; }
         private string runId;
         private static readonly System.Collections.Generic.Dictionary<string, DreamRoom> Loaded = new System.Collections.Generic.Dictionary<string, DreamRoom>();
+        internal static bool EnemyGeometryReady(ZDO enemy) => Loaded.TryGetValue(enemy.GetString(DreamFloorManager.RunTag,""),out var room)
+            && room && room.isActiveAndEnabled && room.Ready && room.Data != null
+            && room.Data.GetInt(DreamFloorManager.FloorTag,0)==enemy.GetInt(DreamFloorManager.FloorTag,0)
+            && room.Data.GetInt(DreamFloorManager.RevisionTag,0)==enemy.GetInt(DreamFloorManager.RevisionTag,0);
         private void OnDestroy()
         {
             CancelArenaPreparation();
@@ -219,16 +223,24 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             using (profile.Measure(DreamStage.Exits))
             {
-                var exitRoom = Layout.rooms[Layout.exit];
-                var side = (Vector3)DreamFloorPlanner.Rotate(DreamFloorPlanner.P(1, 0, 0), exitRoom.turn);
-                var entryDirection = (exitRoom.turn + DreamFloorPlanner.Definition(exitRoom.room).ports[exitRoom.port].outward) % 4;
-                var veg = UnityEngine.Object.Instantiate(catalog.Vegvisir, into, false);
-                veg.name = "Dream next floor"; veg.transform.localPosition = (Vector3)Layout.next + (Layout.generator>=9 ? Vector3.zero : side * DreamExitPresentation.RuneSide);
-                veg.transform.localRotation = Quaternion.Euler(0, Layout.generator>=9 ? Layout.nextYaw : ((entryDirection + 2) % 4) * 90, 0);
-                veg.AddComponent<DreamNextFloor>();
-                var wake = Block(into, "Dream wake", (Vector3)Layout.wake + (Layout.generator>=9 ? Vector3.zero : side * DreamExitPresentation.WakeSide) + new Vector3(0, .275f, 0), new Vector3(.25f, .55f, .25f), material);
-                if(Layout.generator>=9)wake.transform.localRotation=Quaternion.Euler(0,Layout.wakeYaw,0);
-                wake.AddComponent<DreamExit>();
+                if (Layout.generator >= 10)
+                {
+                    DreamExitPresentation.Prop(Layout.nextProp, into, Layout.next, Layout.nextYaw, true);
+                    DreamExitPresentation.Prop(Layout.wakeProp, into, Layout.wake, Layout.wakeYaw, false);
+                }
+                else
+                {
+                    var exitRoom = Layout.rooms[Layout.exit];
+                    var side = (Vector3)DreamFloorPlanner.Rotate(DreamFloorPlanner.P(1, 0, 0), exitRoom.turn);
+                    var entryDirection = (exitRoom.turn + DreamFloorPlanner.Definition(exitRoom.room).ports[exitRoom.port].outward) % 4;
+                    var veg = UnityEngine.Object.Instantiate(catalog.Vegvisir, into, false);
+                    veg.name = "Dream next floor"; veg.transform.localPosition = (Vector3)Layout.next + (Layout.generator>=9 ? Vector3.zero : side * DreamExitPresentation.RuneSide);
+                    veg.transform.localRotation = Quaternion.Euler(0, Layout.generator>=9 ? Layout.nextYaw : ((entryDirection + 2) % 4) * 90, 0);
+                    veg.AddComponent<DreamNextFloor>();
+                    var wake = Block(into, "Dream wake", (Vector3)Layout.wake + (Layout.generator>=9 ? Vector3.zero : side * DreamExitPresentation.WakeSide) + new Vector3(0, .275f, 0), new Vector3(.25f, .55f, .25f), material);
+                    if(Layout.generator>=9)wake.transform.localRotation=Quaternion.Euler(0,Layout.wakeYaw,0);
+                    wake.AddComponent<DreamExit>();
+                }
             }
             profile.ObserveGeometry(gameObject);
         }

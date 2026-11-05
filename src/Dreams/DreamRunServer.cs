@@ -192,7 +192,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     { Reply(sender, "contentDenied", request); return; }
                     candidate.character = state; candidate.checkpoint = checked(checkpoint + 1);
                     candidate.content.sequence++; candidate.content.lastOperation = request; candidate.content.operations.Add(request);
-                    candidate.objects = Store.Floors.Snapshot(run);
+                    candidate.objects = Store.Floors.Snapshot(run,candidate);
                     Store.Transaction(() => Store.Journal.runs[Store.Journal.runs.IndexOf(run)] = candidate);
                     Store.Floors.PublishContent(candidate);
                     Reply(sender, "content", request, candidate); return;
@@ -224,7 +224,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     }
                     Store.Transaction(() =>
                     {
-                        run.character = state; run.checkpoint = checkpoint; run.objects = Store.Floors.Snapshot(run);
+                        run.character = state; run.checkpoint = checkpoint; run.objects = Store.Floors.Snapshot(run,run);
                         if (schedule) run.nextFloorKind = op == "arena" ? DreamFloorKind.Arena : DreamFloorKind.Dungeon;
                         if (op == "ready") { run.state = DreamRunState.Active; run.confirmed = true; run.previousFloor=null; }
                     });
@@ -254,7 +254,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     {
                         var previous=DreamCodec.Copy(run);
                         previous.character=DreamCodec.Copy(nextCharacter);previous.checkpoint=nextCheckpoint;
-                        previous.objects=Store.Floors.Snapshot(run);
+                        previous.objects=Store.Floors.Snapshot(run,previous);
                         DreamRunRules.Advance(run, nextCharacter, nextCheckpoint);
                         run.previousFloor=previous;PrepareFloor(run,Assignment(run));
                     });
@@ -295,6 +295,19 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (Store == null) return;
             if (!string.IsNullOrEmpty(zdo.GetString(DreamFloorManager.RunTag, ""))) Store.Floors.Track(zdo);
         }
+        internal void EnemyRemoved(ZDO zdo)
+        {
+            if (Store == null || !DreamEnemyRuntime.IsEnemy(zdo)) return;
+            var enemy = zdo.GetString(SorceryZdoKeys.Dream.Enemy, "");
+            if (enemy.Length == 0) return; // Intentional floor unload.
+            var run = Store.Journal.runs.Find(r => r.id == zdo.GetString(DreamFloorManager.RunTag,""));
+            if (run == null) return;
+            int floor = zdo.GetInt(DreamFloorManager.FloorTag,0), revision = zdo.GetInt(DreamFloorManager.RevisionTag,0);
+            var candidate = DreamCodec.Copy(run);
+            if (!DreamEnemyLedger.Retire(candidate,floor,revision,enemy)) return;
+            Store.Transaction(() => Store.Journal.runs[Store.Journal.runs.IndexOf(run)] = candidate);
+            Store.Floors.PublishContent(candidate);
+        }
         internal bool Allows(long player, Vector3 from, Vector3 to)
         {
             if (Store == null) return true;
@@ -309,7 +322,10 @@ namespace ReddeqsUtilitySorcery.Dreams
         private static bool Terminal(DreamRun run) => run.state == DreamRunState.RewardPending || run.state == DreamRunState.DeathPending;
         private void Suspend(DreamRun run)
         {
-            Store.Transaction(() => { if (!Terminal(run)) { DreamRunRules.RollbackTransition(run); run.state = DreamRunState.Suspended; } run.peer = 0; });
+            Store.Transaction(() => {
+                if (run.previousFloor == null && Store.Floors.HasRoot(run)) run.objects = Store.Floors.Snapshot(run,run);
+                if (!Terminal(run)) { DreamRunRules.RollbackTransition(run); run.state = DreamRunState.Suspended; } run.peer = 0;
+            });
             Store.Floors.Clean(run);
         }
     }
