@@ -1,6 +1,6 @@
 # Dreams v0.4 — loot and encounters
 
-> Update 2026-11-05: temporary procedural finds (including first-floor guarantees) are paused for new generator-8 floors pending authored loot points. Stored finds, inventories and transactions are preserved; merchant/craftsman encounters remain enabled. See [current closure and traversal behavior](DREAMS_NATIVE_CLOSURES.md). The implementation details below describe the historical loot prototype.
+> Update 2026-11-05: generator 10 now activates the reviewed ForestCrypt authoring data, restores random loot and first-floor guarantees, reserves NPC rooms and adds enemies and decorative exits. See [current population and persistence rules](DREAMS_POPULATION.md). Generator-8 floors retain their saved paused-loot behavior. The implementation details below describe the historical loot prototype.
 
 ## Stage A: loot
 
