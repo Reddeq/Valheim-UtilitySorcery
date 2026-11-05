@@ -40,6 +40,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal readonly int[] rotations;
         internal bool startAllowed, branchOnly;
         internal int minimumDepth;
+        internal float exitOffset=1.2f;
         internal bool Allows(int turn)=>Array.IndexOf(rotations,turn)>=0;
         internal bool exitAllowed = true;
         internal DreamRoomDefinition(string id,string prefab,Room.Theme theme,DreamPoint size,float weight,DreamPort[] ports,
@@ -97,10 +98,10 @@ namespace ReddeqsUtilitySorcery.Dreams
     // Pure cardinal geometry. The same saved placements are used on every peer.
     internal static class DreamFloorPlanner
     {
-        internal const int GeneratorVersion = 5, CatalogVersion = 1;
+        internal const int GeneratorVersion = 6, CatalogVersion = 2;
         private const float SavedAdapterLength = 6;
         internal const float RegionHalfSize = 128;
-        internal static DreamRoomDefinition[] Catalog => DreamCatalogData.Legacy.Rooms;
+        internal static DreamRoomDefinition[] Catalog => DreamCatalogData.Current.Rooms;
         internal static DreamRoomDefinition Definition(string id) => DreamCatalogData.Current.Room(id);
         internal static DreamPoint P(float x, float y, float z) => DreamPort.P(x,y,z);
         internal static DreamPoint Add(DreamPoint a, DreamPoint b) => P(a.x+b.x,a.y+b.y,a.z+b.z);
@@ -151,7 +152,9 @@ namespace ReddeqsUtilitySorcery.Dreams
             baseSeed^=unchecked((ulong)GeneratorVersion*0xD6E8FEB86659FD93UL^(ulong)CatalogVersion*0xA0761D6478BD642FUL);
             var themes=Catalog.Select(d=>d.theme).Distinct().ToArray();
             var theme=themes[new DreamRandom(baseSeed).Next(themes.Length)];
-            var options=Catalog.Where(d=>d.theme==theme).ToArray();var entrance=options[0];
+            var options=Catalog.Where(d=>d.theme==theme).ToArray();
+            var starts=options.Where(d=>d.startAllowed).OrderBy(d=>d.id,StringComparer.Ordinal).ToArray();
+            var entrance=starts[new DreamRandom(baseSeed^0xE7037ED1A0B428DBUL).Next(starts.Length)];
             for(int attempt=0;attempt<24;attempt++)
             {
                 var rng=new DreamRandom(unchecked(baseSeed+(ulong)attempt*0x9E3779B97F4A7C15UL));
@@ -160,7 +163,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                 int target=measurementCount>0?measurementCount:6+rng.Next(5);
                 int mainCount=measurementCount>0?Math.Min(12,target/2+1):Math.Min(target-1,5+rng.Next(3)),mainDepth=mainCount-1;
                 var open=new List<(int room,int port)>();
-                for(int p=0;p<entrance.ports.Length;p++)open.Add((0,p));
+                void Open(int room,DreamRoomDefinition definition,int port)
+                {
+                    if(definition.ports[port].connectable) open.Add((room,port));
+                    else result.caps.Add(new DreamCap {room=room,port=port});
+                }
+                for(int p=0;p<entrance.ports.Length;p++)Open(0,entrance,p);
                 for(int tries=0;result.rooms.Count<target && tries<(measurementCount>0?5000:500) && open.Count>0;tries++)
                 {
                     bool main=result.rooms.Count<mainCount;
@@ -169,14 +177,15 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if(eligible.Length==0)break;
                     int selected=eligible[rng.Next(eligible.Length)];var source=open[selected];var parent=result.rooms[source.room];
                     var candidates=options.Where(d=>(result.rooms.Count!=1 || d.kind==DreamRoomKind.Room)
-                        && (!main || result.rooms.Count!=mainCount-1 || d.exitAllowed)).ToArray();
+                        && Depth(result,source.room)+1>=d.minimumDepth
+                        && (!main || !d.branchOnly && (result.rooms.Count==mainCount-1 ? d.exitAllowed : d.ports.Count(p=>p.connectable)>=2))).ToArray();
                     if(candidates.Length==0)break;
                     double ticket=rng.Next(1000000)/1000000.0*candidates.Sum(d=>Weight(result,parent,d));
                     var def=candidates[0];
                     foreach(var option in candidates){ticket-=Weight(result,parent,option);if(ticket<0){def=option;break;}}
                     int port=rng.Next(def.ports.Length);
                     var parentDef=Definition(parent.room);var from=parentDef.ports[source.port];var to=def.ports[port];
-                    if(from.type!=to.type || Math.Min(from.width,to.width)<1.2f || Math.Min(from.height,to.height)<2){result.rejected++;continue;}
+                    if(!to.connectable || from.type!=to.type || Math.Abs(from.width-to.width)>.001f || Math.Abs(from.height-to.height)>.001f || Math.Min(from.width,to.width)<1.2f || Math.Min(from.height,to.height)<2){result.rejected++;continue;}
                     int direction=(parent.turn+from.outward)%4,turn=(direction+2-to.outward+4)%4;
                     if(!def.Allows(turn)){result.rejected++;continue;}
                     var placement=new DreamPlacement {room=def.id,turn=turn,position=Sub(Port(parent,source.port),Rotate(to.point,turn)),
@@ -184,14 +193,14 @@ namespace ReddeqsUtilitySorcery.Dreams
                     var box=Box(placement);
                     if(!InRegion(box) || result.rooms.Any(r=>Box(r).Intersects(box))){result.rejected++;continue;}
                     result.rooms.Add(placement);int index=result.rooms.Count-1;open.RemoveAt(selected);
-                    for(int i=0;i<def.ports.Length;i++)if(i!=port)open.Add((index,i));
+                    for(int i=0;i<def.ports.Length;i++)if(i!=port)Open(index,def,i);
                 }
                 if(result.rooms.Count<target)continue;
-                result.exit=mainCount-1;result.caps=open.Select(c=>new DreamCap {room=c.room,port=c.port}).ToList();
+                result.exit=mainCount-1;result.caps.AddRange(open.Select(c=>new DreamCap {room=c.room,port=c.port}));
                 result.spawn=P(0,.2f,0);
                 var last=result.rooms[result.exit];var localFloor=Definition(last.room).ports[0].point.y;
-                result.next=Add(last.position,Rotate(P(0,localFloor+.1f,1.2f),last.turn));
-                result.wake=Add(last.position,Rotate(P(0,localFloor+.1f,-1.2f),last.turn));
+                result.next=Add(last.position,Rotate(P(0,localFloor+.1f,Definition(last.room).exitOffset),last.turn));
+                result.wake=Add(last.position,Rotate(P(0,localFloor+.1f,-Definition(last.room).exitOffset),last.turn));
                 result.bounds=Bounds(result);if(!InRegion(result.bounds))continue;
                 ValidateCore(result,measurementCount>0?measurementCount:10);return result;
             }
@@ -225,10 +234,13 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private static void ValidateCore(DreamFloorLayout layout,int maximumRooms)
         {
-            if(layout==null || layout.version!=1 || (layout.generator<1 || layout.generator>GeneratorVersion) || layout.catalog!=CatalogVersion || layout.floor<1
+            if(layout==null || layout.version!=1 || (layout.generator<1 || layout.generator>GeneratorVersion) || !(layout.generator<=5 ? layout.catalog==1 : layout.catalog==CatalogVersion) || layout.floor<1
                 || layout.rooms==null || layout.rooms.Count<6 || layout.rooms.Count>maximumRooms || layout.exit<1 || layout.exit>=layout.rooms.Count
                 || layout.caps==null || layout.bounds==null || !layout.bounds.min.Finite || !layout.bounds.max.Finite
                 || !layout.spawn.Finite || !layout.next.Finite || !layout.wake.Finite) throw new InvalidDataException("Unsupported dream layout.");
+            var definitions=layout.catalog==1?DreamCatalogData.Legacy:DreamCatalogData.Current;
+            foreach(var placement in layout.rooms) definitions.Room(placement?.room);
+            if(layout.catalog>=2 && !Definition(layout.rooms[0].room).startAllowed) throw new InvalidDataException("Invalid start room role.");
             var used=new HashSet<string>(); var links=new List<DreamVolume>();
             for(int i=0;i<layout.rooms.Count;i++)
             {
@@ -241,7 +253,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                         || !used.Add(p.parent+":"+p.parentPort) || !used.Add(i+":"+p.port)) throw new InvalidDataException("Invalid room graph.");
                     var parent=layout.rooms[p.parent]; var a=Definition(parent.room).ports[p.parentPort]; var b=Definition(p.room).ports[p.port];
                     var delta=Sub(Port(p,p.port),Port(parent,p.parentPort)); var dir=Direction(parent.turn+a.outward); var gap=layout.generator<3?SavedAdapterLength:0;
-                    if(a.type!=b.type || (p.turn+b.outward+2)%4!=(parent.turn+a.outward)%4
+                    if(layout.catalog>=2 && (!a.connectable || !b.connectable || Math.Abs(a.width-b.width)>.001f || Math.Abs(a.height-b.height)>.001f
+                        || Depth(layout,i)<Definition(p.room).minimumDepth || Definition(parent.room).branchOnly)
+                        || a.type!=b.type || (p.turn+b.outward+2)%4!=(parent.turn+a.outward)%4
                         || Math.Abs(delta.x-dir.x*gap)>.02 || Math.Abs(delta.y)>.02 || Math.Abs(delta.z-dir.z*gap)>.02)
                         throw new InvalidDataException("Incompatible room connection.");
                     if(layout.generator<3)
@@ -269,8 +283,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                 throw new InvalidDataException("Invalid floor bounds or anchors.");
             var exitRoom=layout.rooms[layout.exit];
             var floorY=Definition(exitRoom.room).ports[0].point.y;
-            var expectedNext=Add(exitRoom.position,Rotate(P(0,floorY+.1f,1.2f),exitRoom.turn));
-            var expectedWake=Add(exitRoom.position,Rotate(P(0,floorY+.1f,-1.2f),exitRoom.turn));
+            var offset=layout.catalog==1?1.2f:Definition(exitRoom.room).exitOffset;
+            var expectedNext=Add(exitRoom.position,Rotate(P(0,floorY+.1f,offset),exitRoom.turn));
+            var expectedWake=Add(exitRoom.position,Rotate(P(0,floorY+.1f,-offset),exitRoom.turn));
             bool Equal(DreamPoint a,DreamPoint b) => Math.Abs(a.x-b.x)<.01 && Math.Abs(a.y-b.y)<.01 && Math.Abs(a.z-b.z)<.01;
             if(!Equal(layout.spawn,P(0,.2f,0)) || !Equal(layout.next,expectedNext) || !Equal(layout.wake,expectedWake)
                 || !Equal(layout.bounds.min,bounds.min) || !Equal(layout.bounds.max,bounds.max))

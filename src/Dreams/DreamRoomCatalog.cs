@@ -103,6 +103,10 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal GameObject Vegvisir { get; private set; }
         internal GameObject Adapter { get; private set; }
         internal DreamRoomCatalog(ManualLogSource log) {this.log=log;Current=this;}
+        private readonly List<(DreamRoomDefinition definition,int version)> pending=new List<(DreamRoomDefinition,int)>();
+        private int prepared;
+        private static string Key(string id,int version)=>version+":"+id;
+        internal static bool LegacyProjection(int catalog)=>catalog==1;
         internal void Poll()
         {
             if(Ready || failed || !DungeonDB.instance) return;
@@ -113,7 +117,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                     var rooms=DungeonDB.GetRooms();
                     if(rooms.Count==0) return;
                     loadStarted=Stopwatch.GetTimestamp();
-                    foreach(var def in DreamFloorPlanner.Catalog.Concat(DreamEndCaps.Catalog))
+                    pending.AddRange(DreamCatalogData.Legacy.Rooms.Concat(DreamCatalogData.Legacy.EndCaps).Select(d=>(d,1)));
+                    pending.AddRange(DreamFloorPlanner.Catalog.Concat(DreamEndCaps.Catalog).Select(d=>(d,2)));
+                    foreach(var def in pending.Select(p=>p.definition).GroupBy(d=>d.id).Select(g=>g.First()))
                     {
                         var data=rooms.SingleOrDefault(r=>r.m_prefab.Name==def.prefab)
                             ?? throw new InvalidOperationException("Missing allowlisted room: "+def.id);
@@ -126,16 +132,18 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if(Time.realtimeSinceStartup>deadline) throw new InvalidOperationException("Native room SoftReference load timed out.");
                     return;
                 }
-                LoadWaitMs=(Stopwatch.GetTimestamp()-loadStarted)*1000d/Stopwatch.Frequency;
-                long preparing=Stopwatch.GetTimestamp();
-                var veg=Jotunn.Managers.PrefabManager.Instance.GetPrefab("Vegvisir_Bonemass");
-                if(!veg) throw new InvalidOperationException("Native Vegvisir_Bonemass prefab unavailable.");
-                container=new GameObject("UtilitySorcery Dream geometry catalog"); container.SetActive(false);
-                UnityEngine.Object.DontDestroyOnLoad(container);
-                foreach(var def in DreamFloorPlanner.Catalog.Concat(DreamEndCaps.Catalog))
+                if(!container)
                 {
+                    LoadWaitMs=(Stopwatch.GetTimestamp()-loadStarted)*1000d/Stopwatch.Frequency;
+                    container=new GameObject("UtilitySorcery Dream geometry catalog"); container.SetActive(false);
+                    UnityEngine.Object.DontDestroyOnLoad(container);
+                }
+                long preparing=Stopwatch.GetTimestamp();
+                if(prepared<pending.Count)
+                {
+                    var work=pending[prepared];var def=work.definition;
                     var source=references[def.id].Asset; var room=source.GetComponent<Room>();
-                    if(!room || (DreamEndCaps.Catalog.Contains(def) && !room.m_endCap) || room.m_size.x!=def.size.x || room.m_size.y!=def.size.y || room.m_size.z!=def.size.z
+                    if(!room || (def.kind==DreamRoomKind.EndCap && !room.m_endCap) || room.m_size.x!=def.size.x || room.m_size.y!=def.size.y || room.m_size.z!=def.size.z
                         || (room.m_theme & def.theme)==0)
                         throw new InvalidOperationException("Native room metadata changed: "+def.id);
                     var ports=room.GetConnections().OrderBy(c=>c.name,StringComparer.Ordinal).ToArray();
@@ -147,18 +155,25 @@ namespace ReddeqsUtilitySorcery.Dreams
                         if(Vector3.Distance(point,def.ports[p].point)>.02f || Vector3.Dot(-inward,DreamFloorPlanner.Direction(def.ports[p].outward))<.999f
                             || ports[p].m_type!=def.ports[p].type) throw new InvalidOperationException("Native portal changed: "+def.id);
                     }
-                    var clean=DreamGeometry.Project(source.transform,container.transform);
+                    var clean=DreamGeometry.Project(source.transform,container.transform,restored:!LegacyProjection(work.version));
                     if(clean.GetComponentsInChildren<Collider>(true).Length==0) throw new InvalidOperationException("No structural colliders: "+def.id);
-                    geometry.Add(def.id,clean);
+                    geometry.Add(Key(def.id,work.version),clean);prepared++;
+                    if(DreamPreparationProfile.Enabled) log.LogInfo("[DreamProjection] catalog="+work.version+" id="+def.id
+                        +" objects="+clean.GetComponentsInChildren<Transform>(true).Length+" meshes="+clean.GetComponentsInChildren<MeshRenderer>(true).Length
+                        +" colliders="+clean.GetComponentsInChildren<Collider>(true).Length+" lights="+clean.GetComponentsInChildren<Light>(true).Length);
+                    PreparationMs+=(Stopwatch.GetTimestamp()-preparing)*1000d/Stopwatch.Frequency;
+                    return;
                 }
+                var veg=Jotunn.Managers.PrefabManager.Instance.GetPrefab("Vegvisir_Bonemass");
+                if(!veg) throw new InvalidOperationException("Native Vegvisir_Bonemass prefab unavailable.");
                 Vegvisir=DreamExitPresentation.Rune(DreamGeometry.Project(veg.transform,container.transform,true),container.transform);
                 Adapter=DreamRoom.CreateAdapter(container.transform);
-                PreparationMs=(Stopwatch.GetTimestamp()-preparing)*1000d/Stopwatch.Frequency;
-                Ready=true;log.LogInfo("[DreamFloor] Loaded "+DreamFloorPlanner.Catalog.Length+" native rooms and "+DreamEndCaps.Catalog.Length+" native endcaps; geometry catalog "+DreamFloorPlanner.CatalogVersion+" ready.");
+                PreparationMs+=(Stopwatch.GetTimestamp()-preparing)*1000d/Stopwatch.Frequency;
+                Ready=true;log.LogInfo("[DreamFloor] Loaded "+DreamFloorPlanner.Catalog.Length+" native rooms and "+DreamEndCaps.Catalog.Length+" native endcaps; geometry catalog "+DreamFloorPlanner.CatalogVersion+" ready (historical v1 retained).");
             }
             catch(Exception error) {failed=true;log.LogError("[DreamFloor] Catalog unavailable; entry stays closed: "+error);}
         }
-        internal GameObject Instantiate(string id,Transform parent) => UnityEngine.Object.Instantiate(geometry[id],parent,false);
+        internal GameObject Instantiate(string id,Transform parent,int version) => UnityEngine.Object.Instantiate(geometry[Key(id,version)],parent,false);
         public void Dispose()
         {
             if(container) UnityEngine.Object.Destroy(container);

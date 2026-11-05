@@ -174,7 +174,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 foreach (var room in Layout.rooms)
                 {
-                    var model = catalog.Instantiate(room.room, transform);
+                    var model = catalog.Instantiate(room.room, transform, Layout.catalog);
                     model.transform.localPosition = room.position; model.transform.localRotation = Quaternion.Euler(0, room.turn * 90, 0);
                 }
 
@@ -195,8 +195,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 foreach (var cap in Layout.caps)
                 {
-                    var placement = DreamEndCaps.Placement(Layout.rooms[cap.room], cap.port);
-                    var model = catalog.Instantiate(placement.room, transform);
+                    var placement = DreamEndCaps.Placement(Layout.rooms[cap.room], cap.port, Layout.catalog);
+                    var model = catalog.Instantiate(placement.room, transform, Layout.catalog);
                     model.transform.localPosition = placement.position; model.transform.localRotation = Quaternion.Euler(0, placement.turn * 90, 0);
                     CapGeometry.Add(model);
                 }

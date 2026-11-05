@@ -284,7 +284,8 @@
       ],
       "startAllowed": false,
       "branchOnly": false,
-      "minimumDepth": 0
+      "minimumDepth": 0,
+      "exitOffset": 3.5
     },
     {
       "id": "sunkencrypt_new_Corridor2",

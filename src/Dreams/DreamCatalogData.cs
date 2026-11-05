@@ -51,6 +51,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     || e.rotations==null || e.rotations.Length==0 || e.rotations.Any(t=>t<0 || t>3)
                     || e.rotations.Distinct().Count()!=e.rotations.Length || e.ports==null || e.ports.Length==0
                     || endcap && e.ports.Length!=1 || e.minimumDepth<0 || e.minimumDepth>6
+                    || e.exitOffset.HasValue && (!DreamPoint.FiniteValue(e.exitOffset.Value) || e.exitOffset.Value<1.2f || e.exitOffset.Value>8)
                     || e.startAllowed && (endcap || e.branchOnly || e.ports.Length<2)
                     || !endcap && e.ports.Length==1 && dto.version>=2 && !e.branchOnly)
                     throw new InvalidDataException("Invalid/duplicate dream room metadata: "+e?.id);
@@ -63,7 +64,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                         throw new InvalidDataException("Invalid dream connection: "+e.id);
                     ports.Add(new DreamPort(port.point.x,port.point.y,port.point.z,port.outward,port.type,port.width,port.height) {connectable=port.connectable??true});
                 }
-                return new DreamRoomDefinition(e.id,e.prefab,theme,e.size,e.weight,ports.ToArray(),kind,e.exitAllowed,e.rotations) {startAllowed=e.startAllowed,branchOnly=e.branchOnly,minimumDepth=e.minimumDepth};
+                return new DreamRoomDefinition(e.id,e.prefab,theme,e.size,e.weight,ports.ToArray(),kind,e.exitAllowed,e.rotations) {startAllowed=e.startAllowed,branchOnly=e.branchOnly,minimumDepth=e.minimumDepth,exitOffset=e.exitOffset??1.2f};
             }
             var rooms=dto.rooms.Select(e=>Read(e,false)).ToArray();var caps=dto.endcaps.Select(e=>Read(e,true)).ToArray();
             if(caps.GroupBy(c=>new {c.theme,c.ports[0].type}).Any(g=>g.Count()!=1)
@@ -84,6 +85,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             [DataMember] public bool startAllowed {get;set;}
             [DataMember] public bool branchOnly {get;set;}
             [DataMember] public int minimumDepth {get;set;}
+            [DataMember] public float? exitOffset {get;set;}
             [DataMember(IsRequired=true)] public string id {get;set;}
             [DataMember(IsRequired=true)] public string prefab {get;set;}
             [DataMember(IsRequired=true)] public string theme {get;set;}
@@ -96,7 +98,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         [DataContract] private sealed class Port
         {
-            [DataMember] public bool? connectable;
+            [DataMember] public bool? connectable {get;set;}
             [DataMember(IsRequired=true)] public DreamPoint point {get;set;}
             [DataMember(IsRequired=true)] public int outward {get;set;}
             [DataMember(IsRequired=true)] public string type {get;set;}
