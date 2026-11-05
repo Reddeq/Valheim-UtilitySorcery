@@ -73,6 +73,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             private static void Prefix(ref UnityEngine.Vector3 point)
             {
+                if (DreamRoomShowroom.Current?.SavePosition is UnityEngine.Vector3 showroomOrigin) { point = showroomOrigin; return; }
                 var context = DreamCharacterContext.Current;
                 if (context != null) point = context.Real.position;
                 else if (DreamRunManager.Current && DreamRunManager.Current.OrdinarySavePosition is UnityEngine.Vector3 ordinary) point = ordinary;

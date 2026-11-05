@@ -45,6 +45,7 @@ namespace ReddeqsUtilitySorcery
         private SorceryDust sorceryDust;
         private DreamDungeonBuilder dreamDungeon;
         private DreamRunManager dreamRuns;
+        private DreamRoomShowroom dreamShowroom;
         private DreamRunUI dreamUI;
         private DreamPotion dreamPotion;
         private SorceryUI sorceryUI;
@@ -90,6 +91,8 @@ namespace ReddeqsUtilitySorcery
                 var progression = new SorceryPersistence(Logger);
                 dreamRuns = gameObject.AddComponent<DreamRunManager>();
                 dreamRuns.Initialize(progression, () => config.EnableDebugCommands.Value, Logger);
+                dreamShowroom = gameObject.AddComponent<DreamRoomShowroom>();
+                dreamShowroom.Initialize(() => config.DebugMode.Value, Logger);
                 var levelRules = new LevelProgressionRules(Config);
                 AbilityBalanceRuntime.Initialize(progression, skills);
                 concentration = gameObject.AddComponent<Concentration.ConcentrationService>();
@@ -245,6 +248,7 @@ namespace ReddeqsUtilitySorcery
 
         private void Shutdown()
         {
+            if (dreamShowroom) { DestroyImmediate(dreamShowroom); dreamShowroom = null; }
             if (dreamAmbient) { dreamAmbient.enabled = false; DestroyImmediate(dreamAmbient); dreamAmbient = null; }
             if (dreamMusic) { dreamMusic.enabled = false; DestroyImmediate(dreamMusic); dreamMusic = null; }
             if (dreamUI) { DestroyImmediate(dreamUI); dreamUI = null; }

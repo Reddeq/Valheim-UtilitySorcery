@@ -184,14 +184,14 @@ namespace ReddeqsUtilitySorcery.Dreams
         private static class PortalReadiness
         {
             private static void Prefix(Player __instance, float dt)
-            { DreamRunManager.Current?.Teleport.Gate(__instance, dt); }
+            { DreamRunManager.Current?.Teleport.Gate(__instance, dt); DreamRoomShowroom.Current?.Teleport.Gate(__instance, dt); }
         }
         [HarmonyPatch(typeof(Player), "TakeInput")]
         private static class TransitionInput
         {
             private static bool Prefix(Player __instance, ref bool __result)
             {
-                var service = DreamRunManager.Current?.Teleport;
+                var service = DreamRoomShowroom.Current?.Teleport.Protected == true ? DreamRoomShowroom.Current.Teleport : DreamRunManager.Current?.Teleport;
                 if (service == null || !service.Protected || service.Player != __instance) return true;
                 __result = false;
                 return false;
@@ -204,6 +204,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             private static bool Prefix(Character __instance)
             {
+                if (DreamRoomShowroom.Current && DreamRoomShowroom.Current.Busy && __instance == Player.m_localPlayer) return false;
                 var service = DreamRunManager.Current?.Teleport;
                 return service == null || !service.Protected || service.Player != __instance;
             }

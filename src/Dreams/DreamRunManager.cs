@@ -80,7 +80,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             catch { contentPending = false; SuspendAndReturn(false); throw; }
         }
         internal bool CanResume => initialized && !brokenArchive && run != null && run.state == DreamRunState.Suspended;
-        internal bool CanConsume(Player local) => PlayerAuthority.IsLocalOwner(local) && context == null && !returning;
+        internal bool CanOpenShowroom => initialized && !brokenArchive && context == null && !returning && !entering && pending == null && !Teleport.Protected;
+        internal bool CanConsume(Player local) => PlayerAuthority.IsLocalOwner(local) && context == null && !returning && !(DreamRoomShowroom.Current && DreamRoomShowroom.Current.Busy);
         internal Vector3? OrdinarySavePosition => returning && run != null ? (Vector3?)run.origin : null;
         internal void Initialize(SorceryPersistence progression, Func<bool> debugEnabled, ManualLogSource log)
         { this.debugEnabled = debugEnabled; this.progression = progression; this.log = log; Current = this; }
@@ -202,6 +203,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal bool RequestBed(Bed source, Player local)
         {
+            if (DreamRoomShowroom.Current && DreamRoomShowroom.Current.Busy) return true;
             if (!PlayerAuthority.IsLocalOwner(local)) return false;
             if (local != player || !initialized || brokenArchive || context != null || pending != null || !source || !source.m_spawnPoint
                 || local.IsDead() || local.GetHealth() <= 0 || local.IsTeleporting() || local.IsAttached() || local.InCutscene()
@@ -440,6 +442,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal void DebugCommand(string operation)
         {
+            if (DreamRoomShowroom.Current && DreamRoomShowroom.Current.Busy) return;
             if (operation == "recover") { SuspendAndReturn(); return; }
             if (!DebugAllowed) { Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.DebugDenied); return; }
             switch (operation)
