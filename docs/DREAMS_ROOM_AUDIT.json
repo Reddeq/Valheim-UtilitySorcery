@@ -1,6 +1,400 @@
 {
+  "assemblySHA256": "9f959c0396ec4240d47fcbe5d0d062c428cc627244506db5ea567f9d77b2b769",
   "manifestSHA256": "05412f5b184fee919812d36fdbca9ce0704ebd91c5e78cb920a262ce95d1484a",
-  "softRefHash": "\u001a\u0014cСџ\f26349cd2a5c8",
+  "softRefHash": "\u001a\u0014cџ\f26349cd2a5c8",
+  "otherThemes": [
+    {
+      "id": "halfBurried_forestcrypt_entrance_large",
+      "assetID": "03a02c21b3dec334c93b192226e2e537",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 12,
+          "y": 12,
+          "z": 20
+        },
+        "m_theme": 262144,
+        "m_enabled": 1,
+        "m_entrance": 1,
+        "m_endCap": 0,
+        "m_divider": 0,
+        "m_endCapPrio": 0,
+        "m_minPlaceOrder": 0,
+        "m_weight": 1.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "halfBurried_forestcrypt_entrance_small",
+      "assetID": "112e4c0494e48e9468f26b1e0405efad",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 10,
+          "y": 12,
+          "z": 17
+        },
+        "m_theme": 262144,
+        "m_enabled": 1,
+        "m_entrance": 1,
+        "m_endCap": 0,
+        "m_divider": 0,
+        "m_endCapPrio": 0,
+        "m_minPlaceOrder": 0,
+        "m_weight": 1.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "halfBurried_forestcrypt_room_16",
+      "assetID": "2fafc637b92d76447a790584fd018c59",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 16,
+          "y": 8,
+          "z": 16
+        },
+        "m_theme": 262144,
+        "m_enabled": 1,
+        "m_entrance": 0,
+        "m_endCap": 0,
+        "m_divider": 0,
+        "m_endCapPrio": 0,
+        "m_minPlaceOrder": 2,
+        "m_weight": 1.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "halfBurried_forestcrypt_EndCap3",
+      "assetID": "332c1a0eb7c20924782771e187995fe9",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 2,
+          "y": 4,
+          "z": 2
+        },
+        "m_theme": 262144,
+        "m_enabled": 1,
+        "m_entrance": 0,
+        "m_endCap": 1,
+        "m_divider": 0,
+        "m_endCapPrio": 1,
+        "m_minPlaceOrder": 0,
+        "m_weight": 1.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "halfBurried_forestcrypt_EndCap",
+      "assetID": "34c7968a21665304ea4ad66a5f32d2e7",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 2,
+          "y": 4,
+          "z": 0
+        },
+        "m_theme": 262144,
+        "m_enabled": 1,
+        "m_entrance": 0,
+        "m_endCap": 1,
+        "m_divider": 0,
+        "m_endCapPrio": -1,
+        "m_minPlaceOrder": 0,
+        "m_weight": 1.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "forestcrypt_chamber_hildir",
+      "assetID": "35eab3fa430d35c4cae66268640bc9ed",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 20,
+          "y": 12,
+          "z": 20
+        },
+        "m_theme": 512,
+        "m_enabled": 1,
+        "m_entrance": 0,
+        "m_endCap": 0,
+        "m_divider": 0,
+        "m_endCapPrio": 0,
+        "m_minPlaceOrder": 3,
+        "m_weight": 10.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "forestcrypt_EndCap2_hildir",
+      "assetID": "4e64c344711836d4f89ea0f4d237cfea",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 2,
+          "y": 4,
+          "z": 2
+        },
+        "m_theme": 512,
+        "m_enabled": 1,
+        "m_entrance": 0,
+        "m_endCap": 1,
+        "m_divider": 0,
+        "m_endCapPrio": 1,
+        "m_minPlaceOrder": 0,
+        "m_weight": 1.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "halfBurried_forestcrypt_Bend1",
+      "assetID": "4eba09db6edfe2d41bfa4631ac4594d6",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 6,
+          "y": 5,
+          "z": 6
+        },
+        "m_theme": 262144,
+        "m_enabled": 1,
+        "m_entrance": 0,
+        "m_endCap": 0,
+        "m_divider": 0,
+        "m_endCapPrio": 0,
+        "m_minPlaceOrder": 1,
+        "m_weight": 5.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "halfBurried_forestcrypt_room1",
+      "assetID": "76d331a7cbf1f5549ac0dc4d3f3666ff",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 8,
+          "y": 6,
+          "z": 8
+        },
+        "m_theme": 262144,
+        "m_enabled": 1,
+        "m_entrance": 0,
+        "m_endCap": 0,
+        "m_divider": 0,
+        "m_endCapPrio": 0,
+        "m_minPlaceOrder": 2,
+        "m_weight": 1.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "halfBurried_forestcrypt_Corridor2",
+      "assetID": "84fc3bcf34688eb488285f52c13604f8",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 6,
+          "y": 5,
+          "z": 10
+        },
+        "m_theme": 262144,
+        "m_enabled": 1,
+        "m_entrance": 0,
+        "m_endCap": 0,
+        "m_divider": 0,
+        "m_endCapPrio": 0,
+        "m_minPlaceOrder": 2,
+        "m_weight": 1.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "forestcrypt_EndCap3_hildir",
+      "assetID": "8c0db87d8d2e9bb46b583a5ad9659db6",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 2,
+          "y": 4,
+          "z": 2
+        },
+        "m_theme": 512,
+        "m_enabled": 1,
+        "m_entrance": 0,
+        "m_endCap": 1,
+        "m_divider": 0,
+        "m_endCapPrio": 1,
+        "m_minPlaceOrder": 0,
+        "m_weight": 1.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "halfBurried_forestcrypt_EndCap2",
+      "assetID": "97bf64b224ea75b4aaac4b30296b0b82",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 2,
+          "y": 4,
+          "z": 2
+        },
+        "m_theme": 262144,
+        "m_enabled": 1,
+        "m_entrance": 0,
+        "m_endCap": 1,
+        "m_divider": 0,
+        "m_endCapPrio": 1,
+        "m_minPlaceOrder": 0,
+        "m_weight": 1.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "halfBurried_forestcrypt_Bend3",
+      "assetID": "9948ebaf1f5113a4e95757ac2eb5effa",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 6,
+          "y": 5,
+          "z": 6
+        },
+        "m_theme": 262144,
+        "m_enabled": 1,
+        "m_entrance": 0,
+        "m_endCap": 0,
+        "m_divider": 0,
+        "m_endCapPrio": 0,
+        "m_minPlaceOrder": 1,
+        "m_weight": 5.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "halfBurried_forestcrypt_Corridor1",
+      "assetID": "99df5738fbf91dd41b36e2d74103f58f",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 4,
+          "y": 5,
+          "z": 8
+        },
+        "m_theme": 262144,
+        "m_enabled": 1,
+        "m_entrance": 0,
+        "m_endCap": 0,
+        "m_divider": 0,
+        "m_endCapPrio": 0,
+        "m_minPlaceOrder": 0,
+        "m_weight": 1.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "halfBurried_forestcrypt_Bend2",
+      "assetID": "a7bdf1af6ec925c4d8098eb26fb0660c",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 8,
+          "y": 5,
+          "z": 6
+        },
+        "m_theme": 262144,
+        "m_enabled": 1,
+        "m_entrance": 0,
+        "m_endCap": 0,
+        "m_divider": 0,
+        "m_endCapPrio": 0,
+        "m_minPlaceOrder": 4,
+        "m_weight": 1.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "halfBurried_forestcrypt_Corridor4",
+      "assetID": "ab83baddcff8fcb4688e20147838b933",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 6,
+          "y": 5,
+          "z": 10
+        },
+        "m_theme": 262144,
+        "m_enabled": 1,
+        "m_entrance": 0,
+        "m_endCap": 0,
+        "m_divider": 0,
+        "m_endCapPrio": 0,
+        "m_minPlaceOrder": 2,
+        "m_weight": 1.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    },
+    {
+      "id": "halfBurried_forestcrypt_Corridor3",
+      "assetID": "abd8e10469771ba469827cdc8dd49ecd",
+      "flags": {
+        "m_Enabled": 1,
+        "m_size": {
+          "x": 8,
+          "y": 5,
+          "z": 10
+        },
+        "m_theme": 262144,
+        "m_enabled": 1,
+        "m_entrance": 0,
+        "m_endCap": 0,
+        "m_divider": 0,
+        "m_endCapPrio": 0,
+        "m_minPlaceOrder": 2,
+        "m_weight": 1.0,
+        "m_faceCenter": 0,
+        "m_perimeter": 0
+      },
+      "registration": []
+    }
+  ],
   "rooms": [
     {
       "id": "sunkencrypt_new_Corridor1",

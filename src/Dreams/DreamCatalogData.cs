@@ -85,6 +85,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                         throw new InvalidDataException("Invalid dream connection: "+e.id);
                     ports.Add(new DreamPort(port.point.x,port.point.y,port.point.z,port.outward,port.type,port.width,port.height) {connectable=port.connectable??true});
                 }
+                if(e.startAllowed && ports.Count(p=>p.connectable)<2)
+                    throw new InvalidDataException("Start room needs continuing ports: "+e.id);
                 return new DreamRoomDefinition(e.id,e.prefab,theme,e.size,e.weight,ports.ToArray(),kind,e.exitAllowed,e.rotations) {startAllowed=e.startAllowed,branchOnly=e.branchOnly,minimumDepth=e.minimumDepth,exitOffset=e.exitOffset??1.2f};
             }
             var rooms=dto.rooms.Select(e=>Read(e,false)).ToArray();var caps=dto.endcaps.Select(e=>Read(e,true)).ToArray();

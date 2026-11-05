@@ -1,0 +1,738 @@
+{
+  "note": "Offline estimates from serialized active branches; not instantiated Unity component counts or physics timings.",
+  "rooms": [
+    {
+      "id": "forestcrypt_Corridor1",
+      "theme": "ForestCrypt",
+      "historical": true,
+      "before": {
+        "objects": 52,
+        "meshes": 27,
+        "colliders": 16,
+        "lights": 0
+      },
+      "after": {
+        "objects": 52,
+        "meshes": 27,
+        "colliders": 16,
+        "lights": 0
+      },
+      "restored": []
+    },
+    {
+      "id": "forestcrypt_Corridor3",
+      "theme": "ForestCrypt",
+      "historical": true,
+      "before": {
+        "objects": 114,
+        "meshes": 65,
+        "colliders": 40,
+        "lights": 0
+      },
+      "after": {
+        "objects": 114,
+        "meshes": 65,
+        "colliders": 40,
+        "lights": 0
+      },
+      "restored": []
+    },
+    {
+      "id": "sunkencrypt_new_Corridor1",
+      "theme": "SunkenCrypt",
+      "historical": true,
+      "before": {
+        "objects": 157,
+        "meshes": 101,
+        "colliders": 50,
+        "lights": 0
+      },
+      "after": {
+        "objects": 171,
+        "meshes": 103,
+        "colliders": 52,
+        "lights": 2
+      },
+      "restored": [
+        "sunkencrypt_new_Corridor1/CastleKit_groundtorch_green (3)",
+        "sunkencrypt_new_Corridor1/CastleKit_groundtorch_green (3)/New",
+        "sunkencrypt_new_Corridor1/CastleKit_groundtorch_green (3)/_enabled",
+        "sunkencrypt_new_Corridor1/CastleKit_groundtorch_green (3)/_enabled/Point light",
+        "sunkencrypt_new_Corridor1/CastleKit_groundtorch_green (3)/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Corridor1/CastleKit_groundtorch_green (3)/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Corridor1/CastleKit_groundtorch_green (3)/_enabled/fx_Torch_Green/flare",
+        "sunkencrypt_new_Corridor1/CastleKit_groundtorch_green (7)",
+        "sunkencrypt_new_Corridor1/CastleKit_groundtorch_green (7)/New",
+        "sunkencrypt_new_Corridor1/CastleKit_groundtorch_green (7)/_enabled",
+        "sunkencrypt_new_Corridor1/CastleKit_groundtorch_green (7)/_enabled/Point light",
+        "sunkencrypt_new_Corridor1/CastleKit_groundtorch_green (7)/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Corridor1/CastleKit_groundtorch_green (7)/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Corridor1/CastleKit_groundtorch_green (7)/_enabled/fx_Torch_Green/flare"
+      ]
+    },
+    {
+      "id": "forestcrypt_room1",
+      "theme": "ForestCrypt",
+      "historical": true,
+      "before": {
+        "objects": 107,
+        "meshes": 60,
+        "colliders": 38,
+        "lights": 0
+      },
+      "after": {
+        "objects": 114,
+        "meshes": 61,
+        "colliders": 39,
+        "lights": 1
+      },
+      "restored": [
+        "forestcrypt_room1/Props/CastleKit_groundtorch",
+        "forestcrypt_room1/Props/CastleKit_groundtorch/New",
+        "forestcrypt_room1/Props/CastleKit_groundtorch/_enabled",
+        "forestcrypt_room1/Props/CastleKit_groundtorch/_enabled/Point light",
+        "forestcrypt_room1/Props/CastleKit_groundtorch/_enabled/sfx_fire_loop",
+        "forestcrypt_room1/Props/CastleKit_groundtorch/_enabled/fx_Torch_Basic",
+        "forestcrypt_room1/Props/CastleKit_groundtorch/_enabled/fx_Torch_Basic/flare"
+      ]
+    },
+    {
+      "id": "sunkencrypt_new_Room1",
+      "theme": "SunkenCrypt",
+      "historical": true,
+      "before": {
+        "objects": 143,
+        "meshes": 87,
+        "colliders": 42,
+        "lights": 0
+      },
+      "after": {
+        "objects": 179,
+        "meshes": 97,
+        "colliders": 50,
+        "lights": 2
+      },
+      "restored": [
+        "sunkencrypt_new_Room1/Room/podium",
+        "sunkencrypt_new_Room1/Room/podium/LOOT",
+        "sunkencrypt_new_Room1/Room/podium/SunkenKit_int_stair (1)",
+        "sunkencrypt_new_Room1/Room/podium/SunkenKit_int_stair (1)/stair1",
+        "sunkencrypt_new_Room1/Room/podium/SunkenKit_int_stair (1)/GameObject",
+        "sunkencrypt_new_Room1/Room/podium/SunkenKit_int_stair (2)",
+        "sunkencrypt_new_Room1/Room/podium/SunkenKit_int_stair (2)/stair1",
+        "sunkencrypt_new_Room1/Room/podium/SunkenKit_int_stair (2)/GameObject",
+        "sunkencrypt_new_Room1/Room/podium/SunkenKit_int_floor_2x2",
+        "sunkencrypt_new_Room1/Room/podium/SunkenKit_int_floor_2x2/high",
+        "sunkencrypt_new_Room1/Room/podium/SunkenKit_int_floor_2x2/low",
+        "sunkencrypt_new_Room1/Room/podium/CastleKit_groundtorch_green",
+        "sunkencrypt_new_Room1/Room/podium/CastleKit_groundtorch_green/New",
+        "sunkencrypt_new_Room1/Room/podium/CastleKit_groundtorch_green/_enabled",
+        "sunkencrypt_new_Room1/Room/podium/CastleKit_groundtorch_green/_enabled/Point light",
+        "sunkencrypt_new_Room1/Room/podium/CastleKit_groundtorch_green/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Room1/Room/podium/CastleKit_groundtorch_green/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Room1/Room/podium/CastleKit_groundtorch_green/_enabled/fx_Torch_Green/flare",
+        "sunkencrypt_new_Room1/Room/podium/CastleKit_groundtorch_green (2)",
+        "sunkencrypt_new_Room1/Room/podium/CastleKit_groundtorch_green (2)/New",
+        "sunkencrypt_new_Room1/Room/podium/CastleKit_groundtorch_green (2)/_enabled",
+        "sunkencrypt_new_Room1/Room/podium/CastleKit_groundtorch_green (2)/_enabled/Point light",
+        "sunkencrypt_new_Room1/Room/podium/CastleKit_groundtorch_green (2)/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Room1/Room/podium/CastleKit_groundtorch_green (2)/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Room1/Room/podium/CastleKit_groundtorch_green (2)/_enabled/fx_Torch_Green/flare",
+        "sunkencrypt_new_Room1/Room/podium/SunkenKit_int_floor_2x2 (2)",
+        "sunkencrypt_new_Room1/Room/podium/SunkenKit_int_floor_2x2 (2)/high",
+        "sunkencrypt_new_Room1/Room/podium/SunkenKit_int_floor_2x2 (2)/low",
+        "sunkencrypt_new_Room1/props/swampmud",
+        "sunkencrypt_new_Room1/props/swampmud/mudfloor",
+        "sunkencrypt_new_Room1/props/swampmud/mudfloor/dirtfloor",
+        "sunkencrypt_new_Room1/props/swampmud/mudfloor/GameObject",
+        "sunkencrypt_new_Room1/props/swampmud (1)",
+        "sunkencrypt_new_Room1/props/swampmud (1)/mudfloor",
+        "sunkencrypt_new_Room1/props/swampmud (1)/mudfloor/dirtfloor",
+        "sunkencrypt_new_Room1/props/swampmud (1)/mudfloor/GameObject"
+      ]
+    },
+    {
+      "id": "sunkencrypt_new_Corridor2",
+      "theme": "SunkenCrypt",
+      "historical": true,
+      "before": {
+        "objects": 99,
+        "meshes": 63,
+        "colliders": 31,
+        "lights": 0
+      },
+      "after": {
+        "objects": 123,
+        "meshes": 67,
+        "colliders": 34,
+        "lights": 3
+      },
+      "restored": [
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (5)",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (5)/New",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (5)/_enabled",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (5)/_enabled/Point light",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (5)/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (5)/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (5)/_enabled/fx_Torch_Green/flare",
+        "sunkencrypt_new_Corridor2/waterflow (1)",
+        "sunkencrypt_new_Corridor2/waterflow (1)/flow",
+        "sunkencrypt_new_Corridor2/waterflow (1)/Particle System",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (6)",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (6)/New",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (6)/_enabled",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (6)/_enabled/Point light",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (6)/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (6)/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (6)/_enabled/fx_Torch_Green/flare",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (7)",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (7)/New",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (7)/_enabled",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (7)/_enabled/Point light",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (7)/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (7)/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Corridor2/CastleKit_groundtorch_green (7)/_enabled/fx_Torch_Green/flare"
+      ]
+    },
+    {
+      "id": "forestcrypt_Bend1",
+      "theme": "ForestCrypt",
+      "historical": false,
+      "before": {
+        "objects": 61,
+        "meshes": 32,
+        "colliders": 21,
+        "lights": 0
+      },
+      "after": {
+        "objects": 61,
+        "meshes": 32,
+        "colliders": 21,
+        "lights": 0
+      },
+      "restored": []
+    },
+    {
+      "id": "forestcrypt_Bend2",
+      "theme": "ForestCrypt",
+      "historical": false,
+      "before": {
+        "objects": 78,
+        "meshes": 42,
+        "colliders": 28,
+        "lights": 0
+      },
+      "after": {
+        "objects": 78,
+        "meshes": 42,
+        "colliders": 28,
+        "lights": 0
+      },
+      "restored": []
+    },
+    {
+      "id": "forestcrypt_Corridor2",
+      "theme": "ForestCrypt",
+      "historical": false,
+      "before": {
+        "objects": 87,
+        "meshes": 48,
+        "colliders": 30,
+        "lights": 0
+      },
+      "after": {
+        "objects": 87,
+        "meshes": 48,
+        "colliders": 30,
+        "lights": 0
+      },
+      "restored": []
+    },
+    {
+      "id": "forestcrypt_EndCap2",
+      "theme": "ForestCrypt",
+      "historical": false,
+      "before": {
+        "objects": 22,
+        "meshes": 13,
+        "colliders": 13,
+        "lights": 0
+      },
+      "after": {
+        "objects": 22,
+        "meshes": 13,
+        "colliders": 13,
+        "lights": 0
+      },
+      "restored": []
+    },
+    {
+      "id": "forestcrypt_EndCap3",
+      "theme": "ForestCrypt",
+      "historical": false,
+      "before": {
+        "objects": 17,
+        "meshes": 7,
+        "colliders": 6,
+        "lights": 0
+      },
+      "after": {
+        "objects": 17,
+        "meshes": 7,
+        "colliders": 6,
+        "lights": 0
+      },
+      "restored": []
+    },
+    {
+      "id": "forestcrypt_new_BurialChamber01",
+      "theme": "ForestCrypt",
+      "historical": false,
+      "before": {
+        "objects": 116,
+        "meshes": 58,
+        "colliders": 49,
+        "lights": 0
+      },
+      "after": {
+        "objects": 116,
+        "meshes": 58,
+        "colliders": 49,
+        "lights": 0
+      },
+      "restored": []
+    },
+    {
+      "id": "forestcrypt_new_BurialChamber02",
+      "theme": "ForestCrypt",
+      "historical": false,
+      "before": {
+        "objects": 162,
+        "meshes": 83,
+        "colliders": 68,
+        "lights": 2
+      },
+      "after": {
+        "objects": 162,
+        "meshes": 83,
+        "colliders": 68,
+        "lights": 2
+      },
+      "restored": []
+    },
+    {
+      "id": "forestcrypt_new_Burialchamber03",
+      "theme": "ForestCrypt",
+      "historical": false,
+      "before": {
+        "objects": 203,
+        "meshes": 116,
+        "colliders": 74,
+        "lights": 0
+      },
+      "after": {
+        "objects": 217,
+        "meshes": 118,
+        "colliders": 76,
+        "lights": 2
+      },
+      "restored": [
+        "forestcrypt_new_Burialchamber03/Props/CastleKit_groundtorch",
+        "forestcrypt_new_Burialchamber03/Props/CastleKit_groundtorch/New",
+        "forestcrypt_new_Burialchamber03/Props/CastleKit_groundtorch/_enabled",
+        "forestcrypt_new_Burialchamber03/Props/CastleKit_groundtorch/_enabled/Point light",
+        "forestcrypt_new_Burialchamber03/Props/CastleKit_groundtorch/_enabled/sfx_fire_loop",
+        "forestcrypt_new_Burialchamber03/Props/CastleKit_groundtorch/_enabled/fx_Torch_Basic",
+        "forestcrypt_new_Burialchamber03/Props/CastleKit_groundtorch/_enabled/fx_Torch_Basic/flare",
+        "forestcrypt_new_Burialchamber03/Props (1)/CastleKit_groundtorch (1)",
+        "forestcrypt_new_Burialchamber03/Props (1)/CastleKit_groundtorch (1)/New",
+        "forestcrypt_new_Burialchamber03/Props (1)/CastleKit_groundtorch (1)/_enabled",
+        "forestcrypt_new_Burialchamber03/Props (1)/CastleKit_groundtorch (1)/_enabled/Point light",
+        "forestcrypt_new_Burialchamber03/Props (1)/CastleKit_groundtorch (1)/_enabled/sfx_fire_loop",
+        "forestcrypt_new_Burialchamber03/Props (1)/CastleKit_groundtorch (1)/_enabled/fx_Torch_Basic",
+        "forestcrypt_new_Burialchamber03/Props (1)/CastleKit_groundtorch (1)/_enabled/fx_Torch_Basic/flare"
+      ]
+    },
+    {
+      "id": "forestcrypt_new_Burialchamber04",
+      "theme": "ForestCrypt",
+      "historical": false,
+      "before": {
+        "objects": 201,
+        "meshes": 115,
+        "colliders": 73,
+        "lights": 0
+      },
+      "after": {
+        "objects": 222,
+        "meshes": 118,
+        "colliders": 76,
+        "lights": 3
+      },
+      "restored": [
+        "forestcrypt_new_Burialchamber04/Props/CastleKit_groundtorch",
+        "forestcrypt_new_Burialchamber04/Props/CastleKit_groundtorch/New",
+        "forestcrypt_new_Burialchamber04/Props/CastleKit_groundtorch/_enabled",
+        "forestcrypt_new_Burialchamber04/Props/CastleKit_groundtorch/_enabled/Point light",
+        "forestcrypt_new_Burialchamber04/Props/CastleKit_groundtorch/_enabled/sfx_fire_loop",
+        "forestcrypt_new_Burialchamber04/Props/CastleKit_groundtorch/_enabled/fx_Torch_Basic",
+        "forestcrypt_new_Burialchamber04/Props/CastleKit_groundtorch/_enabled/fx_Torch_Basic/flare",
+        "forestcrypt_new_Burialchamber04/Props/CastleKit_groundtorch (1)",
+        "forestcrypt_new_Burialchamber04/Props/CastleKit_groundtorch (1)/New",
+        "forestcrypt_new_Burialchamber04/Props/CastleKit_groundtorch (1)/_enabled",
+        "forestcrypt_new_Burialchamber04/Props/CastleKit_groundtorch (1)/_enabled/Point light",
+        "forestcrypt_new_Burialchamber04/Props/CastleKit_groundtorch (1)/_enabled/sfx_fire_loop",
+        "forestcrypt_new_Burialchamber04/Props/CastleKit_groundtorch (1)/_enabled/fx_Torch_Basic",
+        "forestcrypt_new_Burialchamber04/Props/CastleKit_groundtorch (1)/_enabled/fx_Torch_Basic/flare",
+        "forestcrypt_new_Burialchamber04/Props (1)/CastleKit_groundtorch (1)",
+        "forestcrypt_new_Burialchamber04/Props (1)/CastleKit_groundtorch (1)/New",
+        "forestcrypt_new_Burialchamber04/Props (1)/CastleKit_groundtorch (1)/_enabled",
+        "forestcrypt_new_Burialchamber04/Props (1)/CastleKit_groundtorch (1)/_enabled/Point light",
+        "forestcrypt_new_Burialchamber04/Props (1)/CastleKit_groundtorch (1)/_enabled/sfx_fire_loop",
+        "forestcrypt_new_Burialchamber04/Props (1)/CastleKit_groundtorch (1)/_enabled/fx_Torch_Basic",
+        "forestcrypt_new_Burialchamber04/Props (1)/CastleKit_groundtorch (1)/_enabled/fx_Torch_Basic/flare"
+      ]
+    },
+    {
+      "id": "forestcrypt_new_Burialchamber05",
+      "theme": "ForestCrypt",
+      "historical": false,
+      "before": {
+        "objects": 190,
+        "meshes": 106,
+        "colliders": 73,
+        "lights": 0
+      },
+      "after": {
+        "objects": 200,
+        "meshes": 110,
+        "colliders": 77,
+        "lights": 0
+      },
+      "restored": [
+        "forestcrypt_new_Burialchamber05/Treasure",
+        "forestcrypt_new_Burialchamber05/Treasure/Loot",
+        "forestcrypt_new_Burialchamber05/Treasure/stonewall (4)",
+        "forestcrypt_new_Burialchamber05/Treasure/stonewall (4)/stonewall (1)",
+        "forestcrypt_new_Burialchamber05/Treasure/stonewall (6)",
+        "forestcrypt_new_Burialchamber05/Treasure/stonewall (6)/stonewall (1)",
+        "forestcrypt_new_Burialchamber05/Treasure/stonewall (14)",
+        "forestcrypt_new_Burialchamber05/Treasure/stonewall (14)/stonewall (1)",
+        "forestcrypt_new_Burialchamber05/Treasure/stonewall (7)",
+        "forestcrypt_new_Burialchamber05/Treasure/stonewall (7)/stonewall (1)"
+      ]
+    },
+    {
+      "id": "forestcrypt_room_16",
+      "theme": "ForestCrypt",
+      "historical": false,
+      "before": {
+        "objects": 184,
+        "meshes": 103,
+        "colliders": 70,
+        "lights": 0
+      },
+      "after": {
+        "objects": 184,
+        "meshes": 103,
+        "colliders": 70,
+        "lights": 0
+      },
+      "restored": []
+    },
+    {
+      "id": "sunkencrypt_new_Corridor4",
+      "theme": "SunkenCrypt",
+      "historical": false,
+      "before": {
+        "objects": 106,
+        "meshes": 67,
+        "colliders": 33,
+        "lights": 0
+      },
+      "after": {
+        "objects": 119,
+        "meshes": 70,
+        "colliders": 34,
+        "lights": 1
+      },
+      "restored": [
+        "sunkencrypt_new_Corridor4/CastleKit_groundtorch_green (5)",
+        "sunkencrypt_new_Corridor4/CastleKit_groundtorch_green (5)/New",
+        "sunkencrypt_new_Corridor4/CastleKit_groundtorch_green (5)/_enabled",
+        "sunkencrypt_new_Corridor4/CastleKit_groundtorch_green (5)/_enabled/Point light",
+        "sunkencrypt_new_Corridor4/CastleKit_groundtorch_green (5)/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Corridor4/CastleKit_groundtorch_green (5)/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Corridor4/CastleKit_groundtorch_green (5)/_enabled/fx_Torch_Green/flare",
+        "sunkencrypt_new_Corridor4/waterflow (2)",
+        "sunkencrypt_new_Corridor4/waterflow (2)/flow",
+        "sunkencrypt_new_Corridor4/waterflow (2)/Particle System",
+        "sunkencrypt_new_Corridor4/waterflow (3)",
+        "sunkencrypt_new_Corridor4/waterflow (3)/flow",
+        "sunkencrypt_new_Corridor4/waterflow (3)/Particle System"
+      ]
+    },
+    {
+      "id": "sunkencrypt_new_Corridor5",
+      "theme": "SunkenCrypt",
+      "historical": false,
+      "before": {
+        "objects": 113,
+        "meshes": 71,
+        "colliders": 35,
+        "lights": 0
+      },
+      "after": {
+        "objects": 126,
+        "meshes": 74,
+        "colliders": 36,
+        "lights": 1
+      },
+      "restored": [
+        "sunkencrypt_new_Corridor5/waterflow (2)",
+        "sunkencrypt_new_Corridor5/waterflow (2)/flow",
+        "sunkencrypt_new_Corridor5/waterflow (2)/Particle System",
+        "sunkencrypt_new_Corridor5/waterflow (3)",
+        "sunkencrypt_new_Corridor5/waterflow (3)/flow",
+        "sunkencrypt_new_Corridor5/waterflow (3)/Particle System",
+        "sunkencrypt_new_Corridor5/CastleKit_groundtorch_green (6)",
+        "sunkencrypt_new_Corridor5/CastleKit_groundtorch_green (6)/New",
+        "sunkencrypt_new_Corridor5/CastleKit_groundtorch_green (6)/_enabled",
+        "sunkencrypt_new_Corridor5/CastleKit_groundtorch_green (6)/_enabled/Point light",
+        "sunkencrypt_new_Corridor5/CastleKit_groundtorch_green (6)/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Corridor5/CastleKit_groundtorch_green (6)/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Corridor5/CastleKit_groundtorch_green (6)/_enabled/fx_Torch_Green/flare"
+      ]
+    },
+    {
+      "id": "sunkencrypt_new_Endcap1",
+      "theme": "SunkenCrypt",
+      "historical": false,
+      "before": {
+        "objects": 26,
+        "meshes": 13,
+        "colliders": 7,
+        "lights": 0
+      },
+      "after": {
+        "objects": 27,
+        "meshes": 13,
+        "colliders": 7,
+        "lights": 0
+      },
+      "restored": [
+        "sunkencrypt_new_Endcap1/swampmud"
+      ]
+    },
+    {
+      "id": "sunkencrypt_new_Endcap2",
+      "theme": "SunkenCrypt",
+      "historical": false,
+      "before": {
+        "objects": 23,
+        "meshes": 13,
+        "colliders": 6,
+        "lights": 0
+      },
+      "after": {
+        "objects": 27,
+        "meshes": 14,
+        "colliders": 7,
+        "lights": 0
+      },
+      "restored": [
+        "sunkencrypt_new_Endcap2/swampmud",
+        "sunkencrypt_new_Endcap2/swampmud/mudfloor",
+        "sunkencrypt_new_Endcap2/swampmud/mudfloor/dirtfloor",
+        "sunkencrypt_new_Endcap2/swampmud/mudfloor/GameObject"
+      ]
+    },
+    {
+      "id": "sunkencrypt_new_Room2",
+      "theme": "SunkenCrypt",
+      "historical": false,
+      "before": {
+        "objects": 150,
+        "meshes": 88,
+        "colliders": 44,
+        "lights": 0
+      },
+      "after": {
+        "objects": 165,
+        "meshes": 91,
+        "colliders": 47,
+        "lights": 1
+      },
+      "restored": [
+        "sunkencrypt_new_Room2/Room/podium/CastleKit_groundtorch_green (1)",
+        "sunkencrypt_new_Room2/Room/podium/CastleKit_groundtorch_green (1)/New",
+        "sunkencrypt_new_Room2/Room/podium/CastleKit_groundtorch_green (1)/_enabled",
+        "sunkencrypt_new_Room2/Room/podium/CastleKit_groundtorch_green (1)/_enabled/Point light",
+        "sunkencrypt_new_Room2/Room/podium/CastleKit_groundtorch_green (1)/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Room2/Room/podium/CastleKit_groundtorch_green (1)/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Room2/Room/podium/CastleKit_groundtorch_green (1)/_enabled/fx_Torch_Green/flare",
+        "sunkencrypt_new_Room2/props/swampmud",
+        "sunkencrypt_new_Room2/props/swampmud/mudfloor",
+        "sunkencrypt_new_Room2/props/swampmud/mudfloor/dirtfloor",
+        "sunkencrypt_new_Room2/props/swampmud/mudfloor/GameObject",
+        "sunkencrypt_new_Room2/props/swampmud (1)",
+        "sunkencrypt_new_Room2/props/swampmud (1)/mudfloor",
+        "sunkencrypt_new_Room2/props/swampmud (1)/mudfloor/dirtfloor",
+        "sunkencrypt_new_Room2/props/swampmud (1)/mudfloor/GameObject"
+      ]
+    },
+    {
+      "id": "sunkencrypt_new_Room3",
+      "theme": "SunkenCrypt",
+      "historical": false,
+      "before": {
+        "objects": 187,
+        "meshes": 115,
+        "colliders": 60,
+        "lights": 0
+      },
+      "after": {
+        "objects": 216,
+        "meshes": 120,
+        "colliders": 65,
+        "lights": 3
+      },
+      "restored": [
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (2)",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (2)/New",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (2)/_enabled",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (2)/_enabled/Point light",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (2)/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (2)/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (2)/_enabled/fx_Torch_Green/flare",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (3)",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (3)/New",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (3)/_enabled",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (3)/_enabled/Point light",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (3)/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (3)/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (3)/_enabled/fx_Torch_Green/flare",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (4)",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (4)/New",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (4)/_enabled",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (4)/_enabled/Point light",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (4)/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (4)/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Room3/Room/podium/CastleKit_groundtorch_green (4)/_enabled/fx_Torch_Green/flare",
+        "sunkencrypt_new_Room3/props/swampmud",
+        "sunkencrypt_new_Room3/props/swampmud/mudfloor",
+        "sunkencrypt_new_Room3/props/swampmud/mudfloor/dirtfloor",
+        "sunkencrypt_new_Room3/props/swampmud/mudfloor/GameObject",
+        "sunkencrypt_new_Room3/props/swampmud (1)",
+        "sunkencrypt_new_Room3/props/swampmud (1)/mudfloor",
+        "sunkencrypt_new_Room3/props/swampmud (1)/mudfloor/dirtfloor",
+        "sunkencrypt_new_Room3/props/swampmud (1)/mudfloor/GameObject"
+      ]
+    },
+    {
+      "id": "sunkencrypt_new_Room4",
+      "theme": "SunkenCrypt",
+      "historical": false,
+      "before": {
+        "objects": 175,
+        "meshes": 108,
+        "colliders": 55,
+        "lights": 0
+      },
+      "after": {
+        "objects": 207,
+        "meshes": 114,
+        "colliders": 61,
+        "lights": 3
+      },
+      "restored": [
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (2)",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (2)/New",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (2)/_enabled",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (2)/_enabled/Point light",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (2)/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (2)/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (2)/_enabled/fx_Torch_Green/flare",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (3)",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (3)/New",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (3)/_enabled",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (3)/_enabled/Point light",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (3)/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (3)/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (3)/_enabled/fx_Torch_Green/flare",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (4)",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (4)/New",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (4)/_enabled",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (4)/_enabled/Point light",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (4)/_enabled/sfx_fire_loop",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (4)/_enabled/fx_Torch_Green",
+        "sunkencrypt_new_Room4/Room/podium/CastleKit_groundtorch_green (4)/_enabled/fx_Torch_Green/flare",
+        "sunkencrypt_new_Room4/props/swampmud (1)",
+        "sunkencrypt_new_Room4/props/swampmud (1)/mudfloor",
+        "sunkencrypt_new_Room4/props/swampmud (1)/mudfloor/dirtfloor",
+        "sunkencrypt_new_Room4/props/swampmud (1)/mudfloor/GameObject",
+        "sunkencrypt_new_Room4/props/swampmud (2)",
+        "sunkencrypt_new_Room4/props/swampmud (2)/mudfloor",
+        "sunkencrypt_new_Room4/props/swampmud (2)/mudfloor/dirtfloor",
+        "sunkencrypt_new_Room4/props/swampmud (2)/mudfloor/GameObject",
+        "sunkencrypt_new_Room4/props/swampmud (2)/mudfloor (1)",
+        "sunkencrypt_new_Room4/props/swampmud (2)/mudfloor (1)/dirtfloor",
+        "sunkencrypt_new_Room4/props/swampmud (2)/mudfloor (1)/GameObject"
+      ]
+    },
+    {
+      "id": "forestcrypt_EndCap",
+      "theme": "ForestCrypt",
+      "historical": true,
+      "before": {
+        "objects": 5,
+        "meshes": 1,
+        "colliders": 1,
+        "lights": 0
+      },
+      "after": {
+        "objects": 5,
+        "meshes": 1,
+        "colliders": 1,
+        "lights": 0
+      },
+      "restored": []
+    },
+    {
+      "id": "sunkencrypt_new_Endcap3",
+      "theme": "SunkenCrypt",
+      "historical": true,
+      "before": {
+        "objects": 32,
+        "meshes": 19,
+        "colliders": 10,
+        "lights": 0
+      },
+      "after": {
+        "objects": 32,
+        "meshes": 19,
+        "colliders": 10,
+        "lights": 0
+      },
+      "restored": []
+    },
+    {
+      "id": "sunkencrypt_new_EndcapWater1",
+      "theme": "SunkenCrypt",
+      "historical": false,
+      "before": {
+        "objects": 26,
+        "meshes": 15,
+        "colliders": 8,
+        "lights": 0
+      },
+      "after": {
+        "objects": 26,
+        "meshes": 15,
+        "colliders": 8,
+        "lights": 0
+      },
+      "restored": []
+    }
+  ]
+}

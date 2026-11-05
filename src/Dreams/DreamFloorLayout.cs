@@ -68,7 +68,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     [DataContract]
     internal sealed class DreamFloorLayout
     {
-        // Schema 1 is the unchanged dungeon contract (including generator 1–4).
+        // Schema 1 is the unchanged dungeon contract, including historical generators.
         // Schema 2 carries a typed arena payload; room fields must be empty.
         [DataMember(EmitDefaultValue = false)] public DreamFloorKind kind;
         [DataMember(EmitDefaultValue = false)] public DreamArenaLayout arena;

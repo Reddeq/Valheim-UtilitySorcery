@@ -56,6 +56,29 @@ internal static class DreamRoomExpansionChecks
         }
         System.Console.WriteLine("Expansion: seeds="+seeds+" themes="+string.Join(",",themes.Select(p=>p.Key+":"+p.Value))+" maxRetry="+maxRetry+" generator_ms="+ticks*1000d/Stopwatch.Frequency
             +" templates="+string.Join(",",templates.OrderBy(p=>p.Key).Select(p=>p.Key+":"+p.Value)));
+        using(var stream=typeof(DreamCatalogData).Assembly.GetManifestResourceStream("UtilitySorcery.Dreams.Rooms"))
+        using(var reader=new StreamReader(stream))
+        {
+            var data=System.Text.Json.Nodes.JsonNode.Parse(reader.ReadToEnd());
+            void Reject(Action<System.Text.Json.Nodes.JsonNode> mutate,string label)
+            {
+                var bad=data.DeepClone();mutate(bad);
+                try {DreamCatalogData.Load(bad.ToJsonString());}
+                catch(InvalidDataException) {check(true,label);return;}
+                throw new Exception("Invalid catalog accepted: "+label);
+            }
+            Reject(n=>{foreach(var room in n["rooms"].AsArray())room["startAllowed"]=false;},"Catalog rejects a theme without a start role");
+            Reject(n=>{foreach(var port in n["rooms"][0]["ports"].AsArray())port["connectable"]=false;},"Catalog rejects a start without continuing ports");
+            Reject(n=>n["rooms"].AsArray().First(r=>r["branchOnly"].GetValue<bool>())["branchOnly"]=false,"Catalog rejects an unclassified one-port room");
+            Reject(n=>n["rooms"][0]["exitOffset"]=100,"Catalog rejects unbounded exit anchors");
+        }
+        var sample=DreamFloorPlanner.Generate(0,1);
+        foreach(var pair in new[]{(5,2),(6,1),(7,2)})
+        {
+            var bad=DreamCodec.Copy(sample);bad.generator=pair.Item1;bad.catalog=pair.Item2;
+            try {DreamFloorPlanner.Validate(bad);throw new Exception("Invalid version pair accepted");}
+            catch(InvalidDataException) {check(true,"Unsupported generator/catalog combination rejected: "+pair);}
+        }
         var original=catalog.ToArray();
         try
         {

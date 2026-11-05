@@ -20,6 +20,17 @@ namespace ReddeqsUtilitySorcery.Dreams
                 for (int seed = 0; seed < 1000; seed++)
                 { var layout = DreamFloorPlanner.Generate(seed, 1); if (layout.rooms.Count == count) { layouts.Add(layout); break; } }
             layouts.Add(DreamFloorPlanner.MeasurementLayout(77, 20)); layouts.Add(DreamFloorPlanner.MeasurementLayout(77, 40));
+            // A bounded native-physics acceptance pass covers every catalog template,
+            // including rare terminal branches. No gallery or persisted run is created.
+            var seen = new HashSet<string>();
+            foreach(var layout in layouts) foreach(var room in layout.rooms) seen.Add(room.room);
+            for(int seed=0;seen.Count<DreamFloorPlanner.Catalog.Length && seed<4096;seed++)
+            {
+                var layout=DreamFloorPlanner.Generate(seed,1);
+                if(!layout.rooms.Exists(r=>!seen.Contains(r.room))) continue;
+                layouts.Add(layout);foreach(var room in layout.rooms)seen.Add(room.room);
+            }
+            Debug.Log("[DreamProfile] catalog coverage="+seen.Count+"/"+DreamFloorPlanner.Catalog.Length+" layouts="+layouts.Count);
             optimizedFirst = !optimizedFirst;
             foreach (var layout in layouts)
             {

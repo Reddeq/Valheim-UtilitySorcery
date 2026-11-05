@@ -18,6 +18,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         private readonly DreamFloorLayout layout; private readonly string mode;
         private double total, readyElapsed; private int frame; private bool success;
         private double worstFrame;
+        private int objects,meshRenderers,colliders,lights;
+        private bool geometryObserved;
         internal int Queries { get; private set; }
         internal DreamPreparationProfile(DreamFloorLayout layout, string mode = "floor", bool force = false, long readyStarted = 0)
         { this.layout = layout; this.mode = layout.kind == DreamFloorKind.Arena ? "arena" : mode; Capture = force || Enabled || layout.kind == DreamFloorKind.Arena; started = Capture ? Stopwatch.GetTimestamp() : 0; this.readyStarted = readyStarted > 0 ? readyStarted : started; }
@@ -38,6 +40,14 @@ namespace ReddeqsUtilitySorcery.Dreams
         { long start = StartQuery(); bool result = Physics.CheckCapsule(a, b, radius, mask, trigger); EndQuery(start); return result; }
         internal bool ColliderRaycast(Collider collider, Ray ray, float distance)
         { long start = StartQuery(); bool result = collider.Raycast(ray, out _, distance); EndQuery(start); return result; }
+        internal void ObserveGeometry(GameObject root)
+        {
+            if(!Capture) return;
+            geometryObserved=true;objects=root.GetComponentsInChildren<Transform>(true).Length;
+            meshRenderers=root.GetComponentsInChildren<MeshRenderer>(true).Length;
+            colliders=root.GetComponentsInChildren<Collider>(true).Length;
+            lights=root.GetComponentsInChildren<Light>(true).Length;
+        }
         internal void ObserveFrame() { if (Capture) worstFrame = Math.Max(worstFrame, Time.unscaledDeltaTime * 1000d); }
         internal void Finish(bool success)
         { if (!Capture) return; total = (Stopwatch.GetTimestamp() - started) * 1000d / Stopwatch.Frequency; readyElapsed = (Stopwatch.GetTimestamp() - readyStarted) * 1000d / Stopwatch.Frequency; this.success = success; frame = Time.frameCount; pending.Add(this); }
@@ -53,6 +63,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var stages = string.Join(" ", Enumerable.Range(0, p.ticks.Length).Select(n => ((DreamStage)n).ToString().ToLowerInvariant() + "_ms=" + Number(p.ticks[n] * 1000d / Stopwatch.Frequency)));
                 var catalog = DreamRoomCatalog.Current;
                 UnityEngine.Debug.Log("[DreamProfile] mode=" + p.mode + " seed=" + p.layout.seed + " rooms=" + (p.layout.rooms?.Count ?? 0) + " ok=" + p.success + " queries=" + p.Queries
+                    + (p.geometryObserved ? " objects="+p.objects+" meshes="+p.meshRenderers+" colliders="+p.colliders+" lights="+p.lights : "")
                     + " " + stages + " work_ms=" + Number(p.ticks.Sum() * 1000d / Stopwatch.Frequency) + " ready_elapsed_ms=" + Number(p.readyElapsed) + " total_ms=" + Number(p.total) + " average_ms=" + Number(samples.Average(s => s.work)) + " worst_ms=" + Number(samples.Max(s => s.work))
                     + " staged_worst_frame_ms=" + Number(p.worstFrame) + " worst_observed_frame_ms=" + Number(samples.Max(s => s.frame)) + " observed_frame_ms=" + Number(Time.unscaledDeltaTime * 1000d) + " catalog_load_wait_ms=" + Number(catalog?.LoadWaitMs ?? 0) + " catalog_prepare_ms=" + Number(catalog?.PreparationMs ?? 0));
             }

@@ -212,6 +212,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 veg.AddComponent<DreamNextFloor>();
                 Block(transform, "Dream wake", (Vector3)Layout.wake + side * DreamExitPresentation.WakeSide + new Vector3(0, .275f, 0), new Vector3(.25f, .55f, .25f), material).AddComponent<DreamExit>();
             }
+            profile.ObserveGeometry(gameObject);
         }
         internal static DreamRoom Measurement(DreamFloorLayout layout, Vector3 position, DreamPreparationProfile profile)
         {
