@@ -22,6 +22,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal readonly int outward;
         internal readonly string type;
         internal readonly float width, height;
+        internal bool connectable=true;
         internal DreamPort(float x, float y, float z, int direction, string type = "", float width = 2, float height = 3)
         { point = P(x, y, z); outward = direction; this.type = type; this.width=width; this.height=height; }
         internal static DreamPoint P(float x, float y, float z) => new DreamPoint { x = x, y = y, z = z };
@@ -37,6 +38,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal readonly float weight;
         internal DreamRoomKind kind;
         internal readonly int[] rotations;
+        internal bool startAllowed, branchOnly;
+        internal int minimumDepth;
         internal bool Allows(int turn)=>Array.IndexOf(rotations,turn)>=0;
         internal bool exitAllowed = true;
         internal DreamRoomDefinition(string id,string prefab,Room.Theme theme,DreamPoint size,float weight,DreamPort[] ports,
@@ -97,7 +100,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal const int GeneratorVersion = 5, CatalogVersion = 1;
         private const float SavedAdapterLength = 6;
         internal const float RegionHalfSize = 128;
-        internal static DreamRoomDefinition[] Catalog => DreamCatalogData.Current.Rooms;
+        internal static DreamRoomDefinition[] Catalog => DreamCatalogData.Legacy.Rooms;
         internal static DreamRoomDefinition Definition(string id) => DreamCatalogData.Current.Room(id);
         internal static DreamPoint P(float x, float y, float z) => DreamPort.P(x,y,z);
         internal static DreamPoint Add(DreamPoint a, DreamPoint b) => P(a.x+b.x,a.y+b.y,a.z+b.z);

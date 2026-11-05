@@ -11,17 +11,19 @@ namespace ReddeqsUtilitySorcery.Dreams
 {
     internal sealed class DreamCatalogData
     {
-        private static readonly Lazy<DreamCatalogData> current=new Lazy<DreamCatalogData>(ReadEmbedded);
+        private static readonly Lazy<DreamCatalogData> current=new Lazy<DreamCatalogData>(()=>ReadEmbedded("UtilitySorcery.Dreams.Rooms"));
         internal static DreamCatalogData Current => current.Value;
+        private static readonly Lazy<DreamCatalogData> legacy=new Lazy<DreamCatalogData>(()=>ReadEmbedded("UtilitySorcery.Dreams.RoomsV1"));
+        internal static DreamCatalogData Legacy => legacy.Value;
         internal readonly DreamRoomDefinition[] Rooms,EndCaps;
         private readonly Dictionary<string,DreamRoomDefinition> byId;
         private DreamCatalogData(DreamRoomDefinition[] rooms,DreamRoomDefinition[] caps)
         {Rooms=rooms;EndCaps=caps;byId=rooms.ToDictionary(d=>d.id,StringComparer.Ordinal);}
         internal DreamRoomDefinition Room(string id) => id!=null && byId.TryGetValue(id,out var room)?room
             :throw new InvalidDataException("Unavailable dream room: "+id);
-        private static DreamCatalogData ReadEmbedded()
+        private static DreamCatalogData ReadEmbedded(string resource)
         {
-            using(var stream=typeof(DreamCatalogData).Assembly.GetManifestResourceStream("UtilitySorcery.Dreams.Rooms"))
+            using(var stream=typeof(DreamCatalogData).Assembly.GetManifestResourceStream(resource))
             {
                 if(stream==null)throw new InvalidDataException("Embedded dream room catalog unavailable.");
                 using(var reader=new StreamReader(stream))return Load(reader.ReadToEnd());
@@ -32,7 +34,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             Catalog dto;
             using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(json)))
                 dto=(Catalog)new DataContractJsonSerializer(typeof(Catalog)).ReadObject(stream);
-            if(dto==null || dto.version!=1 || dto.rooms==null || dto.rooms.Length==0 || dto.endcaps==null || dto.endcaps.Length==0)
+            if(dto==null || (dto.version!=1 && dto.version!=2) || dto.rooms==null || dto.rooms.Length==0 || dto.endcaps==null || dto.endcaps.Length==0)
                 throw new InvalidDataException("Unsupported dream catalog.");
             var ids=new HashSet<string>(StringComparer.Ordinal);
             DreamRoomDefinition Read(Entry e,bool endcap)
@@ -48,7 +50,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                     || !DreamPoint.FiniteValue(e.weight) || e.weight<=0 || e.weight>10000
                     || e.rotations==null || e.rotations.Length==0 || e.rotations.Any(t=>t<0 || t>3)
                     || e.rotations.Distinct().Count()!=e.rotations.Length || e.ports==null || e.ports.Length==0
-                    || endcap && e.ports.Length!=1)
+                    || endcap && e.ports.Length!=1 || e.minimumDepth<0 || e.minimumDepth>6
+                    || e.startAllowed && (endcap || e.branchOnly || e.ports.Length<2)
+                    || !endcap && e.ports.Length==1 && dto.version>=2 && !e.branchOnly)
                     throw new InvalidDataException("Invalid/duplicate dream room metadata: "+e?.id);
                 var ports=new List<DreamPort>();
                 foreach(var port in e.ports)
@@ -57,13 +61,16 @@ namespace ReddeqsUtilitySorcery.Dreams
                         || !DreamPoint.FiniteValue(port.width) || port.width<=0 || !DreamPoint.FiniteValue(port.height) || port.height<=0
                         || Math.Abs(port.point.x)>e.size.x/2+.02f || Math.Abs(port.point.y)>e.size.y/2+.02f || Math.Abs(port.point.z)>e.size.z/2+.02f)
                         throw new InvalidDataException("Invalid dream connection: "+e.id);
-                    ports.Add(new DreamPort(port.point.x,port.point.y,port.point.z,port.outward,port.type,port.width,port.height));
+                    ports.Add(new DreamPort(port.point.x,port.point.y,port.point.z,port.outward,port.type,port.width,port.height) {connectable=port.connectable??true});
                 }
-                return new DreamRoomDefinition(e.id,e.prefab,theme,e.size,e.weight,ports.ToArray(),kind,e.exitAllowed,e.rotations);
+                return new DreamRoomDefinition(e.id,e.prefab,theme,e.size,e.weight,ports.ToArray(),kind,e.exitAllowed,e.rotations) {startAllowed=e.startAllowed,branchOnly=e.branchOnly,minimumDepth=e.minimumDepth};
             }
             var rooms=dto.rooms.Select(e=>Read(e,false)).ToArray();var caps=dto.endcaps.Select(e=>Read(e,true)).ToArray();
-            if(rooms.Select(r=>r.theme).Any(t=>caps.Count(c=>c.theme==t)!=1))
-                throw new InvalidDataException("Each room theme needs exactly one thin native endcap.");
+            if(caps.GroupBy(c=>new {c.theme,c.ports[0].type}).Any(g=>g.Count()!=1)
+                || rooms.Any(r=>r.ports.Any(p=>!caps.Any(c=>c.theme==r.theme && c.ports[0].type==p.type))))
+                throw new InvalidDataException("Each portal profile needs exactly one thin native endcap.");
+            if(dto.version>=2 && rooms.Select(r=>r.theme).Distinct().Any(t=>!rooms.Any(r=>r.theme==t && r.startAllowed)))
+                throw new InvalidDataException("Each room theme needs an explicit start room.");
             return new DreamCatalogData(rooms,caps);
         }
         [DataContract] private sealed class Catalog
@@ -74,6 +81,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         [DataContract] private sealed class Entry
         {
+            [DataMember] public bool startAllowed {get;set;}
+            [DataMember] public bool branchOnly {get;set;}
+            [DataMember] public int minimumDepth {get;set;}
             [DataMember(IsRequired=true)] public string id {get;set;}
             [DataMember(IsRequired=true)] public string prefab {get;set;}
             [DataMember(IsRequired=true)] public string theme {get;set;}
@@ -86,6 +96,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         [DataContract] private sealed class Port
         {
+            [DataMember] public bool? connectable;
             [DataMember(IsRequired=true)] public DreamPoint point {get;set;}
             [DataMember(IsRequired=true)] public int outward {get;set;}
             [DataMember(IsRequired=true)] public string type {get;set;}
