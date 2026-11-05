@@ -161,7 +161,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                             +" areaReady="+(ZNetScene.instance && ZNetScene.instance.IsAreaReady(Teleport.Target)));
                         Teleport.Cancel(); if (returning) RetryReturn(); else SuspendAndReturn(); return;
                     }
-                    if (!player.IsTeleporting() && Teleport.Ready() && Vector3.Distance(player.transform.position, Teleport.Target) < 3)
+                    if (!player.IsTeleporting() && Teleport.Ready() && Vector3.Distance(player.transform.position, Teleport.Target) < 3 && Teleport.Ready(true))
                     {
                         Teleport.InFlight = false;
                         if (returning) FinishReturn();
@@ -306,6 +306,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 }
                 if (operation == "active")
                 {
+                    if (entering && !Teleport.Ready(true)) { SuspendAndReturn(false); return; }
                     entering = false; run.state = DreamRunState.Active; run.confirmed = true;
                     context?.ConsumePermit();
                     Teleport.Release(); DreamPersistence.Store(player, run);
@@ -445,11 +446,15 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 case "profile":
                     DreamPreparationProfile.Enabled=!DreamPreparationProfile.Enabled;
-                    log.LogInfo("[DreamProfile] Capture="+DreamPreparationProfile.Enabled+"; profilebench compares identical native geometry.");break;
+                    log.LogInfo("[DreamProfile] Capture="+DreamPreparationProfile.Enabled);break;
                 case "profilebench":
+#if DREAM_DIAGNOSTICS
                     if (run?.layout?.kind == DreamFloorKind.Arena) log.LogInfo("[DreamProfile] Arena preparation is measured automatically; profilebench compares dungeon geometry.");
                     else if(!Teleport.Protected)DreamProfilingBench.Run(server?.Store,run?.layout);
                     else log.LogWarning("[DreamProfile] Wait for the active transition to finish before benchmarking.");
+#else
+                    log.LogWarning("[DreamProfile] Native dungeon diagnostics require a build with DreamDiagnostics=true.");
+#endif
                     break;
                 case "potion": Request("potion"); break;
                 case "create": if (initialized && context == null && !brokenArchive) Request("create"); break;

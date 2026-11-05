@@ -29,6 +29,8 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--dream-preparation")
+        { DreamPreparationChecks.Run(Check); DreamGraphChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check); DreamArenaIntegrationChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-rooms")
         { DreamRoomExpansionChecks.Run(Check); DreamCatalogChecks.Run(Check); DreamEndCapChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-upgrades")
@@ -77,6 +79,8 @@ internal static class Program
             DreamArenaChecks.Run(Check);
             DreamArenaIntegrationChecks.Run(Check);
             InteractionPromptChecks.Run(Check);
+            DreamPreparationChecks.Run(Check);
+            DreamGraphChecks.Run(Check);
             DreamFloorChecks.Run(Check);
             DreamPersistenceChecks.Run(Check);
             DreamRegionOccupancyChecks.Run(Check);
@@ -86,7 +90,9 @@ internal static class Program
             DreamCatalogChecks.Run(Check);
             DreamRoomExpansionChecks.Run(Check);
             DreamRegionAllocatorChecks.Run(Check);
+#if DREAM_DIAGNOSTICS
             DreamTraversalGridChecks.Run(Check);
+#endif
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
@@ -145,6 +151,8 @@ internal static class Program
         DreamArenaChecks.Run(Check);
         DreamArenaIntegrationChecks.Run(Check);
         InteractionPromptChecks.Run(Check);
+        DreamPreparationChecks.Run(Check);
+        DreamGraphChecks.Run(Check);
         DreamFloorChecks.Run(Check);
         DreamPersistenceChecks.Run(Check);
         DreamRegionOccupancyChecks.Run(Check);
@@ -154,7 +162,9 @@ internal static class Program
         DreamCatalogChecks.Run(Check);
         DreamRoomExpansionChecks.Run(Check);
         DreamRegionAllocatorChecks.Run(Check);
+#if DREAM_DIAGNOSTICS
         DreamTraversalGridChecks.Run(Check);
+#endif
         ConcentrationChecks.Run(Check);
         ZeroLevelProgressionChecks.Run(Check);
         TelekinesisProgressionChecks.Run(Check);

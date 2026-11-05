@@ -39,7 +39,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal ZDO Data { get; private set; }
         internal DreamFloorLayout Layout { get; private set; }
         internal bool Ready { get; private set; }
+#if DREAM_DIAGNOSTICS
         internal readonly System.Collections.Generic.List<GameObject> CapGeometry = new System.Collections.Generic.List<GameObject>();
+#endif
         private bool failed;
         private bool preparing;
         private Coroutine arenaRoutine;
@@ -74,10 +76,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             Data = view.GetZDO();
             if (!Data.GetBool(DreamFloorManager.CompleteTag, false)) return;
             if (preparationStarted == 0) preparationStarted = System.Diagnostics.Stopwatch.GetTimestamp();
-            var catalog = DreamRoomCatalog.Current; catalog?.Poll();
-            if (catalog?.Ready != true) return;
             try
             {
+                var catalog = DreamRoomCatalog.Current; catalog?.Poll();
+                if (catalog?.FailureReason != null) throw new InvalidOperationException(catalog.FailureReason);
+                if (catalog?.Ready != true) return;
                 runId = Data.GetString(DreamFloorManager.RunTag, "");
                 if (Loaded.TryGetValue(runId, out var newer) && newer && newer.Data.GetInt(DreamFloorManager.RevisionTag, 0) > Data.GetInt(DreamFloorManager.RevisionTag, 0))
                 { failed = true; gameObject.SetActive(false); return; }
@@ -92,22 +95,33 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (preparing) arenaRoutine = routine;
                     return;
                 }
-                BuildGeometry(catalog, profile);
-                var id = Data.GetString(DreamFloorManager.RunTag, "");
-                Loaded.TryGetValue(id, out var previous);
-                if (previous && previous != this) previous.gameObject.SetActive(false);
-                using (profile.Measure(DreamStage.Sync)) Physics.SyncTransforms();
-                if (!DreamFloorTraversal.Validate(this, out var failure, profile))
-                {
-                    if (previous && previous != this) previous.gameObject.SetActive(true);
-                    profile.Finish(false);
-                    throw new InvalidOperationException("Physical room traversal validation failed: " + failure);
-                }
-                using (profile.Measure(DreamStage.Atmosphere)) gameObject.AddComponent<DreamAtmosphereController>().Prepare(this);
-                Ready = true; Loaded[id] = this; profile.Finish(true);
+                PrepareDungeon(catalog, profile);
             }
             catch (Exception error)
             { failed = true; FailureReason = error.Message; UnityEngine.Debug.LogError("[UtilitySorcery DreamFloor] Floor geometry unavailable: " + error); }
+        }
+        private void PrepareDungeon(DreamRoomCatalog catalog, DreamPreparationProfile profile)
+        {
+            // Stage the entire floor before publishing Ready or hiding the accepted one.
+            // A construction failure leaves the previous floor available for rollback.
+            var content = new GameObject("Dream dungeon geometry"); content.transform.SetParent(transform, false);
+            bool accepted = false;
+            try
+            {
+                BuildGeometry(catalog, profile, content.transform);
+                using (profile.Measure(DreamStage.Sync)) Physics.SyncTransforms();
+                using (profile.Measure(DreamStage.Colliders)) DreamGeometry.RequireColliders(content, true);
+                using (profile.Measure(DreamStage.Atmosphere)) content.AddComponent<DreamAtmosphereController>().Prepare(this);
+                if (HasNewerLoaded()) throw new InvalidOperationException("A newer floor completed during dungeon preparation.");
+                Loaded.TryGetValue(runId, out var previous);
+                if (previous && previous != this) previous.gameObject.SetActive(false);
+                Ready = true; Loaded[runId] = this; accepted = true;
+            }
+            finally
+            {
+                if (!accepted) { content.SetActive(false); UnityEngine.Object.Destroy(content); }
+                profile.Finish(accepted);
+            }
         }
         private System.Collections.IEnumerator PrepareArena(DreamRoomCatalog catalog, DreamPreparationProfile profile)
         {
@@ -167,14 +181,14 @@ namespace ReddeqsUtilitySorcery.Dreams
         private void RejectArena(Exception error)
         { failed = true; FailureReason = error.Message; UnityEngine.Debug.LogError("[UtilitySorcery DreamArena] Floor rejected: " + error); }
         private bool measurement;
-        private void BuildGeometry(DreamRoomCatalog catalog, DreamPreparationProfile profile)
+        private void BuildGeometry(DreamRoomCatalog catalog, DreamPreparationProfile profile, Transform into)
         {
             var material = PrefabManager.Instance.GetPrefab("wood_floor").GetComponentInChildren<Renderer>(true).sharedMaterial;
             using (profile.Measure(DreamStage.Rooms))
             {
                 foreach (var room in Layout.rooms)
                 {
-                    var model = catalog.Instantiate(room.room, transform, Layout.catalog);
+                    var model = catalog.Instantiate(room.room, into, Layout.catalog);
                     model.transform.localPosition = room.position; model.transform.localRotation = Quaternion.Euler(0, room.turn * 90, 0);
                 }
 
@@ -186,9 +200,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                         var room = Layout.rooms[i]; var parent = Layout.rooms[room.parent];
                         var a = DreamFloorPlanner.Port(parent, room.parentPort);
                         var direction = (parent.turn + DreamFloorPlanner.Definition(parent.room).ports[room.parentPort].outward) % 4;
-                        var adapter = UnityEngine.Object.Instantiate(catalog.Adapter, transform, false);
+                        var adapter = UnityEngine.Object.Instantiate(catalog.Adapter, into, false);
                         adapter.transform.localPosition = a; adapter.transform.localRotation = Quaternion.Euler(0, direction * 90, 0);
-                        Frame(room, room.port, material); Frame(parent, room.parentPort, material);
+                        Frame(into, room, room.port, material); Frame(into, parent, room.parentPort, material);
                     }
             }
             using (profile.Measure(DreamStage.Caps))
@@ -196,9 +210,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                 foreach (var cap in Layout.caps)
                 {
                     var placement = DreamEndCaps.Placement(Layout.rooms[cap.room], cap.port, Layout.catalog, cap.template);
-                    var model = catalog.Instantiate(placement.room, transform, Layout.catalog);
+                    var model = catalog.Instantiate(placement.room, into, Layout.catalog);
                     model.transform.localPosition = placement.position; model.transform.localRotation = Quaternion.Euler(0, placement.turn * 90, 0);
+#if DREAM_DIAGNOSTICS
                     CapGeometry.Add(model);
+#endif
                 }
             }
             using (profile.Measure(DreamStage.Exits))
@@ -206,11 +222,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var exitRoom = Layout.rooms[Layout.exit];
                 var side = (Vector3)DreamFloorPlanner.Rotate(DreamFloorPlanner.P(1, 0, 0), exitRoom.turn);
                 var entryDirection = (exitRoom.turn + DreamFloorPlanner.Definition(exitRoom.room).ports[exitRoom.port].outward) % 4;
-                var veg = UnityEngine.Object.Instantiate(catalog.Vegvisir, transform, false);
+                var veg = UnityEngine.Object.Instantiate(catalog.Vegvisir, into, false);
                 veg.name = "Dream next floor"; veg.transform.localPosition = (Vector3)Layout.next + side * DreamExitPresentation.RuneSide;
                 veg.transform.localRotation = Quaternion.Euler(0, ((entryDirection + 2) % 4) * 90, 0);
                 veg.AddComponent<DreamNextFloor>();
-                Block(transform, "Dream wake", (Vector3)Layout.wake + side * DreamExitPresentation.WakeSide + new Vector3(0, .275f, 0), new Vector3(.25f, .55f, .25f), material).AddComponent<DreamExit>();
+                Block(into, "Dream wake", (Vector3)Layout.wake + side * DreamExitPresentation.WakeSide + new Vector3(0, .275f, 0), new Vector3(.25f, .55f, .25f), material).AddComponent<DreamExit>();
             }
             profile.ObserveGeometry(gameObject);
         }
@@ -218,7 +234,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             var root = new GameObject("Dream profiling geometry"); root.transform.position = position;
             var room = root.AddComponent<DreamRoom>(); room.measurement = true; room.Layout = layout;
-            try { room.BuildGeometry(DreamRoomCatalog.Current, profile); return room; }
+            try { room.BuildGeometry(DreamRoomCatalog.Current, profile, root.transform); return room; }
             catch { UnityEngine.Object.DestroyImmediate(root); throw; }
         }
         internal static GameObject CreateAdapter(Transform parent)
@@ -231,10 +247,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             Block(adapter.transform, "Wall", new Vector3(1.4f, 1.75f, 3), new Vector3(.25f, 3.5f, 6.1f), material);
             return adapter;
         }
-        private void Frame(DreamPlacement room, int port, Material material)
+        private void Frame(Transform into, DreamPlacement room, int port, Material material)
         {
             var def = DreamFloorPlanner.Definition(room.room); var p = def.ports[port];
-            var frame = new GameObject("Dream portal frame"); frame.transform.SetParent(transform, false);
+            var frame = new GameObject("Dream portal frame"); frame.transform.SetParent(into, false);
             frame.transform.localPosition = DreamFloorPlanner.Port(room, port);
             frame.transform.localRotation = Quaternion.Euler(0, (room.turn + p.outward) * 90, 0);
             var corners = new System.Collections.Generic.List<DreamPoint>();

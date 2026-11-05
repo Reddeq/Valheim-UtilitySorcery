@@ -79,7 +79,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (!Guid.TryParseExact(request, "N", out _) || id.Length > 32) return;
                 if (replies.TryGetValue(sender, out var previous) && previous.request == request)
                 { router.InvokeRoutedRPC(sender, ReplyRpc, new ZPackage(previous.reply)); return; }
-                if (Store == null) { Reply(sender, "wait", request); return; }
+                if (Store == null) { Reply(sender, failed || DreamRoomCatalog.Current?.FailureReason != null ? "error" : "wait", request); return; }
                 var run = Store.Journal.runs.Find(r => r.player == player);
                 if (op == "hello")
                 {

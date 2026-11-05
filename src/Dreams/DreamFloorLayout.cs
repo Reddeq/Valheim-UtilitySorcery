@@ -136,12 +136,14 @@ namespace ReddeqsUtilitySorcery.Dreams
                 max=P(Math.Max(a.x,b.x)+(alongX?0:1.5f),a.y+3.75f,Math.Max(a.z,b.z)+(alongX?1.5f:0)) };
         }
         internal static DreamFloorLayout Generate(int seed,int floor) => GenerateCore(seed,floor,0);
+#if DREAM_DIAGNOSTICS
         // Only administrator measurements use larger layouts; persistence still accepts 6-10.
         internal static DreamFloorLayout MeasurementLayout(int seed,int count)
         {
             if(count!=20 && count!=40)throw new ArgumentOutOfRangeException(nameof(count));
             return GenerateCore(seed,1,count);
         }
+#endif
         private static double Weight(DreamFloorLayout layout,DreamPlacement parent,DreamRoomDefinition candidate)
         {
             double weight=candidate.weight;

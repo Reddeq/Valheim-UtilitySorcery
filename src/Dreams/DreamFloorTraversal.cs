@@ -24,12 +24,6 @@ namespace ReddeqsUtilitySorcery.Dreams
                 .Take(4).Select(Path);
             return "floor=[" + string.Join("; ", rays) + "] blockers=[" + string.Join("; ", blockers) + "]";
         }
-        internal static (float radius,float height) Body()
-        {
-            var model=Player.m_localPlayer ? Player.m_localPlayer.gameObject : ZNetScene.instance ? ZNetScene.instance.GetPrefab("Player") : null;
-            var avatar=model?model.GetComponent<CapsuleCollider>():null;
-            return (avatar?Math.Max(.3f,avatar.radius):.35f,avatar?Math.Max(1.8f,avatar.height):1.8f);
-        }
         // A platform can be high above the entrance while each intervening step is
         // small. Physics supplies standing samples; connectivity uses local rises.
         internal static HashSet<(int x,int z)> Connected(IReadOnlyDictionary<(int x,int z),Vector3> walk,(int x,int z) start)
@@ -58,7 +52,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {failure+="; seed="+room.Layout.seed+" generator="+room.Layout.generator+" catalog="+room.Layout.catalog;return false;}
             const float step = .325f;
             int missing = 0, foreign = 0, slope = 0, elevation = 0, blocked = 0;
-            var body=Body();float radius=Math.Max(body.radius,minimumRadius);float height=body.height;
+            var body=DreamTeleportService.Body();float radius=Math.Max(body.radius,minimumRadius);float height=body.height;
             var layout = room.Layout;
             var origin = room.transform.position;
             int mask = LayerMask.GetMask("piece", "Default", "static_solid", "Default_small", "terrain");

@@ -10,8 +10,12 @@
     <BepInExPath Condition="'$(BEPINEX_PATH)' != ''">$(BEPINEX_PATH)</BepInExPath>
     <JotunnRelativePath Condition="'$(JotunnRelativePath)' == ''">plugins/ValheimModding-Jotunn/Jotunn.dll</JotunnRelativePath>
     <JotunnPath Condition="'$(BEPINEX_PATH)' != ''">$(BEPINEX_PATH)/$(JotunnRelativePath)</JotunnPath>
+    <DreamDiagnostics Condition="'$(DreamDiagnostics)' == '' and '$(Configuration)' == 'Debug'">true</DreamDiagnostics>
+    <DreamDiagnostics Condition="'$(DreamDiagnostics)' == ''">false</DreamDiagnostics>
+    <DefineConstants Condition="'$(DreamDiagnostics)' == 'true'">$(DefineConstants);DREAM_DIAGNOSTICS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="DreamTraversalGridChecks.cs" Condition="'$(DreamDiagnostics)' != 'true'" />
     <Reference Include="0Harmony"><HintPath>$(BepInExPath)/core/0Harmony.dll</HintPath></Reference>
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExPath)/core/Mono.Cecil.dll</HintPath></Reference>
     <Reference Include="Jotunn"><HintPath>$(JotunnPath)</HintPath></Reference>

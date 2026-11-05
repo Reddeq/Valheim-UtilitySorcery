@@ -30,11 +30,13 @@ internal static class DreamRoomExpansionChecks
             try {DreamFloorPlanner.Validate(invalid);throw new Exception("Endcap accepted as an ordinary room");}
             catch(InvalidDataException) {check(true,"New generation contract rejects closure templates used as rooms");}
         }
+#if DREAM_DIAGNOSTICS
         var stairs=Enumerable.Range(0,7).ToDictionary(i=>(i,0),i=>new UnityEngine.Vector3(i*.325f,i*.2f,0));
         stairs.Add((7,0),new UnityEngine.Vector3(7*.325f,2,0));
         stairs.Add((9,0),new UnityEngine.Vector3(9*.325f,1.2f,0));
         var climbed=DreamFloorTraversal.Connected(stairs,(0,0));
         check(climbed.Contains((6,0)) && !climbed.Contains((7,0)) && !climbed.Contains((9,0)),"Local steps reach a 1.2 m platform while blocking a high ledge and a disconnected island");
+#endif
         check(catalog.Where(d=>d.ports.Length==1).All(d=>d.branchOnly && !d.startAllowed && !d.exitAllowed),"One-port rooms have explicit terminal branch roles");
         check(catalog.Where(d=>d.startAllowed).Select(d=>d.id).Order().SequenceEqual(new[]{"forestcrypt_Corridor1","sunkencrypt_new_Corridor1"}),"Entrance selection uses explicit compatible starts");
         var water=catalog.Single(d=>d.id=="sunkencrypt_new_Room4");

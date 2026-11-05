@@ -20,9 +20,13 @@
     <!-- Use the existing directory, independently of solution or working directory. -->
     <UnityAssetProjectPath Condition="'$(UnityAssetProjectPath)' == ''">$(MSBuildProjectDirectory)/unity/Reddeq-UtilitySorceryAssets</UnityAssetProjectPath>
     <UnityAssembliesPath>$(UnityAssetProjectPath)/Assets/Assemblies</UnityAssembliesPath>
+    <DreamDiagnostics Condition="'$(DreamDiagnostics)' == '' and '$(Configuration)' == 'Debug'">true</DreamDiagnostics>
+    <DreamDiagnostics Condition="'$(DreamDiagnostics)' == ''">false</DreamDiagnostics>
+    <DefineConstants Condition="'$(DreamDiagnostics)' == 'true'">$(DefineConstants);DREAM_DIAGNOSTICS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src/**/*.cs" />
+    <Compile Remove="src/Dreams/DreamFloorTraversal.cs;src/Dreams/DreamTraversalGrid.cs;src/Dreams/DreamProfilingBench.cs;src/Dreams/DreamEndCaps.Diagnostics.cs" Condition="'$(DreamDiagnostics)' != 'true'" />
     <None Include="assets/audio/the_northern_path.ogg" Link="Audio/the_northern_path.ogg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="assets/audio/DREAM_MUSIC_LICENSE.md" Link="Audio/DREAM_MUSIC_LICENSE.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Reference Include="UnityEngine.UnityWebRequestModule">

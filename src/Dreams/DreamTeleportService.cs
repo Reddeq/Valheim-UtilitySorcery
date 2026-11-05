@@ -71,9 +71,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                 return instance?instance.GetComponent<DreamRoom>()?.FailureReason:null;
             }
         }
-        internal bool Ready()
+        internal bool Ready(bool refresh = false)
         {
-            if (Time.realtimeSinceStartup < nextReadyCheck) return lastReady;
+            if (!refresh && Time.realtimeSinceStartup < nextReadyCheck) return lastReady;
             nextReadyCheck = Time.realtimeSinceStartup + 0.2f;
             return lastReady = CheckReadiness();
         }
@@ -84,7 +84,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 var instance = ZNetScene.instance.FindInstance(Room);
                 var room = instance ? instance.GetComponent<DreamRoom>() : null;
-                if (!room || !room.Ready) return false;
+                if (!room || !room.Ready || room.FailureReason != null) return false;
                 if (!room.Data.GetBool(DreamFloorManager.CompleteTag, false)) return false;
                 foreach (var collider in instance.GetComponentsInChildren<Collider>())
                     if (!collider.enabled || !collider.gameObject.activeInHierarchy) return false;
@@ -117,8 +117,18 @@ namespace ReddeqsUtilitySorcery.Dreams
             safe = hit.point + Vector3.up * 0.15f;
             return Clear(safe);
         }
-        private static bool Clear(Vector3 point) => !Physics.CheckCapsule(point + Vector3.up * 0.5f, point + Vector3.up * 1.7f,
-            0.35f, LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain"), QueryTriggerInteraction.Ignore);
+        internal static (float radius,float height) Body()
+        {
+            var model=global::Player.m_localPlayer ? global::Player.m_localPlayer.gameObject : ZNetScene.instance ? ZNetScene.instance.GetPrefab("Player") : null;
+            var avatar=model?model.GetComponent<CapsuleCollider>():null;
+            return (avatar?Math.Max(.3f,avatar.radius):.35f,avatar?Math.Max(1.8f,avatar.height):1.8f);
+        }
+        internal static bool Clear(Vector3 point)
+        {
+            var body=Body();
+            return !Physics.CheckCapsule(point+Vector3.up*body.radius,point+Vector3.up*(body.height-body.radius),
+                body.radius,LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain"),QueryTriggerInteraction.Ignore);
+        }
         internal void Tick()
         {
             if (Protected) HoldAbilities();

@@ -25,20 +25,24 @@ internal static class DreamEndCapChecks
                 "Native endcap aligns exactly with the saved doorway and floor: "+label);
             int outward=(turn+definition.ports[port].outward)%4;
             check((placed.turn+cap.ports[0].outward+2)%4==outward,"Endcap faces inward at the unused port: "+label);
+#if DREAM_DIAGNOSTICS
             var samples=DreamEndCaps.Samples(room,port).Select(p=>DreamFloorPlanner.Rotate(DreamFloorPlanner.Sub(p,doorway),-outward)).ToArray();
             check(samples.Length==9 && samples.All(p=>Math.Abs(p.z)<.001 && Math.Abs(p.x)<definition.ports[port].width/2
                 && p.y>0 && p.y<definition.ports[port].height),"Closure probes cover the doorway in its local plane: "+label);
+#endif
         }
         using var fixture=typeof(DreamEndCapChecks).Assembly.GetManifestResourceStream("DreamFloor-v1.json");
         var saved=(DreamFloorLayout)new DataContractJsonSerializer(typeof(DreamFloorLayout)).ReadObject(fixture);
         var before=DreamCodec.Encode(saved);
         foreach(var cap in saved.caps)DreamEndCaps.Placement(saved.rooms[cap.room],cap.port,saved.catalog);
         check(DreamCodec.Encode(saved)==before,"Native cap replacement preserves saved rooms, caps, anchors and layout versions");
+#if DREAM_DIAGNOSTICS
         var bodyProbes=DreamEndCaps.CapsuleSamples(new DreamPort(0,0,0,0),.49f,1.85f).ToArray();
         check(bodyProbes.Length==9 && bodyProbes.All(p=>Math.Abs(p.x)+.49f<=1.0001f && p.y>0 && p.y+1.85f<3),
             "Player closure casts cover fitting lateral and vertical capsule positions");
         check(!DreamEndCaps.CapsuleSamples(new DreamPort(0,0,0,0,width:.5f),.49f,1.85f).Any(),
             "An oversized capsule is not treated as proof of portal closure");
+#endif
         var fitting=new DreamFloorLayout();
         fitting.rooms.Add(new DreamPlacement {room="forestcrypt_room1",position=DreamFloorPlanner.P(0,1.5f,0)});
         fitting.rooms.Add(new DreamPlacement {room="forestcrypt_Corridor1",position=DreamFloorPlanner.P(7,1,2)});

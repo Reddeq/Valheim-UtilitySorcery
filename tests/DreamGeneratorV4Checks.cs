@@ -20,6 +20,7 @@ internal static class DreamGeneratorV4Checks
         check(themes.Count==2 && themes.Values.All(n=>n>350 && n<650),"1000 seeds choose both themes without a critical distribution skew");
         check(templates.Count==DreamFloorPlanner.Catalog.Length && templates.Values.All(n=>n>0),"All audited weighted room templates participate across 1000 seeds");
         check(depths.Count==3 && leaves.Count>1 && repeat/(double)edges<.48,"Topology varies and consecutive repetition drops below the v3 baseline");
+#if DREAM_DIAGNOSTICS
         foreach(int count in new[]{20,40})
         {
             var measurement=DreamFloorPlanner.MeasurementLayout(77,count);
@@ -27,6 +28,7 @@ internal static class DreamGeneratorV4Checks
             try {DreamFloorPlanner.Validate(measurement);throw new Exception("Measurement layout entered persistence");}
             catch(System.IO.InvalidDataException){check(true,"Production validation rejects "+count+"-room diagnostic layouts");}
         }
+#endif
         System.Console.WriteLine("Generator4: max retry="+maxRetry+" themes="+string.Join(",",themes.Select(p=>p.Key+":"+p.Value))+" templates="+string.Join(",",templates.Select(p=>p.Key+":"+p.Value))+" repeat="+repeat/(double)edges);
     }
 }

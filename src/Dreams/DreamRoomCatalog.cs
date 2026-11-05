@@ -57,7 +57,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if(!collider.enabled || collider.isTrigger || restored && collider.attachedRigidbody) continue;
                     Collider clone=null;
                     if(collider is BoxCollider box) {var b=result.AddComponent<BoxCollider>();b.center=box.center;b.size=box.size;clone=b;}
-                    else if(collider is MeshCollider poly) {var m=result.AddComponent<MeshCollider>();m.sharedMesh=poly.sharedMesh;m.convex=poly.convex;clone=m;}
+                    else if(collider is MeshCollider poly)
+                    {
+                        if(!poly.sharedMesh || poly.sharedMesh.vertexCount==0)
+                            throw new InvalidOperationException("Missing structural collision mesh: "+source.name+"/"+original.name);
+                        var m=result.AddComponent<MeshCollider>();m.convex=poly.convex;m.sharedMesh=poly.sharedMesh;clone=m;
+                    }
                     else if(collider is SphereCollider sphere) {var s=result.AddComponent<SphereCollider>();s.center=sphere.center;s.radius=sphere.radius;clone=s;}
                     else if(collider is CapsuleCollider capsule) {var c=result.AddComponent<CapsuleCollider>();c.center=capsule.center;c.radius=capsule.radius;c.height=capsule.height;c.direction=capsule.direction;clone=c;}
                     else throw new InvalidOperationException("Unsupported structural collider: "+collider.GetType().Name);
@@ -86,6 +91,25 @@ namespace ReddeqsUtilitySorcery.Dreams
             DreamParticleProjection.Remap(particles,transforms);
             return root;
         }
+        // Construction integrity, not a physics traversal test. Missing collision
+        // assets must never be accepted merely because the template has other walls.
+        internal static int RequireColliders(GameObject root, bool active = false)
+        {
+            var colliders=root.GetComponentsInChildren<Collider>(true);
+            if(colliders.Length==0) throw new InvalidOperationException("No structural colliders: "+root.name);
+            foreach(var collider in colliders)
+            {
+                if(!collider || !collider.enabled || collider.isTrigger || collider is MeshCollider mesh && (!mesh.sharedMesh || mesh.sharedMesh.vertexCount==0))
+                    throw new InvalidOperationException("Invalid structural collider: "+root.name+"/"+(collider?collider.name:"missing"));
+                if(active)
+                {
+                    DreamPoint size=collider.bounds.size,center=collider.bounds.center;
+                    if(!collider.gameObject.activeInHierarchy || !size.Finite || !center.Finite || size.x*size.x+size.y*size.y+size.z*size.z<.000001f)
+                        throw new InvalidOperationException("Structural collider was not created in physics: "+root.name+"/"+collider.name);
+                }
+            }
+            return colliders.Length;
+        }
     }
     internal sealed class DreamRoomCatalog : IDisposable
     {
@@ -93,6 +117,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private readonly ManualLogSource log;
         private readonly Dictionary<string,SoftReference<GameObject>> references=new Dictionary<string,SoftReference<GameObject>>();
         private readonly Dictionary<string,GameObject> geometry=new Dictionary<string,GameObject>();
+        private readonly Dictionary<string,int> colliderCounts=new Dictionary<string,int>();
         private GameObject container;
         private bool requested, failed;
         private float deadline;
@@ -100,6 +125,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal double LoadWaitMs {get;private set;}
         internal double PreparationMs {get;private set;}
         internal bool Ready { get; private set; }
+        internal string FailureReason { get; private set; }
         internal GameObject Vegvisir { get; private set; }
         internal GameObject Adapter { get; private set; }
         internal DreamRoomCatalog(ManualLogSource log) {this.log=log;Current=this;}
@@ -142,7 +168,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if(prepared<pending.Count)
                 {
                     var work=pending[prepared];var def=work.definition;
-                    var source=references[def.id].Asset; var room=source.GetComponent<Room>();
+                    var source=references[def.id].Asset;
+                    if(!source) throw new InvalidOperationException("Loaded native room asset unavailable: "+def.id);
+                    var room=source.GetComponent<Room>();
                     if(!room || ((def.kind==DreamRoomKind.EndCap)!=room.m_endCap) || room.m_size.x!=def.size.x || room.m_size.y!=def.size.y || room.m_size.z!=def.size.z
                         || (room.m_theme & def.theme)==0)
                         throw new InvalidOperationException("Native room metadata changed: "+def.id);
@@ -156,7 +184,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                             || ports[p].m_type!=def.ports[p].type) throw new InvalidOperationException("Native portal changed: "+def.id);
                     }
                     var clean=DreamGeometry.Project(source.transform,container.transform,restored:!LegacyProjection(work.version));
-                    if(clean.GetComponentsInChildren<Collider>(true).Length==0) throw new InvalidOperationException("No structural colliders: "+def.id);
+                    colliderCounts.Add(Key(def.id,work.version),DreamGeometry.RequireColliders(clean));
                     geometry.Add(Key(def.id,work.version),clean);prepared++;
                     if(DreamPreparationProfile.Enabled) log.LogInfo("[DreamProjection] projection="+work.version+" id="+def.id
                         +" objects="+clean.GetComponentsInChildren<Transform>(true).Length+" meshes="+clean.GetComponentsInChildren<MeshRenderer>(true).Length
@@ -168,17 +196,31 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if(!veg) throw new InvalidOperationException("Native Vegvisir_Bonemass prefab unavailable.");
                 Vegvisir=DreamExitPresentation.Rune(DreamGeometry.Project(veg.transform,container.transform,true),container.transform);
                 Adapter=DreamRoom.CreateAdapter(container.transform);
+                DreamGeometry.RequireColliders(Vegvisir);DreamGeometry.RequireColliders(Adapter);
                 PreparationMs+=(Stopwatch.GetTimestamp()-preparing)*1000d/Stopwatch.Frequency;
                 Ready=true;log.LogInfo("[DreamFloor] Loaded "+DreamCatalogData.Current.Rooms.Length+" native room templates ("+DreamFloorPlanner.Catalog.Length+" for new floors) and "+DreamEndCaps.Catalog.Length+" native endcaps; geometry catalog "+DreamFloorPlanner.CatalogVersion+" ready (historical v1 retained).");
             }
-            catch(Exception error) {failed=true;log.LogError("[DreamFloor] Catalog unavailable; entry stays closed: "+error);}
+            catch(Exception error) {failed=true;FailureReason=error.Message;log.LogError("[DreamFloor] Catalog unavailable; entry stays closed: "+error);}
         }
-        internal GameObject Instantiate(string id,Transform parent,int version) => UnityEngine.Object.Instantiate(geometry[Key(id,LegacyProjection(version)?1:2)],parent,false);
+        internal GameObject Instantiate(string id,Transform parent,int version)
+        {
+            var key=Key(id,LegacyProjection(version)?1:2);
+            if(!Ready || !geometry.TryGetValue(key,out var template) || !template)
+                throw new InvalidOperationException("Native room template unavailable: "+key+"; "+FailureReason);
+            var model=UnityEngine.Object.Instantiate(template,parent,false);
+            try
+            {
+                if(!model || DreamGeometry.RequireColliders(model)!=colliderCounts[key])
+                    throw new InvalidOperationException("Incomplete native room collision geometry: "+key);
+                return model;
+            }
+            catch {if(model) {model.SetActive(false);UnityEngine.Object.Destroy(model);}throw;}
+        }
         public void Dispose()
         {
             if(container) UnityEngine.Object.Destroy(container);
             foreach(var reference in references.Values) reference.Release();
-            references.Clear();geometry.Clear();if(Current==this)Current=null;
+            references.Clear();geometry.Clear();colliderCounts.Clear();if(Current==this)Current=null;
         }
     }
 }

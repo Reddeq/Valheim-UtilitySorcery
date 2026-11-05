@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using UnityEngine;
+using Debug = UnityEngine.Debug;
 namespace ReddeqsUtilitySorcery.Dreams
 {
     internal static class DreamProfilingBench
@@ -16,6 +19,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             try { region = DreamRegionAllocator.Find(long.MinValue, store.Journal.assignments, a => store.Floors.IsVacant(a)); }
             catch (DreamRegionUnavailableException e) { Debug.LogWarning("[DreamProfile] " + e.Message); return; }
             var layouts = new List<DreamFloorLayout>(); if (saved != null) layouts.Add(saved);
+            layouts.Add(DreamFloorPlanner.Generate(294140637,2));
             foreach (int count in new[] { 6, 10 })
                 for (int seed = 0; seed < 1000; seed++)
                 { var layout = DreamFloorPlanner.Generate(seed, 1); if (layout.rooms.Count == count) { layouts.Add(layout); break; } }
@@ -45,29 +49,38 @@ namespace ReddeqsUtilitySorcery.Dreams
             optimizedFirst = !optimizedFirst;
             foreach (var layout in layouts)
             {
-                DreamRoom room = null;
-                try
+                (bool valid, string failure, int queries, double ms) Measure(bool traversal)
                 {
-                    var geometry = new DreamPreparationProfile(layout, "geometry", true);
-                    room = DreamRoom.Measurement(layout, region.position, geometry);
-                    using (geometry.Measure(DreamStage.Sync)) Physics.SyncTransforms(); geometry.Finish(true);
-                    (bool valid, string failure, int queries) Measure(bool reference)
+                    DreamRoom room=null;bool valid=false;string failure=null;
+                    var profile=new DreamPreparationProfile(layout,traversal?"with-traversal":"without-traversal",true);
+                    var clock=Stopwatch.StartNew();
+                    try
                     {
-                        var profile = new DreamPreparationProfile(layout, reference ? "baseline-0.10.7" : "optimized", true);
-                        string failure;
-                        bool valid = reference ? DreamTraversalReference.Validate(room, out failure, profile) : DreamFloorTraversal.Validate(room, out failure, profile);
-                        profile.Finish(valid); return (valid, failure, profile.Queries);
+                        room=DreamRoom.Measurement(layout,region.position,profile);
+                        using(profile.Measure(DreamStage.Sync)) Physics.SyncTransforms();
+                        using(profile.Measure(DreamStage.Colliders)) DreamGeometry.RequireColliders(room.gameObject,true);
+                        valid=!traversal || DreamFloorTraversal.Validate(room,out failure,profile);
+                        if(valid)using(profile.Measure(DreamStage.Atmosphere))room.gameObject.AddComponent<DreamAtmosphereController>().Prepare(room);
+                        clock.Stop();profile.Finish(valid);
+                        return(valid,failure,profile.Queries,clock.Elapsed.TotalMilliseconds);
                     }
-                    var first = Measure(!optimizedFirst); var second = Measure(optimizedFirst);
-                    var baseline = optimizedFirst ? second : first; var optimized = optimizedFirst ? first : second;
-                    Debug.Log("[DreamProfile] comparison rooms=" + layout.rooms.Count + " same_result=" + (baseline.valid == optimized.valid) + " same_query_count=" + (baseline.queries == optimized.queries)
-                        + " baseline_failure=" + baseline.failure + " optimized_failure=" + optimized.failure);
+                    finally
+                    {
+                        // Identical cold geometry for each variant; teardown is outside
+                        // the measured interval. No root, checkpoint or ZDO is saved.
+                        if(room)UnityEngine.Object.DestroyImmediate(room.gameObject);
+                        Physics.SyncTransforms();
+                    }
                 }
-                finally
+                for(int repeat=0;repeat<3;repeat++)
                 {
-                    // Explicit benchmark teardown, never an OnDisable/OnDestroy callback.
-                    if (room) UnityEngine.Object.DestroyImmediate(room.gameObject);
-                    Physics.SyncTransforms();
+                    optimizedFirst=!optimizedFirst;
+                    var first=Measure(!optimizedFirst);var second=Measure(optimizedFirst);
+                    var before=optimizedFirst?second:first;var after=optimizedFirst?first:second;
+                    string Number(double value)=>value.ToString("0.###",CultureInfo.InvariantCulture);
+                    Debug.Log("[DreamProfile] preparation comparison seed="+layout.seed+" floor="+layout.floor+" rooms="+layout.rooms.Count+" repeat="+repeat
+                        +" with_traversal_ms="+Number(before.ms)+" without_traversal_ms="+Number(after.ms)+" delta_ms="+Number(before.ms-after.ms)
+                        +" with_queries="+before.queries+" without_queries="+after.queries+" diagnostic_valid="+before.valid+" diagnostic_failure="+before.failure);
                 }
             }
         }
