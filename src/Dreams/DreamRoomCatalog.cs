@@ -15,7 +15,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         { "Character", "Humanoid", "MonsterAI", "AnimalAI", "CreatureSpawner", "SpawnArea", "SpawnSystem",
           "Container", "Pickable", "PickableItem", "ItemDrop", "Vegvisir", "Destructible", "MineRock", "MineRock5",
           "DropOnDestroyed", "TreeBase", "TreeLog", "Door", "Trap", "RandomSpawn", "RandomObject", "DungeonGenerator" };
-        internal static GameObject Project(Transform source, Transform parent, bool allowVegvisir = false, bool decoration = false, bool solid = true)
+        internal static bool IsContent(string type) => Content.Contains(type);
+        internal static GameObject Project(Transform source, Transform parent, bool allowVegvisir = false, bool decoration = false, bool solid = true, bool restored = false)
         {
             var renderers=new Dictionary<Renderer,Renderer>();
             var transforms=new Dictionary<Transform,Transform>();
@@ -24,7 +25,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 if(!root && !original.gameObject.activeSelf) return null;
                 if(decoration && original.name.Equals("viewblock", StringComparison.OrdinalIgnoreCase)) return null;
-                if(original.GetComponents<MonoBehaviour>().Any(c=>c && Content.Contains(c.GetType().Name)
+                if(restored ? !DreamRoomProjection.Include(original,root)
+                    : original.GetComponents<MonoBehaviour>().Any(c=>c && Content.Contains(c.GetType().Name)
                     && !(allowVegvisir && c is Vegvisir)
                     && !(decoration && (c is TreeBase || c is Destructible || c is DropOnDestroyed)))) return null;
                 var result=new GameObject(original.name); result.SetActive(false);
@@ -39,6 +41,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {
                     var clone=result.AddComponent<MeshRenderer>(); clone.sharedMaterials=renderer.sharedMaterials;
                     clone.shadowCastingMode=renderer.shadowCastingMode; clone.receiveShadows=renderer.receiveShadows;
+                    if(restored) clone.enabled=renderer.enabled;
                     renderers[renderer]=clone;
                 }
                 var sourceParticles=original.GetComponent<ParticleSystem>();
@@ -51,7 +54,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 foreach(var collider in original.GetComponents<Collider>())
                 {
                     if(!solid) continue;
-                    if(!collider.enabled || collider.isTrigger) continue;
+                    if(!collider.enabled || collider.isTrigger || restored && collider.attachedRigidbody) continue;
                     Collider clone=null;
                     if(collider is BoxCollider box) {var b=result.AddComponent<BoxCollider>();b.center=box.center;b.size=box.size;clone=b;}
                     else if(collider is MeshCollider poly) {var m=result.AddComponent<MeshCollider>();m.sharedMesh=poly.sharedMesh;m.convex=poly.convex;clone=m;}
@@ -61,7 +64,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                     clone.sharedMaterial=collider.sharedMaterial;
                 }
                 var light=original.GetComponent<Light>();
-                if(light) {var l=result.AddComponent<Light>();l.type=light.type;l.color=light.color;l.intensity=light.intensity;l.range=light.range;l.shadows=light.shadows;}
+                if(light) {var l=result.AddComponent<Light>();l.type=light.type;l.color=light.color;l.intensity=light.intensity;l.range=light.range;l.shadows=light.shadows;
+                    if(restored) {l.enabled=light.enabled;l.spotAngle=light.spotAngle;l.innerSpotAngle=light.innerSpotAngle;
+                        l.renderMode=light.renderMode;l.cullingMask=light.cullingMask;l.bounceIntensity=light.bounceIntensity;
+                        l.shadowStrength=light.shadowStrength;l.shadowBias=light.shadowBias;l.shadowNormalBias=light.shadowNormalBias;}
+                }
                 foreach(Transform child in original) Copy(child,result.transform,false);
                 result.SetActive(true); return result;
             }
@@ -71,8 +78,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 if(!transforms.TryGetValue(original.transform,out var target)) continue;
                 var lods=original.GetLODs().Select(l=>new LOD(l.screenRelativeTransitionHeight,
-                    l.renderers.Where(r=>r && renderers.ContainsKey(r)).Select(r=>renderers[r]).ToArray())).ToArray();
+                    l.renderers.Where(r=>r && renderers.ContainsKey(r)).Select(r=>renderers[r]).ToArray()) {fadeTransitionWidth=restored?l.fadeTransitionWidth:0}).ToArray();
                 var group=target.gameObject.AddComponent<LODGroup>(); group.SetLODs(lods);group.RecalculateBounds();
+                if(restored) {group.fadeMode=original.fadeMode;group.animateCrossFading=original.animateCrossFading;
+                    group.localReferencePoint=original.localReferencePoint;group.size=original.size;group.enabled=original.enabled;}
             }
             DreamParticleProjection.Remap(particles,transforms);
             return root;
