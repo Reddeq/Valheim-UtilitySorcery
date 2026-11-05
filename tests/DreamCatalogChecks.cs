@@ -6,7 +6,7 @@ internal static class DreamCatalogChecks
         using var stream=typeof(DreamCatalogChecks).Assembly.GetManifestResourceStream("DreamCatalog-v1.json");
         using var reader=new StreamReader(stream);var root=JsonNode.Parse(reader.ReadToEnd());
         var definitions=DreamFloorPlanner.Catalog.Concat(DreamEndCaps.Catalog).ToDictionary(d=>d.id);
-        check(definitions.Count==8 && DreamFloorPlanner.Catalog.Length==6,"Embedded data supplies exactly the original six rooms and two endcaps");
+        check(definitions.Count==27 && DreamFloorPlanner.Catalog.Length==24,"Embedded data supplies 24 audited rooms and three portal caps");
         foreach(var group in new[]{"rooms","endcaps"})foreach(var node in root[group].AsArray())
         {
             var d=definitions[node["id"].GetValue<string>()];bool Point(DreamPoint p,JsonNode n)=>p.x==n["x"].GetValue<float>() && p.y==n["y"].GetValue<float>() && p.z==n["z"].GetValue<float>();

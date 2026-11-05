@@ -60,14 +60,14 @@ internal static class DreamFloorChecks
         check(regression.rooms.Count==9 && regression.exit==5 && regression.rooms[5].room=="forestcrypt_Corridor1"
             && regression.rooms[5].turn==3 && Math.Abs(regression.next.x+49.2f)<.001f && Math.Abs(regression.wake.x+46.8f)<.001f,
             "Reported seed retains its exact rotated corridor and persisted exit anchors");
-        var changedPolicy=DreamCodec.Copy(regression);changedPolicy.generator=DreamFloorPlanner.GeneratorVersion;
+        var changedPolicy=DreamCodec.Copy(regression);changedPolicy.generator=DreamFloorPlanner.GeneratorVersion;changedPolicy.catalog=DreamFloorPlanner.CatalogVersion;
         try {DreamFloorPlanner.Validate(changedPolicy);throw new Exception("New generator accepted mixed sets");}
         catch(InvalidDataException) {check(true,"Current generator rejects mixed-set floors while the saved v1 floor remains readable");}
         var futureGenerator=DreamCodec.Copy(regression);futureGenerator.generator=99;
         try {DreamFloorPlanner.Validate(futureGenerator);throw new Exception("Unknown generator accepted");}
         catch(InvalidDataException) {check(true,"Unknown generator cannot enter the saved floor pipeline");}
         check(DreamCodec.Encode(DreamCodec.Copy(regression))==DreamCodec.Encode(regression),"Existing mixed floor round-trips without regenerated geometry or changed anchors");
-        var savedV2=new DreamFloorLayout {generator=2,exit=5,floor=1,spawn=DreamFloorPlanner.P(0,.2f,0),
+        var savedV2=new DreamFloorLayout {generator=2,catalog=1,exit=5,floor=1,spawn=DreamFloorPlanner.P(0,.2f,0),
             next=DreamFloorPlanner.P(90,.1f,1.2f),wake=DreamFloorPlanner.P(90,.1f,-1.2f),
             bounds=new DreamVolume {min=DreamFloorPlanner.P(-7,-3.5f,-6),max=DreamFloorPlanner.P(97,8.5f,6)}};
         for(int i=0;i<6;i++)savedV2.rooms.Add(new DreamPlacement {room="sunkencrypt_new_Corridor1",position=DreamFloorPlanner.P(18*i,2.5f,0),

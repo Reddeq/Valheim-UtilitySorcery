@@ -26,8 +26,29 @@ namespace ReddeqsUtilitySorcery.Dreams
             using(var stream=typeof(DreamCatalogData).Assembly.GetManifestResourceStream(resource))
             {
                 if(stream==null)throw new InvalidDataException("Embedded dream room catalog unavailable.");
-                using(var reader=new StreamReader(stream))return Load(reader.ReadToEnd());
+                DreamCatalogData data;
+                using(var reader=new StreamReader(stream))data=Load(reader.ReadToEnd());
+                if(resource=="UtilitySorcery.Dreams.Rooms")
+                {
+                    // Geometry helpers resolve stable IDs without a layout argument.
+                    // Refuse changed historical geometry instead of silently migrating it.
+                    foreach(var old in Legacy.Rooms.Concat(Legacy.EndCaps))
+                    {
+                        var definition=data.Rooms.Concat(data.EndCaps).SingleOrDefault(d=>d.id==old.id);
+                        if(definition==null || !SameGeometry(old,definition))
+                            throw new InvalidDataException("Changed historical dream room: "+old.id);
+                    }
+                }
+                return data;
             }
+        }
+        private static bool SameGeometry(DreamRoomDefinition a,DreamRoomDefinition b)
+        {
+            bool Point(DreamPoint p,DreamPoint q)=>p.x==q.x && p.y==q.y && p.z==q.z;
+            return a.prefab==b.prefab && a.theme==b.theme && a.kind==b.kind && Point(a.size,b.size)
+                && a.exitAllowed==b.exitAllowed && a.rotations.SequenceEqual(b.rotations) && a.ports.Length==b.ports.Length
+                && a.ports.Select((p,i)=>Point(p.point,b.ports[i].point) && p.outward==b.ports[i].outward
+                    && p.type==b.ports[i].type && p.width==b.ports[i].width && p.height==b.ports[i].height).All(v=>v);
         }
         internal static DreamCatalogData Load(string json,Func<string,bool> prefabExists=null)
         {

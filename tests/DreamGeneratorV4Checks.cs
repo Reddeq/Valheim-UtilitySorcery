@@ -18,7 +18,7 @@ internal static class DreamGeneratorV4Checks
             foreach(var room in layout.rooms){templates[room.room]=templates.GetValueOrDefault(room.room)+1;if(room.parent>=0){edges++;if(room.room==layout.rooms[room.parent].room)repeat++;}}
         }
         check(themes.Count==2 && themes.Values.All(n=>n>350 && n<650),"1000 seeds choose both themes without a critical distribution skew");
-        check(templates.Count==6 && templates.Values.All(n=>n>50),"All six weighted room templates participate across 1000 seeds");
+        check(templates.Count==DreamFloorPlanner.Catalog.Length && templates.Values.All(n=>n>0),"All audited weighted room templates participate across 1000 seeds");
         check(depths.Count==3 && leaves.Count>1 && repeat/(double)edges<.48,"Topology varies and consecutive repetition drops below the v3 baseline");
         foreach(int count in new[]{20,40})
         {

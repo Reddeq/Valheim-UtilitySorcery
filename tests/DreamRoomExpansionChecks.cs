@@ -1,0 +1,75 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using Mono.Cecil;
+using ReddeqsUtilitySorcery.Dreams;
+
+internal static class DreamRoomExpansionChecks
+{
+    internal static void Run(Action<bool,string> check)
+    {
+        var catalog=DreamFloorPlanner.Catalog;
+        check(DreamFloorPlanner.GeneratorVersion==6 && DreamFloorPlanner.CatalogVersion==2,"Expansion has a distinct generator/catalog pair");
+        check(catalog.Count(d=>d.sunken)==10 && catalog.Count(d=>!d.sunken)==14,"All 24 audited compatible rooms are available");
+        check(catalog.Where(d=>d.ports.Length==1).All(d=>d.branchOnly && !d.startAllowed && !d.exitAllowed),"One-port rooms have explicit terminal branch roles");
+        check(catalog.Where(d=>d.startAllowed).Select(d=>d.id).Order().SequenceEqual(new[]{"forestcrypt_Corridor1","sunkencrypt_new_Corridor1"}),"Entrance selection uses explicit compatible starts");
+        var water=catalog.Single(d=>d.id=="sunkencrypt_new_Room4");
+        check(water.ports.Count(p=>p.connectable)==2 && water.ports.Single(p=>!p.connectable).type=="water","Room4 preserves its native water port as a sealed-only connection");
+        check(DreamRoomCatalog.LegacyProjection(1) && !DreamRoomCatalog.LegacyProjection(2),"Historical catalog always selects the original projection");
+        check(catalog.Single(d=>d.id=="sunkencrypt_new_Room1").exitOffset==3.5f && DreamCatalogData.Legacy.Room("sunkencrypt_new_Room1").exitOffset==1.2f,
+            "New Room1 markers avoid podium while historical anchors retain their offset");
+        foreach(var path in new[]{"room/torch","room/waterflow (1)","room/podium"})
+        {
+            check(!DreamRoomProjection.DecorativeChoice(path,0) && DreamRoomProjection.DecorativeChoice(path,100),"Decorative probability boundaries: "+path);
+            check(DreamRoomProjection.DecorativeChoice(path,50)==DreamRoomProjection.DecorativeChoice(path,50),"Decorative selection is stable: "+path);
+        }
+        var choices=Enumerable.Range(0,1000).Count(i=>DreamRoomProjection.DecorativeChoice("room/torch ("+i+")",50));
+        check(choices>400 && choices<600,"Stable optional visuals retain a bounded representative distribution");
+        var themes=new Dictionary<Room.Theme,int>();var templates=new Dictionary<string,int>();int seeds=0,maxRetry=0;long ticks=0;
+        while(themes.Count<2 || themes.Values.Any(n=>n<1000))
+        {
+            var timer=Stopwatch.StartNew();var layout=DreamFloorPlanner.Generate(seeds++,1);ticks+=timer.ElapsedTicks;
+            var theme=DreamFloorPlanner.Definition(layout.rooms[0].room).theme;
+            themes[theme]=themes.GetValueOrDefault(theme)+1;maxRetry=Math.Max(maxRetry,layout.attempt);
+            DreamFloorPlanner.Validate(layout);
+            check(layout.catalog==2 && layout.generator==6 && DreamCodec.Encode(layout)==DreamCodec.Encode(DreamFloorPlanner.Generate(layout.seed,1)),"Expansion deterministic saved layout seed="+layout.seed);
+            check(layout.rooms.Take(layout.exit).All(p=>DreamFloorPlanner.Definition(p.room).ports.Count(q=>q.connectable)>=2)
+                && layout.rooms.Skip(1).All(p=>DreamFloorPlanner.Definition(p.room).ports[p.port].connectable),"Expansion never consumes a sealed-only or dead-end intermediate port seed="+layout.seed);
+            foreach(var room in layout.rooms)
+            {
+                templates[room.room]=templates.GetValueOrDefault(room.room)+1;
+                var d=DreamFloorPlanner.Definition(room.room);
+                check(!d.branchOnly || !layout.rooms.Any(p=>p.parent==layout.rooms.IndexOf(room)),"Terminal room cannot acquire children seed="+layout.seed);
+                foreach(int port in Enumerable.Range(0,d.ports.Length).Where(p=>!d.ports[p].connectable))
+                    check(layout.caps.Any(c=>c.room==layout.rooms.IndexOf(room) && c.port==port),"Sealed water port has its saved cap seed="+layout.seed);
+            }
+            var restored=DreamCodec.Copy(layout);DreamFloorPlanner.Validate(restored);
+            check(DreamCodec.Encode(restored)==DreamCodec.Encode(layout),"Expansion persistence retains placements, caps, bounds and anchors seed="+layout.seed);
+        }
+        check(catalog.All(d=>templates.GetValueOrDefault(d.id)>0),"Every compatible room participates across at least 1000 seeds per theme");
+        foreach(var theme in themes.Keys)
+        {
+            var used=catalog.Where(d=>d.theme==theme).Select(d=>templates.GetValueOrDefault(d.id)).ToArray();
+            check(used.Max()/(double)used.Sum()<.6,"No room exceeds 60 percent of its theme: "+theme);
+        }
+        System.Console.WriteLine("Expansion: seeds="+seeds+" themes="+string.Join(",",themes.Select(p=>p.Key+":"+p.Value))+" maxRetry="+maxRetry+" generator_ms="+ticks*1000d/Stopwatch.Frequency
+            +" templates="+string.Join(",",templates.OrderBy(p=>p.Key).Select(p=>p.Key+":"+p.Value)));
+        var original=catalog.ToArray();
+        try
+        {
+            Array.Reverse(catalog);
+            for(int i=0;i<20;i++)check(DreamFloorPlanner.Definition(DreamFloorPlanner.Generate(i,1).rooms[0].room).startAllowed,"Reordered catalog retains explicit start role");
+        }
+        finally {Array.Copy(original,catalog,catalog.Length);}
+        using var mod=AssemblyDefinition.ReadAssembly(typeof(DreamGeometry).Assembly.Location);
+        IEnumerable<TypeDefinition> Nested(TypeDefinition t)=>new[]{t}.Concat(t.NestedTypes.SelectMany(Nested));
+        var projection=mod.MainModule.Types.Single(t=>t.Name=="DreamGeometry");
+        var additions=Nested(projection).SelectMany(t=>t.Methods).Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions)
+            .Select(i=>i.Operand).OfType<GenericInstanceMethod>().Where(m=>m.Name=="AddComponent").SelectMany(m=>m.GenericArguments).Select(a=>a.Name).ToArray();
+        var safe=new[]{"MeshFilter","MeshRenderer","BoxCollider","MeshCollider","SphereCollider","CapsuleCollider","Light","LODGroup"};
+        check(additions.All(safe.Contains),"Geometry projection only creates explicit native visual/static components");
+    }
+}
+

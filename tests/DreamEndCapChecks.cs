@@ -8,7 +8,7 @@ internal static class DreamEndCapChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        check(DreamEndCaps.Catalog.Length==2 && DreamEndCaps.Catalog.All(c=>c.ports.Length==1
+        check(DreamEndCaps.Catalog.Length==3 && DreamEndCaps.Catalog.All(c=>c.ports.Length==1
             && (c.size.x==0 || c.size.z==0)),"Native endcaps have one connection and zero room depth at the seam");
         foreach(var definition in DreamFloorPlanner.Catalog)
         for(int turn=0;turn<4;turn++)
@@ -20,7 +20,7 @@ internal static class DreamEndCapChecks
             var doorway=DreamFloorPlanner.Port(room,port);
             var delta=DreamFloorPlanner.Sub(DreamFloorPlanner.Add(placed.position,DreamFloorPlanner.Rotate(cap.ports[0].point,placed.turn)),doorway);
             var label=definition.id+" turn="+turn+" port="+port;
-            check(cap.theme==definition.theme,"Matching native cap set: "+label);
+            check(cap.theme==definition.theme && cap.ports[0].type==definition.ports[port].type,"Matching native cap set: "+label);
             check(Math.Abs(delta.x)<.001 && Math.Abs(delta.y)<.001 && Math.Abs(delta.z)<.001,
                 "Native endcap aligns exactly with the saved doorway and floor: "+label);
             int outward=(turn+definition.ports[port].outward)%4;
@@ -32,7 +32,7 @@ internal static class DreamEndCapChecks
         using var fixture=typeof(DreamEndCapChecks).Assembly.GetManifestResourceStream("DreamFloor-v1.json");
         var saved=(DreamFloorLayout)new DataContractJsonSerializer(typeof(DreamFloorLayout)).ReadObject(fixture);
         var before=DreamCodec.Encode(saved);
-        foreach(var cap in saved.caps)DreamEndCaps.Placement(saved.rooms[cap.room],cap.port);
+        foreach(var cap in saved.caps)DreamEndCaps.Placement(saved.rooms[cap.room],cap.port,saved.catalog);
         check(DreamCodec.Encode(saved)==before,"Native cap replacement preserves saved rooms, caps, anchors and layout versions");
         var random=new Random(7);
         foreach(var seed in new[]{-230535258,-1015125341,random.Next()})

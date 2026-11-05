@@ -29,6 +29,8 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--dream-rooms")
+        { DreamRoomExpansionChecks.Run(Check); DreamCatalogChecks.Run(Check); DreamEndCapChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-upgrades")
         { DreamUpgradeChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-economy")
@@ -82,6 +84,7 @@ internal static class Program
             DreamLayoutCompatibilityChecks.Run(Check);
             DreamGeneratorV4Checks.Run(Check);
             DreamCatalogChecks.Run(Check);
+            DreamRoomExpansionChecks.Run(Check);
             DreamRegionAllocatorChecks.Run(Check);
             DreamTraversalGridChecks.Run(Check);
             System.Console.WriteLine("Passed " + checks + " checks.");
@@ -149,6 +152,7 @@ internal static class Program
         DreamLayoutCompatibilityChecks.Run(Check);
         DreamGeneratorV4Checks.Run(Check);
         DreamCatalogChecks.Run(Check);
+        DreamRoomExpansionChecks.Run(Check);
         DreamRegionAllocatorChecks.Run(Check);
         DreamTraversalGridChecks.Run(Check);
         ConcentrationChecks.Run(Check);
