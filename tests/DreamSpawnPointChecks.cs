@@ -8,6 +8,30 @@ using ReddeqsUtilitySorcery.Dreams;
 
 internal static class DreamSpawnPointChecks
 {
+    internal static void Navigation(Action<bool,string> check)
+    {
+        // A preflight IsAreaReady rejected locally built landings before native
+        // teleport could request their unloaded sectors. Unity physics is not simulated here.
+        using var mod=AssemblyDefinition.ReadAssembly(typeof(DreamFloorPlanner).Assembly.Location);
+        string[] Calls(TypeDefinition type,string method) => type.Methods.Single(m=>m.Name==method)
+            .Body.Instructions.Select(i=>i.Operand).OfType<MethodReference>().Select(m=>m.Name).ToArray();
+        var editor=mod.MainModule.Types.Single(t=>t.Name=="DreamRoomShowroom");
+        var teleport=mod.MainModule.Types.Single(t=>t.Name=="DreamTeleportService");
+        var navigate=Calls(editor,"Navigate");
+        check(!navigate.Contains("IsAreaReady") && !navigate.Contains("SafeSurface")
+            && Array.IndexOf(navigate,"SupportedSurface")>=0 && Array.IndexOf(navigate,"SupportedSurface")<Array.IndexOf(navigate,"Begin"),
+            "Showroom checks local support before starting teleport without requiring a preloaded destination sector");
+        var support=Calls(teleport,"SupportedSurface");
+        check(support.Contains("Raycast") && support.Contains("Clear") && !support.Contains("IsAreaReady"),
+            "Local landing preflight retains physical support and capsule clearance checks");
+        var ordinary=Calls(teleport,"SafeSurface");
+        check(Array.IndexOf(ordinary,"IsAreaReady")>=0 && Array.IndexOf(ordinary,"IsAreaReady")<Array.IndexOf(ordinary,"SupportedSurface"),
+            "Ordinary safe-surface callers retain destination-area readiness");
+        var completion=Calls(teleport,"CheckReadiness");
+        check(completion.Contains("IsAreaReady") && completion.Contains("SafeSurface") && Calls(teleport,"Gate").Contains("Ready"),
+            "Teleport completion still waits for destination loading and support while protection is held");
+    }
+
     internal static void ToolMaterial(Action<bool,string> check)
     {
         // Regression guard for the shader-stripping failure seen in Player.log.

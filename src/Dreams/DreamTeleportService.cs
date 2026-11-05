@@ -110,7 +110,13 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static bool SafeSurface(Vector3 near, out Vector3 safe)
         {
             safe = near;
-            if (!ZNetScene.instance || !ZNetScene.instance.IsAreaReady(near)) return false;
+            return ZNetScene.instance && ZNetScene.instance.IsAreaReady(near) && SupportedSurface(near, out safe);
+        }
+        // Local geometry may already exist outside the loaded network sectors.
+        // Only showroom preflight uses this; teleport completion still requires SafeSurface.
+        internal static bool SupportedSurface(Vector3 near, out Vector3 safe)
+        {
+            safe = near;
             if (!Physics.Raycast(near + Vector3.up * 3, Vector3.down, out var hit, 8f,
                 LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain"), QueryTriggerInteraction.Ignore)
                 || hit.normal.y < 0.7f || hit.collider.GetComponentInParent<Character>() || hit.rigidbody) return false;

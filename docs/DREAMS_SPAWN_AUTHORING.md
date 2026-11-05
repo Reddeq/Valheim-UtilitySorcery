@@ -80,6 +80,8 @@ The gallery is local geometry at height 8000, outside persistent dream regions a
 
 Exit and disabling Debug initiate a protected native teleport to the recorded ordinary position and heading. Geometry remains until safe return is confirmed, then all gallery geometry and marker views are destroyed. If the original surface has disappeared, bounded nearby return targets and the existing start-location fallback are tried with protection retained. The logout/save-position hook projects the original position throughout the session, so a quit/crash does not save a gallery location. World teardown restores the original position and releases local geometry and resources. Debug-off also removes the hammer entry and refreshes a stale preview.
 
+Navigation checks the already built local landing's support and capsule clearance before starting teleport. Its network sector need not be loaded yet: native teleport requests the destination, and completion still waits for network-area readiness and a safe supported position. This also applies when moving from the last column of one gallery row to the first column of the next.
+
 ## Verification and remaining manual checks
 
 Run focused checks with the repository's local SDK or another .NET 8 SDK:

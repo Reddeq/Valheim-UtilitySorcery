@@ -156,7 +156,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (building || returning || Teleport.Protected || !player) return;
             var landing = sections[target].landing;
             Physics.SyncTransforms();
-            if (!DreamTeleportService.SafeSurface(landing, out var safe)) throw new InvalidOperationException("Showroom landing is obstructed: " + sections[target].definition.id);
+            // The gallery is already local, but the destination sector can be
+            // unloaded (notably when wrapping from the last column to the next row).
+            // Starting native teleport loads it; readiness is gated during the move.
+            if (!ZNetScene.instance || !DreamTeleportService.SupportedSurface(landing, out var safe))
+                throw new InvalidOperationException("Showroom landing is obstructed: " + sections[target].definition.id);
             index = target;
             Teleport.Begin(player, safe, Quaternion.LookRotation(sections[target].root.position - safe + Vector3.up * (safe.y - sections[target].root.position.y)), default, false, DreamSettings.TransitionTimeout);
             Info();
