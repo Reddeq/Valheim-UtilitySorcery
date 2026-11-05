@@ -8,7 +8,7 @@ internal static class DreamGraphChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        var seen=new HashSet<string>();bool terminal=false,multilevel=false;int lastSeed=0;
+        var seen=new HashSet<string>();bool terminal=false;int lastSeed=0;
         // Check actual planner output and its persisted copy independently by BFS,
         // including each new template; no Unity samples define graph connectivity.
         for(int seed=0;seed<512;seed++)
@@ -41,7 +41,6 @@ internal static class DreamGraphChecks
                 {terminal=true;check(graph[i].Count==1 && !layout.rooms.Any(p=>p.parent==i),"One-port burial room is reachable and terminal: "+room.room);}
                 if(definition.ports.Select(p=>p.point.y).Distinct().Count()>1)
                 {
-                    multilevel=true;
                     foreach(int p in Enumerable.Range(0,definition.ports.Length).Where(p=>!definition.ports[p].connectable))
                         check(layout.caps.Any(c=>c.room==i && c.port==p),"Lower water portal stays capped in multilevel room "+room.room);
                 }
@@ -62,10 +61,10 @@ internal static class DreamGraphChecks
             var water=lIndex(layout,"sunkencrypt_new_Room4");
             if(water>0)Reject(l=>l.rooms[water].port=1,"Sealed lower water port cannot become a graph edge");
         }
-        check(seen.SetEquals(DreamFloorPlanner.Catalog.Select(d=>d.id)) && terminal && multilevel,"Graph coverage includes every new room, dead ends and multilevel Room4");
+        check(seen.SetEquals(DreamFloorPlanner.Catalog.Where(d=>!d.sunken).Select(d=>d.id)) && terminal,"Graph coverage includes every enabled ForestCrypt room and terminal branches");
         var reported=DreamFloorPlanner.Generate(294140637,2);DreamFloorPlanner.Validate(reported);
-        check(reported.rooms[2].room=="forestcrypt_room_16" && reported.rooms[2].parent==1
-            && DreamFloorPlanner.Port(reported.rooms[2],reported.rooms[2].port).y==0,"Reported failing physical scan has a valid, preserved mathematical graph");
+        check(reported.generator==10 && reported.rooms.All(r=>!DreamFloorPlanner.Definition(r.room).sunken),
+            "The previously reported physical-scan seed has a valid authored mathematical graph");
         System.Console.WriteLine("Graph coverage="+seen.Count+" last new-template seed="+lastSeed);
     }
     private static int lIndex(DreamFloorLayout layout,string id)=>layout.rooms.FindIndex(p=>p.room==id);

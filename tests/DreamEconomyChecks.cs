@@ -8,11 +8,16 @@ internal static class DreamEconomyChecks
 {
     internal static void Run(Action<bool, string> check)
     {
-        int merchants = 0, craftsmen = 0;
+        int merchants = 0, craftsmen = 0, merchantFloors = 0, craftsmanFloors = 0;
         DreamFloorLayout example = null; DreamFloorContent stock = null;
         for (int seed = 0; seed < 1000; seed++)
         {
             int floor = seed % 20 + 1; var layout = DreamFloorPlanner.Generate(seed, floor);
+            bool Eligible(DreamMarkerType kind) => DreamSpawnPointCatalog.Current.Points(layout,kind).Any(p=>floor!=1
+                || DreamSpawnPointCatalog.Current.Points(layout,DreamMarkerType.Loot).Where(l=>l.room!=p.room
+                    && !l.position.Equals(layout.next) && !l.position.Equals(layout.wake)).Select(l=>l.position).Distinct().Count()>=2);
+            if(Eligible(DreamMarkerType.Merchant))merchantFloors++;
+            if(Eligible(DreamMarkerType.Craftsman))craftsmanFloors++;
             var content = DreamLootPlanner.Generate(layout); var npc = content.encounter;
             check(DreamCodec.Encode(content) == DreamCodec.Encode(DreamLootPlanner.Generate(layout)), "Encounter seed " + seed + " is deterministic");
             if (npc == null) continue;
@@ -25,8 +30,10 @@ internal static class DreamEconomyChecks
                 "Encounter seed " + seed + " has bounded unique tier-appropriate stock");
             if (stock == null) { example = layout; stock = content; }
         }
-        check(merchants > 120 && merchants < 240, "1000 seeds keep merchant encounters rare near the configured 18 percent");
-        check(craftsmen > 120 && craftsmen < 240 && merchants + craftsmen < 450, "1000 seeds keep craftsmen rare with at most one encounter per floor");
+        check(merchantFloors>0 && Math.Abs(merchants/(double)merchantFloors-DreamLootCatalog.Current.merchantChance)<.07,
+            "Merchant roll retains its configured probability on floors with eligible authored markers");
+        check(craftsmanFloors>0 && Math.Abs(craftsmen/(double)craftsmanFloors-DreamLootCatalog.Current.craftsmanChance)<.07 && merchants+craftsmen<450,
+            "Craftsman roll retains its configured probability on eligible floors with at most one encounter");
         stock.encounter.offers[0].sold = true;
         var saved = DreamCodec.Copy(stock);
         check(saved.encounter.offers[0].sold && !saved.encounter.offers[1].sold

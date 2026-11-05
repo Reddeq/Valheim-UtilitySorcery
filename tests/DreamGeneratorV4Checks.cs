@@ -17,8 +17,8 @@ internal static class DreamGeneratorV4Checks
             check(layout.rooms.Count>layout.exit+1 && Enumerable.Range(layout.exit+1,layout.rooms.Count-layout.exit-1).All(i=>DreamFloorPlanner.Depth(layout,i)<depth),"Seed "+seed+": side branches preserve the unique distant exit");
             foreach(var room in layout.rooms){templates[room.room]=templates.GetValueOrDefault(room.room)+1;if(room.parent>=0){edges++;if(room.room==layout.rooms[room.parent].room)repeat++;}}
         }
-        check(themes.Count==2 && themes.Values.All(n=>n>350 && n<650),"1000 seeds choose both themes without a critical distribution skew");
-        check(templates.Count==DreamFloorPlanner.Catalog.Length && templates.Values.All(n=>n>0),"All audited weighted room templates participate across 1000 seeds");
+        check(themes.Count==1 && themes.ContainsKey(Room.Theme.ForestCrypt),"1000 new dungeon seeds respect the temporary ForestCrypt theme policy");
+        check(templates.Count==DreamFloorPlanner.Catalog.Count(d=>!d.sunken) && templates.Values.All(n=>n>0),"All enabled ForestCrypt room templates participate across 1000 seeds");
         check(depths.Count==3 && leaves.Count>1 && repeat/(double)edges<.48,"Topology varies and consecutive repetition drops below the v3 baseline");
 #if DREAM_DIAGNOSTICS
         foreach(int count in new[]{20,40})

@@ -89,7 +89,7 @@ internal static class DreamSpawnPointChecks
                 && native.Fields.Single(f=>f.Name=="m_placementGhost").FieldType.FullName=="UnityEngine.GameObject",
                 "Showroom patch/accessor targets exist uniquely in the installed Player assembly");
         }
-        check(!DreamSpawnPointCatalog.Current.Enabled && DreamFloorPlanner.Generate(1,1).generator==8,"Empty production catalog keeps generator 8 while authoring");
+        check(DreamSpawnPointCatalog.Current.Enabled && DreamFloorPlanner.Generate(1,1).generator==10,"Confirmed production catalog activates generator 10");
         catalog.rooms.Reverse();foreach(var room in catalog.rooms)room.markers.Reverse();
         check(catalog.Json()==json,"Canonical JSON ignores room and marker input order");
         var reordered=DreamSpawnPointCatalog.Load(catalog.Json());
@@ -126,7 +126,7 @@ internal static class DreamSpawnPointChecks
         catalog=DreamSpawnPointCatalog.Load(json);
         var counts=new Dictionary<Room.Theme,int>();var encounters=new HashSet<DreamEncounterKind>();
         int seed=0,additional=0,unfilled=0,differentRooms=0;var timer=Stopwatch.StartNew();
-        while(counts.Count<2 || counts.Values.Any(n=>n<1000))
+        while(seed<1000)
         {
             var layout=DreamFloorPlanner.GenerateAuthored(seed++,1,catalog);
             var theme=DreamFloorPlanner.Definition(layout.rooms[0].room).theme;
@@ -134,7 +134,7 @@ internal static class DreamSpawnPointChecks
             var content=DreamAuthoredContent.Generate(layout,catalog);
             DreamFloorPlanner.Validate(layout);DreamFloorContent.Validate(content,layout);
             if(layout.nextRoom!=layout.wakeRoom)differentRooms++;
-            bool valid=layout.generator==9 && DreamSpawnPointCatalog.Separate(layout.next,layout.wake)
+            bool valid=layout.generator==10 && DreamSpawnPointCatalog.Separate(layout.next,layout.wake)
                 && DreamFloorPlanner.Depth(layout,layout.nextRoom)==catalog.Points(layout,DreamMarkerType.Exit).Max(p=>DreamFloorPlanner.Depth(layout,p.room))
                 && content.placed && content.finds.Count(f=>f.guaranteed)==2
                 && content.finds.Any(f=>f.guaranteed && f.category==DreamLootCategory.Food && f.tier==1)
@@ -191,7 +191,7 @@ internal static class DreamSpawnPointChecks
                 try {workspace.Edit(c=>c.rooms.Clear());}catch(IOException){failed=true;}
             check(failed && workspace.Data.Json()==catalog.Json() && File.ReadAllText(workspace.WorkingPath)==working,"Failed atomic save leaves previous editor data intact");
             File.WriteAllText(workspace.ExportPath,json);workspace.Import();
-            check(workspace.Data.Json()==json && !DreamSpawnPointCatalog.Current.Enabled,"Editor import cannot replace embedded production catalog");
+            check(workspace.Data.Json()==json && DreamSpawnPointCatalog.Current.Json()!=json,"Editor import cannot replace embedded production catalog");
             File.WriteAllText(workspace.WorkingPath,"{damaged autosave");
             var recovery=new DreamMarkerWorkspace(directory,false);recovery.Import();
             check(recovery.Data.Json()==json && File.ReadAllText(workspace.WorkingPath+".bak")=="{damaged autosave","Explicit import recovers a broken autosave and preserves its backup");
@@ -216,7 +216,8 @@ internal static class DreamSpawnPointChecks
         foreach(var patch in editor.NestedTypes.Where(t=>t.Name=="Place" || t.Name=="DirectPlace" || t.Name=="Demolish"))
             check(patch.Methods.Any(m=>m.Name=="Prefix" && m.ReturnType.FullName=="System.Boolean"),"Local build/demolition hook can suppress native side effects: "+patch.Name);
         check(editor.NestedTypes.Any(t=>t.Name=="Discovery"),"Marker discovery has an explicit native recipe-persistence guard");
-        var historical=DreamFloorPlanner.Generate(818,2);var historicalContent=DreamLootPlanner.Generate(historical);
+        var historicalRun=DreamPopulationChecks.Fixture<DreamRun>("DreamRun-v8");
+        var historical=historicalRun.layout;var historicalContent=historicalRun.content;
         historicalContent.encounter=null;historicalContent.placed=true;
         var oldJson=DreamCodec.Encode(historical);var oldContent=DreamCodec.Encode(historicalContent);
         var oldRun=new DreamRun {id=Guid.NewGuid().ToString("N"),world=12,player=34,slot=0,seed=historical.seed,floor=2,

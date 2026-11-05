@@ -52,13 +52,13 @@ internal static class DreamRoomExpansionChecks
         var choices=Enumerable.Range(0,1000).Count(i=>DreamRoomProjection.DecorativeChoice("room/torch ("+i+")",50));
         check(choices>400 && choices<600,"Stable optional visuals retain a bounded representative distribution");
         var themes=new Dictionary<Room.Theme,int>();var templates=new Dictionary<string,int>();int seeds=0,maxRetry=0;long ticks=0;var usedCaps=new HashSet<string>();
-        while(themes.Count<2 || themes.Values.Any(n=>n<1000))
+        while(seeds<1000)
         {
             var timer=Stopwatch.StartNew();var layout=DreamFloorPlanner.Generate(seeds++,1);ticks+=timer.ElapsedTicks;
             var theme=DreamFloorPlanner.Definition(layout.rooms[0].room).theme;
             themes[theme]=themes.GetValueOrDefault(theme)+1;maxRetry=Math.Max(maxRetry,layout.attempt);
             DreamFloorPlanner.Validate(layout);
-            check(layout.catalog==3 && layout.generator==8 && DreamCodec.Encode(layout)==DreamCodec.Encode(DreamFloorPlanner.Generate(layout.seed,1)),"Expansion deterministic saved layout seed="+layout.seed);
+            check(layout.catalog==3 && layout.generator==10 && DreamCodec.Encode(layout)==DreamCodec.Encode(DreamFloorPlanner.Generate(layout.seed,1)),"Expansion deterministic saved layout seed="+layout.seed);
             check(layout.rooms.Take(layout.exit).All(p=>DreamFloorPlanner.Definition(p.room).ports.Count(q=>q.connectable)>=2)
                 && layout.rooms.Skip(1).All(p=>DreamFloorPlanner.Definition(p.room).ports[p.port].connectable),"Expansion never consumes a sealed-only or dead-end intermediate port seed="+layout.seed);
             foreach(var room in layout.rooms)
@@ -74,8 +74,8 @@ internal static class DreamRoomExpansionChecks
             var restored=DreamCodec.Copy(layout);DreamFloorPlanner.Validate(restored);
             check(DreamCodec.Encode(restored)==DreamCodec.Encode(layout),"Expansion persistence retains placements, caps, bounds and anchors seed="+layout.seed);
         }
-        check(catalog.All(d=>templates.GetValueOrDefault(d.id)>0),"Every compatible room participates across at least 1000 seeds per theme");
-        check(DreamEndCaps.Catalog.All(d=>usedCaps.Contains(d.id)),"All eight native closure templates participate across the measured seeds");
+        check(catalog.Where(d=>!d.sunken).All(d=>templates.GetValueOrDefault(d.id)>0),"Every ForestCrypt room participates across 1000 new seeds");
+        check(DreamEndCaps.Catalog.Where(d=>!d.sunken).All(d=>usedCaps.Contains(d.id)),"All ForestCrypt native closures participate across the measured seeds");
         foreach(var theme in themes.Keys)
         {
             var used=catalog.Where(d=>d.theme==theme).Select(d=>templates.GetValueOrDefault(d.id)).ToArray();

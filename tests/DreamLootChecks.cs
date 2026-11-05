@@ -14,12 +14,12 @@ internal static class DreamLootChecks
             var layout = DreamFloorPlanner.Generate(seed, 1);
             var content = DreamLootPlanner.Generate(layout);
             check(DreamCodec.Encode(content) == DreamCodec.Encode(DreamLootPlanner.Generate(layout)), "Loot seed " + seed + " is deterministic");
-            check(content.finds.Count==0,"New floor seed "+seed+" has no temporary procedural finds");
+            check(content.finds.Count(f=>f.guaranteed)==2 && content.finds.Count<=catalog.maximumFinds,"First floor seed "+seed+" has both guarantees and bounded loot");
             DreamFloorContent.Validate(content,layout);
             foreach (int floor in new[] { 3, 4, 7, 8, 11, 12, 15, 16, 30 })
             {
                 var next = DreamFloorPlanner.Generate(seed, floor); var drops = DreamLootPlanner.Generate(next);
-                check(drops.finds.Count==0,"Temporary random loot remains paused at seed "+seed+" floor "+floor);
+                check(drops.finds.Count<=catalog.maximumFinds && drops.finds.All(f=>!f.guaranteed),"Later authored loot remains bounded at seed "+seed+" floor "+floor);
                 DreamFloorContent.Validate(drops,next);
             }
         }
@@ -28,7 +28,7 @@ internal static class DreamLootChecks
         foreach (int seed in new[] { -1, int.MinValue, int.MaxValue })
         {
             var edge = DreamLootPlanner.Generate(DreamFloorPlanner.Generate(seed, 1));
-            check(edge.finds.Count==0,"Signed seed boundary respects paused loot: "+seed);
+            check(edge.finds.Count(f=>f.guaranteed)==2,"Signed seed boundary respects loot guarantees: "+seed);
         }
         using var fixture=typeof(DreamLootChecks).Assembly.GetManifestResourceStream("DreamFloor-v5-SunkenCrypt.json");
         var historical=(DreamFloorLayout)new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(DreamFloorLayout)).ReadObject(fixture);

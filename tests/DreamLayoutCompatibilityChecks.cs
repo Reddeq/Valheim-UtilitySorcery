@@ -34,7 +34,7 @@ internal static class DreamLayoutCompatibilityChecks
                 "Per-world archive retains a suspended layout independently of another world");
             var previous=DreamCodec.Copy(run);DreamRunRules.Advance(run,DreamCodec.Copy(run.character),run.checkpoint+1);
             run.previousFloor=previous;
-            check(run.layout.generator==DreamFloorPlanner.GeneratorVersion && run.character.inventory=="AQID" && run.id==previous.id,
+            check(run.layout.generator==DreamFloorPlanner.AuthoredGeneratorVersion && run.character.inventory=="AQID" && run.id==previous.id,
                 "Generator "+layout.generator+" advances only its next floor using the current generator");
             var interrupted=DreamCodec.Copy(run);DreamRunRules.RecoverAfterRestart(interrupted);
             check(DreamCodec.Encode(interrupted.layout)==encoded && interrupted.character.position.x==previous.character.position.x

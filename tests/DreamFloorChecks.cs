@@ -107,7 +107,7 @@ internal static class DreamFloorChecks
             check(DreamCodec.Encode(next)!=DreamCodec.Encode(layout),"Seed "+seed+": next floor participates in generation seed");
         }
         check(rotations.SetEquals(new[]{0,1,2,3}),"Direct native joins cover all four cardinal rotations across 1000 seeds");
-        check(selectedThemes.SetEquals(new[]{Room.Theme.ForestCrypt,Room.Theme.SunkenCrypt}),"Random floor selection covers both native sets across 1000 seeds");
+        check(selectedThemes.SetEquals(new[]{Room.Theme.ForestCrypt}),"New dungeon selection uses only ForestCrypt across 1000 seeds");
         System.Console.WriteLine("1000 seeds: maximum successful retry index="+maximumAttempts);
         var sample=DreamFloorPlanner.Generate(77,1);
         void Reject(Action<DreamFloorLayout> mutate,string description)
@@ -121,7 +121,7 @@ internal static class DreamFloorChecks
             state=DreamRunState.Active,character=new DreamCharacterState {inventory="AQID",health=25,maxHealth=25,stamina=50,maxStamina=50}};
         var old=DreamCodec.Copy(run);
         DreamRunRules.Advance(run,DreamCodec.Copy(run.character),1);
-        check(run.layout.generator==DreamFloorPlanner.GeneratorVersion && DreamFloorPlanner.WalkVolumes(run.layout).Count()==run.layout.rooms.Count
+        check(run.layout.generator==DreamFloorPlanner.AuthoredGeneratorVersion && DreamFloorPlanner.WalkVolumes(run.layout).Count()==run.layout.rooms.Count
             && run.id==old.id && run.character.inventory==old.character.inventory,
             "Advancing a saved old floor creates a direct-join floor and preserves run identity and inventory");
         run.previousFloor=old;
