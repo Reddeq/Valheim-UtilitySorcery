@@ -8,6 +8,28 @@ using ReddeqsUtilitySorcery.Dreams;
 
 internal static class DreamSpawnPointChecks
 {
+    internal static void ToolMaterial(Action<bool,string> check)
+    {
+        // Regression guard for the shader-stripping failure seen in Player.log.
+        // Inspect shipped IL; shader rendering itself requires an in-game check.
+        using var mod=AssemblyDefinition.ReadAssembly(typeof(DreamFloorPlanner).Assembly.Location);
+        var editor=mod.MainModule.Types.Single(t=>t.Name=="DreamRoomShowroom");
+        var setup=editor.Methods.Single(m=>m.Name=="EnsureTool").Body.Instructions;
+        var calls=setup.Select(i=>i.Operand).OfType<MethodReference>().ToArray();
+        check(!calls.Any(m=>m.DeclaringType.Name=="Shader" && m.Name=="Find")
+            && calls.Any(m=>m.DeclaringType.Name=="Canvas" && m.Name=="GetDefaultCanvasMaterial"),
+            "Marker setup uses the native UI material without a stripped shader-name lookup");
+        var allCalls=editor.NestedTypes.Concat(new[]{editor}).SelectMany(t=>t.Methods).Where(m=>m.HasBody)
+            .SelectMany(m=>m.Body.Instructions).Select(i=>i.Operand).OfType<MethodReference>().ToArray();
+        check(allCalls.Any(m=>m.DeclaringType.Name=="Material" && m.Name==".ctor"
+            && m.Parameters.Count==1 && m.Parameters[0].ParameterType.FullName=="UnityEngine.Material")
+            && allCalls.Any(m=>m.DeclaringType.Name=="Texture2D" && m.Name=="get_whiteTexture"),
+            "Marker colors clone the native material and replace its texture with white");
+        var strings=setup.Select(i=>i.Operand).OfType<string>().ToArray();
+        check(new[]{"unity_GUIZTestMode","UNITY_UI_CLIP_RECT","UNITY_UI_ALPHACLIP"}.All(strings.Contains),
+            "World marker material retains depth testing and removes canvas clipping modes");
+    }
+
     // Mathematical fixtures only. These coordinates are not an authored geometry catalog.
     private static DreamSpawnPointCatalog Fixture()
     {

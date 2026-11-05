@@ -7,6 +7,7 @@ using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace ReddeqsUtilitySorcery.Dreams
 {
@@ -240,10 +241,20 @@ namespace ReddeqsUtilitySorcery.Dreams
             { if (hammer && markerPrefab) hammer.m_pieces.Remove(markerPrefab); hammer = table; menuVisible = false; }
             if (markerPrefab) return;
             tools = new GameObject("UtilitySorcery local marker tool"); tools.SetActive(false); DontDestroyOnLoad(tools);
-            var shader = Shader.Find("Unlit/Color");
-            if (!shader) throw new InvalidOperationException("Dream marker unlit shader is unavailable.");
+            // The player build strips Unlit/Color. Reuse the same native unlit
+            // canvas material as the existing rune and particle visuals.
+            var native = Canvas.GetDefaultCanvasMaterial();
+            if (!native || !native.shader || !native.shader.isSupported
+                || !native.HasProperty("_MainTex") || !native.HasProperty("_Color"))
+                throw new InvalidOperationException("Dream marker unlit shader is unavailable.");
             colors = new[] { Color.yellow, Color.red, Color.cyan, Color.magenta, Color.green }
-                .Select(c => new Material(shader) { color = c }).ToArray();
+                .Select(c => new Material(native) { color = c, mainTexture = Texture2D.whiteTexture, renderQueue = 3000 }).ToArray();
+            foreach(var material in colors)
+            {
+                material.SetInt("unity_GUIZTestMode", (int)CompareFunction.LessEqual);
+                material.DisableKeyword("UNITY_UI_CLIP_RECT");
+                material.DisableKeyword("UNITY_UI_ALPHACLIP");
+            }
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             markerPrefab = new GameObject("UtilitySorcery_DreamSpawnMarker"); markerPrefab.transform.SetParent(tools.transform, false);
             markerPrefab.layer = LayerMask.NameToLayer("piece");
@@ -256,6 +267,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (floor) piece.m_icon = floor.GetComponent<Piece>().m_icon;
             var marker = markerPrefab.AddComponent<DreamSpawnMarker>();
             marker.CreateVisual(colors, font, false);
+            log.LogInfo("[DreamShowroom] Marker tool ready; shader=" + native.shader.name);
         }
         internal bool IsMarker(Piece piece) => piece && piece.GetComponent<DreamSpawnMarker>();
         internal void Add(Vector3 point, Quaternion rotation)
