@@ -89,13 +89,13 @@ internal static class DreamSpawnPointChecks
                 && native.Fields.Single(f=>f.Name=="m_placementGhost").FieldType.FullName=="UnityEngine.GameObject",
                 "Showroom patch/accessor targets exist uniquely in the installed Player assembly");
         }
-        check(DreamSpawnPointCatalog.Current.Enabled && DreamFloorPlanner.Generate(1,1).generator==10,"Confirmed production catalog activates generator 10");
+        check(DreamSpawnPointCatalog.Current.Enabled && DreamFloorPlanner.Generate(1,1).generator==DreamFloorPlanner.AuthoredGeneratorVersion,"Confirmed production catalog activates the current authored generator");
         catalog.rooms.Reverse();foreach(var room in catalog.rooms)room.markers.Reverse();
         check(catalog.Json()==json,"Canonical JSON ignores room and marker input order");
         var reordered=DreamSpawnPointCatalog.Load(catalog.Json());
         check(reordered.Fingerprint==catalog.Fingerprint,"Stable marker revision fingerprints canonical JSON");
         foreach(var modify in new Action<DreamSpawnPointCatalog>[] {
-            c=>c.version=2,c=>c.roomCatalogVersion=2,c=>c.rooms[0].id="unknown_room",
+            c=>c.version=3,c=>c.roomCatalogVersion=2,c=>c.rooms[0].id="unknown_room",
             c=>c.rooms.Add(c.rooms[0]),c=>c.rooms[0].markers.Add(c.rooms[0].markers[0]),
             c=>c.rooms[0].markers[0].id="../marker",c=>c.rooms[0].markers[0].type="ExitNext",
             c=>c.rooms[0].markers[0].type="0",c=>c.rooms[0].markers[0].position=new[]{1f,2f},
@@ -134,7 +134,7 @@ internal static class DreamSpawnPointChecks
             var content=DreamAuthoredContent.Generate(layout,catalog);
             DreamFloorPlanner.Validate(layout);DreamFloorContent.Validate(content,layout);
             if(layout.nextRoom!=layout.wakeRoom)differentRooms++;
-            bool valid=layout.generator==10 && DreamSpawnPointCatalog.Separate(layout.next,layout.wake)
+            bool valid=layout.generator==DreamFloorPlanner.AuthoredGeneratorVersion && DreamSpawnPointCatalog.Separate(layout.next,layout.wake)
                 && DreamFloorPlanner.Depth(layout,layout.nextRoom)==catalog.Points(layout,DreamMarkerType.Exit).Max(p=>DreamFloorPlanner.Depth(layout,p.room))
                 && content.placed && content.finds.Count(f=>f.guaranteed)==2
                 && content.finds.Any(f=>f.guaranteed && f.category==DreamLootCategory.Food && f.tier==1)
@@ -195,13 +195,13 @@ internal static class DreamSpawnPointChecks
             File.WriteAllText(workspace.WorkingPath,"{damaged autosave");
             var recovery=new DreamMarkerWorkspace(directory,false);recovery.Import();
             check(recovery.Data.Json()==json && File.ReadAllText(workspace.WorkingPath+".bak")=="{damaged autosave","Explicit import recovers a broken autosave and preserves its backup");
-            workspace.Edit(c=>c.rooms[0].markers[0].type="Loot");
+            workspace.SetTypes(workspace.Data.rooms[0].id,workspace.Data.rooms[0].markers[0].id,new[]{"Loot"});
             var initial=workspace.Data.rooms[0].markers[0];var markerRoom=workspace.Data.rooms[0].id;
             foreach(var expected in new[]{"Enemy","Merchant","Craftsman","Exit","Loot"})
             {
                 workspace.Cycle(markerRoom,initial.id);
                 var actual=workspace.Data.Markers(markerRoom).Single(m=>m.id==initial.id);
-                check(actual.type==expected && actual.yaw==initial.yaw && actual.position.SequenceEqual(initial.position),"Persisted marker cycle preserves identity and transform: "+expected);
+                check(actual.Types.SequenceEqual(new[]{expected}) && actual.yaw==initial.yaw && actual.position.SequenceEqual(initial.position),"Persisted marker cycle preserves identity and transform: "+expected);
             }
         }
         finally

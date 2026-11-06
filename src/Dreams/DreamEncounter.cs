@@ -35,6 +35,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (markers != null)
             {
                 var points = markers.Points(layout, encounter.kind == DreamEncounterKind.Merchant ? DreamMarkerType.Merchant : DreamMarkerType.Craftsman);
+                if(layout.generator>=11)points=points.Where(p=>!p.position.Equals(layout.next) && !p.position.Equals(layout.wake)).ToList();
                 if (layout.generator >= 10)
                 {
                     var loot = markers.Points(layout, DreamMarkerType.Loot);

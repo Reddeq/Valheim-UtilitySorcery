@@ -154,6 +154,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private void Navigate(int target)
         {
             if (building || returning || Teleport.Protected || !player) return;
+            DreamMarkerTypesUI.CloseCurrent();
             var landing = sections[target].landing;
             Physics.SyncTransforms();
             // The gallery is already local, but the destination sector can be
@@ -210,6 +211,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void Exit()
         {
             if (!Busy || !player) return;
+            DreamMarkerTypesUI.CloseCurrent();
             returning = true;
             if (construction != null) { StopCoroutine(construction); construction = null; building = false; }
             Teleport.Cancel();
@@ -221,6 +223,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void Cleanup(bool restore)
         {
+            DreamMarkerTypesUI.CloseCurrent();
             if (construction != null) { StopCoroutine(construction); construction = null; }
             if (restore && player && Busy)
             {
@@ -281,7 +284,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!new DreamVolume { min = (Vector3)section.definition.size * -.5f, max = (Vector3)section.definition.size * .5f }.Contains(local)) return;
             float yaw = (Quaternion.Inverse(section.root.rotation) * rotation).eulerAngles.y;
             var data = new DreamSpawnMarkerData { id = "marker_" + Guid.NewGuid().ToString("N"),
-                position = new[] { local.x, local.y, local.z }, yaw = yaw };
+                types = new[]{"Loot"}, position = new[] { local.x, local.y, local.z }, yaw = yaw };
             workspace.Edit(catalog =>
             {
                 var room = catalog.rooms.FirstOrDefault(r => r.id == section.definition.id);
@@ -296,6 +299,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!Editing || !marker || !markers.ContainsValue(marker)) return;
             workspace.Cycle(marker.RoomId,marker.MarkerId);
             RefreshMarkers();
+        }
+        internal void SetTypes(DreamSpawnMarker marker,string[] types)
+        {
+            if(!Editing || !marker || !markers.ContainsValue(marker))throw new InvalidOperationException("Dream marker is no longer editable.");
+            workspace.SetTypes(marker.RoomId,marker.MarkerId,types);RefreshMarkers();
         }
         private void Remove(DreamSpawnMarker marker)
         {
@@ -352,7 +360,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 bool special = editor.IsMarker(piece);
                 if (!special && (!editor.Busy || __instance != editor.player)) return true;
                 __result = false;
-                if (special && editor.Editing && __instance == editor.player)
+                if (special && editor.Editing && !DreamMarkerTypesUI.BlocksInput && __instance == editor.player)
                 {
                     refreshPlacement(__instance,true);
                     var preview = ghost(__instance);
@@ -372,7 +380,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var editor = Current;
                 if (!editor) return !piece || !piece.GetComponent<DreamSpawnMarker>();
                 if (!editor.IsMarker(piece)) return !editor.Busy || __instance != editor.player;
-                if (editor.Editing && __instance == editor.player && editor.Surface(pos))
+                if (editor.Editing && !DreamMarkerTypesUI.BlocksInput && __instance == editor.player && editor.Surface(pos))
                     try { editor.Add(pos, rot); } catch (Exception error) { editor.log.LogError("[DreamShowroom] Marker was not placed: " + error); }
                 return false;
             }
@@ -392,7 +400,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (!editor || !editor.Busy || __instance != editor.player) return true;
                 __result = false;
                 var camera = GameCamera.instance;
-                if (editor.Editing && camera && Physics.Raycast(camera.transform.position, camera.transform.forward, out var hit, 50,
+                if (editor.Editing && !DreamMarkerTypesUI.BlocksInput && camera && Physics.Raycast(camera.transform.position, camera.transform.forward, out var hit, 50,
                     LayerMask.GetMask("piece", "piece_nonsolid", "Default", "static_solid"), QueryTriggerInteraction.Collide)
                     && Vector3.Distance(__instance.GetEyePoint(), hit.point) <= 8)
                     try { editor.Remove(hit.collider.GetComponentInParent<DreamSpawnMarker>()); }

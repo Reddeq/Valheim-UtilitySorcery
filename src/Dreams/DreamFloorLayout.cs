@@ -109,7 +109,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     internal static class DreamFloorPlanner
     {
         internal const int GeneratorVersion = 8, CatalogVersion = 3;
-        internal const int AuthoredGeneratorVersion = 10;
+        internal const int AuthoredGeneratorVersion = 11;
         // A selection policy for new floors only; historical room data stays intact.
         private static readonly Room.Theme[] NewFloorThemes = { Room.Theme.ForestCrypt };
         private const float SavedAdapterLength = 6;
@@ -214,7 +214,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                         if (!hasPair)
                         {
                             var covered = candidates.Where(d => {
-                                var points = markers.Markers(d.id).Where(m=>m.Kind==DreamMarkerType.Exit).ToArray();
+                                var points = markers.Markers(d.id).Where(m=>m.Allows(DreamMarkerType.Exit)).ToArray();
                                 return existingExits.Count > 0 ? points.Length > 0
                                     : points.Any(a=>points.Any(b=>DreamSpawnPointCatalog.Separate(a.Point,b.Point)));
                             }).ToArray();
@@ -361,7 +361,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 throw new InvalidDataException("Changed saved floor anchors or bounds.");
             if(layout.generator>=9)
             {
-                if(layout.spawnPointVersion!=1 || layout.spawnPointHash==null || !System.Text.RegularExpressions.Regex.IsMatch(layout.spawnPointHash,"^[A-F0-9]{64}$")
+                if(layout.spawnPointVersion!=(layout.generator>=11?2:1) || layout.spawnPointHash==null || !System.Text.RegularExpressions.Regex.IsMatch(layout.spawnPointHash,"^[A-F0-9]{64}$")
                     || !DreamSpawnPointCatalog.Identifier(layout.nextMarker) || !DreamSpawnPointCatalog.Identifier(layout.wakeMarker)
                     || layout.nextRoom<0 || layout.nextRoom>=layout.rooms.Count || layout.wakeRoom<0 || layout.wakeRoom>=layout.rooms.Count
                     || layout.nextRoom==layout.wakeRoom && layout.nextMarker==layout.wakeMarker

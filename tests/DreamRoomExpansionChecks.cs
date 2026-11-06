@@ -58,7 +58,7 @@ internal static class DreamRoomExpansionChecks
             var theme=DreamFloorPlanner.Definition(layout.rooms[0].room).theme;
             themes[theme]=themes.GetValueOrDefault(theme)+1;maxRetry=Math.Max(maxRetry,layout.attempt);
             DreamFloorPlanner.Validate(layout);
-            check(layout.catalog==3 && layout.generator==10 && DreamCodec.Encode(layout)==DreamCodec.Encode(DreamFloorPlanner.Generate(layout.seed,1)),"Expansion deterministic saved layout seed="+layout.seed);
+            check(layout.catalog==3 && layout.generator==DreamFloorPlanner.AuthoredGeneratorVersion && DreamCodec.Encode(layout)==DreamCodec.Encode(DreamFloorPlanner.Generate(layout.seed,1)),"Expansion deterministic saved layout seed="+layout.seed);
             check(layout.rooms.Take(layout.exit).All(p=>DreamFloorPlanner.Definition(p.room).ports.Count(q=>q.connectable)>=2)
                 && layout.rooms.Skip(1).All(p=>DreamFloorPlanner.Definition(p.room).ports[p.port].connectable),"Expansion never consumes a sealed-only or dead-end intermediate port seed="+layout.seed);
             foreach(var room in layout.rooms)

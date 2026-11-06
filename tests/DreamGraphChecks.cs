@@ -63,7 +63,7 @@ internal static class DreamGraphChecks
         }
         check(seen.SetEquals(DreamFloorPlanner.Catalog.Where(d=>!d.sunken).Select(d=>d.id)) && terminal,"Graph coverage includes every enabled ForestCrypt room and terminal branches");
         var reported=DreamFloorPlanner.Generate(294140637,2);DreamFloorPlanner.Validate(reported);
-        check(reported.generator==10 && reported.rooms.All(r=>!DreamFloorPlanner.Definition(r.room).sunken),
+        check(reported.generator==DreamFloorPlanner.AuthoredGeneratorVersion && reported.rooms.All(r=>!DreamFloorPlanner.Definition(r.room).sunken),
             "The previously reported physical-scan seed has a valid authored mathematical graph");
         System.Console.WriteLine("Graph coverage="+seen.Count+" last new-template seed="+lastSeed);
     }

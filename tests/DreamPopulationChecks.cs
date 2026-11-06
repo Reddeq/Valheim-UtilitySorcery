@@ -32,8 +32,8 @@ internal static class DreamPopulationChecks
         void Reject(Action action, string name)
         { try { action(); } catch (InvalidDataException) { check(true,name); return; } throw new Exception("FAIL: " + name); }
         var markers = DreamSpawnPointCatalog.Current; markers.Validate();
-        check(markers.Enabled && markers.version == 1 && markers.roomCatalogVersion == 3 && markers.rooms.Count == 9,
-            "Production loads the real ForestCrypt gallery export, schema 1 / rooms 3");
+        check(markers.Enabled && markers.version == 2 && markers.roomCatalogVersion == 3 && markers.rooms.Count == 9,
+            "Production loads the real ForestCrypt gallery export, schema 2 / rooms 3");
         check(DreamFloorPlanner.Catalog.Where(r => r.theme == Room.Theme.ForestCrypt && r.kind == DreamRoomKind.Room)
             .All(r => markers.rooms.Any(m => m.id == r.id && m.markers.Count > 0)), "All ForestCrypt room templates have authored content markers");
         check(DreamEnemyCatalog.Current.entries.Select(e => e.prefab).OrderBy(s => s).SequenceEqual(new[]{"Greyling","Neck"}),
@@ -56,8 +56,8 @@ internal static class DreamPopulationChecks
                 var layout = DreamFloorPlanner.Generate(seed,floor); var content = DreamLootPlanner.Generate(layout);
                 maxRetry = Math.Max(maxRetry,layout.attempt);
                 DreamFloorPlanner.Validate(layout); DreamFloorContent.Validate(content,layout);
-                bool valid = layout.generator == 10 && layout.rooms.All(r => DreamFloorPlanner.Definition(r.room).theme == Room.Theme.ForestCrypt)
-                    && content.version == 2 && content.finds.Count <= DreamLootCatalog.Current.maximumFinds
+                bool valid = layout.generator == DreamFloorPlanner.AuthoredGeneratorVersion && layout.rooms.All(r => DreamFloorPlanner.Definition(r.room).theme == Room.Theme.ForestCrypt)
+                    && content.version == 3 && content.finds.Count <= DreamLootCatalog.Current.maximumFinds
                     && content.finds.Select(f => f.position).Distinct().Count() == content.finds.Count
                     && content.finds.All(f => markers.Points(layout,DreamMarkerType.Loot).Any(p => p.room == f.room && p.id == f.marker
                         && p.position.Equals(f.position) && p.yaw == f.yaw) && f.tier <= DreamLootCatalog.Current.Tier(floor).level)

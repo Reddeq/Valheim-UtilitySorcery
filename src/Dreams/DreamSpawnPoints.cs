@@ -16,10 +16,15 @@ namespace ReddeqsUtilitySorcery.Dreams
     internal sealed class DreamSpawnMarkerData
     {
         [DataMember(IsRequired = true, Order = 0)] public string id;
-        [DataMember(IsRequired = true, Order = 1)] public string type = "Loot";
+        // Read legacy single-type records, but never write them from the catalog exporter.
+        [DataMember(EmitDefaultValue = false, Order = 1)] public string type;
+        [DataMember(EmitDefaultValue = false, Order = 1)] public string[] types;
         [DataMember(IsRequired = true, Order = 2)] public float[] position;
         [DataMember(IsRequired = true, Order = 3)] public float yaw;
-        internal DreamMarkerType Kind => (DreamMarkerType)Enum.Parse(typeof(DreamMarkerType), type);
+        internal string[] Types => types ?? (type == null ? null : new[] { type });
+        internal bool Allows(DreamMarkerType kind) => Array.IndexOf(Types, kind.ToString()) >= 0;
+        internal DreamMarkerType Kind => (DreamMarkerType)Enum.Parse(typeof(DreamMarkerType), Types[0]);
+        internal string Label => string.Join(" / ", Types);
         internal DreamPoint Point => DreamFloorPlanner.P(position[0], position[1], position[2]);
     }
 
@@ -35,7 +40,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     {
         internal const ulong LootStream = 0x8EBC6AF09C88C6E3UL, NpcStream = 0xA0761D6478BD642FUL,
             ExitStream = 0xE7037ED1A0B428DBUL, EnemyStream = 0x589965CC75374CC3UL;
-        [DataMember(IsRequired = true, Order = 0)] public int version = 1;
+        [DataMember(IsRequired = true, Order = 0)] public int version = 2;
         [DataMember(IsRequired = true, Order = 1)] public int roomCatalogVersion = 3;
         [DataMember(IsRequired = true, Order = 2)] public List<DreamRoomMarkers> rooms = new List<DreamRoomMarkers>();
         // Editor files are deliberately never consulted by this lazy production resource.
@@ -55,7 +60,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static bool Identifier(string id) => id != null && id.Length <= 128 && Regex.IsMatch(id, "^[A-Za-z0-9_-]+$");
         internal void Validate()
         {
-            if (version != 1 || roomCatalogVersion != DreamFloorPlanner.CatalogVersion || rooms == null || rooms.Count > 512)
+            if ((version != 1 && version != 2) || roomCatalogVersion != DreamFloorPlanner.CatalogVersion || rooms == null || rooms.Count > 512)
                 throw new InvalidDataException("Unsupported dream spawn catalog version or room count.");
             var roomIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var room in rooms)
@@ -67,7 +72,10 @@ namespace ReddeqsUtilitySorcery.Dreams
                 foreach (var marker in room.markers)
                 {
                     if (marker == null || !Identifier(marker.id) || !ids.Add(marker.id)
-                        || !Enum.GetNames(typeof(DreamMarkerType)).Contains(marker.type)
+                        || marker.type != null && marker.types != null
+                        || marker.Types == null || marker.Types.Length < 1 || marker.Types.Length > 5
+                        || marker.Types.Any(t => !Enum.GetNames(typeof(DreamMarkerType)).Contains(t))
+                        || marker.Types.Distinct(StringComparer.Ordinal).Count() != marker.Types.Length
                         || marker.position == null || marker.position.Length != 3 || !marker.Point.Finite
                         || !DreamPoint.FiniteValue(marker.yaw) || marker.yaw < 0 || marker.yaw >= 360
                         || Math.Abs(marker.position[0]) > definition.size.x / 2
@@ -85,17 +93,25 @@ namespace ReddeqsUtilitySorcery.Dreams
             var result = (DreamSpawnPointCatalog)new DataContractJsonSerializer(typeof(DreamSpawnPointCatalog)).ReadObject(stream);
             if (result == null) throw new InvalidDataException("Empty dream spawn catalog.");
             result.Validate();
+            result.version = 2;
             // Canonical order also defines all random-selection candidate orders.
             result.rooms = result.rooms.OrderBy(r => r.id, StringComparer.Ordinal).ToList();
-            foreach (var room in result.rooms) room.markers = room.markers.OrderBy(m => m.id, StringComparer.Ordinal).ToList();
+            foreach (var room in result.rooms)
+            {
+                room.markers = room.markers.OrderBy(m => m.id, StringComparer.Ordinal).ToList();
+                foreach(var marker in room.markers)
+                { marker.types = OrderedTypes(marker.Types); marker.type = null; }
+            }
             return result;
         }
+        internal static string[] OrderedTypes(IEnumerable<string> types) => types.OrderBy(t => (int)Enum.Parse(typeof(DreamMarkerType),t)).ToArray();
         internal string Json()
         {
             Validate();
-            var sorted = new DreamSpawnPointCatalog { version = version, roomCatalogVersion = roomCatalogVersion,
+            var sorted = new DreamSpawnPointCatalog { version = 2, roomCatalogVersion = roomCatalogVersion,
                 rooms = rooms.OrderBy(r => r.id, StringComparer.Ordinal).Select(r => new DreamRoomMarkers { id = r.id,
-                    markers = r.markers.OrderBy(m => m.id, StringComparer.Ordinal).ToList() }).ToList() };
+                    markers = r.markers.OrderBy(m => m.id, StringComparer.Ordinal).Select(m => new DreamSpawnMarkerData {
+                        id=m.id, types=OrderedTypes(m.Types), position=m.position, yaw=m.yaw }).ToList() }).ToList() };
             using var stream = new MemoryStream();
             new DataContractJsonSerializer(typeof(DreamSpawnPointCatalog)).WriteObject(stream, sorted);
             return Encoding.UTF8.GetString(stream.ToArray());
@@ -116,7 +132,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             for (int i = 0; i < layout.rooms.Count; i++)
             {
                 var placed = layout.rooms[i];
-                foreach (var marker in Markers(placed.room).Where(m => m.Kind == kind).OrderBy(m => m.id, StringComparer.Ordinal))
+                foreach (var marker in Markers(placed.room).Where(m => m.Allows(kind)).OrderBy(m => m.id, StringComparer.Ordinal))
                     result.Add(new DreamMarkerPlacement { room = i, id = marker.id,
                         position = DreamFloorPlanner.Add(placed.position, DreamFloorPlanner.Rotate(marker.Point, placed.turn)),
                         yaw = (marker.yaw + placed.turn * 90) % 360 });
@@ -126,19 +142,22 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal bool PlanExits(DreamFloorLayout layout)
         {
             var exits = Points(layout, DreamMarkerType.Exit);
-            var pairs = exits.Where(a => exits.Any(b => Separate(a.position, b.position))).ToList();
+            var loot = new HashSet<DreamPoint>(Points(layout,DreamMarkerType.Loot).Select(p=>p.position));
+            bool Pair(DreamMarkerPlacement a,DreamMarkerPlacement b) => Separate(a.position,b.position)
+                && (layout.generator<11 || layout.floor!=1 || loot.Count-(loot.Contains(a.position)?1:0)-(loot.Contains(b.position)?1:0)>=2);
+            var pairs = exits.Where(a => exits.Any(b => Pair(a,b))).ToList();
             if (pairs.Count == 0 || layout.floor == 1 && Points(layout, DreamMarkerType.Loot)
                 .Select(p => p.position).Distinct().Count() < 2) return false;
             int farthest = pairs.Max(p => DreamFloorPlanner.Depth(layout, p.room));
             var far = pairs.Where(p => DreamFloorPlanner.Depth(layout, p.room) == farthest).ToList();
             var rng = Random(layout, ExitStream);
             var next = far[rng.Next(far.Count)];
-            var wakes = exits.Where(p => Separate(p.position, next.position)).ToList();
+            var wakes = exits.Where(p => Pair(next,p)).ToList();
             var wake = wakes[rng.Next(wakes.Count)];
             if (layout.generator >= 10 && layout.floor == 1 && Points(layout,DreamMarkerType.Loot)
                 .Where(p=>!p.position.Equals(next.position) && !p.position.Equals(wake.position))
                 .Select(p=>p.position).Distinct().Count()<2) return false;
-            layout.spawnPointVersion = version; layout.spawnPointHash = Fingerprint;
+            layout.spawnPointVersion = layout.generator>=11 ? 2 : 1; layout.spawnPointHash = Fingerprint;
             layout.next = next.position; layout.nextYaw = next.yaw; layout.nextRoom = next.room; layout.nextMarker = next.id;
             layout.wake = wake.position; layout.wakeYaw = wake.yaw; layout.wakeRoom = wake.room; layout.wakeMarker = wake.id;
             return true;
@@ -176,7 +195,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void Cycle(string room, string id) => Edit(catalog =>
         {
             var marker = catalog.Markers(room).Single(m => m.id == id);
-            marker.type = ((DreamMarkerType)(((int)marker.Kind + 1) % 5)).ToString();
+            marker.types = new[] { ((DreamMarkerType)(((int)marker.Kind + 1) % 5)).ToString() }; marker.type = null;
+        });
+        internal void SetTypes(string room,string id,IEnumerable<string> types) => Edit(catalog =>
+        {
+            var marker=catalog.Markers(room).Single(m=>m.id==id);
+            marker.types=types.ToArray();marker.type=null;
         });
         private void Commit(DreamSpawnPointCatalog candidate)
         { var validated = DreamSpawnPointCatalog.Load(candidate.Json()); Write(WorkingPath, validated); Data = validated; }

@@ -1,4 +1,8 @@
 {
+  "reddequs_dream_marker_types_title": "Allowed types",
+  "reddequs_dream_marker_types_hint": "Press: cycle type · Hold: select types",
+  "reddequs_dream_marker_types_minimum": "At least one type must remain selected.",
+  "reddequs_dream_marker_types_apply": "Apply",
   "reddequs_dream_next_floor": "Go to the next floor",
   "reddequs_dream_debug_denied": "Dream development commands are disabled on this server.",
   "reddequs_dream_entry_failed": "The dream could not be reached. Recovering to a safe place.",
