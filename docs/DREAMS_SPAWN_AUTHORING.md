@@ -22,13 +22,13 @@ Exit the current gallery before opening the other theme. `list` prints stable ro
 
 Use an ordinary Hammer and select **Dream Spawn Marker** in Misc. It has no resource or station requirements. Native hammer preview and yaw rotation are retained. Placement is intercepted before native instantiation, statistics, skill credit, resource consumption and tool wear. The marker is not registered as a network prefab or persisted building piece. The menu receives an ephemeral known-name set; native discovery of this editor piece is suppressed so it cannot become an ordinary learned recipe.
 
-Place on a room surface, aim at the crystal and press the normal Use key (E by default):
+Place on a room surface, aim at the crystal and briefly press/release the normal Use key (E by default):
 
 ```text
 Loot -> Enemy -> Merchant -> Craftsman -> Exit -> Loot
 ```
 
-The existing object changes label and unlit color immediately, retaining its ID, local position and yaw. Holding Use does not repeat changes. The arrow displays the forward direction. Only a small trigger collider is used for interaction. Remove a marker with the hammer's usual demolition action; it updates the workspace and gives no resources. Ordinary construction and demolition by the showroom's local player are blocked for the session.
+Holding Use for half a second opens a small type-selection menu without first cycling the marker. Select any combination of the five types and apply; the last selected type cannot be unchecked. Cancel/Escape discards the draft. A short press returns to a single type, advancing from the first type in canonical cycle order. The existing object updates its slash-separated label and primary unlit color while retaining its ID, local position and yaw. The arrow displays the forward direction. Only a small trigger collider is used for interaction. Remove a marker with the hammer's usual demolition action; it updates the workspace and gives no resources. Ordinary construction and demolition by the showroom's local player are blocked for the session. The menu closes on Debug-off, marker removal, navigation and world teardown, and does not pass its closing click to the hammer.
 
 ## Files and coordinate contract
 
@@ -42,13 +42,13 @@ Every edit validates and atomically replaces the working file before changing ac
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "roomCatalogVersion": 3,
   "rooms": [
     {
       "id": "sunkencrypt_new_Room1",
       "markers": [
-        { "id": "marker_example", "type": "Loot", "position": [2.1, -1.2, 3.4], "yaw": 90 }
+        { "id": "marker_example", "types": ["Merchant", "Craftsman", "Exit"], "position": [2.1, -1.2, 3.4], "yaw": 90 }
       ]
     }
   ]
@@ -57,23 +57,24 @@ Every edit validates and atomically replaces the working file before changing ac
 
 Example coordinates are illustrative, not approved spawn positions. IDs are stable within each room ID. The editor assigns GUID-based marker IDs. Positions and yaw are relative to the original room root, using inverse Transform operations. No rounding, common floor height, surface re-sampling or world-space gallery offset enters the catalog. Cardinal room rotation is applied mathematically at generation, including fractional Y values and arbitrary hammer yaw. Only yaw is needed because standard hammer rotation is around the vertical axis.
 
-Validation rejects unsupported schema/geometry versions, missing or unknown rooms, endcaps, duplicate room IDs, duplicate marker IDs within a room, malformed IDs, unsupported types, nonfinite values, positions outside room bounds and yaw outside `[0,360)`. Canonical serialization sorts room IDs and marker IDs with ordinal ordering, without changing marker identity. A SHA-256 fingerprint identifies the exact canonical catalog revision; reordering JSON records does not change random selections.
+Schema 1 records with a single `type` load as a one-element `types` array without reauthoring. Opening an old workspace does not rewrite it; the next successful edit/export writes schema 2. Validation rejects empty or duplicate type arrays, unknown types, simultaneous `type` and `types`, unsupported schema/geometry versions, missing or unknown rooms, endcaps, duplicate IDs, nonfinite values, positions outside room bounds and yaw outside `[0,360)`. Canonical serialization sorts room IDs, marker IDs and allowed types, without changing marker identity. A SHA-256 fingerprint identifies the exact canonical catalog revision; reordering JSON records or type arrays does not change random selections.
 
-## Production activation and generator 10
+## Production activation and generator 11
 
-The production resource now contains the real ForestCrypt gallery export from the Test profile: nine room records, 29 Loot, 44 Enemy, two Merchant, two Craftsman and five Exit markers. The working and exported files were identical when promoted. All seven ForestCrypt room templates have authored content; unmarked corridors remain empty. Editing/importing a local file still cannot replace the embedded resource.
+The production resource contains the real ForestCrypt gallery export from the Test profile: nine room records, 29 Loot, 44 Enemy, two Merchant, two Craftsman and five Exit markers. All 82 original points have been converted to one-element arrays without changing ID, transform or role. All seven ForestCrypt room templates have authored content; unmarked corridors remain empty. Editing/importing a local file still cannot replace the embedded resource.
 
-New dungeon floors use generator 10 and the explicit ForestCrypt-only theme policy. SunkenCrypt remains available for editing and historical saved layouts. Planning has 96 bounded data-only attempts because authored exit coverage adds rejection conditions. Each candidate must contain at least two separate Exit positions and, on floor 1, two distinct free Loot positions. Insufficient candidates fail before world geometry is constructed, without physical probes or guessed positions.
+New dungeon floors use generator 11 and the explicit ForestCrypt-only theme policy. SunkenCrypt remains available for editing and historical saved layouts. Planning has 96 bounded data-only attempts because authored exit coverage adds rejection conditions. Each candidate must contain at least two separate Exit positions and, on floor 1, two distinct free Loot positions after reserving the exits. Insufficient candidates fail before world geometry is constructed, without physical probes or guessed positions.
 
-* The NextFloor marker is selected among Exit candidates at the greatest graph depth from the entrance. Wake is selected from another available Exit position. Their positions must be at least one metre apart to leave separate interaction footprints. Rooms may differ.
+* The NextFloor marker is selected at the greatest graph depth among feasible Exit pairs that leave enough mandatory Loot slots. Wake uses the other available Exit position. Their positions must be at least one metre apart to leave separate interaction footprints. Rooms may differ.
 * Exit positions, yaws, room indices, marker IDs, marker schema version and catalog fingerprint are saved in the layout. Their visual roots use those transforms without historical sideways offsets.
 * NPC selection reserves its whole room before loot/enemy placement, prefers rooms without exits and yields to first-floor guarantees. Its optional roll, stock, payment and upgrades retain the existing rules.
 * Floor 1 reserves cooked food and a Meadows weapon on distinct Loot markers, preferring early graph depths. Additional loot retains category weights, tier probabilities, budget and chance; unused markers remain empty.
 * NPC, loot, enemy occupancy, enemy species, exit anchors and exit visuals use separate RNG streams. Greyling and Neck use native network AI. Start-room and NPC-room Enemy markers are excluded.
 * The selected exit models and complete final content are persisted. See [enemy probabilities, death receipts and decorative exit catalog](DREAMS_POPULATION.md).
-* Authored content is already placed when created. Generators 9 and 10 create no measurement dungeon and perform no placement Raycast, CheckCapsule or CheckBox. Ordinary teleport readiness/support/clearance checks remain in place.
+* A marker may allow multiple categories, but allocation consumes it once: Exit, optional NPC room, required loot, extra loot, then enemies. NPC cannot reuse an exit; loot/enemies cannot reuse any earlier reservation. Saved generator 11 content rejects duplicate marker identities across categories, even if positions differ. See [multi-purpose rules and compatibility](DREAMS_MULTI_MARKERS.md).
+* Authored content is already placed when created. Generators 9–11 create no measurement dungeon and perform no placement Raycast, CheckCapsule or CheckBox. Ordinary teleport readiness/support/clearance checks remain in place.
 
-Previously saved floors use their stored data. Generators 1–9 retain their historical anchors, models, projections and content behavior. New optional members are omitted from historical serialization. Saved authored data validates without requiring its old marker catalog or rolling again. Pickups, sold offers, upgrades, request receipts, temporary inventory, checkpoints and rollback still use the existing systems. Content schema 2 and decorative exit payloads apply only to generator 10.
+Previously saved floors use their stored data. Generators 1–10 retain their historical anchors, models, projections and content behavior. Saved authored data validates without requiring its old marker catalog or rolling again. Pickups, sold offers, upgrades, request receipts, temporary inventory, checkpoints and rollback still use the existing systems. Generator 10 keeps content schema 2 and marker schema 1; new generator 11 uses content schema 3 and marker schema 2. Decorative exit payloads remain compatible.
 
 ## Session safety
 
@@ -89,6 +90,7 @@ Run focused checks with the repository's local SDK or another .NET 8 SDK:
 
 ```text
 dotnet run --project tests/FrameworkChecks.csproj -c Release -- --dream-spawn-points
+dotnet run --project tests/FrameworkChecks.csproj -c Release -- --dream-multi-markers
 dotnet run --project tests/FrameworkChecks.csproj -c Release -- --dream-preparation
 dotnet run --project tests/FrameworkChecks.csproj -c Release -- --dream-economy
 ```
@@ -97,7 +99,7 @@ The marker-editor suite uses explicitly synthetic mathematical fixtures and 1000
 
 The in-game checks remain manual. Without changing an existing real run: open each gallery, verify all 12/8 main templates and restored decoration, navigate by next/prev/goto, place/rotate markers on floors and elevated dry surfaces, cycle all five types, remove one by hammer, export, restart and import. Check the ordinary inventory, skills, learned recipes and saved run before/after; toggle Debug off while editing and while teleporting; quit while inside and verify ordinary login position and no remaining network editor objects. After approving and embedding real points, test generation, both exits, a first-floor food/weapon, NPC stock, pickup, purchase/upgrade and reconnection. The game is not launched automatically by the authoring tool or tests.
 
-No in-game playtest or Unity frame-time benchmark is claimed by the automated checks. Authored placement avoids the old geometry/probe work for generators 9 and 10; historical pending content retains its original bounded resolver for compatibility. The showroom intentionally uses separate sections instead of a continuous dungeon or a new level-editor window.
+No in-game playtest or Unity frame-time benchmark is claimed by the automated checks. Authored placement avoids the old geometry/probe work for generators 9–11; historical pending content retains its original bounded resolver for compatibility. The showroom intentionally uses separate sections instead of a continuous dungeon or a new level-editor window.
 
 Verification record for this implementation (2026-11-05):
 
