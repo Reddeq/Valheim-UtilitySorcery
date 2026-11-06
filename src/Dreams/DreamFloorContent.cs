@@ -54,9 +54,9 @@ namespace ReddeqsUtilitySorcery.Dreams
             foreach (var find in content.finds)
                 if (find == null || string.IsNullOrEmpty(find.id) || !ids.Add(find.id) || find.id.Length > 32
                     || string.IsNullOrEmpty(find.prefab) || find.prefab.Length > 128 || !Enum.IsDefined(typeof(DreamLootCategory), find.category)
-                    || find.room < 0 || find.room >= layout.rooms.Count || layout.generator<9 && DreamFloorPlanner.Definition(layout.rooms[find.room].room).kind != DreamRoomKind.Room
+                    || find.room < 0 || find.room >= DreamPopulationPlanner.SectionCount(layout) || layout.generator<9 && DreamFloorPlanner.Definition(layout.rooms[find.room].room).kind != DreamRoomKind.Room
                     || find.amount < 1 || find.amount > 100 || find.tier < 1 || find.tier > (content.technology == 0 ? 5 : content.technology)
-                    || !find.position.Finite || content.placed && !DreamFloorPlanner.Box(layout.rooms[find.room]).Contains(find.position)
+                    || !find.position.Finite || content.placed && !DreamPopulationPlanner.Contains(layout,find.room,find.position)
                     || !DreamPoint.FiniteValue(find.yaw) || find.yaw<0 || find.yaw>=360
                     || layout.generator>=9 && !DreamSpawnPointCatalog.Identifier(find.marker)
                     || find.category == DreamLootCategory.Coins && find.prefab != "Coins")
@@ -66,7 +66,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 throw new InvalidDataException("Dream first-floor guarantees missing.");
             DreamEncounter.Validate(content.encounter, layout, content.placed, content.technology == 0 ? 5 : content.technology);
             DreamEnemyCatalog.ValidateSaved(content, layout);
-            if (layout.generator >= 10 && content.encounter != null && content.finds.Any(f => f.room == content.encounter.room))
+            if (layout.generator >= 10 && content.encounter != null && content.finds.Any(f => layout.generator>=13
+                ? DreamPopulationPlanner.Reserved(layout,f.room,content.encounter.room) : f.room==content.encounter.room))
                 throw new InvalidDataException("Loot in a reserved dream NPC room.");
             if(layout.generator>=11)
             {
@@ -78,6 +79,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                         throw new InvalidDataException("Dream spawn marker used more than once.");
                 }
                 Claim(layout.nextRoom,layout.nextMarker,layout.next);Claim(layout.wakeRoom,layout.wakeMarker,layout.wake);
+                if(layout.generator>=13) Claim(layout.spawnRoom,layout.spawnMarker,layout.spawn);
                 if(content.encounter!=null)Claim(content.encounter.room,content.encounter.marker,content.encounter.position);
                 foreach(var find in content.finds)Claim(find.room,find.marker,find.position);
                 foreach(var enemy in content.enemies)Claim(enemy.room,enemy.marker,enemy.position);

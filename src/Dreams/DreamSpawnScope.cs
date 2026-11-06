@@ -69,6 +69,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 yield return typeof(Projectile).GetMethod("SpawnOnHit", BindingFlags.NonPublic | BindingFlags.Instance);
                 yield return typeof(CharacterDrop).GetMethod("OnDeath", BindingFlags.NonPublic | BindingFlags.Instance);
+                // Invoked later by the corpse's own lifetime, outside Character.OnDeath.
+                yield return typeof(Ragdoll).GetMethod("DestroyNow", BindingFlags.NonPublic | BindingFlags.Instance);
                 yield return typeof(Player).GetMethod("PlacePiece", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
             }
             private static void Prefix(Component __instance, out Stamp __state) => __state = Begin(Source(__instance));

@@ -10,7 +10,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private static readonly HashSet<Type> PresentationScripts = new HashSet<Type>
         {
             typeof(ZNetView),typeof(ZSyncTransform),typeof(TimedDestruction),
-            typeof(EffectFade),typeof(LightFlicker),typeof(Billboard),typeof(ZSFX)
+            typeof(EffectFade),typeof(LightFlicker),typeof(Billboard),typeof(ZSFX),typeof(CamShaker)
         };
 
         internal static bool IsTransientEffect(ZDO data,GameObject prefab)

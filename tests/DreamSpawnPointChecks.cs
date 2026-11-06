@@ -135,7 +135,8 @@ internal static class DreamSpawnPointChecks
             DreamFloorPlanner.Validate(layout);DreamFloorContent.Validate(content,layout);
             if(layout.nextRoom!=layout.wakeRoom)differentRooms++;
             bool valid=layout.generator==DreamFloorPlanner.AuthoredGeneratorVersion && DreamSpawnPointCatalog.Separate(layout.next,layout.wake)
-                && DreamFloorPlanner.Depth(layout,layout.nextRoom)==catalog.Points(layout,DreamMarkerType.Exit).Max(p=>DreamFloorPlanner.Depth(layout,p.room))
+                && DreamPopulationPlanner.Distance(layout,layout.spawnRoom,layout.nextRoom)==catalog.Points(layout,DreamMarkerType.Exit)
+                    .Where(p=>!DreamPopulationPlanner.Reserved(layout,p.room,layout.spawnRoom)).Max(p=>DreamPopulationPlanner.Distance(layout,layout.spawnRoom,p.room))
                 && content.placed && content.finds.Count(f=>f.guaranteed)==2
                 && content.finds.Any(f=>f.guaranteed && f.category==DreamLootCategory.Food && f.tier==1)
                 && content.finds.Any(f=>f.guaranteed && f.category==DreamLootCategory.Weapon && f.tier==1)

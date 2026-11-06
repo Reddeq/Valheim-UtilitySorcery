@@ -1,6 +1,6 @@
 # Dreams: заглушки, подготовка DungeonFloor и диагностика
 
-Актуальное состояние 2026-11-05: новые DungeonFloor используют **AuthoredGeneratorVersion=10, CatalogVersion=3**, только ForestCrypt. Реальная разметка, лут, враги и выходы описаны в [DREAMS_POPULATION.md](DREAMS_POPULATION.md). Исторический GeneratorVersion=8 и правила геометрии ниже сохранены для совместимости.
+Актуальное состояние 2026-11-06: новые DungeonFloor используют **AuthoredGeneratorVersion=13, CatalogVersion=3**, только ForestCrypt. Старт на авторском Enemy-маркере, наполнение заглушек, эксклюзивные NPC-комнаты и расширение под минимум врагов описаны в [DREAMS_GENERATOR13.md](DREAMS_GENERATOR13.md). Исторический GeneratorVersion=8 и правила геометрии ниже сохранены для совместимости.
 
 ## Последний отказ и граница обязательной проверки
 

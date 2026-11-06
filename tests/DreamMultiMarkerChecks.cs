@@ -165,7 +165,7 @@ internal static class DreamMultiMarkerChecks
             "Real generator 10 restart preserves exact single-purpose decisions, sold stock, pickup and death state");
         historical.state=DreamRunState.Active;
         DreamRunRules.Advance(historical,DreamCodec.Copy(historical.character),historical.checkpoint+1);
-        check(historical.layout.generator==11 && historical.content.version==3 && historical.layout.spawnPointVersion==2,"Only the next newly generated floor adopts multi-purpose rules");
+        check(historical.layout.generator==DreamFloorPlanner.AuthoredGeneratorVersion && historical.content.version==3 && historical.layout.spawnPointVersion==2,"Only the next newly generated floor adopts current multi-purpose rules");
         historical.previousFloor=previous;DreamRunRules.RollbackTransition(historical);DreamPersistence.ValidateRun(historical);
         check(DreamCodec.Encode(historical.layout)==oldLayout && DreamCodec.Encode(historical.content)==oldContent,"Rollback retains the exact historical generator 10 floor");
     }

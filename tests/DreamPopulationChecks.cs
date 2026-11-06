@@ -32,7 +32,7 @@ internal static class DreamPopulationChecks
         void Reject(Action action, string name)
         { try { action(); } catch (InvalidDataException) { check(true,name); return; } throw new Exception("FAIL: " + name); }
         var markers = DreamSpawnPointCatalog.Current; markers.Validate();
-        check(markers.Enabled && markers.version == 2 && markers.roomCatalogVersion == 3 && markers.rooms.Count == 9,
+        check(markers.Enabled && markers.version == 2 && markers.roomCatalogVersion == 3 && markers.rooms.Count == 10,
             "Production loads the real ForestCrypt gallery export, schema 2 / rooms 3");
         check(DreamFloorPlanner.Catalog.Where(r => r.theme == Room.Theme.ForestCrypt && r.kind == DreamRoomKind.Room)
             .All(r => markers.rooms.Any(m => m.id == r.id && m.markers.Count > 0)), "All ForestCrypt room templates have authored content markers");
@@ -61,10 +61,10 @@ internal static class DreamPopulationChecks
                     && content.finds.Select(f => f.position).Distinct().Count() == content.finds.Count
                     && content.finds.All(f => markers.Points(layout,DreamMarkerType.Loot).Any(p => p.room == f.room && p.id == f.marker
                         && p.position.Equals(f.position) && p.yaw == f.yaw) && f.tier <= DreamLootCatalog.Current.Tier(floor).level)
-                    && content.enemies.All(e => (e.prefab == "Greyling" || e.prefab == "Neck") && e.room != 0 && !e.dead
+                    && content.enemies.All(e => (e.prefab == "Greyling" || e.prefab == "Neck") && !DreamPopulationPlanner.Reserved(layout,e.room,layout.spawnRoom) && !e.dead
                         && markers.Points(layout,DreamMarkerType.Enemy).Any(p => p.room == e.room && p.id == e.marker
                             && p.position.Equals(e.position) && p.yaw == e.yaw))
-                    && content.enemies.GroupBy(e => e.room).All(g => g.Count() <= (floor < 4 ? 1 : 2));
+                    && content.enemies.Count>=floor;
                 if (floor == 1) valid &= content.finds.Count(f => f.guaranteed) == 2
                     && content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Food && f.tier == 1
                         && DreamLootCatalog.Current.tiers[0].food.Contains(f.prefab))
@@ -73,7 +73,9 @@ internal static class DreamPopulationChecks
                 if (content.encounter != null)
                 {
                     var npc = content.encounter; npcs++; npcKinds.Add(npc.kind);
-                    valid &= !content.finds.Any(f => f.room == npc.room) && !content.enemies.Any(e => e.room == npc.room)
+                    valid &= !content.finds.Any(f => DreamPopulationPlanner.Reserved(layout,f.room,npc.room))
+                        && !content.enemies.Any(e => DreamPopulationPlanner.Reserved(layout,e.room,npc.room))
+                        && !DreamPopulationPlanner.Reserved(layout,layout.nextRoom,npc.room) && !DreamPopulationPlanner.Reserved(layout,layout.wakeRoom,npc.room)
                         && markers.Points(layout,npc.kind == DreamEncounterKind.Merchant ? DreamMarkerType.Merchant : DreamMarkerType.Craftsman)
                             .Any(p => p.room == npc.room && p.id == npc.marker && p.position.Equals(npc.position) && p.yaw == npc.yaw);
                 }
@@ -88,25 +90,24 @@ internal static class DreamPopulationChecks
                 valid &= DreamCodec.Encode(DreamCodec.Copy(layout)) == DreamCodec.Encode(layout)
                     && DreamCodec.Encode(DreamCodec.Copy(content)) == DreamCodec.Encode(content);
                 if (!valid) throw new Exception("Population invariant failed floor="+floor+" seed="+seed);
-                eligible += markers.Points(layout,DreamMarkerType.Enemy).Where(p => p.room != 0
-                    && (content.encounter == null || p.room != content.encounter.room)
-                    && !content.finds.Any(f => f.position.Equals(p.position)) && !layout.next.Equals(p.position) && !layout.wake.Equals(p.position))
-                    .Select(p => p.room).Distinct().Count();
-                occupied += content.enemies.Select(e => e.room).Distinct().Count(); total += content.enemies.Count;
+                eligible += DreamPopulationPlanner.EnemyPoints(layout,markers,content.encounter?.room??-1)
+                    .Count(p=>!content.finds.Any(f=>f.position.Equals(p.position)));
+                occupied += content.enemies.Count; total += content.enemies.Count;
                 doubleRooms += content.enemies.GroupBy(e => e.room).Count(g => g.Count() == 2); loot += content.finds.Count;
                 foreach (var enemy in content.enemies) species.Add(enemy.prefab);
                 visuals.Add(layout.nextProp.id); visuals.Add(layout.wakeProp.id);
                 if (sample == null && content.enemies.Count >= 2 && content.finds.Count > 0) sample = Run(layout,content);
             }
             double rate = (double)occupied/eligible; rates.Add(rate);
-            check(Math.Abs(rate - DreamEnemyCatalog.Current.RoomChance(floor)) < .04,
+            check(rate>=DreamEnemyCatalog.Current.MarkerChance(floor)-.04
+                && rate<=DreamEnemyCatalog.Current.MarkerChance(floor)+(double)(floor*1000)/eligible+.04,
                 "1000 seeds: floor="+floor+" eligible="+eligible+" occupied="+occupied+" rate="+rate.ToString("P2")
                 +" enemies="+total+" doubleRooms="+doubleRooms+" finds="+loot+" NPC="+npcs+" maxRetry="+maxRetry);
         }
         timer.Stop();
         System.Console.WriteLine("7000 production layouts and deterministic replays: " + timer.ElapsedMilliseconds + " ms");
         check(rates.Take(6).Zip(rates.Skip(1),(a,b) => b >= a-.025).All(b => b) && rates[5] > rates[0]+.45,
-            "Observed room occupancy grows with depth and saturates near 65 percent");
+            "Observed enemy marker occupancy grows with depth, including the guaranteed floor minimum");
         check(visuals.Count == DreamExitPropCatalog.Current.entries.Count && species.Count == 2 && npcKinds.Count == 2,
             "Both species, both NPC kinds and all exit visual variants occur");
         foreach (int seed in new[] {-1,int.MinValue,int.MaxValue})
@@ -124,6 +125,7 @@ internal static class DreamPopulationChecks
         }
         lootRoom.markers.Add(new DreamSpawnMarkerData {id="test_merchant",type="Merchant",position=lootRoom.markers.First(m=>m.Kind==DreamMarkerType.Loot).position,yaw=0});
         fixture.rooms = new List<DreamPlacement> {new DreamPlacement {room=lootRoom.id}};
+        fixture.generator=11;fixture.spawnRoom=0;fixture.spawnMarker=null;fixture.spawnYaw=0;
         fixture.nextRoom=fixture.wakeRoom=0;
         check(Enumerable.Range(0,200).All(seed => {fixture.seed=seed; return DreamEncounter.Generate(fixture,constrained)==null;}),
             "NPC selection cancels an optional encounter when it would consume both guaranteed loot slots");
@@ -162,9 +164,10 @@ internal static class DreamPopulationChecks
         var pending=DreamCodec.Copy(sample); DreamRunRules.Advance(pending,DreamCodec.Copy(pending.character),1); pending.previousFloor=DreamCodec.Copy(sample);
         check(DreamEnemyLedger.Retire(pending,sample.floor,sample.revision,survivor.id), "Pending transition can persist death on its retained previous floor");
         DreamRunRules.RecoverAfterRestart(pending); DreamPersistence.ValidateRun(pending);
-        check(pending.floor==sample.floor && pending.content.enemies.All(e=>e.dead) && pending.objects.Count==0
+        check(pending.floor==sample.floor && pending.content.enemies.Where(e=>e.id==victim.id || e.id==survivor.id).All(e=>e.dead)
+            && pending.content.enemies.Where(e=>e.id!=victim.id && e.id!=survivor.id).All(e=>!e.dead) && pending.objects.Count==0
             && pending.content.finds[0].taken && pending.content.sequence==1, "Transition rollback cannot resurrect a killed enemy or taken loot");
-        Reject(()=> {var bad=DreamCodec.Copy(sample.content);bad.enemies[0].room=0;DreamFloorContent.Validate(bad,sample.layout);},"Saved enemies in the start room are rejected");
+        Reject(()=> {var bad=DreamCodec.Copy(sample.content);bad.enemies[0].room=sample.layout.spawnRoom;bad.enemies[0].position=sample.layout.spawn;DreamFloorContent.Validate(bad,sample.layout);},"Saved enemies in the start room are rejected");
         Reject(()=> {var bad=DreamCodec.Copy(sample);bad.objects.Add(DreamCodec.Copy(bad.objects[0]));DreamPersistence.ValidateRun(bad);},"Duplicate enemy snapshots are rejected");
         check(!DreamEnemyLedger.Retire(sample,sample.floor,sample.revision+1,survivor.id)
             && !DreamEnemyRuntime.SameInstance(sample.id,1,1,sample.id,1,2)

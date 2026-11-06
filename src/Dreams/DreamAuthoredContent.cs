@@ -12,7 +12,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             var catalog = DreamLootCatalog.Current;
             var rng = markers.Random(layout, DreamSpawnPointCatalog.LootStream, catalog.version);
             var encounter = layout.generator >= 10 ? DreamEncounter.Generate(layout, markers) : null;
-            var pool = markers.Points(layout, DreamMarkerType.Loot)
+            var pool = layout.generator>=13 ? DreamPopulationPlanner.LootPoints(layout,markers,encounter?.room??-1) : markers.Points(layout, DreamMarkerType.Loot)
                 .Where(p => layout.generator < 10 || (encounter == null || p.room != encounter.room)
                     && !p.position.Equals(layout.next) && !p.position.Equals(layout.wake))
                 .GroupBy(p => p.position).Select(g => g.First()).ToList();
@@ -23,8 +23,17 @@ namespace ReddeqsUtilitySorcery.Dreams
             void Add(DreamLootCategory category, bool guaranteed)
             {
                 if (pool.Count == 0) throw new InvalidOperationException("Insufficient authored dream loot points.");
-                var candidates = guaranteed && layout.generator >= 10
-                    ? pool.Where(p => DreamFloorPlanner.Depth(layout,p.room) == pool.Min(l => DreamFloorPlanner.Depth(layout,l.room))).ToList() : pool;
+                var candidates = layout.generator>=13 ? pool.Where(p=>DreamPopulationPlanner.CanFill(layout,markers,encounter?.room??-1,
+                    content.finds.Select(f=>f.position).Concat(new[]{p.position}),
+                    guaranteed ? 1-content.finds.Count(f=>f.guaranteed) : 0)).ToList() : pool;
+                if(candidates.Count==0)
+                {if(guaranteed)throw new InvalidOperationException("Insufficient dream loot and enemy capacity.");return;}
+                if(guaranteed && layout.generator>=10)
+                {
+                    int Distance(DreamMarkerPlacement p) => layout.generator>=13 ? DreamPopulationPlanner.Distance(layout,layout.spawnRoom,p.room)
+                        : DreamFloorPlanner.Depth(layout,p.room);
+                    int nearest=candidates.Min(Distance);candidates=candidates.Where(p=>Distance(p)==nearest).ToList();
+                }
                 var point = candidates[rng.Next(candidates.Count)]; pool.Remove(point);
                 var tier = guaranteed ? catalog.tiers[0] : catalog.Tier(layout.floor);
                 if (!guaranteed && tier.level > 1 && rng.Next(4) == 0) tier = catalog.tiers[tier.level - 2];

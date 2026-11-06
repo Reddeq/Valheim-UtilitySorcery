@@ -20,6 +20,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static DreamCatalogData ForVersion(int version)=>version==1?Legacy:version==2?Previous:version==3?Current
             :throw new InvalidDataException("Unavailable dream catalog: "+version);
         internal readonly DreamRoomDefinition[] Rooms,EndCaps,GenerationRooms;
+        internal DreamRoomDefinition[] ShowroomRooms(Room.Theme theme) => Rooms.Concat(EndCaps).Where(r => r.theme == theme)
+            .OrderBy(r => r.kind == DreamRoomKind.EndCap).ThenBy(r => r.id,StringComparer.Ordinal).ToArray();
         private readonly Dictionary<string,DreamRoomDefinition> byId;
         private DreamCatalogData(DreamRoomDefinition[] rooms,DreamRoomDefinition[] caps)
         {Rooms=rooms;EndCaps=caps;GenerationRooms=rooms.Where(d=>d.generationAllowed).ToArray();byId=rooms.Concat(caps).ToDictionary(d=>d.id,StringComparer.Ordinal);}

@@ -58,10 +58,13 @@ namespace ReddeqsUtilitySorcery.Dreams
                 throw new InvalidDataException("Invalid dream enemy catalog.");
         }
         internal double RoomChance(int floor) => roomChance[Math.Min(Math.Max(1,floor),roomChance.Length)-1];
+        internal double MarkerChance(int floor) => floor<=roomChance.Length ? RoomChance(floor)
+            : 1-(1-roomChance[roomChance.Length-1])*Math.Pow(.95,floor-roomChance.Length);
         internal double SecondChance(int floor) => floor < secondEnemyFirstFloor ? 0
             : Math.Min(secondEnemyMaximumChance, secondEnemyChance + (floor-secondEnemyFirstFloor)*secondEnemyGrowth);
         internal void Populate(DreamFloorLayout layout, DreamSpawnPointCatalog markers, DreamFloorContent content)
         {
+            if(layout.generator>=13) {PopulateMarkers(layout,markers,content);return;}
             content.enemyTableVersion = version; content.enemies = new List<DreamEnemy>();
             var rng = markers.Random(layout, DreamSpawnPointCatalog.EnemyStream, version);
             var species = markers.Random(layout, SpeciesStream, version);
@@ -88,6 +91,32 @@ namespace ReddeqsUtilitySorcery.Dreams
                 }
             }
         }
+        private void PopulateMarkers(DreamFloorLayout layout, DreamSpawnPointCatalog markers, DreamFloorContent content)
+        {
+            content.enemyTableVersion=version;content.enemies=new List<DreamEnemy>();
+            var rng=markers.Random(layout,DreamSpawnPointCatalog.EnemyStream,version);
+            var species=markers.Random(layout,SpeciesStream,version);
+            var allowed=entries.Where(e=>e.firstFloor<=layout.floor && (e.lastFloor==0 || e.lastFloor>=layout.floor))
+                .OrderBy(e=>e.id,StringComparer.Ordinal).ToArray();
+            var used=new HashSet<DreamPoint>(content.finds.Select(f=>f.position));
+            var points=DreamPopulationPlanner.EnemyPoints(layout,markers,content.encounter?.room??-1)
+                .Where(p=>!used.Contains(p.position)).ToList();
+            if(allowed.Length==0 || points.Count<layout.floor)
+                throw new InvalidOperationException("Insufficient authored enemy capacity for dream floor "+layout.floor+".");
+            void Add(DreamMarkerPlacement point)
+            {
+                int ticket=species.Next(allowed.Sum(e=>e.weight));var entry=allowed[0];
+                foreach(var candidate in allowed) {ticket-=candidate.weight;if(ticket<0){entry=candidate;break;}}
+                content.enemies.Add(new DreamEnemy {id="enemy-"+content.enemies.Count,room=point.room,
+                    marker=point.id,prefab=entry.prefab,position=point.position,yaw=point.yaw});
+            }
+            var remaining=new List<DreamMarkerPlacement>();
+            foreach(var point in points)
+                if(rng.Next(10000)<MarkerChance(layout.floor)*10000)Add(point);else remaining.Add(point);
+            // Complete the minimum without moving markers or sharing an occupied slot.
+            while(content.enemies.Count<layout.floor)
+            {int index=rng.Next(remaining.Count);Add(remaining[index]);remaining.RemoveAt(index);}
+        }
         // Validate saved decisions without consulting today's balance/species tables.
         internal static void ValidateSaved(DreamFloorContent content, DreamFloorLayout layout)
         {
@@ -97,19 +126,39 @@ namespace ReddeqsUtilitySorcery.Dreams
                 return;
             }
             var enemies = content.enemies;
-            if (content.enemyTableVersion < 1 || content.enemyTableVersion > 1000000 || enemies == null || enemies.Count > 256
-                || enemies.Any(e => e == null || !DreamSpawnPointCatalog.Identifier(e.id) || !DreamSpawnPointCatalog.Identifier(e.marker)
-                    || !DreamSpawnPointCatalog.Identifier(e.prefab) || e.room <= 0 || e.room >= layout.rooms.Count
-                    || content.encounter != null && e.room == content.encounter.room
-                    || !e.position.Finite || !DreamFloorPlanner.Box(layout.rooms[e.room]).Contains(e.position)
-                    || !DreamPoint.FiniteValue(e.yaw) || e.yaw < 0 || e.yaw >= 360)
-                || enemies.Select(e => e.id).Distinct().Count() != enemies.Count
-                || enemies.Select(e => e.room+":"+e.marker).Distinct().Count() != enemies.Count
-                || enemies.Select(e => e.position).Distinct().Count() != enemies.Count
-                || enemies.Any(e => content.finds.Any(f => f.position.Equals(e.position))
-                    || e.position.Equals(layout.next) || e.position.Equals(layout.wake))
-                || enemies.GroupBy(e => e.room).Any(g => g.Count() > (layout.floor < 4 ? 1 : 2)))
-                throw new InvalidDataException("Invalid saved dream enemies.");
+            // Keep all rejection rules, but identify the failed invariant. A generic
+            // message cannot distinguish an allocation conflict from a bad transform.
+            string Label(string value) => value==null ? "null" : value.Substring(0,Math.Min(value.Length,128));
+            void Reject(string reason, DreamEnemy enemy = null) => throw new InvalidDataException(
+                "Invalid saved dream enemies; reason="+reason+" floor="+layout.floor+" seed="+layout.seed
+                +" generator="+layout.generator+" spawnRoom="+DreamPopulationPlanner.StartRoom(layout)
+                +" npcRoom="+(content.encounter?.room.ToString()??"none")+" count="+(enemies?.Count.ToString()??"null")
+                +" markerHash="+layout.spawnPointHash+(enemy==null?"":" enemy="+Label(enemy.id)+" room="+enemy.room+" marker="+Label(enemy.marker)));
+            if(content.enemyTableVersion<1 || content.enemyTableVersion>1000000 || enemies==null
+                || enemies.Count>(layout.generator>=13?4096:256)) Reject("metadata");
+            if(layout.generator>=13 && enemies.Count<layout.floor) Reject("minimum");
+            foreach(var enemy in enemies)
+            {
+                if(enemy==null) Reject("null-enemy");
+                if(!DreamSpawnPointCatalog.Identifier(enemy.id) || !DreamSpawnPointCatalog.Identifier(enemy.marker)
+                    || !DreamSpawnPointCatalog.Identifier(enemy.prefab)) Reject("identifier",enemy);
+                if(enemy.room<0 || enemy.room>=DreamPopulationPlanner.SectionCount(layout)) Reject("room-index",enemy);
+                if(layout.generator>=13 ? DreamPopulationPlanner.Reserved(layout,enemy.room,layout.spawnRoom) : enemy.room==0) Reject("start-room",enemy);
+                if(content.encounter!=null && (layout.generator>=13 ? DreamPopulationPlanner.Reserved(layout,enemy.room,content.encounter.room)
+                    : enemy.room==content.encounter.room)) Reject("npc-room",enemy);
+                if(!enemy.position.Finite || !DreamPopulationPlanner.Contains(layout,enemy.room,enemy.position))
+                    Reject("position="+enemy.position.x.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+","
+                        +enemy.position.y.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+","
+                        +enemy.position.z.ToString("R",System.Globalization.CultureInfo.InvariantCulture),enemy);
+                if(!DreamPoint.FiniteValue(enemy.yaw) || enemy.yaw<0 || enemy.yaw>=360) Reject("yaw",enemy);
+            }
+            if(enemies.Select(e=>e.id).Distinct().Count()!=enemies.Count) Reject("duplicate-id");
+            if(enemies.Select(e=>e.room+":"+e.marker).Distinct().Count()!=enemies.Count) Reject("duplicate-marker");
+            if(enemies.Select(e=>e.position).Distinct().Count()!=enemies.Count) Reject("duplicate-position");
+            foreach(var enemy in enemies)
+                if(content.finds.Any(f=>f.position.Equals(enemy.position)) || enemy.position.Equals(layout.next) || enemy.position.Equals(layout.wake))
+                    Reject("occupied-position",enemy);
+            if(layout.generator<13 && enemies.GroupBy(e=>e.room).Any(g=>g.Count()>(layout.floor<4?1:2))) Reject("legacy-room-limit");
         }
     }
 }

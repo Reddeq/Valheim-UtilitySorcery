@@ -341,7 +341,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (toRoom)
             {
-                if (!Teleport.Begin(player, DreamRunRules.EntryTarget(run), Quaternion.identity, Teleport.Room, true, DreamSettings.TransitionTimeout)) SuspendAndReturn();
+                if (!Teleport.Begin(player, DreamRunRules.EntryTarget(run), Quaternion.Euler(0,run.layout.spawnYaw,0), Teleport.Room, true, DreamSettings.TransitionTimeout)) SuspendAndReturn();
             }
             else if (!Teleport.Begin(player, run.origin, Quaternion.Euler(0, run.heading, 0), default, false, DreamSettings.TransitionTimeout)) RetryReturn();
         }

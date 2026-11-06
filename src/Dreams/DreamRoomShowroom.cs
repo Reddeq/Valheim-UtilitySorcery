@@ -121,8 +121,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             bool complete = false;
             try
             {
-                var definitions = DreamCatalogData.Current.Rooms.Where(r => r.theme == theme)
-                    .OrderBy(r => r.id, StringComparer.Ordinal).ToArray();
+                var definitions = DreamCatalogData.Current.ShowroomRooms(theme);
                 float spacing = Math.Max(48, definitions.Max(d => Math.Max(d.size.x, d.size.z)) + 16);
                 for (int i = 0; i < definitions.Length; i++)
                 {
@@ -281,7 +280,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (!Editing || Time.realtimeSinceStartup < nextPlacement) return;
             var section = sections[index]; var local = section.root.InverseTransformPoint(point);
-            if (!new DreamVolume { min = (Vector3)section.definition.size * -.5f, max = (Vector3)section.definition.size * .5f }.Contains(local)) return;
+            if (!DreamSpawnPointCatalog.AuthoringBounds(section.definition).Contains(local)) return;
             float yaw = (Quaternion.Inverse(section.root.rotation) * rotation).eulerAngles.y;
             var data = new DreamSpawnMarkerData { id = "marker_" + Guid.NewGuid().ToString("N"),
                 types = new[]{"Loot"}, position = new[] { local.x, local.y, local.z }, yaw = yaw };

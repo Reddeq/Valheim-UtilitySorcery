@@ -58,6 +58,19 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal IEnumerable<DreamSpawnMarkerData> Markers(string room) => rooms.FirstOrDefault(r => r.id == room)?.markers
             ?? Enumerable.Empty<DreamSpawnMarkerData>();
         internal static bool Identifier(string id) => id != null && id.Length <= 128 && Regex.IsMatch(id, "^[A-Za-z0-9_-]+$");
+        internal static DreamVolume AuthoringBounds(DreamRoomDefinition definition)
+        {
+            var size = definition.size;
+            // A thin closure's zero footprint does not describe its wall mesh thickness.
+            // Use the portal width on collapsed axes for authoring only, without changing geometry.
+            if (definition.kind == DreamRoomKind.EndCap)
+            {
+                if (size.x == 0) size.x = definition.ports[0].width;
+                if (size.z == 0) size.z = definition.ports[0].width;
+            }
+            return new DreamVolume { min = DreamFloorPlanner.P(-size.x/2,-size.y/2,-size.z/2),
+                max = DreamFloorPlanner.P(size.x/2,size.y/2,size.z/2) };
+        }
         internal void Validate()
         {
             if ((version != 1 && version != 2) || roomCatalogVersion != DreamFloorPlanner.CatalogVersion || rooms == null || rooms.Count > 512)
@@ -67,7 +80,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 if (room == null || !Identifier(room.id) || !roomIds.Add(room.id) || room.markers == null || room.markers.Count > 256)
                     throw new InvalidDataException("Invalid/duplicate marker room.");
-                var definition = DreamCatalogData.ForVersion(roomCatalogVersion).Room(room.id);
+                var definition = DreamCatalogData.ForVersion(roomCatalogVersion).Definition(room.id);
                 var ids = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var marker in room.markers)
                 {
@@ -78,9 +91,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                         || marker.Types.Distinct(StringComparer.Ordinal).Count() != marker.Types.Length
                         || marker.position == null || marker.position.Length != 3 || !marker.Point.Finite
                         || !DreamPoint.FiniteValue(marker.yaw) || marker.yaw < 0 || marker.yaw >= 360
-                        || Math.Abs(marker.position[0]) > definition.size.x / 2
-                        || Math.Abs(marker.position[1]) > definition.size.y / 2
-                        || Math.Abs(marker.position[2]) > definition.size.z / 2)
+                        || !AuthoringBounds(definition).Contains(marker.Point))
                         throw new InvalidDataException("Invalid/duplicate dream marker: " + room.id + "/" + marker?.id);
                 }
             }
@@ -126,22 +137,34 @@ namespace ReddeqsUtilitySorcery.Dreams
             return new DreamRandom(unchecked(((ulong)(uint)layout.floor << 32 | (uint)layout.seed)
                 ^ revision ^ (ulong)lootVersion * 0xD6E8FEB86659FD93UL ^ stream));
         }
+        internal static float NormalizeYaw(double yaw)
+        {
+            double angle=yaw%360d;
+            if(angle<0)angle+=360d;
+            // Half a float ULP at 360. Mono may keep the remainder in higher
+            // precision until storing it: a value just below 360 then rounds to
+            // the excluded endpoint. Wrap that interval before the float cast.
+            return angle>=360d-1d/65536d ? 0f : (float)angle;
+        }
         internal List<DreamMarkerPlacement> Points(DreamFloorLayout layout, DreamMarkerType kind)
         {
             var result = new List<DreamMarkerPlacement>();
-            for (int i = 0; i < layout.rooms.Count; i++)
+            for (int i = 0; i < DreamPopulationPlanner.SectionCount(layout); i++)
             {
-                var placed = layout.rooms[i];
+                // Caps without a selected template exist only during route construction.
+                if(i>=layout.rooms.Count && layout.caps[i-layout.rooms.Count].template==null) continue;
+                var placed = DreamPopulationPlanner.Placement(layout,i);
                 foreach (var marker in Markers(placed.room).Where(m => m.Allows(kind)).OrderBy(m => m.id, StringComparer.Ordinal))
                     result.Add(new DreamMarkerPlacement { room = i, id = marker.id,
                         position = DreamFloorPlanner.Add(placed.position, DreamFloorPlanner.Rotate(marker.Point, placed.turn)),
-                        yaw = (marker.yaw + placed.turn * 90) % 360 });
+                        yaw = NormalizeYaw((double)marker.yaw + placed.turn * 90d) });
             }
             return result;
         }
         internal bool PlanExits(DreamFloorLayout layout)
         {
-            var exits = Points(layout, DreamMarkerType.Exit);
+            if(layout.generator>=13) return DreamPopulationPlanner.Plan(layout,this);
+            var exits = Points(layout, DreamMarkerType.Exit).Where(p=>layout.generator<12 || p.room!=0).ToList();
             var loot = new HashSet<DreamPoint>(Points(layout,DreamMarkerType.Loot).Select(p=>p.position));
             bool Pair(DreamMarkerPlacement a,DreamMarkerPlacement b) => Separate(a.position,b.position)
                 && (layout.generator<11 || layout.floor!=1 || loot.Count-(loot.Contains(a.position)?1:0)-(loot.Contains(b.position)?1:0)>=2);

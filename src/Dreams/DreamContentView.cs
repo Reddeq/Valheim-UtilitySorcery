@@ -90,7 +90,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {
                     var item = ObjectDB.instance.GetItemPrefab(find.prefab);
                     if (!item || !item.GetComponent<ItemDrop>()) throw new InvalidOperationException("Dream item unavailable: " + find.prefab);
-                    var anchor = new GameObject(find.id); anchor.layer = LayerMask.NameToLayer("piece");
+                    // Authored loot can share the arrival footprint. Keep its pickup
+                    // collider targetable without blocking the player or entry safety.
+                    var anchor = new GameObject(find.id); anchor.layer = LayerMask.NameToLayer("piece_nonsolid");
                     anchor.transform.SetParent(visuals.transform, false); anchor.transform.localPosition = find.position;
                     anchor.transform.localRotation = Quaternion.Euler(0, find.yaw, 0);
                     var attach = item.transform.Find("attach");

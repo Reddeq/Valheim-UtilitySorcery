@@ -35,6 +35,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (markers != null)
             {
                 var points = markers.Points(layout, encounter.kind == DreamEncounterKind.Merchant ? DreamMarkerType.Merchant : DreamMarkerType.Craftsman);
+                if(layout.generator>=12)points=points.Where(p=>!DreamPopulationPlanner.Reserved(layout,p.room,DreamPopulationPlanner.StartRoom(layout))).ToList();
+                if(layout.generator>=13)points=points.Where(p=>!DreamPopulationPlanner.Reserved(layout,p.room,layout.nextRoom)
+                    && !DreamPopulationPlanner.Reserved(layout,p.room,layout.wakeRoom)
+                    && DreamPopulationPlanner.CanFill(layout,markers,p.room,lootNeeded:layout.floor==1?2:0)).ToList();
                 if(layout.generator>=11)points=points.Where(p=>!p.position.Equals(layout.next) && !p.position.Equals(layout.wake)).ToList();
                 if (layout.generator >= 10)
                 {
@@ -52,7 +56,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             else
             {
-                var rooms = Enumerable.Range(0, layout.rooms.Count).Where(i => DreamFloorPlanner.Definition(layout.rooms[i].room).kind == DreamRoomKind.Room
+                var rooms = Enumerable.Range(0, layout.rooms.Count).Where(i => (layout.generator<12 || i!=0)
+                    && DreamFloorPlanner.Definition(layout.rooms[i].room).kind == DreamRoomKind.Room
                     && DreamFloorPlanner.Definition(layout.rooms[i].room).size.x >= 8 && DreamFloorPlanner.Definition(layout.rooms[i].room).size.z >= 8).ToArray();
                 if (rooms.Length == 0) return null;
                 encounter.room = rooms[rng.Next(rooms.Length)];
@@ -77,10 +82,13 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static void Validate(DreamEncounter encounter, DreamFloorLayout layout, bool placed, int technology)
         {
             if (encounter == null) return;
-            if (!Enum.IsDefined(typeof(DreamEncounterKind), encounter.kind) || encounter.room < 0 || encounter.room >= layout.rooms.Count
+            if (!Enum.IsDefined(typeof(DreamEncounterKind), encounter.kind) || encounter.room < 0 || encounter.room >= DreamPopulationPlanner.SectionCount(layout)
+                || layout.generator>=12 && DreamPopulationPlanner.Reserved(layout,encounter.room,DreamPopulationPlanner.StartRoom(layout))
+                || layout.generator>=13 && (DreamPopulationPlanner.Reserved(layout,encounter.room,layout.nextRoom)
+                    || DreamPopulationPlanner.Reserved(layout,encounter.room,layout.wakeRoom))
                 || layout.generator<9 && DreamFloorPlanner.Definition(layout.rooms[encounter.room].room).kind != DreamRoomKind.Room
                 || !encounter.position.Finite || placed && (layout.generator>=9
-                    ? !DreamFloorPlanner.Box(layout.rooms[encounter.room]).Contains(encounter.position)
+                    ? !DreamPopulationPlanner.Contains(layout,encounter.room,encounter.position)
                     : !DreamContentPlacement.Allowed(layout, encounter.room, encounter.position))
                 || !DreamPoint.FiniteValue(encounter.yaw) || encounter.yaw<0 || encounter.yaw>=360
                 || layout.generator>=9 && !DreamSpawnPointCatalog.Identifier(encounter.marker)

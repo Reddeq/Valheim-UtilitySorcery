@@ -86,7 +86,7 @@ internal static class DreamFloorChecks
             var layout=DreamFloorPlanner.Generate(seed,1);
             DreamFloorPlanner.Validate(layout);
             maximumAttempts=Math.Max(maximumAttempts,layout.attempt);
-            check(layout.rooms.Count>=6 && layout.rooms.Count<=10, "Seed "+seed+": 6-10 rooms, validated collision-free connected graph and caps");
+            check(layout.rooms.Count>=DreamFloorPlanner.MinimumRooms && layout.rooms.Count<=DreamFloorPlanner.MaximumExpandedRooms, "Seed "+seed+": valid room count, collision-free connected graph and caps");
             foreach(var room in layout.rooms)rotations.Add(room.turn);
             check(layout.rooms.Skip(1).All(room=>
             {

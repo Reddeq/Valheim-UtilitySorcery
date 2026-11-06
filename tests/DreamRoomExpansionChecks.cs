@@ -120,7 +120,7 @@ internal static class DreamRoomExpansionChecks
         try
         {
             Array.Reverse(catalog);
-            for(int i=0;i<20;i++)check(DreamFloorPlanner.Definition(DreamFloorPlanner.Generate(i,1).rooms[0].room).startAllowed,"Reordered catalog retains explicit start role");
+            for(int i=0;i<20;i++)check(DreamFloorPlanner.CanStart(DreamFloorPlanner.Definition(DreamFloorPlanner.Generate(i,1).rooms[0].room),DreamFloorPlanner.AuthoredGeneratorVersion),"Reordered catalog retains the versioned start role");
         }
         finally {Array.Copy(original,catalog,catalog.Length);}
         using var mod=AssemblyDefinition.ReadAssembly(typeof(DreamGeometry).Assembly.Location);

@@ -136,6 +136,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 || layout.spawnPointVersion != 0 || layout.spawnPointHash != null || layout.nextMarker != null || layout.wakeMarker != null
                 || layout.exitPropVersion != 0 || layout.nextProp != null || layout.wakeProp != null
                 || layout.nextRoom != 0 || layout.wakeRoom != 0 || layout.nextYaw != 0 || layout.wakeYaw != 0
+                || layout.spawnRoom != 0 || layout.spawnMarker != null || layout.spawnYaw != 0
                 || a.width != 120 || a.length != 120 || a.cell != 2 || a.amplitude != 1.6f || a.wavelength != 36 || a.octaves != 3 || a.maxGradient != .55f
                 || a.markers == null || a.markers.Count != 5 || a.decorations == null || a.decorations.Count > 120
                 || a.perimeter == null || a.perimeter.Length != 5 || layout.bounds == null
