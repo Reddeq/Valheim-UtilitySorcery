@@ -7,6 +7,7 @@ internal static class DreamPickupChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        DreamPickupFeedbackChecks.Run(check);
         // Context construction invokes Unity and Mono-targeted Harmony. Inspect
         // the shipped call order instead of simulating a Player on the .NET runner.
         using var mod = AssemblyDefinition.ReadAssembly(typeof(DreamFloorPlanner).Assembly.Location);

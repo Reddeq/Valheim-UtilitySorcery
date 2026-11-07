@@ -27,7 +27,7 @@ internal static class AbilityStatsChecks
         foreach (var ability in new[] { AbilityIds.Shift, AbilityIds.Telekinesis })
         {
             var modifiers = ability == AbilityIds.Shift
-                ? new[] { null, ModifierIds.ActiveDefensiveShift, ModifierIds.PassiveDefensiveShift, ModifierIds.OffensiveShift }
+                ? new[] { null, ModifierIds.AirShift, ModifierIds.ActiveDefensiveShift, ModifierIds.PassiveDefensiveShift, ModifierIds.OffensiveShift }
                 : new[] { null, ModifierIds.QuickThrow, ModifierIds.Impulse, ModifierIds.Recall, ModifierIds.Suspension };
             foreach (var modifier in modifiers)
             {
@@ -51,6 +51,9 @@ internal static class AbilityStatsChecks
                     && stats.Rows.Single(row => row.Label == K.StatsControlAcceleration).Unit == AbilityStatUnit.MetresPerSecondSquared,
                     "Stats: actual telekinesis range, impulse and selected-power control limits");
                 if (modifier == ModifierIds.ActiveDefensiveShift) check(Value(stats, K.StatsAdditionalInvulnerability) == values.AdditionalInvulnerability, "Stats: additional immunity");
+                if (modifier == ModifierIds.AirShift) check(Near(Value(stats, K.StatsVerticalShiftHeight), values.VerticalHeight)
+                    && stats.Rows.Single(row => row.Label == K.StatsVerticalShiftHeight).Unit == AbilityStatUnit.Metres,
+                    "Stats: vertical height uses gameplay balance and metre units");
             }
         }
         check(provider.Get(null, AbilityIds.Shift, null).Rows.Count == 0, "Stats: no fictional player skill");
@@ -62,6 +65,10 @@ internal static class AbilityStatsChecks
         check(first.SameAs(provider.Calculate(AbilityIds.Shift, null, 50)), "Stats: identical values keep the same display");
         check(!first.SameAs(provider.Calculate(AbilityIds.Shift, null, 100))
             && !first.SameAs(provider.Calculate(AbilityIds.Shift, null, 50, power: 2)), "Stats: skill and selected power update displayed values");
+        var air = provider.Calculate(AbilityIds.Shift, ModifierIds.AirShift, 50, power: 0);
+        var nextAir = provider.Calculate(AbilityIds.Shift, ModifierIds.AirShift, 50, power: 1);
+        check(!air.SameAs(nextAir) && Near(Value(air, K.StatsVerticalShiftHeight), 3)
+            && Near(Value(nextAir, K.StatsVerticalShiftHeight), 3.12f), "Stats: next Air Shift power previews increased height");
         shift.ShiftCooldown.Value = 0.02f;
         check(!first.SameAs(provider.Calculate(AbilityIds.Shift, null, 50)), "Stats: retained native cooldown config updates UI");
         foreach (var state in new[] { 0, 1, 2 })

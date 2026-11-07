@@ -16,7 +16,7 @@
   "reddequs_ability_telekinesis_name": "Telekinesis",
   "reddequs_modifier_active_defensive_shift_description": "Replaces the normal dodge with a Shift, consuming Concentration. If there is no Concentration, the normal dodge is used.",
   "reddequs_modifier_active_defensive_shift_name": "Active Defensive Shift",
-  "reddequs_modifier_air_shift_description": "Allows teleportation into the air.",
+  "reddequs_modifier_air_shift_description": "Allows Shift in the air. Holding the sneak button makes Shift teleport you vertically upward. The ascent height increases with the modifier's level.",
   "reddequs_modifier_air_shift_name": "Air Shift",
   "reddequs_modifier_impulse_description": "Increases the speed and damage of physical projectiles, such as arrows, bolts, and spears. Each enhancement consumes Concentration.",
   "reddequs_modifier_impulse_name": "Impulse",

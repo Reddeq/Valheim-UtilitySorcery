@@ -13,6 +13,9 @@ internal static class ConcentrationBalanceChecks
             var n = power; var discount = 1 - 0.002f * skill;
             var shift = AbilityBalance.Calculate(AbilityIds.Shift, null, power, skill);
             check(shift.Range == 5 + 0.5f * n && shift.BaseCost == 5 + n && Near(shift.Cost, (5 + n) * discount), "Balance: Shift " + (skill, power));
+            var air = AbilityBalance.Calculate(AbilityIds.Shift, ModifierIds.AirShift, power, skill);
+            check(Near(air.VerticalHeight, 3 + 0.12f * power) && air.Cost == 0 && air.Reserve == 0 && air.Cooldown == 0,
+                "Balance: Air Shift height follows power with no separate price, reserve or cooldown " + (skill, power));
             var passive = AbilityBalance.Calculate(AbilityIds.Shift, ModifierIds.PassiveDefensiveShift, power, skill);
             check(passive.BaseReserve == 10 + n && Near(passive.Reserve, (10 + n) * discount)
                 && Near(passive.Cooldown, Math.Max(0, 30 - 0.2f * n)), "Balance: passive reserve / cooldown " + (skill, power));

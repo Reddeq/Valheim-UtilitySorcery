@@ -390,10 +390,6 @@ namespace ReddeqsUtilitySorcery.UI
             info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionLevels, level, power), 20);
             if (!learned) return;
             RenderCurrency(data);
-            if (modifier == ModifierIds.AirShift)
-            {
-                info.Label(SorceryLocalizationKeys.UI.ProgressionAirPending, 18); return;
-            }
             var quote = upgrades.Quote(data, modifier == null ? UpgradeKind.Ability : UpgradeKind.Modifier, ability, modifier);
             info.DetailAction(SorceryLocalizationKeys.UI.ProgressionPowerDown, () => upgrades.SelectPower(owner, ability, modifier, power - 1), power > 0);
             info.DetailAction(SorceryLocalizationKeys.UI.ProgressionPowerUp, () => upgrades.SelectPower(owner, ability, modifier, power + 1), power < level);

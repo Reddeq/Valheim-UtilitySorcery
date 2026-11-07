@@ -36,8 +36,8 @@ internal static class ZeroLevelProgressionChecks
             && !rules.Purchase(data, UpgradeKind.Ability, AbilityIds.Shift, null, 100) && SorceryDataCodec.Serialize(data) == before,
             "Zero levels: 100 cap rejects level 101 without charging");
         SorceryProgression.LearnModifier(data, AbilityIds.Shift, ModifierIds.AirShift);
-        check(!rules.Quote(data, UpgradeKind.Modifier, AbilityIds.Shift, ModifierIds.AirShift).CanPurchase,
-            "Zero levels: Air Shift remains owned zero without upgrades");
+        check(rules.Quote(data, UpgradeKind.Modifier, AbilityIds.Shift, ModifierIds.AirShift).CanPurchase,
+            "Zero levels: previously learned Air Shift at zero can purchase upgrades");
         var legacy = SorceryDataCodec.Copy(data); legacy.version = 4;
         legacy.capacityUpgrades = 300000; legacy.regenUpgrades = 200000;
         legacy.learnedAbilities[0].level = 11; legacy.learnedAbilities[0].power = 5;
@@ -82,7 +82,8 @@ internal static class ZeroLevelProgressionChecks
         check(old.learnedAbilities[0].level == 0 && old.learnedAbilities[0].power == 0, "Zero levels: pre-level saves migrate directly to owned zero");
         foreach (var mutate in new Action<PlayerSorceryData>[] { d => d.learnedAbilities[0].level = 101,
             d => d.learnedAbilities[0].power = -1, d => d.learnedAbilities[0].power = 101,
-            d => d.learnedModifiers.Find(m => m.id == ModifierIds.AirShift).level = 1 })
+            d => d.learnedModifiers.Find(m => m.id == ModifierIds.AirShift).level = 101,
+            d => d.learnedModifiers.Find(m => m.id == ModifierIds.AirShift).power = 1 })
         {
             var invalid = SorceryDataCodec.Copy(legacy); mutate(invalid); var rejected = false;
             try { SorceryPersistence.Validate(invalid); } catch (FormatException) { rejected = true; }

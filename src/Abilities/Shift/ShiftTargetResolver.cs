@@ -9,6 +9,25 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         private readonly ModConfig config;
         public ShiftTargetResolver(ModConfig config) => this.config = config;
 
+        internal ShiftTargetResult ResolveVertical(Player player, float height)
+        {
+            if (!PlayerAuthority.IsLocalOwner(player) || !PlayerAuthority.IsWorldReady
+                || float.IsNaN(height) || float.IsInfinity(height) || height <= 0
+                || float.IsNaN(config.ShiftMaxSlope.Value))
+                return ShiftTargetResult.Failed(ShiftFailure.InvalidPlayer);
+            var capsule = player.GetCollider();
+            if (!capsule || !capsule.enabled || capsule.direction != 1
+                || Vector3.Dot(capsule.transform.up, Vector3.up) < 0.999f)
+                return ShiftTargetResult.Failed(ShiftFailure.InvalidPlayer);
+            var validator = new ShiftDestinationValidator(player, config.ShiftMaxSlope.Value);
+            var safeHeight = VerticalShiftRules.SafeHeight(height, validator.UpwardObstruction(height), validator.Skin, validator.Radius);
+            if (safeHeight <= 0) return ShiftTargetResult.Failed(ShiftFailure.BlockedPath);
+            var destination = validator.Origin + Vector3.up * safeHeight;
+            // The loaded Dreams interiors are high above the world; allow the
+            // float rounding of their pivot coordinates in the range check.
+            return validator.Validate(destination, height + validator.Skin, ShiftDestinationType.Air);
+        }
+
         public ShiftTargetResult Resolve(Player player, float range, bool allowAir)
         {
             // Reject remote/null calls before touching camera, colliders or physics.

@@ -59,11 +59,16 @@ namespace ReddeqsUtilitySorcery.Effects
             return emitter;
         }
 
-        internal void Broadcast(Vector3 origin, Vector3 destination)
+        internal void Broadcast(Vector3 origin, Vector3 destination, bool arrivalSound = false)
         {
             if (registered && view && view.IsValid() && view.IsOwner())
+            {
                 // Native Everybody includes local delivery. Do not also play directly.
                 view.InvokeRPC(ZNetView.Everybody, SorceryRpcIds.Shift.Effects, origin, destination);
+                // Vertical ascent reuses the existing validated sound event for
+                // arrival, preserving ordinary Shift and both RPC signatures.
+                if (arrivalSound) view.InvokeRPC(ZNetView.Everybody, SorceryRpcIds.Shift.Sound, destination);
+            }
         }
 
         private void Receive(long sender, Vector3 origin, Vector3 destination)

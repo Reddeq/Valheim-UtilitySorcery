@@ -16,7 +16,7 @@ namespace ReddeqsUtilitySorcery.Abilities
         internal static void Initialize(SorceryPersistence persistence, SkillService skillService)
         { progression = persistence; skills = skillService; }
         internal static int Power(Player player, string ability, string modifier = null) => Math.Max(0, Math.Min(
-            modifier == Core.ModifierIds.AirShift ? 0 : MaximumPower,
+            MaximumPower,
             progression.Power(player, ability, modifier)));
         internal static AbilityValues Get(Player player, string ability, string modifier = null) =>
             AbilityBalance.Calculate(ability, modifier, Power(player, ability, modifier), skills.GetLevel(player, ability),

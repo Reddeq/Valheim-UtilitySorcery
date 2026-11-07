@@ -31,7 +31,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         private readonly AccessTools.FieldRef<Character, Vector3> lookDirection = AccessTools.FieldRefAccess<Character, Vector3>("m_lookDir");
         private readonly AccessTools.FieldRef<Character, float> lookTransition = AccessTools.FieldRefAccess<Character, float>("m_lookTransitionTime");
 
-        public AbilityResult Execute(Player player, Vector3 origin, Vector3 destination, Quaternion? facing = null)
+        public AbilityResult Execute(Player player, Vector3 origin, Vector3 destination, Quaternion? facing = null, bool preserveFallState = false)
         {
             if (!PlayerAuthority.IsLocalOwner(player) || !PlayerAuthority.IsWorldReady)
                 return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
@@ -72,7 +72,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 // IsOnGround uses < 0.2 s; clear the old moving-platform relation.
                 lastGroundTouch(player) = 1f;
                 resetLiquid(player);
-                player.StopMovement();
+                // Native StopMovement zeroes linearVelocity. Vertical ascent
+                // keeps it, so repeated casts cannot slow a fall or create hovering.
+                if (!preserveFallState) player.StopMovement();
                 body.angularVelocity = Vector3.zero;
                 body.position = destination;
                 player.transform.position = destination;
@@ -87,7 +89,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                     player.SetLookDir(facing.Value * Vector3.forward);
                     OffensiveShiftFacing.RefreshEye(player);
                 }
-                maxAltitude(player) = destination.y;
+                // Vertical Shift never erases an earlier fall apex. Contact and
+                // platform resets above still apply; vanilla handles landing damage.
+                maxAltitude(player) = preserveFallState ? VerticalShiftRules.FallAltitude(oldAltitude, destination.y) : destination.y;
                 body.WakeUp();
                 Physics.SyncTransforms();
                 sync.SyncNow();

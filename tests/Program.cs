@@ -29,6 +29,18 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--vertical-shift")
+        {
+            VerticalShiftChecks.Run(Check);
+            ZeroLevelProgressionChecks.Run(Check);
+            ConcentrationBalanceChecks.Run(Check);
+            AbilityStatsChecks.Run(Check);
+            OffensiveShiftChecks.Run(Check);
+            DefensiveShiftChecks.Run(Check);
+            EffectsChecks.Run(Check);
+            System.Console.WriteLine("Passed " + checks + " checks.");
+            return;
+        }
         if (args.Length == 1 && args[0] == "--dream-loading")
         { DreamLoadingChecks.Run(Check); DreamPreparationChecks.Run(Check); DreamEntryChecks.Run(Check); DreamTransitionChecks.Run(Check); DreamPersistenceChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check); DreamInteriorLightingChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-loading-cost")
@@ -197,6 +209,7 @@ internal static class Program
 #endif
         ConcentrationChecks.Run(Check);
         ZeroLevelProgressionChecks.Run(Check);
+        VerticalShiftChecks.Run(Check);
         TelekinesisProgressionChecks.Run(Check);
         ConcentrationCleanupChecks.Run(Check);
         ConcentrationProgressionChecks.Run(Check);

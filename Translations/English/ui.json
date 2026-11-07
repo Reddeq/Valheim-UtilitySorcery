@@ -74,6 +74,7 @@
   "reddequs_ui_stats_reserve_inactive": "inactive",
   "reddequs_ui_stats_reserve_unavailable": "insufficient maximum Concentration",
   "reddequs_ui_stats_range": "Range",
+  "reddequs_ui_stats_vertical_shift_height": "Vertical Shift height",
   "reddequs_ui_stats_min_range": "Minimum distance",
   "reddequs_ui_stats_max_range": "Maximum distance",
   "reddequs_ui_stats_cooldown": "Cooldown",

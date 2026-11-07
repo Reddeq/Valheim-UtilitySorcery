@@ -20,5 +20,12 @@ internal static class EffectsChecks
             "combined Shift effects reject pair exceeding Shift range");
         check(!ShiftEffectsValidation.Accept(10, 10, origin, arrival, new Vector3(1000, 0, 0), 20f),
             "combined Shift effects reject positions remote from character ZDO");
+        foreach (var height in new[] { 3f, 6f, 9f, 12f, 15f })
+        {
+            var vertical = origin + Vector3.up * height;
+            check(ShiftEffectsValidation.Accept(10, 10, origin, vertical, origin, 55)
+                && ShiftEffectsValidation.Accept(10, 10, origin, vertical, vertical, 55),
+                "vertical effects accept all progression heights before and after native position replication " + height);
+        }
     }
 }

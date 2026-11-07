@@ -7,7 +7,7 @@ namespace ReddeqsUtilitySorcery.Abilities
     {
         internal float BaseCost, Cost, BaseDrain, Drain, BaseReserve, Reserve;
         internal float Range, Cooldown, AdditionalInvulnerability, DamageBonusPercent, VelocityBonusPercent, ThrowSpeed, ReturnSpeed, ThrowPower;
-        internal float ControlSpeedBonus, ControlAccelerationBonus;
+        internal float ControlSpeedBonus, ControlAccelerationBonus, VerticalHeight;
         internal int MaxSuspendedObjects;
     }
     // All UI quotes and gameplay consumers use these power-based values. Native
@@ -37,7 +37,7 @@ namespace ReddeqsUtilitySorcery.Abilities
                     case ModifierIds.PassiveDefensiveShift: result.BaseReserve = 10 + n; result.Cooldown = Math.Max(0, 30 - 0.2f * n); break;
                     case ModifierIds.ActiveDefensiveShift: result.BaseCost = 5 + n; result.AdditionalInvulnerability = 0.01f * n; break;
                     case ModifierIds.OffensiveShift: result.BaseCost = 1 + n; result.DamageBonusPercent = 1 + n; break;
-                    case ModifierIds.AirShift: if (power != 0) throw new ArgumentOutOfRangeException(nameof(power)); break;
+                    case ModifierIds.AirShift: result.VerticalHeight = 3 + 0.12f * n; break;
                     default: throw new ArgumentException("Unknown Shift modifier.", nameof(modifier));
                 }
             }

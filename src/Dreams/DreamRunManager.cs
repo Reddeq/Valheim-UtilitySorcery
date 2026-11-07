@@ -22,7 +22,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private DreamRun run;
         private DreamCharacterContext context;
         private Bed bed;
-        private string pending, pendingOp;
+        private string pending, pendingOp, pendingContentTarget;
         private byte[] requestBytes;
         private float deadline, nextRetry, nextSave, nextServerTick;
         private bool entering, returning, initialized, brokenArchive, settlementAuthorized, checkpointFailed, retryFinish;
@@ -83,6 +83,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 Checkpoint(false);
                 contentPending = true;
+                pendingContentTarget = target;
                 Request(operation, p =>
                 {
                     p.Write(run.floor); p.Write(run.content.sequence); p.Write(run.checkpoint); p.Write(DreamCodec.Encode(run.character));
@@ -251,7 +252,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         { var p = new ZPackage(); p.Write(op); p.Write(request); p.Write(run?.id ?? ""); p.Write(run?.revision ?? 0); return p; }
         private void Send(byte[] bytes)
         { if (router != null && ZNet.instance && Server != 0 && bytes != null) router.InvokeRoutedRPC(Server, DreamRunServer.RequestRpc, new ZPackage(bytes)); }
-        private void ClearRequest() { pending = pendingOp = null; requestBytes = null; }
+        private void ClearRequest() { pending = pendingOp = pendingContentTarget = null; requestBytes = null; }
         internal void Checkpoint(bool send = true)
         {
             if (context == null || context.Switching || returning || contentPending || run == null || player.GetHealth() <= 0) return;
@@ -292,6 +293,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 loadProfile?.Phase("client_response_"+operation);
                 using var responseTiming = DreamLoadProfile.Measure("client_response_"+operation);
                 var payload = package.ReadString(); var room = package.ReadZDOID();
+                var contentOperation = pendingOp; var contentTarget = pendingContentTarget;
                 ClearRequest();
                 if (operation == "combatActive") return;
                 if (operation == "contentDenied") { contentPending = false; Teleport.Release(); return; }
@@ -315,11 +317,19 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {
                     if (!contentPending || received.id != run.id || received.revision != run.revision || received.floor != run.floor
                         || !received.content.operations.Contains(request)) throw new InvalidOperationException("Mismatched dream operation receipt.");
+                    var pickup = DreamPickupFeedback.ConfirmedFind(run, received, request, contentOperation, contentTarget);
                     // Server checkpoint is durable already. If local installation fails,
                     // return without uploading the old inventory; resume uses the journal.
                     context.InstallEconomyInventory(received.character);
                     DreamPersistence.Store(player, received); run = received;
-                    contentPending = false; Teleport.Release(); nextSave = Time.realtimeSinceStartup + 5; return;
+                    contentPending = false; Teleport.Release(); nextSave = Time.realtimeSinceStartup + 5;
+                    if (pickup != null)
+                    {
+                        // Presentation must not turn a committed pickup into a recovery transition.
+                        try { DreamPickupFeedback.Show(player, pickup); }
+                        catch (Exception e) { log.LogError("[DreamRun] Pickup feedback failed: " + e); }
+                    }
+                    return;
                 }
                 MergePreparedCheckpoint(received, run);
                 run = received; initialized = true;

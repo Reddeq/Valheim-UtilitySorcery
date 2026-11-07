@@ -827,6 +827,13 @@ PlayerSorceryData
 
 ## 24. Air Shift behavior
 
+With learned and enabled Air Shift, holding the native Sneak action while casting selects
+the [vertical mode](VERTICAL_AIR_SHIFT.md) before Offensive Shift: straight up by
+`3 + 0.12 × AirShiftPower` metres, with a full capsule path sweep, no required support,
+and unchanged ordinary Shift cost/cooldown/XP. Ceiling clearance may shorten the ascent;
+less than 1 metre cancels it. Existing fall apex and velocity are preserved, with no landing protection.
+The surface-first behavior below applies when Sneak is not held.
+
 Air Shift uses:
 
 ```text

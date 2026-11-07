@@ -85,9 +85,6 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (modifier == null || string.IsNullOrEmpty(modifier.abilityId) || string.IsNullOrEmpty(modifier.id)
                     || !modifiers.Add(modifier.abilityId + "\n" + modifier.id)) throw new FormatException("Invalid learned modifiers.");
                 if (data.version >= 4) ValidateLevel(modifier.level, modifier.power, modifier.fragmentsSpent, data.version == 4);
-                if (data.version == PlayerSorceryData.CurrentVersion && modifier.abilityId == AbilityIds.Shift
-                    && modifier.id == ModifierIds.AirShift && (modifier.level != 0 || modifier.power != 0))
-                    throw new FormatException("Air Shift has no level progression.");
             }
             if (data.highestUnlockedMarkTier < 0 || (data.initiated && data.highestUnlockedMarkTier < 1))
                 throw new FormatException("Invalid initiation state.");

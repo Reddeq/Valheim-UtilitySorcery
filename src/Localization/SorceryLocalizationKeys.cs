@@ -154,6 +154,7 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string StatsReserveInactive = "$reddequs_ui_stats_reserve_inactive";
             public const string StatsReserveUnavailable = "$reddequs_ui_stats_reserve_unavailable";
             public const string StatsRange = "$reddequs_ui_stats_range";
+            public const string StatsVerticalShiftHeight = "$reddequs_ui_stats_vertical_shift_height";
             public const string StatsMinRange = "$reddequs_ui_stats_min_range";
             public const string StatsMaxRange = "$reddequs_ui_stats_max_range";
             public const string StatsCooldown = "$reddequs_ui_stats_cooldown";

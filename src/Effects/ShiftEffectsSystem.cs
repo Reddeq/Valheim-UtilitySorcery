@@ -44,13 +44,13 @@ namespace ReddeqsUtilitySorcery.Effects
             catch (Exception exception) { logger.LogWarning("Shift effects receiver unavailable; gameplay is unaffected: " + exception); }
         }
 
-        internal void Emit(Player player, Vector3 origin, Vector3 destination)
+        internal void Emit(Player player, Vector3 origin, Vector3 destination, bool arrivalSound = false)
         {
             try
             {
                 if (disposed || !PlayerAuthority.IsLocalOwner(player)) return;
                 var emitter = ShiftEffectsEmitter.Attach(player);
-                if (emitter) emitter.Broadcast(origin, destination);
+                if (emitter) emitter.Broadcast(origin, destination, arrivalSound);
             }
             catch (Exception exception) { logger.LogWarning("Shift effects event failed; cast succeeded: " + exception); }
         }

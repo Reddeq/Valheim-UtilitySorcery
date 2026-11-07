@@ -74,6 +74,7 @@
   "reddequs_ui_stats_reserve_inactive": "неактивен",
   "reddequs_ui_stats_reserve_unavailable": "недостаточно максимальной Концентрации",
   "reddequs_ui_stats_range": "Дистанция",
+  "reddequs_ui_stats_vertical_shift_height": "Высота вертикального сдвига",
   "reddequs_ui_stats_min_range": "Минимальная дистанция",
   "reddequs_ui_stats_max_range": "Максимальная дистанция",
   "reddequs_ui_stats_cooldown": "Перезарядка",

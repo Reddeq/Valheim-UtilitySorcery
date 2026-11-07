@@ -43,14 +43,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         {
             var range = AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift).Range;
             var allowAir = progression.AllowsAirShift(context.Player);
+            // Native Sneak bindings in this Valheim version are Crouch/JoyCrouch.
+            // Read held input, not the toggled sneaking pose (which also ends in air).
+            var vertical = VerticalShiftRules.Enabled(allowAir, ZInput.GetButton("Crouch") || ZInput.GetButton("JoyCrouch"));
+            var height = vertical ? AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift, ModifierIds.AirShift).VerticalHeight : 0;
             var target = ShiftTargetResult.Failed(ShiftFailure.NoSurface);
             UnityEngine.Quaternion? facing = null;
-            if (offensive != null && progression.ModifierEnabled(context.Player, AbilityIds.Shift, ModifierIds.OffensiveShift))
+            if (vertical) target = resolver.ResolveVertical(context.Player, height);
+            else if (offensive != null && progression.ModifierEnabled(context.Player, AbilityIds.Shift, ModifierIds.OffensiveShift))
             {
                 target = offensive.Resolve(context.Player, range, allowAir, out var rotation);
                 if (target.Success) facing = rotation;
             }
-            if (!target.Success) target = resolver.Resolve(context.Player, range, allowAir);
+            if (!vertical && !target.Success) target = resolver.Resolve(context.Player, range, allowAir);
             if (!target.Success)
             {
                 if (config.EnableDebugLogging.Value) logger.LogDebug("Shift target rejected: " + target.FailureReason);
@@ -64,7 +69,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 // A resource reservation may invoke callbacks. Re-resolve the live
                 // target immediately before execution; a dead/moved/despawned target
                 // falls back inside this same cast, without a second debit/cooldown.
-                if (facing.HasValue)
+                if (vertical)
+                {
+                    if (!progression.AllowsAirShift(context.Player)) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+                    target = resolver.ResolveVertical(context.Player, height);
+                    if (!target.Success) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+                }
+                else if (facing.HasValue)
                 {
                     target = offensive.Resolve(context.Player, range, progression.AllowsAirShift(context.Player), out var rotation);
                     if (target.Success) facing = rotation;
@@ -75,7 +86,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                     }
                     if (!target.Success) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
                 }
-                var result = teleport.Execute(context.Player, origin, target.Destination, facing);
+                var result = teleport.Execute(context.Player, origin, target.Destination, facing, preserveFallState: vertical);
                 // Execution can still fail/rollback after validation. Publish in the same
                 // frame only on success, with the preserved pre-teleport position.
                 if (result.Success)
@@ -89,7 +100,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                     }
                     if (facing.HasValue) offensiveBuff?.Grant(context.Player,
                         AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift, ModifierIds.OffensiveShift).DamageBonusPercent);
-                    effects?.Emit(context.Player, origin, context.Player.transform.position);
+                    effects?.Emit(context.Player, origin, context.Player.transform.position, arrivalSound: vertical);
                 }
                 return result;
             };

@@ -55,6 +55,22 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             return delta.sqrMagnitude == 0f || !CastRay(from, delta.normalized, delta.magnitude, out _);
         }
 
+        internal float? UpwardObstruction(float height)
+        {
+            var center = Origin + CenterOffset;
+            float? nearest = null;
+            // Sweep the full, scaled player capsule. A thin aim ray (or a
+            // shrunken capsule) could miss an overhang above the shoulders.
+            foreach (var hit in Physics.CapsuleCastAll(center + Vector3.up * HalfSegment,
+                         center - Vector3.up * HalfSegment, Radius, Vector3.up, height + Skin,
+                         BlockingMask, QueryTriggerInteraction.Ignore))
+            {
+                if (IsSelf(hit.collider) || Physics.GetIgnoreCollision(capsule, hit.collider)) continue;
+                if (!nearest.HasValue || hit.distance < nearest.Value) nearest = hit.distance;
+            }
+            return nearest;
+        }
+
         public ShiftTargetResult Surface(RaycastHit hit, float range)
         {
             var support = hit.collider;

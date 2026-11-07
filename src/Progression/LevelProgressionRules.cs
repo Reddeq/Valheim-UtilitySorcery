@@ -38,7 +38,7 @@ namespace ReddeqsUtilitySorcery.Progression
             var owned = mark ? SorceryProgression.HasPermanentMark(data) : learned != null && (kind == UpgradeKind.Ability || mod != null);
             var level = mark ? SorceryProgression.MarkLevel(data)
                 : kind == UpgradeKind.Ability ? learned?.level ?? 0 : mod?.level ?? 0;
-            long? limit = mark ? (long?)null : modifier == ModifierIds.AirShift ? 0 : SorceryProgression.MaximumElementLevel;
+            long? limit = mark ? (long?)null : SorceryProgression.MaximumElementLevel;
             var index = Math.Max(0, mark ? level - 1 : level);
             var priceValid = TestBaseCost.Value > 0 && TestCostStep.Value >= 0
                 && (TestCostStep.Value == 0 || index <= (long.MaxValue - TestBaseCost.Value) / TestCostStep.Value);
@@ -81,7 +81,7 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             else
             {
-                if (learned == null || mod == null || power < 0 || power > Math.Min(modifier == ModifierIds.AirShift ? 0 : SorceryProgression.MaximumElementLevel, mod.level)
+                if (learned == null || mod == null || power < 0 || power > Math.Min(SorceryProgression.MaximumElementLevel, mod.level)
                     || mod.power == power) return false;
                 mod.power = power;
             }
