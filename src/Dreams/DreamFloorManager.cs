@@ -88,6 +88,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal ZDO Ensure(DreamRun run, DreamAssignment assignment)
         {
+            using var timing = DreamLoadProfile.Measure("server_network_objects",true);
             var existing = Objects(run).Where(z => z.GetPrefab() == SorceryPrefabIds.World.DreamRoom.GetStableHashCode()
                 && z.GetInt(FloorTag, -1) == run.floor && z.GetInt(RevisionTag, -1) == run.revision).ToArray();
             if (existing.Length == 1 && existing[0].GetBool(CompleteTag, false)) { roots[run.id+":"+run.revision]=existing[0].m_uid; return existing[0]; }

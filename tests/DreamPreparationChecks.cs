@@ -11,7 +11,12 @@ internal static class DreamPreparationChecks
         using var assembly=AssemblyDefinition.ReadAssembly(typeof(DreamFloorPlanner).Assembly.Location);
         IEnumerable<TypeDefinition> Nested(TypeDefinition type)=>new[]{type}.Concat(type.NestedTypes.SelectMany(Nested));
         var types=assembly.MainModule.Types.SelectMany(Nested).ToArray();
-        MethodReference[] Calls(MethodDefinition method)=>method.HasBody?method.Body.Instructions.Select(i=>i.Operand).OfType<MethodReference>().ToArray():Array.Empty<MethodReference>();
+        MethodDefinition Implementation(MethodDefinition method)
+        {
+            var iterator = method.CustomAttributes.SingleOrDefault(a=>a.AttributeType.Name=="IteratorStateMachineAttribute");
+            return iterator == null ? method : ((TypeReference)iterator.ConstructorArguments[0].Value).Resolve().Methods.Single(m=>m.Name=="MoveNext");
+        }
+        MethodReference[] Calls(MethodDefinition method)=>Implementation(method).HasBody?Implementation(method).Body.Instructions.Select(i=>i.Operand).OfType<MethodReference>().ToArray():Array.Empty<MethodReference>();
         var room=types.Single(t=>t.Name=="DreamRoom");
         var content=types.Single(t=>t.Name=="DreamContentPlacement");
         var runtime=Nested(room).Concat(Nested(content)).SelectMany(t=>t.Methods).SelectMany(Calls).ToArray();
@@ -19,20 +24,24 @@ internal static class DreamPreparationChecks
             || m.DeclaringType.Name=="DreamEndCaps" && m.Name=="Validate"),"Dungeon preparation and content never call physical flood/cap diagnostics, even in diagnostic builds");
         var update=Calls(room.Methods.Single(m=>m.Name=="Update"));
         check(update.Any(m=>m.DeclaringType.Name=="DreamFloorPlanner" && m.Name=="Validate"),"Loaded dungeon layouts still pass strict mathematical validation");
-        var prepare=room.Methods.Single(m=>m.Name=="PrepareDungeon");var calls=Calls(prepare).Select(m=>m.Name).ToArray();
+        var prepare=Implementation(room.Methods.Single(m=>m.Name=="PrepareDungeon"));var calls=Calls(prepare).Select(m=>m.Name).ToArray();
         check(Array.IndexOf(calls,"BuildGeometry")<Array.IndexOf(calls,"SyncTransforms") && Array.IndexOf(calls,"SyncTransforms")<Array.IndexOf(calls,"set_Ready")
-            && Array.IndexOf(calls,"SyncTransforms")<Array.IndexOf(calls,"RequireColliders") && Array.IndexOf(calls,"RequireColliders")<Array.IndexOf(calls,"set_Ready")
-            && prepare.Body.ExceptionHandlers.Any(h=>h.HandlerType==Mono.Cecil.Cil.ExceptionHandlerType.Finally),"Ready follows full geometry construction and physics synchronization, with failure cleanup in finally");
-        check(Array.IndexOf(calls,"Prepare")<Array.IndexOf(calls,"SetActive") && Array.IndexOf(calls,"HasNewerLoaded")<Array.IndexOf(calls,"SetActive"),
+            && !calls.Contains("RequireColliders") && calls.Contains("get_Exhausted") && calls.Contains("MoveNext")
+            && Nested(room).SelectMany(t=>t.Methods).Any(m=>m.HasBody && m.Body.ExceptionHandlers.Any(h=>h.HandlerType==Mono.Cecil.Cil.ExceptionHandlerType.Finally)),"Ready follows staged construction and one physics synchronization, with failure cleanup and no full collider scan");
+        check(Array.IndexOf(calls,"Prepare")<Array.IndexOf(calls,"set_Ready") && Array.IndexOf(calls,"HasNewerLoaded")<Array.IndexOf(calls,"set_Ready"),
             "Previous floor is hidden only after all new dungeon preparation succeeds and staleness is checked");
+        check(calls.Contains("IsValid") && calls.Contains("GetString") && calls.Contains("get_PreparedRevision"),
+            "Staged dungeon acceptance rechecks root validity and unchanged run/layout/revision after all yields");
         var catalog=types.Single(t=>t.Name=="DreamRoomCatalog");
-        check(Calls(catalog.Methods.Single(m=>m.Name=="Instantiate")).Any(m=>m.Name=="RequireColliders")
+        check(!Calls(catalog.Methods.Single(m=>m.Name=="Instantiate")).Any(m=>m.Name=="RequireColliders")
+            && Calls(catalog.Methods.Single(m=>m.Name=="Poll")).Any(m=>m.Name=="RequireColliders")
             && Calls(catalog.Methods.Single(m=>m.Name=="Poll")).Any(m=>m.Name=="set_FailureReason")
-            && update.Any(m=>m.Name=="get_FailureReason"),"Missing templates/colliders fail construction and catalog errors reach the transition");
+            && update.Any(m=>m.Name=="get_FailureReason"),"Templates validate collision assets once; missing templates and catalog errors still fail the transition");
         var teleport=types.Single(t=>t.Name=="DreamTeleportService");
         var readiness=Calls(teleport.Methods.Single(m=>m.Name=="CheckReadiness")).Select(m=>m.Name).ToArray();
-        check(new[]{"IsAreaReady","get_Ready","get_FailureReason","GetBool","get_enabled","Raycast","OverlapBox","Clear"}.All(readiness.Contains),
-            "Teleport still requires a complete Ready floor, enabled colliders, owned support, foreign-geometry safety and a free spawn capsule");
+        check(new[]{"IsAreaReady","get_Ready","get_FailureReason","GetBool","GetString","GetInt","Raycast","Clear"}.All(readiness.Contains)
+            && !readiness.Contains("OverlapBox") && !readiness.Contains("GetComponentsInChildren"),
+            "Teleport requires a matching complete Ready floor, owned support and a free spawn capsule without full geometry queries");
         var gate=Calls(teleport.Methods.Single(m=>m.Name=="Gate")).Select(m=>m.Name).ToArray();
         check(gate.Contains("Ready") && gate.Contains("Invoke"),"Native teleport timer remains gated by readiness while transition protection is held");
         check(Calls(teleport.Methods.Single(m=>m.Name=="Clear")).Any(m=>m.Name=="Body"),"Spawn clearance uses the actual player capsule dimensions");

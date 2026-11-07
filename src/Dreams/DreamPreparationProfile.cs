@@ -6,7 +6,7 @@ using System.Linq;
 using UnityEngine;
 namespace ReddeqsUtilitySorcery.Dreams
 {
-    internal enum DreamStage { Rooms, Caps, Exits, Sync, CapsValidation, Grid, Physics, Connectivity, ExitValidation, Terrain, Decorations, Colliders, ArenaValidation, Atmosphere, ArenaCatalog }
+    internal enum DreamStage { Rooms, Caps, Exits, Sync, CapsValidation, Grid, Physics, Connectivity, ExitValidation, Terrain, Decorations, Colliders, ArenaValidation, Atmosphere, ArenaCatalog, Region }
     internal sealed class DreamPreparationProfile
     {
         internal static bool Enabled;
@@ -69,7 +69,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 UnityEngine.Debug.Log("[DreamProfile] mode=" + p.mode + " seed=" + p.layout.seed + " rooms=" + (p.layout.rooms?.Count ?? 0) + " ok=" + p.success + " queries=" + p.Queries
                     + (p.geometryObserved ? " objects="+p.objects+" meshes="+p.meshRenderers+" colliders="+p.colliders+" lights="+p.lights : "")
                     + " " + stages + " work_ms=" + Number(p.ticks.Sum() * 1000d / Stopwatch.Frequency) + " ready_elapsed_ms=" + Number(p.readyElapsed) + " total_ms=" + Number(p.total) + " average_ms=" + Number(samples.Average(s => s.work)) + " worst_ms=" + Number(samples.Max(s => s.work))
-                    + " staged_worst_frame_ms=" + Number(p.worstFrame) + " worst_observed_frame_ms=" + Number(samples.Max(s => s.frame)) + " observed_frame_ms=" + Number(Time.unscaledDeltaTime * 1000d) + " catalog_load_wait_ms=" + Number(catalog?.LoadWaitMs ?? 0) + " catalog_prepare_ms=" + Number(catalog?.PreparationMs ?? 0));
+                    + " staged_worst_frame_ms=" + Number(p.worstFrame) + " worst_observed_frame_ms=" + Number(samples.Max(s => s.frame)) + " observed_frame_ms=" + Number(Time.unscaledDeltaTime * 1000d) + " catalog_load_wait_ms=" + Number(catalog?.LoadWaitMs ?? 0) + " catalog_prepare_ms=" + Number(catalog?.PreparationMs ?? 0) + " catalog_total_ms=" + Number(catalog?.TotalMs ?? 0) + " catalog_worst_frame_ms=" + Number(catalog?.WorstFrameMs ?? 0));
             }
         }
     }

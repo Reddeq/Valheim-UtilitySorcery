@@ -333,7 +333,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (layout?.kind == DreamFloorKind.Arena) { DreamArenaPlanner.Validate(layout); return; }
             if (layout == null || layout.kind != DreamFloorKind.Dungeon || layout.arena != null || layout.dungeon == null)
                 throw new InvalidDataException("Unsupported dream floor kind.");
+            string content = DreamCodec.Encode(layout);
+            if (DreamLayoutValidationCache.Contains(content)) return;
             ValidateCore(layout,layout.generator>=13?MaximumExpandedRooms:layout.generator>=12?MaximumRooms:10);
+            DreamLayoutValidationCache.Remember(content);
         }
         private static void ValidateCore(DreamFloorLayout layout,int maximumRooms)
         {

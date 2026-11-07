@@ -30,6 +30,17 @@ namespace ReddeqsUtilitySorcery.Dreams
         private float nextSaveError;
         private float nextPermit, nextLifecycleError;
         private int returnAttempt;
+        private DreamLoadProfile loadProfile;
+        private void BeginLoadProfile()
+        {
+            if (!DreamPreparationProfile.Enabled) return;
+            loadProfile?.Finish(false); loadProfile = new DreamLoadProfile();
+        }
+        internal bool HoldsCombat(ZDO enemy) => Teleport.Protected && run != null
+            && enemy.GetString(DreamFloorManager.RunTag, "") == run.id
+            && (entering || returning || run.state != DreamRunState.Active || pendingOp == "next" || pendingOp == "wake" || pendingOp == "suspend");
+        internal static bool ProtectsFromDamage(Character target) => target is Player player
+            && Current && ZNet.instance && ZNet.instance.IsServer() && Current.server?.Protects(player) == true;
         internal bool Active => context != null && !returning;
         internal string RunId => context?.DreamItemsInstalled == true ? run?.id : null;
         internal int Floor => run?.floor ?? 0;
@@ -94,6 +105,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (debugEnabled == null) return;
             DreamPreparationProfile.Flush();
+            DreamLoadProfile.Flush();
             if (!ZNet.instance || !ZNetScene.instance || ZRoutedRpc.instance == null)
             { if (router != null) ResetWorld(); return; }
             if (router != ZRoutedRpc.instance)
@@ -105,6 +117,9 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             try
             {
+                // Poll each rendered/server frame, independent of journal Tick.
+                DreamRoomCatalog.Current?.Poll();
+                loadProfile?.ObserveFrame();
                 if (ZNet.instance.IsServer() && Time.realtimeSinceStartup >= nextServerTick)
                 { nextServerTick = Time.realtimeSinceStartup + 1; server.Tick(); }
                 if (ZNet.instance.IsDedicated()) return;
@@ -167,7 +182,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     {
                         Teleport.InFlight = false;
                         if (returning) FinishReturn();
-                        else if (entering) SendCheckpoint("ready");
+                        else if (entering) { loadProfile?.Phase("server_confirmation_wait"); SendCheckpoint("ready"); }
                     }
                 }
                 if (context != null && !entering && !returning && pending == null)
@@ -188,6 +203,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             DreamMusicController.ResetCurrent();
             DreamArenaValidationCache.Clear();
+            DreamCombatState.Clear();
+            DreamLayoutValidationCache.Clear();
+            loadProfile?.Finish(false); loadProfile = null;
             DreamAtmosphereController.RestoreCurrent();
             bedEntry.Stop();
             if (context != null)
@@ -221,9 +239,13 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (router == null || !player || pending != null) return;
             pending = Guid.NewGuid().ToString("N"); pendingOp = operation;
+            if (operation == "enter") BeginLoadProfile();
             var package = Packet(operation, pending); body?.Invoke(package);
             requestBytes = package.GetArray(); deadline = Time.realtimeSinceStartup + DreamSettings.TransitionTimeout * 2;
-            nextRetry = Time.realtimeSinceStartup + 1; Send(requestBytes);
+            // Respect the existing server's 50ms admission throttle, including a
+            // local host whose active response arrives in the ready call stack.
+            nextRetry = Time.realtimeSinceStartup + (operation == "combatReady" ? .06f : 1);
+            if (operation != "combatReady") Send(requestBytes);
         }
         private ZPackage Packet(string op, string request)
         { var p = new ZPackage(); p.Write(op); p.Write(request); p.Write(run?.id ?? ""); p.Write(run?.revision ?? 0); return p; }
@@ -233,6 +255,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void Checkpoint(bool send = true)
         {
             if (context == null || context.Switching || returning || contentPending || run == null || player.GetHealth() <= 0) return;
+            using var workTiming = DreamLoadProfile.Measure("client_checkpoint");
             var validationTiming = DreamPersistenceMetrics.Capture();
             var candidate = DreamCodec.Copy(run);
             candidate.character = DreamCharacterContext.Capture(player); candidate.checkpoint = checked(run.checkpoint + 1);
@@ -256,9 +279,21 @@ namespace ReddeqsUtilitySorcery.Dreams
             try
             {
                 var operation = package.ReadString(); var request = package.ReadString();
+                if (operation == "combat")
+                {
+                    if (ZNet.instance.IsServer()) return; // Server already applied its authoritative change.
+                    var id = package.ReadString(); var floor = package.ReadInt(); var revision = package.ReadInt();
+                    var sequence = package.ReadLong(); var enabled = package.ReadBool();
+                    if (Guid.TryParseExact(id,"N",out _) && floor>0 && revision>0 && sequence>0)
+                        DreamCombatState.Apply(id,floor,revision,sequence,enabled);
+                    return;
+                }
                 if (request != pending) return;
+                loadProfile?.Phase("client_response_"+operation);
+                using var responseTiming = DreamLoadProfile.Measure("client_response_"+operation);
                 var payload = package.ReadString(); var room = package.ReadZDOID();
                 ClearRequest();
+                if (operation == "combatActive") return;
                 if (operation == "contentDenied") { contentPending = false; Teleport.Release(); return; }
                 if (operation == "wait") { nextRetry = Time.realtimeSinceStartup + 5; return; }
                 if (operation == "error") { nextRetry = Time.realtimeSinceStartup + 5; Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.EntryFailed); if (context != null) SuspendAndReturn(); return; }
@@ -304,6 +339,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     }
                     entering = true; returning = false;
                     Teleport.Room = room;
+                    Teleport.Expect(run);
                     if (operation == "enter" && bed && bedEntry.Begin(player, bed)) return;
                     StartTeleport(true); return;
                 }
@@ -312,7 +348,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (entering && !Teleport.Ready(true)) { SuspendAndReturn(false); return; }
                     entering = false; run.state = DreamRunState.Active; run.confirmed = true;
                     context?.ConsumePermit();
-                    Teleport.Release(); DreamPersistence.Store(player, run);
+                    DreamPersistence.Store(player, run);
+                    // No grant exists yet: finish all fallible installation before
+                    // restoring control, then acknowledge that release to the server.
+                    Teleport.Release();
+                    loadProfile?.Finish(true); loadProfile = null;
+                    Request("combatReady",p=>p.Write(Teleport.Room));
                     nextSave = Time.realtimeSinceStartup + 5; Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.SessionEntered); return;
                 }
                 if (operation == "settle") { Settle(); return; }
@@ -339,6 +380,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void StartTeleport(bool toRoom)
         {
+            loadProfile?.Phase(toRoom ? "teleport_area_geometry_wait" : "return_wait");
             if (toRoom)
             {
                 if (!Teleport.Begin(player, DreamRunRules.EntryTarget(run), Quaternion.Euler(0,run.layout.spawnYaw,0), Teleport.Room, true, DreamSettings.TransitionTimeout)) SuspendAndReturn();
@@ -349,6 +391,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void SuspendAndReturn(bool capture = true)
         {
             if (run == null || returning) return;
+            loadProfile?.Finish(false); loadProfile = null;
             Teleport.Protect(player); bedEntry.Stop(); ClearRequest();
             if (run.state == DreamRunState.DeathPending || run.state == DreamRunState.RewardPending) { BeginReturn(); return; }
             try { if (capture && !contentPending) Checkpoint(); run.state = DreamRunState.Suspended; DreamPersistence.Store(player, run); }
@@ -435,6 +478,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (run == null || pending != null) return;
             if (context != null && (player.IsDead() || player.GetHealth() <= 0)) { OnDreamDeath(player); return; }
+            if (operation == "next") BeginLoadProfile();
             if (context != null) Teleport.Protect(player);
             try { Checkpoint(false); }
             catch(Exception error)

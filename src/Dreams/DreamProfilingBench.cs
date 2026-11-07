@@ -58,7 +58,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                     {
                         room=DreamRoom.Measurement(layout,region.position,profile);
                         using(profile.Measure(DreamStage.Sync)) Physics.SyncTransforms();
-                        using(profile.Measure(DreamStage.Colliders)) DreamGeometry.RequireColliders(room.gameObject,true);
+                        using(profile.Measure(DreamStage.Colliders)) room.DiagnoseGeometry();
+                        profile.ObserveGeometry(room.gameObject);
                         valid=!traversal || DreamFloorTraversal.Validate(room,out failure,profile);
                         if(valid)using(profile.Measure(DreamStage.Atmosphere))room.gameObject.AddComponent<DreamAtmosphereController>().Prepare(room);
                         clock.Stop();profile.Finish(valid);

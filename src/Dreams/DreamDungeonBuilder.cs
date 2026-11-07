@@ -39,35 +39,48 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal ZDO Data { get; private set; }
         internal DreamFloorLayout Layout { get; private set; }
         internal bool Ready { get; private set; }
+        internal int PreparedRevision { get; private set; }
+        private string preparedLayout;
 #if DREAM_DIAGNOSTICS
         internal readonly System.Collections.Generic.List<GameObject> CapGeometry = new System.Collections.Generic.List<GameObject>();
+        private readonly System.Collections.Generic.List<(GameObject model,string id)> diagnosticInstances = new System.Collections.Generic.List<(GameObject,string)>();
+        internal void DiagnoseGeometry()
+        {
+            foreach (var instance in diagnosticInstances) DreamRoomCatalog.Current.ValidateInstance(instance.model,instance.id,Layout.catalog);
+            DreamGeometry.RequireColliders(gameObject,true);
+            if (Data != null && !DreamRegionOccupancy.LocalGeometryClear(this)) throw new InvalidOperationException("Foreign geometry occupies dream region.");
+        }
 #endif
         private bool failed;
         private bool preparing;
-        private Coroutine arenaRoutine;
-        private System.Collections.IEnumerator arenaPreparation;
+        private Coroutine preparationRoutine;
+        private System.Collections.IEnumerator preparation;
         private long preparationStarted;
         internal string FailureReason { get; private set; }
         private string runId;
         private static readonly System.Collections.Generic.Dictionary<string, DreamRoom> Loaded = new System.Collections.Generic.Dictionary<string, DreamRoom>();
         internal static bool EnemyGeometryReady(ZDO enemy) => Loaded.TryGetValue(enemy.GetString(DreamFloorManager.RunTag,""),out var room)
             && room && room.isActiveAndEnabled && room.Ready && room.Data != null
+            && room.Data.GetBool(DreamFloorManager.CompleteTag,false)
+            && room.Data.GetString(DreamFloorManager.RunTag,"")==enemy.GetString(DreamFloorManager.RunTag,"")
+            && room.Layout.floor==enemy.GetInt(DreamFloorManager.FloorTag,0)
+            && room.PreparedRevision==enemy.GetInt(DreamFloorManager.RevisionTag,0)
             && room.Data.GetInt(DreamFloorManager.FloorTag,0)==enemy.GetInt(DreamFloorManager.FloorTag,0)
             && room.Data.GetInt(DreamFloorManager.RevisionTag,0)==enemy.GetInt(DreamFloorManager.RevisionTag,0);
         private void OnDestroy()
         {
-            CancelArenaPreparation();
+            CancelPreparation();
             if (runId != null && Loaded.TryGetValue(runId, out var current) && current == this)
                 Loaded.Remove(runId);
         }
-        private void OnDisable() => CancelArenaPreparation();
+        private void OnDisable() => CancelPreparation();
         private bool HasNewerLoaded() => runId != null && Loaded.TryGetValue(runId, out var current) && current && current != this
             && current.Data != null && Data != null && current.Data.GetInt(DreamFloorManager.RevisionTag, 0) > Data.GetInt(DreamFloorManager.RevisionTag, 0);
-        private void CancelArenaPreparation()
+        private void CancelPreparation()
         {
             if (!preparing) return;
-            var pending = arenaPreparation;
-            if (arenaRoutine != null) StopCoroutine(arenaRoutine);
+            var pending = preparation;
+            if (preparationRoutine != null) StopCoroutine(preparationRoutine);
             // Unity stopping a coroutine is not our resource-release contract.
             // Explicit Dispose executes our finally even when a callback was interrupted.
             (pending as IDisposable)?.Dispose();
@@ -88,42 +101,72 @@ namespace ReddeqsUtilitySorcery.Dreams
                 runId = Data.GetString(DreamFloorManager.RunTag, "");
                 if (Loaded.TryGetValue(runId, out var newer) && newer && newer.Data.GetInt(DreamFloorManager.RevisionTag, 0) > Data.GetInt(DreamFloorManager.RevisionTag, 0))
                 { failed = true; gameObject.SetActive(false); return; }
-                Layout = DreamCodec.Decode<DreamFloorLayout>(Data.GetString(SorceryZdoKeys.Dream.Layout, ""));
-                DreamFloorPlanner.Validate(Layout);
+                using (DreamLoadProfile.Measure("floor_decode_validate"))
+                {
+                    preparedLayout = Data.GetString(SorceryZdoKeys.Dream.Layout, "");
+                    PreparedRevision = Data.GetInt(DreamFloorManager.RevisionTag,0);
+                    Layout = DreamCodec.Decode<DreamFloorLayout>(preparedLayout);
+                    DreamFloorPlanner.Validate(Layout);
+                }
                 if (Layout.floor != Data.GetInt(DreamFloorManager.FloorTag, 0)) throw new InvalidOperationException("Mismatched floor layout.");
                 var profile = new DreamPreparationProfile(Layout, readyStarted: preparationStarted);
-                if (Layout.kind == DreamFloorKind.Arena)
-                {
-                    preparing = true; arenaPreparation = PrepareArena(catalog, profile);
-                    var routine = StartCoroutine(arenaPreparation);
-                    if (preparing) arenaRoutine = routine;
-                    return;
-                }
-                PrepareDungeon(catalog, profile);
+                preparing = true;
+                preparation = Layout.kind == DreamFloorKind.Arena ? PrepareArena(catalog, profile) : PrepareDungeon(catalog, profile);
+                var routine = StartCoroutine(preparation);
+                if (preparing) preparationRoutine = routine;
             }
             catch (Exception error)
             { failed = true; FailureReason = error.Message; UnityEngine.Debug.LogError("[UtilitySorcery DreamFloor] Floor geometry unavailable: " + error); }
         }
-        private void PrepareDungeon(DreamRoomCatalog catalog, DreamPreparationProfile profile)
+        private System.Collections.IEnumerator PrepareDungeon(DreamRoomCatalog catalog, DreamPreparationProfile profile)
         {
             // Stage the entire floor before publishing Ready or hiding the accepted one.
             // A construction failure leaves the previous floor available for rollback.
             var content = new GameObject("Dream dungeon geometry"); content.transform.SetParent(transform, false);
+            content.SetActive(false);
+            var steps = BuildGeometry(catalog, profile, content.transform);
             bool accepted = false;
             try
             {
-                BuildGeometry(catalog, profile, content.transform);
-                using (profile.Measure(DreamStage.Sync)) Physics.SyncTransforms();
-                using (profile.Measure(DreamStage.Colliders)) DreamGeometry.RequireColliders(content, true);
-                using (profile.Measure(DreamStage.Atmosphere)) content.AddComponent<DreamAtmosphereController>().Prepare(this);
-                if (HasNewerLoaded()) throw new InvalidOperationException("A newer floor completed during dungeon preparation.");
+                while (true)
+                {
+                    var budget = new DreamFrameBudget(true);
+                    bool more;
+                    do
+                    {
+                        try { more = steps.MoveNext(); }
+                        catch (Exception error) { RejectDungeon(error); yield break; }
+                    } while (more && !budget.Exhausted);
+                    if (!more) break;
+                    profile.ObserveFrame(); yield return null;
+                }
+                try
+                {
+                    using (profile.Measure(DreamStage.Atmosphere)) content.AddComponent<DreamAtmosphereController>().Prepare(this);
+                    if (HasNewerLoaded()) throw new InvalidOperationException("A newer floor completed during dungeon preparation.");
+                    var view = GetComponent<ZNetView>();
+                    if (!view || !view.IsValid() || view.GetZDO()!=Data || !Data.GetBool(DreamFloorManager.CompleteTag,false)
+                        || Data.GetString(DreamFloorManager.RunTag,"")!=runId || Data.GetInt(DreamFloorManager.FloorTag,0)!=Layout.floor
+                        || Data.GetInt(DreamFloorManager.RevisionTag,0)!=PreparedRevision || Data.GetString(SorceryZdoKeys.Dream.Layout,"")!=preparedLayout)
+                        throw new InvalidOperationException("Floor identity changed during dungeon preparation.");
+                    content.SetActive(true);
+                    // One sync after publishing all transforms; readiness only probes spawn.
+                    using (profile.Measure(DreamStage.Sync)) Physics.SyncTransforms();
+                    using (profile.Measure(DreamStage.Region))
+                        if (!DreamRegionOccupancy.LocalGeometryClear(this)) throw new InvalidOperationException("Foreign geometry occupies dream region.");
+                }
+                catch (Exception error) { RejectDungeon(error); yield break; }
                 Loaded.TryGetValue(runId, out var previous);
                 if (previous && previous != this) previous.gameObject.SetActive(false);
                 Ready = true; Loaded[runId] = this; accepted = true;
             }
             finally
             {
+                (steps as IDisposable)?.Dispose();
                 if (!accepted) { content.SetActive(false); UnityEngine.Object.Destroy(content); }
+                if (!accepted && !failed) RejectDungeon(new InvalidOperationException("Dungeon preparation was interrupted."));
+                preparing = false; preparationRoutine = null; preparation = null;
+                profile.ObserveFrame();
                 profile.Finish(accepted);
             }
         }
@@ -179,27 +222,36 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (previousHidden && previous && previous != this && !HasNewerLoaded()) previous.gameObject.SetActive(true);
                     if (!failed) RejectArena(new InvalidOperationException("Arena preparation was interrupted."));
                 }
-                preparing = false; arenaRoutine = null; arenaPreparation = null; profile.Finish(accepted);
+                preparing = false; preparationRoutine = null; preparation = null; profile.Finish(accepted);
             }
         }
         private void RejectArena(Exception error)
         { failed = true; FailureReason = error.Message; UnityEngine.Debug.LogError("[UtilitySorcery DreamArena] Floor rejected: " + error); }
+        private void RejectDungeon(Exception error)
+        { failed = true; FailureReason = error.Message; UnityEngine.Debug.LogError("[UtilitySorcery DreamFloor] Floor rejected: " + error); }
         private bool measurement;
-        private void BuildGeometry(DreamRoomCatalog catalog, DreamPreparationProfile profile, Transform into)
+        private System.Collections.IEnumerator BuildGeometry(DreamRoomCatalog catalog, DreamPreparationProfile profile, Transform into)
         {
             var material = PrefabManager.Instance.GetPrefab("wood_floor").GetComponentInChildren<Renderer>(true).sharedMaterial;
-            using (profile.Measure(DreamStage.Rooms))
+            foreach (var room in Layout.rooms)
             {
-                foreach (var room in Layout.rooms)
+                using (profile.Measure(DreamStage.Rooms))
                 {
                     var model = catalog.Instantiate(room.room, into, Layout.catalog);
                     model.transform.localPosition = room.position; model.transform.localRotation = Quaternion.Euler(0, room.turn * 90, 0);
+#if DREAM_DIAGNOSTICS
+                    diagnosticInstances.Add((model,room.room));
+#endif
                 }
+                yield return null;
+            }
 
-                // Persisted v1/v2 floors still have six-metre gaps. New floors join
-                // native ports directly and need neither adapters nor portal frames.
-                if (Layout.generator < 3)
-                    for (int i = 1; i < Layout.rooms.Count; i++)
+            // Persisted v1/v2 floors still have six-metre gaps. New floors join
+            // native ports directly and need neither adapters nor portal frames.
+            if (Layout.generator < 3)
+                for (int i = 1; i < Layout.rooms.Count; i++)
+                {
+                    using (profile.Measure(DreamStage.Rooms))
                     {
                         var room = Layout.rooms[i]; var parent = Layout.rooms[room.parent];
                         var a = DreamFloorPlanner.Port(parent, room.parentPort);
@@ -208,18 +260,21 @@ namespace ReddeqsUtilitySorcery.Dreams
                         adapter.transform.localPosition = a; adapter.transform.localRotation = Quaternion.Euler(0, direction * 90, 0);
                         Frame(into, room, room.port, material); Frame(into, parent, room.parentPort, material);
                     }
-            }
-            using (profile.Measure(DreamStage.Caps))
+                    yield return null;
+                }
+            foreach (var cap in Layout.caps)
             {
-                foreach (var cap in Layout.caps)
+                using (profile.Measure(DreamStage.Caps))
                 {
                     var placement = DreamEndCaps.Placement(Layout.rooms[cap.room], cap.port, Layout.catalog, cap.template);
                     var model = catalog.Instantiate(placement.room, into, Layout.catalog);
                     model.transform.localPosition = placement.position; model.transform.localRotation = Quaternion.Euler(0, placement.turn * 90, 0);
 #if DREAM_DIAGNOSTICS
                     CapGeometry.Add(model);
+                    diagnosticInstances.Add((model,placement.room));
 #endif
                 }
+                yield return null;
             }
             using (profile.Measure(DreamStage.Exits))
             {
@@ -242,13 +297,19 @@ namespace ReddeqsUtilitySorcery.Dreams
                     wake.AddComponent<DreamExit>();
                 }
             }
-            profile.ObserveGeometry(gameObject);
+            // Full hierarchy counts belong to explicitly requested diagnostics.
         }
         internal static DreamRoom Measurement(DreamFloorLayout layout, Vector3 position, DreamPreparationProfile profile)
         {
             var root = new GameObject("Dream profiling geometry"); root.transform.position = position;
             var room = root.AddComponent<DreamRoom>(); room.measurement = true; room.Layout = layout;
-            try { room.BuildGeometry(DreamRoomCatalog.Current, profile, root.transform); return room; }
+            try
+            {
+                var steps = room.BuildGeometry(DreamRoomCatalog.Current, profile, root.transform);
+                try { while (steps.MoveNext()) { } }
+                finally { (steps as IDisposable)?.Dispose(); }
+                return room;
+            }
             catch { UnityEngine.Object.DestroyImmediate(root); throw; }
         }
         internal static GameObject CreateAdapter(Transform parent)

@@ -122,8 +122,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         private bool requested, failed;
         private float deadline;
         private long loadStarted;
+        private int polledFrame = -1;
+        private int completedFrame = -2;
         internal double LoadWaitMs {get;private set;}
         internal double PreparationMs {get;private set;}
+        internal double TotalMs {get;private set;}
+        internal double WorstFrameMs {get;private set;}
         internal bool Ready { get; private set; }
         internal string FailureReason { get; private set; }
         internal GameObject Vegvisir { get; private set; }
@@ -135,7 +139,10 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static bool LegacyProjection(int catalog)=>catalog==1;
         internal void Poll()
         {
-            if(Ready || failed || !DungeonDB.instance) return;
+            if (requested && !failed && (!Ready || Time.frameCount == completedFrame+1))
+                WorstFrameMs=Math.Max(WorstFrameMs,Time.unscaledDeltaTime*1000d);
+            if(Ready || failed || !DungeonDB.instance || polledFrame == Time.frameCount) return;
+            polledFrame = Time.frameCount;
             try
             {
                 if(!requested)
@@ -165,7 +172,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                     UnityEngine.Object.DontDestroyOnLoad(container);
                 }
                 long preparing=Stopwatch.GetTimestamp();
-                if(prepared<pending.Count)
+                var budget = new DreamFrameBudget(true);
+                while(prepared<pending.Count)
                 {
                     var work=pending[prepared];var def=work.definition;
                     var source=references[def.id].Asset;
@@ -189,8 +197,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if(DreamPreparationProfile.Enabled) log.LogInfo("[DreamProjection] projection="+work.version+" id="+def.id
                         +" objects="+clean.GetComponentsInChildren<Transform>(true).Length+" meshes="+clean.GetComponentsInChildren<MeshRenderer>(true).Length
                         +" colliders="+clean.GetComponentsInChildren<Collider>(true).Length+" lights="+clean.GetComponentsInChildren<Light>(true).Length);
-                    PreparationMs+=(Stopwatch.GetTimestamp()-preparing)*1000d/Stopwatch.Frequency;
-                    return;
+                    if (budget.Exhausted)
+                    {
+                        PreparationMs+=(Stopwatch.GetTimestamp()-preparing)*1000d/Stopwatch.Frequency;
+                        return;
+                    }
                 }
                 var veg=Jotunn.Managers.PrefabManager.Instance.GetPrefab("Vegvisir_Bonemass");
                 if(!veg) throw new InvalidOperationException("Native Vegvisir_Bonemass prefab unavailable.");
@@ -198,7 +209,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                 Adapter=DreamRoom.CreateAdapter(container.transform);
                 DreamGeometry.RequireColliders(Vegvisir);DreamGeometry.RequireColliders(Adapter);
                 PreparationMs+=(Stopwatch.GetTimestamp()-preparing)*1000d/Stopwatch.Frequency;
+                TotalMs=DreamLoadProfile.Elapsed(loadStarted);
+                completedFrame=Time.frameCount;
                 Ready=true;log.LogInfo("[DreamFloor] Loaded "+DreamCatalogData.Current.Rooms.Length+" native room templates ("+DreamFloorPlanner.Catalog.Length+" for new floors) and "+DreamEndCaps.Catalog.Length+" native endcaps; geometry catalog "+DreamFloorPlanner.CatalogVersion+" ready (historical v1 retained).");
+                if (DreamPreparationProfile.Enabled) log.LogInfo("[DreamCatalog] templates="+prepared+" load_wait_ms="+DreamLoadProfile.Number(LoadWaitMs)
+                    +" prepare_work_ms="+DreamLoadProfile.Number(PreparationMs)+" total_ms="+DreamLoadProfile.Number(DreamLoadProfile.Elapsed(loadStarted)));
             }
             catch(Exception error) {failed=true;FailureReason=error.Message;log.LogError("[DreamFloor] Catalog unavailable; entry stays closed: "+error);}
         }
@@ -210,12 +225,20 @@ namespace ReddeqsUtilitySorcery.Dreams
             var model=UnityEngine.Object.Instantiate(template,parent,false);
             try
             {
-                if(!model || DreamGeometry.RequireColliders(model)!=colliderCounts[key])
+                if(!model)
                     throw new InvalidOperationException("Incomplete native room collision geometry: "+key);
                 return model;
             }
             catch {if(model) {model.SetActive(false);UnityEngine.Object.Destroy(model);}throw;}
         }
+#if DREAM_DIAGNOSTICS
+        // Explicit diagnostics only; ordinary instantiation trusts validated templates.
+        internal void ValidateInstance(GameObject model, string id, int version)
+        {
+            if (DreamGeometry.RequireColliders(model) != colliderCounts[Key(id,LegacyProjection(version)?1:2)])
+                throw new InvalidOperationException("Incomplete native room collision geometry: "+id);
+        }
+#endif
         public void Dispose()
         {
             if(container) UnityEngine.Object.Destroy(container);

@@ -7,6 +7,22 @@ namespace ReddeqsUtilitySorcery.Dreams
 {
     internal static class DreamRegionOccupancy
     {
+        internal static bool LocalGeometryClear(DreamRoom room)
+        {
+            // A native location proxy can have an ordinary-world ZDO while its
+            // local-only interior is at dream height. Reservation ZDO scans alone
+            // cannot detect that geometry. Inspect it once when accepting a floor.
+            var min=(Vector3)room.Layout.bounds.min; var max=(Vector3)room.Layout.bounds.max;
+            foreach (var overlap in Physics.OverlapBox(room.transform.position+(min+max)*.5f,(max-min)*.5f,Quaternion.identity,
+                LayerMask.GetMask("Default","static_solid","Default_small","piece","terrain"),QueryTriggerInteraction.Ignore))
+            {
+                if (overlap.GetComponentInParent<DreamRoom>()==room || overlap.GetComponentInParent<Character>()) continue;
+                var owned=overlap.GetComponentInParent<ZNetView>();
+                if (!owned || !owned.IsValid() || string.IsNullOrEmpty(room.Data.GetString(DreamFloorManager.RunTag,""))
+                    || owned.GetZDO().GetString(DreamFloorManager.RunTag,"")!=room.Data.GetString(DreamFloorManager.RunTag,"")) return false;
+            }
+            return true;
+        }
         private static readonly HashSet<Type> PresentationScripts = new HashSet<Type>
         {
             typeof(ZNetView),typeof(ZSyncTransform),typeof(TimedDestruction),

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
 using ReddeqsUtilitySorcery.Core;
 using UnityEngine;
@@ -23,15 +24,30 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static bool SameInstance(string run, int floor, int revision, string other, int otherFloor, int otherRevision)
             => run == other && floor == otherFloor && revision == otherRevision;
+        internal static bool CombatEnabled(ZDO data) => data != null && DreamCombatState.Enabled(data.GetString(DreamFloorManager.RunTag,""),
+            data.GetInt(DreamFloorManager.FloorTag,0),data.GetInt(DreamFloorManager.RevisionTag,0));
+        internal static bool CanFight(ZDO data) => CombatEnabled(data) && DreamRoom.EnemyGeometryReady(data)
+            && !(DreamRunManager.Current?.HoldsCombat(data) ?? false);
         internal static bool Allows(Character a, Character b)
+            => Allows(Data(a),Data(b),a,b);
+        internal static bool AllowsDamage(Character target, HitData hit)
         {
-            var left = Data(a); var right = Data(b);
-            if (!IsEnemy(left) && !IsEnemy(right)) return true;
-            if (!IsEnemy(left)) { var swap = left; left = right; right = swap; var character = a; a = b; b = character; }
-            if (!b) return true;
+            if (hit == null) return true;
+            var attacker = hit.GetAttacker();
+            // Dedicated servers can receive a routed hit before the attacker's
+            // local instance exists. Its native ZDO still carries the run identity.
+            return Allows(Data(target),Data(attacker) ?? ZDOMan.instance?.GetZDO(hit.m_attacker),target,attacker);
+        }
+        private static bool Allows(ZDO left, ZDO right, Character a, Character b)
+        {
+            bool leftEnemy=IsEnemy(left), rightEnemy=IsEnemy(right);
+            if (!leftEnemy && !rightEnemy) return true;
+            if (leftEnemy && !CanFight(left) || rightEnemy && !CanFight(right)) return false;
+            if (!leftEnemy) { var swap = left; left = right; right = swap; b = a; }
+            if (!b && right == null) return true;
             if (b is Player player)
             {
-                if (player.GetPlayerID() != left.GetLong(SorceryZdoKeys.Dream.EnemyPlayer,0) || !DreamRoom.EnemyGeometryReady(left)) return false;
+                if (player.GetPlayerID() != left.GetLong(SorceryZdoKeys.Dream.EnemyPlayer,0)) return false;
                 var origin = left.GetVec3(DreamFloorManager.OriginTag,Vector3.zero);
                 var bounds = new DreamVolume { min = left.GetVec3(SorceryZdoKeys.Dream.BoundsMin,Vector3.zero),
                     max = left.GetVec3(SorceryZdoKeys.Dream.BoundsMax,Vector3.zero) };
@@ -92,18 +108,35 @@ namespace ReddeqsUtilitySorcery.Dreams
         [HarmonyPatch(typeof(Character), "RPC_Damage")]
         private static class Damage
         {
-            private static bool Prefix(Character __instance, HitData hit) => hit == null || Allows(__instance,hit.GetAttacker());
+            private static bool Prefix(Character __instance, HitData hit) => !DreamRunManager.ProtectsFromDamage(__instance)
+                && AllowsDamage(__instance,hit);
         }
-        [HarmonyPatch(typeof(Character), nameof(Character.CustomFixedUpdate))]
+        [HarmonyPatch]
         private static class WaitForGeometry
         {
+            private static IEnumerable<MethodBase> TargetMethods()
+            {
+                yield return AccessTools.DeclaredMethod(typeof(Character), nameof(Character.CustomFixedUpdate));
+                // Humanoid updates Attack before calling Character. Animation events
+                // can also reach an attack trigger outside that fixed-update path.
+                yield return AccessTools.DeclaredMethod(typeof(Humanoid), nameof(Humanoid.CustomFixedUpdate));
+                yield return AccessTools.DeclaredMethod(typeof(Humanoid), nameof(Humanoid.OnAttackTrigger));
+                // Animators keep ticking while the body is held. Do not accumulate
+                // root motion that would be applied as a jump after release.
+                yield return AccessTools.DeclaredMethod(typeof(Character), "AddRootMotion");
+            }
             private static bool Prefix(Character __instance)
             { var guard = __instance.GetComponent<DreamEnemyGuard>(); return !guard || guard.Prepared; }
         }
-        [HarmonyPatch(typeof(MonsterAI), nameof(MonsterAI.UpdateAI))]
+        [HarmonyPatch]
         private static class WaitForAI
         {
-            private static bool Prefix(MonsterAI __instance, ref bool __result)
+            private static IEnumerable<MethodBase> TargetMethods()
+            {
+                yield return AccessTools.DeclaredMethod(typeof(MonsterAI), nameof(MonsterAI.UpdateAI));
+                yield return AccessTools.DeclaredMethod(typeof(Humanoid), nameof(Humanoid.StartAttack));
+            }
+            private static bool Prefix(Component __instance, ref bool __result)
             {
                 var guard = __instance.GetComponent<DreamEnemyGuard>();
                 if (!guard || guard.Prepared) return true;
@@ -122,7 +155,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             DreamEnemyRuntime.DisableDrops(gameObject);
             Hold(!Prepared);
         }
-        internal bool Prepared => view && view.IsValid() && DreamRoom.EnemyGeometryReady(view.GetZDO());
+        internal bool Prepared => view && view.IsValid() && DreamEnemyRuntime.CanFight(view.GetZDO());
         private void FixedUpdate() => Hold(!Prepared);
         private void Hold(bool value)
         {

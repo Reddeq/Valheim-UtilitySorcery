@@ -58,8 +58,8 @@ internal static class DreamArenaIntegrationChecks
             "Arenas introduce no parallel run, server or persistence lifecycle");
         var room = types.Single(t => t.Name == "DreamRoom");
         check(new[] { "OnDisable", "OnDestroy" }.All(name => room.Methods.Single(m => m.Name == name).Body.Instructions
-            .Select(i => i.Operand).OfType<MethodReference>().Any(m => m.Name == "CancelArenaPreparation")), "Both root disable and destruction explicitly cancel arena preparation");
-        var cancelCalls = room.Methods.Single(m => m.Name == "CancelArenaPreparation").Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().Select(m => m.Name).ToArray();
+            .Select(i => i.Operand).OfType<MethodReference>().Any(m => m.Name == "CancelPreparation")), "Both root disable and destruction explicitly cancel dungeon or arena preparation");
+        var cancelCalls = room.Methods.Single(m => m.Name == "CancelPreparation").Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().Select(m => m.Name).ToArray();
         check(cancelCalls.Contains("StopCoroutine") && cancelCalls.Contains("Dispose"), "Cancellation stops the Unity coroutine and explicitly disposes its iterator");
         var cleanup = Calls(Nested(room));
         check(cleanup.Any(m => m.Name == "ReleaseResources") && cleanup.Any(m => m.Name == "Destroy") && cleanup.Any(m => m.Name == "HasNewerLoaded"),

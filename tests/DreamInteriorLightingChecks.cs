@@ -27,7 +27,7 @@ internal static class DreamInteriorLightingChecks
             check(environment == (DreamFloorPlanner.Definition(layout.rooms[0].room).sunken ? "SunkenCrypt" : "Crypt"),
                 "Current generator seed " + seed + " selects lighting from the saved room theme");
         }
-        check(themes.SetEquals(new[] { "Crypt", "SunkenCrypt" }), "Lighting checks cover both current dungeon themes");
+        check(themes.SetEquals(new[] { "Crypt" }), "Generator 13 selects ForestCrypt lighting; historical fixtures retain both themes");
         check(DreamInteriorProfile.EnvironmentName(new DreamFloorLayout { kind = DreamFloorKind.Arena, dungeon = null }) == null,
             "Arena retains its own atmosphere without reading dungeon rooms");
 
@@ -50,7 +50,9 @@ internal static class DreamInteriorLightingChecks
         check(apply.Any(m => m.Name == "set_reflectionIntensity") && apply.Any(m => m.Name == "set_intensity"),
             "Interior profile controls directional light and outdoor sky reflections separately");
         var room = types.Single(t => t.Name == "DreamRoom");
-        check(room.Methods.Single(m => m.Name == "PrepareDungeon").Body.Instructions.Select(i => i.Operand).OfType<MethodReference>()
+        var dungeonIterator = (TypeReference)room.Methods.Single(m => m.Name == "PrepareDungeon").CustomAttributes
+            .Single(a=>a.AttributeType.Name=="IteratorStateMachineAttribute").ConstructorArguments[0].Value;
+        check(dungeonIterator.Resolve().Methods.Single(m=>m.Name=="MoveNext").Body.Instructions.Select(i => i.Operand).OfType<MethodReference>()
             .Any(m => m.Name == "Prepare" && m.DeclaringType.Name == atmosphere.Name), "Accepted dungeon floors attach the shared atmosphere controller");
         var shafts = atmosphere.NestedTypes.Single(t => t.Name == "InteriorSunShafts");
         var shaftCalls = shafts.Methods.Single(m => m.Name == "Prefix").Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().ToArray();

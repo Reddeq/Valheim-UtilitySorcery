@@ -24,6 +24,21 @@ namespace ReddeqsUtilitySorcery.Dreams
         private bool abilitiesEnabled;
         private float nextReadyCheck;
         private bool lastReady;
+        private string expectedRun;
+        private int expectedFloor, expectedRevision;
+        private long profileStarted;
+        private double readinessWork, areaReadyAfter = -1, geometryReadyAfter = -1, spawnReadyAfter = -1;
+        private int readinessChecks;
+        private void FinishProfile(string outcome)
+        {
+            if (profileStarted == 0) return;
+            UnityEngine.Debug.Log("[DreamTeleport] outcome="+outcome+" to_room="+ToRoom+" elapsed_ms="+DreamLoadProfile.Number(DreamLoadProfile.Elapsed(profileStarted))
+                +" area_ready_after_ms="+DreamLoadProfile.Number(areaReadyAfter)+" geometry_ready_after_ms="+DreamLoadProfile.Number(geometryReadyAfter)
+                +" spawn_ready_after_ms="+DreamLoadProfile.Number(spawnReadyAfter)+" readiness_work_ms="+DreamLoadProfile.Number(readinessWork)+" checks="+readinessChecks);
+            profileStarted=0;
+        }
+        internal void Expect(DreamRun run)
+        { expectedRun = run.id; expectedFloor = run.floor; expectedRevision = run.revision; }
         internal void Protect(Player player)
         {
             if (Protected && Player == player) return;
@@ -50,9 +65,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (!PlayerAuthority.IsLocalOwner(player)) return false;
             Protect(player);
+            FinishProfile("retargeted");
             Target = target;
             Room = room;
             ToRoom = toRoom;
+            profileStarted = DreamPreparationProfile.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+            readinessWork=0; readinessChecks=0; areaReadyAfter=geometryReadyAfter=spawnReadyAfter=-1;
             Deadline = Time.realtimeSinceStartup + timeout;
             nextReadyCheck = 0; lastReady = false;
             // Never release physics between a timed-out entry and its return.
@@ -75,37 +93,46 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (!refresh && Time.realtimeSinceStartup < nextReadyCheck) return lastReady;
             nextReadyCheck = Time.realtimeSinceStartup + 0.2f;
-            return lastReady = CheckReadiness();
+            long started = profileStarted == 0 ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
+            lastReady = CheckReadiness();
+            if (started != 0)
+            {
+                readinessWork += DreamLoadProfile.Elapsed(started); readinessChecks++;
+                if (lastReady && spawnReadyAfter < 0) spawnReadyAfter=DreamLoadProfile.Elapsed(profileStarted);
+            }
+            return lastReady;
         }
         private bool CheckReadiness()
         {
             if (!Player || !ZNetScene.instance || !ZNetScene.instance.IsAreaReady(Target)) return false;
+            if (profileStarted!=0 && areaReadyAfter<0) areaReadyAfter=DreamLoadProfile.Elapsed(profileStarted);
             if (ToRoom)
             {
                 var instance = ZNetScene.instance.FindInstance(Room);
                 var room = instance ? instance.GetComponent<DreamRoom>() : null;
                 if (!room || !room.Ready || room.FailureReason != null) return false;
                 if (!room.Data.GetBool(DreamFloorManager.CompleteTag, false)) return false;
-                foreach (var collider in instance.GetComponentsInChildren<Collider>())
-                    if (!collider.enabled || !collider.gameObject.activeInHierarchy) return false;
+                if (!room.isActiveAndEnabled || room.Data.GetString(DreamFloorManager.RunTag, "") != expectedRun
+                    || room.Layout.floor != expectedFloor || room.PreparedRevision != expectedRevision
+                    || room.Data.GetInt(DreamFloorManager.FloorTag, 0) != expectedFloor
+                    || room.Data.GetInt(DreamFloorManager.RevisionTag, 0) != expectedRevision) return false;
+                if (profileStarted!=0 && geometryReadyAfter<0) geometryReadyAfter=DreamLoadProfile.Elapsed(profileStarted);
+                if (room.Layout.kind == DreamFloorKind.Arena && !ArenaGeometryReady(instance,room)) return false;
                 if (!Physics.Raycast(Target + Vector3.up, Vector3.down, out var hit, 3f,
                     LayerMask.GetMask("piece"), QueryTriggerInteraction.Ignore)) return false;
                 if (hit.collider.GetComponentInParent<DreamRoom>() != room || hit.normal.y < 0.7f) return false;
-                // Vanilla interiors can contain local-only colliders below a location
-                // proxy. ZDO scans cannot see those; reject overlaps on the loaded client.
-                var min=(Vector3)room.Layout.bounds.min; var max=(Vector3)room.Layout.bounds.max;
-                foreach (var overlap in Physics.OverlapBox(instance.transform.position + (min+max)*.5f,
-                    (max-min)*.5f, Quaternion.identity,
-                    LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain"), QueryTriggerInteraction.Ignore))
-                    if (overlap.GetComponentInParent<DreamRoom>() != room && !overlap.GetComponentInParent<Character>())
-                    {
-                        var owned = overlap.GetComponentInParent<ZNetView>();
-                        if (!owned || !owned.IsValid() || string.IsNullOrEmpty(room.Data.GetString(DreamFloorManager.RunTag, ""))
-                            || owned.GetZDO().GetString(DreamFloorManager.RunTag, "") != room.Data.GetString(DreamFloorManager.RunTag, "")) return false;
-                    }
+                // Reservation checks own the region; only the actual landing is
+                // queried here, on every retry, including foreign obstacles at spawn.
                 return Clear(Target);
             }
             return SafeSurface(Target, out var safe) && Vector3.Distance(Target, safe) < 0.3f;
+        }
+        private static bool ArenaGeometryReady(GameObject instance,DreamRoom room)
+        {
+            // Keep Arena's existing validation path outside the dungeon optimization.
+            foreach (var collider in instance.GetComponentsInChildren<Collider>())
+                if (!collider.enabled || !collider.gameObject.activeInHierarchy) return false;
+            return DreamRegionOccupancy.LocalGeometryClear(room);
         }
         internal static bool SafeSurface(Vector3 near, out Vector3 safe)
         {
@@ -167,6 +194,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal void Release()
         {
+            FinishProfile("released");
             if (body) { body.useGravity = oldGravity; body.constraints = oldConstraints; }
             if (abilities) abilities.enabled = abilitiesEnabled;
             abilities = null;
@@ -177,6 +205,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal void Cancel()
         {
+            FinishProfile("cancelled");
             DreamAtmosphereController.RestoreCurrent();
             if (Player && InFlight) teleporting(Player) = false;
             InFlight = false;
@@ -208,11 +237,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         [HarmonyPatch(typeof(Character), nameof(Character.ApplyDamage))]
         private static class TransitionDamage
         {
-            private static bool Prefix(Character __instance)
+            private static bool Prefix(Character __instance, HitData hit)
             {
                 if (DreamRoomShowroom.Current && DreamRoomShowroom.Current.Busy && __instance == Player.m_localPlayer) return false;
                 var service = DreamRunManager.Current?.Teleport;
-                return service == null || !service.Protected || service.Player != __instance;
+                return (service == null || !service.Protected || service.Player != __instance)
+                    && !DreamRunManager.ProtectsFromDamage(__instance) && DreamEnemyRuntime.AllowsDamage(__instance,hit);
             }
         }
     }
