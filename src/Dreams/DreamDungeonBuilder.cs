@@ -59,6 +59,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal string FailureReason { get; private set; }
         private string runId;
         private static readonly System.Collections.Generic.Dictionary<string, DreamRoom> Loaded = new System.Collections.Generic.Dictionary<string, DreamRoom>();
+        internal static DreamRoom ForRun(string id) => id != null && Loaded.TryGetValue(id, out var room) && room ? room : null;
         internal static bool EnemyGeometryReady(ZDO enemy) => Loaded.TryGetValue(enemy.GetString(DreamFloorManager.RunTag,""),out var room)
             && room && room.isActiveAndEnabled && room.Ready && room.Data != null
             && room.Data.GetBool(DreamFloorManager.CompleteTag,false)
@@ -292,9 +293,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                     veg.name = "Dream next floor"; veg.transform.localPosition = (Vector3)Layout.next + (Layout.generator>=9 ? Vector3.zero : side * DreamExitPresentation.RuneSide);
                     veg.transform.localRotation = Quaternion.Euler(0, Layout.generator>=9 ? Layout.nextYaw : ((entryDirection + 2) % 4) * 90, 0);
                     veg.AddComponent<DreamNextFloor>();
-                    var wake = Block(into, "Dream wake", (Vector3)Layout.wake + (Layout.generator>=9 ? Vector3.zero : side * DreamExitPresentation.WakeSide) + new Vector3(0, .275f, 0), new Vector3(.25f, .55f, .25f), material);
-                    if(Layout.generator>=9)wake.transform.localRotation=Quaternion.Euler(0,Layout.wakeYaw,0);
-                    wake.AddComponent<DreamExit>();
+                    DreamWakeTotem.Create(into, (Vector3)Layout.wake
+                        + (Layout.generator>=9 ? Vector3.zero : side * DreamExitPresentation.WakeSide),
+                        Layout.generator>=9 ? Layout.wakeYaw : 0);
                 }
             }
             // Full hierarchy counts belong to explicitly requested diagnostics.
@@ -348,7 +349,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             block.transform.SetParent(parent, false); block.transform.localPosition = position; block.transform.localScale = scale;
             block.GetComponent<Renderer>().sharedMaterial = material; return block;
         }
-        internal bool Interact(Player player, bool next)
+        internal bool Interact(Player player, bool next, DreamWakeTotem totem = null)
         {
             var manager = DreamRunManager.Current;
             if (!Ready || !manager || !manager.Active || Data.GetString(DreamFloorManager.RunTag, "") != manager.RunId
@@ -356,11 +357,13 @@ namespace ReddeqsUtilitySorcery.Dreams
                 || Data.GetInt(DreamFloorManager.RevisionTag, 0) != manager.Revision) return false;
             var anchor = transform.TransformPoint(next ? Layout.next : Layout.wake);
             if (Vector3.Distance(player.transform.position, anchor) > 3.5f) return false;
-            manager.UseExit(next, Data.m_uid); return true;
+            if (!manager.CanUseContent) return false;
+            manager.UseExit(next, Data.m_uid, totem); return true;
         }
     }
     public sealed class DreamNextFloor : MonoBehaviour, Hoverable, Interactable
     {
+        private void Awake() => DreamMarkerEffects.Attach(transform, true);
         public float GetHoverOffset() => 0;
         public string GetHoverName() => global::Localization.instance.Localize(SorceryLocalizationKeys.Dreams.NextFloor);
         public string GetHoverText() => DreamInteractionPrompt.Action(SorceryLocalizationKeys.Dreams.NextFloor);
@@ -369,10 +372,14 @@ namespace ReddeqsUtilitySorcery.Dreams
     }
     public sealed class DreamExit : MonoBehaviour, Hoverable, Interactable
     {
+        private void Awake() => DreamMarkerEffects.Attach(transform, true);
         public float GetHoverOffset() => 0;
-        public string GetHoverName() => global::Localization.instance.Localize(SorceryLocalizationKeys.Dreams.ExitAction);
-        public string GetHoverText() => DreamInteractionPrompt.Action(SorceryLocalizationKeys.Dreams.ExitAction);
-        public bool Interact(Humanoid user, bool hold, bool alt) => !hold && user is Player p && p == Player.m_localPlayer && GetComponentInParent<DreamRoom>().Interact(p, false);
+        public string GetHoverName() => global::Localization.instance.Localize(GetComponent<DreamWakeTotem>()
+            ? SorceryLocalizationKeys.Dreams.TotemName : SorceryLocalizationKeys.Dreams.ExitAction);
+        public string GetHoverText() => GetComponent<DreamWakeTotem>()
+            ? GetHoverName() + " — " + DreamInteractionPrompt.Action(SorceryLocalizationKeys.Dreams.TotemAction)
+            : DreamInteractionPrompt.Action(SorceryLocalizationKeys.Dreams.ExitAction);
+        public bool Interact(Humanoid user, bool hold, bool alt) => !hold && user is Player p && p == Player.m_localPlayer && GetComponentInParent<DreamRoom>().Interact(p, false, GetComponent<DreamWakeTotem>());
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
     }
 }

@@ -112,7 +112,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     internal static class DreamFloorPlanner
     {
         internal const int GeneratorVersion = 8, CatalogVersion = 3;
-        internal const int AuthoredGeneratorVersion = 13;
+        internal const int AuthoredGeneratorVersion = 14;
         internal const int MinimumRooms = 18, MaximumRooms = 30;
         internal const int MaximumExpandedRooms = 256;
         // A selection policy for new floors only; historical room data stays intact.
@@ -310,7 +310,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             Validate(layout);
             if (layout.kind == DreamFloorKind.Arena)
                 return "Arena seed reproduces saved layout=" + (DreamCodec.Encode(DreamArenaPlanner.Generate(layout.seed, layout.floor)) == DreamCodec.Encode(layout));
-            if (layout.generator == AuthoredGeneratorVersion)
+            if (layout.generator == AuthoredGeneratorVersion && layout.exitPropVersion == DreamExitPropCatalog.TotemPresentationVersion)
                 return layout.spawnPointHash == DreamSpawnPointCatalog.Current.Fingerprint
                     ? "Authored seed reproduces saved layout=" + (DreamCodec.Encode(GenerateAuthored(layout.seed,layout.floor,DreamSpawnPointCatalog.Current)) == DreamCodec.Encode(layout))
                     : "Saved authored layout is valid; its marker catalog revision is unavailable.";

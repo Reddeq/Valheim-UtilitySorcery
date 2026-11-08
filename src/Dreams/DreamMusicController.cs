@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using SoftReferenceableAssets;
 using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
@@ -18,6 +20,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private static readonly AccessTools.FieldRef<MusicMan, MusicMan.NamedMusic> QueuedMusic = AccessTools.FieldRefAccess<MusicMan, MusicMan.NamedMusic>("m_queuedMusic");
         private static readonly AccessTools.FieldRef<MusicMan, MusicMan.NamedMusic> LastMusic = AccessTools.FieldRefAccess<MusicMan, MusicMan.NamedMusic>("m_lastStartedMusic");
         private static readonly AccessTools.FieldRef<MusicMan, AudioSource> Source = AccessTools.FieldRefAccess<MusicMan, AudioSource>("m_musicSource");
+        private static readonly AccessTools.FieldRef<MusicMan, bool> StopRequested = AccessTools.FieldRefAccess<MusicMan, bool>("m_stopMusic");
         private static readonly AccessTools.FieldRef<MusicMan, float> FadeTime = AccessTools.FieldRefAccess<MusicMan, float>("m_musicFadeTime");
         private static readonly Func<MusicMan, MusicMan.NamedMusic, bool> StartNative = AccessTools.MethodDelegate<Func<MusicMan, MusicMan.NamedMusic, bool>>(
             AccessTools.Method(typeof(MusicMan), "StartMusic", new[] { typeof(MusicMan.NamedMusic) }));
@@ -27,6 +30,11 @@ namespace ReddeqsUtilitySorcery.Dreams
         private ManualLogSource log;
         private MusicMan owner;
         private MusicMan.NamedMusic track;
+        private readonly Dictionary<string, SoftReference<AudioClip>> safeClips = new Dictionary<string, SoftReference<AudioClip>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, MusicMan.NamedMusic> safeTracks = new Dictionary<string, MusicMan.NamedMusic>(StringComparer.Ordinal);
+        private bool safeFailed;
+        private float safeDeadline;
+        private readonly DreamSafeRoomMusicState safeRoom = new DreamSafeRoomMusicState();
         private AudioClip clip;
         private UnityWebRequest request;
         private bool attempted, failed, issuing, ownsDuck;
@@ -50,6 +58,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         private void BeginLoad()
         {
             attempted = true;
+            foreach (var id in DreamEncounterMusic.Assets)
+            {
+                if (!AssetID.TryParse(id, out var asset)) throw new InvalidOperationException("Invalid native dream music asset ID.");
+                var reference = new SoftReference<AudioClip>(asset); reference.LoadAsync(); safeClips.Add(id, reference);
+            }
+            safeDeadline = Time.realtimeSinceStartup + 15;
             var path = Path.Combine(Path.GetDirectoryName(typeof(DreamMusicController).Assembly.Location), TrackFile);
             if (!File.Exists(path)) { Fail("missing local file: " + path); return; }
             try
@@ -72,7 +86,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (!clip || clip.loadState == AudioDataLoadState.Failed) { Fail("OGG decoder rejected the track"); return; }
                 clip.name = "UtilitySorcery.Dreams.TheNorthernPath";
                 track = new MusicMan.NamedMusic { m_name = clip.name, m_clips = new[] { clip }, m_volume = 0.75f,
-                    m_fadeInTime = FadeSeconds, m_loop = true, m_resume = false, m_enabled = true, m_ambientMusic = false };
+                    m_fadeInTime = FadeSeconds, m_loop = true, m_resume = true, m_enabled = true, m_ambientMusic = false };
             }
             catch (Exception error) when (error is InvalidOperationException || error is ArgumentException || error is UnityException)
             { Fail("OGG loading failed: " + error.Message); }
@@ -80,7 +94,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void Fail(string reason)
         {
-            if (!failed) log.LogWarning("[DreamMusic] The Northern Path unavailable; this dream will remain silent: " + reason);
+            if (!failed) log.LogWarning("[DreamMusic] The Northern Path unavailable; dungeon music will remain silent: " + reason);
             failed = true;
         }
         private void DisposeRequest() { request?.Dispose(); request = null; }
@@ -88,9 +102,27 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (owner != music) { Detach(); owner = music; }
             if (clip && clip.loadState == AudioDataLoadState.Failed) Fail("OGG streaming failed");
+            if (!safeFailed)
+            {
+                foreach (var entry in safeClips)
+                    if (!safeTracks.ContainsKey(entry.Key) && entry.Value.IsLoaded && entry.Value.Asset)
+                        safeTracks.Add(entry.Key, new MusicMan.NamedMusic { m_name = "UtilitySorcery.Dreams.Safe." + entry.Key,
+                            m_clips = new[] { entry.Value.Asset }, m_volume = .5f, m_fadeInTime = FadeSeconds, m_loop = true,
+                            m_resume = true, m_enabled = true, m_ambientMusic = false });
+                if (safeTracks.Count != safeClips.Count && Time.realtimeSinceStartup >= safeDeadline)
+                { safeFailed = true; log.LogWarning("[DreamMusic] Native encounter clip unavailable; affected safe rooms retain the dungeon track."); }
+            }
+            var manager = DreamRunManager.Current;
+            var run = manager ? manager.DisplayRun : null;
+            DreamEncounterKind? candidate = DreamSafeRoom.TryLocal(out _, out var encounter) ? encounter.kind : (DreamEncounterKind?)null;
+            var kind = safeRoom.Update(Active && run != null ? run.id : null, run?.revision ?? 0, candidate, Time.realtimeSinceStartup);
+            var selected = track;
+            var assetId = kind.HasValue ? DreamEncounterMusic.Asset(kind.Value) : null;
+            if (assetId != null && safeTracks.TryGetValue(assetId, out var safeTrack)) selected = safeTrack;
+            bool ready = selected != null && (selected != track || clip && clip.loadState != AudioDataLoadState.Failed);
             var source = Source(music);
             bool stopped = CurrentMusic(music) == null && QueuedMusic(music) == null && (!source || !source.isPlaying);
-            if (!playback.Update(Active, track != null && clip && clip.loadState != AudioDataLoadState.Failed, stopped))
+            if (!playback.Update(Active, ready, stopped))
             { RestoreDuck(); ReleaseClip(); return; }
             SuppressEventDuck(music);
             issuing = true;
@@ -98,12 +130,20 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 if (playback.Playing)
                 {
-                    if (CurrentMusic(music) != track && QueuedMusic(music) != track)
+                    var selection = DreamMusicPlayback.Select(CurrentMusic(music) == selected, QueuedMusic(music) == selected,
+                        QueuedMusic(music) != null, StopRequested(music));
+                    if (selection == DreamMusicSelection.CancelPending)
+                    {
+                        // Native StartMusic returns early for the current name and
+                        // otherwise leaves an obsolete queued track running its fade.
+                        QueuedMusic(music) = null; StopRequested(music) = false;
+                    }
+                    else if (selection == DreamMusicSelection.Queue)
                     {
                         // Avoid the non-continuous ambient cooldown when starting a new run.
-                        if (LastMusic(music) == track) LastMusic(music) = null;
+                        if (LastMusic(music) == selected) LastMusic(music) = null;
                         FadeTime(music) = FadeSeconds;
-                        StartNative(music, track);
+                        StartNative(music, selected);
                     }
                 }
                 else
@@ -135,12 +175,21 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (owner)
             {
                 var source = Source(owner);
-                if (source && clip && source.clip == clip) source.clip = null;
-                if (track != null && LastMusic(owner) == track) LastMusic(owner) = null;
+                if (source && IsOurClip(source.clip)) source.clip = null;
+                if (LastMusic(owner) != null && (LastMusic(owner) == track || safeTracks.ContainsValue(LastMusic(owner)))) LastMusic(owner) = null;
             }
             if (clip) Destroy(clip);
-            clip = null; track = null;
+            clip = null; track = null; safeTracks.Clear();
+            foreach (var reference in safeClips.Values) reference.Release();
+            safeClips.Clear(); safeFailed = false; safeRoom.Clear();
             if (!failed) attempted = false;
+        }
+        private bool IsOurClip(AudioClip value)
+        {
+            if (!value) return false;
+            if (value == clip) return true;
+            foreach (var reference in safeClips.Values) if (reference.IsLoaded && value == reference.Asset) return true;
+            return false;
         }
         private void Detach()
         {
@@ -161,10 +210,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (owner)
             {
                 var source = Source(owner);
-                if (source && clip && source.clip == clip) { source.Stop(); source.clip = null; }
-                if (track != null && LastMusic(owner) == track) LastMusic(owner) = null;
+                if (source && IsOurClip(source.clip)) { source.Stop(); source.clip = null; }
+                if (LastMusic(owner) != null && (LastMusic(owner) == track || safeTracks.ContainsValue(LastMusic(owner)))) LastMusic(owner) = null;
             }
-            RestoreDuck(); playback.Clear(); owner = null;
+            RestoreDuck(); playback.Clear(); safeRoom.Clear(); owner = null;
         }
         internal void ResetSession()
         {

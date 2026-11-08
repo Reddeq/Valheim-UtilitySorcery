@@ -26,7 +26,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     {
         [DataMember] public int version, maximumFinds;
         [DataMember] public int[] weights;
-        [DataMember] public double additionalChance, merchantChance, craftsmanChance;
+        [DataMember] public double additionalChance, merchantChance, craftsmanChance, campfireChance;
         [DataMember] public DreamLootTier[] tiers;
         [DataMember] public int upgradeBaseCost;
         [DataMember] public DreamUpgradeTier[] upgrades;
@@ -41,7 +41,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (data.version < 1 || data.version > 1000000 || data.maximumFinds < 2 || data.maximumFinds > 8 || data.weights?.Length != 4
                 || data.weights.Any(w => w < 1 || w > 1000) || data.tiers?.Length != 5
                 || !Probability(data.additionalChance) || !Probability(data.merchantChance) || !Probability(data.craftsmanChance)
-                || data.merchantChance + data.craftsmanChance > 1)
+                || !Probability(data.campfireChance) || data.merchantChance + data.craftsmanChance + data.campfireChance > 1)
                 throw new InvalidDataException("Invalid dream loot catalog.");
             for (int i = 0; i < data.tiers.Length; i++)
             {

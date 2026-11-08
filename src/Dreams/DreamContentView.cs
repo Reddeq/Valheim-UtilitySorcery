@@ -67,6 +67,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private string visualState;
         private float next;
         private GameObject visuals;
+        internal DreamCampfire Campfire { get; private set; }
         private void Awake() => room = GetComponent<DreamRoom>();
         private void Update()
         {
@@ -108,6 +109,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void CreateEncounter(DreamEncounter npc)
         {
+            if (npc.kind == DreamEncounterKind.Campfire)
+            { Campfire = DreamCampfire.Create(visuals.transform, npc); return; }
             var prefab = Jotunn.Managers.PrefabManager.Instance.GetPrefab(npc.kind == DreamEncounterKind.Merchant ? "Haldor" : "Hildir");
             if (!prefab || !prefab.GetComponent<Trader>()) throw new InvalidOperationException("Vanilla dream NPC model unavailable.");
             // Only the active model child, not the prefab root, outfit alternatives,
@@ -130,7 +133,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         private DreamRoom room;
         private DreamFind find;
         private string itemName;
-        internal void Initialize(DreamRoom source, DreamFind data, string name) { room = source; find = data; itemName = name; }
+        internal void Initialize(DreamRoom source, DreamFind data, string name)
+        { room = source; find = data; itemName = name; DreamMarkerEffects.Attach(transform, false); }
         public float GetHoverOffset() => 0;
         public string GetHoverName() => global::Localization.instance.Localize(itemName);
         public string GetHoverText() => GetHoverName() + (find.amount > 1 ? " x" + find.amount : "") + "\n" + DreamInteractionPrompt.Action("$inventory_pickup");

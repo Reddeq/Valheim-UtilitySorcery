@@ -31,6 +31,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         private float nextPermit, nextLifecycleError;
         private int returnAttempt;
         private DreamLoadProfile loadProfile;
+        private readonly DreamWakeSequence wakeSequence = new DreamWakeSequence();
+        private DreamWakeTotem requestedTotem, spinningTotem;
         private void BeginLoadProfile()
         {
             if (!DreamPreparationProfile.Enabled) return;
@@ -56,7 +58,12 @@ namespace ReddeqsUtilitySorcery.Dreams
             && room.Data.GetInt(DreamFloorManager.RevisionTag, 0) == run.revision && Inside(player.transform.position, 2);
         internal bool Inside(Vector3 point, float margin = 0) => run?.layout != null
             && run.layout.bounds.Contains(DreamFloorPlanner.Sub(point,run.region),margin);
-        internal void UseExit(bool next,ZDOID root) => Action(next?"next":"wake",false,root);
+        internal void UseExit(bool next,ZDOID root, DreamWakeTotem totem = null)
+        {
+            if (!CanUseContent) return;
+            requestedTotem = next ? null : totem;
+            Action(next?"next":"wake",false,root);
+        }
         internal static bool AllowsInteraction(long player, Vector3 from, Vector3 to)
         {
             var manager = Current;
@@ -141,6 +148,15 @@ namespace ReddeqsUtilitySorcery.Dreams
                         player.GetSEMan().HaveStatusEffect(SorceryPrefabIds.Effects.Dreaming.GetStableHashCode()));
                 }
                 Teleport.Tick();
+                if (wakeSequence.Active)
+                {
+                    // Presentation may disappear when a room unloads. Settlement
+                    // still completes; there is no coroutine/object callback to await.
+                    if (wakeSequence.Ready(Time.realtimeSinceStartup, spinningTotem && spinningTotem.isActiveAndEnabled))
+                    { ClearWake(); Settle(); }
+                    else spinningTotem.Spin(wakeSequence.Elapsed(Time.realtimeSinceStartup));
+                    return;
+                }
                 if (retryFinish && Time.realtimeSinceStartup >= nextSave) { nextSave = Time.realtimeSinceStartup + 5; FinishReturn(); }
                 if (checkpointFailed && context != null && !returning) { checkpointFailed = false; SuspendAndReturn(false); return; }
                 if (pending != null && Time.realtimeSinceStartup >= nextRetry)
@@ -202,6 +218,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void ResetWorld()
         {
+            ClearWake(); requestedTotem = null;
             DreamMusicController.ResetCurrent();
             DreamArenaValidationCache.Clear();
             DreamCombatState.Clear();
@@ -252,7 +269,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         { var p = new ZPackage(); p.Write(op); p.Write(request); p.Write(run?.id ?? ""); p.Write(run?.revision ?? 0); return p; }
         private void Send(byte[] bytes)
         { if (router != null && ZNet.instance && Server != 0 && bytes != null) router.InvokeRoutedRPC(Server, DreamRunServer.RequestRpc, new ZPackage(bytes)); }
-        private void ClearRequest() { pending = pendingOp = pendingContentTarget = null; requestBytes = null; }
+        private void ClearRequest() { pending = pendingOp = pendingContentTarget = null; requestBytes = null; requestedTotem = null; }
         internal void Checkpoint(bool send = true)
         {
             if (context == null || context.Switching || returning || contentPending || run == null || player.GetHealth() <= 0) return;
@@ -294,6 +311,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 using var responseTiming = DreamLoadProfile.Measure("client_response_"+operation);
                 var payload = package.ReadString(); var room = package.ReadZDOID();
                 var contentOperation = pendingOp; var contentTarget = pendingContentTarget;
+                var wakeTotem = requestedTotem; requestedTotem = null;
                 ClearRequest();
                 if (operation == "combatActive") return;
                 if (operation == "contentDenied") { contentPending = false; Teleport.Release(); return; }
@@ -366,7 +384,17 @@ namespace ReddeqsUtilitySorcery.Dreams
                     Request("combatReady",p=>p.Write(Teleport.Room));
                     nextSave = Time.realtimeSinceStartup + 5; Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.SessionEntered); return;
                 }
-                if (operation == "settle") { Settle(); return; }
+                if (operation == "settle")
+                {
+                    if (contentOperation == "wake" && context != null && run.state == DreamRunState.RewardPending && wakeTotem)
+                    {
+                        Teleport.Protect(player); bedEntry.Stop();
+                        DreamPersistence.Store(player, run);
+                        spinningTotem = wakeTotem; wakeSequence.Begin(Time.realtimeSinceStartup);
+                    }
+                    else Settle();
+                    return;
+                }
             }
             catch (Exception e)
             { log.LogError("[DreamRun] Response failed; retaining recovery checkpoint: " + e); if (context != null) SuspendAndReturn(!contentPending); }
@@ -410,6 +438,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void BeginReturn()
         {
+            ClearWake(); requestedTotem = null;
             contentPending = false;
             DreamAtmosphereController.RestoreCurrent();
             Teleport.Protect(player); bedEntry.Stop();
@@ -468,6 +497,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (run.state == DreamRunState.DeathPending) Message(Localization.SorceryLocalizationKeys.Dreams.Death);
             BeginReturn();
         }
+        private void ClearWake() { wakeSequence.Clear(); spinningTotem = null; }
         internal bool OnDreamDeath(Player local)
         {
             if (local != player || context == null || returning) return false;
@@ -486,7 +516,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void Action(string operation, bool debug = false, ZDOID root = default)
         {
-            if (run == null || pending != null) return;
+            if (run == null || pending != null || returning || wakeSequence.Active) return;
+            if ((operation == "wake" || operation == "next") && run.state != DreamRunState.Active) return;
             if (context != null && (player.IsDead() || player.GetHealth() <= 0)) { OnDreamDeath(player); return; }
             if (operation == "next") BeginLoadProfile();
             if (context != null) Teleport.Protect(player);

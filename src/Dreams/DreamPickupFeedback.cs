@@ -1,3 +1,4 @@
+using System;
 using ReddeqsUtilitySorcery.Core;
 using UnityEngine;
 
@@ -24,14 +25,17 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (item == null) return;
             player.ShowPickupMessage(item, find.amount);
 
-            // Use the player's native pickup effects, but let ZNetView.Awake discard
-            // their network views before any ZDO is created. TimedDestruction still
-            // cleans up these local instances. Always restore the caller's setting.
+            var sound = ZNetScene.instance ? ZNetScene.instance.GetPrefab("sfx_pickable_pick") : null;
+            if (!sound) throw new InvalidOperationException("Native stone pickup sound is unavailable: sfx_pickable_pick");
+            // Pickable_Stone uses this SFX. Suppress its ZNetView before any ZDO
+            // is created; its native TimedDestruction still cleans up the instance.
             bool disabled = ZNetView.m_forceDisableInit;
             try
             {
                 ZNetView.m_forceDisableInit = true;
-                player.m_pickupEffects.Create(player.transform.position, Quaternion.identity);
+                var instance = UnityEngine.Object.Instantiate(sound, player.transform.position, Quaternion.identity);
+                // This is a local receipt cue: camera zoom must not make it inaudible.
+                instance.GetComponent<AudioSource>().spatialBlend = 0;
             }
             finally { ZNetView.m_forceDisableInit = disabled; }
         }

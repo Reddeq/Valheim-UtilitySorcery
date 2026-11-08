@@ -60,9 +60,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var veg = UnityEngine.Object.Instantiate(rooms.Vegvisir, transform, false);
                 veg.name = "Dream arena next floor"; veg.transform.localPosition = layout.next;
                 veg.transform.localRotation = Quaternion.Euler(0, 180, 0); veg.AddComponent<DreamNextFloor>();
-                var wake = GameObject.CreatePrimitive(PrimitiveType.Cube); wake.name = "Dream wake"; wake.layer = LayerMask.NameToLayer("piece");
-                wake.transform.SetParent(transform, false); wake.transform.localPosition = (Vector3)layout.wake + Vector3.up * .275f;
-                wake.transform.localScale = new Vector3(.25f, .55f, .25f); wake.GetComponent<Renderer>().sharedMaterial = catalog.MarkerMaterial; wake.AddComponent<DreamExit>();
+                DreamWakeTotem.Create(transform, layout.wake, layout.wakeYaw);
             }
         }
         internal void ReleaseResources()

@@ -113,6 +113,8 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string RegionsFull = "$reddequs_dream_regions_full";
             public const string EntryInvalid = "$reddequs_dream_entry_invalid";
             public const string ExitAction = "$reddequs_dream_exit_action";
+            public const string TotemName = "$reddequs_dream_totem_name";
+            public const string TotemAction = "$reddequs_dream_totem_action";
             public const string SessionEntered = "$reddequs_dream_session_entered";
             public const string SessionReturned = "$reddequs_dream_session_returned";
         }

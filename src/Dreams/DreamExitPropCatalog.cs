@@ -58,8 +58,17 @@ namespace ReddeqsUtilitySorcery.Dreams
                 { ticket -= entry.weight; if (ticket < 0) return DreamCodec.Copy(entry); }
                 throw new InvalidOperationException("Dream exit prop weights exhausted.");
             }
-            layout.exitPropVersion = version; layout.nextProp = Pick(); layout.wakeProp = Pick();
+            // Keep the existing stream/version for next-floor props. Wake selection
+            // has its own saved presentation revision and consumes no gameplay RNG.
+            layout.exitPropVersion = TotemPresentationVersion; layout.nextProp = Pick(); layout.wakeProp = Totem();
         }
+        internal const int TotemPresentationVersion = 2;
+        internal const string TotemId = "inception_totem";
+        internal static DreamExitProp Totem() => new DreamExitProp {
+            id = TotemId, prefab = "DreamWakeTotem", weight = 1, scale = 1,
+            offset = default, rotation = default
+        };
+        internal static bool IsTotem(DreamExitProp prop) => prop?.id == TotemId && prop.prefab == "DreamWakeTotem";
         internal static void ValidateSaved(DreamFloorLayout layout)
         {
             if (layout.generator < 10)
@@ -71,6 +80,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (layout.exitPropVersion < 1 || layout.exitPropVersion > 1000000 || layout.nextProp == null || layout.wakeProp == null)
                 throw new InvalidDataException("Dream exit props missing.");
             layout.nextProp.Validate(); layout.wakeProp.Validate();
+            if (layout.exitPropVersion == TotemPresentationVersion && !IsTotem(layout.wakeProp))
+                throw new InvalidDataException("Dream wake totem missing.");
         }
     }
 }

@@ -8,6 +8,8 @@
   "reddequs_dream_entry_failed": "Не удалось попасть в сновидение. Выполняется безопасное возвращение.",
   "reddequs_dream_entry_invalid": "Здесь нельзя войти в сновидение.",
   "reddequs_dream_exit_action": "Пробудиться",
+  "reddequs_dream_totem_name": "Волчок",
+  "reddequs_dream_totem_action": "Проснуться",
   "reddequs_dream_session_entered": "Вы вошли в сновидение.",
   "reddequs_dream_session_returned": "Вы пробудились.",
   "reddequs_effect_dreaming_name": "Сонливость",

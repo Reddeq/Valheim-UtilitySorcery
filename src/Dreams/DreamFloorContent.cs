@@ -37,7 +37,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if(layout?.generator>=9)throw new InvalidDataException("Authored dream content missing.");
                 return; // Historical floors deliberately remain empty.
             }
-            if (layout?.kind != DreamFloorKind.Dungeon || content.version != (layout.generator >= 11 ? 3 : layout.generator >= 10 ? 2 : 1) || content.sequence < 0
+            if (layout?.kind != DreamFloorKind.Dungeon || content.version != (layout.generator >= 14 ? 4 : layout.generator >= 11 ? 3 : layout.generator >= 10 ? 2 : 1) || content.sequence < 0
                 || content.tableVersion < 0 || content.tableVersion > 1000000 || content.technology < 0 || content.technology > 5
                 || content.upgradeBaseCost < 0 || content.upgradeBaseCost > 100
                 || content.finds == null || content.finds.Count > 8 || content.operations == null || content.operations.Count > 512
@@ -64,6 +64,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             if ((layout.generator<8 || layout.generator>=9) && layout.floor == 1 && (!content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Food && f.tier == 1)
                 || !content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Weapon && f.tier == 1)))
                 throw new InvalidDataException("Dream first-floor guarantees missing.");
+            if (layout.generator >= 14 && layout.floor == 1 && content.encounter?.kind != DreamEncounterKind.Campfire)
+                throw new InvalidDataException("Dream first-floor campfire missing.");
             DreamEncounter.Validate(content.encounter, layout, content.placed, content.technology == 0 ? 5 : content.technology);
             DreamEnemyCatalog.ValidateSaved(content, layout);
             if (layout.generator >= 10 && content.encounter != null && content.finds.Any(f => layout.generator>=13

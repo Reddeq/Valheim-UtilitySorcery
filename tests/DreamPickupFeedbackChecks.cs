@@ -73,9 +73,14 @@ internal static class DreamPickupFeedbackChecks
         var calls = presentation.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().ToArray();
         check(calls.Any(m => m.Name == "IsLocalOwner") && calls.Any(m => m.Name == "IsDedicated")
             && calls.Any(m => m.DeclaringType.Name == "Character" && m.Name == "ShowPickupMessage")
-            && calls.Any(m => m.DeclaringType.Name == "EffectList" && m.Name == "Create")
+            && calls.Any(m => m.DeclaringType.Name == "ZNetScene" && m.Name == "GetPrefab")
+            && calls.Any(m => m.Name == "Instantiate")
             && !calls.Any(m => m.Name == "InvokeRPC" || m.Name == "InvokeRoutedRPC" || m.Name == "AddItem"),
             "Presentation uses vanilla pickup UI and effects only for the local player, without RPCs or another item grant");
+        check(presentation.Body.Instructions.Any(i => Equals(i.Operand, "sfx_pickable_pick"))
+            && !presentation.Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "m_pickupEffects")
+            && calls.Any(m => m.DeclaringType.Name == "AudioSource" && m.Name == "set_spatialBlend"),
+            "Loot plays the native stone collection SFX locally without camera-distance attenuation");
         check(presentation.Body.ExceptionHandlers.Any(h => h.HandlerType == ExceptionHandlerType.Finally
             && presentation.Body.Instructions.Where(i => i.Offset >= h.HandlerStart.Offset && i.Offset < h.HandlerEnd.Offset)
                 .Any(i => i.OpCode == OpCodes.Stsfld && i.Operand is FieldReference f && f.Name == "m_forceDisableInit")),

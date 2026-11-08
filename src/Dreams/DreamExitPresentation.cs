@@ -9,9 +9,12 @@ namespace ReddeqsUtilitySorcery.Dreams
     {
         internal static GameObject Prop(DreamExitProp prop, Transform parent, DreamPoint position, float yaw, bool next)
         {
+            // Saved prop records remain intact; every wake presentation uses the
+            // totem, including layouts created before it was introduced.
+            if (!next) return DreamWakeTotem.Create(parent, position, yaw);
             var prefab = Jotunn.Managers.PrefabManager.Instance.GetPrefab(prop.prefab);
             if (!prefab) throw new InvalidOperationException("Dream exit prefab unavailable: " + prop.prefab);
-            var root = new GameObject(next ? "Dream next floor" : "Dream wake");
+            var root = new GameObject("Dream next floor");
             root.layer = LayerMask.NameToLayer("piece_nonsolid");
             root.transform.SetParent(parent, false); root.transform.localPosition = position;
             root.transform.localRotation = Quaternion.Euler(0, yaw, 0);
@@ -26,7 +29,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             DreamContentVisual.Fit(visual, .85f);
             var hit = root.AddComponent<CapsuleCollider>();
             hit.radius = .4f; hit.height = 1.1f; hit.center = Vector3.up * .55f;
-            if (next) root.AddComponent<DreamNextFloor>(); else root.AddComponent<DreamExit>();
+            root.AddComponent<DreamNextFloor>();
             return root;
         }
         internal const float Footprint=.5f, Height=1.35f, RuneSide=.65f, WakeSide=.85f;

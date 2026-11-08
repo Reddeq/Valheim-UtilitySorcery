@@ -20,6 +20,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 technology = catalog.Tier(layout.floor).level, upgradeBaseCost = catalog.upgradeBaseCost };
             if (layout.generator >= 10) { content.version = 2; content.encounter = encounter; }
             if (layout.generator >= 11) content.version = 3;
+            if (layout.generator >= 14) content.version = 4;
             void Add(DreamLootCategory category, bool guaranteed)
             {
                 if (pool.Count == 0) throw new InvalidOperationException("Insufficient authored dream loot points.");

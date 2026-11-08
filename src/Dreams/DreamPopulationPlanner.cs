@@ -68,6 +68,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static bool Plan(DreamFloorLayout layout, DreamSpawnPointCatalog markers)
         {
+            bool needsCampfire = DreamEncounter.Kind(layout, markers) == DreamEncounterKind.Campfire;
             if(layout.spawnMarker==null)
             {
                 // Keep the player's established room-only spawn policy. Every Enemy
@@ -93,6 +94,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                 layout.next=next.position;layout.nextRoom=next.room;layout.nextMarker=next.id;layout.nextYaw=next.yaw;
                 layout.wake=wake.position;layout.wakeRoom=wake.room;layout.wakeMarker=wake.id;layout.wakeYaw=wake.yaw;
                 if(!CanFill(layout,markers,lootNeeded:layout.floor==1?2:0)) continue;
+                // A first-floor or rolled campfire must fit alongside loot/enemy
+                // guarantees. Try another exit pair/configuration instead of dropping it.
+                if(needsCampfire && DreamEncounter.CampfirePoints(layout,markers).Count==0) continue;
                 layout.spawnPointVersion=2;layout.spawnPointHash=markers.Fingerprint;
                 return true;
             }

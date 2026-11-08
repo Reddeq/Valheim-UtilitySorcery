@@ -21,7 +21,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static bool Open(DreamRoom source)
         {
             var manager = DreamRunManager.Current; var run = manager?.DisplayRun;
-            if (!source || !source.Ready || !manager || !manager.CanUseContent || run?.content?.encounter == null
+            if (!source || !source.Ready || !manager || !manager.CanUseContent || (run?.content?.encounter == null || run.content.encounter.kind == DreamEncounterKind.Campfire)
                 || source.Data.GetString(DreamFloorManager.RunTag, "") != run.id
                 || source.Data.GetInt(DreamFloorManager.RevisionTag, 0) != run.revision
                 || SorceryUI.GameplayBlocked || !GUIManager.CustomGUIFront
@@ -38,7 +38,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (!root) { if (inputHeld) Close(); return; }
             var manager = DreamRunManager.Current; var run = manager?.DisplayRun;
-            if (!room || run?.content?.encounter == null || run.revision != revision || !Player.m_localPlayer
+            if (!room || (run?.content?.encounter == null || run.content.encounter.kind == DreamEncounterKind.Campfire) || run.revision != revision || !Player.m_localPlayer
                 || Player.m_localPlayer.IsDead() || manager.Teleport.InFlight
                 || !DreamContentTransactions.Near(run, run.content.encounter.position, Player.m_localPlayer.transform.position)
                 || ZInput.GetKeyDown(KeyCode.Escape)) { Close(); return; }

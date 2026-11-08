@@ -1,5 +1,7 @@
 # Dream music and interior lighting
 
+Safe-room selection now extends this controller: see [Dream safe rooms](DREAMS_SAFE_ROOMS.md) for native Haldor resources, doorway dwell, queue cancellation and clip lifecycle.
+
 ## Installed-assembly audit
 
 Inspected the installed Valheim 1.0.21 `assembly_valheim.dll`, Unity audio and
@@ -113,8 +115,9 @@ The official recording, with quiet edges trimmed (source 0.55–198.5 s) and pla
 the installed DLL. UnityWebRequest loads only a `file:` URI with `streamAudio`;
 no internet or managed full-track PCM array is required. Requests and streamed
 clips are disposed/destroyed after playback ends and during teardown. A missing,
-invalid or failed clip logs one warning and retains silent exclusive ownership
-for the active dream. Failure is cached until world reset. A successful track
+invalid or failed main clip logs one warning and retains exclusive ownership
+with a silent main selection; loaded native safe-room tracks can still play.
+Failure is cached until world reset. A successful track
 can be loaded again for a subsequent run. Track selection is represented by a
 `NamedMusic`, independent of floor lifetime, so additional profiles can later
 select clips without moving audio ownership into rooms.
@@ -153,7 +156,7 @@ also conflict; shader/pipeline changes need a new installed-assembly audit.
 
 ## Manual playtests (not yet run)
 
-1. Enter and resume a saved dream; verify one continuous track and no Meadows music.
+1. Enter and resume a saved dream; verify the main track outside safe rooms and no Meadows music.
 2. Traverse Dungeon → Dungeon, Dungeon → Arena, Arena → Dungeon, Arena → Arena;
    verify playback position continues, including long floor preparation.
 3. Listen past 3:22 with continuous ambient music both off and on; verify looping.

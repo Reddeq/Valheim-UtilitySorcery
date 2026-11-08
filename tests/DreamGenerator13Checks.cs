@@ -22,7 +22,7 @@ internal static class DreamGenerator13Checks
                 var layout=DreamFloorPlanner.Generate(seed,floor);var content=DreamLootPlanner.Generate(layout);
                 DreamFloorPlanner.Validate(layout);DreamFloorContent.Validate(content,layout);
                 var start=markers.Points(layout,DreamMarkerType.Enemy).Single(p=>p.room==layout.spawnRoom && p.id==layout.spawnMarker);
-                bool valid=layout.generator==13 && layout.spawn.Equals(DreamFloorPlanner.Add(start.position,DreamFloorPlanner.P(0,.2f,0)))
+                bool valid=layout.generator==DreamFloorPlanner.AuthoredGeneratorVersion && layout.spawn.Equals(DreamFloorPlanner.Add(start.position,DreamFloorPlanner.P(0,.2f,0)))
                     && layout.spawnYaw==start.yaw && DreamFloorPlanner.Definition(layout.rooms[layout.spawnRoom].room).kind==DreamRoomKind.Room
                     && content.enemies.Count>=floor && content.enemies.All(e=>!DreamPopulationPlanner.Reserved(layout,e.room,layout.spawnRoom)
                         && markers.Points(layout,DreamMarkerType.Enemy).Any(p=>p.room==e.room && p.id==e.marker && p.position.Equals(e.position)))

@@ -57,7 +57,7 @@ internal static class DreamPopulationChecks
                 maxRetry = Math.Max(maxRetry,layout.attempt);
                 DreamFloorPlanner.Validate(layout); DreamFloorContent.Validate(content,layout);
                 bool valid = layout.generator == DreamFloorPlanner.AuthoredGeneratorVersion && layout.rooms.All(r => DreamFloorPlanner.Definition(r.room).theme == Room.Theme.ForestCrypt)
-                    && content.version == 3 && content.finds.Count <= DreamLootCatalog.Current.maximumFinds
+                    && content.version == 4 && content.finds.Count <= DreamLootCatalog.Current.maximumFinds
                     && content.finds.Select(f => f.position).Distinct().Count() == content.finds.Count
                     && content.finds.All(f => markers.Points(layout,DreamMarkerType.Loot).Any(p => p.room == f.room && p.id == f.marker
                         && p.position.Equals(f.position) && p.yaw == f.yaw) && f.tier <= DreamLootCatalog.Current.Tier(floor).level)
@@ -76,7 +76,7 @@ internal static class DreamPopulationChecks
                     valid &= !content.finds.Any(f => DreamPopulationPlanner.Reserved(layout,f.room,npc.room))
                         && !content.enemies.Any(e => DreamPopulationPlanner.Reserved(layout,e.room,npc.room))
                         && !DreamPopulationPlanner.Reserved(layout,layout.nextRoom,npc.room) && !DreamPopulationPlanner.Reserved(layout,layout.wakeRoom,npc.room)
-                        && markers.Points(layout,npc.kind == DreamEncounterKind.Merchant ? DreamMarkerType.Merchant : DreamMarkerType.Craftsman)
+                        && (npc.kind == DreamEncounterKind.Campfire ? DreamEncounter.CampfirePoints(layout,markers) : markers.Points(layout,npc.kind == DreamEncounterKind.Merchant ? DreamMarkerType.Merchant : DreamMarkerType.Craftsman))
                             .Any(p => p.room == npc.room && p.id == npc.marker && p.position.Equals(npc.position) && p.yaw == npc.yaw);
                 }
                 valid &= DreamCodec.Encode(layout) == DreamCodec.Encode(DreamFloorPlanner.GenerateAuthored(seed,floor,reordered))
@@ -108,8 +108,8 @@ internal static class DreamPopulationChecks
         System.Console.WriteLine("7000 production layouts and deterministic replays: " + timer.ElapsedMilliseconds + " ms");
         check(rates.Take(6).Zip(rates.Skip(1),(a,b) => b >= a-.025).All(b => b) && rates[5] > rates[0]+.45,
             "Observed enemy marker occupancy grows with depth, including the guaranteed floor minimum");
-        check(visuals.Count == DreamExitPropCatalog.Current.entries.Count && species.Count == 2 && npcKinds.Count == 2,
-            "Both species, both NPC kinds and all exit visual variants occur");
+        check(visuals.Count == DreamExitPropCatalog.Current.entries.Count + 1 && visuals.Contains(DreamExitPropCatalog.TotemId) && species.Count == 2 && npcKinds.Count == 3,
+            "Both species, all three encounter kinds and all exit visual variants occur");
         foreach (int seed in new[] {-1,int.MinValue,int.MaxValue})
             DreamFloorContent.Validate(DreamLootPlanner.Generate(DreamFloorPlanner.Generate(seed,1)),DreamFloorPlanner.Generate(seed,1));
         check(true,"Signed seed boundaries preserve first-floor guarantees");

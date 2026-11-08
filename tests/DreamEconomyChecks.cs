@@ -6,34 +6,49 @@ using ReddeqsUtilitySorcery.Dreams;
 
 internal static class DreamEconomyChecks
 {
+    // Eligibility can leave a small sample. Use its binomial variance rather
+    // than a fixed percentage tolerance; exact old/new decisions are checked too.
+    private static bool WithinChance(int observed, int eligible, double chance)
+        => Math.Abs(observed - eligible * chance) <= 4 * Math.Sqrt(eligible * chance * (1 - chance)) + 1;
     internal static void Run(Action<bool, string> check)
     {
-        int merchants = 0, craftsmen = 0, merchantFloors = 0, craftsmanFloors = 0;
+        int merchants = 0, craftsmen = 0, eligibleFloors = 0;
         DreamFloorLayout example = null; DreamFloorContent stock = null;
         for (int seed = 0; seed < 1000; seed++)
         {
             int floor = seed % 20 + 1; var layout = DreamFloorPlanner.Generate(seed, floor);
-            bool Eligible(DreamMarkerType kind) => DreamSpawnPointCatalog.Current.Points(layout,kind).Any(p=>floor!=1
-                || DreamSpawnPointCatalog.Current.Points(layout,DreamMarkerType.Loot).Where(l=>l.room!=p.room
-                    && !l.position.Equals(layout.next) && !l.position.Equals(layout.wake)).Select(l=>l.position).Distinct().Count()>=2);
-            if(Eligible(DreamMarkerType.Merchant))merchantFloors++;
-            if(Eligible(DreamMarkerType.Craftsman))craftsmanFloors++;
+            // Check configured random chances before room availability filters;
+            // campfire retries intentionally make eligibility depend on that roll.
+            if (floor != 1)
+            {
+                eligibleFloors++;
+                var roll = DreamEncounter.Kind(layout, DreamSpawnPointCatalog.Current);
+                if (roll == DreamEncounterKind.Merchant) merchants++;
+                if (roll == DreamEncounterKind.Craftsman) craftsmen++;
+            }
             var content = DreamLootPlanner.Generate(layout); var npc = content.encounter;
-            check(DreamCodec.Encode(content) == DreamCodec.Encode(DreamLootPlanner.Generate(layout)), "Encounter seed " + seed + " is deterministic");
+            var previous = DreamCodec.Copy(layout); previous.generator = 13;
+            var oldEncounter = floor == 1 ? null : DreamEncounter.Generate(previous, DreamSpawnPointCatalog.Current);
+            bool sameRoll = floor == 1 || oldEncounter == null
+                ? floor == 1 || npc == null || npc.kind == DreamEncounterKind.Campfire
+                : npc != null && DreamCodec.Encode(oldEncounter) == DreamCodec.Encode(npc);
+            check(sameRoll && DreamCodec.Encode(content) == DreamCodec.Encode(DreamLootPlanner.Generate(layout)),
+                "Encounter seed " + seed + " is deterministic and preserves historical NPC selection/stock");
             if (npc == null) continue;
+            if (npc.kind == DreamEncounterKind.Campfire)
+            { check(npc.offers.Count == 0, "Campfire has no merchant stock: " + seed); continue; }
             if (npc.kind == DreamEncounterKind.Craftsman)
-            { craftsmen++; check(npc.offers.Count == 0, "Craftsman has no merchant stock: " + seed); continue; }
-            merchants++;
+            { check(npc.offers.Count == 0, "Craftsman has no merchant stock: " + seed); continue; }
             check(npc.offers.Count >= 3 && npc.offers.Count <= 5
                 && npc.offers.All(o => o.tier <= DreamLootCatalog.Current.Tier(floor).level && o.price > 0)
                 && npc.offers.Select(o => o.prefab).Distinct().Count() == npc.offers.Count,
                 "Encounter seed " + seed + " has bounded unique tier-appropriate stock");
             if (stock == null) { example = layout; stock = content; }
         }
-        check(merchantFloors>0 && Math.Abs(merchants/(double)merchantFloors-DreamLootCatalog.Current.merchantChance)<.07,
-            "Merchant roll retains its configured probability on floors with eligible authored markers");
-        check(craftsmanFloors>0 && Math.Abs(craftsmen/(double)craftsmanFloors-DreamLootCatalog.Current.craftsmanChance)<.07 && merchants+craftsmen<450,
-            "Craftsman roll retains its configured probability on eligible floors with at most one encounter");
+        check(eligibleFloors>0 && WithinChance(merchants, eligibleFloors, DreamLootCatalog.Current.merchantChance),
+            "Merchant roll retains its configured probability before marker availability filters: " + merchants + "/" + eligibleFloors);
+        check(eligibleFloors>0 && WithinChance(craftsmen, eligibleFloors, DreamLootCatalog.Current.craftsmanChance) && merchants+craftsmen<450,
+            "Craftsman roll retains its configured probability before marker availability filters, with at most one encounter: " + craftsmen + "/" + eligibleFloors);
         stock.encounter.offers[0].sold = true;
         var saved = DreamCodec.Copy(stock);
         check(saved.encounter.offers[0].sold && !saved.encounter.offers[1].sold

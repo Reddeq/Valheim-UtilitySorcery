@@ -5,6 +5,7 @@
   "additionalChance": 0.65,
   "merchantChance": 0.18,
   "craftsmanChance": 0.18,
+  "campfireChance": 0.20,
   "upgradeBaseCost": 8,
   "upgrades": [
     { "technology": 1, "items": ["AxeStone", "AxeFlint", "Bow", "Hammer", "Hoe", "PickaxeAntler", "ArmorLeatherChest", "ArmorRagsLegs", "CapeDeerHide", "HelmetLeather", "ShieldWoodTower"] },

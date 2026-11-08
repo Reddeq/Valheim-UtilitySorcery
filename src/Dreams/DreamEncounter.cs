@@ -6,7 +6,7 @@ using System.Runtime.Serialization;
 
 namespace ReddeqsUtilitySorcery.Dreams
 {
-    internal enum DreamEncounterKind { Merchant, Craftsman }
+    internal enum DreamEncounterKind { Merchant = 0, Craftsman = 1, Campfire = 2 }
     [DataContract]
     internal sealed class DreamOffer
     {
@@ -26,15 +26,16 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static DreamEncounter Generate(DreamFloorLayout layout, DreamSpawnPointCatalog markers = null)
         {
             var catalog = DreamLootCatalog.Current;
-            var rng = markers != null ? markers.Random(layout, DreamSpawnPointCatalog.NpcStream, catalog.version)
-                : new DreamRandom(unchecked(((ulong)(uint)layout.seed | (ulong)(uint)layout.floor << 32)
-                    ^ (ulong)catalog.version * 0xA0761D6478BD642FUL));
-            int roll = rng.Next(10000);
-            if (roll >= (catalog.merchantChance + catalog.craftsmanChance) * 10000) return null;
-            var encounter = new DreamEncounter { kind = roll < catalog.merchantChance * 10000 ? DreamEncounterKind.Merchant : DreamEncounterKind.Craftsman };
+            var rng = Random(layout, markers);
+            var kind = Roll(layout, rng);
+            if (!kind.HasValue) return null;
+            bool guaranteed = kind.Value == DreamEncounterKind.Campfire;
+            if (guaranteed && markers == null) throw new InvalidOperationException("Dream campfire requires authored NPC markers.");
+            var encounter = new DreamEncounter { kind = kind.Value };
             if (markers != null)
             {
-                var points = markers.Points(layout, encounter.kind == DreamEncounterKind.Merchant ? DreamMarkerType.Merchant : DreamMarkerType.Craftsman);
+                var points = encounter.kind == DreamEncounterKind.Campfire ? CampfirePoints(layout, markers)
+                    : markers.Points(layout, encounter.kind == DreamEncounterKind.Merchant ? DreamMarkerType.Merchant : DreamMarkerType.Craftsman);
                 if(layout.generator>=12)points=points.Where(p=>!DreamPopulationPlanner.Reserved(layout,p.room,DreamPopulationPlanner.StartRoom(layout))).ToList();
                 if(layout.generator>=13)points=points.Where(p=>!DreamPopulationPlanner.Reserved(layout,p.room,layout.nextRoom)
                     && !DreamPopulationPlanner.Reserved(layout,p.room,layout.wakeRoom)
@@ -50,7 +51,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                     var awayFromExits = points.Where(p => p.room != layout.nextRoom && p.room != layout.wakeRoom).ToList();
                     if (awayFromExits.Count > 0) points = awayFromExits;
                 }
-                if (points.Count == 0) return null;
+                if (points.Count == 0)
+                {
+                    if (guaranteed) throw new InvalidOperationException("Required dream campfire has no authored room.");
+                    return null;
+                }
                 var point = points[rng.Next(points.Count)];
                 encounter.room = point.room; encounter.position = point.position; encounter.yaw = point.yaw; encounter.marker = point.id;
             }
@@ -62,7 +67,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (rooms.Length == 0) return null;
                 encounter.room = rooms[rng.Next(rooms.Length)];
             }
-            if (encounter.kind == DreamEncounterKind.Craftsman) return encounter;
+            if (encounter.kind != DreamEncounterKind.Merchant) return encounter;
             var tier = catalog.Tier(layout.floor);
             var categories = new[] { tier.food, tier.weapons, tier.equipment };
             if (layout.generator >= 10) categories = categories.Select(a => a.OrderBy(p => p,StringComparer.Ordinal).ToArray()).ToArray();
@@ -79,6 +84,33 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             return encounter;
         }
+        private static DreamRandom Random(DreamFloorLayout layout, DreamSpawnPointCatalog markers)
+            => markers != null ? markers.Random(layout, DreamSpawnPointCatalog.NpcStream, DreamLootCatalog.Current.version)
+                : new DreamRandom(unchecked(((ulong)(uint)layout.seed | (ulong)(uint)layout.floor << 32)
+                    ^ (ulong)DreamLootCatalog.Current.version * 0xA0761D6478BD642FUL));
+        internal static DreamEncounterKind? Kind(DreamFloorLayout layout, DreamSpawnPointCatalog markers)
+            => Roll(layout, Random(layout, markers));
+        private static DreamEncounterKind? Roll(DreamFloorLayout layout, DreamRandom rng)
+        {
+            var catalog = DreamLootCatalog.Current;
+            int roll = rng.Next(10000);
+            if (layout.generator >= 14 && layout.floor == 1) return DreamEncounterKind.Campfire;
+            if (roll < catalog.merchantChance * 10000) return DreamEncounterKind.Merchant;
+            if (roll < (catalog.merchantChance + catalog.craftsmanChance) * 10000) return DreamEncounterKind.Craftsman;
+            if (layout.generator >= 14 && roll < (catalog.merchantChance + catalog.craftsmanChance + catalog.campfireChance) * 10000)
+                return DreamEncounterKind.Campfire;
+            return null;
+        }
+
+        internal static List<DreamMarkerPlacement> CampfirePoints(DreamFloorLayout layout, DreamSpawnPointCatalog markers)
+            => markers.Points(layout, DreamMarkerType.Merchant).Concat(markers.Points(layout, DreamMarkerType.Craftsman))
+                .Where(p => !DreamPopulationPlanner.Reserved(layout, p.room, DreamPopulationPlanner.StartRoom(layout))
+                    && !DreamPopulationPlanner.Reserved(layout, p.room, layout.nextRoom)
+                    && !DreamPopulationPlanner.Reserved(layout, p.room, layout.wakeRoom)
+                    && DreamPopulationPlanner.CanFill(layout, markers, p.room, lootNeeded: layout.floor == 1 ? 2 : 0))
+                .GroupBy(p => p.room + ":" + p.id).Select(g => g.First())
+                .OrderBy(p => p.room).ThenBy(p => p.id, StringComparer.Ordinal).ToList();
+
         internal static void Validate(DreamEncounter encounter, DreamFloorLayout layout, bool placed, int technology)
         {
             if (encounter == null) return;
@@ -93,7 +125,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 || !DreamPoint.FiniteValue(encounter.yaw) || encounter.yaw<0 || encounter.yaw>=360
                 || layout.generator>=9 && !DreamSpawnPointCatalog.Identifier(encounter.marker)
                 || encounter.offers == null || encounter.kind == DreamEncounterKind.Merchant && (encounter.offers.Count < 3 || encounter.offers.Count > 5)
-                || encounter.kind == DreamEncounterKind.Craftsman && encounter.offers.Count != 0
+                || encounter.kind != DreamEncounterKind.Merchant && encounter.offers.Count != 0
+                || encounter.kind == DreamEncounterKind.Campfire && layout.generator < 14
                 || encounter.offers.Select(o => o?.id).Distinct().Count() != encounter.offers.Count)
                 throw new InvalidDataException("Invalid dream encounter.");
             foreach (var offer in encounter.offers)

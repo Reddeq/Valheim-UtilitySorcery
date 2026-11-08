@@ -29,6 +29,20 @@ namespace ReddeqsUtilitySorcery.Dreams
                         value.SetValue(to,value.GetValue(from));
                 }
             }
+            // Vanilla flame shaders receive their warm gradient through Custom1/2,
+            // separately from the ordinary particle color.
+            var fromCustom=source.customData;var toCustom=target.customData;
+            toCustom.enabled=fromCustom.enabled;
+            foreach(var stream in new[] {ParticleSystemCustomData.Custom1,ParticleSystemCustomData.Custom2})
+            {
+                var mode=fromCustom.GetMode(stream);toCustom.SetMode(stream,mode);
+                if(mode==ParticleSystemCustomDataMode.Color) toCustom.SetColor(stream,fromCustom.GetColor(stream));
+                else if(mode==ParticleSystemCustomDataMode.Vector)
+                {
+                    int count=fromCustom.GetVectorComponentCount(stream);toCustom.SetVectorComponentCount(stream,count);
+                    for(int i=0;i<count;i++) toCustom.SetVector(stream,i,fromCustom.GetVector(stream,i));
+                }
+            }
             var main=target.main;main.stopAction=ParticleSystemStopAction.None;
             var collision=target.collision;collision.enabled=false;
             var trigger=target.trigger;trigger.enabled=false;
@@ -41,6 +55,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             renderer.minParticleSize=original.minParticleSize;renderer.maxParticleSize=original.maxParticleSize;
             renderer.sortingFudge=original.sortingFudge;renderer.shadowCastingMode=original.shadowCastingMode;
             renderer.receiveShadows=original.receiveShadows;renderer.enabled=original.enabled;
+            var streams=new List<ParticleSystemVertexStream>(original.activeVertexStreamsCount);
+            original.GetActiveVertexStreams(streams);renderer.SetActiveVertexStreams(streams);
             if(original.renderMode==ParticleSystemRenderMode.Mesh)
             {
                 var meshes=new Mesh[original.meshCount];original.GetMeshes(meshes);renderer.SetMeshes(meshes);
