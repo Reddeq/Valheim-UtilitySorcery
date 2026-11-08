@@ -108,8 +108,8 @@ internal static class DreamPopulationChecks
         System.Console.WriteLine("7000 production layouts and deterministic replays: " + timer.ElapsedMilliseconds + " ms");
         check(rates.Take(6).Zip(rates.Skip(1),(a,b) => b >= a-.025).All(b => b) && rates[5] > rates[0]+.45,
             "Observed enemy marker occupancy grows with depth, including the guaranteed floor minimum");
-        check(visuals.Count == DreamExitPropCatalog.Current.entries.Count + 1 && visuals.Contains(DreamExitPropCatalog.TotemId) && species.Count == 2 && npcKinds.Count == 3,
-            "Both species, all three encounter kinds and all exit visual variants occur");
+        check(visuals.SetEquals(new[] { "candle", DreamExitPropCatalog.TotemId }) && species.Count == 2 && npcKinds.Count == 3,
+            "Both species, all three encounter kinds and the candle/totem exit pair occur");
         foreach (int seed in new[] {-1,int.MinValue,int.MaxValue})
             DreamFloorContent.Validate(DreamLootPlanner.Generate(DreamFloorPlanner.Generate(seed,1)),DreamFloorPlanner.Generate(seed,1));
         check(true,"Signed seed boundaries preserve first-floor guarantees");

@@ -27,6 +27,7 @@
   <ItemGroup>
     <Compile Include="src/**/*.cs" />
     <Compile Remove="src/Dreams/DreamFloorTraversal.cs;src/Dreams/DreamTraversalGrid.cs;src/Dreams/DreamProfilingBench.cs;src/Dreams/DreamEndCaps.Diagnostics.cs" Condition="'$(DreamDiagnostics)' != 'true'" />
+    <None Include="assets/audio/dream_campfire_harp.wav" Link="Audio/dream_campfire_harp.wav" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="assets/audio/the_northern_path.ogg" Link="Audio/the_northern_path.ogg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="assets/audio/DREAM_MUSIC_LICENSE.md" Link="Audio/DREAM_MUSIC_LICENSE.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Reference Include="UnityEngine.UnityWebRequestModule">
@@ -43,6 +44,8 @@
     </Reference>
     <EmbeddedResource Include="assets/dreams/ground" LogicalName="UtilitySorcery.Dreams.Ground" />
     <EmbeddedResource Include="assets/dreams/waketotem" LogicalName="UtilitySorcery.Dreams.WakeTotem" />
+    <EmbeddedResource Include="assets/audio/dream_candle_blow.wav" LogicalName="UtilitySorcery.Dreams.CandleBlow" />
+    <EmbeddedResource Include="assets/audio/DREAM_CANDLE_LICENSE.md" LogicalName="UtilitySorcery.Dreams.CandleBlowLicense" />
     <EmbeddedResource Include="assets/dreams/rooms.json" LogicalName="UtilitySorcery.Dreams.Rooms" />
     <EmbeddedResource Include="assets/dreams/rooms-v1.json" LogicalName="UtilitySorcery.Dreams.RoomsV1" />
     <EmbeddedResource Include="assets/dreams/rooms-v2.json" LogicalName="UtilitySorcery.Dreams.RoomsV2" />
@@ -200,6 +203,8 @@
     </ItemGroup>
     <MakeDir Directories="$(TestProfilePluginPath)" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(TestProfilePluginPath)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)/assets/audio/dream_campfire_harp.wav"
+          DestinationFolder="$(TestProfilePluginPath)/Audio" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)/assets/audio/the_northern_path.ogg"
           DestinationFolder="$(TestProfilePluginPath)/Audio" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)/assets/audio/DREAM_MUSIC_LICENSE.md"

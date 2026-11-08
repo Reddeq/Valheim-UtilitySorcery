@@ -27,7 +27,6 @@ namespace ReddeqsUtilitySorcery.Dreams
     [DataContract]
     internal sealed class DreamExitPropCatalog
     {
-        private const ulong PropStream = 0xC6BC279692B5CC83UL;
         [DataMember(IsRequired = true)] public int version;
         [DataMember(IsRequired = true)] public List<DreamExitProp> entries;
         private static readonly Lazy<DreamExitPropCatalog> current = new Lazy<DreamExitPropCatalog>(() =>
@@ -50,19 +49,15 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal void Plan(DreamFloorLayout layout, DreamSpawnPointCatalog markers)
         {
-            var rng = markers.Random(layout, PropStream, version);
-            DreamExitProp Pick()
-            {
-                int ticket = rng.Next(entries.Sum(e => e.weight));
-                foreach (var entry in entries.OrderBy(e => e.id, StringComparer.Ordinal))
-                { ticket -= entry.weight; if (ticket < 0) return DreamCodec.Copy(entry); }
-                throw new InvalidOperationException("Dream exit prop weights exhausted.");
-            }
-            // Keep the existing stream/version for next-floor props. Wake selection
-            // has its own saved presentation revision and consumes no gameplay RNG.
-            layout.exitPropVersion = TotemPresentationVersion; layout.nextProp = Pick(); layout.wakeProp = Totem();
+            layout.exitPropVersion = CandlePresentationVersion; layout.nextProp = Candle(); layout.wakeProp = Totem();
         }
         internal const int TotemPresentationVersion = 2;
+        internal const int CandlePresentationVersion = 3;
+        internal static DreamExitProp Candle() => new DreamExitProp {
+            id = "candle", prefab = DreamCandle.Prefab, weight = 1, scale = 1,
+            offset = default, rotation = default
+        };
+        internal static bool IsCandle(DreamExitProp prop) => prop?.id == "candle" && prop.prefab == DreamCandle.Prefab;
         internal const string TotemId = "inception_totem";
         internal static DreamExitProp Totem() => new DreamExitProp {
             id = TotemId, prefab = "DreamWakeTotem", weight = 1, scale = 1,
@@ -71,7 +66,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static bool IsTotem(DreamExitProp prop) => prop?.id == TotemId && prop.prefab == "DreamWakeTotem";
         internal static void ValidateSaved(DreamFloorLayout layout)
         {
-            if (layout.generator < 10)
+            if (layout.kind == DreamFloorKind.Arena ? layout.exitPropVersion == 0 : layout.generator < 10)
             {
                 if (layout.exitPropVersion != 0 || layout.nextProp != null || layout.wakeProp != null)
                     throw new InvalidDataException("Exit props in a historical dream layout.");
@@ -80,8 +75,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (layout.exitPropVersion < 1 || layout.exitPropVersion > 1000000 || layout.nextProp == null || layout.wakeProp == null)
                 throw new InvalidDataException("Dream exit props missing.");
             layout.nextProp.Validate(); layout.wakeProp.Validate();
-            if (layout.exitPropVersion == TotemPresentationVersion && !IsTotem(layout.wakeProp))
+            if ((layout.exitPropVersion == TotemPresentationVersion || layout.exitPropVersion == CandlePresentationVersion) && !IsTotem(layout.wakeProp))
                 throw new InvalidDataException("Dream wake totem missing.");
+            if (layout.exitPropVersion == CandlePresentationVersion && !IsCandle(layout.nextProp))
+                throw new InvalidDataException("Dream descent candle missing.");
         }
     }
 }

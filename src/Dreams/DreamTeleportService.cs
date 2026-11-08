@@ -14,9 +14,11 @@ namespace ReddeqsUtilitySorcery.Dreams
         private static readonly AccessTools.FieldRef<Player, float> cooldown = AccessTools.FieldRefAccess<Player, float>("m_teleportCooldown");
         internal Player Player;
         internal bool Protected, InFlight, ToRoom;
+        internal readonly DreamCandleFade CandleFade = new DreamCandleFade();
         internal Vector3 Target;
         internal ZDOID Room;
         internal float Deadline;
+        internal string ReadinessBlocker { get; private set; } = "not-checked";
         private bool oldGravity;
         private RigidbodyConstraints oldConstraints;
         private Rigidbody body;
@@ -72,6 +74,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             profileStarted = DreamPreparationProfile.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
             readinessWork=0; readinessChecks=0; areaReadyAfter=geometryReadyAfter=spawnReadyAfter=-1;
             Deadline = Time.realtimeSinceStartup + timeout;
+            ReadinessBlocker = "not-checked";
             nextReadyCheck = 0; lastReady = false;
             // Never release physics between a timed-out entry and its return.
             teleporting(player) = false;
@@ -104,29 +107,32 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private bool CheckReadiness()
         {
-            if (!Player || !ZNetScene.instance || !ZNetScene.instance.IsAreaReady(Target)) return false;
+            if (!Player || !ZNetScene.instance || !ZNetScene.instance.IsAreaReady(Target)) return Blocked("player-or-area");
             if (profileStarted!=0 && areaReadyAfter<0) areaReadyAfter=DreamLoadProfile.Elapsed(profileStarted);
             if (ToRoom)
             {
                 var instance = ZNetScene.instance.FindInstance(Room);
                 var room = instance ? instance.GetComponent<DreamRoom>() : null;
-                if (!room || !room.Ready || room.FailureReason != null) return false;
-                if (!room.Data.GetBool(DreamFloorManager.CompleteTag, false)) return false;
+                if (!room || !room.Ready || room.FailureReason != null) return Blocked("floor-not-ready");
+                if (!room.Data.GetBool(DreamFloorManager.CompleteTag, false)) return Blocked("floor-incomplete");
                 if (!room.isActiveAndEnabled || room.Data.GetString(DreamFloorManager.RunTag, "") != expectedRun
                     || room.Layout.floor != expectedFloor || room.PreparedRevision != expectedRevision
                     || room.Data.GetInt(DreamFloorManager.FloorTag, 0) != expectedFloor
-                    || room.Data.GetInt(DreamFloorManager.RevisionTag, 0) != expectedRevision) return false;
+                    || room.Data.GetInt(DreamFloorManager.RevisionTag, 0) != expectedRevision) return Blocked("floor-identity");
                 if (profileStarted!=0 && geometryReadyAfter<0) geometryReadyAfter=DreamLoadProfile.Elapsed(profileStarted);
-                if (room.Layout.kind == DreamFloorKind.Arena && !ArenaGeometryReady(instance,room)) return false;
+                if (room.Layout.kind == DreamFloorKind.Arena && !ArenaGeometryReady(instance,room)) return Blocked("arena-geometry");
                 if (!Physics.Raycast(Target + Vector3.up, Vector3.down, out var hit, 3f,
-                    LayerMask.GetMask("piece"), QueryTriggerInteraction.Ignore)) return false;
-                if (hit.collider.GetComponentInParent<DreamRoom>() != room || hit.normal.y < 0.7f) return false;
+                    LayerMask.GetMask("piece"), QueryTriggerInteraction.Ignore)) return Blocked("support-missing");
+                if (hit.collider.GetComponentInParent<DreamRoom>() != room || hit.normal.y < 0.7f) return Blocked("support-foreign-or-steep");
                 // Reservation checks own the region; only the actual landing is
                 // queried here, on every retry, including foreign obstacles at spawn.
-                return Clear(Target);
+                if (!Clear(Target)) return Blocked("landing-obstructed");
+                ReadinessBlocker = "ready"; return true;
             }
-            return SafeSurface(Target, out var safe) && Vector3.Distance(Target, safe) < 0.3f;
+            if (!SafeSurface(Target, out var safe) || Vector3.Distance(Target, safe) >= 0.3f) return Blocked("ordinary-surface");
+            ReadinessBlocker = "ready"; return true;
         }
+        private bool Blocked(string reason) { ReadinessBlocker = reason; return false; }
         private static bool ArenaGeometryReady(GameObject instance,DreamRoom room)
         {
             // Keep Arena's existing validation path outside the dungeon optimization.
@@ -159,9 +165,13 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static bool Clear(Vector3 point)
         {
             var body=Body();
-            return !Physics.CheckCapsule(point+Vector3.up*body.radius,point+Vector3.up*(body.height-body.radius),
+            return !Physics.CheckCapsule(ClearanceFoot(point,body.radius),point+Vector3.up*(body.height-body.radius),
                 body.radius,LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain"),QueryTriggerInteraction.Ignore);
         }
+        // Standing checkpoints touch their support. At dream height (5000 m),
+        // float/PhysX rounding can classify that contact as penetration. Inset
+        // only the probe's sole; preserve radius, head clearance and save position.
+        internal static Vector3 ClearanceFoot(Vector3 point,float radius) => point+Vector3.up*(radius+.02f);
         internal void Tick()
         {
             if (Protected) HoldAbilities();
@@ -194,6 +204,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal void Release()
         {
+            CandleFade.Clear();
             FinishProfile("released");
             if (body) { body.useGravity = oldGravity; body.constraints = oldConstraints; }
             if (abilities) abilities.enabled = abilitiesEnabled;
@@ -205,6 +216,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal void Cancel()
         {
+            CandleFade.Clear();
             FinishProfile("cancelled");
             DreamAtmosphereController.RestoreCurrent();
             if (Player && InFlight) teleporting(Player) = false;
@@ -213,6 +225,23 @@ namespace ReddeqsUtilitySorcery.Dreams
     }
     internal static class DreamSafetyHooks
     {
+        // Reuse the native loading canvas before the server's floor reply, then
+        // let normal teleport readiness/release own its fade back to the world.
+        [HarmonyPatch(typeof(Hud), "UpdateBlackScreen")]
+        private static class CandleBlackScreen
+        {
+            private static void Postfix(Hud __instance, Player player)
+            {
+                var manager = DreamRunManager.Current;
+                if (!manager || !manager.isActiveAndEnabled) return;
+                var service = manager.Teleport;
+                if (service == null || !service.Protected || service.Player != player || !service.CandleFade.Active) return;
+                var screen = __instance.m_loadingScreen;
+                if (!screen) return;
+                screen.gameObject.SetActive(true);
+                screen.alpha = Mathf.Max(screen.alpha, service.CandleFade.Alpha(Time.realtimeSinceStartup));
+            }
+        }
         // Native portal completion has no event or public readiness predicate. This
         // narrow hook only gates a transition owned by Dream System.
         [HarmonyPatch(typeof(Player), "UpdateTeleport")]

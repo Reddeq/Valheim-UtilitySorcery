@@ -309,8 +309,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             Validate(layout);
             if (layout.kind == DreamFloorKind.Arena)
-                return "Arena seed reproduces saved layout=" + (DreamCodec.Encode(DreamArenaPlanner.Generate(layout.seed, layout.floor)) == DreamCodec.Encode(layout));
-            if (layout.generator == AuthoredGeneratorVersion && layout.exitPropVersion == DreamExitPropCatalog.TotemPresentationVersion)
+            {
+                var replay = DreamArenaPlanner.Generate(layout.seed, layout.floor);
+                if (layout.exitPropVersion == 0) { replay.exitPropVersion = 0; replay.nextProp = replay.wakeProp = null; }
+                return "Arena seed reproduces saved layout=" + (DreamCodec.Encode(replay) == DreamCodec.Encode(layout));
+            }
+            if (layout.generator == AuthoredGeneratorVersion && layout.exitPropVersion == DreamExitPropCatalog.CandlePresentationVersion)
                 return layout.spawnPointHash == DreamSpawnPointCatalog.Current.Fingerprint
                     ? "Authored seed reproduces saved layout=" + (DreamCodec.Encode(GenerateAuthored(layout.seed,layout.floor,DreamSpawnPointCatalog.Current)) == DreamCodec.Encode(layout))
                     : "Saved authored layout is valid; its marker catalog revision is unavailable.";

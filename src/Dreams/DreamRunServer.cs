@@ -280,7 +280,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     using var transitionTiming = DreamLoadProfile.Measure("server_"+op,true);
                     var debug = package.ReadBool(); var anchor=package.ReadZDOID();
                     if (run.state != DreamRunState.Active || debug && !Admin(sender) || !debug && !AtExit(run, anchor, character.GetPosition(),op=="next"))
-                    { Reply(sender, "error", request); return; }
+                    { Reply(sender, op == "next" && run.state == DreamRunState.Active ? "nextDenied" : "error", request); return; }
                     SetCombat(run,false);
                     if (op == "wake")
                     { Store.Transaction(() => run.state = DreamRunState.RewardPending); Reply(sender, "settle", request, run); return; }

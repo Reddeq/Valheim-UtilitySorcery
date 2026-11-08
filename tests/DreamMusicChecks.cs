@@ -8,6 +8,13 @@ internal static class DreamMusicChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        check(DreamEncounterMusic.Asset(DreamEncounterKind.Campfire) == DreamEncounterMusic.CampfireFile,
+            "Campfire selects the supplied harp recording");
+        check(DreamEncounterMusic.Asset(DreamEncounterKind.Merchant) == DreamEncounterMusic.HaldorClipId
+            && DreamEncounterMusic.Asset(DreamEncounterKind.Craftsman) == DreamEncounterMusic.HaldorClipId,
+            "Both NPC encounter kinds retain vanilla Haldor music");
+        check(DreamEncounterMusic.Assets.SequenceEqual(new[] { DreamEncounterMusic.HaldorClipId }),
+            "Only native clip IDs enter SoftReference loading; the harp uses local audio loading");
         var playback = new DreamMusicPlayback();
         check(!playback.Update(false, false, false), "Ordinary world never acquires dream music ownership");
         check(playback.Update(true, false, false) && !playback.Playing, "Entry suppresses biome music while OGG loads");
@@ -34,10 +41,25 @@ internal static class DreamMusicChecks
             .Any(f => f.Name == "m_masterMusicVolume" || f.Name == "ContinousMusic"), "Dream music preserves master volume, trance ducking and continuous-music settings");
         check(!calls.Any(m => m.DeclaringType.Name == "PlayerPrefs" || m.Name == "SetSFXVolume"), "Dream music writes no saved settings or SFX volume");
         check(calls.Any(m => m.Name == "set_streamAudio") && calls.Any(m => m.Name == "Dispose") && calls.Any(m => m.Name == "Destroy"),
-            "OGG uses Unity streaming and explicitly releases request and clip resources");
+            "Local music uses Unity streaming and explicitly releases request and clip resources");
         check(controller.NestedTypes.Any(t => t.Name == "KeepLooping") && controller.NestedTypes.Any(t => t.Name == "BlockOtherTracks"),
             "Native stops and competing music starts have dream ownership guards");
+        var dispose = controller.Methods.Single(m => m.Name == "DisposeRequest");
+        check(dispose.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().Count(m => m.Name == "Dispose") == 2,
+            "World teardown disposes both independent local audio requests");
+        var release = controller.Methods.Single(m => m.Name == "ReleaseClip");
+        check(release.Body.Instructions.Select(i => i.Operand).OfType<FieldReference>().Any(f => f.Name == "campfireClip")
+            && controller.Methods.Single(m => m.Name == "IsOurClip").Body.Instructions.Select(i => i.Operand).OfType<FieldReference>().Any(f => f.Name == "campfireClip"),
+            "Harp clip participates in native source detachment and resource cleanup");
+        check(!controller.Methods.Single(m => m.Name == "FailCampfire").Body.Instructions.Select(i => i.Operand).OfType<FieldReference>()
+            .Any(f => f.Name == "failed"), "Harp failure cannot mark the dungeon track as failed");
         var manager = types.Single(t => t.Name == "DreamRunManager");
+        check(!manager.Methods.Single(m => m.Name == "Action").Body.Instructions.Select(i => i.Operand).OfType<MethodReference>()
+            .Any(m => m.DeclaringType.Name == controller.Name),
+            "Candle interaction never stops, pauses or restarts the dream music controller");
+        check(!calls.Any(m => m.DeclaringType.Name == "DreamCandleFade" || m.DeclaringType.Name == "DreamTeleportService" && m.Name == "get_CandleFade")
+            && !instructions.Select(i => i.Operand).OfType<FieldReference>().Any(f => f.Name == "CandleFade"),
+            "Candle blackout cannot suppress music playback or clear its native queue");
         check(manager.Methods.Single(m => m.Name == "ResetWorld").Body.Instructions.Select(i => i.Operand).OfType<MethodReference>()
             .Any(m => m.Name == "ResetCurrent" && m.DeclaringType.Name == controller.Name), "World teardown resets dream music before releasing the run");
         var applies = manager.Methods.Single(m => m.Name == "get_MusicApplies");

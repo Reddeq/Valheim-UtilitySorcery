@@ -33,6 +33,10 @@ namespace ReddeqsUtilitySorcery.Dreams
         private DreamLoadProfile loadProfile;
         private readonly DreamWakeSequence wakeSequence = new DreamWakeSequence();
         private DreamWakeTotem requestedTotem, spinningTotem;
+        private DreamCandle transitionCandle;
+        private Audio.SorceryAudioRegistry candleAudio;
+        private AudioSource candleSound;
+        private bool candleSoundFailed;
         private void BeginLoadProfile()
         {
             if (!DreamPreparationProfile.Enabled) return;
@@ -58,11 +62,42 @@ namespace ReddeqsUtilitySorcery.Dreams
             && room.Data.GetInt(DreamFloorManager.RevisionTag, 0) == run.revision && Inside(player.transform.position, 2);
         internal bool Inside(Vector3 point, float margin = 0) => run?.layout != null
             && run.layout.bounds.Contains(DreamFloorPlanner.Sub(point,run.region),margin);
-        internal void UseExit(bool next,ZDOID root, DreamWakeTotem totem = null)
+        internal void UseExit(bool next,ZDOID root, DreamWakeTotem totem = null, DreamCandle candle = null)
         {
             if (!CanUseContent) return;
             requestedTotem = next ? null : totem;
-            Action(next?"next":"wake",false,root);
+            Action(next?"next":"wake",false,root,candle);
+        }
+        private void RestoreDescent()
+        {
+            if (transitionCandle) transitionCandle.SetLit(true);
+            transitionCandle = null; Teleport.CandleFade.Clear();
+        }
+        private void PlayCandleBlow()
+        {
+            if (candleSoundFailed || ZNet.instance && ZNet.instance.IsDedicated()) return;
+            try
+            {
+                if (candleAudio == null)
+                {
+                    candleAudio = new Audio.SorceryAudioRegistry(log);
+                    candleAudio.Register("dream_candle_blow", "UtilitySorcery.Dreams.CandleBlow");
+                }
+                var clip = candleAudio.Resolve("dream_candle_blow");
+                if (!clip) { candleSoundFailed = true; return; }
+                if (!candleSound)
+                {
+                    // The manager outlives the old room; unloading a floor cannot
+                    // cut off this one-shot. Native AudioListener master gain applies.
+                    candleSound = gameObject.AddComponent<AudioSource>();
+                    candleSound.playOnAwake = false; candleSound.loop = false;
+                    candleSound.spatialBlend = 0; candleSound.volume = 1;
+                }
+                // AudioMan returns power gain (10^(dB/10)); AudioSource expects amplitude.
+                candleSound.PlayOneShot(clip, Mathf.Sqrt(AudioMan.GetSFXVolume()));
+            }
+            catch (Exception error)
+            { candleSoundFailed = true; log.LogWarning("[DreamCandle] Blow sound unavailable: " + error); }
         }
         internal static bool AllowsInteraction(long player, Vector3 from, Vector3 to)
         {
@@ -161,8 +196,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (checkpointFailed && context != null && !returning) { checkpointFailed = false; SuspendAndReturn(false); return; }
                 if (pending != null && Time.realtimeSinceStartup >= nextRetry)
                 {
-                    nextRetry = Time.realtimeSinceStartup + 1;
-                    Send(requestBytes);
+                    if (pendingOp == "next" && Teleport.CandleFade.Active && !Teleport.CandleFade.ReadyToSend(Time.realtimeSinceStartup))
+                        nextRetry = Time.realtimeSinceStartup;
+                    else { nextRetry = Time.realtimeSinceStartup + 1; Send(requestBytes); }
                 }
                 if (pending != null && Time.realtimeSinceStartup > deadline)
                 {
@@ -192,7 +228,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     {
                         log.LogWarning("[DreamRun] Teleport timed out; returning="+returning+" floor="+run?.floor+" seed="+run?.seed
                             +" position="+player.transform.position+" target="+Teleport.Target+" room="+Teleport.Room
-                            +" areaReady="+(ZNetScene.instance && ZNetScene.instance.IsAreaReady(Teleport.Target)));
+                            +" areaReady="+(ZNetScene.instance && ZNetScene.instance.IsAreaReady(Teleport.Target))+" readiness="+Teleport.ReadinessBlocker);
                         Teleport.Cancel(); if (returning) RetryReturn(); else SuspendAndReturn(); return;
                     }
                     if (!player.IsTeleporting() && Teleport.Ready() && Vector3.Distance(player.transform.position, Teleport.Target) < 3 && Teleport.Ready(true))
@@ -218,6 +254,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void ResetWorld()
         {
+            RestoreDescent();
+            if (candleSound) candleSound.Stop();
             ClearWake(); requestedTotem = null;
             DreamMusicController.ResetCurrent();
             DreamArenaValidationCache.Clear();
@@ -253,7 +291,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal void Consumed(Player local)
         { if (PlayerAuthority.IsLocalOwner(local)) Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.Ready); }
-        private void Request(string operation, Action<ZPackage> body = null)
+        private void Request(string operation, Action<ZPackage> body = null, float sendDelay = 0)
         {
             if (router == null || !player || pending != null) return;
             pending = Guid.NewGuid().ToString("N"); pendingOp = operation;
@@ -262,8 +300,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             requestBytes = package.GetArray(); deadline = Time.realtimeSinceStartup + DreamSettings.TransitionTimeout * 2;
             // Respect the existing server's 50ms admission throttle, including a
             // local host whose active response arrives in the ready call stack.
-            nextRetry = Time.realtimeSinceStartup + (operation == "combatReady" ? .06f : 1);
-            if (operation != "combatReady") Send(requestBytes);
+            nextRetry = Time.realtimeSinceStartup + (sendDelay > 0 ? sendDelay : operation == "combatReady" ? .06f : 1);
+            if (operation != "combatReady" && sendDelay <= 0) Send(requestBytes);
         }
         private ZPackage Packet(string op, string request)
         { var p = new ZPackage(); p.Write(op); p.Write(request); p.Write(run?.id ?? ""); p.Write(run?.revision ?? 0); return p; }
@@ -315,6 +353,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                 ClearRequest();
                 if (operation == "combatActive") return;
                 if (operation == "contentDenied") { contentPending = false; Teleport.Release(); return; }
+                if (operation == "nextDenied" || operation == "wait" && contentOperation == "next")
+                {
+                    if (contentOperation != "next") return;
+                    loadProfile?.Finish(false); loadProfile = null;
+                    RestoreDescent(); Teleport.Release(); nextSave = Time.realtimeSinceStartup + 5; return;
+                }
                 if (operation == "wait") { nextRetry = Time.realtimeSinceStartup + 5; return; }
                 if (operation == "error") { nextRetry = Time.realtimeSinceStartup + 5; Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.EntryFailed); if (context != null) SuspendAndReturn(); return; }
                 if(operation=="full")
@@ -379,7 +423,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     DreamPersistence.Store(player, run);
                     // No grant exists yet: finish all fallible installation before
                     // restoring control, then acknowledge that release to the server.
-                    Teleport.Release();
+                    RestoreDescent(); Teleport.Release();
                     loadProfile?.Finish(true); loadProfile = null;
                     Request("combatReady",p=>p.Write(Teleport.Room));
                     nextSave = Time.realtimeSinceStartup + 5; Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.SessionEntered); return;
@@ -429,6 +473,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void SuspendAndReturn(bool capture = true)
         {
             if (run == null || returning) return;
+            RestoreDescent();
             loadProfile?.Finish(false); loadProfile = null;
             Teleport.Protect(player); bedEntry.Stop(); ClearRequest();
             if (run.state == DreamRunState.DeathPending || run.state == DreamRunState.RewardPending) { BeginReturn(); return; }
@@ -438,6 +483,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void BeginReturn()
         {
+            RestoreDescent();
             ClearWake(); requestedTotem = null;
             contentPending = false;
             DreamAtmosphereController.RestoreCurrent();
@@ -514,7 +560,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             return true;
         }
-        private void Action(string operation, bool debug = false, ZDOID root = default)
+        private void Action(string operation, bool debug = false, ZDOID root = default, DreamCandle candle = null)
         {
             if (run == null || pending != null || returning || wakeSequence.Active) return;
             if ((operation == "wake" || operation == "next") && run.state != DreamRunState.Active) return;
@@ -524,7 +570,16 @@ namespace ReddeqsUtilitySorcery.Dreams
             try { Checkpoint(false); }
             catch(Exception error)
             { log.LogError("[DreamRun] Transition checkpoint failed; keeping the accepted floor: "+error); SuspendAndReturn(false); return; }
-            Request(operation, p => { p.Write(debug); p.Write(root); if (operation == "next") { p.Write(run.content?.sequence ?? 0); p.Write(run.checkpoint); p.Write(DreamCodec.Encode(run.character)); } });
+            if (operation == "next" && candle)
+            {
+                transitionCandle = candle; Teleport.CandleFade.Begin(Time.realtimeSinceStartup);
+                candle.SetLit(false); PlayCandleBlow();
+            }
+            // Give the local host a rendered black frame before synchronous server
+            // planning. This waits only for the .15 s fade, never the audio tail.
+            Request(operation, p => { p.Write(debug); p.Write(root); if (operation == "next") { p.Write(run.content?.sequence ?? 0); p.Write(run.checkpoint); p.Write(DreamCodec.Encode(run.character)); } },
+                Teleport.CandleFade.Active ? DreamCandleFade.Seconds : 0);
+            if (pending == null && Teleport.CandleFade.Active) { RestoreDescent(); Teleport.Release(); }
         }
         internal void DebugCommand(string operation)
         {
@@ -591,7 +646,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
         }
         private void Message(string token) { if (player) player.Message(MessageHud.MessageType.Center, token); }
-        private void OnDestroy() { ResetWorld(); if (Current == this) Current = null; }
+        private void OnDestroy() { ResetWorld(); candleAudio?.Dispose(); if (Current == this) Current = null; }
         [HarmonyPatch(typeof(Player), nameof(Player.Save))]
         private static class Save
         {

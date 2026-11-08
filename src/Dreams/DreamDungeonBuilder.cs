@@ -349,7 +349,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             block.transform.SetParent(parent, false); block.transform.localPosition = position; block.transform.localScale = scale;
             block.GetComponent<Renderer>().sharedMaterial = material; return block;
         }
-        internal bool Interact(Player player, bool next, DreamWakeTotem totem = null)
+        internal bool Interact(Player player, bool next, DreamWakeTotem totem = null, DreamCandle candle = null)
         {
             var manager = DreamRunManager.Current;
             if (!Ready || !manager || !manager.Active || Data.GetString(DreamFloorManager.RunTag, "") != manager.RunId
@@ -358,16 +358,19 @@ namespace ReddeqsUtilitySorcery.Dreams
             var anchor = transform.TransformPoint(next ? Layout.next : Layout.wake);
             if (Vector3.Distance(player.transform.position, anchor) > 3.5f) return false;
             if (!manager.CanUseContent) return false;
-            manager.UseExit(next, Data.m_uid, totem); return true;
+            manager.UseExit(next, Data.m_uid, totem, candle); return true;
         }
     }
     public sealed class DreamNextFloor : MonoBehaviour, Hoverable, Interactable
     {
-        private void Awake() => DreamMarkerEffects.Attach(transform, true);
+        private void Awake() { if (!GetComponent<DreamCandle>()) DreamMarkerEffects.Attach(transform, true); }
         public float GetHoverOffset() => 0;
-        public string GetHoverName() => global::Localization.instance.Localize(SorceryLocalizationKeys.Dreams.NextFloor);
-        public string GetHoverText() => DreamInteractionPrompt.Action(SorceryLocalizationKeys.Dreams.NextFloor);
-        public bool Interact(Humanoid user, bool hold, bool alt) => !hold && user is Player p && p == Player.m_localPlayer && GetComponentInParent<DreamRoom>().Interact(p, true);
+        public string GetHoverName() => global::Localization.instance.Localize(GetComponent<DreamCandle>()
+            ? SorceryLocalizationKeys.Dreams.CandleName : SorceryLocalizationKeys.Dreams.NextFloor);
+        public string GetHoverText() => GetComponent<DreamCandle>()
+            ? GetHoverName() + " — " + DreamInteractionPrompt.Action(SorceryLocalizationKeys.Dreams.CandleAction)
+            : DreamInteractionPrompt.Action(SorceryLocalizationKeys.Dreams.NextFloor);
+        public bool Interact(Humanoid user, bool hold, bool alt) => !hold && user is Player p && p == Player.m_localPlayer && GetComponentInParent<DreamRoom>().Interact(p, true, null, GetComponent<DreamCandle>());
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
     }
     public sealed class DreamExit : MonoBehaviour, Hoverable, Interactable

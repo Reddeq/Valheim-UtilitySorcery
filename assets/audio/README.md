@@ -49,3 +49,12 @@ The official full MP3 was converted to audio-only Ogg Vorbis, quality 5,
 stereo 44100 Hz. Quiet edges trimmed to source interval 0.55–198.5 s, with 20 ms / 50 ms boundary fades. Duration: 197.95 s. No normalization or synthesis; runtime playback gain: 0.75.
 See `DREAM_MUSIC_LICENSE.md` for source and output hashes. Only the OGG ships;
 Unity streams the local file without a managed full-track PCM allocation.
+
+## Campfire room music
+
+`dream_campfire_harp.wav` is the user-supplied `_style_of_harp.wav`, copied unchanged.
+PCM16 WAV, stereo, 44100 Hz, duration 82.124989 seconds.
+Source and game file SHA-256: `0D3BDAE4991BE5D6D0C1E534706C4BF3B6F645D38F990CD5CB8C9CBD1E1037AD`.
+No trimming, normalization or conversion was applied. Unity streams the DLL-relative
+`Audio/dream_campfire_harp.wav`; MusicMan uses the existing 2.5-second fades, looping,
+resume and gain 0.5 for this safe-room selection. Merchant and Craftsman keep Haldor.

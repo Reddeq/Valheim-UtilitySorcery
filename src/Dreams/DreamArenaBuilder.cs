@@ -57,9 +57,13 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (!ZNet.instance.IsDedicated()) gameObject.AddComponent<DreamArenaGrass>().Prepare(layout, Terrain, catalog);
             using (profile.Measure(DreamStage.Exits))
             {
-                var veg = UnityEngine.Object.Instantiate(rooms.Vegvisir, transform, false);
-                veg.name = "Dream arena next floor"; veg.transform.localPosition = layout.next;
-                veg.transform.localRotation = Quaternion.Euler(0, 180, 0); veg.AddComponent<DreamNextFloor>();
+                if (layout.nextProp != null) DreamExitPresentation.Prop(layout.nextProp, transform, layout.next, 180, true);
+                else
+                {
+                    var veg = UnityEngine.Object.Instantiate(rooms.Vegvisir, transform, false);
+                    veg.name = "Dream arena next floor"; veg.transform.localPosition = layout.next;
+                    veg.transform.localRotation = Quaternion.Euler(0, 180, 0); veg.AddComponent<DreamNextFloor>();
+                }
                 DreamWakeTotem.Create(transform, layout.wake, layout.wakeYaw);
             }
         }

@@ -88,6 +88,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 dungeon = null, seed = seed, floor = floor,
                 bounds = new DreamVolume { min = P(-HalfExtent, Bottom, -HalfExtent), max = P(HalfExtent, Top, HalfExtent) },
                 spawn = P(0, .2f, -43), next = P(0, .1f, 43), wake = P(3, .1f, 43) };
+            DreamExitPropCatalog.Current.Plan(layout, null);
             var terrain = DreamArenaTerrain.Build(layout);
             var random = new DreamRandom(unchecked((ulong)(uint)seed ^ ((ulong)(uint)floor << 32) ^ 0xA82D3D431C8569B1UL));
             float Unit() => random.Next(1000000) / 1000000f;
@@ -134,7 +135,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 || layout.dungeon != null || layout.generator != 0 || layout.catalog != 0 || layout.rooms != null || layout.caps != null
                 || layout.exit != 0 || layout.rejected != 0 || layout.attempt != 0
                 || layout.spawnPointVersion != 0 || layout.spawnPointHash != null || layout.nextMarker != null || layout.wakeMarker != null
-                || layout.exitPropVersion != 0 || layout.nextProp != null || layout.wakeProp != null
+                || layout.exitPropVersion != 0 && layout.exitPropVersion != DreamExitPropCatalog.CandlePresentationVersion
                 || layout.nextRoom != 0 || layout.wakeRoom != 0 || layout.nextYaw != 0 || layout.wakeYaw != 0
                 || layout.spawnRoom != 0 || layout.spawnMarker != null || layout.spawnYaw != 0
                 || a.width != 120 || a.length != 120 || a.cell != 2 || a.amplitude != 1.6f || a.wavelength != 36 || a.octaves != 3 || a.maxGradient != .55f
@@ -142,6 +143,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 || a.perimeter == null || a.perimeter.Length != 5 || layout.bounds == null
                 || !Equal(layout.bounds.min, P(-HalfExtent, Bottom, -HalfExtent)) || !Equal(layout.bounds.max, P(HalfExtent, Top, HalfExtent)))
                 throw new InvalidDataException("Unsupported or damaged arena layout.");
+            DreamExitPropCatalog.ValidateSaved(layout);
             var kinds = new HashSet<DreamArenaMarkerKind>();
             foreach (var m in a.markers)
                 if (m == null || !Enum.IsDefined(typeof(DreamArenaMarkerKind), m.kind) || !kinds.Add(m.kind)

@@ -144,8 +144,10 @@ internal static class DreamSafeRoomChecks
         check(state.Update("run", 2, null, 2.5f) == null, "Floor revision change discards the previous room immediately");
         state.Update("run", 2, DreamEncounterKind.Merchant, 3); state.Update("run", 2, DreamEncounterKind.Merchant, 3.4f);
         check(state.Update(null, 0, null, 3.5f) == null && state.Kind == null, "Wake, death, disconnect and cancelled teleport clear room selection");
-        foreach (DreamEncounterKind kind in Enum.GetValues(typeof(DreamEncounterKind)))
+        foreach (var kind in new[] { DreamEncounterKind.Merchant, DreamEncounterKind.Craftsman })
             check(DreamEncounterMusic.Asset(kind) == DreamEncounterMusic.HaldorClipId, kind + " maps to the installed vanilla Haldor asset");
+        check(DreamEncounterMusic.Asset(DreamEncounterKind.Campfire) == DreamEncounterMusic.CampfireFile,
+            "Campfire maps to the local harp recording");
         check(DreamMusicPlayback.Select(true, false, true, false) == DreamMusicSelection.CancelPending,
             "Returning to the current track cancels an obsolete queued transition");
         check(DreamMusicPlayback.Select(true, false, false, true) == DreamMusicSelection.CancelPending,

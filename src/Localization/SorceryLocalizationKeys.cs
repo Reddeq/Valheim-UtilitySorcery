@@ -115,6 +115,8 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string ExitAction = "$reddequs_dream_exit_action";
             public const string TotemName = "$reddequs_dream_totem_name";
             public const string TotemAction = "$reddequs_dream_totem_action";
+            public const string CandleName = "$reddequs_dream_candle_name";
+            public const string CandleAction = "$reddequs_dream_candle_action";
             public const string SessionEntered = "$reddequs_dream_session_entered";
             public const string SessionReturned = "$reddequs_dream_session_returned";
         }

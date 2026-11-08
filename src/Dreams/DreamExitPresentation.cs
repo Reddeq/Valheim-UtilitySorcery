@@ -12,6 +12,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             // Saved prop records remain intact; every wake presentation uses the
             // totem, including layouts created before it was introduced.
             if (!next) return DreamWakeTotem.Create(parent, position, yaw);
+            if (DreamExitPropCatalog.IsCandle(prop)) return DreamCandle.Create(parent, position, yaw);
             var prefab = Jotunn.Managers.PrefabManager.Instance.GetPrefab(prop.prefab);
             if (!prefab) throw new InvalidOperationException("Dream exit prefab unavailable: " + prop.prefab);
             var root = new GameObject("Dream next floor");

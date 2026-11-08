@@ -15,19 +15,14 @@ internal static class DreamWakeChecks
         {
             var layout = DreamFloorPlanner.GenerateAuthored(seed, 1, markers);
             DreamFloorPlanner.Validate(layout);
-            check(layout.exitPropVersion == 2 && DreamExitPropCatalog.IsTotem(layout.wakeProp),
+            check(layout.exitPropVersion == DreamExitPropCatalog.CandlePresentationVersion && DreamExitPropCatalog.IsTotem(layout.wakeProp),
                 "New authored floor uses saved wake totem: seed=" + seed);
-            // Reproduce the old first draw independently: replacing wake must not
-            // alter the next-floor prop, its random stream, or either authored pose.
-            var random = markers.Random(layout, 0xC6BC279692B5CC83UL, catalog.version);
-            int ticket = random.Next(catalog.entries.Sum(e => e.weight));
-            var expected = catalog.entries.OrderBy(e => e.id, StringComparer.Ordinal).First(e => (ticket -= e.weight) < 0);
-            check(DreamCodec.Encode(layout.nextProp) == DreamCodec.Encode(expected), "Next-floor weighted choice is unchanged: seed=" + seed);
+            check(DreamExitPropCatalog.IsCandle(layout.nextProp), "Next-floor presentation is the candle: seed=" + seed);
             var before = DreamCodec.Encode(layout);
             catalog.Plan(layout, markers);
             check(before == DreamCodec.Encode(layout), "Totem planning is deterministic and preserves marker poses: seed=" + seed);
             var invalid = DreamCodec.Copy(layout); invalid.wakeProp = DreamCodec.Copy(layout.nextProp);
-            try { DreamExitPropCatalog.ValidateSaved(invalid); throw new Exception("Invalid v2 wake prop accepted"); }
+            try { DreamExitPropCatalog.ValidateSaved(invalid); throw new Exception("Invalid wake prop accepted"); }
             catch (InvalidDataException) { check(true, "New presentation revision refuses a random wake prop"); }
         }
         foreach (int version in new[] { 10, 11, 12 })

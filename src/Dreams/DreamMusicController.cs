@@ -35,9 +35,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         private bool safeFailed;
         private float safeDeadline;
         private readonly DreamSafeRoomMusicState safeRoom = new DreamSafeRoomMusicState();
-        private AudioClip clip;
-        private UnityWebRequest request;
-        private bool attempted, failed, issuing, ownsDuck;
+        private AudioClip clip, campfireClip;
+        private UnityWebRequest request, campfireRequest;
+        private bool attempted, failed, campfireFailed, issuing, ownsDuck;
         private float duckBaseline;
         private UnityEngine.Audio.AudioMixer duckMixer;
         private bool Active => DreamRunManager.Current && DreamRunManager.Current.MusicApplies;
@@ -64,52 +64,100 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var reference = new SoftReference<AudioClip>(asset); reference.LoadAsync(); safeClips.Add(id, reference);
             }
             safeDeadline = Time.realtimeSinceStartup + 15;
-            var path = Path.Combine(Path.GetDirectoryName(typeof(DreamMusicController).Assembly.Location), TrackFile);
-            if (!File.Exists(path)) { Fail("missing local file: " + path); return; }
+            request = BeginRequest(TrackFile, AudioType.OGGVORBIS, out var error);
+            if (error != null) Fail(error);
+            campfireRequest = BeginRequest(DreamEncounterMusic.CampfireFile, AudioType.WAV, out error);
+            if (error != null) FailCampfire(error);
+        }
+        private static UnityWebRequest BeginRequest(string relativePath, AudioType type, out string error)
+        {
+            error = null;
+            var path = Path.Combine(Path.GetDirectoryName(typeof(DreamMusicController).Assembly.Location), relativePath);
+            if (!File.Exists(path)) { error = "missing local file: " + path; return null; }
+            UnityWebRequest loading = null;
             try
             {
-                request = UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri, AudioType.OGGVORBIS);
-                request.timeout = 15;
-                ((DownloadHandlerAudioClip)request.downloadHandler).streamAudio = true;
-                request.SendWebRequest();
+                loading = UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri, type);
+                loading.timeout = 15;
+                ((DownloadHandlerAudioClip)loading.downloadHandler).streamAudio = true;
+                loading.SendWebRequest();
+                return loading;
             }
-            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is ArgumentException || error is InvalidOperationException)
-            { Fail(error.Message); DisposeRequest(); }
+            catch (Exception failure) when (failure is IOException || failure is UnauthorizedAccessException || failure is ArgumentException || failure is InvalidOperationException)
+            { error = failure.Message; loading?.Dispose(); return null; }
+        }
+        private static bool PollRequest(ref UnityWebRequest loading, out AudioClip loaded, out string error)
+        {
+            loaded = null; error = null;
+            if (loading == null || !loading.isDone) return false;
+            try
+            {
+                if (loading.result != UnityWebRequest.Result.Success) { error = loading.error ?? "Audio request failed"; return false; }
+                loaded = DownloadHandlerAudioClip.GetContent(loading);
+                if (!loaded || loaded.loadState == AudioDataLoadState.Failed)
+                {
+                    error = "Audio decoder rejected the track";
+                    if (loaded) Destroy(loaded);
+                    loaded = null; return false;
+                }
+                return true;
+            }
+            catch (Exception failure) when (failure is InvalidOperationException || failure is ArgumentException || failure is UnityException)
+            {
+                error = "Audio loading failed: " + failure.Message;
+                if (loaded) Destroy(loaded);
+                loaded = null; return false;
+            }
+            finally { loading.Dispose(); loading = null; }
         }
         private void PollLoad()
         {
-            if (request == null || !request.isDone) return;
-            try
+            if (PollRequest(ref request, out var loaded, out var error))
             {
-                if (request.result != UnityWebRequest.Result.Success) { Fail(request.error); return; }
-                clip = DownloadHandlerAudioClip.GetContent(request);
-                if (!clip || clip.loadState == AudioDataLoadState.Failed) { Fail("OGG decoder rejected the track"); return; }
-                clip.name = "UtilitySorcery.Dreams.TheNorthernPath";
+                clip = loaded; clip.name = "UtilitySorcery.Dreams.TheNorthernPath";
                 track = new MusicMan.NamedMusic { m_name = clip.name, m_clips = new[] { clip }, m_volume = 0.75f,
                     m_fadeInTime = FadeSeconds, m_loop = true, m_resume = true, m_enabled = true, m_ambientMusic = false };
             }
-            catch (Exception error) when (error is InvalidOperationException || error is ArgumentException || error is UnityException)
-            { Fail("OGG loading failed: " + error.Message); }
-            finally { DisposeRequest(); }
+            if (error != null) Fail(error);
+            if (PollRequest(ref campfireRequest, out loaded, out error))
+            {
+                campfireClip = loaded; campfireClip.name = "UtilitySorcery.Dreams.CampfireHarp";
+                safeTracks.Add(DreamEncounterMusic.CampfireFile, new MusicMan.NamedMusic { m_name = campfireClip.name,
+                    m_clips = new[] { campfireClip }, m_volume = .5f, m_fadeInTime = FadeSeconds, m_loop = true,
+                    m_resume = true, m_enabled = true, m_ambientMusic = false });
+            }
+            if (error != null) FailCampfire(error);
+        }
+        private void FailCampfire(string reason)
+        {
+            if (!campfireFailed) log.LogWarning("[DreamMusic] Campfire harp unavailable; campfire rooms retain the dungeon track: " + reason);
+            campfireFailed = true;
         }
         private void Fail(string reason)
         {
             if (!failed) log.LogWarning("[DreamMusic] The Northern Path unavailable; dungeon music will remain silent: " + reason);
             failed = true;
         }
-        private void DisposeRequest() { request?.Dispose(); request = null; }
+        private void DisposeRequest()
+        { request?.Dispose(); request = null; campfireRequest?.Dispose(); campfireRequest = null; }
         private void Select(MusicMan music)
         {
             if (owner != music) { Detach(); owner = music; }
             if (clip && clip.loadState == AudioDataLoadState.Failed) Fail("OGG streaming failed");
+            if (campfireClip && campfireClip.loadState == AudioDataLoadState.Failed) FailCampfire("WAV streaming failed");
             if (!safeFailed)
             {
+                bool missingNative = false;
                 foreach (var entry in safeClips)
-                    if (!safeTracks.ContainsKey(entry.Key) && entry.Value.IsLoaded && entry.Value.Asset)
+                {
+                    if (safeTracks.ContainsKey(entry.Key)) continue;
+                    if (entry.Value.IsLoaded && entry.Value.Asset)
                         safeTracks.Add(entry.Key, new MusicMan.NamedMusic { m_name = "UtilitySorcery.Dreams.Safe." + entry.Key,
                             m_clips = new[] { entry.Value.Asset }, m_volume = .5f, m_fadeInTime = FadeSeconds, m_loop = true,
                             m_resume = true, m_enabled = true, m_ambientMusic = false });
-                if (safeTracks.Count != safeClips.Count && Time.realtimeSinceStartup >= safeDeadline)
+                    else missingNative = true;
+                }
+                if (missingNative && Time.realtimeSinceStartup >= safeDeadline)
                 { safeFailed = true; log.LogWarning("[DreamMusic] Native encounter clip unavailable; affected safe rooms retain the dungeon track."); }
             }
             var manager = DreamRunManager.Current;
@@ -118,7 +166,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             var kind = safeRoom.Update(Active && run != null ? run.id : null, run?.revision ?? 0, candidate, Time.realtimeSinceStartup);
             var selected = track;
             var assetId = kind.HasValue ? DreamEncounterMusic.Asset(kind.Value) : null;
-            if (assetId != null && safeTracks.TryGetValue(assetId, out var safeTrack)) selected = safeTrack;
+            if (assetId != null && (assetId != DreamEncounterMusic.CampfireFile || !campfireFailed)
+                && safeTracks.TryGetValue(assetId, out var safeTrack)) selected = safeTrack;
             bool ready = selected != null && (selected != track || clip && clip.loadState != AudioDataLoadState.Failed);
             var source = Source(music);
             bool stopped = CurrentMusic(music) == null && QueuedMusic(music) == null && (!source || !source.isPlaying);
@@ -179,15 +228,17 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (LastMusic(owner) != null && (LastMusic(owner) == track || safeTracks.ContainsValue(LastMusic(owner)))) LastMusic(owner) = null;
             }
             if (clip) Destroy(clip);
-            clip = null; track = null; safeTracks.Clear();
+            if (campfireClip) Destroy(campfireClip);
+            clip = campfireClip = null; track = null; safeTracks.Clear();
             foreach (var reference in safeClips.Values) reference.Release();
             safeClips.Clear(); safeFailed = false; safeRoom.Clear();
+            campfireFailed = false;
             if (!failed) attempted = false;
         }
         private bool IsOurClip(AudioClip value)
         {
             if (!value) return false;
-            if (value == clip) return true;
+            if (value == clip || value == campfireClip) return true;
             foreach (var reference in safeClips.Values) if (reference.IsLoaded && value == reference.Asset) return true;
             return false;
         }
