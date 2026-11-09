@@ -13,11 +13,15 @@
   "reddequs_dream_candle_name": "Свеча",
   "reddequs_dream_candle_action": "Погрузиться глубже",
   "reddequs_dream_session_entered": "Вы вошли в сновидение.",
-  "reddequs_dream_session_returned": "Вы пробудились.",
+  "reddequs_dream_session_returned": "Вы вернулись из сновидения.",
   "reddequs_effect_dreaming_name": "Сонливость",
   "reddequs_dream_ready": "Воспользуйтесь кроватью, чтобы войти в сновидение.",
   "reddequs_dream_resume": "Продолжить сновидение",
-  "reddequs_dream_floor": "Сновидение • Этаж {0} • Временные Фрагменты: {1}",
-  "reddequs_dream_death": "Вы погибли во сне. Незакреплённые Фрагменты потеряны. Действует обычный штраф навыков.",
-  "reddequs_dream_regions_full": "Свободных областей сновидений не осталось."
+  "reddequs_dream_floor": "Сновидение • Этаж {0} • Найдено фрагментов: {1}",
+  "reddequs_dream_death": "Вы погибли во сне. Найденные фрагменты потеряны. Действует обычный штраф навыков.",
+  "reddequs_dream_regions_full": "Свободных областей сновидений не осталось.",
+  "reddequs_dream_fragment_name": "Фрагмент тайного знания",
+  "reddequs_dream_fragment_description": "Сохранится при пробуждении через волчок. Теряется при смерти во сне.",
+  "reddequs_dream_reward": "Вынесено фрагментов тайного знания: {0}.",
+  "reddequs_dream_trial_locked": "Сначала завершите испытание"
 }

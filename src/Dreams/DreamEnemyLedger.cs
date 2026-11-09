@@ -4,16 +4,26 @@ namespace ReddeqsUtilitySorcery.Dreams
 {
     internal static class DreamEnemyLedger
     {
-        internal static bool Retire(DreamRun run, int floor, int revision, string enemy)
+        internal static bool Retire(DreamRun run, int floor, int revision, string enemy, DreamPoint? position = null)
         {
             var target = run.floor == floor && run.revision == revision ? run : run.previousFloor;
             if (target == null || target.floor != floor || target.revision != revision) return false;
             var state = target.content?.enemies?.Find(e => e.id == enemy);
-            if (state == null || state.dead) return false;
+            if (state == null || state.dead || state.wave > 0 && !state.spawned) return false;
             state.dead = true;
             target.objects.RemoveAll(o => o.enemy == enemy);
+            int amount = target.content.challenge?.boss == true ? target.content.challenge.bossFragments ?? 0 : DreamFragments.Roll(target, state);
+            if (amount > 0)
+            {
+                if (target.content.fragmentDrops == null) target.content.fragmentDrops = new System.Collections.Generic.List<DreamFind>();
+                var point = position ?? state.position;
+                if (!point.Finite || !target.layout.bounds.Contains(point, 0)) point = state.position;
+                target.content.fragmentDrops.Add(new DreamFind { id = "drop-" + state.id, prefab = DreamFragments.Prefab,
+                    amount = amount, position = point, room = state.room, tier = 1 });
+            }
+            target.content.challenge?.OnDeath(target.content);
             return true;
         }
-        internal static bool Alive(DreamRun run, string enemy) => run.content?.enemies?.Any(e => e.id == enemy && !e.dead) == true;
+        internal static bool Alive(DreamRun run, string enemy) => run.content?.enemies?.Any(e => e.id == enemy && !e.dead && (e.wave == 0 || e.spawned)) == true;
     }
 }

@@ -12,6 +12,7 @@ namespace ReddeqsUtilitySorcery.Core
             public const string TremblingNeckTail = "ReddeqUS_TremblingNeckTail";
             public const string SorceryDust = "ReddeqUS_SorceryDust";
             public const string DreamPotion = "ReddeqUS_DreamPotion";
+            public const string DreamFragment = "ReddeqUS_DreamFragment";
         }
 
         public static class Creatures

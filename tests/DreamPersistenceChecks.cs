@@ -81,13 +81,13 @@ internal static class DreamPersistenceChecks
         var hardDeath = player.Methods.Single(m => m.Name == "HardDeath");
         check(hardDeath.Body.Instructions.Select(i => i.Operand).OfType<FieldReference>().Any(f => f.Name == "m_hardDeathCooldown"),
             "Installed native death protection uses the same cooldown tested by dream settlement");
-        run.state = DreamRunState.Active; run.fragments = 0; run.character.health = 25;
-        run.fragments=1; // Existing earned rewards survive; v0.2 creates no new rewards.
+        run.state = DreamRunState.Active; run.rewardFragments = 0; run.character.health = 25;
+        run.rewardFragments=0; // Physical fragments remain solely in the encoded inventory until wake.
         check(!mod.MainModule.Types.Single(t=>t.Name=="DreamRunRules").Methods.Any(m=>m.Name=="ClaimFloor"), "Empty procedural floors cannot mint Fragments");
         var nextState = DreamCodec.Copy(run.character); var oldSeed = run.seed;
         DreamRunRules.Advance(run, nextState, run.checkpoint + 1);
-        check(run.floor == 2 && run.revision == 2 && !run.floorClaimed && run.fragments == 1,
-            "Next floor advances its revision and preserves unclaimed run Fragments");
+        check(run.floor == 2 && run.revision == 2 && run.rewardFragments == 0,
+            "Next floor advances its revision without minting a separate fragment balance");
         check(run.character.inventory == nextState.inventory && run.seed != oldSeed && run.state == DreamRunState.Entering,
             "Next floor preserves embodiment inventory and has its own seed");
         run.region=DreamFloorPlanner.P(0,5000,0);

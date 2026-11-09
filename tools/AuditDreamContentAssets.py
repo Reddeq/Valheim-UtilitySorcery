@@ -10,6 +10,7 @@ catalogs = Path(__file__).resolve().parents[1] / "assets/dreams"
 names = {e["prefab"] for file in ("enemies.json", "exit_props.json")
          for e in json.loads((catalogs / file).read_text())["entries"]}
 names.update(("Greyling_ragdoll", "Neck_Ragdoll"))
+names.update(sys.argv[2:])
 manifest_text = (base / "manifest_extended").read_text()
 manifest = re.findall(r"- asset ID: (\w+)\s+bundle: (\w+)\s+path in bundle: ([^\r\n]+)",
                       manifest_text)

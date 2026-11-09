@@ -24,6 +24,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static bool SameInstance(string run, int floor, int revision, string other, int otherFloor, int otherRevision)
             => run == other && floor == otherFloor && revision == otherRevision;
+        internal static bool EnemyPairAllowed(bool sameInstance, bool arena) => sameInstance && !arena;
+        internal static bool IsArenaEnemy(ZDO data) => IsEnemy(data) && data.GetBool(SorceryZdoKeys.Dream.Arena, false);
         internal static bool CombatEnabled(ZDO data) => data != null && DreamCombatState.Enabled(data.GetString(DreamFloorManager.RunTag,""),
             data.GetInt(DreamFloorManager.FloorTag,0),data.GetInt(DreamFloorManager.RevisionTag,0));
         internal static bool CanFight(ZDO data) => CombatEnabled(data) && DreamRoom.EnemyGeometryReady(data)
@@ -43,6 +45,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             bool leftEnemy=IsEnemy(left), rightEnemy=IsEnemy(right);
             if (!leftEnemy && !rightEnemy) return true;
             if (leftEnemy && !CanFight(left) || rightEnemy && !CanFight(right)) return false;
+            if (leftEnemy && rightEnemy) return EnemyPairAllowed(SameInstance(
+                left.GetString(DreamFloorManager.RunTag,""), left.GetInt(DreamFloorManager.FloorTag,0), left.GetInt(DreamFloorManager.RevisionTag,0),
+                right.GetString(DreamFloorManager.RunTag,""), right.GetInt(DreamFloorManager.FloorTag,0), right.GetInt(DreamFloorManager.RevisionTag,0)),
+                IsArenaEnemy(left) || IsArenaEnemy(right));
             if (!leftEnemy) { var swap = left; left = right; right = swap; b = a; }
             if (!b && right == null) return true;
             if (b is Player player)
@@ -63,6 +69,9 @@ namespace ReddeqsUtilitySorcery.Dreams
             private static void Postfix(Character __instance)
             {
                 if (!IsEnemy(Data(__instance))) return;
+                // A dream boss uses native combat without setting ordinary-world
+                // progression keys or starting its world event after defeat.
+                __instance.m_defeatSetGlobalKey = ""; __instance.m_bossEvent = ""; __instance.m_dreamCinematic = "";
                 DisableDrops(__instance.gameObject);
                 if (!__instance.GetComponent<DreamEnemyGuard>()) __instance.gameObject.AddComponent<DreamEnemyGuard>();
             }
@@ -79,12 +88,19 @@ namespace ReddeqsUtilitySorcery.Dreams
         [HarmonyPatch(typeof(Character), "OnDeath")]
         private static class Death
         {
-            private static void Prefix(Character __instance, out DreamSpawnScope.Stamp __state)
+            private static bool Prefix(Character __instance, out DreamSpawnScope.Stamp __state)
             {
                 __state = DreamSpawnScope.Current;
-                if (!IsEnemy(Data(__instance))) return;
+                var data = Data(__instance);
+                if (!IsEnemy(data)) return true;
                 DisableDrops(__instance.gameObject);
+                if (data.GetString(SorceryZdoKeys.Dream.Enemy, "").Length > 0)
+                {
+                    var death = __instance.GetComponent<DreamEnemyDeath>() ?? __instance.gameObject.AddComponent<DreamEnemyDeath>();
+                    if (!death.Permit()) return false;
+                }
                 DreamSpawnScope.Begin(DreamSpawnScope.Source(__instance));
+                return true;
             }
             private static Exception Finalizer(DreamSpawnScope.Stamp __state, Exception __exception)
             { DreamSpawnScope.End(__state); return __exception; }
@@ -104,6 +120,29 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             private static bool Prefix(Character __0, Character __1, ref bool __result)
             { if (Allows(__0,__1)) return true; __result = false; return false; }
+        }
+        [HarmonyPatch(typeof(MonsterAI), "UpdateTarget")]
+        private static class ArenaTarget
+        {
+            private static readonly AccessTools.FieldRef<MonsterAI, Character> Target = AccessTools.FieldRefAccess<MonsterAI, Character>("m_targetCreature");
+            private static readonly AccessTools.FieldRef<MonsterAI, Vector3> Position = AccessTools.FieldRefAccess<MonsterAI, Vector3>("m_lastKnownTargetPos");
+            private static readonly AccessTools.FieldRef<MonsterAI, float> SinceSensed = AccessTools.FieldRefAccess<MonsterAI, float>("m_timeSinceSensedTargetCreature");
+            private static readonly AccessTools.FieldRef<MonsterAI, bool> AtPosition = AccessTools.FieldRefAccess<MonsterAI, bool>("m_beenAtLastPos");
+            private static readonly AccessTools.FieldRef<MonsterAI, StaticTarget> Static = AccessTools.FieldRefAccess<MonsterAI, StaticTarget>("m_targetStatic");
+            private static void Postfix(MonsterAI __instance, ref bool canHearTarget)
+            {
+                var guard = __instance.GetComponent<DreamEnemyGuard>();
+                var player = guard ? guard.ArenaPlayer : null;
+                if (!player) return;
+                __instance.m_enableHuntPlayer = true; __instance.m_attackPlayerObjects = false;
+                if (!__instance.HuntPlayer()) __instance.SetHuntPlayer(true);
+                if (!__instance.IsAlerted()) __instance.Alert();
+                Target(__instance) = player; Position(__instance) = player.transform.position;
+                SinceSensed(__instance) = 0; AtPosition(__instance) = false; Static(__instance) = null;
+                // Awareness supplies the current position; native sight and attack
+                // checks still decide whether an attack can hit through an obstacle.
+                canHearTarget = true;
+            }
         }
         [HarmonyPatch(typeof(Character), "RPC_Damage")]
         private static class Damage
@@ -144,11 +183,55 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
         }
     }
+    // Keep the native dying creature/ZDO until the server has observed zero health
+    // and durably committed its tombstone. Retries are nonblocking and idempotent.
+    internal sealed class DreamEnemyDeath : MonoBehaviour
+    {
+        private static readonly MethodInfo NativeDeath = AccessTools.DeclaredMethod(typeof(Character), "OnDeath");
+        private ZNetView view;
+        private Character character;
+        private bool pending, accepted, finished;
+        private float retry;
+        private void Awake() { view = GetComponent<ZNetView>(); character = GetComponent<Character>(); }
+        internal bool Permit()
+        {
+            if (finished || !view || !view.IsValid() || !view.IsOwner() || !character || character.GetHealth() > 0) return false;
+            if (accepted) { finished = true; return true; }
+            pending = true; Send(); return false;
+        }
+        private void Send()
+        {
+            if (Time.realtimeSinceStartup < retry || ZRoutedRpc.instance == null) return;
+            retry = Time.realtimeSinceStartup + .5f;
+            long server = ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance.GetServerPeer()?.m_uid ?? 0;
+            if (server == 0) return;
+            ZDOMan.instance.ForceSendZDO(server, view.GetZDO().m_uid);
+            ZRoutedRpc.instance.InvokeRoutedRPC(server, SorceryRpcIds.DreamRun.EnemyDeath, view.GetZDO().m_uid);
+        }
+        private void Update()
+        {
+            if (!pending || finished || !view || !view.IsValid() || !view.IsOwner()) return;
+            if (accepted) NativeDeath.Invoke(character, null);
+            else Send();
+        }
+        internal static void Acknowledge(long sender, ZDOID id)
+        {
+            if (!ZNet.instance || !ZNetScene.instance) return;
+            long server = ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance.GetServerPeer()?.m_uid ?? 0;
+            if (sender != server) return;
+            var instance = ZNetScene.instance.FindInstance(id);
+            var death = instance ? instance.GetComponent<DreamEnemyDeath>() : null;
+            if (death && death.pending && death.view.IsValid() && death.view.IsOwner() && death.character.GetHealth() <= 0)
+                death.accepted = true;
+        }
+    }
     internal sealed class DreamEnemyGuard : MonoBehaviour
     {
         private ZNetView view;
         private Rigidbody body;
         private bool held, originalKinematic;
+        private Player arenaPlayer;
+        private float nextPlayerSearch;
         private void Awake()
         {
             view = GetComponent<ZNetView>(); body = GetComponent<Rigidbody>();
@@ -156,6 +239,19 @@ namespace ReddeqsUtilitySorcery.Dreams
             Hold(!Prepared);
         }
         internal bool Prepared => view && view.IsValid() && DreamEnemyRuntime.CanFight(view.GetZDO());
+        internal Player ArenaPlayer
+        {
+            get
+            {
+                if (!Prepared || !view.IsOwner() || !DreamEnemyRuntime.IsArenaEnemy(view.GetZDO())) return null;
+                if (view.GetZDO().GetString(SorceryZdoKeys.Dream.Enemy, "").Length == 0) return null;
+                long id = view.GetZDO().GetLong(SorceryZdoKeys.Dream.EnemyPlayer, 0);
+                if ((!arenaPlayer || arenaPlayer.GetPlayerID() != id) && Time.realtimeSinceStartup >= nextPlayerSearch)
+                { nextPlayerSearch = Time.realtimeSinceStartup + .5f; arenaPlayer = Player.GetPlayer(id); }
+                return arenaPlayer && !arenaPlayer.IsDead() && arenaPlayer.GetHealth() > 0
+                    && DreamEnemyRuntime.Allows(GetComponent<Character>(), arenaPlayer) ? arenaPlayer : null;
+            }
+        }
         private void FixedUpdate() => Hold(!Prepared);
         private void Hold(bool value)
         {

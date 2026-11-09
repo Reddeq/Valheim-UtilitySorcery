@@ -99,6 +99,10 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Dreams
         {
+            public const string FragmentName = "$reddequs_dream_fragment_name";
+            public const string FragmentDescription = "$reddequs_dream_fragment_description";
+            public const string Reward = "$reddequs_dream_reward";
+            public const string TrialLocked = "$reddequs_dream_trial_locked";
             public const string MarkerTypesTitle = "$reddequs_dream_marker_types_title";
             public const string MarkerTypesHint = "$reddequs_dream_marker_types_hint";
             public const string MarkerTypesMinimum = "$reddequs_dream_marker_types_minimum";

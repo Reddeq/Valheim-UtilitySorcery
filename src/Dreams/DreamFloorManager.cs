@@ -109,20 +109,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 zdo.Deserialize(new ZPackage(Convert.FromBase64String(saved.data)));
                 zdo.SetPosition(saved.position); Tag(zdo, run); Track(zdo);
             }
-            if (run.content?.enemies != null)
-                foreach (var enemy in run.content.enemies.Where(e => !e.dead && !restoredEnemies.Contains(e.id)))
-                {
-                    var prefab = ZNetScene.instance.GetPrefab(enemy.prefab);
-                    if (!prefab || !prefab.GetComponent<Character>() || !prefab.GetComponent<MonsterAI>() || !prefab.GetComponent<CharacterDrop>())
-                        throw new InvalidOperationException("Vanilla dream enemy prefab unavailable: " + enemy.prefab);
-                    // The server creates native network data once. ZNetScene instantiates
-                    // the real creature on the peers that load this region; normal AI ownership applies.
-                    var zdo = ZDOMan.instance.CreateNewZDO(DreamFloorPlanner.Add(run.region,enemy.position),enemy.prefab.GetStableHashCode());
-                    zdo.SetPrefab(enemy.prefab.GetStableHashCode()); zdo.Persistent = true; zdo.SetType(ZDO.ObjectType.Default);
-                    zdo.SetRotation(Quaternion.Euler(0,enemy.yaw,0)); Tag(zdo,run);
-                    zdo.Set(SorceryZdoKeys.Dream.Enemy,enemy.id); zdo.Set(SorceryZdoKeys.Dream.EnemyPlayer,run.player);
-                    zdo.Set(SorceryZdoKeys.Dream.NoDrops,true); Track(zdo);
-                }
+            EnsureEnemies(run);
             room.Set(CompleteTag, true); roots[run.id+":"+run.revision]=room.m_uid;
             if (run.layout.kind == DreamFloorKind.Arena)
                 UnityEngine.Debug.Log("[DreamArena] run=" + run.id + " floor=" + run.floor + " seed=" + run.seed
@@ -135,6 +122,25 @@ namespace ReddeqsUtilitySorcery.Dreams
                 +" attempt="+run.layout.attempt+" fallback=none");
             return room;
         }
+        internal void EnsureEnemies(DreamRun run)
+        {
+            var existing = new HashSet<string>(Objects(run).Where(z => z.GetInt(FloorTag, 0) == run.floor
+                && z.GetInt(RevisionTag, 0) == run.revision).Select(z => z.GetString(SorceryZdoKeys.Dream.Enemy, "")));
+            if (run.content?.enemies != null)
+                foreach (var enemy in run.content.enemies.Where(e => !e.dead && (e.wave == 0 || e.spawned) && !existing.Contains(e.id)))
+                {
+                    var prefab = ZNetScene.instance.GetPrefab(enemy.prefab);
+                    if (!prefab || !prefab.GetComponent<Character>() || !prefab.GetComponent<MonsterAI>() || !prefab.GetComponent<CharacterDrop>())
+                        throw new InvalidOperationException("Vanilla dream enemy prefab unavailable: " + enemy.prefab);
+                    // The server creates native network data once. ZNetScene instantiates
+                    // the real creature on the peers that load this region; normal AI ownership applies.
+                    var zdo = ZDOMan.instance.CreateNewZDO(DreamFloorPlanner.Add(run.region,enemy.position),enemy.prefab.GetStableHashCode());
+                    zdo.SetPrefab(enemy.prefab.GetStableHashCode()); zdo.Persistent = true; zdo.SetType(ZDO.ObjectType.Default);
+                    zdo.SetRotation(Quaternion.Euler(0,enemy.yaw,0)); Tag(zdo,run);
+                    zdo.Set(SorceryZdoKeys.Dream.Enemy,enemy.id); zdo.Set(SorceryZdoKeys.Dream.EnemyPlayer,run.player);
+                    zdo.Set(SorceryZdoKeys.Dream.NoDrops,true); Track(zdo);
+                }
+        }
         internal void PublishContent(DreamRun run)
         {
             if (roots.TryGetValue(run.id + ":" + run.revision, out var id))
@@ -142,6 +148,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static void Tag(ZDO zdo, DreamRun run)
         { zdo.Set(RunTag, run.id); zdo.Set(FloorTag, run.floor); zdo.Set(RevisionTag, run.revision);
+            zdo.Set(SorceryZdoKeys.Dream.Arena, run.layout.kind == DreamFloorKind.Arena);
             zdo.Set(OriginTag, (Vector3)run.region);
             zdo.Set(SorceryZdoKeys.Dream.BoundsMin,(Vector3)run.layout.bounds.min);
             zdo.Set(SorceryZdoKeys.Dream.BoundsMax,(Vector3)run.layout.bounds.max); }
@@ -158,8 +165,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                     // Health may arrive before the owner's destruction message.
                     // A checkpoint must not preserve that dying creature as alive.
                     if (enemy.Length > 0 && zdo.GetFloat(ZDOVars.s_health,float.MaxValue) <= 0)
-                        DreamEnemyLedger.Retire(checkpoint,run.floor,run.revision,enemy);
-                    if (enemy.Length == 0 || !DreamEnemyLedger.Alive(checkpoint,enemy)) continue;
+                        DreamEnemyLedger.Retire(checkpoint,run.floor,run.revision,enemy, DreamFloorPlanner.Sub(zdo.GetPosition(),run.region));
+                    if (enemy.Length > 0 && !DreamEnemyLedger.Alive(checkpoint,enemy)) continue;
                 }
                 var data = new ZPackage(); zdo.Serialize(data);
                 saved.Add(new DreamObjectState { prefab = zdo.GetPrefab(), position = zdo.GetPosition(), data = Convert.ToBase64String(data.GetArray()),

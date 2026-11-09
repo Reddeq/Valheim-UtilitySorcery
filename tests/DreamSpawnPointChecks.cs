@@ -173,7 +173,7 @@ internal static class DreamSpawnPointChecks
         {
             var later=DreamFloorPlanner.GenerateAuthored(laterSeed,floor,catalog);var content=DreamAuthoredContent.Generate(later,catalog);
             DreamFloorContent.Validate(content,later);
-            check(content.finds.All(f=>!f.guaranteed && f.tier<=DreamLootCatalog.Current.Tier(floor).level),"Authored higher-floor loot retains technology limits: "+floor+"/"+laterSeed);
+            check(content.finds.All(f=>!f.guaranteed && f.tier<=DreamLootCatalog.Current.Tier(floor).level+(f.nextTier?1:0)),"Authored higher-floor loot retains technology limits: "+floor+"/"+laterSeed);
         }
         var directory=Path.Combine(Path.GetTempPath(),"DreamMarkerChecks-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);

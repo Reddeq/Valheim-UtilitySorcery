@@ -13,11 +13,15 @@
   "reddequs_dream_candle_name": "Candle",
   "reddequs_dream_candle_action": "Descend deeper",
   "reddequs_dream_session_entered": "You have entered a dream.",
-  "reddequs_dream_session_returned": "You have awakened.",
+  "reddequs_dream_session_returned": "You returned from the dream.",
   "reddequs_effect_dreaming_name": "Drowsiness",
   "reddequs_dream_ready": "Use a bed to enter a dream.",
   "reddequs_dream_resume": "Resume dream",
-  "reddequs_dream_floor": "Dream • Floor {0} • Temporary Fragments: {1}",
-  "reddequs_dream_death": "You died in the dream. Unclaimed Fragments are lost. Native skill loss applies.",
-  "reddequs_dream_regions_full": "No free dream regions remain."
+  "reddequs_dream_floor": "Dream • Floor {0} • Fragments found: {1}",
+  "reddequs_dream_death": "You died in the dream. Collected fragments are lost. The normal skill penalty applies.",
+  "reddequs_dream_regions_full": "No free dream regions remain.",
+  "reddequs_dream_fragment_name": "Fragment of Arcane Knowledge",
+  "reddequs_dream_fragment_description": "Kept when awakening through a spinning top. Lost on death in a dream.",
+  "reddequs_dream_reward": "Fragments of Arcane Knowledge recovered: {0}.",
+  "reddequs_dream_trial_locked": "Complete the trial first"
 }

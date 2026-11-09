@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "arenas": [
+    { "firstFloor": 1, "lastFloor": 0, "growthPerTenFloors": 1,
+      "waves": [
+        [ { "prefab": "Greyling", "count": 3 } ],
+        [ { "prefab": "Greyling", "count": 4 } ],
+        [ { "prefab": "Greyling", "count": 3 }, { "prefab": "Neck", "count": 2 } ]
+      ] }
+  ],
+  "bosses": [
+    { "floor": 10, "prefab": "Eikthyr", "fragments": 10 },
+    { "floor": 20, "prefab": "gd_king", "fragments": null }
+  ]
+}

@@ -40,7 +40,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     || item.m_quality < 1 || item.m_quality > item.m_shared.m_maxQuality
                     || !item.m_customData.TryGetValue(DreamItemBoundary.ItemTag, out var tag) || tag != run)
                     throw new FormatException("Invalid or foreign dream transaction item.");
-            DreamItemBoundary.Bind(inventory, run);
+            DreamItemBoundary.Bind(inventory, run, state.inventoryLootRows);
             return inventory;
         }
         internal static bool Grant(Inventory inventory, string run, string prefabName, int amount)
@@ -48,10 +48,19 @@ namespace ReddeqsUtilitySorcery.Dreams
             var prefab = ObjectDB.instance.GetItemPrefab(prefabName);
             var drop = prefab ? prefab.GetComponent<ItemDrop>() : null;
             if (!drop) throw new InvalidOperationException("Missing allowlisted dream item: " + prefabName);
-            var item = drop.m_itemData.Clone(); item.m_dropPrefab = prefab; item.m_stack = amount; item.m_quality = 1;
+            if (amount < 1 || drop.m_itemData.m_shared.m_maxStackSize < 1) throw new InvalidOperationException("Invalid dream item quantity: " + prefabName);
+            var item = drop.m_itemData.Clone(); item.m_dropPrefab = prefab; item.m_stack = Math.Min(amount, item.m_shared.m_maxStackSize); item.m_quality = 1;
             item.m_equipped = false; item.m_durability = item.GetMaxDurability();
             item.m_customData[DreamItemBoundary.ItemTag] = run;
-            return inventory.CanAddItem(item, amount) && inventory.AddItem(item);
+            if (!inventory.CanAddItem(item, amount)) return false;
+            while (amount > 0)
+            {
+                int size = Math.Min(amount, item.m_shared.m_maxStackSize);
+                var stack = item.Clone(); stack.m_stack = size;
+                if (!inventory.AddItem(stack)) return false;
+                amount -= size;
+            }
+            return true;
         }
         internal static void SaveInventory(Inventory inventory, DreamCharacterState state)
         { var package = new ZPackage(); inventory.Save(package); state.inventory = Convert.ToBase64String(package.GetArray()); }
@@ -94,7 +103,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (Coins(items) < offer.price || !Grant(items, run.id, offer.prefab, offer.amount) || !Pay(items, offer.price)) return false;
                 SaveInventory(items, state); offer.sold = true; return true;
             }
-            var find = run.content.finds.Find(f => f.id == target);
+            var find = run.content.finds.Concat(DreamFragments.Drops(run.content)).FirstOrDefault(f => f.id == target);
             if (operation != "loot" || find == null || find.taken || !Near(run, find.position, position) || !Near(run, find.position, state.position)) return false;
             var inventory = Decode(state, run.id);
             if (!Grant(inventory, run.id, find.prefab, find.amount)) return false;

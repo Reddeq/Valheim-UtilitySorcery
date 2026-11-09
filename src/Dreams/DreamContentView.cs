@@ -82,12 +82,13 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 var content = DreamCodec.Decode<DreamFloorContent>(value); DreamFloorContent.Validate(content, room.Layout);
                 if (!content.placed) throw new InvalidOperationException("Unplaced dream content published.");
-                var state = string.Join(",", content.finds.Where(f => !f.taken).Select(f => f.id)) + "|" + content.encounter?.kind;
+                var finds = content.finds.Concat(DreamFragments.Drops(content)).Where(f => !f.taken).ToArray();
+                var state = string.Join(",", finds.Select(f => f.id)) + "|" + content.encounter?.kind;
                 if (state == visualState) return;
                 visualState = state;
                 if (visuals) { visuals.SetActive(false); Destroy(visuals); }
                 visuals = new GameObject("Dream floor finds"); visuals.transform.SetParent(transform, false);
-                foreach (var find in content.finds.Where(f => !f.taken))
+                foreach (var find in finds)
                 {
                     var item = ObjectDB.instance.GetItemPrefab(find.prefab);
                     if (!item || !item.GetComponent<ItemDrop>()) throw new InvalidOperationException("Dream item unavailable: " + find.prefab);

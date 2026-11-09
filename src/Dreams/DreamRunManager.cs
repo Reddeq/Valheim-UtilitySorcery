@@ -156,6 +156,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 ResetWorld(); router = ZRoutedRpc.instance;
                 server = new DreamRunServer(debugEnabled, log, router);
                 router.Register<ZPackage>(SorceryRpcIds.DreamRun.Request, server.Receive);
+                router.Register<ZDOID>(SorceryRpcIds.DreamRun.EnemyDeath, server.EnemyDied);
+                router.Register<ZDOID>(SorceryRpcIds.DreamRun.EnemyDeathAck, DreamEnemyDeath.Acknowledge);
                 router.Register<ZPackage>(SorceryRpcIds.DreamRun.Reply, Receive);
             }
             try
@@ -402,6 +404,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 { DreamPersistence.Store(player, run); if (context != null) BeginReturn(); return; }
                 if (operation == "enter" || operation == "floor")
                 {
+                    DreamConfiguration.ValidateResources(run.content);
                     Teleport.Protect(player);
                     if (context == null)
                     {
@@ -541,6 +544,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             settlementAuthorized = true;
             DreamPersistence.Store(player, run);
             if (run.state == DreamRunState.DeathPending) Message(Localization.SorceryLocalizationKeys.Dreams.Death);
+            else player.Message(MessageHud.MessageType.Center, Localization.SorceryLocalization.Format(
+                Localization.SorceryLocalizationKeys.Dreams.Reward, run.rewardFragments));
             BeginReturn();
         }
         private void ClearWake() { wakeSequence.Clear(); spinningTotem = null; }
@@ -550,7 +555,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             Teleport.Protect(player);
             if (run.state != DreamRunState.DeathPending)
             {
-                ClearRequest(); run.state = DreamRunState.DeathPending; run.fragments = 0;
+                ClearRequest(); run.state = DreamRunState.DeathPending; run.rewardFragments = 0;
                 // A local, real OnDeath is enough to commit the negative outcome.
                 // Its receipt and native skills are flushed in the same profile save.
                 DreamPersistence.Store(player, run); Request("death");
@@ -577,7 +582,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             // Give the local host a rendered black frame before synchronous server
             // planning. This waits only for the .15 s fade, never the audio tail.
-            Request(operation, p => { p.Write(debug); p.Write(root); if (operation == "next") { p.Write(run.content?.sequence ?? 0); p.Write(run.checkpoint); p.Write(DreamCodec.Encode(run.character)); } },
+            Request(operation, p => { p.Write(debug); p.Write(root); if (operation == "next" || operation == "wake") { p.Write(run.content?.sequence ?? 0); p.Write(run.checkpoint); p.Write(DreamCodec.Encode(run.character)); } },
                 Teleport.CandleFade.Active ? DreamCandleFade.Seconds : 0);
             if (pending == null && Teleport.CandleFade.Active) { RestoreDescent(); Teleport.Release(); }
         }

@@ -41,16 +41,16 @@ internal static class DreamWakeChecks
             && DreamFloorPlanner.SeedCheck(previousPresentation).StartsWith("Saved layout is valid;"),
             "Pre-totem current-generator layout retains its saved metadata and remains valid");
         var interrupted = DreamPopulationChecks.Fixture<DreamRun>("DreamRun-v12");
-        interrupted.state = DreamRunState.RewardPending; interrupted.fragments = 17;
+        interrupted.state = DreamRunState.RewardPending; interrupted.rewardFragments = 17;
         string inventory = interrupted.character.inventory;
         interrupted = DreamCodec.Copy(interrupted); DreamRunRules.RecoverAfterRestart(interrupted);
         DreamPersistence.ValidateRun(interrupted);
-        check(interrupted.state == DreamRunState.RewardPending && interrupted.fragments == 17
+        check(interrupted.state == DreamRunState.RewardPending && interrupted.rewardFragments == 17
             && interrupted.character.inventory == inventory && interrupted.peer == 0,
             "Disconnect during animation retains authorized settlement, fragments and the recoverable inventory");
         var rewards = new PlayerSorceryData();
-        DreamRewardService.Credit(rewards, interrupted.id, interrupted.fragments);
-        DreamRewardService.Credit(rewards, interrupted.id, interrupted.fragments);
+        DreamRewardService.Credit(rewards, interrupted.id, interrupted.rewardFragments);
+        DreamRewardService.Credit(rewards, interrupted.id, interrupted.rewardFragments);
         check(rewards.fragments == 17 && rewards.dreamRewardReceipts.Count == 1,
             "Settlement recovery credits the existing reward receipt exactly once");
         var sequence = new DreamWakeSequence();

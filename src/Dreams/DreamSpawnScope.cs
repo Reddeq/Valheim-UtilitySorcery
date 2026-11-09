@@ -15,11 +15,13 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal struct Stamp
         {
             internal string Id;
+            internal long Player;
+            internal bool Arena;
             internal int Floor, Revision;
             internal Vector3 Origin;
             internal DreamVolume Bounds;
             internal bool Valid => Guid.TryParseExact(Id, "N", out _) && Floor > 0 && Revision > 0 && Bounds != null && Bounds.min.Finite && Bounds.max.Finite;
-            internal static Stamp FromRun(DreamRun run) => new Stamp { Id = run.id, Floor = run.floor, Revision = run.revision, Origin = run.region, Bounds = run.layout?.bounds };
+            internal static Stamp FromRun(DreamRun run) => new Stamp { Id = run.id, Player = run.player, Arena = run.layout?.kind == DreamFloorKind.Arena, Floor = run.floor, Revision = run.revision, Origin = run.region, Bounds = run.layout?.bounds };
         }
         [ThreadStatic] private static Stamp current;
         internal static Stamp Current => current;
@@ -33,7 +35,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!view || !view.IsValid()) return default;
             var data = view.GetZDO(); var id = data.GetString(DreamFloorManager.RunTag, "");
             if (string.IsNullOrEmpty(id)) return default;
-            return new Stamp { Id = id, Floor = data.GetInt(DreamFloorManager.FloorTag, 0), Revision = data.GetInt(DreamFloorManager.RevisionTag, 0),
+            return new Stamp { Id = id, Player = data.GetLong(SorceryZdoKeys.Dream.EnemyPlayer, 0), Arena = data.GetBool(SorceryZdoKeys.Dream.Arena, false), Floor = data.GetInt(DreamFloorManager.FloorTag, 0), Revision = data.GetInt(DreamFloorManager.RevisionTag, 0),
                 Origin = data.GetVec3(DreamFloorManager.OriginTag, data.GetPosition()), Bounds = new DreamVolume { min=data.GetVec3(SorceryZdoKeys.Dream.BoundsMin,Vector3.zero), max=data.GetVec3(SorceryZdoKeys.Dream.BoundsMax,Vector3.zero) } };
         }
         internal static void Tag(ZDO data, Stamp stamp)
@@ -46,6 +48,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                 data.Set(DreamFloorManager.RunTag, stamp.Id); data.Set(DreamFloorManager.FloorTag, stamp.Floor);
                 data.Set(DreamFloorManager.RevisionTag, stamp.Revision); data.Set(DreamFloorManager.OriginTag, stamp.Origin);
                 data.Set(SorceryZdoKeys.Dream.BoundsMin,(Vector3)stamp.Bounds.min); data.Set(SorceryZdoKeys.Dream.BoundsMax,(Vector3)stamp.Bounds.max);
+            }
+            if (data.GetString(DreamFloorManager.RunTag, "") == stamp.Id)
+            {
+                data.Set(SorceryZdoKeys.Dream.EnemyPlayer, stamp.Player);
+                data.Set(SorceryZdoKeys.Dream.Arena, stamp.Arena);
+                if (prefab && prefab.GetComponent<Character>()) data.Set(SorceryZdoKeys.Dream.NoDrops, true);
             }
             DreamRunManager.Current?.Track(data);
         }
@@ -74,6 +82,32 @@ namespace ReddeqsUtilitySorcery.Dreams
                 yield return typeof(Player).GetMethod("PlacePiece", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
             }
             private static void Prefix(Component __instance, out Stamp __state) => __state = Begin(Source(__instance));
+            private static Exception Finalizer(Stamp __state, Exception __exception) { End(__state); return __exception; }
+        }
+        [HarmonyPatch]
+        private static class AttackFactories
+        {
+            private static readonly AccessTools.FieldRef<Attack, Humanoid> Owner = AccessTools.FieldRefAccess<Attack, Humanoid>("m_character");
+            private static IEnumerable<MethodBase> TargetMethods()
+            {
+                yield return AccessTools.DeclaredMethod(typeof(Attack), nameof(Attack.OnAttackTrigger));
+                yield return AccessTools.DeclaredMethod(typeof(Attack), "FireProjectileBurst");
+                yield return AccessTools.DeclaredMethod(typeof(Attack), "SpawnOnHit");
+            }
+            private static void Prefix(Attack __instance, out Stamp __state) => __state = Begin(Source(Owner(__instance)));
+            private static Exception Finalizer(Stamp __state, Exception __exception) { End(__state); return __exception; }
+        }
+        [HarmonyPatch]
+        private static class SummonFactory
+        {
+            private static readonly Type Iterator = Array.Find(typeof(SpawnAbility).GetNestedTypes(BindingFlags.NonPublic),
+                t => t.Name.StartsWith("<Spawn>", StringComparison.Ordinal));
+            private static readonly FieldInfo Ability = Iterator.GetField("<>4__this", BindingFlags.Instance | BindingFlags.Public);
+            private static readonly AccessTools.FieldRef<SpawnAbility, Character> Owner = AccessTools.FieldRefAccess<SpawnAbility, Character>("m_owner");
+            private static MethodBase TargetMethod() => AccessTools.DeclaredMethod(Iterator, "MoveNext");
+            // The spawn coroutine yields: scope each resume, never the whole lifetime.
+            private static void Prefix(object __instance, out Stamp __state)
+                => __state = Begin(Source(Owner((SpawnAbility)Ability.GetValue(__instance))));
             private static Exception Finalizer(Stamp __state, Exception __exception) { End(__state); return __exception; }
         }
         [HarmonyPatch(typeof(ItemDrop), nameof(ItemDrop.SaveToZDO))]

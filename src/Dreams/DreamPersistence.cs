@@ -85,7 +85,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static void ValidateRun(DreamRun run)
         {
             if (run == null || run.version != 1 || !Guid.TryParseExact(run.id, "N", out _) || run.player == 0 || run.world == 0
-                || run.slot < 0 || run.floor < 1 || run.revision < 1 || run.checkpoint < 0 || run.fragments < 0
+                || run.slot < 0 || run.floor < 1 || run.revision < 1 || run.checkpoint < 0 || run.rewardFragments < 0
                 || !Enum.IsDefined(typeof(DreamRunState), run.state) || !Enum.IsDefined(typeof(DreamFloorKind), run.nextFloorKind) || !run.origin.Finite || !run.destination.Finite
                 || !DreamPoint.FiniteValue(run.heading) || !run.region.Finite
                 || run.objects == null || run.objects.Count > 1024)

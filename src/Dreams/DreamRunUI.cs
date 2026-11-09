@@ -29,9 +29,10 @@ namespace ReddeqsUtilitySorcery.Dreams
                 number.alignment=TextAnchor.MiddleCenter;number.raycastTarget=false;lastFloor=-1;
             }
             root.gameObject.SetActive(!Hud.IsUserHidden() && Hud.instance.IsVisible());
-            if(lastFloor==run.floor && lastFragments==run.fragments)return;
-            lastFloor=run.floor;lastFragments=run.fragments;
-            number.text=SorceryLocalization.Format(SorceryLocalizationKeys.Dreams.Floor,run.floor,run.fragments);
+            long fragments = DreamFragments.Count(Player.m_localPlayer.GetInventory());
+            if(lastFloor==run.floor && lastFragments==fragments)return;
+            lastFloor=run.floor;lastFragments=fragments;
+            number.text=SorceryLocalization.Format(SorceryLocalizationKeys.Dreams.Floor,run.floor,fragments);
         }
         private void OnDestroy() {if(root)Destroy(root.gameObject);}
     }

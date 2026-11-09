@@ -52,6 +52,16 @@ internal static class DreamPickupFeedbackChecks
         after.revision--; after.id = "another";
         check(Receipt() == null, "A receipt from another dream cannot produce feedback");
 
+        var fragmentBefore = Run(false); var fragmentAfter = Run(false);
+        fragmentAfter.content.operations.Add(request);
+        fragmentAfter.content.fragmentDrops = new System.Collections.Generic.List<DreamFind> {
+            new DreamFind { id = "drop-enemy-1", prefab = DreamFragments.Prefab, amount = 10, taken = true } };
+        check(DreamPickupFeedback.ConfirmedFind(fragmentBefore, fragmentAfter, request, "loot", "drop-enemy-1")?.amount == 10,
+            "A newly replicated death drop produces feedback from its confirmed server receipt");
+        fragmentBefore.content.operations.Add(request);
+        check(DreamPickupFeedback.ConfirmedFind(fragmentBefore, fragmentAfter, request, "loot", "drop-enemy-1") == null,
+            "Repeated death-drop receipts cannot replay pickup feedback");
+
         using var mod = AssemblyDefinition.ReadAssembly(typeof(DreamPickupFeedback).Assembly.Location);
         var manager = mod.MainModule.Types.Single(t => t.Name == "DreamRunManager");
         var receive = manager.Methods.Single(m => m.Name == "Receive").Body.Instructions.ToList();

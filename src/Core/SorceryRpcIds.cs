@@ -7,6 +7,8 @@ namespace ReddeqsUtilitySorcery.Core
         {
             public const string Request = "reddeq.utilitysorcery.rpc.dream_run.request.v1";
             public const string Reply = "reddeq.utilitysorcery.rpc.dream_run.reply.v1";
+            public const string EnemyDeath = "reddeq.utilitysorcery.rpc.dream_run.enemy_death.v1";
+            public const string EnemyDeathAck = "reddeq.utilitysorcery.rpc.dream_run.enemy_death_ack.v1";
         }
         public static class Recall
         {

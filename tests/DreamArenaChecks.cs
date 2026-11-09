@@ -83,7 +83,7 @@ internal static class DreamArenaChecks
         var journal = new DreamRunJournal { world = 1 }; journal.runs.Add(run); journal.assignments.Add(new DreamAssignment { player = 2, slot = 0, position = run.region });
         var restoredJournal = DreamCodec.Copy(journal); DreamWorldStore.Validate(restoredJournal); DreamRunRules.RecoverAfterRestart(restoredJournal.runs[0]);
         check(restoredJournal.runs[0].layout.kind == DreamFloorKind.Arena && restoredJournal.runs[0].character.inventory == "AQID", "Confirmed arena survives production journal validation and restart recovery as an arena");
-        check(run.layout.kind == DreamFloorKind.Arena && run.nextFloorKind == DreamFloorKind.Dungeon && run.fragments == 0, "Arena scheduling is one-shot with no empty-floor rewards");
+        check(run.layout.kind == DreamFloorKind.Arena && run.nextFloorKind == DreamFloorKind.Dungeon && run.rewardFragments == 0, "Arena scheduling is one-shot with no empty-floor rewards");
         var anotherArena = DreamCodec.Copy(run); anotherArena.nextFloorKind = DreamFloorKind.Arena;
         DreamRunRules.Advance(anotherArena, DreamCodec.Copy(anotherArena.character), 2);
         check(anotherArena.layout.kind == DreamFloorKind.Arena && anotherArena.seed != run.seed && anotherArena.nextFloorKind == DreamFloorKind.Dungeon,

@@ -69,18 +69,18 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             if (encounter.kind != DreamEncounterKind.Merchant) return encounter;
             var tier = catalog.Tier(layout.floor);
-            var categories = new[] { tier.food, tier.weapons, tier.equipment };
-            if (layout.generator >= 10) categories = categories.Select(a => a.OrderBy(p => p,StringComparer.Ordinal).ToArray()).ToArray();
-            var stock = categories.SelectMany(a => a).ToList();
-            int count = 3 + rng.Next(3);
+            var stock = tier.items.Where(i => !i.disabled).OrderBy(i => i.prefab, StringComparer.Ordinal).ToList();
+            int count = Math.Min(stock.Count, 3 + rng.Next(3));
             for (int i = 0; i < count; i++)
             {
                 // The first three offers cover food, a weapon and equipment.
-                var pool = i < 3 ? categories[i].Where(stock.Contains).ToArray() : stock.ToArray();
-                var prefab = pool[rng.Next(pool.Length)]; stock.Remove(prefab);
-                bool food = tier.food.Contains(prefab);
-                encounter.offers.Add(new DreamOffer { id = "offer-" + i, prefab = prefab, tier = tier.level,
-                    amount = food ? 2 : 1, price = tier.level * (food ? 6 : 18) });
+                var pool = i < 3 ? stock.Where(entry => entry.Category == (DreamLootCategory)i).ToArray() : stock.ToArray();
+                int ticket = rng.Next(pool.Sum(entry => entry.weight)); var item = pool[0];
+                foreach (var entry in pool) { ticket -= entry.weight; if (ticket < 0) { item = entry; break; } }
+                stock.Remove(item);
+                bool food = item.Category == DreamLootCategory.Food;
+                encounter.offers.Add(new DreamOffer { id = "offer-" + i, prefab = item.prefab, tier = tier.level,
+                    amount = item.minimum + rng.Next(item.maximum - item.minimum + 1), price = tier.level * (food ? 6 : 18) });
             }
             return encounter;
         }
@@ -132,7 +132,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             foreach (var offer in encounter.offers)
                 if (offer == null || string.IsNullOrEmpty(offer.id) || offer.id.Length > 32 || string.IsNullOrEmpty(offer.prefab)
                     || offer.prefab.Length > 128 || offer.tier < 1
-                    || offer.tier > technology || offer.amount < 1 || offer.amount > 10 || offer.price < 1 || offer.price > 10000)
+                    || offer.tier > technology || offer.amount < 1 || offer.amount > 100 || offer.price < 1 || offer.price > 10000)
                     throw new InvalidDataException("Invalid dream merchant stock.");
         }
     }

@@ -29,6 +29,14 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--dream-runtime-fixes")
+        { DreamRuntimeFixChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-fragments")
+        { DreamProgressionChecks.Fragments(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-challenges")
+        { DreamProgressionChecks.Fragments(Check); DreamProgressionChecks.Floors(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-progression")
+        { DreamProgressionChecks.Fragments(Check); DreamProgressionChecks.Floors(Check); DreamProgressionChecks.Loot(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-candle")
         { DreamCandleChecks.Run(Check); DreamWakeChecks.Run(Check); DreamTransitionChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check); DreamMusicChecks.Run(Check); DreamArenaChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-wake")

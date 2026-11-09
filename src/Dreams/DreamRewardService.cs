@@ -19,7 +19,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static bool Settle(Player player, DreamRun run, SorceryPersistence persistence)
         {
             if (run.state == DreamRunState.RewardPending)
-                return persistence.Update(player, data => Credit(data, run.id, run.fragments));
+                return persistence.Update(player, data => Credit(data, run.id, run.rewardFragments));
             if (run.state != DreamRunState.DeathPending) return false;
             var receipts = player.m_customData.TryGetValue(DreamPersistence.DeathsKey, out var saved)
                 ? DreamCodec.Decode<List<string>>(saved) : new List<string>();

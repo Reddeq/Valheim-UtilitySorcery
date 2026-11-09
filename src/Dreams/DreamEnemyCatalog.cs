@@ -16,6 +16,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public DreamPoint position;
         [DataMember] public float yaw;
         [DataMember] public bool dead;
+        [DataMember(EmitDefaultValue = false)] public int wave;
+        [DataMember(EmitDefaultValue = false)] public bool spawned;
     }
     [DataContract]
     internal sealed class DreamEnemyEntry

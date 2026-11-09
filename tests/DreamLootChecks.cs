@@ -23,8 +23,8 @@ internal static class DreamLootChecks
                 DreamFloorContent.Validate(drops,next);
             }
         }
-        check(catalog.Tier(3).level == 1 && catalog.Tier(4).level == 2 && catalog.Tier(8).level == 3
-            && catalog.Tier(12).level == 4 && catalog.Tier(16).level == 5, "Progression gates stronger equipment by floor");
+        check(catalog.Tier(10).level == 1 && catalog.Tier(11).level == 2 && catalog.Tier(21).level == 3
+            && catalog.Tier(31).level == 4 && catalog.Tier(41).level == 5, "Progression gates stronger equipment in ten-floor blocks");
         foreach (int seed in new[] { -1, int.MinValue, int.MaxValue })
         {
             var edge = DreamLootPlanner.Generate(DreamFloorPlanner.Generate(seed, 1));
@@ -80,7 +80,7 @@ internal static class DreamLootChecks
         finally { foreach (var file in Directory.GetFiles(directory)) File.Delete(file); Directory.Delete(directory); }
         run.content = null; DreamPersistence.ValidateRun(run);
         check(DreamCodec.Copy(run).content == null, "Historical floor has no retroactive loot migration");
-        check(DreamLootPlanner.Generate(DreamArenaPlanner.Generate(17, 1)) == null, "Arena receives no dungeon content");
+        check(DreamLootPlanner.Generate(DreamArenaPlanner.Generate(17, 5)).challenge != null, "Arena receives a saved challenge instead of dungeon loot");
         using var mod = AssemblyDefinition.ReadAssembly(typeof(DreamLootPlanner).Assembly.Location);
         var server = mod.MainModule.Types.Single(t => t.Name == "DreamRunServer").Methods.Single(m => m.Name == "Receive");
         var calls = server.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().ToArray();

@@ -16,12 +16,14 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal DreamPotion(ManualLogSource log)
         {
             this.log = log;
+            DreamConfiguration.DirectoryPath = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "UtilitySorcery", "Dreams");
             PrefabManager.OnVanillaPrefabsAvailable += Register;
         }
         private void Register()
         {
             try
             {
+                DreamFragments.Register();
                 var item = new CustomItem(SorceryPrefabIds.Items.DreamPotion, "MeadHealthMinor", new ItemConfig
                 {
                     Name = SorceryLocalizationKeys.Items.DreamPotionName, Description = SorceryLocalizationKeys.Items.DreamPotionDescription, Amount = 1, Enabled = false
@@ -40,7 +42,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (!ItemManager.Instance.AddItem(item)) throw new InvalidOperationException("Dream potion registration rejected.");
                 log.LogInfo("[Dream] Registered potion and Drowsiness without a crafting recipe.");
             }
-            catch (Exception error) { log.LogError("[Dream] Potion registration failed: " + error); }
+            catch (Exception error) { log.LogError("[Dream] Item registration failed: " + error); }
             finally { PrefabManager.OnVanillaPrefabsAvailable -= Register; }
         }
         public void Dispose() => PrefabManager.OnVanillaPrefabsAvailable -= Register;

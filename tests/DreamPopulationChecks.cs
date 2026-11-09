@@ -60,7 +60,7 @@ internal static class DreamPopulationChecks
                     && content.version == 4 && content.finds.Count <= DreamLootCatalog.Current.maximumFinds
                     && content.finds.Select(f => f.position).Distinct().Count() == content.finds.Count
                     && content.finds.All(f => markers.Points(layout,DreamMarkerType.Loot).Any(p => p.room == f.room && p.id == f.marker
-                        && p.position.Equals(f.position) && p.yaw == f.yaw) && f.tier <= DreamLootCatalog.Current.Tier(floor).level)
+                        && p.position.Equals(f.position) && p.yaw == f.yaw) && f.tier <= DreamLootCatalog.Current.Tier(floor).level + (f.nextTier ? 1 : 0))
                     && content.enemies.All(e => (e.prefab == "Greyling" || e.prefab == "Neck") && !DreamPopulationPlanner.Reserved(layout,e.room,layout.spawnRoom) && !e.dead
                         && markers.Points(layout,DreamMarkerType.Enemy).Any(p => p.room == e.room && p.id == e.marker
                             && p.position.Equals(e.position) && p.yaw == e.yaw))
@@ -138,11 +138,11 @@ internal static class DreamPopulationChecks
         var lootTables = DreamLootCatalog.Current.tiers;
         try
         {
-            foreach(var tier in lootTables) { Array.Reverse(tier.food); Array.Reverse(tier.weapons); Array.Reverse(tier.equipment); }
+            foreach(var tier in lootTables) tier.items.Reverse();
             check(DreamCodec.Encode(DreamAuthoredContent.Generate(sample.layout,markers)) == beforeContent,
                 "Reordering loot item records cannot perturb new population or merchant stock");
         }
-        finally { foreach(var tier in lootTables) { Array.Reverse(tier.food); Array.Reverse(tier.weapons); Array.Reverse(tier.equipment); } }
+        finally { foreach(var tier in lootTables) tier.items.Reverse(); }
         var changedSpecies = DreamEnemyCatalog.Load(Json(DreamEnemyCatalog.Current)); changedSpecies.entries[0].weight=100;
         var withSpecies = DreamCodec.Copy(sample.content); changedSpecies.Populate(sample.layout,markers,withSpecies);
         check(withSpecies.enemies.Select(e=>e.room+":"+e.marker).SequenceEqual(sample.content.enemies.Select(e=>e.room+":"+e.marker))

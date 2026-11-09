@@ -13,14 +13,17 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public string id;
         [DataMember] public DreamRunState state;
         [DataMember] public int slot = -1, floor = 1, seed, revision = 1;
-        [DataMember] public long checkpoint, fragments;
-        [DataMember] public bool floorClaimed, confirmed;
+        [DataMember] public long checkpoint;
+        // A settlement receipt amount, populated only by the accepted wake transaction.
+        [DataMember] public long rewardFragments;
+        [DataMember] public bool confirmed;
         [DataMember] public DreamPoint origin, destination;
         [DataMember] public float heading;
         [DataMember] public DreamPoint region;
         [DataMember] public DreamFloorLayout layout;
         [DataMember(EmitDefaultValue = false)] public DreamFloorContent content;
         [DataMember(EmitDefaultValue = false)] public DreamFloorKind nextFloorKind;
+        [DataMember(EmitDefaultValue = false)] public bool hasFloorOverride;
         [DataMember] public DreamRun previousFloor;
         [DataMember] public DreamCharacterState character;
         [DataMember] public List<DreamObjectState> objects = new List<DreamObjectState>();

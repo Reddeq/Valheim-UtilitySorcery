@@ -6,14 +6,26 @@ using System.Runtime.Serialization.Json;
 
 namespace ReddeqsUtilitySorcery.Dreams
 {
-    internal enum DreamLootCategory { Food, Weapon, Equipment, Coins }
+    internal enum DreamLootCategory { Food, Weapon, Equipment, Coins, Ammunition, Utility }
     [DataContract]
     internal sealed class DreamLootTier
     {
-        [DataMember] public int level, firstFloor;
-        [DataMember] public string[] food, weapons, equipment;
-        internal string[] Items(DreamLootCategory category) => category == DreamLootCategory.Food ? food
-            : category == DreamLootCategory.Weapon ? weapons : equipment;
+        [DataMember(IsRequired = true)] public string id, biome;
+        [DataMember(IsRequired = true)] public int level, firstFloor, lastFloor;
+        [DataMember(IsRequired = true)] public System.Collections.Generic.List<DreamLootItem> items;
+        internal string[] food => Items(DreamLootCategory.Food);
+        internal string[] weapons => Items(DreamLootCategory.Weapon);
+        internal string[] equipment => Items(DreamLootCategory.Equipment);
+        internal System.Collections.Generic.IEnumerable<DreamLootItem> Enabled(DreamLootCategory category) => items.Where(i => !i.disabled && i.Category == category);
+        internal string[] Items(DreamLootCategory category) => Enabled(category).Select(i => i.prefab).ToArray();
+        internal DreamLootItem Pick(DreamLootCategory category, DreamRandom random, System.Collections.Generic.ISet<string> excluded = null)
+        {
+            var pool = Enabled(category).Where(i => excluded == null || !excluded.Contains(i.prefab)).OrderBy(i => i.prefab, StringComparer.Ordinal).ToArray();
+            if (pool.Length == 0) throw new InvalidDataException("Empty dream loot category: " + id + "/" + category);
+            int ticket = random.Next(pool.Sum(i => i.weight));
+            foreach (var item in pool) { ticket -= item.weight; if (ticket < 0) return item; }
+            throw new InvalidOperationException("Dream loot weight overflow.");
+        }
     }
     [DataContract]
     internal sealed class DreamUpgradeTier
@@ -22,11 +34,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public string[] items;
     }
     [DataContract]
-    internal sealed class DreamLootCatalog
+    internal sealed partial class DreamLootCatalog
     {
         [DataMember] public int version, maximumFinds;
         [DataMember] public int[] weights;
         [DataMember] public double additionalChance, merchantChance, craftsmanChance, campfireChance;
+        [DataMember] public double nextTierBaseChance, nextTierStepChance;
         [DataMember] public DreamLootTier[] tiers;
         [DataMember] public int upgradeBaseCost;
         [DataMember] public DreamUpgradeTier[] upgrades;
@@ -34,32 +47,16 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static DreamLootCatalog Current => current.Value;
         private static DreamLootCatalog Read()
         {
-            using var stream = typeof(DreamLootCatalog).Assembly.GetManifestResourceStream("UtilitySorcery.Dreams.Loot");
-            var data = (DreamLootCatalog)new DataContractJsonSerializer(typeof(DreamLootCatalog)).ReadObject(stream);
-            if (data.tiers != null) data.tiers = data.tiers.OrderBy(t => t?.level ?? 0).ToArray();
-            if (data.upgrades != null) data.upgrades = data.upgrades.OrderBy(t => t?.technology ?? 0).ToArray();
-            if (data.version < 1 || data.version > 1000000 || data.maximumFinds < 2 || data.maximumFinds > 8 || data.weights?.Length != 4
-                || data.weights.Any(w => w < 1 || w > 1000) || data.tiers?.Length != 5
-                || !Probability(data.additionalChance) || !Probability(data.merchantChance) || !Probability(data.craftsmanChance)
-                || !Probability(data.campfireChance) || data.merchantChance + data.craftsmanChance + data.campfireChance > 1)
-                throw new InvalidDataException("Invalid dream loot catalog.");
-            for (int i = 0; i < data.tiers.Length; i++)
-            {
-                var tier = data.tiers[i];
-                if (tier.level != i + 1 || tier.firstFloor < 1 || i == 0 && tier.firstFloor != 1
-                    || i > 0 && tier.firstFloor <= data.tiers[i - 1].firstFloor
-                    || new[] { tier.food, tier.weapons, tier.equipment }.Any(a => a == null || a.Length == 0 || a.Any(string.IsNullOrEmpty)))
-                    throw new InvalidDataException("Invalid dream loot tier.");
-            }
-            if (data.upgradeBaseCost < 1 || data.upgradeBaseCost > 100 || data.upgrades == null || data.upgrades.Length != 8
-                || data.upgrades.Any(t => t.technology < 1 || t.technology > 8 || t.items == null || t.items.Any(string.IsNullOrEmpty))
-                || data.upgrades.SelectMany(t => t.items).Distinct().Count() != data.upgrades.Sum(t => t.items.Length))
-                throw new InvalidDataException("Invalid dream upgrade catalog.");
+            var data = DreamConfiguration.Read<DreamLootCatalog>("loot.json", "UtilitySorcery.Dreams.Loot", c => c.Validate());
+            if (DreamConfiguration.DirectoryPath != null) data.ApplyDirectory(Path.Combine(DreamConfiguration.DirectoryPath, "loot-patches"));
             return data;
         }
         private static bool Probability(double p) => !double.IsNaN(p) && p >= 0 && p <= 1;
-        internal DreamLootTier Tier(int floor) => tiers.Last(t => t.firstFloor <= floor);
-        internal int Technology(string prefab) => tiers.FirstOrDefault(t => t.food.Concat(t.weapons).Concat(t.equipment).Contains(prefab))?.level
+        internal DreamLootTier Tier(int floor) => tiers.LastOrDefault(t => t.firstFloor <= floor && floor <= t.lastFloor)
+            ?? throw new InvalidDataException("No dream loot tier configured for floor " + floor + ".");
+        internal DreamLootTier Next(DreamLootTier tier) => tiers.FirstOrDefault(t => t.level == tier.level + 1);
+        internal double NextChance(int floor) => Math.Min(1, nextTierBaseChance + nextTierStepChance * ((floor - 1) % 10));
+        internal int Technology(string prefab) => tiers.FirstOrDefault(t => t.items.Any(i => !i.disabled && i.prefab == prefab))?.level
             ?? upgrades.FirstOrDefault(t => t.items.Contains(prefab))?.technology ?? 0;
     }
 }

@@ -85,6 +85,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             Validate(dream);
             // Decode before detaching any ordinary data. Missing mod prefabs fail closed.
             var inventory = DecodeInventory(dream.inventory, player.GetInventory());
+            DreamInventoryPlacement.RecoverHidden(inventory, player.GetInventory());
             var foods = DecodeFoods(dream.foods);
             var context = new DreamCharacterContext(player, runId);
             Current = context;
@@ -187,6 +188,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 inventory = Convert.ToBase64String(package.GetArray()), position = player.transform.position,
                 inventoryWidth = player.GetInventory().GetWidth(), inventoryHeight = player.GetInventory().GetHeight(),
+                inventoryLootRows = DreamInventoryPlacement.LootRows(player.GetInventory()),
                 health = player.GetHealth(), maxHealth = player.GetMaxHealth(), stamina = player.GetStamina(), maxStamina = player.GetMaxStamina(),
                 eitr = player.GetEitr(), maxEitr = player.GetMaxEitr(), concentration = ConcentrationService.Current?.Amount(player) ?? 0,
                 guardianCooldown = player.m_guardianPowerCooldown
@@ -212,6 +214,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             var package = new ZPackage(); inventory.Save(package);
             return new DreamCharacterState { inventory = Convert.ToBase64String(package.GetArray()),
                 inventoryWidth = inventory.GetWidth(), inventoryHeight = inventory.GetHeight(),
+                inventoryLootRows = DreamInventoryPlacement.LootRows(player.GetInventory()),
                 health = player.m_baseHP, maxHealth = player.m_baseHP, stamina = player.m_baseStamina, maxStamina = player.m_baseStamina };
         }
         private static Inventory DecodeInventory(string encoded, Inventory template)
@@ -237,6 +240,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!DreamItemsInstalled || Switching) throw new InvalidOperationException("Dream inventory is unavailable.");
             var target = Player.GetInventory();
             var decoded = DecodeInventory(state.inventory, target);
+            DreamInventoryPlacement.RecoverHidden(decoded, target);
             // Preserve live ItemData references (including the equipped upgrade target).
             // Server operations only change stack, quality and durability on old items.
             var items = decoded.GetAllItems().Select(saved =>
@@ -281,6 +285,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 throw new FormatException("Invalid dream character checkpoint.");
             if (state.inventoryWidth < 0 || state.inventoryHeight < 0 || state.inventoryWidth > 32 || state.inventoryHeight > 32
                 || (state.inventoryWidth == 0) != (state.inventoryHeight == 0)) throw new FormatException("Invalid dream inventory dimensions.");
+            if (state.inventoryLootRows < 0 || state.inventoryLootRows > (state.inventoryHeight == 0 ? 4 : state.inventoryHeight))
+                throw new FormatException("Invalid ordinary dream inventory rows.");
             foreach (var value in new[] { state.health, state.maxHealth, state.stamina, state.maxStamina, state.eitr, state.maxEitr, state.concentration, state.guardianCooldown })
                 if (!ConcentrationPool.Valid(value)) throw new FormatException("Invalid dream resource.");
             foreach (var timer in new[] { state.staminaTimer, state.eitrTimer, state.foodTimer, state.foodRegenTimer, state.adrenaline, state.adrenalineTimer, state.adrenalinePower })

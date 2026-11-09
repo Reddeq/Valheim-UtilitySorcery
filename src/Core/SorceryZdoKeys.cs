@@ -81,6 +81,7 @@ namespace ReddeqsUtilitySorcery.Core
             public const string Enemy = "reddeq.utilitysorcery.zdo.dream.enemy.v1";
             public const string EnemyPlayer = "reddeq.utilitysorcery.zdo.dream.enemy_player.v1";
             public const string NoDrops = "reddeq.utilitysorcery.zdo.dream.no_drops.v1";
+            public const string Arena = "reddeq.utilitysorcery.zdo.dream.arena.v1";
             public const string BoundsMin = "reddeq.utilitysorcery.zdo.dream.bounds_min";
             public const string BoundsMax = "reddeq.utilitysorcery.zdo.dream.bounds_max";
         }

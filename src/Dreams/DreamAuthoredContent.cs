@@ -21,7 +21,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (layout.generator >= 10) { content.version = 2; content.encounter = encounter; }
             if (layout.generator >= 11) content.version = 3;
             if (layout.generator >= 14) content.version = 4;
-            void Add(DreamLootCategory category, bool guaranteed)
+            void Add(DreamLootCategory category, bool guaranteed, DreamLootTier overrideTier = null)
             {
                 if (pool.Count == 0) throw new InvalidOperationException("Insufficient authored dream loot points.");
                 var candidates = layout.generator>=13 ? pool.Where(p=>DreamPopulationPlanner.CanFill(layout,markers,encounter?.room??-1,
@@ -36,25 +36,27 @@ namespace ReddeqsUtilitySorcery.Dreams
                     int nearest=candidates.Min(Distance);candidates=candidates.Where(p=>Distance(p)==nearest).ToList();
                 }
                 var point = candidates[rng.Next(candidates.Count)]; pool.Remove(point);
-                var tier = guaranteed ? catalog.tiers[0] : catalog.Tier(layout.floor);
-                if (!guaranteed && tier.level > 1 && rng.Next(4) == 0) tier = catalog.tiers[tier.level - 2];
-                var items = tier.Items(category);
-                if (layout.generator >= 10) items = items.OrderBy(p => p,StringComparer.Ordinal).ToArray();
+                var tier = overrideTier ?? (guaranteed ? catalog.tiers[0] : catalog.Tier(layout.floor));
+                var item = category == DreamLootCategory.Coins ? null : tier.Pick(category, rng);
                 content.finds.Add(new DreamFind { id = "find-" + content.finds.Count, marker = point.id, room = point.room,
                     position = point.position, yaw = point.yaw, category = category, guaranteed = guaranteed,
-                    prefab = category == DreamLootCategory.Coins ? "Coins" : items[rng.Next(items.Length)],
-                    amount = category == DreamLootCategory.Coins ? 5 + rng.Next(8) + (tier.level - 1) * 3 : 1, tier = tier.level });
+                    prefab = item?.prefab ?? "Coins", nextTier = overrideTier != null,
+                    amount = item == null ? 5 + rng.Next(8) + (tier.level - 1) * 3 : item.minimum + rng.Next(item.maximum - item.minimum + 1), tier = tier.level });
             }
             // Reserve these before any additional roll can consume a slot.
             if (layout.floor == 1) { Add(DreamLootCategory.Food, true); Add(DreamLootCategory.Weapon, true); }
-            int attempts = Math.Min(catalog.maximumFinds - content.finds.Count, Math.Max(2, layout.rooms.Count / 3));
+            var currentTier = catalog.Tier(layout.floor); var nextTier = catalog.Next(currentTier);
+            var rareRandom = markers.Random(layout, 0xD121548B396A1F53UL, catalog.version);
+            content.nextTierRolled = true;
+            bool rare = rareRandom.Next(10000) < catalog.NextChance(layout.floor) * 10000 && nextTier != null;
+            int attempts = Math.Min(catalog.maximumFinds - content.finds.Count - (rare ? 1 : 0), Math.Max(2, layout.rooms.Count / 3));
             for (int i = 0; i < attempts && pool.Count > 0; i++)
             {
                 if (rng.Next(10000) >= catalog.additionalChance * 10000) continue;
-                int ticket = rng.Next(catalog.weights.Sum()), category = 0;
-                while (ticket >= catalog.weights[category]) ticket -= catalog.weights[category++];
-                Add((DreamLootCategory)category, false);
+                Add(catalog.Category(currentTier, rng), false);
             }
+            if (rare && pool.Count > 0 && content.finds.Count < catalog.maximumFinds)
+                Add(catalog.Category(nextTier, rareRandom, false), false, nextTier);
             if (layout.generator < 10) content.encounter = DreamEncounter.Generate(layout, markers);
             else DreamEnemyCatalog.Current.Populate(layout, markers, content);
             DreamFloorContent.Validate(content, layout);

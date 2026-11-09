@@ -61,7 +61,23 @@ namespace ReddeqsUtilitySorcery.Dreams
                     && !DreamCombatState.Enabled(run.id,run.floor,run.revision))
                     && Time.realtimeSinceStartup - run.started > DreamSettings.TransitionTimeout * 3)
                 { Suspend(run); continue; }
-                if (run.state == DreamRunState.Active) Store.Floors.RemoveEscaped(run, Assignment(run));
+                if (run.state == DreamRunState.Active)
+                {
+                    Store.Floors.RemoveEscaped(run, Assignment(run));
+                    var challenge = run.content?.challenge;
+                    if (challenge != null) Store.Floors.EnsureEnemies(run);
+                    if (challenge?.CanStart(run.content) == true && DreamCombatState.Enabled(run.id, run.floor, run.revision)
+                        && Identity(run.peer, out _, out var character) && !character.GetBool(ZDOVars.s_dead, false)
+                        && character.GetFloat(ZDOVars.s_health, 0) > 0)
+                    {
+                        var candidate = DreamCodec.Copy(run);
+                        if (candidate.content.challenge.Start(candidate, DreamFloorPlanner.Sub(character.GetPosition(), run.region)))
+                        {
+                            Store.Transaction(() => Store.Journal.runs[Store.Journal.runs.IndexOf(run)] = candidate);
+                            Store.Floors.EnsureEnemies(candidate); Store.Floors.PublishContent(candidate);
+                        }
+                    }
+                }
             }
             if (Time.realtimeSinceStartup >= nextOrphanSweep)
             {
@@ -197,7 +213,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (op == "death")
                 {
                     SetCombat(run,false);
-                    Store.Transaction(() => { run.state = DreamRunState.DeathPending; run.fragments = 0; });
+                    Store.Transaction(() => { run.state = DreamRunState.DeathPending; run.rewardFragments = 0; });
                     Reply(sender, "settle", request, run); return;
                 }
                 if (revision != run.revision) { Reply(sender, "error", request); return; }
@@ -221,6 +237,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     var admission = DreamContentTransactions.Admit(run, floor, sequence, checkpoint, request);
                     if (admission == DreamContentAdmission.Replay) { Reply(sender, "content", request, run); return; }
                     DreamCharacterContext.Validate(state);
+                    DreamFragments.ValidateInventory(run, state);
                     if (admission != DreamContentAdmission.Apply || !Store.Floors.HasRoot(run)
                         || !DreamFloorManager.Contains(run, character.GetPosition(), 1) || !DreamFloorManager.Contains(run, state.position, 1))
                     { Reply(sender, "contentDenied", request); return; }
@@ -247,6 +264,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (sequence != (run.content?.sequence ?? 0)) { if (op != "checkpoint") Reply(sender, "error", request); return; }
                     var checkpoint = package.ReadLong(); var state = DreamCodec.Decode<DreamCharacterState>(package.ReadString());
                     DreamCharacterContext.Validate(state);
+                    DreamFragments.ValidateInventory(run, state);
                     if (checkpoint <= run.checkpoint || !DreamFloorManager.Contains(run, state.position, 2))
                     {
                         if(op=="ready" || schedule)
@@ -265,9 +283,10 @@ namespace ReddeqsUtilitySorcery.Dreams
                     Store.Transaction(() =>
                     {
                         run.character = state; run.checkpoint = checkpoint; run.objects = Store.Floors.Snapshot(run,run);
-                        if (schedule) run.nextFloorKind = op == "arena" ? DreamFloorKind.Arena : DreamFloorKind.Dungeon;
+                        if (schedule) { run.nextFloorKind = op == "arena" ? DreamFloorKind.Arena : DreamFloorKind.Dungeon; run.hasFloorOverride = true; }
                         if (op == "ready") { run.state = DreamRunState.Active; run.confirmed = true; run.previousFloor=null; }
                     });
+                    Store.Floors.PublishContent(run);
                     if (op == "ready") { Store.Floors.CleanPrevious(run); Reply(sender, "active", request, run); }
                     else if (schedule) Reply(sender, "scheduled", request, run);
                     if (DreamPreparationProfile.Enabled) log.LogInfo("[DreamCheckpoint] side=server " + validationTiming.Report());
@@ -279,17 +298,30 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {
                     using var transitionTiming = DreamLoadProfile.Measure("server_"+op,true);
                     var debug = package.ReadBool(); var anchor=package.ReadZDOID();
-                    if (run.state != DreamRunState.Active || debug && !Admin(sender) || !debug && !AtExit(run, anchor, character.GetPosition(),op=="next"))
+                    if (run.state != DreamRunState.Active || !DreamProgression.CanExit(run.layout, run.content, op == "next")
+                        || character.GetBool(ZDOVars.s_dead, false) || character.GetFloat(ZDOVars.s_health, 0) <= 0
+                        || debug && !Admin(sender) || !debug && !AtExit(run, anchor, character.GetPosition(),op=="next"))
                     { Reply(sender, op == "next" && run.state == DreamRunState.Active ? "nextDenied" : "error", request); return; }
-                    SetCombat(run,false);
                     if (op == "wake")
-                    { Store.Transaction(() => run.state = DreamRunState.RewardPending); Reply(sender, "settle", request, run); return; }
+                    {
+                        if (package.ReadInt() != (run.content?.sequence ?? 0)) { Reply(sender, "error", request); return; }
+                        var checkpoint = package.ReadLong(); var state = DreamCodec.Decode<DreamCharacterState>(package.ReadString());
+                        DreamCharacterContext.Validate(state); DreamFragments.ValidateInventory(run, state);
+                        if (checkpoint <= run.checkpoint || !DreamFloorManager.Contains(run, state.position, 2)) return;
+                        long amount = DreamFragments.Count(DreamContentTransactions.Decode(state, run.id));
+                        SetCombat(run, false);
+                        Store.Transaction(() => { run.character = state; run.checkpoint = checkpoint;
+                            run.rewardFragments = amount; run.state = DreamRunState.RewardPending; });
+                        Reply(sender, "settle", request, run); return;
+                    }
                     if (run.character == null) return;
                     if (package.ReadInt() != (run.content?.sequence ?? 0)) { Reply(sender, "error", request); return; }
                     var nextCheckpoint = package.ReadLong();
                     var nextCharacter = DreamCodec.Decode<DreamCharacterState>(package.ReadString());
                     DreamCharacterContext.Validate(nextCharacter);
+                    DreamFragments.ValidateInventory(run, nextCharacter);
                     if (nextCheckpoint <= run.checkpoint || !DreamFloorManager.Contains(run, nextCharacter.position, 2)) return;
+                    SetCombat(run, false);
                     // Persist both checkpoints before creating the new root. The old floor
                     // remains recoverable until the client confirms physical readiness.
                     Store.Transaction(() =>
@@ -314,15 +346,17 @@ namespace ReddeqsUtilitySorcery.Dreams
         private void PrepareFloor(DreamRun run,DreamAssignment assignment)
         {
             using var timing = DreamLoadProfile.Measure("server_plan_content",true);
+            DreamLootCatalog.Current.PrepareResources();
             run.region=assignment.position;
             if(run.layout==null)
             {
-                using (DreamLoadProfile.Measure("server_layout",true)) run.layout=DreamFloorPlanner.Generate(run.seed,run.floor);
+                using (DreamLoadProfile.Measure("server_layout",true)) run.layout=DreamProgression.Generate(run.seed,run.floor);
                 using (DreamLoadProfile.Measure("server_content",true)) run.content=DreamLootPlanner.Generate(run.layout);
                 if(run.character!=null) run.character.position=DreamFloorPlanner.Add(run.region,run.layout.spawn);
             }
             run.destination=DreamFloorPlanner.Add(run.region,run.layout.spawn);
             using (DreamLoadProfile.Measure("server_placement",true)) DreamContentPlacement.Resolve(run);
+            DreamConfiguration.ValidateResources(run.content);
         }
         private bool AtExit(DreamRun run,ZDOID anchor,Vector3 position,bool next)
         {
@@ -341,15 +375,36 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void EnemyRemoved(ZDO zdo)
         {
             if (Store == null || !DreamEnemyRuntime.IsEnemy(zdo)) return;
+            float health = zdo.GetFloat(ZDOVars.s_health, float.MaxValue);
+            if (!DreamPoint.FiniteValue(health) || health > 0) return;
             var enemy = zdo.GetString(SorceryZdoKeys.Dream.Enemy, "");
             if (enemy.Length == 0) return; // Intentional floor unload.
             var run = Store.Journal.runs.Find(r => r.id == zdo.GetString(DreamFloorManager.RunTag,""));
             if (run == null) return;
             int floor = zdo.GetInt(DreamFloorManager.FloorTag,0), revision = zdo.GetInt(DreamFloorManager.RevisionTag,0);
             var candidate = DreamCodec.Copy(run);
-            if (!DreamEnemyLedger.Retire(candidate,floor,revision,enemy)) return;
+            if (!DreamEnemyLedger.Retire(candidate,floor,revision,enemy, DreamFloorPlanner.Sub(zdo.GetPosition(),run.region))) return;
             Store.Transaction(() => Store.Journal.runs[Store.Journal.runs.IndexOf(run)] = candidate);
             Store.Floors.PublishContent(candidate);
+        }
+        internal void EnemyDied(long sender, ZDOID id)
+        {
+            if (!ZNet.instance || !ZNet.instance.IsServer() || Store == null) return;
+            var data = ZDOMan.instance.GetZDO(id);
+            if (data == null || data.GetOwner() != sender || !DreamEnemyRuntime.IsEnemy(data)) return;
+            float health = data.GetFloat(ZDOVars.s_health, float.MaxValue);
+            if (!DreamPoint.FiniteValue(health) || health > 0) return;
+            var run = Store.Journal.runs.Find(r => r.id == data.GetString(DreamFloorManager.RunTag, ""));
+            if (run == null || data.GetInt(DreamFloorManager.FloorTag, 0) != run.floor || data.GetInt(DreamFloorManager.RevisionTag, 0) != run.revision) return;
+            var enemy = run.content?.enemies?.Find(e => e.id == data.GetString(SorceryZdoKeys.Dream.Enemy, ""));
+            if (enemy == null || enemy.wave > 0 && !enemy.spawned) return;
+            if (!enemy.dead && (run.state != DreamRunState.Active || !DreamCombatState.Enabled(run.id, run.floor, run.revision))) return;
+            try
+            {
+                if (!enemy.dead) EnemyRemoved(data);
+                router.InvokeRoutedRPC(sender, SorceryRpcIds.DreamRun.EnemyDeathAck, id);
+            }
+            catch (Exception error) { log.LogError("[DreamRun] Death journal failed; run=" + run.id + ": " + error); }
         }
         internal bool Allows(long player, Vector3 from, Vector3 to)
         {

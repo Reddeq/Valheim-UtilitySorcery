@@ -20,6 +20,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     {
         [DataMember] public string inventory;
         [DataMember(EmitDefaultValue = false)] public int inventoryWidth, inventoryHeight;
+        [DataMember(EmitDefaultValue = false)] public int inventoryLootRows;
         [DataMember] public float health, maxHealth, stamina, maxStamina, eitr, maxEitr, concentration, guardianCooldown;
         [DataMember] public float staminaTimer, eitrTimer, foodTimer, foodRegenTimer;
         [DataMember] public float adrenaline, adrenalineTimer, adrenalinePower;
