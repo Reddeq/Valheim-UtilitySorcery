@@ -80,7 +80,9 @@ namespace ReddeqsUtilitySorcery.Dreams
             // Deliberately draw after the world with no depth test. This fixture
             // asks only whether the cloud mask is soft; wall clipping is excluded.
             material.SetInt("unity_GUIZTestMode",(int)CompareFunction.Always);material.renderQueue=4001;
-            maskBatch=new DreamVeilCloudBatch(material);material.renderQueue=4000;
+            // Keep this no-depth diagnostic as the UI baseline that the user
+            // verified. Normal preview and gameplay use native soft particles.
+            maskBatch=new DreamVeilCloudBatch(material,softIntersections:false);material.renderQueue=4000;
             maskBackground=new Mesh {name="Dream veil mask diagnostic background"};
             maskBackground.vertices=new[]{new Vector3(-1.1f,-1.1f,.2f),new Vector3(1.1f,-1.1f,.2f),
                 new Vector3(-1.1f,1.1f,.2f),new Vector3(1.1f,1.1f,.2f)};

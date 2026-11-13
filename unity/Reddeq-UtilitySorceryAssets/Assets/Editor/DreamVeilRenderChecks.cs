@@ -57,21 +57,27 @@ public static class DreamVeilRenderChecks
         material.SetInt("unity_GUIZTestMode",(int)CompareFunction.LessEqual);
         material.DisableKeyword("UNITY_UI_CLIP_RECT");material.DisableKeyword("UNITY_UI_ALPHACLIP");
         var world=new GameObject("Dream veil render fixture");
-        var opaque=new Material(Shader.Find("Unlit/Color")){color=new Color(.12f,.115f,.11f)};
-        void Box(Vector3 position,Vector3 size)
+        // A real ShadowCaster pass is needed by forward depth textures.
+        var opaque=new Material(Shader.Find("Standard")){color=new Color(.12f,.115f,.11f)};
+        GameObject Box(Vector3 position,Vector3 size)
         {
             var block=GameObject.CreatePrimitive(PrimitiveType.Cube);block.transform.SetParent(world.transform,false);
             block.transform.localPosition=position;block.transform.localScale=size;
             UnityEngine.Object.DestroyImmediate(block.GetComponent<Collider>());block.GetComponent<Renderer>().sharedMaterial=opaque;
+            return block;
         }
         Box(new Vector3(-1.25f,0,0),new Vector3(.5f,4,.8f));Box(new Vector3(1.25f,0,0),new Vector3(.5f,4,.8f));
         Box(new Vector3(0,-1.65f,0),new Vector3(3,.3f,4));Box(new Vector3(0,1.65f,0),new Vector3(3,.3f,4));
         var cameraObject=new GameObject("Dream veil test camera");var camera=cameraObject.AddComponent<Camera>();camera.enabled=false;
         camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.025f,.025f,.025f);camera.nearClipPlane=.05f;
-        camera.fieldOfView=65;var target=new RenderTexture(384,512,24,RenderTextureFormat.ARGB32);target.Create();camera.targetTexture=target;
+        camera.fieldOfView=65;camera.renderingPath=RenderingPath.Forward;
+        var target=new RenderTexture(384,512,24,RenderTextureFormat.ARGB32);target.Create();camera.targetTexture=target;
+        bool nativeSoftShader=false;
         Texture2D Capture(string filename)
         {
-            camera.Render();var previous=RenderTexture.active;RenderTexture.active=target;
+            var depthMode=camera.depthTextureMode;camera.Render();
+            if(nativeSoftShader)Require(camera.depthTextureMode==depthMode,"temporary forward depth request restored after rendering");
+            var previous=RenderTexture.active;RenderTexture.active=target;
             var pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);pixels.ReadPixels(new Rect(0,0,target.width,target.height),0,0);pixels.Apply();
             RenderTexture.active=previous;if(filename!=null)File.WriteAllBytes(Path.Combine(Output,filename),pixels.EncodeToPNG());return pixels;
         }
@@ -80,6 +86,7 @@ public static class DreamVeilRenderChecks
         int initialSystems=Resources.FindObjectsOfTypeAll<ParticleSystem>().Length;
         foreach(bool legacy in new[]{true,false})
         {
+            nativeSoftShader=false;
             var settings=Activator.CreateInstance(settingsType,true);
             var owner=Activator.CreateInstance(rendererType,Members,null,new object[]{material,settings,2f,3f,false,legacy},null);
             var root=new GameObject("Dream veil test portal");root.transform.SetParent(world.transform,false);
@@ -92,6 +99,8 @@ public static class DreamVeilRenderChecks
             if(!legacy)
             {
                 var batch=rendererType.GetField("cloudBatch",Members).GetValue(owner);
+                nativeSoftShader=(bool)batch.GetType().GetField("SoftIntersections",Members).GetValue(batch);
+                if(!nativeSoftShader)Debug.LogWarning("[DreamVeilCheck] SKIP native soft intersections: Valheim's Custom/Particle (Unlit) shader is not loaded in this editor.");
                 var system=(ParticleSystem)batch.GetType().GetField("system",Members).GetValue(batch);
                 Require(system.isPaused && !system.emission.enabled,"one paused cloud batch with emission disabled");
                 Require(system.GetComponent<ParticleSystemRenderer>().renderMode==ParticleSystemRenderMode.Billboard,"native camera-facing cloud sprites");
@@ -114,6 +123,21 @@ public static class DreamVeilRenderChecks
                 Require(Difference(Vector3.zero)>.1f,"single cloud has a visible centre");
                 foreach(int x in new[]{-1,1})foreach(int y in new[]{-1,1})
                     Require(Difference(new Vector3(x*.65f,y*.65f,0))<.01f,"single cloud corner is transparent: "+x+","+y);
+                if(nativeSoftShader)
+                {
+                    var slab=Box(new Vector3(0,0,.35f),new Vector3(1.6f,1.6f,.1f));
+                    float AtSurfaceDistance(float distance)
+                    {
+                        slab.transform.localPosition=new Vector3(0,0,distance+.05f);
+                        particleRenderer.enabled=false;var without=Capture(null);
+                        particleRenderer.enabled=true;var with=Capture(null);
+                        float difference=Math.Abs(with.GetPixel(192,256).b-without.GetPixel(192,256).b);
+                        UnityEngine.Object.Destroy(without);UnityEngine.Object.Destroy(with);return difference;
+                    }
+                    float far=AtSurfaceDistance(.3f),near=AtSurfaceDistance(.01f);
+                    Require(far>.1f && near<far*.25f,"cloud fades near an opaque surface using actual scene depth");
+                    UnityEngine.Object.DestroyImmediate(slab);
+                }
                 UnityEngine.Object.Destroy(clear);UnityEngine.Object.Destroy(masked);system.Clear();particleRenderer.enabled=false;
             }
             var begin=(Action<float>)Delegate.CreateDelegate(typeof(Action<float>),owner,rendererType.GetMethod("BeginFrame",Members));
@@ -154,6 +178,6 @@ public static class DreamVeilRenderChecks
         }
         UnityEngine.Object.Destroy(world);UnityEngine.Object.Destroy(material);UnityEngine.Object.Destroy(opaque);UnityEngine.Object.Destroy(cameraObject);
         target.Release();UnityEngine.Object.Destroy(target);yield return null;
-        Debug.Log("[DreamVeilCheck] Offline rendering/resource checks passed; Valheim lighting, gameplay and GPU/FPS remain untested.");
+        Debug.Log("[DreamVeilCheck] Available-shader rendering/resource checks passed; see SKIP messages for missing native shaders. Valheim lighting, gameplay and GPU/FPS remain untested.");
     }
 }

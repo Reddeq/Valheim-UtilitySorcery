@@ -5,8 +5,8 @@ using UnityEngine.Rendering;
 namespace ReddeqsUtilitySorcery.Dreams
 {
     // Owns one cloud batch per floor, or shared sheet meshes for comparison.
-    // UI/Default uses vertex alpha, double-sided transparency and depth testing;
-    // no scene-depth fade is used, so contact with a jamb cannot cut an alpha gap.
+    // Clouds use native unlit soft particles to fade at opaque intersections.
+    // Retained comparison sheets keep their previous UI/Default presentation.
     internal sealed class DreamVeilRenderer : IDisposable
     {
         internal sealed class Instance

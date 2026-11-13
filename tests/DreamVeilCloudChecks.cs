@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -76,17 +77,33 @@ internal static class DreamVeilCloudChecks
         for(int i=0;i<10000;i++)sample.Update(i/60f);
         watch.Stop();allocated=GC.GetAllocatedBytesForCurrentThread()-allocated;
         check(allocated==0 && ReferenceEquals(buffer,sample.Clouds),"10000 cloud-field updates reuse buffers: allocated="+allocated+" elapsed_ms="+watch.ElapsedMilliseconds);
+        check(DreamVeilCloudBatch.HasSceneDepth(RenderingPath.DeferredShading,DepthTextureMode.None),
+            "Deferred camera already supplies scene depth without an additional request");
+        check(!DreamVeilCloudBatch.HasSceneDepth(RenderingPath.Forward,DepthTextureMode.None)
+            && !DreamVeilCloudBatch.HasSceneDepth(RenderingPath.Forward,DepthTextureMode.DepthNormals),
+            "Forward fog requests a depth texture when none or only packed depth/normals is available");
+        check(DreamVeilCloudBatch.HasSceneDepth(RenderingPath.Forward,DepthTextureMode.Depth|DepthTextureMode.MotionVectors),
+            "An existing forward depth request is reused");
+        check(DreamVeilCloudBatch.RestoredDepthMode(DepthTextureMode.None,DepthTextureMode.Depth)==DepthTextureMode.None
+            && DreamVeilCloudBatch.RestoredDepthMode(DepthTextureMode.DepthNormals,DepthTextureMode.DepthNormals|DepthTextureMode.Depth)==DepthTextureMode.DepthNormals,
+            "Owned temporary depth requests restore the previous camera flags");
+        check(DreamVeilCloudBatch.RestoredDepthMode(DepthTextureMode.None,DepthTextureMode.Depth|DepthTextureMode.MotionVectors)
+            ==(DepthTextureMode.Depth|DepthTextureMode.MotionVectors)
+            && DreamVeilCloudBatch.RestoredDepthMode(DepthTextureMode.MotionVectors,DepthTextureMode.None)==DepthTextureMode.None,
+            "Depth cleanup preserves camera flags changed by another effect during rendering");
         using var assembly=AssemblyDefinition.ReadAssembly(typeof(DreamFloorPlanner).Assembly.Location);
         var batch=assembly.MainModule.Types.Single(t=>t.Name=="DreamVeilCloudBatch");
         var calls=batch.Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Select(i=>i.Operand).OfType<MethodReference>().ToArray();
         check(calls.OfType<GenericInstanceMethod>().Count(m=>m.Name=="AddComponent" && m.GenericArguments.Any(t=>t.Name=="ParticleSystem"))==1
             && calls.Any(m=>m.Name=="Pause") && calls.Any(m=>m.Name=="SetParticles") && !calls.Any(m=>m.Name=="Emit"),
             "One paused, manually filled particle system supplies the floor's billboards without emission");
-        var hot=batch.Methods.Where(m=>m.Name=="Add" || m.Name=="BeginFrame" || m.Name=="EndFrame")
+        var hot=batch.Methods.Where(m=>m.Name=="Add" || m.Name=="BeginFrame" || m.Name=="EndFrame" || m.Name=="BeforeCamera" || m.Name=="AfterCamera")
             .SelectMany(m=>m.Body.Instructions).Select(i=>i.Operand).OfType<MethodReference>().ToArray();
         check(!hot.Any(m=>m.DeclaringType.Name=="Texture2D" || m.DeclaringType.Name=="Material" || m.Name=="AddComponent"),
             "The cloud update path creates no textures, materials or components");
         check(!calls.Any(m=>m.Name=="get_material" || m.DeclaringType.Name=="Physics"),"Clouds use a shared material and never scan physics");
         check(!hot.Any(m=>m.DeclaringType.Name=="Vector3" && m.Name=="Dot"),"Cloud submission no longer projects near fade onto camera forward");
+        check(!calls.Any(m=>m.DeclaringType.Name=="QualitySettings" || m.DeclaringType.Name=="Shader" && m.Name.StartsWith("SetGlobal",StringComparison.Ordinal)),
+            "Soft fog never changes global quality settings or shader parameters");
     }
 }
