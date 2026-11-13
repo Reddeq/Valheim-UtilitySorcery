@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -35,6 +36,17 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var shape=system.shape;shape.enabled=false;
                 var collision=system.collision;collision.enabled=false;
                 renderer=system.GetComponent<ParticleSystemRenderer>();renderer.sharedMaterial=material;
+                // Supply the UI shader's complete world-particle input contract.
+                // Its sprite texture is PerRendererData; do not rely on Canvas
+                // state or the default particle stream layout for the soft mask.
+                renderer.SetActiveVertexStreams(new List<ParticleSystemVertexStream> {
+                    ParticleSystemVertexStream.Position,ParticleSystemVertexStream.Color,ParticleSystemVertexStream.UV});
+                var properties=new MaterialPropertyBlock();
+                properties.SetTexture("_MainTex",texture);
+                properties.SetVector("_MainTex_ST",new Vector4(1,1,0,0));
+                properties.SetVector("_TextureSampleAdd",Vector4.zero);
+                properties.SetColor("_Color",Color.white);
+                renderer.SetPropertyBlock(properties);
                 renderer.renderMode=ParticleSystemRenderMode.Billboard;renderer.alignment=ParticleSystemRenderSpace.Facing;
                 renderer.sortMode=ParticleSystemSortMode.Distance;renderer.minParticleSize=0;renderer.maxParticleSize=1;
                 renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;

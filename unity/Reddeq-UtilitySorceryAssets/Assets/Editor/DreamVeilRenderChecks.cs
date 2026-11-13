@@ -96,6 +96,26 @@ public static class DreamVeilRenderChecks
                 Require(system.isPaused && !system.emission.enabled,"one paused cloud batch with emission disabled");
                 Require(system.GetComponent<ParticleSystemRenderer>().renderMode==ParticleSystemRenderMode.Billboard,"native camera-facing cloud sprites");
                 Require(system.GetComponent<ParticleSystemRenderer>().alignment==ParticleSystemRenderSpace.Facing,"each cloud faces the eye independently");
+                // A visible centre alone also passes for an untextured rectangle.
+                // Isolate one sprite to verify its real GPU alpha mask, with no
+                // neighbouring clouds or opaque jamb hiding its square corners.
+                camera.transform.position=new Vector3(0,0,-3);camera.transform.LookAt(Vector3.zero);
+                var particleRenderer=system.GetComponent<ParticleSystemRenderer>();
+                particleRenderer.enabled=false;var clear=Capture(null);
+                system.SetParticles(new[]{new ParticleSystem.Particle {
+                    position=Vector3.zero,startSize3D=Vector3.one,startColor=Color.white,
+                    startLifetime=1000000,remainingLifetime=1000000}},1);
+                particleRenderer.localBounds=new Bounds(Vector3.zero,Vector3.one*2);particleRenderer.enabled=true;
+                var masked=Capture("new-single-cloud-mask.png");
+                float Difference(Vector3 point)
+                {
+                    var screen=camera.WorldToScreenPoint(point);int x=(int)screen.x,y=(int)screen.y;
+                    return Math.Abs(masked.GetPixel(x,y).b-clear.GetPixel(x,y).b);
+                }
+                Require(Difference(Vector3.zero)>.1f,"single cloud has a visible centre");
+                foreach(int x in new[]{-1,1})foreach(int y in new[]{-1,1})
+                    Require(Difference(new Vector3(x*.46f,y*.46f,0))<.01f,"single cloud corner is transparent: "+x+","+y);
+                UnityEngine.Object.Destroy(clear);UnityEngine.Object.Destroy(masked);system.Clear();particleRenderer.enabled=false;
             }
             var begin=(Action<float>)Delegate.CreateDelegate(typeof(Action<float>),owner,rendererType.GetMethod("BeginFrame",Members));
             var end=(Action)Delegate.CreateDelegate(typeof(Action),owner,rendererType.GetMethod("EndFrame",Members));
