@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace ReddeqsUtilitySorcery.Dreams
 {
-    // One set of animated meshes per floor/preview, shared by every doorway.
+    // Owns one cloud batch per floor, or shared sheet meshes for comparison.
     // UI/Default uses vertex alpha, double-sided transparency and depth testing;
     // no scene-depth fade is used, so contact with a jamb cannot cut an alpha gap.
     internal sealed class DreamVeilRenderer : IDisposable
@@ -13,32 +13,39 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             internal GameObject Root;
             internal MeshRenderer[] Layers;
+            internal DreamVeilCloudField Clouds;
             internal Bounds Bounds;
             internal float Width,Height;
         }
         internal readonly DreamVeilSettings Settings;
         internal readonly bool Legacy;
+        internal readonly bool Layered;
+        internal bool CloudMode=>!Legacy && !Layered;
         private readonly Material material;
         private readonly Mesh[] meshes;
         private readonly DreamVeilSurface[] data;
         private readonly Vector3[][] vertices;
         private readonly Color[][] colors;
+        private readonly DreamVeilCloudBatch cloudBatch;
         private readonly MaterialPropertyBlock properties=new MaterialPropertyBlock();
         private static readonly int ColorId=Shader.PropertyToID("_Color");
         private float nextNoise;
         private float frameTime;
         private bool visible;
+        private Vector3 cameraForward=Vector3.forward;
+        private float nearClip=.1f;
         internal int InstanceCount { get; private set; }
         internal int LayerCount=>meshes.Length;
-        internal int VerticesPerLayer=>data[0].Vertices.Length;
+        internal int VerticesPerLayer=>data.Length==0?0:data[0].Vertices.Length;
 
-        internal DreamVeilRenderer(Material material,DreamVeilSettings settings,float maximumWidth,float maximumHeight,bool legacy=false)
+        internal DreamVeilRenderer(Material material,DreamVeilSettings settings,float maximumWidth,float maximumHeight,bool legacy=false,bool layered=false)
         {
-            this.material=material;Settings=settings;Legacy=legacy;
-            int count=legacy?1:settings.layers;
+            this.material=material;Settings=settings;Legacy=legacy;Layered=layered;
+            int count=CloudMode?0:legacy?1:settings.layers;
             meshes=new Mesh[count];data=new DreamVeilSurface[count];vertices=new Vector3[count][];colors=new Color[count][];
             try
             {
+                if(CloudMode)cloudBatch=new DreamVeilCloudBatch(material);
                 for(int layer=0;layer<count;layer++)
                 {
                     data[layer]=new DreamVeilSurface(settings,maximumWidth,maximumHeight,layer,legacy);
@@ -65,9 +72,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void BeginFrame(float time)
         {
             frameTime=time;
+            if(CloudMode){cloudBatch.BeginFrame();return;}
             if(visible)Animate();
             visible=false;
         }
+        internal void SetCamera(Vector3 forward,float clip){cameraForward=forward;nearClip=clip;}
+        internal void EndFrame(){if(CloudMode)cloudBatch.EndFrame();}
         private void Animate()
         {
             if(frameTime>=nextNoise)
@@ -86,10 +96,19 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal Instance Create(Transform parent,float width,float height)
         {
-            var root=new GameObject(Legacy?"Dream legacy veil":"Dream layered veil");root.transform.SetParent(parent,false);
+            var root=new GameObject(CloudMode?"Dream cloud veil":Legacy?"Dream legacy veil":"Dream layered veil");root.transform.SetParent(parent,false);
             float w=Legacy?Math.Max(.1f,width-.06f):width+2*Settings.overlap;
             float h=Legacy?Math.Max(.1f,height-.08f):height+2*Settings.overlap;
             var instance=new Instance {Root=root,Layers=new MeshRenderer[meshes.Length],Width=width,Height=height};
+            if(CloudMode)
+            {
+                instance.Clouds=new DreamVeilCloudField(Settings,width,height);
+                // Conservative bounds include rotated cloud sprites and slow drift.
+                instance.Bounds=new Bounds(root.transform.position,Vector3.zero);
+                float radius=0;foreach(var cloud in instance.Clouds.Clouds)radius=Math.Max(radius,Math.Max(cloud.Width,cloud.Height));
+                for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2)for(int z=-1;z<=1;z+=2)
+                    instance.Bounds.Encapsulate(root.transform.TransformPoint(new Vector3(x*(width/2+radius),y*(height/2+radius),z*(Settings.depth/2+radius))));
+            }
             for(int layer=0;layer<meshes.Length;layer++)
             {
                 var renderer=Surface(root.transform,"Mist layer "+layer,meshes[layer],material);
@@ -105,6 +124,16 @@ namespace ReddeqsUtilitySorcery.Dreams
             float distance=Vector3.Distance(cameraPosition,instance.Root.transform.position);
             bool draw=fade>0 && distance<Settings.drawDistance && (frustum==null || GeometryUtility.TestPlanesAABB(frustum,instance.Bounds));
             instance.Root.SetActive(draw);if(!draw)return;
+            if(CloudMode)
+            {
+                float distanceAlpha=DreamVeilSurface.Smooth((Settings.drawDistance-distance)/4);
+                // Soft sprite masks already distribute density across neighbouring
+                // clouds; do not divide it again as for full-door opaque sheets.
+                float alpha=Settings.density*fade*fade*distanceAlpha;
+                cloudBatch.Add(instance.Clouds,instance.Root.transform,frameTime,cameraPosition,cameraForward,nearClip,
+                    new Color(Settings.red,Settings.green,Settings.blue),alpha);
+                return;
+            }
             if(!visible)Animate(); // First visible frame must not jump from an old noise phase.
             visible=true;
             var camera=instance.Root.transform.InverseTransformPoint(cameraPosition);
@@ -124,7 +153,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if(instance==null)return;
             if(instance.Root){instance.Root.SetActive(false);UnityEngine.Object.Destroy(instance.Root);}instance=null;InstanceCount--;
+            if(CloudMode && InstanceCount==0)cloudBatch.Clear();
         }
-        public void Dispose(){foreach(var mesh in meshes)if(mesh)UnityEngine.Object.Destroy(mesh);}
+        public void Dispose(){cloudBatch?.Dispose();foreach(var mesh in meshes)if(mesh)UnityEngine.Object.Destroy(mesh);}
     }
 }

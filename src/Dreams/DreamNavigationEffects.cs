@@ -100,6 +100,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             var camera=Utils.GetMainCamera();var cameraPosition=camera?camera.transform.position:parent.position;
             if(camera)GeometryUtility.CalculateFrustumPlanes(camera,frustum);
+            if(camera)fog.SetCamera(camera.transform.forward,camera.nearClipPlane);
             fog.BeginFrame(time);
             foreach(int edge in wanted) if(!views.ContainsKey(edge)
                 && (graph.Passages[edge].VeilAllowed && !explored.Contains(graph.Passages[edge].Id) || edge==selected))Create(edge,explored);
@@ -116,6 +117,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 Tint(view.Glow,new Color(.76f,.74f,.66f,view.Guide*.085f));
             }
             foreach(int edge in remove){var view=views[edge];fog.Release(ref view.Fog);view.Root.SetActive(false);UnityEngine.Object.Destroy(view.Root);views.Remove(edge);}
+            fog.EndFrame();
         }
         private void Tint(MeshRenderer renderer,Color color)
         {renderer.enabled=color.a>0;properties.SetColor(ColorId,color);renderer.SetPropertyBlock(properties);}

@@ -15,12 +15,14 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember(IsRequired=true)] public float depth=.5f, density=.32f, noiseSpeed=1;
         [DataMember(IsRequired=true)] public float red=.55f, green=.65f, blue=.73f;
         [DataMember(IsRequired=true)] public float overlap=.08f, dissolve=.8f, drawDistance=36;
+        [DataMember(EmitDefaultValue=false)] public int? clouds;
+        internal int CloudCount=>clouds??12;
         internal static DreamVeilSettings Current { get; private set; } = new DreamVeilSettings();
         internal static string FilePath => Path.Combine(Paths.ConfigPath,"UtilitySorcery","Dreams","veil-vfx.json");
         internal void Validate()
         {
             bool Range(float value,float min,float max)=>DreamPoint.FiniteValue(value) && value>=min && value<=max;
-            if(version!=1 || layers<1 || layers>5 || !Range(depth,layers==1?0:.1f,1)
+            if(version!=1 || layers<1 || layers>5 || CloudCount<8 || CloudCount>16 || !Range(depth,layers==1?0:.1f,1)
                 || !Range(density,.02f,.65f) || !Range(noiseSpeed,0,3) || !Range(red,0,1) || !Range(green,0,1) || !Range(blue,0,1)
                 || !Range(overlap,0,.15f) || !Range(dissolve,.1f,3) || !Range(drawDistance,8,96))
                 throw new InvalidDataException("Invalid dream veil VFX settings.");

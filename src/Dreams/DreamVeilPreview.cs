@@ -37,14 +37,15 @@ namespace ReddeqsUtilitySorcery.Dreams
             glowMesh=DreamNavigationEffects.FloorGlow();
             Build();
             log.LogInfo("[DreamVeil] Showroom mode="+mode+" template="+definition.id+" shader="+material.shader.name
-                +" fog_instances="+entries.Count+" shared_materials=1 shared_meshes="+(1+(mode=="compare"?1+DreamVeilSettings.Current.layers:mode=="old"?1:DreamVeilSettings.Current.layers))
+                +" fog_instances="+entries.Count+" clouds_per_portal="+(mode=="old"?0:DreamVeilSettings.Current.CloudCount)
+                +" shared_materials="+(mode=="old"?1:2)
                 +"; compare: left=old half-width, right=new half-width; old/new: full native width.");
         }
         private void Build()
         {
             float maxWidth=0,maxHeight=0;
             foreach(var port in definition.ports){maxWidth=Math.Max(maxWidth,port.width);maxHeight=Math.Max(maxHeight,port.height);}
-            if(mode=="old" || mode=="compare")owners.Add(new DreamVeilRenderer(material,DreamVeilSettings.Current,maxWidth,maxHeight,true));
+            if(mode=="old" || mode=="compare")owners.Add(new DreamVeilRenderer(material,DreamVeilSettings.Current,maxWidth,maxHeight,layered:true));
             if(mode!="old")owners.Add(new DreamVeilRenderer(material,DreamVeilSettings.Current,maxWidth,maxHeight));
             // A gallery cap is still a cap; do not bring its unwanted fog back.
             if(definition.kind==DreamRoomKind.EndCap)return;
@@ -57,7 +58,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 foreach(var owner in owners)
                 {
                     var holder=new GameObject("Dream veil preview sample");holder.transform.SetParent(root.transform,false);
-                    if(mode=="compare")holder.transform.localPosition=new Vector3((owner.Legacy?-1:1)*port.width/4,0,0);
+                    if(mode=="compare")holder.transform.localPosition=new Vector3((owner.Layered?-1:1)*port.width/4,0,0);
                     entries.Add(new Entry {Owner=owner,Fog=owner.Create(holder.transform,mode=="compare"?port.width/2:port.width,port.height)});
                 }
                 var glow=DreamVeilRenderer.Surface(root.transform,"Preview guidance",glowMesh,material);
@@ -75,12 +76,13 @@ namespace ReddeqsUtilitySorcery.Dreams
             if(dissolving)fade=Math.Max(0,fade-Time.unscaledDeltaTime/DreamVeilSettings.Current.dissolve);
             var camera=Utils.GetMainCamera();if(!camera)return;
             GeometryUtility.CalculateFrustumPlanes(camera,frustum);
-            foreach(var owner in owners)owner.BeginFrame(Time.realtimeSinceStartup);
+            foreach(var owner in owners){owner.SetCamera(camera.transform.forward,camera.nearClipPlane);owner.BeginFrame(Time.realtimeSinceStartup);}
             foreach(var entry in entries)
             {
                 if(fade==0)entry.Owner.Release(ref entry.Fog);
                 else entry.Owner.Apply(entry.Fog,fade,camera.transform.position,frustum);
             }
+            foreach(var owner in owners)owner.EndFrame();
         }
         private void Release()
         {

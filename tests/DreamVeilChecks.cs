@@ -11,6 +11,7 @@ internal static class DreamVeilChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        DreamVeilCloudChecks.Run(check);
         var settings=new DreamVeilSettings();settings.Validate();
         using(var stream=new MemoryStream())
         {
@@ -76,7 +77,7 @@ internal static class DreamVeilChecks
         watch.Stop();bytes=GC.GetAllocatedBytesForCurrentThread()-bytes;
         check(bytes==0 && ReferenceEquals(buffer,layers[0].Vertices) && ReferenceEquals(alpha,layers[0].Alpha),
             "9000 shared noise/geometry updates reuse buffers: allocated="+bytes+" elapsed_ms="+watch.ElapsedMilliseconds);
-        System.Console.WriteLine("VEIL_STRUCTURE old: sheets=1 vertices=221 triangles=384; new: sheets=3 vertices=855 triangles=1512; shared materials unchanged; GPU/FPS not measured by this check.");
+        System.Console.WriteLine("VEIL_SHEET_COMPARISON single: vertices=221 triangles=384; layered: sheets=3 vertices=855 triangles=1512; game uses cloud batch; GPU/FPS not measured by this check.");
         Isolation(check);
     }
     private static float EdgeAt(DreamVeilSurface surface,float u,float v)
@@ -101,7 +102,7 @@ internal static class DreamVeilChecks
         var renderer=assembly.MainModule.Types.Single(t=>t.Name=="DreamVeilRenderer");
         var calls=renderer.Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Select(i=>i.Operand).OfType<MethodReference>().ToArray();
         check(!calls.Any(m=>m.DeclaringType.Name=="Texture2D" || m.DeclaringType.Name=="ZNetView" || m.DeclaringType.Name=="Physics"),
-            "Fog renderer creates no textures/network objects and performs no physics scans");
+            "Sheet comparison renderer creates no textures/network objects and performs no physics scans");
         check(calls.Any(m=>m.Name=="SetPropertyBlock") && !calls.Any(m=>m.Name=="get_material"),"Layers share a material and use property blocks without implicit material clones");
         var instance=renderer.NestedTypes.Single(t=>t.Name=="Instance");
         check(instance.BaseType.FullName=="System.Object","No per-layer or per-portal MonoBehaviour Update is introduced");

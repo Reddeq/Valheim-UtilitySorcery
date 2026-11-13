@@ -76,29 +76,44 @@ public static class DreamVeilRenderChecks
             RenderTexture.active=previous;if(filename!=null)File.WriteAllBytes(Path.Combine(Output,filename),pixels.EncodeToPNG());return pixels;
         }
         int initialMeshes=Resources.FindObjectsOfTypeAll<Mesh>().Count(m=>m.name.StartsWith("Dream veil layer ",StringComparison.Ordinal));
+        int initialTextures=Resources.FindObjectsOfTypeAll<Texture2D>().Count(t=>t.name=="Dream soft cloud");
+        int initialSystems=Resources.FindObjectsOfTypeAll<ParticleSystem>().Length;
         foreach(bool legacy in new[]{true,false})
         {
             var settings=Activator.CreateInstance(settingsType,true);
-            var owner=Activator.CreateInstance(rendererType,Members,null,new object[]{material,settings,2f,3f,legacy},null);
+            var owner=Activator.CreateInstance(rendererType,Members,null,new object[]{material,settings,2f,3f,false,legacy},null);
             var root=new GameObject("Dream veil test portal");root.transform.SetParent(world.transform,false);
             var create=rendererType.GetMethod("Create",Members);var apply=rendererType.GetMethod("Apply",Members);
             var instance=create.Invoke(owner,new object[]{root.transform,2f,3f});
             var instanceType=instance.GetType();var fogRoot=(GameObject)instanceType.GetField("Root",Members).GetValue(instance);
             var renderers=(MeshRenderer[])instanceType.GetField("Layers",Members).GetValue(instance);
-            Require(renderers.Length==(legacy?1:3) && renderers.All(r=>r.sharedMaterial==material),"one shared material across "+renderers.Length+" sheets");
+            Require(renderers.Length==(legacy?3:0) && renderers.All(r=>r.sharedMaterial==material),"comparison sheets or a cloud field with no portal-sized sheets");
             Require(root.GetComponentsInChildren<Collider>().Length==0 && root.GetComponentsInChildren<Light>().Length==0,"no physics or dynamic lights in fog");
-            var fill=(Action<int,float>)Delegate.CreateDelegate(typeof(Action<int,float>),owner,rendererType.GetMethod("Fill",Members));
-            for(int i=0;i<100;i++)for(int layer=0;layer<renderers.Length;layer++)fill(layer,i*.1f);
+            if(!legacy)
+            {
+                var batch=rendererType.GetField("cloudBatch",Members).GetValue(owner);
+                var system=(ParticleSystem)batch.GetType().GetField("system",Members).GetValue(batch);
+                Require(system.isPaused && !system.emission.enabled,"one paused cloud batch with emission disabled");
+                Require(system.GetComponent<ParticleSystemRenderer>().renderMode==ParticleSystemRenderMode.Billboard,"native camera-facing cloud sprites");
+            }
+            var begin=(Action<float>)Delegate.CreateDelegate(typeof(Action<float>),owner,rendererType.GetMethod("BeginFrame",Members));
+            var end=(Action)Delegate.CreateDelegate(typeof(Action),owner,rendererType.GetMethod("EndFrame",Members));
+            camera.transform.position=new Vector3(0,0,-3);camera.transform.LookAt(Vector3.zero);
+            rendererType.GetMethod("SetCamera",Members).Invoke(owner,new object[]{camera.transform.forward,camera.nearClipPlane});
+            var applyArguments=new object[]{instance,1f,camera.transform.position,null};
+            for(int i=0;i<100;i++){begin(i*.1f);apply.Invoke(owner,applyArguments);end();}
             var watch=new Stopwatch();long bytes=GC.GetAllocatedBytesForCurrentThread();watch.Start();
-            for(int i=0;i<1000;i++)for(int layer=0;layer<renderers.Length;layer++)fill(layer,i/15f);
+            for(int i=0;i<1000;i++){begin(45+i/60f);apply.Invoke(owner,applyArguments);end();}
             watch.Stop();bytes=GC.GetAllocatedBytesForCurrentThread()-bytes;
-            Debug.Log("[DreamVeilCost] mode="+(legacy?"old":"new")+" updates=1000 layers="+renderers.Length+" native_upload_ms="+watch.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" managed_bytes="+bytes);
-            for(int layer=0;layer<renderers.Length;layer++)fill(layer,45);
+            Debug.Log("[DreamVeilCost] mode="+(legacy?"sheets":"clouds")+" updates=1000 portal_update_with_reflection_ms="+watch.Elapsed.TotalMilliseconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" managed_bytes_including_reflection="+bytes);
             foreach(var pose in new[]{("front",new Vector3(0,0,-3)),("back",new Vector3(0,0,3)),("angle",new Vector3(2,0,-2.5f))})
             {
                 camera.transform.position=pose.Item2;camera.transform.LookAt(Vector3.zero);
-                fogRoot.SetActive(false);var clear=Capture(null);
+                begin(200);end();fogRoot.SetActive(false);var clear=Capture(null);
+                rendererType.GetMethod("SetCamera",Members).Invoke(owner,new object[]{camera.transform.forward,camera.nearClipPlane});
+                begin(201);
                 apply.Invoke(owner,new object[]{instance,1f,camera.transform.position,null});
+                end();
                 var foggy=Capture((legacy?"old-":"new-")+pose.Item1+".png");
                 float difference=Math.Abs(foggy.GetPixel(192,256).b-clear.GetPixel(192,256).b);
                 Require(difference>.015f,"visible fog from "+pose.Item1+" mode="+(legacy?"old":"new"));
@@ -109,11 +124,13 @@ public static class DreamVeilRenderChecks
                 }
                 UnityEngine.Object.Destroy(clear);UnityEngine.Object.Destroy(foggy);
             }
-            apply.Invoke(owner,new object[]{instance,0f,camera.transform.position,null});Require(!fogRoot.activeSelf,"zero density disables all sheets");
+            begin(202);apply.Invoke(owner,new object[]{instance,0f,camera.transform.position,null});end();Require(!fogRoot.activeSelf,"zero density disables fog");
             var arguments=new object[]{instance};rendererType.GetMethod("Release",Members).Invoke(owner,arguments);
             Require(arguments[0]==null && (int)rendererType.GetProperty("InstanceCount",Members).GetValue(owner)==0,"release removes the complete per-door fog instance");
             ((IDisposable)owner).Dispose();UnityEngine.Object.Destroy(root);yield return null;yield return null;
             Require(Resources.FindObjectsOfTypeAll<Mesh>().Count(m=>m.name.StartsWith("Dream veil layer ",StringComparison.Ordinal))==initialMeshes,"shared meshes return to baseline after disposal");
+            Require(Resources.FindObjectsOfTypeAll<Texture2D>().Count(t=>t.name=="Dream soft cloud")==initialTextures,"shared cloud texture returns to baseline after disposal");
+            Require(Resources.FindObjectsOfTypeAll<ParticleSystem>().Length==initialSystems,"cloud particle system returns to baseline after disposal");
         }
         UnityEngine.Object.Destroy(world);UnityEngine.Object.Destroy(material);UnityEngine.Object.Destroy(opaque);UnityEngine.Object.Destroy(cameraObject);
         target.Release();UnityEngine.Object.Destroy(target);yield return null;

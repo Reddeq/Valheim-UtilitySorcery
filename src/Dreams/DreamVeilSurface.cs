@@ -62,7 +62,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 Vertices[i].z=(large-.5f)*bend+(fine-.5f)*bend*.35f;
             }
         }
-        private static float Noise(float x,float y,int seed)
+        internal static float Noise(float x,float y,int seed)
         {
             int ix=(int)Math.Floor(x),iy=(int)Math.Floor(y);float tx=Smooth(x-ix),ty=Smooth(y-iy);
             float a=Hash(ix,iy,seed),b=Hash(ix+1,iy,seed),c=Hash(ix,iy+1,seed),d=Hash(ix+1,iy+1,seed);
