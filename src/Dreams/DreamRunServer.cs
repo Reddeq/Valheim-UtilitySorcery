@@ -16,6 +16,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         private readonly Dictionary<long, float> rate = new Dictionary<long, float>();
         private readonly Dictionary<long, (string request, byte[] reply)> replies = new Dictionary<long, (string, byte[])>();
         private readonly HashSet<string> liveRuns = new HashSet<string>();
+        private readonly Dictionary<string,(int revision,DreamPassageGraph graph)> navigation = new Dictionary<string,(int,DreamPassageGraph)>();
+        private readonly Dictionary<long,float> passageRate = new Dictionary<long,float>();
         private float nextOrphanSweep;
         private long combatSequence;
         internal DreamWorldStore Store { get; private set; }
@@ -83,6 +85,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 nextOrphanSweep = Time.realtimeSinceStartup + 5; liveRuns.Clear();
                 foreach (var run in Store.Journal.runs) liveRuns.Add(run.id);
+                foreach (var id in new List<string>(navigation.Keys)) if(!liveRuns.Contains(id))navigation.Remove(id);
                 Store.Floors.CleanOrphans(liveRuns);
             }
         }
@@ -110,13 +113,21 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void Receive(long sender, ZPackage package)
         {
             if (!Identity(sender, out var player, out var character) || package.Size() > 6 * 1024 * 1024) return;
-            if (rate.TryGetValue(sender, out var next) && Time.realtimeSinceStartup < next) return;
-            rate[sender] = Time.realtimeSinceStartup + 0.05f;
             string request = "";
             try
             {
                 var op = package.ReadString(); request = package.ReadString(); var id = package.ReadString(); var revision = package.ReadInt();
                 if (!Guid.TryParseExact(request, "N", out _) || id.Length > 32) return;
+                // Exploration has its own small receipts and throttle. It must not
+                // replace cached inventory/transition replies or occupy their queue.
+                if (op == "passage")
+                {
+                    try { ReceivePassage(sender,player,character,request,id,revision,package); }
+                    catch(Exception error) {log.LogError("[DreamNavigation] Passage persistence/request failed sender="+sender+": "+error);}
+                    return;
+                }
+                if (rate.TryGetValue(sender, out var next) && Time.realtimeSinceStartup < next) return;
+                rate[sender] = Time.realtimeSinceStartup + 0.05f;
                 if (replies.TryGetValue(sender, out var previous) && previous.request == request)
                 { router.InvokeRoutedRPC(sender, ReplyRpc, new ZPackage(previous.reply)); return; }
                 if (Store == null) { Reply(sender, failed || DreamRoomCatalog.Current?.FailureReason != null ? "error" : "wait", request); return; }
@@ -343,6 +354,28 @@ namespace ReddeqsUtilitySorcery.Dreams
             {log.LogWarning("[DreamRun] "+e.Message);if(request.Length==32)Reply(sender,"full",request);}
             catch (Exception e) { log.LogError("[DreamRun] Request failed sender=" + sender + ": " + e); if (request.Length == 32) Reply(sender, "error", request); }
         }
+        private void ReceivePassage(long sender,long player,ZDO character,string request,string id,int revision,ZPackage package)
+        {
+            if (Store == null || package.Size()>512 || passageRate.TryGetValue(sender,out float next) && Time.realtimeSinceStartup<next) return;
+            passageRate[sender]=Time.realtimeSinceStartup+.05f;
+            var run=Store.Journal.runs.Find(r=>r.player==player);
+            int floor=package.ReadInt(); string passage=package.ReadString();
+            DreamPoint before=package.ReadVector3(),after=package.ReadVector3();
+            if(passage.Length>80 || !DreamPassageState.CanExplore(run,sender,player,id,revision,floor)) return;
+            bool accepted=run.exploredPassages?.Contains(passage)==true;
+            if(!accepted && DreamCombatState.Enabled(run.id,run.floor,run.revision) && !character.GetBool(ZDOVars.s_dead,false)
+                && character.GetFloat(ZDOVars.s_health,0)>0 && Store.Floors.HasRoot(run))
+            {
+                if(!navigation.TryGetValue(id,out var cached) || cached.revision!=revision)
+                { cached=(revision,new DreamPassageGraph(run.layout,run.region)); navigation[id]=cached; }
+                var prefab=ZNetScene.instance.GetPrefab("Player"); var capsule=prefab ? prefab.GetComponent<CapsuleCollider>() : null;
+                float radius=capsule?Math.Max(.3f,capsule.radius):.35f,height=capsule?Math.Max(1.8f,capsule.height):1.8f;
+                accepted=DreamPassageState.Accept(cached.graph,passage,before,after,DreamFloorPlanner.Sub(character.GetPosition(),run.region),radius,height);
+                if(accepted) Store.Transaction(()=> { run.exploredPassages ??= new List<string>(); run.exploredPassages.Add(passage); });
+            }
+            var reply=new ZPackage(); reply.Write("passage"); reply.Write(request); reply.Write(id); reply.Write(revision); reply.Write(floor);
+            reply.Write(passage); reply.Write(accepted); router.InvokeRoutedRPC(sender,ReplyRpc,reply);
+        }
         private void PrepareFloor(DreamRun run,DreamAssignment assignment)
         {
             using var timing = DreamLoadProfile.Measure("server_plan_content",true);
@@ -420,6 +453,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private static bool Terminal(DreamRun run) => run.state == DreamRunState.RewardPending || run.state == DreamRunState.DeathPending;
         private void Suspend(DreamRun run)
         {
+            navigation.Remove(run.id);
             SetCombat(run,false);
             Store.Transaction(() => {
                 if (run.previousFloor == null && Store.Floors.HasRoot(run)) run.objects = Store.Floors.Snapshot(run,run);

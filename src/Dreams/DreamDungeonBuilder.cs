@@ -146,6 +146,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 try
                 {
                     using (profile.Measure(DreamStage.Atmosphere)) content.AddComponent<DreamAtmosphereController>().Prepare(this);
+                    if (ZNet.instance && !ZNet.instance.IsDedicated()) content.AddComponent<DreamNavigationController>().Prepare(this);
                     if (HasNewerLoaded()) throw new InvalidOperationException("A newer floor completed during dungeon preparation.");
                     var view = GetComponent<ZNetView>();
                     if (!view || !view.IsValid() || view.GetZDO()!=Data || !Data.GetBool(DreamFloorManager.CompleteTag,false)

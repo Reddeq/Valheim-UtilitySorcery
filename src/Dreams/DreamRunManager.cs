@@ -52,6 +52,22 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal int Floor => run?.floor ?? 0;
         internal DreamSpawnScope.Stamp SpawnStamp => RunId != null ? DreamSpawnScope.Stamp.FromRun(run) : default;
         internal int Revision => run?.revision ?? 0;
+        internal DreamRun NavigationRun => run;
+        internal bool NavigationTracks => CanUseContent && !entering && DreamCombatState.Enabled(RunId,Floor,Revision);
+        internal bool NavigationApplies(DreamRoom room) => AtmosphereApplies(room) && run.state == DreamRunState.Active && !entering;
+        internal void InvalidateNavigation() => DreamRoom.ForRun(RunId)?.GetComponentInChildren<DreamNavigationController>(true)?.ResetSample();
+        internal void SendPassage(string request,string id,DreamPoint before,DreamPoint after)
+        {
+            if(!NavigationTracks)return;
+            var packet=Packet("passage",request);packet.Write(Floor);packet.Write(id);packet.Write((Vector3)before);packet.Write((Vector3)after);Send(packet.GetArray());
+        }
+        internal void ConfirmPassage(string id)
+        {
+            if(run==null)return;
+            run.exploredPassages ??= new System.Collections.Generic.List<string>();
+            if(run.exploredPassages.Contains(id))return;
+            run.exploredPassages.Add(id);DreamPersistence.Store(player,run);
+        }
         internal DreamFloorLayout AmbientLayout => MusicApplies ? run?.layout : null;
         internal bool MusicApplies => isActiveAndEnabled && Active && run != null && player && player == Player.m_localPlayer
             && !player.IsDead() && player.GetHealth() > 0 && run.state != DreamRunState.DeathPending && run.state != DreamRunState.RewardPending
@@ -337,6 +353,14 @@ namespace ReddeqsUtilitySorcery.Dreams
             try
             {
                 var operation = package.ReadString(); var request = package.ReadString();
+                if(operation=="passage")
+                {
+                    var id=package.ReadString();var revision=package.ReadInt();var floor=package.ReadInt();
+                    var passage=package.ReadString();var accepted=package.ReadBool();
+                    if(id==RunId && revision==Revision && floor==Floor)
+                        DreamRoom.ForRun(id)?.GetComponentInChildren<DreamNavigationController>(true)?.Acknowledge(request,passage,accepted);
+                    return;
+                }
                 if (operation == "combat")
                 {
                     if (ZNet.instance.IsServer()) return; // Server already applied its authoritative change.
@@ -593,6 +617,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!DebugAllowed) { Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.DebugDenied); return; }
             switch (operation)
             {
+                case "passages": DreamRoom.ForRun(RunId)?.GetComponentInChildren<DreamNavigationController>(true)?.ToggleDiagnostics(); break;
                 case "profile":
                     DreamPreparationProfile.Enabled=!DreamPreparationProfile.Enabled;
                     log.LogInfo("[DreamProfile] Capture="+DreamPreparationProfile.Enabled);break;

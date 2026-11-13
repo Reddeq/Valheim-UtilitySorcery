@@ -57,6 +57,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (Current == null || Current.Player) return;
             Current.resource?.Dispose(); Current = null;
+            DreamGameplayRestrictions.Refresh();
         }
         internal void ConsumePermit()
         {
@@ -92,6 +93,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             try
             {
                 context.Switching = true;
+                DreamGameplayRestrictions.Refresh();
                 ClearActions(player);
                 player.UnequipAllItems();
                 foreach (var item in context.realEquipped) item.m_equipped = true;
@@ -145,7 +147,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                 Changed(Player.GetInventory(), false, false);
                 Current = null;
             }
-            finally { DreamSpawnScope.End(spawning); Switching = false; }
+            finally
+            {
+                DreamSpawnScope.End(spawning); Switching = false;
+                DreamGameplayRestrictions.Refresh();
+            }
         }
         private void Apply(DreamCharacterState state)
         {

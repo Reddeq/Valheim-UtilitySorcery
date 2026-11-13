@@ -29,6 +29,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             run.floor=previous.floor;run.seed=previous.seed;run.revision=previous.revision;
             run.layout=previous.layout;run.destination=previous.destination;run.region=previous.region;
             run.content=previous.content;
+            run.exploredPassages=previous.exploredPassages;
             run.character=previous.character;run.checkpoint=previous.checkpoint;run.objects=previous.objects;
             run.rewardFragments=previous.rewardFragments;run.confirmed=previous.confirmed;
             run.nextFloorKind=previous.nextFloorKind;
@@ -45,6 +46,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             run.seed = unchecked(run.seed * 1664525 + 1013904223);
             run.layout = DreamProgression.Generate(run.seed, run.floor, run.hasFloorOverride || run.nextFloorKind == DreamFloorKind.Arena ? run.nextFloorKind : (DreamFloorKind?)null);
             run.content = DreamLootPlanner.Generate(run.layout);
+            run.exploredPassages = null;
             run.nextFloorKind = DreamFloorKind.Dungeon;
             run.hasFloorOverride = false;
             run.destination = DreamFloorPlanner.Add(run.region,run.layout.spawn);

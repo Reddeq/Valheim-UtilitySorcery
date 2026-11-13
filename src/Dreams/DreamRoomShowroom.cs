@@ -38,6 +38,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private Coroutine construction;
         private Abilities.AbilityController abilities;
         private bool abilitiesEnabled;
+        private DreamPassageDebug passagePlanes;
         // Keep save-position recovery alive even if Unity destroys scene geometry
         // before the persistent plugin receives its world-teardown update.
         internal bool Active => session;
@@ -80,7 +81,23 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (args.Length == 3 && (args[2] == "forestcrypt" || args[2] == "sunkencrypt"))
                 { Open(args[2] == "forestcrypt" ? Room.Theme.ForestCrypt : Room.Theme.SunkenCrypt); return true; }
                 if (!Editing) { Report("Dream showroom is not ready."); return true; }
-                if (args.Length == 3 && args[2] == "next") Navigate((index + 1) % sections.Count);
+                if (args.Length == 3 && args[2] == "passages")
+                {
+                    if(passagePlanes){Destroy(passagePlanes.gameObject);passagePlanes=null;}
+                    else
+                    {
+                        var section=sections[index];var ports=new List<DreamPassage>();
+                        for(int p=0;p<section.definition.ports.Length;p++)
+                        {
+                            var port=section.definition.ports[p];
+                            ports.Add(new DreamPassage {Id=section.definition.id+"p"+p,Turn=port.outward,Width=port.width,Height=port.height,
+                                Center=DreamFloorPlanner.Add(port.point,DreamFloorPlanner.P(0,port.height/2,0))});
+                        }
+                        passagePlanes=DreamPassageDebug.Create(section.root,ports);
+                        log.LogInfo("[DreamNavigation] Showroom port geometry template="+section.definition.id+" ports="+ports.Count);
+                    }
+                }
+                else if (args.Length == 3 && args[2] == "next") Navigate((index + 1) % sections.Count);
                 else if (args.Length == 3 && args[2] == "prev") Navigate((index + sections.Count - 1) % sections.Count);
                 else if (args.Length == 3 && args[2] == "list")
                     for (int i = 0; i < sections.Count; i++) Report((i + 1) + "/" + sections.Count + " | " + sections[i].definition.id
@@ -162,6 +179,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!ZNetScene.instance || !DreamTeleportService.SupportedSurface(landing, out var safe))
                 throw new InvalidOperationException("Showroom landing is obstructed: " + sections[target].definition.id);
             index = target;
+            if(passagePlanes){Destroy(passagePlanes.gameObject);passagePlanes=null;}
             Teleport.Begin(player, safe, Quaternion.LookRotation(sections[target].root.position - safe + Vector3.up * (safe.y - sections[target].root.position.y)), default, false, DreamSettings.TransitionTimeout);
             Info();
         }
@@ -236,6 +254,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             abilities = null;
             if (gallery) { gallery.SetActive(false); Destroy(gallery); }
             gallery = null; sections.Clear(); markers.Clear(); player = null; returning = building = session = false;
+            passagePlanes=null;
         }
         private void EnsureTool()
         {

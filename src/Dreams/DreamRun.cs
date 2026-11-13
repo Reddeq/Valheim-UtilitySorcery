@@ -22,6 +22,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public DreamPoint region;
         [DataMember] public DreamFloorLayout layout;
         [DataMember(EmitDefaultValue = false)] public DreamFloorContent content;
+        [DataMember(EmitDefaultValue = false)] public List<string> exploredPassages;
         [DataMember(EmitDefaultValue = false)] public DreamFloorKind nextFloorKind;
         [DataMember(EmitDefaultValue = false)] public bool hasFloorOverride;
         [DataMember] public DreamRun previousFloor;

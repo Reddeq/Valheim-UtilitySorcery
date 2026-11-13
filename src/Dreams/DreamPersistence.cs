@@ -105,6 +105,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 else DreamFloorPlanner.Validate(run.layout);
             }
             if (run.character != null) DreamCharacterContext.Validate(run.character);
+            DreamPassageState.Validate(run);
             DreamFloorContent.Validate(run.content, run.layout);
             foreach (var item in run.objects)
                 if (item == null || !item.position.Finite || string.IsNullOrEmpty(item.data) || item.data.Length > 1024 * 1024)

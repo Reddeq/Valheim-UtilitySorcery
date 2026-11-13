@@ -51,6 +51,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             oldConstraints = body.constraints;
             body.constraints = RigidbodyConstraints.FreezeAll;
             Protected = true;
+            DreamGameplayRestrictions.Refresh();
             body.useGravity = false;
             body.linearVelocity = Vector3.zero;
             player.StopMovement();
@@ -213,6 +214,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             InFlight = false;
             Player = null;
             body = null;
+            DreamGameplayRestrictions.Refresh();
         }
         internal void Cancel()
         {

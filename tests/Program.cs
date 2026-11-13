@@ -29,6 +29,14 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--dream-restrictions")
+        { DreamGameplayRestrictionChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-navigation")
+        { DreamNavigationChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check); DreamTransitionChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-navigation-tracking")
+        { DreamNavigationChecks.Tracking(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-navigation-caps")
+        { DreamNavigationChecks.Caps(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-runtime-fixes")
         { DreamRuntimeFixChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-fragments")
@@ -126,6 +134,8 @@ internal static class Program
         }
         if (args.Length == 1 && args[0] == "--dreams")
         {
+            DreamGameplayRestrictionChecks.Run(Check);
+            DreamNavigationChecks.Run(Check);
             DreamAmbientChecks.Run(Check);
             DreamMusicChecks.Run(Check);
             DreamInteriorLightingChecks.Run(Check);
@@ -201,6 +211,8 @@ internal static class Program
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
+        DreamGameplayRestrictionChecks.Run(Check);
+        DreamNavigationChecks.Run(Check);
         DreamArenaSurfaceChecks.Run(Check);
         DreamArenaValidationChecks.Run(Check);
         DreamRenderLifecycleChecks.Run(Check);
