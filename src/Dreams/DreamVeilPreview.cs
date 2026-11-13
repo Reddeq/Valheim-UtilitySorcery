@@ -20,7 +20,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         private readonly List<GameObject> roots=new List<GameObject>();
         private readonly Plane[] frustum=new Plane[6];
         private Material material;
-        private Mesh glowMesh;
+        private DreamGuidanceLight guidance;
+        private DreamPoint guidancePosition;
         private Mesh maskBackground;
         private DreamVeilCloudBatch maskBatch;
         private Transform maskPlane;
@@ -37,7 +38,6 @@ namespace ReddeqsUtilitySorcery.Dreams
             material=new Material(native) {mainTexture=Texture2D.whiteTexture,color=Color.white,renderQueue=3000};
             material.SetInt("unity_GUIZTestMode",(int)CompareFunction.LessEqual);
             material.DisableKeyword("UNITY_UI_CLIP_RECT");material.DisableKeyword("UNITY_UI_ALPHACLIP");
-            if(mode!="mask")glowMesh=DreamNavigationEffects.FloorGlow();
             Build();
             log.LogInfo("[DreamVeil] Showroom mode="+mode+" template="+definition.id+" shader="+material.shader.name
                 +" fog_instances="+entries.Count+" clouds_per_portal="+(mode=="mask"?1:mode=="old"?0:DreamVeilSettings.Current.CloudCount)
@@ -65,10 +65,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if(mode=="compare")holder.transform.localPosition=new Vector3((owner.Layered?-1:1)*port.width/4,0,0);
                     entries.Add(new Entry {Owner=owner,Fog=owner.Create(holder.transform,mode=="compare"?port.width/2:port.width,port.height)});
                 }
-                var glow=DreamVeilRenderer.Surface(root.transform,"Preview guidance",glowMesh,material);
-                glow.transform.localPosition=new Vector3(0,-port.height/2+.04f,0);
-                glow.transform.localScale=new Vector3(Math.Max(.1f,port.width-.06f)*.9f,1,.75f);
-                var properties=new MaterialPropertyBlock();properties.SetColor("_Color",new Color(.76f,.74f,.66f,.085f));glow.SetPropertyBlock(properties);
+                if(guidance==null)
+                {
+                    guidance=new DreamGuidanceLight(transform);
+                    guidancePosition=DreamGuidanceLight.Position(root.transform.localPosition,port.height,DreamFloorPlanner.Direction(port.outward),true);
+                }
             }
         }
         private void BuildMaskSample()
@@ -102,6 +103,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if(owners.Count>0 && !ReferenceEquals(owners[0].Settings,DreamVeilSettings.Current))
             {Release();fade=1;dissolving=false;Build();}
             if(dissolving)fade=Math.Max(0,fade-Time.unscaledDeltaTime/DreamVeilSettings.Current.dissolve);
+            guidance?.Tick(0,guidancePosition,Time.unscaledDeltaTime);
             var camera=Utils.GetMainCamera();if(!camera)return;
             GeometryUtility.CalculateFrustumPlanes(camera,frustum);
             foreach(var owner in owners){owner.SetNearClip(camera.nearClipPlane);owner.BeginFrame(Time.realtimeSinceStartup);}
@@ -115,11 +117,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         private void Release()
         {
             maskBatch?.Dispose();maskBatch=null;maskPlane=null;
+            guidance?.Dispose();guidance=null;
             if(maskBackground){Destroy(maskBackground);maskBackground=null;}
             foreach(var entry in entries)entry.Owner.Release(ref entry.Fog);entries.Clear();
             foreach(var root in roots)if(root){root.SetActive(false);Destroy(root);}roots.Clear();
             foreach(var owner in owners)owner.Dispose();owners.Clear();
         }
-        private void OnDestroy(){Release();if(glowMesh)Destroy(glowMesh);if(material)Destroy(material);}
+        private void OnDestroy(){Release();if(material)Destroy(material);}
     }
 }
