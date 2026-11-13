@@ -26,7 +26,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private GameObject root;
         private Light light;
         private readonly FadeState state=new FadeState();
-        internal const float PeakIntensity=1,Range=2.5f;
+        internal const float PeakIntensity=1.5f,Range=2.5f;
         private int reportedTarget=-2,reports;
         internal DreamGuidanceLight(Transform parent)
         {
@@ -34,7 +34,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 root=new GameObject("Dream exit guidance light");root.SetActive(false);root.transform.SetParent(parent,false);
                 light=root.AddComponent<Light>();light.type=LightType.Point;light.range=Range;light.cullingMask=~0;
-                light.color=new Color(1,.95f,.85f);light.useColorTemperature=false;
+                light.color=new Color(1,.86f,.64f);light.useColorTemperature=false;
                 light.shadows=LightShadows.None;light.renderMode=LightRenderMode.ForcePixel;light.bounceIntensity=0;
                 light.intensity=0;light.enabled=false;root.SetActive(true);
             }
