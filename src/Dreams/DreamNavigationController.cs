@@ -116,7 +116,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             int selected=graph.Next(tracking.Section);
             return "[DreamNavigation] section="+tracking.Section+" candle="+graph.Target+" nodes="+graph.Sections.Count+" passages="+graph.Passages.Count
                 +" route="+route+" selected="+(selected<0?"none":graph.Passages[selected].Id)+" explored="+explored.Count+" pending="+pending.Count
-                +" position_error="+(tracking.Section<0)+" geometry_errors=0 receipt_failures="+string.Join(",",failed);
+                +" position_error="+(tracking.Section<0)+" geometry_errors=0 receipt_failures="+string.Join(",",failed)
+                +" guidance={"+(effects?.DescribeGuidance()??"not created")+"}";
         }
         private void OnDisable() {tracking?.Reset();effects?.Dispose();effects=null;if(planes)planes.gameObject.SetActive(false);}
         private void OnDestroy() {effects?.Dispose();effects=null;}

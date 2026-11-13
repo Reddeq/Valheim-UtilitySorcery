@@ -99,5 +99,6 @@ namespace ReddeqsUtilitySorcery.Dreams
             foreach(var view in views.Values) {fog.Release(ref view.Fog);if(view.Root){view.Root.SetActive(false);UnityEngine.Object.Destroy(view.Root);}}views.Clear();
             guidance.Dispose();fog.Dispose();UnityEngine.Object.Destroy(material);
         }
+        internal string DescribeGuidance()=>guidance.Describe();
     }
 }

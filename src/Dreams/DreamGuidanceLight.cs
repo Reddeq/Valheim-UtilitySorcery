@@ -26,12 +26,14 @@ namespace ReddeqsUtilitySorcery.Dreams
         private GameObject root;
         private Light light;
         private readonly FadeState state=new FadeState();
+        internal const float PeakIntensity=1,Range=2.5f;
+        private int reportedTarget=-2,reports;
         internal DreamGuidanceLight(Transform parent)
         {
             try
             {
                 root=new GameObject("Dream exit guidance light");root.SetActive(false);root.transform.SetParent(parent,false);
-                light=root.AddComponent<Light>();light.type=LightType.Point;light.range=1.8f;
+                light=root.AddComponent<Light>();light.type=LightType.Point;light.range=Range;light.cullingMask=~0;
                 light.color=new Color(1,.95f,.85f);light.useColorTemperature=false;
                 light.shadows=LightShadows.None;light.renderMode=LightRenderMode.ForcePixel;light.bounceIntensity=0;
                 light.intensity=0;light.enabled=false;root.SetActive(true);
@@ -45,8 +47,15 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             state.Advance(selected,seconds);
             if(state.Current==selected && selected>=0)root.transform.localPosition=position;
-            light.intensity=.35f*DreamVeilSurface.Smooth(state.Fade);light.enabled=state.Fade>0;
+            light.intensity=PeakIntensity*DreamVeilSurface.Smooth(state.Fade);light.enabled=state.Fade>0;
+            // Bounded state diagnostics, never a per-frame log or scene scan.
+            if(reports<8 && reportedTarget!=state.Current && (state.Current<0 && state.Fade==0 || state.Fade==1))
+            {reportedTarget=state.Current;reports++;Debug.Log("[DreamGuidance] "+Describe());}
         }
+        internal string Describe()=>"target="+state.Current+" enabled="+(light && light.enabled)
+            +" active="+(root && root.activeInHierarchy)+" intensity="+(light?light.intensity:0)
+            +" range="+(light?light.range:0)+" position="+(root?root.transform.position.ToString("F2"):"none")
+            +" mask="+(light?light.cullingMask:0);
         public void Dispose(){if(root){root.SetActive(false);UnityEngine.Object.Destroy(root);}}
     }
 }
