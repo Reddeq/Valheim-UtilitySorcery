@@ -76,7 +76,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if(dissolving)fade=Math.Max(0,fade-Time.unscaledDeltaTime/DreamVeilSettings.Current.dissolve);
             var camera=Utils.GetMainCamera();if(!camera)return;
             GeometryUtility.CalculateFrustumPlanes(camera,frustum);
-            foreach(var owner in owners){owner.SetCamera(camera.transform.forward,camera.nearClipPlane);owner.BeginFrame(Time.realtimeSinceStartup);}
+            foreach(var owner in owners){owner.SetNearClip(camera.nearClipPlane);owner.BeginFrame(Time.realtimeSinceStartup);}
             foreach(var entry in entries)
             {
                 if(fade==0)entry.Owner.Release(ref entry.Fog);

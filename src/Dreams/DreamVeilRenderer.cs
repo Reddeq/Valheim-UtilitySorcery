@@ -32,7 +32,6 @@ namespace ReddeqsUtilitySorcery.Dreams
         private float nextNoise;
         private float frameTime;
         private bool visible;
-        private Vector3 cameraForward=Vector3.forward;
         private float nearClip=.1f;
         internal int InstanceCount { get; private set; }
         internal int LayerCount=>meshes.Length;
@@ -76,7 +75,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if(visible)Animate();
             visible=false;
         }
-        internal void SetCamera(Vector3 forward,float clip){cameraForward=forward;nearClip=clip;}
+        internal void SetNearClip(float clip){nearClip=clip;}
         internal void EndFrame(){if(CloudMode)cloudBatch.EndFrame();}
         private void Animate()
         {
@@ -130,7 +129,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 // Soft sprite masks already distribute density across neighbouring
                 // clouds; do not divide it again as for full-door opaque sheets.
                 float alpha=Settings.density*fade*fade*distanceAlpha;
-                cloudBatch.Add(instance.Clouds,instance.Root.transform,frameTime,cameraPosition,cameraForward,nearClip,
+                cloudBatch.Add(instance.Clouds,instance.Root.transform,frameTime,cameraPosition,nearClip,
                     new Color(Settings.red,Settings.green,Settings.blue),alpha);
                 return;
             }

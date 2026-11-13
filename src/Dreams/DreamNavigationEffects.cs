@@ -100,7 +100,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             var camera=Utils.GetMainCamera();var cameraPosition=camera?camera.transform.position:parent.position;
             if(camera)GeometryUtility.CalculateFrustumPlanes(camera,frustum);
-            if(camera)fog.SetCamera(camera.transform.forward,camera.nearClipPlane);
+            if(camera)fog.SetNearClip(camera.nearClipPlane);
             fog.BeginFrame(time);
             foreach(int edge in wanted) if(!views.ContainsKey(edge)
                 && (graph.Passages[edge].VeilAllowed && !explored.Contains(graph.Passages[edge].Id) || edge==selected))Create(edge,explored);

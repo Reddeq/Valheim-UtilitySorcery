@@ -43,8 +43,10 @@ namespace ReddeqsUtilitySorcery.Dreams
                 Clouds[i]=cloud;
             }
         }
-        internal static float NearOpacity(float planeDistance,float nearClip)
-            =>DreamVeilSurface.Smooth((Math.Abs(planeDistance)-nearClip-.025f)/.22f);
+        // Facing billboards point at the eye individually. Eye distance, unlike
+        // view-depth, does not change when the camera turns at a fixed position.
+        internal static float NearOpacity(DreamPoint camera,DreamPoint cloud,float nearClip)
+            =>DreamVeilSurface.Smooth(((float)Math.Sqrt(DreamPassageGraph.Squared(camera,cloud))-nearClip-.025f)/.22f);
         internal static float SpriteAlpha(float u,float v)
         {
             float x=u*2-1,y=v*2-1;

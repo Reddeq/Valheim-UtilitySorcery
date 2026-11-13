@@ -95,11 +95,12 @@ public static class DreamVeilRenderChecks
                 var system=(ParticleSystem)batch.GetType().GetField("system",Members).GetValue(batch);
                 Require(system.isPaused && !system.emission.enabled,"one paused cloud batch with emission disabled");
                 Require(system.GetComponent<ParticleSystemRenderer>().renderMode==ParticleSystemRenderMode.Billboard,"native camera-facing cloud sprites");
+                Require(system.GetComponent<ParticleSystemRenderer>().alignment==ParticleSystemRenderSpace.Facing,"each cloud faces the eye independently");
             }
             var begin=(Action<float>)Delegate.CreateDelegate(typeof(Action<float>),owner,rendererType.GetMethod("BeginFrame",Members));
             var end=(Action)Delegate.CreateDelegate(typeof(Action),owner,rendererType.GetMethod("EndFrame",Members));
             camera.transform.position=new Vector3(0,0,-3);camera.transform.LookAt(Vector3.zero);
-            rendererType.GetMethod("SetCamera",Members).Invoke(owner,new object[]{camera.transform.forward,camera.nearClipPlane});
+            rendererType.GetMethod("SetNearClip",Members).Invoke(owner,new object[]{camera.nearClipPlane});
             var applyArguments=new object[]{instance,1f,camera.transform.position,null};
             for(int i=0;i<100;i++){begin(i*.1f);apply.Invoke(owner,applyArguments);end();}
             var watch=new Stopwatch();long bytes=GC.GetAllocatedBytesForCurrentThread();watch.Start();
@@ -110,7 +111,7 @@ public static class DreamVeilRenderChecks
             {
                 camera.transform.position=pose.Item2;camera.transform.LookAt(Vector3.zero);
                 begin(200);end();fogRoot.SetActive(false);var clear=Capture(null);
-                rendererType.GetMethod("SetCamera",Members).Invoke(owner,new object[]{camera.transform.forward,camera.nearClipPlane});
+                rendererType.GetMethod("SetNearClip",Members).Invoke(owner,new object[]{camera.nearClipPlane});
                 begin(201);
                 apply.Invoke(owner,new object[]{instance,1f,camera.transform.position,null});
                 end();

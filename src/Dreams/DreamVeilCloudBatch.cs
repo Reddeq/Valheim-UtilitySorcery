@@ -35,7 +35,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var shape=system.shape;shape.enabled=false;
                 var collision=system.collision;collision.enabled=false;
                 renderer=system.GetComponent<ParticleSystemRenderer>();renderer.sharedMaterial=material;
-                renderer.renderMode=ParticleSystemRenderMode.Billboard;renderer.alignment=ParticleSystemRenderSpace.View;
+                renderer.renderMode=ParticleSystemRenderMode.Billboard;renderer.alignment=ParticleSystemRenderSpace.Facing;
                 renderer.sortMode=ParticleSystemSortMode.Distance;renderer.minParticleSize=0;renderer.maxParticleSize=1;
                 renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
                 renderer.lightProbeUsage=LightProbeUsage.Off;renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
@@ -44,7 +44,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             catch {Dispose();throw;}
         }
         internal void BeginFrame(){count=0;}
-        internal void Add(DreamVeilCloudField field,Transform portal,float time,Vector3 cameraPosition,Vector3 cameraForward,float nearClip,Color tint,float alpha)
+        internal void Add(DreamVeilCloudField field,Transform portal,float time,Vector3 cameraPosition,float nearClip,Color tint,float alpha)
         {
             field.Update(time);
             int required=count+field.Clouds.Length;
@@ -58,7 +58,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 Vector3 position=toWorld.MultiplyPoint3x4(cloud.Center);
                 float width=cloud.Width*Math.Abs(scale.x),height=cloud.Height*Math.Abs(scale.y);
-                float near=DreamVeilCloudField.NearOpacity(Vector3.Dot(cameraPosition-position,cameraForward),nearClip);
+                float near=DreamVeilCloudField.NearOpacity(cameraPosition,position,nearClip);
                 float opacity=alpha*cloud.Opacity*near;if(opacity<=0)continue;
                 var color=tint;color.a=opacity;
                 particles[count]=new ParticleSystem.Particle {position=position,velocity=Vector3.zero,startColor=color,

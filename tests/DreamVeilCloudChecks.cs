@@ -44,9 +44,11 @@ internal static class DreamVeilCloudChecks
         check(border && finite && minimum==0 && maximum>.5f,"Cloud sprite has a fully transparent perimeter and a soft nonuniform interior");
         check(DreamVeilCloudField.SpriteAlpha(.1f,.5f)<DreamVeilCloudField.SpriteAlpha(.5f,.5f)*.2f,
             "The texture fades before its square geometry edge");
-        check(DreamVeilCloudField.NearOpacity(0,.1f)==0 && DreamVeilCloudField.NearOpacity(.1f,.1f)==0
-            && DreamVeilCloudField.NearOpacity(.5f,.1f)==1 && DreamVeilCloudField.NearOpacity(-.5f,.1f)==1,
+        float Near(float x,float y,float z)=>DreamVeilCloudField.NearOpacity(DreamFloorPlanner.P(x,y,z),default,.1f);
+        check(Near(0,0,0)==0 && Near(0,0,.1f)==0 && Near(0,0,.5f)==1 && Near(0,0,-.5f)==1,
             "Each near-camera cloud disappears before clipping, symmetrically from both sides");
+        check(Near(.2f,0,0)>0 && Near(.2f,0,0)==Near(0,.2f,0) && Near(.2f,0,0)==Near(0,0,.2f),
+            "Near fade depends on eye distance, not a cloud's projection onto the look direction");
         var sample=new DreamVeilCloudField(settings,2,3);
         foreach(int rotationSign in new[]{-1,1})
         {
@@ -66,7 +68,7 @@ internal static class DreamVeilCloudChecks
             }
             check(total/117>.1f && total/117<.5f && min>.02f,"Front-facing analytical cloud coverage stays translucent and nonempty: mean="+(total/117).ToString("F3")+" minimum="+min.ToString("F3"));
         }
-        check(sample.Clouds.Any(c=>DreamVeilCloudField.NearOpacity(c.Center.z,.1f)>0),"Camera at the portal plane does not force the complete cloud volume to zero");
+        check(sample.Clouds.Any(c=>DreamVeilCloudField.NearOpacity(default,c.Center,.1f)>0),"Camera at the portal plane does not force the complete cloud volume to zero");
         var stopped=new DreamVeilCloudField(new DreamVeilSettings {noiseSpeed=0},2,3);var before=stopped.Clouds.Select(c=>c.Center).ToArray();stopped.Update(1000);
         check(before.SequenceEqual(stopped.Clouds.Select(c=>c.Center)),"Zero noise speed freezes anchored cloud motion");
         for(int i=0;i<100;i++)sample.Update(i*.1f);
@@ -85,5 +87,6 @@ internal static class DreamVeilCloudChecks
         check(!hot.Any(m=>m.DeclaringType.Name=="Texture2D" || m.DeclaringType.Name=="Material" || m.Name=="AddComponent"),
             "The cloud update path creates no textures, materials or components");
         check(!calls.Any(m=>m.Name=="get_material" || m.DeclaringType.Name=="Physics"),"Clouds use a shared material and never scan physics");
+        check(!hot.Any(m=>m.DeclaringType.Name=="Vector3" && m.Name=="Dot"),"Cloud submission no longer projects near fade onto camera forward");
     }
 }
