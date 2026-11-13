@@ -39,6 +39,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private Abilities.AbilityController abilities;
         private bool abilitiesEnabled;
         private DreamPassageDebug passagePlanes;
+        private DreamVeilPreview veilPreview;
         // Keep save-position recovery alive even if Unity destroys scene geometry
         // before the persistent plugin receives its world-teardown update.
         internal bool Active => session;
@@ -81,6 +82,23 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (args.Length == 3 && (args[2] == "forestcrypt" || args[2] == "sunkencrypt"))
                 { Open(args[2] == "forestcrypt" ? Room.Theme.ForestCrypt : Room.Theme.SunkenCrypt); return true; }
                 if (!Editing) { Report("Dream showroom is not ready."); return true; }
+                if(args.Length==4 && args[2]=="veil")
+                {
+                    string mode=args[3];
+                    if(mode=="reload"){DreamVeilSettings.Reload(log);return true;}
+                    if(mode=="dissolve"){if(veilPreview)veilPreview.Dissolve();return true;}
+                    if(mode!="old" && mode!="new" && mode!="compare" && mode!="off")
+                    {log.LogWarning("[DreamVeil] Showroom modes: old|new|compare|dissolve|off|reload");return true;}
+                    ClearVeilPreview();
+                    if(mode!="off")
+                    {
+                        var root=new GameObject("Dream veil showroom preview");root.transform.SetParent(sections[index].root,false);
+                        veilPreview=root.AddComponent<DreamVeilPreview>();
+                        try {veilPreview.Prepare(sections[index].definition,mode,log);}
+                        catch {ClearVeilPreview();throw;}
+                    }
+                    return true;
+                }
                 if (args.Length == 3 && args[2] == "passages")
                 {
                     if(passagePlanes){Destroy(passagePlanes.gameObject);passagePlanes=null;}
@@ -179,6 +197,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!ZNetScene.instance || !DreamTeleportService.SupportedSurface(landing, out var safe))
                 throw new InvalidOperationException("Showroom landing is obstructed: " + sections[target].definition.id);
             index = target;
+            ClearVeilPreview();
             if(passagePlanes){Destroy(passagePlanes.gameObject);passagePlanes=null;}
             Teleport.Begin(player, safe, Quaternion.LookRotation(sections[target].root.position - safe + Vector3.up * (safe.y - sections[target].root.position.y)), default, false, DreamSettings.TransitionTimeout);
             Info();
@@ -228,6 +247,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void Exit()
         {
             if (!Busy || !player) return;
+            ClearVeilPreview();
             DreamMarkerTypesUI.CloseCurrent();
             returning = true;
             if (construction != null) { StopCoroutine(construction); construction = null; building = false; }
@@ -240,6 +260,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private void Cleanup(bool restore)
         {
+            ClearVeilPreview();
             DreamMarkerTypesUI.CloseCurrent();
             if (construction != null) { StopCoroutine(construction); construction = null; }
             if (restore && player && Busy)
@@ -255,6 +276,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (gallery) { gallery.SetActive(false); Destroy(gallery); }
             gallery = null; sections.Clear(); markers.Clear(); player = null; returning = building = session = false;
             passagePlanes=null;
+        }
+        private void ClearVeilPreview()
+        {
+            if(veilPreview){veilPreview.gameObject.SetActive(false);Destroy(veilPreview.gameObject);veilPreview=null;}
         }
         private void EnsureTool()
         {

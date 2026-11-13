@@ -617,6 +617,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!DebugAllowed) { Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.DebugDenied); return; }
             switch (operation)
             {
+                case "veilreload": DreamVeilSettings.Reload(log); break;
                 case "passages": DreamRoom.ForRun(RunId)?.GetComponentInChildren<DreamNavigationController>(true)?.ToggleDiagnostics(); break;
                 case "profile":
                     DreamPreparationProfile.Enabled=!DreamPreparationProfile.Enabled;

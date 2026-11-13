@@ -78,6 +78,7 @@ namespace ReddeqsUtilitySorcery
                 effectRegistry.Register(AbilityIds.Shift, new AbilityEffectDefinition(new Color(164f/255f,117f/255f,1f), new Color(0.8f,0.65f,1f), new Color(0.9f,0.8f,1f), SorceryAssets.Textures.ShiftRune));
                 effectRegistry.Register(AbilityIds.Telekinesis, new AbilityEffectDefinition(new Color(85f/255f,207f/255f,1f), new Color(0.1f,0.35f,1f), new Color(0.8f,0.95f,1f), SorceryAssets.Textures.TelekinesisRune));
                 SorceryLocalization.Initialize(Logger);
+                DreamVeilSettings.Reload(Logger);
                 dreamDungeon = new DreamDungeonBuilder(Logger);
                 dreamPotion = new DreamPotion(Logger);
                 var abilities = new AbilityRegistry(message => Logger.LogError(message));

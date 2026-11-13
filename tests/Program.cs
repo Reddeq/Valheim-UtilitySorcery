@@ -29,6 +29,8 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--dream-veil")
+        { DreamVeilChecks.Run(Check); DreamNavigationChecks.Tracking(Check); DreamNavigationChecks.Caps(Check); DreamLayoutCompatibilityChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-restrictions")
         { DreamGameplayRestrictionChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-navigation")
@@ -134,6 +136,7 @@ internal static class Program
         }
         if (args.Length == 1 && args[0] == "--dreams")
         {
+            DreamVeilChecks.Run(Check);
             DreamGameplayRestrictionChecks.Run(Check);
             DreamNavigationChecks.Run(Check);
             DreamAmbientChecks.Run(Check);
@@ -212,6 +215,7 @@ internal static class Program
             return;
         }
         DreamGameplayRestrictionChecks.Run(Check);
+        DreamVeilChecks.Run(Check);
         DreamNavigationChecks.Run(Check);
         DreamArenaSurfaceChecks.Run(Check);
         DreamArenaValidationChecks.Run(Check);
