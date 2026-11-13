@@ -19,9 +19,14 @@ namespace ReddeqsUtilitySorcery.Dreams
         private int submitted;
         private Bounds bounds;
         internal const float IntersectionFadeDistance=.2f;
-        internal readonly bool SoftIntersections;
-        private bool subscribed;
-        private static bool reportedNative,reportedFallback;
+        internal const string NativeShaderName="Custom/Particle (Unlit)";
+        internal const string NativeShaderPath="Assets/Shaders/ParticleUnlit.shader";
+        internal bool SoftIntersections;
+        private bool subscribed,disposed;
+        private AssetBundleRequest shaderRequest;
+        private float shaderDeadline;
+        private static readonly string[] RequiredProperties={"_SoftFadeFactor","_SoftNearFade","_AlphaChannel","_SoftParticles",
+            "_MainTex","_SrcBlend","_DstBlend","_Cull","_CameraFadeFactor","_SkyMask","_FejdFog"};
         private struct DepthRequest
         {
             internal Camera Camera;
@@ -37,32 +42,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                 for(int y=0;y<size;y++)for(int x=0;x<size;x++)
                     pixels[y*size+x]=new Color32(255,255,255,(byte)(255*DreamVeilCloudField.SpriteAlpha((float)x/(size-1),(float)y/(size-1))));
                 texture.SetPixels32(pixels);texture.Apply(false,true);
-                // Verified in the shipped game: one unlit pass, ordinary RGBA
-                // alpha selection, no GrabPass, lights or extra cloud geometry.
-                var shader=softIntersections?Shader.Find("Custom/Particle (Unlit)"):null;
-                if(shader && shader.isSupported)
-                {
-                    material=new Material(shader);
-                    SoftIntersections=material.HasProperty("_SoftFadeFactor") && material.HasProperty("_SoftNearFade")
-                        && material.HasProperty("_AlphaChannel") && material.HasProperty("_SoftParticles")
-                        && material.HasProperty("_MainTex") && material.HasProperty("_SrcBlend") && material.HasProperty("_DstBlend")
-                        && material.HasProperty("_Cull") && material.HasProperty("_CameraFadeFactor")
-                        && material.HasProperty("_SkyMask") && material.HasProperty("_FejdFog");
-                    if(!SoftIntersections){UnityEngine.Object.Destroy(material);material=null;}
-                }
-                if(!material)material=new Material(source);
-                material.name="Dream cloud material";material.mainTexture=texture;material.renderQueue=source.renderQueue;
-                if(SoftIntersections)
-                {
-                    material.SetInt("_SrcBlend",(int)BlendMode.SrcAlpha);material.SetInt("_DstBlend",(int)BlendMode.OneMinusSrcAlpha);
-                    material.SetInt("_AlphaChannel",3);material.SetInt("_Cull",(int)CullMode.Off);
-                    material.SetFloat("_SoftParticles",1);material.SetFloat("_SoftFadeFactor",1/IntersectionFadeDistance);
-                    // Zero offset starts fading at the actual surface, avoiding
-                    // an additional fully transparent gap outside the jamb.
-                    material.SetFloat("_SoftNearFade",0);material.SetFloat("_CameraFadeFactor",4);
-                    material.SetFloat("_SkyMask",0);material.SetFloat("_FejdFog",0);
-                    material.EnableKeyword("SOFTPARTICLES_ON");
-                }
+                // Keep the existing UI material until the asynchronous native
+                // shader request completes. The same owned material is upgraded.
+                material=new Material(source) {name="Dream cloud material",mainTexture=texture};
                 root=new GameObject("Dream veil cloud batch");root.SetActive(false);
                 system=root.AddComponent<ParticleSystem>();
                 var main=system.main;main.playOnAwake=false;main.loop=false;main.maxParticles=particles.Length;
@@ -78,27 +60,67 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var properties=new MaterialPropertyBlock();
                 properties.SetTexture("_MainTex",texture);
                 properties.SetVector("_MainTex_ST",new Vector4(1,1,0,0));
-                if(!SoftIntersections)
-                {
-                    properties.SetVector("_TextureSampleAdd",Vector4.zero);
-                    properties.SetColor("_Color",Color.white);
-                }
+                properties.SetVector("_TextureSampleAdd",Vector4.zero);
+                properties.SetColor("_Color",Color.white);
                 renderer.SetPropertyBlock(properties);
                 renderer.renderMode=ParticleSystemRenderMode.Billboard;renderer.alignment=ParticleSystemRenderSpace.Facing;
                 renderer.sortMode=ParticleSystemSortMode.Distance;renderer.minParticleSize=0;renderer.maxParticleSize=1;
                 renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
                 renderer.lightProbeUsage=LightProbeUsage.Off;renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
                 root.SetActive(true);system.Play();system.Pause();renderer.enabled=false;
-                if(SoftIntersections)
-                {
-                    Camera.onPreCull+=BeforeCamera;Camera.onPostRender+=AfterCamera;subscribed=true;
-                    if(!reportedNative){reportedNative=true;Debug.Log("[DreamVeil] Native unlit soft particles enabled; intersection fade=0.2m.");}
-                }
-                else if(softIntersections && !reportedFallback)
-                {reportedFallback=true;Debug.LogWarning("[DreamVeil] Native soft-particle shader unavailable; keeping UI cloud rendering without intersection fade.");}
+                if(softIntersections)RequestNativeShader();
             }
             catch {Dispose();throw;}
         }
+        private void RequestNativeShader()
+        {
+            if(TryActivateShader(Shader.Find(NativeShaderName),"Shader.Find",out var lookupFailure))return;
+            // Shader.Find does not load shaders from bundles. This exact key was
+            // verified in the game's bundle container. Borrow the existing game
+            // bundle; never load a second copy from disk or unload its resources.
+            foreach(var bundle in AssetBundle.GetAllLoadedAssetBundles())
+            {
+                if(!bundle || !bundle.Contains(NativeShaderPath))continue;
+                shaderRequest=bundle.LoadAssetAsync<Shader>(NativeShaderPath);
+                shaderDeadline=Time.realtimeSinceStartup+10;
+                Debug.Log("[DreamVeil] Loading native shader from game bundle: "+NativeShaderPath+"; lookup="+lookupFailure);
+                return;
+            }
+            ShaderFailure(lookupFailure+"; asset key not found in loaded game bundles: "+NativeShaderPath);
+        }
+        private void PollNativeShader()
+        {
+            if(shaderRequest==null)return;
+            if(!shaderRequest.isDone)
+            {
+                if(Time.realtimeSinceStartup<shaderDeadline)return;
+                shaderRequest=null;ShaderFailure("asset load timed out: "+NativeShaderPath);return;
+            }
+            var shader=shaderRequest.asset as Shader;shaderRequest=null;
+            if(!TryActivateShader(shader,"game asset "+NativeShaderPath,out var failure))ShaderFailure(failure);
+        }
+        private bool TryActivateShader(Shader shader,string origin,out string failure)
+        {
+            failure=null;
+            if(!shader){failure="shader not loaded ("+origin+")";return false;}
+            if(shader.name!=NativeShaderName){failure="unexpected shader: "+shader.name;return false;}
+            if(!shader.isSupported){failure=NativeShaderName+" isSupported=false";return false;}
+            foreach(var property in RequiredProperties)
+                if(shader.FindPropertyIndex(property)<0){failure=NativeShaderName+" missing property "+property;return false;}
+            int queue=material.renderQueue;material.shader=shader;material.renderQueue=queue;material.mainTexture=texture;
+            material.SetInt("_SrcBlend",(int)BlendMode.SrcAlpha);material.SetInt("_DstBlend",(int)BlendMode.OneMinusSrcAlpha);
+            material.SetInt("_AlphaChannel",3);material.SetInt("_Cull",(int)CullMode.Off);
+            material.SetFloat("_SoftParticles",1);material.SetFloat("_SoftFadeFactor",1/IntersectionFadeDistance);
+            // Start at the actual surface without adding a transparent offset.
+            material.SetFloat("_SoftNearFade",0);material.SetFloat("_CameraFadeFactor",4);
+            material.SetFloat("_SkyMask",0);material.SetFloat("_FejdFog",0);
+            material.EnableKeyword("SOFTPARTICLES_ON");SoftIntersections=true;
+            Camera.onPreCull+=BeforeCamera;Camera.onPostRender+=AfterCamera;subscribed=true;
+            Debug.Log("[DreamVeil] Soft intersections ACTIVE: "+shader.name+"; source="+origin+"; fade=0.2m.");
+            return true;
+        }
+        private static void ShaderFailure(string reason)
+            =>Debug.LogWarning("[DreamVeil] Soft intersections NOT ACTIVE: "+reason+"; keeping UI cloud rendering without intersection fade.");
         internal static bool HasSceneDepth(RenderingPath path,DepthTextureMode mode)
             =>path==RenderingPath.DeferredShading || (mode&DepthTextureMode.Depth)!=0;
         internal static DepthTextureMode RestoredDepthMode(DepthTextureMode previous,DepthTextureMode current)
@@ -124,7 +146,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             for(int i=depthRequests.Count-1;i>=0;i--)
                 if(depthRequests[i].Camera==camera){RestoreDepth(depthRequests[i]);depthRequests.RemoveAt(i);return;}
         }
-        internal void BeginFrame(){count=0;}
+        internal void BeginFrame(){count=0;if(!disposed)PollNativeShader();}
         // Explicit showroom diagnostic using the shared texture and particle
         // submission path, isolated from other clouds and opaque geometry.
         internal void AddMaskSample(Transform plane)
@@ -170,6 +192,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void Clear(){count=submitted=0;if(system)system.Clear();if(renderer)renderer.enabled=false;}
         public void Dispose()
         {
+            if(disposed)return;disposed=true;shaderRequest=null;
             if(subscribed){Camera.onPreCull-=BeforeCamera;Camera.onPostRender-=AfterCamera;subscribed=false;}
             foreach(var request in depthRequests)RestoreDepth(request);depthRequests.Clear();
             if(root){root.SetActive(false);UnityEngine.Object.Destroy(root);}

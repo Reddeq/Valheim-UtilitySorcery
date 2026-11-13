@@ -99,6 +99,14 @@ public static class DreamVeilRenderChecks
             if(!legacy)
             {
                 var batch=rendererType.GetField("cloudBatch",Members).GetValue(owner);
+                // Give the explicit bundle request real editor frames to finish;
+                // a tight reflection loop cannot stand in for async loading.
+                var poll=batch.GetType().GetMethod("BeginFrame",Members);
+                var pending=batch.GetType().GetField("shaderRequest",Members);
+                float deadline=Time.realtimeSinceStartup+11;
+                while(pending.GetValue(batch)!=null && Time.realtimeSinceStartup<deadline)
+                {poll.Invoke(batch,null);yield return null;}
+                Require(pending.GetValue(batch)==null,"native shader acquisition has settled before rendering checks");
                 nativeSoftShader=(bool)batch.GetType().GetField("SoftIntersections",Members).GetValue(batch);
                 if(!nativeSoftShader)Debug.LogWarning("[DreamVeilCheck] SKIP native soft intersections: Valheim's Custom/Particle (Unlit) shader is not loaded in this editor.");
                 var system=(ParticleSystem)batch.GetType().GetField("system",Members).GetValue(batch);

@@ -105,5 +105,10 @@ internal static class DreamVeilCloudChecks
         check(!hot.Any(m=>m.DeclaringType.Name=="Vector3" && m.Name=="Dot"),"Cloud submission no longer projects near fade onto camera forward");
         check(!calls.Any(m=>m.DeclaringType.Name=="QualitySettings" || m.DeclaringType.Name=="Shader" && m.Name.StartsWith("SetGlobal",StringComparison.Ordinal)),
             "Soft fog never changes global quality settings or shader parameters");
+        check(calls.Any(m=>m.Name=="LoadAssetAsync" && m.DeclaringType.Name=="AssetBundle")
+            && !calls.Any(m=>m.Name=="LoadAsset" || m.Name=="LoadFromFile" || m.Name=="WaitForLoadToComplete"),
+            "Native shader acquisition uses an async request without blocking asset loads");
+        check(!calls.Any(m=>m.Name=="Unload" || m.Name=="UnloadAllAssetBundles" || m.Name=="UnloadAsset"),
+            "Fog never unloads the borrowed game bundle or its shader");
     }
 }
