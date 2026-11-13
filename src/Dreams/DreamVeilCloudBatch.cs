@@ -56,6 +56,15 @@ namespace ReddeqsUtilitySorcery.Dreams
             catch {Dispose();throw;}
         }
         internal void BeginFrame(){count=0;}
+        // Explicit showroom diagnostic: the same material, texture and particle
+        // path as normal fog, isolated from other clouds and opaque geometry.
+        internal void AddMaskSample(Transform plane)
+        {
+            particles[0]=new ParticleSystem.Particle {position=plane.position,velocity=Vector3.zero,
+                startColor=Color.white,startSize3D=new Vector3(1.4f,1.4f,1),rotation=0,
+                startLifetime=1000000,remainingLifetime=1000000};
+            count=1;bounds=new Bounds(plane.position,Vector3.one*2);
+        }
         internal void Add(DreamVeilCloudField field,Transform portal,float time,Vector3 cameraPosition,float nearClip,Color tint,float alpha)
         {
             field.Update(time);

@@ -102,10 +102,9 @@ public static class DreamVeilRenderChecks
                 camera.transform.position=new Vector3(0,0,-3);camera.transform.LookAt(Vector3.zero);
                 var particleRenderer=system.GetComponent<ParticleSystemRenderer>();
                 particleRenderer.enabled=false;var clear=Capture(null);
-                system.SetParticles(new[]{new ParticleSystem.Particle {
-                    position=Vector3.zero,startSize3D=Vector3.one,startColor=Color.white,
-                    startLifetime=1000000,remainingLifetime=1000000}},1);
-                particleRenderer.localBounds=new Bounds(Vector3.zero,Vector3.one*2);particleRenderer.enabled=true;
+                batch.GetType().GetMethod("BeginFrame",Members).Invoke(batch,null);
+                batch.GetType().GetMethod("AddMaskSample",Members).Invoke(batch,new object[]{fogRoot.transform});
+                batch.GetType().GetMethod("EndFrame",Members).Invoke(batch,null);
                 var masked=Capture("new-single-cloud-mask.png");
                 float Difference(Vector3 point)
                 {
@@ -114,7 +113,7 @@ public static class DreamVeilRenderChecks
                 }
                 Require(Difference(Vector3.zero)>.1f,"single cloud has a visible centre");
                 foreach(int x in new[]{-1,1})foreach(int y in new[]{-1,1})
-                    Require(Difference(new Vector3(x*.46f,y*.46f,0))<.01f,"single cloud corner is transparent: "+x+","+y);
+                    Require(Difference(new Vector3(x*.65f,y*.65f,0))<.01f,"single cloud corner is transparent: "+x+","+y);
                 UnityEngine.Object.Destroy(clear);UnityEngine.Object.Destroy(masked);system.Clear();particleRenderer.enabled=false;
             }
             var begin=(Action<float>)Delegate.CreateDelegate(typeof(Action<float>),owner,rendererType.GetMethod("BeginFrame",Members));

@@ -87,8 +87,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                     string mode=args[3];
                     if(mode=="reload"){DreamVeilSettings.Reload(log);return true;}
                     if(mode=="dissolve"){if(veilPreview)veilPreview.Dissolve();return true;}
-                    if(mode!="old" && mode!="new" && mode!="compare" && mode!="off")
-                    {log.LogWarning("[DreamVeil] Showroom modes: old|new|compare|dissolve|off|reload");return true;}
+                    if(mode!="old" && mode!="new" && mode!="compare" && mode!="mask" && mode!="off")
+                    {log.LogWarning("[DreamVeil] Showroom modes: old|new|compare|mask|dissolve|off|reload");return true;}
                     ClearVeilPreview();
                     if(mode!="off")
                     {
