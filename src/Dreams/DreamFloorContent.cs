@@ -12,6 +12,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public string id, prefab;
         [DataMember] public DreamLootCategory category;
         [DataMember] public int room, amount, tier;
+        [DataMember(EmitDefaultValue = false)] public int sellPrice;
         [DataMember] public bool taken, guaranteed;
         [DataMember(EmitDefaultValue = false)] public bool nextTier;
         [DataMember] public DreamPoint position;
@@ -34,6 +35,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember(EmitDefaultValue = false)] public List<DreamFind> fragmentDrops;
         [DataMember(EmitDefaultValue = false)] public DreamChallenge challenge;
         [DataMember(EmitDefaultValue = false)] public bool nextTierRolled;
+        internal static int OperationLimit(DreamFloorContent content) => content.version >= 5
+            ? 512 + content.finds.Count + (content.enemies?.Count ?? 0) : 512;
         internal static void Validate(DreamFloorContent content, DreamFloorLayout layout)
         {
             if (content == null)
@@ -42,10 +45,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                 return; // Historical floors deliberately remain empty.
             }
             if (layout?.kind == DreamFloorKind.Arena) { DreamChallenge.Validate(content, layout); return; }
-            if (layout?.kind != DreamFloorKind.Dungeon || content.version != (layout.generator >= 14 ? 4 : layout.generator >= 11 ? 3 : layout.generator >= 10 ? 2 : 1) || content.sequence < 0
+            if (layout?.kind != DreamFloorKind.Dungeon || content.version != (layout.generator >= 15 ? 5 : layout.generator >= 14 ? 4 : layout.generator >= 11 ? 3 : layout.generator >= 10 ? 2 : 1) || content.sequence < 0
                 || content.tableVersion < 0 || content.tableVersion > 1000000 || content.technology < 0 || content.technology > 128
                 || content.upgradeBaseCost < 0 || content.upgradeBaseCost > 100
-                || content.finds == null || content.finds.Count > 8 || content.operations == null || content.operations.Count > 512
+                || content.finds == null || content.finds.Count > (layout.generator >= 15 ? DreamPopulationPlanner.SectionCount(layout) * 256 : 8)
+                || content.operations == null || content.operations.Count > OperationLimit(content)
                 || content.sequence != content.operations.Count || content.operations.Distinct().Count() != content.operations.Count
                 || content.operations.Any(id => !Guid.TryParseExact(id, "N", out _))
                 || content.lastOperation != null && !Guid.TryParseExact(content.lastOperation, "N", out _))
@@ -60,7 +64,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (find == null || string.IsNullOrEmpty(find.id) || !ids.Add(find.id) || find.id.Length > 32
                     || string.IsNullOrEmpty(find.prefab) || find.prefab.Length > 128 || !Enum.IsDefined(typeof(DreamLootCategory), find.category)
                     || find.room < 0 || find.room >= DreamPopulationPlanner.SectionCount(layout) || layout.generator<9 && DreamFloorPlanner.Definition(layout.rooms[find.room].room).kind != DreamRoomKind.Room
-                    || find.amount < 1 || find.amount > 100 || find.tier < 1 || find.tier > (content.technology == 0 ? 5 : content.technology) + (find.nextTier ? 1 : 0)
+                    || find.amount < 1 || find.amount > 100 || find.sellPrice < 0 || find.sellPrice > 10000
+                    || find.tier < 1 || find.tier > (content.technology == 0 ? 5 : content.technology) + (find.nextTier ? 1 : 0)
                     || find.nextTier && (find.guaranteed || find.tier != content.technology + 1 || find.category == DreamLootCategory.Coins)
                     || !find.position.Finite || content.placed && !DreamPopulationPlanner.Contains(layout,find.room,find.position)
                     || !DreamPoint.FiniteValue(find.yaw) || find.yaw<0 || find.yaw>=360
@@ -74,6 +79,14 @@ namespace ReddeqsUtilitySorcery.Dreams
                 throw new InvalidDataException("Dream first-floor guarantees missing.");
             if (layout.generator >= 14 && layout.floor == 1 && content.encounter?.kind != DreamEncounterKind.Campfire)
                 throw new InvalidDataException("Dream first-floor campfire missing.");
+            if (layout.generator >= 15)
+            {
+                if (!content.finds.Any(f => f.guaranteed && f.tier == content.technology && (f.category == DreamLootCategory.Weapon || f.category == DreamLootCategory.Equipment))
+                    || !content.finds.Any(f => f.guaranteed && f.tier == content.technology && f.category == DreamLootCategory.Ammunition))
+                    throw new InvalidDataException("Dream equipment or ammunition guarantee missing.");
+                if (layout.encounterPlan != (content.encounter == null ? -1 : (int)content.encounter.kind + 1))
+                    throw new InvalidDataException("Dream encounter differs from its saved plan.");
+            }
             DreamEncounter.Validate(content.encounter, layout, content.placed, content.technology == 0 ? 5 : content.technology);
             DreamEnemyCatalog.ValidateSaved(content, layout);
             DreamFragments.Validate(content, layout);

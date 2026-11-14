@@ -68,7 +68,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static bool Plan(DreamFloorLayout layout, DreamSpawnPointCatalog markers)
         {
-            bool needsCampfire = DreamEncounter.Kind(layout, markers) == DreamEncounterKind.Campfire;
+            var kind = DreamEncounter.Kind(layout, markers);
+            bool needsCampfire = kind == DreamEncounterKind.Campfire;
             if(layout.spawnMarker==null)
             {
                 // Keep the player's established room-only spawn policy. Every Enemy
@@ -93,10 +94,15 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 layout.next=next.position;layout.nextRoom=next.room;layout.nextMarker=next.id;layout.nextYaw=next.yaw;
                 layout.wake=wake.position;layout.wakeRoom=wake.room;layout.wakeMarker=wake.id;layout.wakeYaw=wake.yaw;
-                if(!CanFill(layout,markers,lootNeeded:layout.floor==1?2:0)) continue;
+                if(!CanFill(layout,markers,lootNeeded:DreamAuthoredContent.GuaranteeCount(layout))) continue;
                 // A first-floor or rolled campfire must fit alongside loot/enemy
                 // guarantees. Try another exit pair/configuration instead of dropping it.
                 if(needsCampfire && DreamEncounter.CampfirePoints(layout,markers).Count==0) continue;
+                if(layout.generator>=15 && kind.HasValue && !needsCampfire
+                    && !markers.Points(layout,kind==DreamEncounterKind.Merchant?DreamMarkerType.Merchant:DreamMarkerType.Craftsman)
+                        .Any(p=>!Reserved(layout,p.room,StartRoom(layout)) && !Reserved(layout,p.room,layout.nextRoom)
+                            && !Reserved(layout,p.room,layout.wakeRoom)
+                            && CanFill(layout,markers,p.room,lootNeeded:DreamAuthoredContent.GuaranteeCount(layout)))) continue;
                 layout.spawnPointVersion=2;layout.spawnPointHash=markers.Fingerprint;
                 return true;
             }

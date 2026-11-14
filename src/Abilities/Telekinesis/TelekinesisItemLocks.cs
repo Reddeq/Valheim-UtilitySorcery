@@ -11,6 +11,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     {
         internal static bool Locked(ItemDrop item)
         {
+            if(item && item.GetComponent<InventoryQuickThrowFlight>()?.Protects==true)return true;
             if (RecallFlight.Locked(item)) return true;
             if (item && item.m_itemData.m_stack <= 0) return true;
             var view = item ? item.GetComponent<ZNetView>() : null;
@@ -59,6 +60,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         [HarmonyPatch(typeof(ItemDrop), "Awake")]
         private static class Loaded
         {
+            private static void Prefix(ItemDrop __instance) => InventoryQuickThrowExtraction.InitializeShell(__instance);
             private static void Postfix(ItemDrop __instance) { if (TelekinesisNetworkManager.Current) TelekinesisNetworkManager.Current.CorrectLoadedItem(__instance); }
         }
         [HarmonyPatch(typeof(ItemDrop), nameof(ItemDrop.Load))]

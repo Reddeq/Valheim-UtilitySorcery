@@ -27,6 +27,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal float ItemDurability;
         internal byte[] ItemBytes;
         internal bool Quick;
+        // Server-only inventory permit metadata; no changes to ordinary lease packets.
+        internal bool InventoryQuickThrow, InventoryRecall, InventoryImpactSettled;
         internal float QuickRadius,QuickPower,QuickSpeed,QuickCost;
         internal Vector3 QuickAim;
         internal QuickThrowCombatSettings Combat;

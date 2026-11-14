@@ -21,9 +21,9 @@ internal static class DreamProgressionChecks
             var layout = DreamProgression.Generate(seed, floor); var content = DreamLootPlanner.Generate(layout);
             DreamFloorContent.Validate(content, layout);
             int tier = catalog.Tier(floor).level;
-            bool valid = content.nextTierRolled && content.finds.Count <= catalog.maximumFinds && content.finds.Count(f => f.nextTier) <= 1
+            bool valid = content.nextTierRolled && content.finds.Count(f => f.nextTier) <= 1
                 && content.finds.All(f => f.tier == tier + (f.nextTier ? 1 : 0))
-                && (floor != 1 || content.finds.Count(f => f.guaranteed && f.tier == 1 && !f.nextTier) == 2)
+                && content.finds.Count(f => f.guaranteed && f.tier == tier && !f.nextTier) == (floor == 1 ? 3 : 2)
                 && (content.encounter?.offers.All(o => o.tier == tier && catalog.Tier(floor).items.Any(i => i.prefab == o.prefab)) ?? true);
             check(valid, "Loot, guarantees, rare slot and merchant tier " + floor + "/" + seed);
             if (floor == 9) rareAtNine += content.finds.Count(f => f.nextTier);

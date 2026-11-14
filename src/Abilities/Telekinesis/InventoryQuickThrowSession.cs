@@ -1,0 +1,142 @@
+using System;
+using ReddeqsUtilitySorcery.Core;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
+{
+    internal sealed class InventoryQuickThrowOperation
+    {
+        internal readonly string Id=Guid.NewGuid().ToString("N");
+        internal readonly InventoryThrowState State=new InventoryThrowState();
+        internal Player Owner;
+        internal Vector2i Slot;
+        internal ItemDrop Drop;
+        internal bool Permitted, Recall, Rejected, Resolved, Survived;
+        internal uint Revision;
+        internal void Permit(bool recall) { if(Permitted||Rejected)return; Permitted=true;Recall=recall; }
+        internal void Resolve(ZDOID item,uint revision,bool survived,bool recallAuthorized)
+        {
+            if(Resolved||!Drop||Drop.GetComponent<ZNetView>().GetZDO()?.m_uid!=item)return;
+            Resolved=true;Revision=revision;Survived=survived;Recall &= recallAuthorized;
+        }
+        internal void Cancel(InventoryThrowPhase reason=InventoryThrowPhase.Cancelled)
+        {
+            State.MoveTo(reason);
+            TelekinesisNetworkManager.Current?.ForgetInventory(this);
+        }
+    }
+
+    internal sealed class InventoryQuickThrowSession : IAbilitySession
+    {
+        private readonly AbilityContext context;
+        private readonly TelekinesisConfig config;
+        private readonly QuickThrowCombatSettings combat;
+        private readonly ItemDrop.ItemData source;
+        private readonly InventoryQuickThrowOperation operation;
+        private readonly float started=Time.realtimeSinceStartup;
+        private QuickThrowSession session;
+        private bool ended;
+        public string AbilityId=>AbilityIds.Telekinesis;
+        public bool CapturesScroll=>false;
+        internal InventoryQuickThrowSession(AbilityContext context,TelekinesisConfig config,QuickThrowCombatSettings combat,ItemDrop.ItemData source,Vector2i slot)
+        {
+            this.context=context;this.config=config;this.combat=combat;this.source=source;
+            operation=new InventoryQuickThrowOperation{Owner=context.Player,Slot=slot};
+            TelekinesisNetworkManager.Current.RequestInventory(operation,source.m_dropPrefab.name.GetStableHashCode(),context.SkillLevel);
+        }
+        public AbilityResult FixedTick(float deltaTime)
+        {
+            if(ended)return AbilityResult.Failed(AbilityFailure.Rejected);
+            if(session!=null)
+            {
+                var result=session.FixedTick(deltaTime);
+                if(session.Launched)operation.State.MoveTo(InventoryThrowPhase.QuickThrowFlight);
+                return result;
+            }
+            if(operation.Rejected || !config.Enabled.Value || QuickThrowService.Current?.Available(context.Player)!=true
+                || Time.realtimeSinceStartup-started>config.NetworkTimeout.Value || !Utils.GetMainCamera())return AbilityResult.Failed(AbilityFailure.Rejected);
+            if(!operation.Permitted)return AbilityResult.Succeeded();
+            var cost=AbilityBalanceRuntime.Get(context.Player,AbilityIds.Telekinesis,ModifierIds.QuickThrow).Cost;
+            if(Concentration.ConcentrationService.Current?.CanSpend(context.Player,cost)!=true)
+                return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
+            // A permit has one extraction attempt; failure never loops and consumes
+            // another unit on the next tick.
+            operation.Drop=InventoryQuickThrowExtraction.Extract(context.Player,source,operation.Slot,operation.Id,operation.State,combat);
+            if(!operation.Drop)return AbilityResult.Failed(AbilityFailure.Rejected);
+            operation.Recall=operation.Recall && InventoryQuickThrowRules.Equipment(source);
+            operation.Drop.gameObject.AddComponent<InventoryQuickThrowFlight>().Initialize(operation,config);
+            var target=TelekinesisTargets.Resolve(operation.Drop.GetComponent<Rigidbody>());
+            var aimResult=QuickThrowTargeting.Aim(context.Player,target,out var aim);
+            if(!aimResult.Success)return aimResult;
+            session=new QuickThrowSession(context,config,target,aim,combat,operation.Id);
+            return AbilityResult.Succeeded();
+        }
+        public void Scroll(float direction) { }
+        public void End()
+        {
+            if(ended)return;ended=true;
+            try { session?.End(); }
+            finally
+            {
+                if(session?.Launched!=true)
+                {TelekinesisNetworkManager.Current?.Release(operation.Id);operation.Cancel();}
+            }
+        }
+    }
+
+    // This observer never creates or replaces an item. It waits for the server's
+    // final receipt AND its native data revision after durability settlement.
+    internal sealed class InventoryQuickThrowFlight : MonoBehaviour
+    {
+        private InventoryQuickThrowOperation operation;
+        private ZNetView view;
+        private float deadline;
+        private bool handedOff;
+        internal bool Protects => operation!=null && operation.State.Phase>=InventoryThrowPhase.WorldPrepared
+            &&operation.State.Phase<InventoryThrowPhase.ImpactResolved;
+        internal void Initialize(InventoryQuickThrowOperation operation,TelekinesisConfig config)
+        {
+            this.operation=operation;view=GetComponent<ZNetView>();
+            deadline=Time.realtimeSinceStartup+config.ProjectileLifetime.Value+config.NetworkTimeout.Value*4;
+        }
+        private void FixedUpdate()
+        {
+            try { Tick(); }
+            catch(Exception error)
+            {
+                TelekinesisNetworkManager.Current?.Log.LogError("Inventory Quick Throw observer stopped; preserving world item: "+error);
+                operation?.Cancel();Destroy(this);
+            }
+        }
+        private void Tick()
+        {
+            if(operation==null)return;
+            if(!view||!view.IsValid()||!operation.Drop){operation.Cancel(InventoryThrowPhase.Destroyed);Destroy(this);return;}
+            if(operation.State.Phase>=InventoryThrowPhase.Recovered){Destroy(this);return;}
+            var network=TelekinesisNetworkManager.Current;
+            if(!network||!network.Ready||!PlayerAuthority.IsWorldReady||!PlayerAuthority.IsLocalOwner(operation.Owner)
+                ||operation.Owner.IsDead()||operation.Owner.IsTeleporting()||Time.realtimeSinceStartup>deadline)
+            {operation.Cancel();Destroy(this);return;}
+            var zdo=view.GetZDO();
+            // Server escrow during acquire/impact settlement is expected. Any other
+            // owner permanently disqualifies this exact operation from Recall.
+            if(zdo.GetOwner()!=ZNet.GetUID() && zdo.GetOwner()!=network.ServerPeer)
+            {operation.Cancel(InventoryThrowPhase.OwnershipLost);Destroy(this);return;}
+            if(operation.Rejected){operation.Cancel();Destroy(this);return;}
+            if(!operation.Resolved)return;
+            if(!operation.Survived){operation.Cancel();Destroy(this);return;}
+            if(operation.State.Phase!=InventoryThrowPhase.QuickThrowFlight || !view.IsOwner()
+                || zdo.DataRevision<operation.Revision || TelekinesisNetworkManager.Locked(zdo.m_uid)!=null
+                ||TelekinesisNetworkManager.PendingItem(zdo.m_uid)||TelekinesisImpactHandler.Find(GetComponent<Rigidbody>()))return;
+            ItemDrop.LoadFromZDO(operation.Drop.m_itemData,zdo);
+            if(operation.Drop.m_itemData.m_stack!=1){operation.Cancel(InventoryThrowPhase.Destroyed);Destroy(this);return;}
+            if(!operation.State.MoveTo(InventoryThrowPhase.ImpactResolved))return;
+            if(operation.Recall && RecallService.Current?.BeginInventoryReturn(operation)==true)handedOff=true;
+            else operation.Cancel();
+            network.ForgetInventory(operation);
+            Destroy(this);
+        }
+        private void OnDestroy() { if(!handedOff)operation?.Cancel(); }
+        private void OnDisable() { if(!handedOff)operation?.Cancel(); }
+    }
+}

@@ -16,7 +16,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static bool Matches(DreamRun run, int floor, int sequence, long checkpoint)
             => run.state == DreamRunState.Active && run.content?.placed == true && run.floor == floor
-                && run.content.sequence == sequence && run.content.sequence < 512 && checkpoint > run.checkpoint;
+                && run.content.sequence == sequence && run.content.sequence < DreamFloorContent.OperationLimit(run.content) && checkpoint > run.checkpoint;
         internal static bool Near(DreamRun run, DreamPoint objectPosition, DreamPoint playerPosition)
         {
             var d = DreamFloorPlanner.Sub(DreamFloorPlanner.Add(run.region, objectPosition), playerPosition);
@@ -48,8 +48,13 @@ namespace ReddeqsUtilitySorcery.Dreams
             var prefab = ObjectDB.instance.GetItemPrefab(prefabName);
             var drop = prefab ? prefab.GetComponent<ItemDrop>() : null;
             if (!drop) throw new InvalidOperationException("Missing allowlisted dream item: " + prefabName);
-            if (amount < 1 || drop.m_itemData.m_shared.m_maxStackSize < 1) throw new InvalidOperationException("Invalid dream item quantity: " + prefabName);
-            var item = drop.m_itemData.Clone(); item.m_dropPrefab = prefab; item.m_stack = Math.Min(amount, item.m_shared.m_maxStackSize); item.m_quality = 1;
+            var item = drop.m_itemData.Clone(); item.m_dropPrefab = prefab;
+            return GrantItem(inventory, run, item, amount);
+        }
+        internal static bool GrantItem(Inventory inventory, string run, ItemDrop.ItemData prototype, int amount)
+        {
+            if (amount < 1 || prototype?.m_shared == null || prototype.m_shared.m_maxStackSize < 1) throw new InvalidOperationException("Invalid dream item quantity.");
+            var item = prototype.Clone(); item.m_stack = Math.Min(amount, item.m_shared.m_maxStackSize); item.m_quality = 1;
             item.m_equipped = false; item.m_durability = item.GetMaxDurability();
             item.m_customData[DreamItemBoundary.ItemTag] = run;
             if (!inventory.CanAddItem(item, amount)) return false;
@@ -64,6 +69,21 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static void SaveInventory(Inventory inventory, DreamCharacterState state)
         { var package = new ZPackage(); inventory.Save(package); state.inventory = Convert.ToBase64String(package.GetArray()); }
+        internal static ItemDrop.ItemData Duplicate(Inventory inventory, DreamFind find)
+            => inventory.GetAllItems().Where(i => i.m_dropPrefab && string.Equals(i.m_dropPrefab.name, find.prefab, StringComparison.Ordinal))
+                .OrderBy(i => i.m_quality >= i.m_shared.m_maxQuality).ThenByDescending(i => i.m_equipped)
+                .ThenBy(i => i.m_gridPos.y).ThenBy(i => i.m_gridPos.x).FirstOrDefault();
+        internal static bool Gear(DreamFind find) => find.category == DreamLootCategory.Weapon || find.category == DreamLootCategory.Equipment;
+        internal static int Sale(DreamFind find) => find.category == DreamLootCategory.Coins || find.prefab == DreamFragments.Prefab ? 0
+            : find.sellPrice > 0 ? find.sellPrice : DreamLootCatalog.Current.SellPrice(find.prefab, find.category, find.tier);
+        // Reward selection has no world side effects. The caller validates the
+        // exact duplicate, then persists inventory and find consumption together.
+        internal static bool Reward(DreamFind find, string operation, ItemDrop.ItemData duplicate, Func<string, int, bool> grant)
+        {
+            if (operation == "sell") { int price = Sale(find); return price > 0 && grant("Coins", price); }
+            if (operation != "loot") return false;
+            return duplicate != null ? DreamUpgradeRules.UpgradeItem(duplicate) : grant(find.prefab, find.amount);
+        }
         internal static int Coins(Inventory inventory) => inventory.GetAllItems()
             .Where(i => i.m_dropPrefab && i.m_dropPrefab.name == "Coins").Sum(i => i.m_stack);
         internal static bool Pay(Inventory inventory, int price)
@@ -104,9 +124,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                 SaveInventory(items, state); offer.sold = true; return true;
             }
             var find = run.content.finds.Concat(DreamFragments.Drops(run.content)).FirstOrDefault(f => f.id == target);
-            if (operation != "loot" || find == null || find.taken || !Near(run, find.position, position) || !Near(run, find.position, state.position)) return false;
+            if ((operation != "loot" && operation != "sell") || find == null || find.taken || !Near(run, find.position, position) || !Near(run, find.position, state.position)) return false;
             var inventory = Decode(state, run.id);
-            if (!Grant(inventory, run.id, find.prefab, find.amount)) return false;
+            var duplicate = operation == "loot" && Gear(find) ? Duplicate(inventory, find) : null;
+            if (duplicate != null && !DreamUpgradeRules.CanUpgrade(duplicate, run.id)) return false;
+            if (!Reward(find, operation, duplicate, (prefab, amount) => Grant(inventory, run.id, prefab, amount))) return false;
             SaveInventory(inventory, state); find.taken = true;
             return true;
         }

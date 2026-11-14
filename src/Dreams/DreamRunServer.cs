@@ -237,7 +237,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     { Reply(sender,"error",request); return; }
                     SetCombat(run,true); Reply(sender,"combatActive",request); return;
                 }
-                if (op == "loot" || op == "buy" || op == "upgrade")
+                if (op == "loot" || op == "sell" || op == "buy" || op == "upgrade")
                 {
                     var floor = package.ReadInt(); var sequence = package.ReadInt();
                     var checkpoint = package.ReadLong(); var state = DreamCodec.Decode<DreamCharacterState>(package.ReadString());
@@ -383,8 +383,9 @@ namespace ReddeqsUtilitySorcery.Dreams
             run.region=assignment.position;
             if(run.layout==null)
             {
-                using (DreamLoadProfile.Measure("server_layout",true)) run.layout=DreamProgression.Generate(run.seed,run.floor);
+                using (DreamLoadProfile.Measure("server_layout",true)) run.layout=DreamProgression.Generate(run.seed,run.floor,encounterPlan:DreamEncounterSchedule.Plan(run));
                 using (DreamLoadProfile.Measure("server_content",true)) run.content=DreamLootPlanner.Generate(run.layout);
+                DreamEncounterSchedule.Record(run);
                 if(run.character!=null) run.character.position=DreamFloorPlanner.Add(run.region,run.layout.spawn);
             }
             run.destination=DreamFloorPlanner.Add(run.region,run.layout.spawn);

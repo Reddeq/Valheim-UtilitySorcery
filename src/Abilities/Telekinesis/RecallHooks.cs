@@ -75,7 +75,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 RecallService.Current?.Log.LogError("Recall could not retain distant weapon: " + error);
             }
         }
-        private static void InventoryChanging(Inventory __instance) => RecallTransfer.RecordNativeCommit(__instance);
+        private static void InventoryChanging(Inventory __instance)
+        {
+            RecallTransfer.RecordNativeCommit(__instance);
+            InventoryQuickThrowExtraction.RecordNativeRemoval(__instance);
+        }
         private static void ItemStarted(ItemDrop __instance)
         {
             try

@@ -22,6 +22,12 @@ Arena enemies are alerted by their native AI owner once geometry and combat are 
 
 ## Configuration
 
+New authored dungeon floors now use generator 15 / content 5. Every dungeon guarantees current-tier equipment and ammunition near the start; floor 1 guarantees a weapon, food and a campfire. Every remaining feasible Loot marker rolls independently with `markerFillChance` (default .20). Category weights are 30/5/5/35/5/20, ordered Food/Weapon/Equipment/Coins/Ammunition/Utility. `maximumFinds` and `additionalChance` remain readable for historical generators and do not constrain generator 15. See [the balance implementation report](DREAMS_BALANCE_2026_11.md) for workbook decisions, catalogs, encounter guarantees and verification.
+
+Each complete ten-floor block guarantees Merchant, Craftsman and Campfire on ordinary floors. The run persists a deterministic deadline schedule and a credited-type mask. Early random encounters count; the first-floor fire counts for block 1. The room planner and content generator consume one saved encounter decision. A missing required marker rejects/retries the layout. A historical run resumed partway through a block keeps its already generated floors; its remaining floors make feasible progress, with the full guarantee applying from its next complete block.
+
+E collects a find or upgrades an exact-prefab equipment duplicate by one native quality level. Equipped items participate. At maximum quality or when upgrading is unsupported, the find remains available for sale. Shift+E sells ordinary finds directly for Coins. Default price is `floor(tier * (Food ? 6 : 18) * sellValueRatio)`, at least `minimumSellCoins`; defaults are .5 and 1. The confirmed price applies to the entire find, independent of stack quantity. An item/patch `sellPrice` overrides the formula; new floor finds persist the resulting price. Coins and knowledge fragments cannot be sold. The server uses its existing detached inventory, operation receipts and atomic journal replacement for all three actions.
+
 Defaults are embedded from:
 
 - `assets/dreams/challenges.json`: wave compositions, depth growth, exact boss floors/prefabs/rewards.
@@ -35,7 +41,7 @@ Bosses use exact configured prefab names verified against installed assets: `Eik
 
 Loot tiers default to T1/Meadows at 1–10, T2/BlackForest at 11–20, T3/Swamp at 21–30, T4/Mountain at 31–40 and T5/Plains at 41–50. Tier IDs are stable configuration identifiers; numeric levels and floor ranges must be contiguous. More tiers can be added by configuration. Merchant stock uses the current main tier; payment and upgrade rules are retained.
 
-Each item specifies `prefab`, `category`, `weight`, `minimum`, `maximum`; optional fields are `disabled`, `optional`, `requiredMod` (BepInEx plugin GUID), and `requiredPrefabs`. Categories are case-sensitive: `Food`, `Weapon`, `Equipment`, `Ammunition`, `Utility`. Coins retain their existing separate category and quantity rule. Item weights are relative within a category. Category weights are the six numbers in `weights`, ordered Food, Weapon, Equipment, Coins, Ammunition, Utility.
+Each item specifies `prefab`, `category`, `weight`, `minimum`, `maximum`; optional fields are `disabled`, `optional`, `requiredMod` (BepInEx plugin GUID), `requiredPrefabs`, and `sellPrice` (whole-find override, 0 means formula). Categories are case-sensitive: `Food`, `Weapon`, `Equipment`, `Ammunition`, `Utility`. Coins retain their existing separate category and quantity rule. Item weights are relative within a category. Category weights are the six numbers in `weights`, ordered Food, Weapon, Equipment, Coins, Ammunition, Utility.
 
 On ordinary floors only, an independent stream rolls once for a next-tier find: `nextTierBaseChance + nextTierStepChance * ((floor - 1) % 10)`, capped at one. Defaults are .02 and .01. A success reserves at most one additional loot slot after the first-floor guarantees. A rare find is omitted if authored capacity cannot fit it without violating loot/enemy guarantees. The exact resulting find and the fact of the roll are saved. Arena floors do not roll rare dungeon loot.
 
@@ -65,7 +71,7 @@ Create `BepInEx/config/UtilitySorcery/Dreams/loot-patches/10-my-mod.json`:
 }
 ```
 
-Files are applied by ordinal filename order, independent of directory enumeration order. A later file updates earlier entries by prefab/category. An invalid file fails with its filename and leaves no partially applied file. A new entry must specify weight and both quantity bounds. Adding a tier requires its `id`, `level`, `biome`, `firstFloor`, `lastFloor` and complete `items`; the same patch can adjust existing tier metadata. At least one enabled Food, Weapon and Equipment entry must remain in each tier. Missing optional resources are skipped with one warning per entry during catalog preparation. Missing required resources and empty guaranteed categories are errors.
+Files are applied by ordinal filename order, independent of directory enumeration order. A later file updates earlier entries by prefab/category. An invalid file fails with its filename and leaves no partially applied file. A new entry must specify weight and both quantity bounds. Adding a tier requires its `id`, `level`, `biome`, `firstFloor`, `lastFloor` and complete `items`; the same patch can adjust existing tier metadata. At least one enabled Food, Weapon, Equipment and Ammunition entry must remain in each tier. Missing optional resources are skipped with one warning per entry during catalog preparation. Missing required resources and empty guaranteed categories are errors.
 
 Install the relevant mods and patches on the server and clients. The server prepares and validates its catalog before generating loot. Clients validate their catalog and the exact saved floor's item/creature prefabs before installing the dream character; a missing required client prefab causes safe recovery with a diagnostic instead of a disappearing item. The server's saved decisions drive floor projection and pickups.
 

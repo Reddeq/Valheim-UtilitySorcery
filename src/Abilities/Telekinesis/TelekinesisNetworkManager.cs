@@ -20,6 +20,27 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly HashSet<string> released = new HashSet<string>();
         private readonly Dictionary<ZDOID, uint> corrections = new Dictionary<ZDOID, uint>();
         private readonly Dictionary<ZDOID, long> resultOrder = new Dictionary<ZDOID, long>();
+        private readonly Dictionary<string,InventoryQuickThrowOperation> inventoryOperations = new Dictionary<string,InventoryQuickThrowOperation>();
+        internal bool InventoryPending
+        {
+            get
+            {
+                foreach(var operation in inventoryOperations.Values)
+                    if(operation.State.Phase==InventoryThrowPhase.Inventory || operation.State.Phase==InventoryThrowPhase.WorldPrepared)return true;
+                return false;
+            }
+        }
+        internal void RequestInventory(InventoryQuickThrowOperation operation,int prefab,float skill)
+        {
+            inventoryOperations.Add(operation.Id,operation);
+            try { Send(ServerPeer,TelekinesisMessage.InventoryRequest,operation.Id,p=>{p.Write(++requestOrder);p.Write(prefab);p.Write(skill);},false); }
+            catch { inventoryOperations.Remove(operation.Id);throw; }
+        }
+        internal void ForgetInventory(InventoryQuickThrowOperation operation)
+        {
+            if(!inventoryOperations.Remove(operation.Id))return;
+            if(Ready)Send(ServerPeer,TelekinesisMessage.InventoryCancel,operation.Id,null,false);
+        }
         private ZRoutedRpc router;
         private TelekinesisServer server;
         private string epoch;
@@ -101,16 +122,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         internal static bool PendingItem(ZDOID id) => Current && Current.corrections.ContainsKey(id);
         internal string Acquire(Player player, TelekinesisTargetAdapter target, float skill,bool quick=false,Vector3 aim=default,
-            ZDOID opponent=default,Vector3 viewOrigin=default,Vector3 viewDirection=default)
+            ZDOID opponent=default,Vector3 viewOrigin=default,Vector3 viewDirection=default,string inventoryOperation=null)
         {
             TelekinesisPowerState.Publish(player);
-            var id = Guid.NewGuid().ToString("N");
+            var id = inventoryOperation ?? Guid.NewGuid().ToString("N");
             localRequests.Add(id);
             Leases[id] = new TelekinesisLease { Id = id, Object = target.View.GetZDO().m_uid,
                 Peer = ZNet.GetUID(), Character = player.GetZDOID(), PlayerId = player.GetPlayerID(), Updated = Time.realtimeSinceStartup };
-            Send(ServerPeer, quick?TelekinesisMessage.QuickAcquire:TelekinesisMessage.Acquire, id, p =>
+            Send(ServerPeer, inventoryOperation!=null?TelekinesisMessage.InventoryAcquire:quick?TelekinesisMessage.QuickAcquire:TelekinesisMessage.Acquire, id, p =>
             { p.Write(++requestOrder); p.Write(target.View.GetZDO().m_uid); p.Write(skill);
-                if(quick){p.Write(aim);p.Write(opponent);p.Write(viewOrigin);p.Write(viewDirection);} }, false);
+                if(quick){p.Write(aim);p.Write(opponent);p.Write(viewOrigin);p.Write(viewDirection);}
+                if(inventoryOperation!=null)p.Write((long)target.View.GetZDO().DataRevision); }, false);
             return id;
         }
         internal void Launch(string id) => Send(ServerPeer, TelekinesisMessage.Launch, id, null, false);
@@ -179,6 +201,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (token != epoch || id.Length > 32) return;
                 switch (op)
                 {
+                    case TelekinesisMessage.InventoryPermit:
+                        var recall=p.ReadBool();
+                        if(inventoryOperations.TryGetValue(id,out var permitted))permitted.Permit(recall);
+                        break;
+                    case TelekinesisMessage.InventoryResolved:
+                        var inventoryObject=p.ReadZDOID();var inventoryRevision=p.ReadLong();var survived=p.ReadBool();var recallAuthorized=p.ReadBool();
+                        if(inventoryRevision>=0&&inventoryRevision<=uint.MaxValue&&inventoryOperations.TryGetValue(id,out var resolved))
+                            resolved.Resolve(inventoryObject,(uint)inventoryRevision,survived,recallAuthorized);
+                        break;
                     case TelekinesisMessage.Lease:
                         var lease = TelekinesisLease.Read(p);
                         if (lease.Phase != TelekinesisPhase.Released && released.Contains(lease.Id)) return;
@@ -218,6 +249,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         break;
                     case TelekinesisMessage.Reject:
                         p.ReadString(); // Consume the legacy message field; rejections no longer carry localized text.
+                        if(inventoryOperations.TryGetValue(id,out var inventoryRejected))inventoryRejected.Rejected=true;
                         if (Get(id) is TelekinesisLease rejected){rejected.Diagnostics?.Finish("ServerRequestRejected");rejected.Phase = TelekinesisPhase.Released;}
                         localRequests.Remove(id);
                         break;
@@ -292,6 +324,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         private void ResetWorld()
         {
+            foreach(var operation in new List<InventoryQuickThrowOperation>(inventoryOperations.Values))operation.Cancel();
+            inventoryOperations.Clear();
             TelekinesisImpactHandler.StopAll();
             server = null; router = null; epoch = null;
             Leases.Clear(); receipts.Clear(); localRequests.Clear(); ended.Clear(); released.Clear(); corrections.Clear(); resultOrder.Clear();

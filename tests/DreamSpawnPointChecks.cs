@@ -137,7 +137,7 @@ internal static class DreamSpawnPointChecks
             bool valid=layout.generator==DreamFloorPlanner.AuthoredGeneratorVersion && DreamSpawnPointCatalog.Separate(layout.next,layout.wake)
                 && DreamPopulationPlanner.Distance(layout,layout.spawnRoom,layout.nextRoom)==catalog.Points(layout,DreamMarkerType.Exit)
                     .Where(p=>!DreamPopulationPlanner.Reserved(layout,p.room,layout.spawnRoom)).Max(p=>DreamPopulationPlanner.Distance(layout,layout.spawnRoom,p.room))
-                && content.placed && content.finds.Count(f=>f.guaranteed)==2
+                && content.placed && content.finds.Count(f=>f.guaranteed)==3
                 && content.finds.Any(f=>f.guaranteed && f.category==DreamLootCategory.Food && f.tier==1)
                 && content.finds.Any(f=>f.guaranteed && f.category==DreamLootCategory.Weapon && f.tier==1)
                 && content.finds.All(f=>catalog.Points(layout,DreamMarkerType.Loot).Any(p=>p.room==f.room && p.id==f.marker && p.position.Equals(f.position) && p.yaw==f.yaw))
@@ -146,7 +146,8 @@ internal static class DreamSpawnPointChecks
             if(content.encounter!=null)
             {
                 var npc=content.encounter;encounters.Add(npc.kind);
-                valid &= catalog.Points(layout,npc.kind==DreamEncounterKind.Merchant?DreamMarkerType.Merchant:DreamMarkerType.Craftsman)
+                valid &= (npc.kind==DreamEncounterKind.Campfire ? DreamEncounter.CampfirePoints(layout,catalog)
+                    : catalog.Points(layout,npc.kind==DreamEncounterKind.Merchant?DreamMarkerType.Merchant:DreamMarkerType.Craftsman))
                     .Any(p=>p.room==npc.room && p.id==npc.marker && p.position.Equals(npc.position) && p.yaw==npc.yaw);
             }
             var loaded=DreamCodec.Copy(layout);DreamFloorPlanner.Validate(loaded);
@@ -162,9 +163,10 @@ internal static class DreamSpawnPointChecks
             unfilled+=catalog.Points(layout,DreamMarkerType.Loot).Count-content.finds.Count;
         }
         timer.Stop();
-        check(encounters.Count==2 && additional>0 && unfilled>0 && differentRooms>0,"Optional NPC kinds, partial loot filling and exits in different rooms occur");
+        check(encounters.SetEquals(new[]{DreamEncounterKind.Campfire}) && additional>0 && unfilled>0 && differentRooms>0,"First-floor campfire, partial loot filling and exits in different rooms occur");
         System.Console.WriteLine("Authored fixture seeds: "+string.Join(", ",counts.Select(p=>p.Key+"="+p.Value))+"; elapsed="+timer.ElapsedMilliseconds+" ms");
         var npcLayout=DreamFloorPlanner.GenerateAuthored(6,5,catalog);
+        npcLayout.generator=13; npcLayout.encounterPlan=0;
         var withoutNPC=DreamSpawnPointCatalog.Load(json);
         foreach(var room in withoutNPC.rooms)room.markers.RemoveAll(m=>m.Kind==DreamMarkerType.Merchant || m.Kind==DreamMarkerType.Craftsman);
         check(Enumerable.Range(0,200).All(i=>{npcLayout.seed=i;return DreamEncounter.Generate(npcLayout,withoutNPC)==null;}),"Missing NPC marker omits the optional encounter");
@@ -173,7 +175,7 @@ internal static class DreamSpawnPointChecks
         {
             var later=DreamFloorPlanner.GenerateAuthored(laterSeed,floor,catalog);var content=DreamAuthoredContent.Generate(later,catalog);
             DreamFloorContent.Validate(content,later);
-            check(content.finds.All(f=>!f.guaranteed && f.tier<=DreamLootCatalog.Current.Tier(floor).level+(f.nextTier?1:0)),"Authored higher-floor loot retains technology limits: "+floor+"/"+laterSeed);
+            check(content.finds.Count(f=>f.guaranteed)==2 && content.finds.All(f=>f.tier<=DreamLootCatalog.Current.Tier(floor).level+(f.nextTier?1:0)),"Authored higher-floor loot retains guarantees and technology limits: "+floor+"/"+laterSeed);
         }
         var directory=Path.Combine(Path.GetTempPath(),"DreamMarkerChecks-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);

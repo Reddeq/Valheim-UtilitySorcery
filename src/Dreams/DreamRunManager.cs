@@ -378,7 +378,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var wakeTotem = requestedTotem; requestedTotem = null;
                 ClearRequest();
                 if (operation == "combatActive") return;
-                if (operation == "contentDenied") { contentPending = false; Teleport.Release(); return; }
+                if (operation == "contentDenied")
+                {
+                    contentPending = false; Teleport.Release();
+                    if (contentOperation == "loot" || contentOperation == "sell") Message(Localization.SorceryLocalizationKeys.Dreams.FindDenied);
+                    return;
+                }
                 if (operation == "nextDenied" || operation == "wait" && contentOperation == "next")
                 {
                     if (contentOperation != "next") return;
@@ -406,12 +411,19 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (!contentPending || received.id != run.id || received.revision != run.revision || received.floor != run.floor
                         || !received.content.operations.Contains(request)) throw new InvalidOperationException("Mismatched dream operation receipt.");
                     var pickup = DreamPickupFeedback.ConfirmedFind(run, received, request, contentOperation, contentTarget);
+                    var sold = contentOperation == "sell" && !run.content.operations.Contains(request)
+                        ? run.content.finds.Find(f => f.id == contentTarget && !f.taken) : null;
+                    bool upgraded = pickup != null && DreamContentTransactions.Gear(pickup)
+                        && DreamContentTransactions.Duplicate(player.GetInventory(), pickup) != null;
                     // Server checkpoint is durable already. If local installation fails,
                     // return without uploading the old inventory; resume uses the journal.
                     context.InstallEconomyInventory(received.character);
                     DreamPersistence.Store(player, received); run = received;
                     contentPending = false; Teleport.Release(); nextSave = Time.realtimeSinceStartup + 5;
-                    if (pickup != null)
+                    if (sold != null) Message(Localization.SorceryLocalization.Format(Localization.SorceryLocalizationKeys.Dreams.SoldFind,
+                        DreamContentTransactions.Sale(sold)));
+                    if (upgraded) Message(Localization.SorceryLocalizationKeys.Dreams.UpgradedFind);
+                    else if (pickup != null)
                     {
                         // Presentation must not turn a committed pickup into a recovery transition.
                         try { DreamPickupFeedback.Show(player, pickup); }

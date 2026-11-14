@@ -34,6 +34,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             run.rewardFragments=previous.rewardFragments;run.confirmed=previous.confirmed;
             run.nextFloorKind=previous.nextFloorKind;
             run.hasFloorOverride=previous.hasFloorOverride;
+            run.encounters=previous.encounters;
             run.previousFloor=null;
         }
         internal static void Advance(DreamRun run, DreamCharacterState character, long checkpoint)
@@ -44,8 +45,10 @@ namespace ReddeqsUtilitySorcery.Dreams
             var floor = checked(run.floor + 1); var revision = checked(run.revision + 1);
             run.character = character; run.checkpoint = checkpoint; run.floor = floor; run.revision = revision;
             run.seed = unchecked(run.seed * 1664525 + 1013904223);
-            run.layout = DreamProgression.Generate(run.seed, run.floor, run.hasFloorOverride || run.nextFloorKind == DreamFloorKind.Arena ? run.nextFloorKind : (DreamFloorKind?)null);
+            run.layout = DreamProgression.Generate(run.seed, run.floor, run.hasFloorOverride || run.nextFloorKind == DreamFloorKind.Arena ? run.nextFloorKind : (DreamFloorKind?)null,
+                DreamEncounterSchedule.Plan(run));
             run.content = DreamLootPlanner.Generate(run.layout);
+            DreamEncounterSchedule.Record(run);
             run.exploredPassages = null;
             run.nextFloorKind = DreamFloorKind.Dungeon;
             run.hasFloorOverride = false;

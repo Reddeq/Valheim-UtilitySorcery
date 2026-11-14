@@ -15,8 +15,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static bool CanExit(DreamFloorLayout layout, DreamFloorContent content, bool next)
             => layout != null && (next || Milestone(layout.floor))
                 && (layout.kind != DreamFloorKind.Arena || content?.challenge?.completed == true);
-        internal static DreamFloorLayout Generate(int seed, int floor, DreamFloorKind? debug = null)
-            => (debug ?? Kind(floor)) == DreamFloorKind.Arena ? DreamArenaPlanner.Generate(seed, floor) : DreamFloorPlanner.Generate(seed, floor);
+        internal static DreamFloorLayout Generate(int seed, int floor, DreamFloorKind? debug = null, int encounterPlan = 0)
+            => (debug ?? Kind(floor)) == DreamFloorKind.Arena ? DreamArenaPlanner.Generate(seed, floor) : DreamFloorPlanner.Generate(seed, floor, encounterPlan);
     }
     [DataContract]
     internal sealed class DreamWaveDefinition

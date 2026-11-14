@@ -78,9 +78,10 @@ namespace ReddeqsUtilitySorcery.Dreams
         [HarmonyPatch(typeof(Humanoid), nameof(Humanoid.DropItem))]
         private static class Drop
         {
-            private static bool Prefix(Humanoid __instance, ItemDrop.ItemData __1) => __1?.m_dropPrefab?.name != DreamFragments.Prefab && !TransitionProtected(__instance)
-                && (!DreamCharacterContext.IsDreamInventory(__instance as Player) || DreamRunManager.Current.Inside(__instance.transform.position, 1));
+            private static bool Prefix(Humanoid __instance, ItemDrop.ItemData __1) => CanDrop(__instance,__1);
         }
+        internal static bool CanDrop(Humanoid player,ItemDrop.ItemData item) => item?.m_dropPrefab?.name != DreamFragments.Prefab && !TransitionProtected(player)
+            && (!DreamCharacterContext.IsDreamInventory(player as Player) || DreamRunManager.Current.Inside(player.transform.position, 1));
         [HarmonyPatch(typeof(Player), nameof(Player.ConsumeItem))]
         private static class TransitionConsumption
         {

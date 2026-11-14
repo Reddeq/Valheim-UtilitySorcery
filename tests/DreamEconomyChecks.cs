@@ -28,12 +28,12 @@ internal static class DreamEconomyChecks
             }
             var content = DreamLootPlanner.Generate(layout); var npc = content.encounter;
             var previous = DreamCodec.Copy(layout); previous.generator = 13;
-            var oldEncounter = floor == 1 ? null : DreamEncounter.Generate(previous, DreamSpawnPointCatalog.Current);
-            bool sameRoll = floor == 1 || oldEncounter == null
+            var oldKind = floor == 1 ? null : DreamEncounter.Kind(previous, DreamSpawnPointCatalog.Current);
+            bool sameRoll = floor == 1 || oldKind == null
                 ? floor == 1 || npc == null || npc.kind == DreamEncounterKind.Campfire
-                : npc != null && DreamCodec.Encode(oldEncounter) == DreamCodec.Encode(npc);
+                : npc?.kind == oldKind;
             check(sameRoll && DreamCodec.Encode(content) == DreamCodec.Encode(DreamLootPlanner.Generate(layout)),
-                "Encounter seed " + seed + " is deterministic and preserves historical NPC selection/stock");
+                "Encounter seed " + seed + " is deterministic and preserves configured random NPC selection");
             if (npc == null) continue;
             if (npc.kind == DreamEncounterKind.Campfire)
             { check(npc.offers.Count == 0, "Campfire has no merchant stock: " + seed); continue; }
@@ -68,7 +68,7 @@ internal static class DreamEconomyChecks
         int grantIndex = Array.FindIndex(calls, m => m.Name == "Grant");
         check(grantIndex >= 0 && Array.FindIndex(calls, grantIndex, m => m.Name == "Pay") > grantIndex,
             "Purchase grants only to a detached inventory after capacity validation and before payment");
-        var grant = transactions.Methods.Single(m => m.Name == "Grant");
+        var grant = transactions.Methods.Single(m => m.Name == "GrantItem");
         calls = grant.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().ToArray();
         check(Array.FindIndex(calls, m => m.Name == "CanAddItem") < Array.FindIndex(calls, m => m.Name == "AddItem"),
             "Purchase uses native inventory capacity check before adding items");

@@ -38,7 +38,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             try { return receipt.Inventory.AddItem(receipt.Item,slot); }
             finally { activeInsertion=previous; }
         }
-        internal static bool TryTransfer(Player player, ItemDrop drop, Vector2i preferred, ManualLogSource log)
+        internal static bool TryTransfer(Player player, ItemDrop drop, Vector2i preferred, ManualLogSource log,bool inventoryQuickThrow=false)
         {
             if (!PlayerAuthority.IsLocalOwner(player) || player.IsDead() || player.IsTeleporting() || !drop) return false;
             var view = drop.GetComponent<ZNetView>();
@@ -54,15 +54,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if(item.m_shared.m_maxStackSize>1)
                 foreach(var existing in live)
                     if(existing.m_shared.m_name==item.m_shared.m_name)return false;
-            var slot = preferred;
-            if (slot.x < 0 || slot.y < 0 || slot.x >= inventory.GetWidth() || slot.y >= inventory.GetHeight()
-                || inventory.GetItemAt(slot.x, slot.y) != null)
-            {
-                slot = new Vector2i(-1,-1);
-                for (var y=0;y<inventory.GetHeight() && slot.x<0;y++)
-                    for (var x=0;x<inventory.GetWidth();x++)
-                        if (inventory.GetItemAt(x,y)==null) { slot=new Vector2i(x,y); break; }
-            }
+            var slot = inventoryQuickThrow?InventoryQuickThrowRules.InventoryRecoverySlot(inventory,preferred)
+                :InventoryQuickThrowRules.RecoverySlot(inventory.GetWidth(),inventory.GetHeight(),preferred,
+                (x,y)=>inventory.GetItemAt(x,y)==null);
             if (slot.x < 0) return false;
             var oldPosition = item.m_gridPos;
             var wasEquipped=item.m_equipped;

@@ -99,6 +99,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember(EmitDefaultValue = false)] public float spawnYaw;
         [DataMember(EmitDefaultValue = false)] public int exitPropVersion;
         [DataMember(EmitDefaultValue = false)] public DreamExitProp nextProp, wakeProp;
+        // Generator 15 stores the single encounter decision before room allocation.
+        [DataMember(EmitDefaultValue = false)] public int encounterPlan;
         [OnDeserialized]
         private void ReadGenerationData(StreamingContext context)
         {
@@ -112,7 +114,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     internal static class DreamFloorPlanner
     {
         internal const int GeneratorVersion = 8, CatalogVersion = 3;
-        internal const int AuthoredGeneratorVersion = 14;
+        internal const int AuthoredGeneratorVersion = 15;
         internal const int MinimumRooms = 18, MaximumRooms = 30;
         internal const int MaximumExpandedRooms = 256;
         // A selection policy for new floors only; historical room data stays intact.
@@ -154,9 +156,9 @@ namespace ReddeqsUtilitySorcery.Dreams
             return new DreamVolume { min=P(Math.Min(a.x,b.x)-(alongX?0:1.5f),a.y-.25f,Math.Min(a.z,b.z)-(alongX?1.5f:0)),
                 max=P(Math.Max(a.x,b.x)+(alongX?0:1.5f),a.y+3.75f,Math.Max(a.z,b.z)+(alongX?1.5f:0)) };
         }
-        internal static DreamFloorLayout Generate(int seed,int floor) => DreamSpawnPointCatalog.Current.Enabled
-            ? GenerateAuthored(seed, floor, DreamSpawnPointCatalog.Current) : GenerateCore(seed,floor,0);
-        internal static DreamFloorLayout GenerateAuthored(int seed, int floor, DreamSpawnPointCatalog markers)
+        internal static DreamFloorLayout Generate(int seed,int floor, int encounterPlan = 0) => DreamSpawnPointCatalog.Current.Enabled
+            ? GenerateAuthored(seed, floor, DreamSpawnPointCatalog.Current, encounterPlan) : GenerateCore(seed,floor,0);
+        internal static DreamFloorLayout GenerateAuthored(int seed, int floor, DreamSpawnPointCatalog markers, int encounterPlan = 0)
         {
             markers.Validate();
             var available=markers.rooms.Where(r=>NewFloorThemes.Contains(Definition(r.id).theme)).ToArray();
@@ -165,7 +167,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 || !available.Any(r=>r.markers.Any(m=>m.Allows(DreamMarkerType.Exit)))
                 || floor==1 && !available.Any(r=>r.markers.Any(m=>m.Allows(DreamMarkerType.Loot))))
                 throw new InvalidOperationException("Dream marker catalog lacks required player, exit or first-floor loot points.");
-            return GenerateCore(seed, floor, 0, markers);
+            if (encounterPlan == 0) encounterPlan = DreamEncounter.Decision(seed, floor, markers);
+            return GenerateCore(seed, floor, 0, markers, encounterPlan);
         }
 #if DREAM_DIAGNOSTICS
         // Administrator measurements remain separate from each generator's persistence limits.
@@ -185,7 +188,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             return weight;
         }
-        private static DreamFloorLayout GenerateCore(int seed,int floor,int measurementCount,DreamSpawnPointCatalog markers=null)
+        private static DreamFloorLayout GenerateCore(int seed,int floor,int measurementCount,DreamSpawnPointCatalog markers=null, int encounterPlan=0)
         {
             int generator = markers == null ? GeneratorVersion : AuthoredGeneratorVersion;
             ulong baseSeed=unchecked(((ulong)(uint)floor<<32)|(uint)seed);
@@ -205,7 +208,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             for(int attempt=0;attempt<maximumAttempts;attempt++)
             {
                 var rng=new DreamRandom(unchecked(baseSeed+(ulong)attempt*0x9E3779B97F4A7C15UL));
-                var result=new DreamFloorLayout {seed=seed,floor=floor,attempt=attempt,generator=generator};
+                var result=new DreamFloorLayout {seed=seed,floor=floor,attempt=attempt,generator=generator,encounterPlan=encounterPlan};
                 result.rooms.Add(new DreamPlacement {room=entrance.id,turn=entrance.rotations[0],position=P(0,-entrance.ports[0].point.y,0)});
                 int target=measurementCount>0?measurementCount:generator>=12?MinimumRooms+rng.Next(MaximumRooms-MinimumRooms+1):6+rng.Next(5);
                 if(generator>=13) target=Math.Min(MaximumExpandedRooms,target+extraRooms);
@@ -316,7 +319,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             if (layout.generator == AuthoredGeneratorVersion && layout.exitPropVersion == DreamExitPropCatalog.CandlePresentationVersion)
                 return layout.spawnPointHash == DreamSpawnPointCatalog.Current.Fingerprint
-                    ? "Authored seed reproduces saved layout=" + (DreamCodec.Encode(GenerateAuthored(layout.seed,layout.floor,DreamSpawnPointCatalog.Current)) == DreamCodec.Encode(layout))
+                    ? "Authored seed reproduces saved layout=" + (DreamCodec.Encode(GenerateAuthored(layout.seed,layout.floor,DreamSpawnPointCatalog.Current,layout.encounterPlan)) == DreamCodec.Encode(layout))
                     : "Saved authored layout is valid; its marker catalog revision is unavailable.";
             return layout.generator==GeneratorVersion ? "Current seed reproduces saved layout="
                 +(DreamCodec.Encode(GenerateCore(layout.seed,layout.floor,0))==DreamCodec.Encode(layout))
@@ -347,7 +350,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             if(layout==null || layout.version!=1 || (layout.generator<1 || layout.generator>AuthoredGeneratorVersion) || !(layout.generator<=5 ? layout.catalog==1 : layout.generator<=7 ? layout.catalog==2 : layout.catalog==CatalogVersion) || layout.floor<1
                 || layout.rooms==null || layout.rooms.Count<(layout.generator>=12?MinimumRooms:6) || layout.rooms.Count>maximumRooms || layout.exit<1 || layout.exit>=layout.rooms.Count
                 || layout.caps==null || layout.bounds==null || !layout.bounds.min.Finite || !layout.bounds.max.Finite
-                || !layout.spawn.Finite || !layout.next.Finite || !layout.wake.Finite) throw new InvalidDataException("Unsupported dream layout.");
+                || !layout.spawn.Finite || !layout.next.Finite || !layout.wake.Finite
+                || layout.generator >= 15 && (layout.encounterPlan < -1 || layout.encounterPlan == 0 || layout.encounterPlan > 3)) throw new InvalidDataException("Unsupported dream layout.");
             var definitions=DreamCatalogData.ForVersion(layout.catalog);
             foreach(var placement in layout.rooms)
             {

@@ -34,7 +34,7 @@ internal static class DreamSizeStartChecks
                 && (content.encounter == null || !DreamPopulationPlanner.Reserved(layout,content.encounter.room,layout.spawnRoom))
                 && content.enemies.All(e=>!DreamPopulationPlanner.Reserved(layout,e.room,layout.spawnRoom)) && depth>=12 && depth<=18
                 && layout.rooms.All(r=>DreamFloorPlanner.Definition(r.room).theme==Room.Theme.ForestCrypt)
-                && content.finds.Count<=DreamLootCatalog.Current.maximumFinds;
+                && content.finds.Count(f=>f.guaranteed)==(floor==1?3:2);
             if(floor==1) valid &= content.finds.Any(f=>f.guaranteed && f.category==DreamLootCategory.Food)
                 && content.finds.Any(f=>f.guaranteed && f.category==DreamLootCategory.Weapon);
             if(seed<100) valid &= DreamCodec.Encode(layout)==DreamCodec.Encode(DreamFloorPlanner.Generate(seed,floor))

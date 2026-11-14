@@ -1,4 +1,12 @@
 {
+  "reddequs_dream_upgrade_find": "Improve the matching item",
+  "reddequs_dream_sell_only": "Cannot improve further. Use Shift + E to sell.",
+  "reddequs_dream_sell_find": "Sell for {0} coins",
+  "reddequs_dream_sold_find": "Find sold for {0} coins.",
+  "reddequs_dream_upgraded_find": "Item quality improved by 1.",
+  "reddequs_dream_find_denied": "Action unavailable. Check inventory space; matching equipment may already have maximum quality. The find remains on the floor.",
+  "reddequs_dream_merchant_name": "Dream Merchant",
+  "reddequs_dream_craftsman_name": "Dream Craftsman",
   "reddequs_dream_marker_types_title": "Allowed types",
   "reddequs_dream_marker_types_hint": "Press: cycle type · Hold: select types",
   "reddequs_dream_marker_types_minimum": "At least one type must remain selected.",

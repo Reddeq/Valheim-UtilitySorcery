@@ -27,10 +27,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             var catalog = DreamLootCatalog.Current;
             var rng = Random(layout, markers);
-            var kind = Roll(layout, rng);
+            var kind = Kind(layout, markers);
+            // Preserve the stock/placement RNG position used by historical floors.
+            rng.Next(10000);
             if (!kind.HasValue) return null;
-            bool guaranteed = kind.Value == DreamEncounterKind.Campfire;
-            if (guaranteed && markers == null) throw new InvalidOperationException("Dream campfire requires authored NPC markers.");
+            bool guaranteed = layout.generator >= 15 || kind.Value == DreamEncounterKind.Campfire;
+            if (guaranteed && markers == null) throw new InvalidOperationException("Dream encounter requires authored NPC markers: " + kind.Value);
             var encounter = new DreamEncounter { kind = kind.Value };
             if (markers != null)
             {
@@ -39,7 +41,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if(layout.generator>=12)points=points.Where(p=>!DreamPopulationPlanner.Reserved(layout,p.room,DreamPopulationPlanner.StartRoom(layout))).ToList();
                 if(layout.generator>=13)points=points.Where(p=>!DreamPopulationPlanner.Reserved(layout,p.room,layout.nextRoom)
                     && !DreamPopulationPlanner.Reserved(layout,p.room,layout.wakeRoom)
-                    && DreamPopulationPlanner.CanFill(layout,markers,p.room,lootNeeded:layout.floor==1?2:0)).ToList();
+                    && DreamPopulationPlanner.CanFill(layout,markers,p.room,lootNeeded:DreamAuthoredContent.GuaranteeCount(layout))).ToList();
                 if(layout.generator>=11)points=points.Where(p=>!p.position.Equals(layout.next) && !p.position.Equals(layout.wake)).ToList();
                 if (layout.generator >= 10)
                 {
@@ -53,7 +55,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 }
                 if (points.Count == 0)
                 {
-                    if (guaranteed) throw new InvalidOperationException("Required dream campfire has no authored room.");
+                    if (guaranteed) throw new InvalidOperationException("Required dream encounter has no authored room: " + kind.Value);
                     return null;
                 }
                 var point = points[rng.Next(points.Count)];
@@ -89,7 +91,14 @@ namespace ReddeqsUtilitySorcery.Dreams
                 : new DreamRandom(unchecked(((ulong)(uint)layout.seed | (ulong)(uint)layout.floor << 32)
                     ^ (ulong)DreamLootCatalog.Current.version * 0xA0761D6478BD642FUL));
         internal static DreamEncounterKind? Kind(DreamFloorLayout layout, DreamSpawnPointCatalog markers)
-            => Roll(layout, Random(layout, markers));
+            => layout.generator >= 15 && layout.encounterPlan != 0 ? (layout.encounterPlan < 0 ? (DreamEncounterKind?)null
+                : (DreamEncounterKind)(layout.encounterPlan - 1)) : Roll(layout, Random(layout, markers));
+        internal static int Decision(int seed, int floor, DreamSpawnPointCatalog markers)
+        {
+            var layout = new DreamFloorLayout { seed = seed, floor = floor, generator = 14 };
+            var kind = Roll(layout, Random(layout, markers));
+            return kind.HasValue ? (int)kind.Value + 1 : -1;
+        }
         private static DreamEncounterKind? Roll(DreamFloorLayout layout, DreamRandom rng)
         {
             var catalog = DreamLootCatalog.Current;
@@ -107,7 +116,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 .Where(p => !DreamPopulationPlanner.Reserved(layout, p.room, DreamPopulationPlanner.StartRoom(layout))
                     && !DreamPopulationPlanner.Reserved(layout, p.room, layout.nextRoom)
                     && !DreamPopulationPlanner.Reserved(layout, p.room, layout.wakeRoom)
-                    && DreamPopulationPlanner.CanFill(layout, markers, p.room, lootNeeded: layout.floor == 1 ? 2 : 0))
+                    && DreamPopulationPlanner.CanFill(layout, markers, p.room, lootNeeded: DreamAuthoredContent.GuaranteeCount(layout)))
                 .GroupBy(p => p.room + ":" + p.id).Select(g => g.First())
                 .OrderBy(p => p.room).ThenBy(p => p.id, StringComparer.Ordinal).ToList();
 

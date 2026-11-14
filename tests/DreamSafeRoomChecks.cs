@@ -21,7 +21,7 @@ internal static class DreamSafeRoomChecks
             var content = DreamLootPlanner.Generate(layout);
             DreamFloorPlanner.Validate(layout); DreamFloorContent.Validate(content, layout);
             var fire = content.encounter;
-            bool valid = layout.generator == 14 && content.version == 4 && fire?.kind == DreamEncounterKind.Campfire
+            bool valid = layout.generator == 15 && content.version == 5 && fire?.kind == DreamEncounterKind.Campfire
                 && fire.offers.Count == 0
                 && markers.Points(layout, DreamMarkerType.Merchant).Concat(markers.Points(layout, DreamMarkerType.Craftsman))
                     .Any(p => p.room == fire.room && p.id == fire.marker && p.position.Equals(fire.position) && p.yaw == fire.yaw)
@@ -31,7 +31,7 @@ internal static class DreamSafeRoomChecks
                 && content.finds.All(f => !DreamPopulationPlanner.Reserved(layout, f.room, fire.room))
                 && content.enemies.All(e => !DreamPopulationPlanner.Reserved(layout, e.room, fire.room))
                 && content.enemies.Count >= 1
-                && content.finds.Count(f => f.guaranteed) == 2
+                && content.finds.Count(f => f.guaranteed) == 3
                 && content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Food && f.tier == 1)
                 && content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Weapon && f.tier == 1);
             if (!valid) throw new Exception("First-floor safe-room invariant failed seed=" + seed);
@@ -51,6 +51,7 @@ internal static class DreamSafeRoomChecks
 
         var later = Enumerable.Range(0, 64).Select(seed => DreamFloorPlanner.Generate(seed, 2))
             .First(layout => DreamEncounter.CampfirePoints(layout, markers).Count > 0);
+        later.generator = 14; later.encounterPlan = 0;
         int fires = 0, merchants = 0, craftsmen = 0;
         for (int seed = 0; seed < 1000; seed++)
         {

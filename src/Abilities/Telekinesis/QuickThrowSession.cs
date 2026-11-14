@@ -21,14 +21,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly QuickThrowTargetMotion motion=new QuickThrowTargetMotion();
         public string AbilityId=>AbilityIds.Telekinesis;
         public bool CapturesScroll=>false;
-        internal QuickThrowSession(AbilityContext context,TelekinesisConfig config,TelekinesisTargetAdapter target,Vector3 aim,QuickThrowCombatSettings settings)
+        internal bool Launched=>launched;
+        internal QuickThrowSession(AbilityContext context,TelekinesisConfig config,TelekinesisTargetAdapter target,Vector3 aim,QuickThrowCombatSettings settings,string inventoryOperation=null)
         {
             this.context=context;this.config=config;this.target=target;
             var camera=Utils.GetMainCamera();
             if(!camera)throw new InvalidOperationException("Quick Throw camera became unavailable.");
             var ray=camera.ViewportPointToRay(new Vector3(0.5f,0.5f));
             var opponent=QuickThrowCombatTargeting.SelectDetailed(context.Player,ray,settings,out var reason,out var distance,out var angle);
-            id=TelekinesisNetworkManager.Current.Acquire(context.Player,target,context.SkillLevel,true,aim,opponent,ray.origin,ray.direction);
+            id=TelekinesisNetworkManager.Current.Acquire(context.Player,target,context.SkillLevel,true,aim,opponent,ray.origin,ray.direction,inventoryOperation);
             effectId=Guid.ParseExact(id,"N");
             diagnostics=new QuickThrowDiagnostics(id);diagnostics.Selection(target,opponent,reason,distance,angle);
             var lease=TelekinesisNetworkManager.Current.Get(id);

@@ -35,7 +35,7 @@ namespace ReddeqsUtilitySorcery.Abilities
             AbilityEffectEvents.Failure(player, SelectedAbilityId, result);
             return result;
         }
-        internal void CancelQuickThrow() { if(session is Telekinesis.QuickThrowSession)EndSession(); }
+        internal void CancelQuickThrow() { if(session is Telekinesis.QuickThrowSession || session is Telekinesis.InventoryQuickThrowSession)EndSession(); }
         internal AbilityResult UseQuickThrow()
         {
             var state=ValidatePlayer();

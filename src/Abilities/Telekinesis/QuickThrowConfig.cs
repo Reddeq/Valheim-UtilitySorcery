@@ -5,7 +5,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 {
     internal sealed class QuickThrowConfig
     {
-        internal readonly ConfigEntry<bool> Enabled, EnableVfx, DebugLogging;
+        internal readonly ConfigEntry<bool> Enabled, EnableVfx, DebugLogging, InventoryFallbackEnabled;
         internal readonly ConfigEntry<float> HoldThreshold, SearchRadius, SkillGain;
         internal readonly ConfigEntry<int> UnlockCost;
         internal readonly ConfigEntry<bool> CombatDiagnostics,CombatDebugVisuals,NearMissAssistEnabled,NearMissSmallTargetOnly;
@@ -18,6 +18,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             const string section=SorceryConfigSections.QuickThrow;
             Enabled=ConfigBindings.Server(file,section,"Enabled",true,"Enable Quick Throw.");
+            InventoryFallbackEnabled=ConfigBindings.Server(file,section,"InventoryFallbackEnabled",true,"Use one item from the bottom-right main inventory cell when no world target is available.");
             HoldThreshold=Bind(file,"HoldThreshold",0.7f,0.1f,5,"Ability key hold duration in seconds.");
             SearchRadius=Bind(file,"SearchRadius",10,1,30,"Search radius from player to closest object surface.");
             SkillGain=Bind(file,"SkillGain",1,0,100,"Native Telekinesis XP per successful Quick Throw, including misses.");

@@ -55,9 +55,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 {clear=false;if(!hit.collider.GetComponentInParent<Heightmap>())terrainOnly=false;}
             return clear;
         }
-        internal static AbilityResult Resolve(Player player,float radius,out TelekinesisTargetAdapter target,out Vector3 aim,QuickThrowCombatSettings combat=null)
+        internal static AbilityResult Resolve(Player player,float radius,out TelekinesisTargetAdapter target,out Vector3 aim,out bool noTarget,QuickThrowCombatSettings combat=null)
         {
-            target=null;aim=Vector3.zero;
+            target=null;aim=Vector3.zero;noTarget=false;
             if(!TelekinesisBalance.Finite(radius)||radius<=0)return AbilityResult.Failed(AbilityFailure.InvalidTarget);
             int count;
             while(true)
@@ -84,7 +84,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 }
             }
             finally { seen.Clear();Array.Clear(buffer,0,count); }
-            if(target==null)return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+            if(target==null){noTarget=true;return AbilityResult.Failed(AbilityFailure.InvalidTarget);}
+            return Aim(player,target,out aim);
+        }
+        internal static AbilityResult Aim(Player player,TelekinesisTargetAdapter target,out Vector3 aim)
+        {
+            aim=Vector3.zero;
             var camera=Utils.GetMainCamera();if(!camera)return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
             var ray=camera.ViewportPointToRay(new Vector3(0.5f,0.5f));aim=ray.GetPoint(1000);
             var hits=Physics.RaycastAll(ray.origin,ray.direction,1000,Mask,QueryTriggerInteraction.Collide);

@@ -16,6 +16,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public bool disabled, optional;
         [DataMember] public string requiredMod;
         [DataMember] public string[] requiredPrefabs;
+        [DataMember(EmitDefaultValue = false)] public int sellPrice;
         internal DreamLootCategory Category => (DreamLootCategory)Enum.Parse(typeof(DreamLootCategory), category, false);
     }
     [DataContract]
@@ -40,6 +41,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public bool? disabled, optional;
         [DataMember] public string requiredMod;
         [DataMember] public string[] requiredPrefabs;
+        [DataMember] public int? sellPrice;
     }
     internal sealed partial class DreamLootCatalog
     {
@@ -100,6 +102,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (value.optional.HasValue) item.optional = value.optional.Value;
                     if (value.requiredMod != null) item.requiredMod = value.requiredMod;
                     if (value.requiredPrefabs != null) item.requiredPrefabs = value.requiredPrefabs;
+                    if (value.sellPrice.HasValue) item.sellPrice = value.sellPrice.Value;
                 }
             }
             candidate.Validate(); tiers = candidate.tiers; resourcesValidated = false;
@@ -108,6 +111,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (version < 1 || version > 1000000 || maximumFinds < 2 || maximumFinds > 8 || weights?.Length != 6
                 || weights.Any(w => w < 0 || w > 1000) || weights.Sum() == 0 || tiers == null || tiers.Length < 1 || tiers.Length > 128
+                || !Probability(markerFillChance) || !Probability(sellValueRatio) || minimumSellCoins < 0 || minimumSellCoins > 10000
                 || !Probability(additionalChance) || !Probability(merchantChance) || !Probability(craftsmanChance)
                 || !Probability(campfireChance) || merchantChance + craftsmanChance + campfireChance > 1
                 || !Probability(nextTierBaseChance) || !Probability(nextTierStepChance))
@@ -127,7 +131,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (item == null || !DreamSpawnPointCatalog.Identifier(item.prefab) || !ids.Add(item.prefab)
                         || !Enum.TryParse<DreamLootCategory>(item.category, false, out var category) || !Enum.IsDefined(typeof(DreamLootCategory), category)
                         || category == DreamLootCategory.Coins || item.weight < 1 || item.weight > 10000
-                        || item.minimum < 1 || item.maximum < item.minimum || item.maximum > 100
+                        || item.minimum < 1 || item.maximum < item.minimum || item.maximum > 100 || item.sellPrice < 0 || item.sellPrice > 10000
                         || item.requiredMod != null && item.requiredMod.Length > 128
                         || item.requiredPrefabs != null && (item.requiredPrefabs.Length > 32 || item.requiredPrefabs.Any(p => !DreamSpawnPointCatalog.Identifier(p))))
                         throw new InvalidDataException("Invalid dream loot item in " + tier.id + ".");
@@ -141,7 +145,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private static void RequireGuarantees(DreamLootTier tier)
         {
-            if (new[] { DreamLootCategory.Food, DreamLootCategory.Weapon, DreamLootCategory.Equipment }.Any(c => !tier.Enabled(c).Any()))
+            if (new[] { DreamLootCategory.Food, DreamLootCategory.Weapon, DreamLootCategory.Equipment, DreamLootCategory.Ammunition }.Any(c => !tier.Enabled(c).Any()))
                 throw new InvalidDataException("Empty guaranteed dream loot category in " + tier.id + ".");
         }
         internal void FilterResources(Func<string, bool> prefab, Func<string, bool> mod, Action<string> warning, Func<string, bool> resource = null)

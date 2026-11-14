@@ -99,10 +99,18 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Dreams
         {
+            public const string MerchantName = "$reddequs_dream_merchant_name";
+            public const string CraftsmanName = "$reddequs_dream_craftsman_name";
             public const string FragmentName = "$reddequs_dream_fragment_name";
             public const string FragmentDescription = "$reddequs_dream_fragment_description";
             public const string Reward = "$reddequs_dream_reward";
             public const string TrialLocked = "$reddequs_dream_trial_locked";
+            public const string UpgradeFind = "$reddequs_dream_upgrade_find";
+            public const string SellOnly = "$reddequs_dream_sell_only";
+            public const string SellFind = "$reddequs_dream_sell_find";
+            public const string SoldFind = "$reddequs_dream_sold_find";
+            public const string UpgradedFind = "$reddequs_dream_upgraded_find";
+            public const string FindDenied = "$reddequs_dream_find_denied";
             public const string MarkerTypesTitle = "$reddequs_dream_marker_types_title";
             public const string MarkerTypesHint = "$reddequs_dream_marker_types_hint";
             public const string MarkerTypesMinimum = "$reddequs_dream_marker_types_minimum";

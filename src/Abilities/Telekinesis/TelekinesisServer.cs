@@ -27,6 +27,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly Dictionary<long, float> rates = new Dictionary<long, float>();
         private readonly TelekinesisRequestOrder requests = new TelekinesisRequestOrder();
         private readonly TelekinesisReservationBook reservations = new TelekinesisReservationBook();
+        private readonly InventoryThrowPermits inventoryPermits = new InventoryThrowPermits();
+        private sealed class InventoryAcquireRequest
+        {
+            internal string Id;
+            internal long Peer;
+            internal ZDOID Object;
+            internal uint Revision;
+            internal byte[] Bytes;
+            internal int Position;
+            internal InventoryThrowPermits.Permit Permit;
+        }
+        private readonly Dictionary<long,InventoryAcquireRequest> inventoryAcquires=new Dictionary<long,InventoryAcquireRequest>();
         private long resultOrder;
         internal TelekinesisServer(TelekinesisNetworkManager network) { this.network = network; }
         private static float Now => Time.realtimeSinceStartup;
@@ -55,7 +67,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 foreach (var lease in sessions.Values) network.Send(peer, TelekinesisMessage.Lease, lease.Id, lease.Write, true);
                 return;
             }
-            if (op == TelekinesisMessage.Acquire||op==TelekinesisMessage.QuickAcquire) { Acquire(peer, id, p,op==TelekinesisMessage.QuickAcquire); return; }
+            if(op==TelekinesisMessage.InventoryRequest){InventoryRequest(peer,id,p);return;}
+            if(op==TelekinesisMessage.InventoryCancel)
+            {
+                inventoryPermits.Cancel(peer,id);
+                if(inventoryAcquires.TryGetValue(peer,out var queued)&&queued.Id==id)inventoryAcquires.Remove(peer);
+                return;
+            }
+            if(op==TelekinesisMessage.InventoryAcquire){QueueInventoryAcquire(peer,id,p);return;}
+            if (op == TelekinesisMessage.Acquire||op==TelekinesisMessage.QuickAcquire)
+            { Acquire(peer, id, p,op==TelekinesisMessage.QuickAcquire); return; }
             if (!sessions.TryGetValue(id, out var session)) return;
             if (op == TelekinesisMessage.Prepared)
             {
@@ -136,6 +157,62 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         private bool QuickAllowed(TelekinesisLease lease) => QuickThrowService.Current?.Operational==true
             &&PlayerAllowed(lease,out var character)&&character.GetBool(SorceryZdoKeys.Telekinesis.QuickThrowAvailable,false);
+        private void InventoryRequest(long peer,string id,ZPackage p)
+        {
+            var order=p.ReadLong();var prefabId=p.ReadInt();var skill=p.ReadSingle();
+            if(!Guid.TryParseExact(id,"N",out _) || !requests.Accept(peer,order))return;
+            var quick=QuickThrowService.Current;
+            if(quick?.Operational!=true || !quick.Config.InventoryFallbackEnabled.Value || !Config.Enabled.Value ||inventoryAcquires.ContainsKey(peer)
+                || !Identity(peer,out var character,out _) || character.GetFloat(ZDOVars.s_health,0)<=0
+                || !SorceryAwakeningService.IsPublishedAwakened(character)
+                || !character.GetBool(SorceryZdoKeys.Telekinesis.QuickThrowAvailable,false)) {Reject(peer,id);return;}
+            var power=character.GetInt(SorceryZdoKeys.Telekinesis.QuickThrowPower,-1);
+            if(!TelekinesisNetworkState.ValidScalar(skill,0,100)
+                ||!TelekinesisPowerState.Valid(power,character.GetInt(SorceryZdoKeys.Telekinesis.QuickThrowLearnedLevel,-1)))
+            {Reject(peer,id);return;}
+            var cost=AbilityBalance.Calculate(AbilityIds.Telekinesis,ModifierIds.QuickThrow,power,skill).Cost;
+            if(!TelekinesisNetworkState.ValidScalar(character.GetFloat(SorceryZdoKeys.Concentration.Current,0),cost,float.MaxValue))
+            {Reject(peer,id);return;}
+            foreach(var session in sessions.Values)
+                if(session.Peer==peer && session.State.Phase!=TelekinesisPhase.Launched && session.State.Phase!=TelekinesisPhase.Settling
+                    && session.State.Phase!=TelekinesisPhase.Suspended){Reject(peer,id);return;}
+            var prefab=ZNetScene.instance.GetPrefab(prefabId);
+            var item=prefab?prefab.GetComponent<ItemDrop>():null;
+            if(!item || item.m_itemData.m_shared.m_questItem
+                || !InventoryQuickThrowExtraction.SupportedPrefab(prefab)) {Reject(peer,id);return;}
+            var recall=RecallService.Current?.Config.InventoryQuickThrowRecallEnabled.Value==true
+                && RecallService.Current.Config.Enabled.Value && character.GetInt(SorceryZdoKeys.Recall.Indicator)==2;
+            if(rates.TryGetValue(peer,out var previous) && Now-previous<0.25f){Reject(peer,id);return;}
+            rates[peer]=Now;
+            if(!inventoryPermits.Issue(peer,id,prefabId,recall,Now,Config.NetworkTimeout.Value)){Reject(peer,id);return;}
+            network.Send(peer,TelekinesisMessage.InventoryPermit,id,reply=>reply.Write(recall),true);
+        }
+        private void QueueInventoryAcquire(long peer,string id,ZPackage p)
+        {
+            var position=p.GetPos();
+            var order=p.ReadLong();var obj=p.ReadZDOID();p.ReadSingle();p.ReadVector3();p.ReadZDOID();p.ReadVector3();p.ReadVector3();
+            var revision=p.ReadLong();
+            if(!Guid.TryParseExact(id,"N",out _) || !requests.Accept(peer,order))return;
+            var permit=inventoryPermits.Consume(peer,id,Now);
+            if(permit==null||revision<0||revision>uint.MaxValue||inventoryAcquires.ContainsKey(peer)){Reject(peer,id);return;}
+            inventoryAcquires.Add(peer,new InventoryAcquireRequest{Id=id,Peer=peer,Object=obj,Revision=(uint)revision,
+                Position=position,Bytes=p.GetArray(),Permit=permit});
+            ZDOMan.instance.RequestZDO(obj);
+            CompleteInventoryAcquires();
+        }
+        private void CompleteInventoryAcquires()
+        {
+            foreach(var request in new List<InventoryAcquireRequest>(inventoryAcquires.Values))
+            {
+                if(request.Permit.Until<=Now || !Identity(request.Peer,out _,out _))
+                {inventoryAcquires.Remove(request.Peer);Reject(request.Peer,request.Id);continue;}
+                var zdo=ZDOMan.instance.GetZDO(request.Object);
+                if(zdo==null || zdo.DataRevision<request.Revision)continue;
+                inventoryAcquires.Remove(request.Peer);
+                var packet=new ZPackage(request.Bytes);packet.SetPos(request.Position);
+                Acquire(request.Peer,request.Id,packet,true,true,request.Permit);
+            }
+        }
         private void Suspend(TelekinesisLease lease)
         {
             var service = SuspensionService.Current;
@@ -206,20 +283,23 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             lease.QuickLaunchPending=false;lease.LaunchRequestedAt=Now;lease.Origin=zdo.GetPosition();lease.Updated=Now;
             Broadcast(lease);
         }
-        private void Acquire(long peer, string id, ZPackage p,bool quick)
+        private void Acquire(long peer, string id, ZPackage p,bool quick,bool inventory=false,InventoryThrowPermits.Permit permit=null)
         {
             var order = p.ReadLong(); var objectId = p.ReadZDOID(); var skill = p.ReadSingle();
             var aim=quick?p.ReadVector3():Vector3.zero;
             var opponent=quick?p.ReadZDOID():ZDOID.None;
             var viewOrigin=quick?p.ReadVector3():Vector3.zero;var viewDirection=quick?p.ReadVector3():Vector3.zero;
-            if (!Guid.TryParseExact(id, "N", out _) || !requests.Accept(peer, order)) return;
+            if (!Guid.TryParseExact(id, "N", out _) || !inventory && !requests.Accept(peer, order)) return;
             if (sessions.ContainsKey(id)) { Reject(peer, id); return; }
-            if (rates.TryGetValue(peer, out var previous) && Now - previous < 0.25f) return;
+            if(inventory && permit==null){Reject(peer,id);return;}
+            if (!inventory && rates.TryGetValue(peer, out var previous) && Now - previous < 0.25f) return;
             rates[peer] = Now;
             if (!Identity(peer, out var character, out var player) || !Config.Enabled.Value
                 || !TelekinesisNetworkState.ValidScalar(skill, 0, 100)
                 || !TelekinesisPowerState.TryRead(character, out var power)) { Reject(peer, id); return; }
             var zdo = ZDOMan.instance.GetZDO(objectId);
+            if(inventory && (zdo==null || zdo.GetOwner()!=peer || zdo.GetPrefab()!=permit.Prefab
+                ||zdo.GetString(SorceryZdoKeys.Telekinesis.InventoryOperation,"")!=id)) {Reject(peer,id);return;}
             if (RecallLease.Returning(zdo))
             { Reject(peer, id); return; }
             var prefab = TelekinesisNetworkObject.Prefab(zdo);
@@ -235,6 +315,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var lease = new TelekinesisLease { Id = id, Object = objectId, Character = character.m_uid, Peer = peer,
                 PlayerId = player, PreviousOwner = zdo.GetOwner(), Skill = skill, Power = power, Radius = radius, Updated = Now, Started = Now,
                 LastPositionAt = Now, LastPosition = zdo.GetPosition(), Item = prefab.GetComponent<ItemDrop>() };
+            if(inventory)
+            {
+                var data=TelekinesisNetworkObject.Item(zdo);
+                if(data==null || data.m_stack!=1 || data.m_equipped || data.m_shared.m_questItem){Reject(peer,id);return;}
+                lease.InventoryQuickThrow=true;lease.InventoryRecall=permit.Recall && InventoryQuickThrowRules.Equipment(data);
+            }
             if(quick)
             {
                 var selectedPower = character.GetInt(SorceryZdoKeys.Telekinesis.QuickThrowPower, -1);
@@ -374,6 +460,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     TelekinesisImpactStop.Apply(stopped,sourceZdo.GetPosition()+stopped.Body.worldCenterOfMass-stopped.Body.position);
             }
             if (lease.Item && success) Commit(lease, impact.Damage);
+            if(lease.InventoryQuickThrow)
+                lease.InventoryImpactSettled=!success || lease.Destroyed
+                    ||ZDOMan.instance.GetZDO(lease.Object)?.GetString(SorceryZdoKeys.Telekinesis.CommittedLease,"")==lease.Id;
             if(lease.NearAuthorized)NearResult(lease,success,success?"ConfirmedNearHit":"DamageNotApplied",impact.Point);
             else if(lease.Quick)NearResult(lease,success,success?"ConfirmedHit":"DamageNotApplied",impact.Point);
             if (lease.Item || lease.NearAuthorized || lease.Releasing && !HasPending(lease)) Finish(lease);
@@ -572,6 +661,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         internal void Tick()
         {
+            inventoryPermits.Prune(Now);
+            CompleteInventoryAcquires();
             TrimSuspensions();
             foreach (var lease in new List<TelekinesisLease>(sessions.Values))
             {
@@ -646,6 +737,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if(lease.Quick&&lease.FlightRejection!=null)NearResult(lease,false,lease.FlightRejection,Vector3.zero);
             if(lease.NearPending)NearResult(lease,false,"LeaseEnded",Vector3.zero);
             var zdo = ZDOMan.instance.GetZDO(lease.Object);
+            var inventoryResolved=InventoryQuickThrowRules.Resolved(lease.State.Phase==TelekinesisPhase.Settling,
+                lease.InventoryImpactSettled,HasPending(lease));
             lease.State.Transition(TelekinesisPhase.Released);
             Broadcast(lease);
             sessions.Remove(lease.Id); pending.Remove(lease.Id); hits.Remove(lease.Id); separated.Remove(lease.Id);
@@ -654,6 +747,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 var connected = lease.Peer == ZNet.GetUID() || ZNet.instance.GetPeer(lease.Peer) != null;
                 TelekinesisNetworkObject.SetOwner(zdo, connected ? lease.Peer : 0);
+            }
+            if(lease.InventoryQuickThrow)
+            {
+                var survived=inventoryResolved && lease.Launched>0 && !lease.Destroyed && lease.FlightRejection==null
+                    && zdo!=null && zdo.IsValid() && zdo.GetOwner()==lease.Peer && PlayerAllowed(lease,out _);
+                var revision=zdo?.DataRevision ?? 0;
+                network.Send(lease.Peer,TelekinesisMessage.InventoryResolved,lease.Id,
+                    reply=>{reply.Write(lease.Object);reply.Write((long)revision);reply.Write(survived);reply.Write(lease.InventoryRecall);},true);
             }
         }
         internal void Shutdown() { foreach (var lease in new List<TelekinesisLease>(sessions.Values)) Finish(lease); }

@@ -36,8 +36,8 @@ internal static class DreamPopulationChecks
             "Production loads the real ForestCrypt gallery export, schema 2 / rooms 3");
         check(DreamFloorPlanner.Catalog.Where(r => r.theme == Room.Theme.ForestCrypt && r.kind == DreamRoomKind.Room)
             .All(r => markers.rooms.Any(m => m.id == r.id && m.markers.Count > 0)), "All ForestCrypt room templates have authored content markers");
-        check(DreamEnemyCatalog.Current.entries.Select(e => e.prefab).OrderBy(s => s).SequenceEqual(new[]{"Greyling","Neck"}),
-            "Only the two verified vanilla species are enabled");
+        check(DreamEnemyCatalog.Current.entries.Select(e => e.prefab).ToHashSet().SetEquals(new[]{"Greyling","Neck","Boar","Skeleton_Meadows_noarcher","Skeleton_Meadows","Greydwarf","Skeleton"}),
+            "Only the seven approved and verified vanilla species are enabled");
         var reordered = DreamSpawnPointCatalog.Load(markers.Json()); reordered.rooms.Reverse();
         foreach (var room in reordered.rooms) room.markers.Reverse();
         check(reordered.Fingerprint == markers.Fingerprint, "Marker input order cannot change random streams");
@@ -57,15 +57,16 @@ internal static class DreamPopulationChecks
                 maxRetry = Math.Max(maxRetry,layout.attempt);
                 DreamFloorPlanner.Validate(layout); DreamFloorContent.Validate(content,layout);
                 bool valid = layout.generator == DreamFloorPlanner.AuthoredGeneratorVersion && layout.rooms.All(r => DreamFloorPlanner.Definition(r.room).theme == Room.Theme.ForestCrypt)
-                    && content.version == 4 && content.finds.Count <= DreamLootCatalog.Current.maximumFinds
+                    && content.version == 5 && content.finds.Count(f=>f.guaranteed)==(floor==1?3:2)
                     && content.finds.Select(f => f.position).Distinct().Count() == content.finds.Count
                     && content.finds.All(f => markers.Points(layout,DreamMarkerType.Loot).Any(p => p.room == f.room && p.id == f.marker
                         && p.position.Equals(f.position) && p.yaw == f.yaw) && f.tier <= DreamLootCatalog.Current.Tier(floor).level + (f.nextTier ? 1 : 0))
-                    && content.enemies.All(e => (e.prefab == "Greyling" || e.prefab == "Neck") && !DreamPopulationPlanner.Reserved(layout,e.room,layout.spawnRoom) && !e.dead
+                    && content.enemies.All(e => DreamEnemyCatalog.Current.entries.Any(entry=>entry.prefab==e.prefab && entry.firstFloor<=floor && (entry.lastFloor==0 || entry.lastFloor>=floor))
+                        && !DreamPopulationPlanner.Reserved(layout,e.room,layout.spawnRoom) && !e.dead
                         && markers.Points(layout,DreamMarkerType.Enemy).Any(p => p.room == e.room && p.id == e.marker
                             && p.position.Equals(e.position) && p.yaw == e.yaw))
                     && content.enemies.Count>=floor;
-                if (floor == 1) valid &= content.finds.Count(f => f.guaranteed) == 2
+                if (floor == 1) valid &= content.finds.Count(f => f.guaranteed) == 3
                     && content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Food && f.tier == 1
                         && DreamLootCatalog.Current.tiers[0].food.Contains(f.prefab))
                     && content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Weapon && f.tier == 1
@@ -108,8 +109,8 @@ internal static class DreamPopulationChecks
         System.Console.WriteLine("7000 production layouts and deterministic replays: " + timer.ElapsedMilliseconds + " ms");
         check(rates.Take(6).Zip(rates.Skip(1),(a,b) => b >= a-.025).All(b => b) && rates[5] > rates[0]+.45,
             "Observed enemy marker occupancy grows with depth, including the guaranteed floor minimum");
-        check(visuals.SetEquals(new[] { "candle", DreamExitPropCatalog.TotemId }) && species.Count == 2 && npcKinds.Count == 3,
-            "Both species, all three encounter kinds and the candle/totem exit pair occur");
+        check(visuals.SetEquals(new[] { "candle", DreamExitPropCatalog.TotemId }) && species.Count == 7 && npcKinds.Count == 3,
+            "All approved species, all three encounter kinds and the candle/totem exit pair occur");
         foreach (int seed in new[] {-1,int.MinValue,int.MaxValue})
             DreamFloorContent.Validate(DreamLootPlanner.Generate(DreamFloorPlanner.Generate(seed,1)),DreamFloorPlanner.Generate(seed,1));
         check(true,"Signed seed boundaries preserve first-floor guarantees");

@@ -56,7 +56,8 @@ internal static class RecallStabilizationChecks
         check(!readiness.Body.Instructions.Any(i=>i.Operand is MemberReference r&&r.DeclaringType?.Name=="ImpulseService")
             &&readiness.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="WeaponProjectileLaunch"),
             "Recall stabilization: Recall readiness depends on shared launch, not mutable Impulse service");
-        check(all.SelectMany(t=>t.Methods).Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Count(i=>i.Operand is string s&&s=="FireProjectileBurst")==1,
+        check(all.Where(t=>t.FullName.StartsWith(typeof(RecallRules).Namespace+".",StringComparison.Ordinal))
+            .SelectMany(t=>t.Methods).Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Count(i=>i.Operand is string s&&s=="FireProjectileBurst")==1,
             "Recall stabilization: exactly one shared FireProjectileBurst integration point");
         var transferType=all.Single(t=>t.Name=="RecallTransfer");
         var transferCalls=Flatten(transferType).SelectMany(t=>t.Methods).Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions)

@@ -60,6 +60,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             TelekinesisNetworkManager.Current?.Log?.LogInfo("QuickThrow combat "+lease.Id+" server "+message);}
         internal static void AttemptFailed(string reason)
         {if(QuickThrowService.Current?.Config.CombatDiagnostics.Value==true)new QuickThrowDiagnostics(System.Guid.NewGuid().ToString("N")).Finish(reason);}
+        internal static void Inventory(string message)
+        {
+            var config=QuickThrowService.Current?.Config;
+            if(config?.CombatDiagnostics.Value==true || config?.DebugLogging.Value==true)
+                TelekinesisNetworkManager.Current?.Log?.LogInfo("QuickThrow inventory "+message);
+        }
     }
     // Uses the existing particle pool/material. Bounded local markers, no colliders/HUD.
     internal sealed class QuickThrowDebugMarker : MonoBehaviour

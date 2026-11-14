@@ -29,6 +29,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal int Count;
             internal bool RecoveryAwarded;
             internal Vector2i Slot;
+            internal InventoryQuickThrowOperation InventoryOperation;
         }
         internal RecallService(RecallConfig config, SorceryPersistence progression, SorceryAwakeningService awakening, Skills.SkillService skills, ManualLogSource log)
         {
@@ -83,6 +84,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         internal Shot DropTicket(Projectile projectile, ItemDrop.ItemData source) => projectile
             && shots.TryGetValue(projectile, out var shot) && ReferenceEquals(source, shot.Original) ? shot : null;
+        internal bool BeginInventoryReturn(InventoryQuickThrowOperation operation)
+        {
+            var drop=operation.Drop;
+            if(!operation.Recall || !Available(operation.Owner) || !drop || !InventoryQuickThrowRules.Equipment(drop.m_itemData)
+                ||drop.m_itemData.m_stack!=1 || operation.State.Phase!=InventoryThrowPhase.ImpactResolved
+                ||operation.Owner.GetInventory().ContainsItem(drop.m_itemData) || TelekinesisItemLocks.Locked(drop))return false;
+            var view=drop.GetComponent<ZNetView>();
+            if(!view || !view.IsValid() || !view.IsOwner() || !drop.GetComponent<ZSyncTransform>() || drop.GetComponent<RecallFlight>())return false;
+            var shot=new Shot{Owner=operation.Owner,Original=drop.m_itemData,Count=1,Slot=operation.Slot,InventoryOperation=operation};
+            if(!shot.State.MoveTo(RecallPhase.Landed))return false;
+            drop.gameObject.AddComponent<RecallWorldTracking>().Initialize(this,shot);
+            drop.gameObject.AddComponent<RecallFlight>().Initialize(this,shot);
+            return true;
+        }
         internal void Dropped(Projectile projectile, ItemDrop.ItemData source, ItemDrop drop)
         {
             if (!projectile || !drop || !shots.TryGetValue(projectile, out var shot) || shot.State.Phase != RecallPhase.Thrown

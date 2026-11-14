@@ -111,6 +111,8 @@ Suspensions remain active when you select another ability. Turning off the modif
 
 Impulse and Recall require Telekinesis to be assigned to a slot and the modifier to be enabled. You do not have to keep that slot selected. Recall works with reusable weapons that become world items after a throw; arrows and bolts are not returned to your inventory.
 
+When Quick Throw finds no suitable world object, it can launch one supported unequipped item from the bottom-right main inventory cell. Equipment launched this way can use Recall to return to that cell, or another empty cell, without being equipped. A full inventory leaves the item in the world. Server settings: `[QuickThrow] InventoryFallbackEnabled` and `[Recall] InventoryQuickThrowRecallEnabled`, both enabled by default. See [implementation and compatibility limits](docs/INVENTORY_QUICK_THROW_RECALL.md).
+
 ### The Mark, Concentration and level progression
 
 The Sorcerer's Mark stays with an awakened character through death and logout. You do not need to craft it, carry it, or equip it. You can hide its appearance in the trance without losing Concentration, access to magic, or ability effects.
@@ -273,6 +275,8 @@ Please report bugs in the mod's Discord.
 Подвески продолжают работать при выборе другой способности. При нехватке ёмкости Концентрации первыми освобождаются старые подвески, а резервы других эффектов имеют приоритет. За пределами текущей дальности Телекинеза общий сигнал звучит не чаще раза в секунду, объект освобождается через 10 непрерывных секунд. Выключение модификатора, снятие способности со слотов, смерть, телепортация, потеря владельца и выход из мира освобождают объекты. Подвешенные предметы сохраняют блокировку подбора и слияния стопок до освобождения. Физика использует штатные столкновения, груз, воду и контейнеры. Игровая и сетевая приёмка ещё требуется: [реализация и проверки Подвески](docs/TELEKINESIS_SUSPENSION.md).
 
 Импульс и Возврат требуют, чтобы Телекинез был назначен в слот, а модификатор включён. Постоянно держать этот слот выбранным не требуется. Возврат работает с многоразовым оружием, которое после броска становится предметом в мире; стрелы и болты обратно в инвентарь не возвращаются.
+
+Если Быстрый бросок не нашёл подходящий объект в мире, он может метнуть одну поддерживаемую неэкипированную вещь из правой нижней ячейки основного инвентаря. Такое снаряжение может вернуться через Возврат в исходную либо другую свободную ячейку без экипировки. При полном инвентаре предмет остаётся в мире. Серверные параметры `[QuickThrow] InventoryFallbackEnabled` и `[Recall] InventoryQuickThrowRecallEnabled` по умолчанию включены. Подробнее — [реализация и ограничения совместимости](docs/INVENTORY_QUICK_THROW_RECALL.md).
 
 ### Метка, Концентрация и уровни
 

@@ -15,6 +15,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private Rigidbody body;
         private float start, speed, catchDistance, renew;
         private bool kinematic, collisions, autoPickup, changed;
+        private bool inventoryTransferInProgress;
         private RecallEffectEvents effects;
         private RigidbodyConstraints constraints;
         private Transform rightHand;
@@ -60,6 +61,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (shot.State.Phase == RecallPhase.Landed)
             {
                 if (!shot.State.MoveTo(RecallPhase.Returning)) { Cancel(); return; }
+                if(shot.InventoryOperation!=null && !shot.InventoryOperation.State.MoveTo(InventoryThrowPhase.Returning)){Cancel();return;}
                 kinematic = body.isKinematic; collisions = body.detectCollisions;
                 constraints = body.constraints;
                 autoPickup = drop.m_autoPickup; changed = true;
@@ -109,16 +111,23 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var skills=service.Skills;var skillGain=service.Config.SkillGain.Value;
             var recovered = false;
             effects.BeginTransfer();
-            try { recovered = RecallTransfer.TryTransfer(owner, drop, shot.Slot, log); }
+            try
+            {
+                inventoryTransferInProgress=shot.InventoryOperation!=null;
+                recovered = RecallTransfer.TryTransfer(owner, drop, shot.Slot, log,shot.InventoryOperation!=null);
+            }
             finally
             {
                 // Destroying the world item may invoke OnDisable inside the transaction.
                 // Only its final inventory result decides catch versus cancellation.
                 effects.Transferred(recovered);
+                inventoryTransferInProgress=false;
+                if(!recovered)shot.InventoryOperation?.State.MoveTo(InventoryThrowPhase.Cancelled);
             }
             if (recovered)
             {
                 shot.State.MoveTo(RecallPhase.Recovered);
+                shot.InventoryOperation?.State.MoveTo(InventoryThrowPhase.Recovered);
                 // World-item destruction can cancel the flight during transfer; the committed
                 // inventory result, not that intermediate phase, authorizes XP exactly once.
                 if (!shot.RecoveryAwarded)
@@ -126,7 +135,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     shot.RecoveryAwarded = true;
                     if (skillGain > 0) skills.AddExperience(owner, AbilityIds.Telekinesis, skillGain);
                 }
-                RecallEquipment.TryEquip(owner,original,log);
+                if(shot.InventoryOperation==null)RecallEquipment.TryEquip(owner,original,log);
             }
             Cancel();
         }
@@ -146,6 +155,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             service = null;
             RecallWorldTracking.Release(gameObject);
             shot?.State.MoveTo(RecallPhase.Cancelled);
+            if(!inventoryTransferInProgress)shot?.InventoryOperation?.State.MoveTo(InventoryThrowPhase.Cancelled);
             try
             {
                 if (view && view.IsValid() && view.IsOwner()) view.GetZDO().Set(SorceryZdoKeys.Recall.ReturningUntil, 0L);

@@ -47,7 +47,25 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if(Concentration.ConcentrationService.Current?.CanSpend(context.Player, cost) != true)
             {QuickThrowDiagnostics.AttemptFailed("InsufficientConcentration");return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);}
             var settings=QuickThrowCombatSettings.Capture(Config);
-            var result=QuickThrowTargeting.Resolve(context.Player,Config.SearchRadius.Value,out var target,out var aim,settings);
+            if(TelekinesisNetworkManager.Current.InventoryPending)return AbilityResult.Failed(AbilityFailure.Rejected);
+            var result=QuickThrowTargeting.Resolve(context.Player,Config.SearchRadius.Value,out var target,out var aim,out var noTarget,settings);
+            if(InventoryQuickThrowRules.UseInventory(result.Success,noTarget,Config.InventoryFallbackEnabled.Value))
+            {
+                var inventory=context.Player.GetInventory();
+                var slot=InventoryQuickThrowRules.SourceSlot(inventory);
+                var item=slot.x>=0?inventory.GetItemAt(slot.x,slot.y):null;
+                QuickThrowDiagnostics.Inventory("Source slot="+slot.x+","+slot.y+" grid="+inventory.GetWidth()+"x"+inventory.GetHeight()
+                    +" mainRows="+(slot.y+1)+" item="+(item?.m_dropPrefab?item.m_dropPrefab.name:"empty")+" stack="+(item?.m_stack??0));
+                var reason=RecallService.Current?.Ready!=true?"HooksUnavailable":!Utils.GetMainCamera()?"CameraUnavailable"
+                    :item==null?"SourceSlotEmpty":!InventoryQuickThrowExtraction.Eligible(item)?"UnsupportedSource"
+                    :!InventoryQuickThrowExtraction.Position(context.Player,item.m_dropPrefab,out _)?"SpawnBlocked":null;
+                if(reason==null)
+                {
+                    context.StartSession(new InventoryQuickThrowSession(context,telekinesis,settings,item,slot));
+                    return AbilityResult.Succeeded();
+                }
+                QuickThrowDiagnostics.Inventory("Rejected reason="+reason);
+            }
             if(!result.Success){QuickThrowDiagnostics.AttemptFailed("ItemSelectionFailed:"+result.Failure);return result;}
             context.StartSession(new QuickThrowSession(context,telekinesis,target,aim,settings));
             return AbilityResult.Succeeded();

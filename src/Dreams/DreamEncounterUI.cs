@@ -62,7 +62,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             inventoryStamp = stamp; busy = waiting;
             // Keep buttons alive between state changes, including mouse press/release.
             TranceWidgets.Clear(root); sequence = run.content.sequence;
-            var title = TranceWidgets.Text(root, Native(npc.kind == DreamEncounterKind.Merchant ? "$npc_haldor" : "$npc_hildir · $inventory_upgrade"), 25, TranceWidgets.Ink);
+            var title = TranceWidgets.Text(root, Native(DreamNpcVisual.NameToken(npc.kind)), 25, TranceWidgets.Ink);
             title.rectTransform.anchoredPosition = new Vector2(0, -24); title.alignment = TextAnchor.MiddleCenter;
             var coins = TranceWidgets.Text(root, Native(DreamContentTransactions.Coins(inventory) + " $item_coins"), 19, TranceWidgets.Ink);
             coins.rectTransform.anchoredPosition = new Vector2(0, -66); coins.alignment = TextAnchor.MiddleCenter;

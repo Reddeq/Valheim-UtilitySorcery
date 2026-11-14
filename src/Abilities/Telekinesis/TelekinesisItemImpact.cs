@@ -29,6 +29,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if (data.m_shared.m_useDurability)
             {
+                if (Dreams.DreamItemDurability.IsDreamItem(data)) return false;
                 var loss = TelekinesisThrowMath.DurabilityLoss(data.GetMaxDurability(), damage,
                     config.DurabilityLossMinimumPercent.Value, config.DurabilityLossMaximumPercent.Value,
                     config.DurabilityLossPercentPerDamage.Value, config.EquipmentDurabilityMultiplier.Value);

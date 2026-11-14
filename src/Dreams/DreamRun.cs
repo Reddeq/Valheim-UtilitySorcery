@@ -25,6 +25,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember(EmitDefaultValue = false)] public List<string> exploredPassages;
         [DataMember(EmitDefaultValue = false)] public DreamFloorKind nextFloorKind;
         [DataMember(EmitDefaultValue = false)] public bool hasFloorOverride;
+        [DataMember(EmitDefaultValue = false)] public DreamEncounterSchedule encounters;
         [DataMember] public DreamRun previousFloor;
         [DataMember] public DreamCharacterState character;
         [DataMember] public List<DreamObjectState> objects = new List<DreamObjectState>();

@@ -37,6 +37,23 @@ namespace ReddeqsUtilitySorcery.Dreams
     internal sealed partial class DreamLootCatalog
     {
         [DataMember] public int version, maximumFinds;
+        [DataMember] public double markerFillChance, sellValueRatio;
+        [DataMember] public int minimumSellCoins;
+        internal DreamLootCategory GearCategory(DreamLootTier tier, DreamRandom rng)
+        {
+            var choices = new[] { DreamLootCategory.Weapon, DreamLootCategory.Equipment }.Where(c => tier.Enabled(c).Any()).ToArray();
+            int total = choices.Sum(c => weights[(int)c]);
+            if (total == 0) return choices[rng.Next(choices.Length)];
+            int ticket = rng.Next(total);
+            foreach (var choice in choices) { ticket -= weights[(int)choice]; if (ticket < 0) return choice; }
+            throw new InvalidOperationException("Empty dream equipment pool.");
+        }
+        internal int SellPrice(string prefab, DreamLootCategory category, int tier)
+        {
+            if (category == DreamLootCategory.Coins || prefab == DreamFragments.Prefab) return 0;
+            var item = tiers.FirstOrDefault(t => t.level == tier)?.items.FirstOrDefault(i => i.prefab == prefab && i.Category == category);
+            return item?.sellPrice > 0 ? item.sellPrice : Math.Max(minimumSellCoins, (int)Math.Floor(tier * (category == DreamLootCategory.Food ? 6 : 18) * sellValueRatio));
+        }
         [DataMember] public int[] weights;
         [DataMember] public double additionalChance, merchantChance, craftsmanChance, campfireChance;
         [DataMember] public double nextTierBaseChance, nextTierStepChance;
@@ -45,6 +62,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public DreamUpgradeTier[] upgrades;
         private static readonly Lazy<DreamLootCatalog> current = new Lazy<DreamLootCatalog>(Read);
         internal static DreamLootCatalog Current => current.Value;
+        [OnDeserializing]
+        private void Defaults(StreamingContext context)
+        { markerFillChance = .2; sellValueRatio = .5; minimumSellCoins = 1; }
         private static DreamLootCatalog Read()
         {
             var data = DreamConfiguration.Read<DreamLootCatalog>("loot.json", "UtilitySorcery.Dreams.Loot", c => c.Validate());

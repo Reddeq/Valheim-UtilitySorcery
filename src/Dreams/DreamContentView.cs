@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BepInEx;
 using ReddeqsUtilitySorcery.Core;
 using UnityEngine;
 
@@ -9,7 +10,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     // A render-only projection: ItemDrop/Trader/AI/ZNetView are never instantiated.
     internal static class DreamContentVisual
     {
-        internal static GameObject Project(Transform source, Transform parent)
+        internal static GameObject Project(Transform source, Transform parent, bool copyAnimator = true)
         {
             var map = new Dictionary<Transform, Transform>();
             GameObject Copy(Transform node, Transform into)
@@ -36,7 +37,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 clone.rootBone = skin.rootBone && map.TryGetValue(skin.rootBone, out var rootBone) ? rootBone : null;
                 clone.localBounds = skin.localBounds;
             }
-            foreach (var animator in source.GetComponentsInChildren<Animator>())
+            foreach (var animator in copyAnimator ? source.GetComponentsInChildren<Animator>() : Array.Empty<Animator>())
             {
                 if (!map.TryGetValue(animator.transform, out var target)) continue;
                 var clone = target.gameObject.AddComponent<Animator>();
@@ -112,21 +113,14 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (npc.kind == DreamEncounterKind.Campfire)
             { Campfire = DreamCampfire.Create(visuals.transform, npc); return; }
-            var prefab = Jotunn.Managers.PrefabManager.Instance.GetPrefab(npc.kind == DreamEncounterKind.Merchant ? "Haldor" : "Hildir");
-            if (!prefab || !prefab.GetComponent<Trader>()) throw new InvalidOperationException("Vanilla dream NPC model unavailable.");
-            // Only the active model child, not the prefab root, outfit alternatives,
-            // LookAt, AnimationEffect, Trader, SnapToGround or source audio.
-            var model = prefab.GetComponentsInChildren<Animator>().FirstOrDefault(a => a.gameObject.activeSelf);
-            if (!model) throw new InvalidOperationException("Vanilla dream NPC animator unavailable.");
             var anchor = new GameObject(npc.kind == DreamEncounterKind.Merchant ? "DreamMerchant" : "DreamCraftsman");
             anchor.layer = LayerMask.NameToLayer("piece"); anchor.transform.SetParent(visuals.transform, false);
             anchor.transform.localPosition = npc.position;
             anchor.transform.localRotation = Quaternion.Euler(0, npc.yaw, 0);
-            var visual = DreamContentVisual.Project(model.transform, anchor.transform); DreamContentVisual.Fit(visual, 1.8f);
-            var collider = anchor.AddComponent<CapsuleCollider>(); collider.radius = .35f; collider.height = 1.8f; collider.center = Vector3.up * .9f;
+            DreamNpcVisual.Create(npc.kind, anchor.transform);
             DreamEncounterInteraction interaction = npc.kind == DreamEncounterKind.Merchant
                 ? (DreamEncounterInteraction)anchor.AddComponent<DreamMerchant>() : anchor.AddComponent<DreamCraftsman>();
-            interaction.Initialize(room, prefab.GetComponent<Trader>().m_name);
+            interaction.Initialize(room, DreamNpcVisual.NameToken(npc.kind));
         }
     }
     public sealed class DreamFindInteraction : MonoBehaviour, Hoverable, Interactable
@@ -138,14 +132,28 @@ namespace ReddeqsUtilitySorcery.Dreams
         { room = source; find = data; itemName = name; DreamMarkerEffects.Attach(transform, false); }
         public float GetHoverOffset() => 0;
         public string GetHoverName() => global::Localization.instance.Localize(itemName);
-        public string GetHoverText() => GetHoverName() + (find.amount > 1 ? " x" + find.amount : "") + "\n" + DreamInteractionPrompt.Action("$inventory_pickup");
+        public string GetHoverText()
+        {
+            var duplicate = Player.m_localPlayer && DreamContentTransactions.Gear(find)
+                ? DreamContentTransactions.Duplicate(Player.m_localPlayer.GetInventory(), find) : null;
+            string action = duplicate == null ? "$inventory_pickup" : DreamUpgradeRules.CanUpgrade(duplicate, DreamRunManager.Current?.RunId)
+                && duplicate.m_quality < duplicate.m_shared.m_maxQuality
+                ? Localization.SorceryLocalizationKeys.Dreams.UpgradeFind : Localization.SorceryLocalizationKeys.Dreams.SellOnly;
+            string text = GetHoverName() + (find.amount > 1 ? " x" + find.amount : "") + "\n" + DreamInteractionPrompt.Action(action);
+            int price = DreamContentTransactions.Sale(find);
+            if (price > 0) text += "\n" + global::Localization.instance.Localize("[<color=yellow><b>Shift + $KEY_Use</b></color>] ")
+                + Localization.SorceryLocalization.Format(Localization.SorceryLocalizationKeys.Dreams.SellFind, price);
+            return text;
+        }
         public bool Interact(Humanoid user, bool hold, bool alt)
         {
             var manager = DreamRunManager.Current;
             if (hold || user != Player.m_localPlayer || !manager || !manager.CanUseContent
                 || room.Data.GetString(DreamFloorManager.RunTag, "") != manager.RunId
                 || room.Data.GetInt(DreamFloorManager.RevisionTag, 0) != manager.Revision) return false;
-            manager.UseContent("loot", find.id); return true;
+            // Native alt is AltPlace/JoyAltKeys (rebindable), not a Shift contract.
+            bool shift = UnityInput.Current.GetKey(KeyCode.LeftShift) || UnityInput.Current.GetKey(KeyCode.RightShift);
+            manager.UseContent(shift && DreamContentTransactions.Sale(find) > 0 ? "sell" : "loot", find.id); return true;
         }
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
     }

@@ -1,5 +1,7 @@
 # Dreams v0.4 — loot and encounters
 
+> Current balance: generator 15 / content 5 replaces the historical attempt budget with independent marker rolls, adds current-tier guarantees on each dungeon floor, duplicate upgrades, Shift+E sales and ten-floor encounter guarantees. See [the November balance report](DREAMS_BALANCE_2026_11.md). The prototype descriptions below remain historical.
+
 > Update 2026-11-05: generator 10 now activates the reviewed ForestCrypt authoring data, restores random loot and first-floor guarantees, reserves NPC rooms and adds enemies and decorative exits. See [current population and persistence rules](DREAMS_POPULATION.md). Generator-8 floors retain their saved paused-loot behavior. The implementation details below describe the historical loot prototype.
 
 ## Stage A: loot
@@ -61,9 +63,9 @@ assemblies, and prefab IDs/metadata in the installed SoftRef bundles using
 The separate encounter stream rolls 18% for a merchant, with at most one encounter.
 Only sufficiently large `Room` placements qualify. The NPC needs a free 2.8x2.8x1.9
 metre box, reachable from spawn and clear of finds and protected anchors. Failed NPC
-placement omits the optional encounter. Haldor's active model is projected with
-skinned meshes/bone remapping and a sampled default pose (Animator then disabled); no source script, Trader,
-LookAt, AnimationEffect, AI, terrain snapping, dialogue or audio is copied.
+placement omits the optional encounter. The merchant now projects the native Skeleton
+model with remapped bones and a dedicated idle clip (see the NPC presentation update below).
+No source script, Character, Trader, AI, terrain snapping, dialogue or audio is copied.
 
 Merchant stock has 3–5 unique offers, including food, weapon and equipment. Food
 costs `6*tier` for two units; equipment/weapons cost `18*tier` for one. Each offer
@@ -94,7 +96,7 @@ Confirm no native trader marker, global key, inventory expansion or ordinary bon
 
 The mutually exclusive roll is 18% merchant, 18% craftsman, 64% neither, before
 physical placement. There is never more than one NPC, and none is guaranteed on
-floor 1. The craftsman uses Hildir's projected model and its own Dreams interaction.
+floor 1. The craftsman now uses a human-height Troll projection and its own Dreams interaction.
 The window pages through eligible temporary equipment, showing icon/name, current
 and next quality, coin cost and disabled availability. Maximum quality is shown with
 the existing vanilla label. It uses the existing mouse-button UI conventions; gamepad
@@ -129,6 +131,42 @@ interaction colliders and a minimum 0.5 m player radius. It checks approach dist
 to every find. An NPC obstructing connectivity is omitted and checked again; a still
 obstructed floor fails preparation. These are implemented runtime guards, not claims
 that Unity physics was exercised by the command-line tests.
+
+## NPC presentation update (2026-11-13)
+
+DreamMerchant uses Skeleton at its native model scale and the verified looping `Idle`
+clip (1.933 s). Its weapon/shield factories live on Humanoid, outside the projected
+animator subtree, so its hands stay empty. DreamCraftsman uses Troll and its looping
+`Idle_Breathing` clip (7.5 s), uniformly reduced to approximately 1.85 m standing height.
+Both clips were read from the installed bundles: non-legacy, looping, zero average
+movement and no animation events. Native Playables, Animator and BakeMesh signatures
+were checked in the installed Unity assemblies.
+
+NPCs still use `DreamContentVisual.Project`, with its optional animator copying disabled
+only for these models. Their own Animator retains the native avatar but has no enemy
+controller: a single AnimationClipPlayable is sampled in a manual graph. Root motion,
+events and both IK modes are disabled. Each sample restores the fitted model position,
+rotation and scale. Disabling/destroying the NPC releases the graph; re-enabling rebuilds
+it. No source Character/Humanoid/MonsterAI/ZNetView or equipment behaviour is created.
+
+Standing bounds come from a one-time BakeMesh of the idle pose, rather than authored
+bounds covering combat animations. Those bounds set grounding, centering and capsule
+dimensions. Labels are “Dream Merchant” / “Dream Craftsman” and «Торговец сновидений» /
+«Ремесленник сновидений», shared by hover text and the existing encounter window.
+Trading, upgrading, campfires, marker placement, saved data and the network protocol
+are unchanged by this presentation update.
+
+Focused runner: `--dream-npc-visuals` (33 pure/compiled-IL checks). Localization validation
+passes with no errors/warnings. Release builds and Test-profile deployment succeed;
+the two existing MSB3277 framework-reference warnings remain. A separate Unity 6000.0.61f1
+batch playback probe could not run: the installed Editor reports no valid license
+(exit 198), including outside the sandbox. Consequently actual animated bone motion,
+appearance and clean runtime animation logs still require in-game acceptance.
+
+Manual acceptance: watch both NPCs for at least 20 seconds (several idle loops), check
+empty Skeleton hands, native Skeleton size, human-height Troll, fixed spawn/yaw, floor
+contact and collider targeting. Open both windows, buy and upgrade once, then leave
+and reload the floor. Check for animation/event/IK/controller errors in the player log.
 
 ## Drop prefab table
 

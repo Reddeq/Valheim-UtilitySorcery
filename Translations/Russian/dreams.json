@@ -1,4 +1,12 @@
 {
+  "reddequs_dream_upgrade_find": "Улучшить такой же предмет",
+  "reddequs_dream_sell_only": "Дальнейшее улучшение невозможно. Продайте через Shift + E.",
+  "reddequs_dream_sell_find": "Продать за {0} монет",
+  "reddequs_dream_sold_find": "Находка продана за {0} монет.",
+  "reddequs_dream_upgraded_find": "Качество предмета повышено на 1.",
+  "reddequs_dream_find_denied": "Действие недоступно. Проверьте место в инвентаре; такое же снаряжение могло достичь максимального качества. Находка остаётся на полу.",
+  "reddequs_dream_merchant_name": "Торговец сновидений",
+  "reddequs_dream_craftsman_name": "Ремесленник сновидений",
   "reddequs_dream_marker_types_title": "Разрешённые типы",
   "reddequs_dream_marker_types_hint": "Нажать: сменить тип · Удерживать: выбрать типы",
   "reddequs_dream_marker_types_minimum": "Должен оставаться выбран хотя бы один тип.",
