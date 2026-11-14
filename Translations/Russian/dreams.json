@@ -1,5 +1,9 @@
 {
   "reddequs_dream_upgrade_find": "Улучшить такой же предмет",
+  "reddequs_dream_repair_find": "Починить такой же предмет",
+  "reddequs_dream_repaired_item": "Предмет полностью починен.",
+  "reddequs_dream_upgrade_tab": "Улучшение",
+  "reddequs_dream_repair_tab": "Ремонт",
   "reddequs_dream_sell_only": "Дальнейшее улучшение невозможно. Продайте через Shift + E.",
   "reddequs_dream_sell_find": "Продать за {0} монет",
   "reddequs_dream_sold_find": "Находка продана за {0} монет.",

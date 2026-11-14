@@ -166,8 +166,12 @@ internal static class DreamPersistenceChecks
         clock.Restore(ordinary, 100);
         check(!clock.IsReady("shift", 124) && clock.IsReady("shift", 125), "Ordinary cooldown restores independently of elapsed dream/session time");
         var boundary = mod.MainModule.Types.Single(t => t.Name == "DreamItemBoundary");
-        check(new[] { "Drop", "TransitionConsumption", "TransitionInventory" }.All(name => boundary.NestedTypes.Single(t => t.Name == name)
-            .Methods.Single(m => m.Name == "Prefix").Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().Any(m => m.Name == "TransitionProtected")),
+        bool HasTransitionGuard(MethodDefinition method) => method.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>()
+            .Any(m => m.Name == "TransitionProtected" || m.DeclaringType.Name == "DreamItemBoundary" && m.Name == "CanDrop"
+                && boundary.Methods.Single(helper => helper.Name == "CanDrop").Body.Instructions.Select(i => i.Operand)
+                    .OfType<MethodReference>().Any(guard => guard.Name == "TransitionProtected"));
+        check(new[] { "Drop", "TransitionConsumption", "TransitionInventory" }.All(name => HasTransitionGuard(boundary.NestedTypes.Single(t => t.Name == name)
+            .Methods.Single(m => m.Name == "Prefix"))),
             "Transition lock also guards inventory GUI, drops and consumption after ordinary items are restored");
         var prepared = DreamCodec.Copy(run); var missing = DreamCodec.Copy(run); missing.character = null; missing.confirmed = false;
         DreamRunManager.MergePreparedCheckpoint(missing, prepared);

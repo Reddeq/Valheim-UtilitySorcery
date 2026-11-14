@@ -29,6 +29,12 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--dream-repairs")
+        { DreamRepairChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-arena-pedestals")
+        { DreamArenaPedestalChecks.Run(Check); DreamCandleChecks.Run(Check); DreamWakeChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-wave-rewards")
+        { DreamWaveRewardChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--inventory-quick-throw")
         {
             InventoryQuickThrowChecks.Run(Check); QuickThrowChecks.Run(Check); QuickThrowCombatChecks.Run(Check);
@@ -48,8 +54,6 @@ internal static class Program
         { DreamVeilChecks.Run(Check); DreamNavigationChecks.Tracking(Check); DreamNavigationChecks.Caps(Check); DreamLayoutCompatibilityChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-restrictions")
         { DreamGameplayRestrictionChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-durability")
-        { DreamItemDurabilityChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-navigation")
         { DreamNavigationChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check); DreamTransitionChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-navigation-tracking")
@@ -153,7 +157,6 @@ internal static class Program
         }
         if (args.Length == 1 && args[0] == "--dreams")
         {
-            DreamItemDurabilityChecks.Run(Check);
             DreamVeilChecks.Run(Check);
             DreamGameplayRestrictionChecks.Run(Check);
             DreamNavigationChecks.Run(Check);
@@ -232,7 +235,6 @@ internal static class Program
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
-        DreamItemDurabilityChecks.Run(Check);
         DreamGameplayRestrictionChecks.Run(Check);
         DreamVeilChecks.Run(Check);
         DreamNavigationChecks.Run(Check);

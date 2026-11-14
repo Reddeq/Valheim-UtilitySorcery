@@ -36,12 +36,21 @@ namespace ReddeqsUtilitySorcery.Dreams
             foreach (var item in inventory.GetAllItems())
                 if (item.m_gridPos.x < 0 || item.m_gridPos.x >= inventory.GetWidth() || item.m_gridPos.y < 0 || item.m_gridPos.y >= inventory.GetHeight()
                     || !slots.Add(item.m_gridPos) || item.m_stack < 1 || item.m_stack > item.m_shared.m_maxStackSize
-                    || !DreamPoint.FiniteValue(item.m_durability) || item.m_durability < 0
                     || item.m_quality < 1 || item.m_quality > item.m_shared.m_maxQuality
                     || !item.m_customData.TryGetValue(DreamItemBoundary.ItemTag, out var tag) || tag != run)
                     throw new FormatException("Invalid or foreign dream transaction item.");
+            foreach (var item in inventory.GetAllItems())
+                item.m_durability = InventoryDurability(item.m_durability, item.m_shared.m_useDurability);
             DreamItemBoundary.Bind(inventory, run, state.inventoryLootRows);
             return inventory;
+        }
+        internal static float InventoryDurability(float value, bool wears)
+        {
+            // Native wear subtracts past zero before unequipping broken gear.
+            // Treat it as broken in the detached transaction, not a foreign item.
+            if (!DreamPoint.FiniteValue(value) || value < 0 && !wears)
+                throw new FormatException("Invalid dream transaction durability.");
+            return Math.Max(0, value);
         }
         internal static bool Grant(Inventory inventory, string run, string prefabName, int amount)
         {
@@ -69,9 +78,10 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static void SaveInventory(Inventory inventory, DreamCharacterState state)
         { var package = new ZPackage(); inventory.Save(package); state.inventory = Convert.ToBase64String(package.GetArray()); }
-        internal static ItemDrop.ItemData Duplicate(Inventory inventory, DreamFind find)
-            => inventory.GetAllItems().Where(i => i.m_dropPrefab && string.Equals(i.m_dropPrefab.name, find.prefab, StringComparison.Ordinal))
-                .OrderBy(i => i.m_quality >= i.m_shared.m_maxQuality).ThenByDescending(i => i.m_equipped)
+        internal static ItemDrop.ItemData Duplicate(Inventory inventory, string prefab)
+            => inventory.GetAllItems().Where(i => i.m_dropPrefab && string.Equals(i.m_dropPrefab.name, prefab, StringComparison.Ordinal))
+                .OrderBy(i => i.m_quality < i.m_shared.m_maxQuality ? 0 : DreamRepairRules.NeedsRepair(i) ? 1 : 2)
+                .ThenByDescending(i => i.m_equipped)
                 .ThenBy(i => i.m_gridPos.y).ThenBy(i => i.m_gridPos.x).FirstOrDefault();
         internal static bool Gear(DreamFind find) => find.category == DreamLootCategory.Weapon || find.category == DreamLootCategory.Equipment;
         internal static int Sale(DreamFind find) => find.category == DreamLootCategory.Coins || find.prefab == DreamFragments.Prefab ? 0
@@ -82,8 +92,13 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (operation == "sell") { int price = Sale(find); return price > 0 && grant("Coins", price); }
             if (operation != "loot") return false;
-            return duplicate != null ? DreamUpgradeRules.UpgradeItem(duplicate) : grant(find.prefab, find.amount);
+            return duplicate != null ? ImproveDuplicate(duplicate) : grant(find.prefab, find.amount);
         }
+        internal static bool ImproveDuplicate(ItemDrop.ItemData item) => item.m_quality < item.m_shared.m_maxQuality
+            ? DreamUpgradeRules.UpgradeItem(item) : DreamRepairRules.RepairItem(item);
+        internal static bool CanImproveDuplicate(ItemDrop.ItemData item, string run)
+            => DreamUpgradeRules.Maintainable(item, run)
+                && (item.m_quality < item.m_shared.m_maxQuality || DreamRepairRules.NeedsRepair(item));
         internal static int Coins(Inventory inventory) => inventory.GetAllItems()
             .Where(i => i.m_dropPrefab && i.m_dropPrefab.name == "Coins").Sum(i => i.m_stack);
         internal static bool Pay(Inventory inventory, int price)
@@ -99,16 +114,28 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static bool Apply(DreamRun run, string operation, string target, int x, int y, int quality, DreamCharacterState state, DreamPoint position)
         {
-            if (operation == "upgrade")
+            if (operation == "upgrade" || operation == "repair")
             {
                 var npc = run.content.encounter;
                 if (npc?.kind != DreamEncounterKind.Craftsman
                     || !Near(run, npc.position, position) || !Near(run, npc.position, state.position)) return false;
                 var items = Decode(state, run.id); var item = items.GetItemAt(x, y);
-                if (!DreamUpgradeRules.Eligible(item, run.id, out int technology) || item.m_dropPrefab.name != target
-                    || item.m_quality != quality || quality >= item.m_shared.m_maxQuality) return false;
-                int price = DreamUpgradeRules.Price(technology, quality, run.content.upgradeBaseCost == 0 ? 8 : run.content.upgradeBaseCost);
-                if (!Pay(items, price) || !DreamUpgradeRules.UpgradeItem(item)) return false;
+                if (!DreamRepairRules.Eligible(item, run.id, out int technology) || item.m_dropPrefab.name != target
+                    || item.m_quality != quality) return false;
+                int baseCost = run.content.upgradeBaseCost == 0 ? 8 : run.content.upgradeBaseCost;
+                int price;
+                if (operation == "repair")
+                {
+                    if (!DreamRepairRules.NeedsRepair(item)) return false;
+                    price = DreamRepairRules.Price(DreamRepairRules.Value(technology, quality, baseCost), item.m_durability, item.GetMaxDurability());
+                    if (!Pay(items, price) || !DreamRepairRules.RepairItem(item)) return false;
+                }
+                else
+                {
+                    if (!DreamUpgradeRules.CanUpgrade(item, run.id) || quality >= item.m_shared.m_maxQuality) return false;
+                    price = DreamUpgradeRules.Price(technology, quality, baseCost);
+                    if (!Pay(items, price) || !DreamUpgradeRules.UpgradeItem(item)) return false;
+                }
                 SaveInventory(items, state); return true;
             }
             if (operation == "buy")
@@ -120,14 +147,18 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var items = Decode(state, run.id);
                 // Grant checks capacity before payment. Even a partially failed native
                 // AddItem only touches this detached candidate, never the live run.
-                if (Coins(items) < offer.price || !Grant(items, run.id, offer.prefab, offer.amount) || !Pay(items, offer.price)) return false;
+                var owned = Duplicate(items, offer.prefab);
+                if (!DreamUpgradeRules.Maintainable(owned, run.id)) owned = null;
+                if (Coins(items) < offer.price || (owned != null
+                    ? !CanImproveDuplicate(owned, run.id) || !ImproveDuplicate(owned)
+                    : !Grant(items, run.id, offer.prefab, offer.amount)) || !Pay(items, offer.price)) return false;
                 SaveInventory(items, state); offer.sold = true; return true;
             }
             var find = run.content.finds.Concat(DreamFragments.Drops(run.content)).FirstOrDefault(f => f.id == target);
             if ((operation != "loot" && operation != "sell") || find == null || find.taken || !Near(run, find.position, position) || !Near(run, find.position, state.position)) return false;
             var inventory = Decode(state, run.id);
-            var duplicate = operation == "loot" && Gear(find) ? Duplicate(inventory, find) : null;
-            if (duplicate != null && !DreamUpgradeRules.CanUpgrade(duplicate, run.id)) return false;
+            var duplicate = operation == "loot" && Gear(find) ? Duplicate(inventory, find.prefab) : null;
+            if (duplicate != null && !CanImproveDuplicate(duplicate, run.id)) return false;
             if (!Reward(find, operation, duplicate, (prefab, amount) => Grant(inventory, run.id, prefab, amount))) return false;
             SaveInventory(inventory, state); find.taken = true;
             return true;

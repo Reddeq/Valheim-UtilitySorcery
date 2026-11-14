@@ -23,9 +23,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             item.m_quality++; item.m_durability = durability; return true;
         }
         internal static bool CanUpgrade(ItemDrop.ItemData item, string run)
+            => Maintainable(item, run) && item.m_shared.m_maxQuality > 1;
+        internal static bool Maintainable(ItemDrop.ItemData item, string run)
         {
             if (item?.m_shared == null || !item.m_dropPrefab || item.m_stack != 1 || item.m_shared.m_maxStackSize != 1
-                || !item.m_shared.m_useDurability || item.m_shared.m_maxQuality <= 1 || item.m_quality < 1
+                || !item.m_shared.m_useDurability || item.m_quality < 1
                 || item.m_quality > item.m_shared.m_maxQuality
                 || !item.m_customData.TryGetValue(DreamItemBoundary.ItemTag, out var tag) || tag != run
                 || !(item.IsWeapon() || item.m_shared.m_armor > 0 || item.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Shield

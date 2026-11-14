@@ -118,7 +118,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var body=prefab.GetComponent<Rigidbody>();
             foreach(var collider in prefab.GetComponentsInChildren<Collider>())
             {
-                if(!collider.enabled||collider.isTrigger||collider.attachedRigidbody!=body)continue;
+                if(!collider.enabled||collider.isTrigger||TelekinesisGeometry.PrefabBody(collider)!=body)continue;
                 if(!(collider is BoxCollider)&&!(collider is SphereCollider)&&!(collider is CapsuleCollider)
                     &&!(collider is MeshCollider mesh&&mesh.convex))continue;
                 var position=zdo.GetPosition()+rotation*(inverse*(collider.transform.position-prefab.transform.position));

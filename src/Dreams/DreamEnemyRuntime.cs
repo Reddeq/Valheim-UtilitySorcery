@@ -24,7 +24,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static bool SameInstance(string run, int floor, int revision, string other, int otherFloor, int otherRevision)
             => run == other && floor == otherFloor && revision == otherRevision;
-        internal static bool EnemyPairAllowed(bool sameInstance, bool arena) => sameInstance && !arena;
+        internal static bool EnemyPairAllowed(bool leftEnemy, bool rightEnemy) => !leftEnemy || !rightEnemy;
         internal static bool IsArenaEnemy(ZDO data) => IsEnemy(data) && data.GetBool(SorceryZdoKeys.Dream.Arena, false);
         internal static bool CombatEnabled(ZDO data) => data != null && DreamCombatState.Enabled(data.GetString(DreamFloorManager.RunTag,""),
             data.GetInt(DreamFloorManager.FloorTag,0),data.GetInt(DreamFloorManager.RevisionTag,0));
@@ -43,12 +43,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         private static bool Allows(ZDO left, ZDO right, Character a, Character b)
         {
             bool leftEnemy=IsEnemy(left), rightEnemy=IsEnemy(right);
+            if (!EnemyPairAllowed(leftEnemy, rightEnemy)) return false;
             if (!leftEnemy && !rightEnemy) return true;
             if (leftEnemy && !CanFight(left) || rightEnemy && !CanFight(right)) return false;
-            if (leftEnemy && rightEnemy) return EnemyPairAllowed(SameInstance(
-                left.GetString(DreamFloorManager.RunTag,""), left.GetInt(DreamFloorManager.FloorTag,0), left.GetInt(DreamFloorManager.RevisionTag,0),
-                right.GetString(DreamFloorManager.RunTag,""), right.GetInt(DreamFloorManager.FloorTag,0), right.GetInt(DreamFloorManager.RevisionTag,0)),
-                IsArenaEnemy(left) || IsArenaEnemy(right));
             if (!leftEnemy) { var swap = left; left = right; right = swap; b = a; }
             if (!b && right == null) return true;
             if (b is Player player)

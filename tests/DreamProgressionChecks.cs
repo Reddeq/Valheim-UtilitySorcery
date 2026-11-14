@@ -111,7 +111,8 @@ internal static class DreamProgressionChecks
                 check(challenge.waves[challenge.activeWave - 1], "Reconnect preserves completed wave");
             }
             check(DreamProgression.CanExit(layout, content, true) && DreamProgression.CanExit(layout, content, false), "Victory durably opens both exits");
-            if (floor == 10) check(content.fragmentDrops.Single().amount == 10, "Eikthyr leaves exactly ten collectible fragments");
+            if (floor == 5) check(content.fragmentDrops.Single(d => d.id == DreamFragments.WaveRewardId).amount == 10, "Fifth-floor victory leaves exactly ten reward fragments in addition to ordinary death rolls");
+            if (floor == 10) check(content.fragmentDrops.Single().amount == 20, "Eikthyr leaves exactly twenty collectible fragments");
             if (floor == 20) check(!DreamFragments.Drops(content).Any(), "Elder has no invented default reward");
         }
         var missing = DreamArenaPlanner.Generate(1, 30);

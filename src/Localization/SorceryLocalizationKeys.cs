@@ -106,6 +106,10 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string Reward = "$reddequs_dream_reward";
             public const string TrialLocked = "$reddequs_dream_trial_locked";
             public const string UpgradeFind = "$reddequs_dream_upgrade_find";
+            public const string RepairFind = "$reddequs_dream_repair_find";
+            public const string RepairedItem = "$reddequs_dream_repaired_item";
+            public const string UpgradeTab = "$reddequs_dream_upgrade_tab";
+            public const string RepairTab = "$reddequs_dream_repair_tab";
             public const string SellOnly = "$reddequs_dream_sell_only";
             public const string SellFind = "$reddequs_dream_sell_find";
             public const string SoldFind = "$reddequs_dream_sold_find";

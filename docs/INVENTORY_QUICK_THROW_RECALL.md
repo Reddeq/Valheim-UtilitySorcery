@@ -8,7 +8,27 @@
 
 В vanilla источник — `Player.GetInventory().GetItemAt(width - 1, height - 1)`. При AzuEPI `GetHeight()` включает служебные строки экипировки/quick slots в том же Inventory: вместо них берётся высота основной сетки из проверенного `AzuEPI.Core.InventoryHandlers.Layout.NormalRows(Inventory)`, через существующий optional adapter `DreamInventoryPlacement`. Не ищется последний занятый слот, не перебираются другие инвентари. Инвентарь с одной обычной строкой отклоняется, чтобы не использовать hotbar. Изменение размеров или замена исходного предмета до извлечения отменяет попытку.
 
-## Исправление по игровому тесту 14.11.2026
+## Третий игровой отказ: совместимость Pixler, 14.11.2026
+
+Свежий игровой журнал подтвердил, что выбор source и prefab validation уже проходят. Следующая остановка до изменения инвентаря: `DropPolicyUnavailable owner=reddeq.pixler.valheim`, затем `SourceOrPositionChanged`. Это ошибочное срабатывание консервативного запрета любого неизвестного prefix на Humanoid.DropItem.
+
+Проверены исходник и IL установленного Pixler 0.4.5: `PixlerValheim.Summoning.DropOwnerScope.Prefix(Humanoid, out long __state)` возвращает void, запоминает предыдущий owner и Player.GetPlayerID, а finalizer восстанавливает контекст. Он не запрещает DropItem, не меняет ItemData/инвентарь/количество/результат. Теперь этот конкретный observer допускается по имени assembly, полному имени типа, имени метода и точной сигнатуре. Одного Harmony owner ID для доверия недостаточно. Перехват вручную не исполняется; остальные неизвестные prefixes по-прежнему отклоняются.
+
+Аудит установленных plugin DLL обнаружил на Humanoid.DropItem только этот Pixler prefix и собственную проверку DreamItemBoundary. Новых зависимостей мода и изменений Pixler DLL/настроек нет. Добавлены шесть проверок: фактический установленный prefix допускается; null, посторонний void observer, veto и другой метод Pixler не допускаются; IL реального prefix подтверждает только захват owner-контекста. Полный бросок в Valheim после этого исправления ещё не подтверждён.
+
+## Повторный игровой отказ: проверка prefab, 14.11.2026
+
+Следующий тест пользователя, в том числе без AzuEPI, показал `Source slot=7,3 grid=8x4 item=AxeStone/Stone`, затем `UnsupportedSource`. Значит, выбор источника исправлен, но предметы отклонялись до создания shell. Предыдущее исправление ячейки не решало этот отдельный дефект.
+
+В новой проверке prefab ошибочно использовался `Collider.attachedRigidbody`. Реальная offline-проверка Unity воспроизвела: на prefab-ассете этот указатель отсутствует, на созданном экземпляре присутствует. Обычный `GetComponentInParent` тоже не подходит из-за фильтра неактивных родителей. `TelekinesisGeometry.PrefabBody` явно обходит Transform-иерархию и возвращает ближайший Rigidbody. Он используется только для prefab eligibility и серверного измерения prefab geometry; проверки живой физики предмета остаются прежними. Вложенное тело не считается принадлежащим корневому Rigidbody.
+
+Данные установленных Stone/AxeStone отдельно прочитаны из игровых ассетов: один динамический корневой Rigidbody, enabled solid convex MeshCollider/BoxCollider, синхронизация позиции/вращения включена, quest-флаг выключен. Это анализ настоящих ассетов, не игровое испытание броска.
+
+Добавлены две managed/IL-регрессии и `InventoryQuickThrowPrefabChecks` для настоящего Unity Editor. Семь engine-проверок выполнились успешно: воспроизведение отсутствующего attachment у asset, production lookup на asset/instance, неактивная иерархия, ближайшее вложенное тело, null collider. **Весь Unity-процесс не считается успешно завершённым:** после результатов редактор выходит с `0xC0000005` при закрытии. Runner сохраняет ненулевой exit code и восстанавливает reference metadata; Valheim не запускался. Полный новый бросок/возврат в игре ещё требует перепроверки.
+
+Повторение engine-проверки: `tools/CheckInventoryQuickThrowPrefabs.ps1 -UnityEditor <Unity.exe>`. Лог `.tools/inventory-prefab-unity.log`; managed-сборка и тесты — `.tools/inventory-prefab-build.log`, `.tools/inventory-prefab-checks.log`. Полная загрузка игровых prefab в Editor не была успешно подтверждена; итоговая engine-регрессия использует настоящий Unity prefab с корневым Rigidbody и дочерним коллайдером, без игровых MonoBehaviour и мира.
+
+## Первое исправление по игровому тесту 14.11.2026
 
 Пользователь сообщил: камни и топор из последней видимой ячейки не бросаются, мировой Quick Throw работает. В журнале были только `ItemSelectionFailed:InvalidTarget`. В Test установлен AzuExtendedPlayerInventory 2.6.6 с включёнными Equipment Row и Separate Panel. Предыдущая реализация выбирала нижнюю ячейку всей внутренней сетки, включая невидимые служебные строки. Это дефект выбора источника; прежние размерные тесты проверяли только vanilla-сетку и его не обнаруживали.
 
@@ -84,7 +104,7 @@ Inventory -> WorldPrepared -> QuickThrowFlight -> ImpactResolved -> Returning ->
 - Это стандартная модель Valheim: инвентарь принадлежит клиенту персонажа. Dedicated server не имеет независимого безопасного API чтения/списания этого инвентаря. Сервер разрешает одну операцию, проверяет полученный native ZDO и сам считает урон; новых RPC для создания произвольных предметов/заявленного клиентом урона/подтверждения возврата нет. Независимая защита от модифицированного чит-клиента, подделывающего обычные native item/ZDO сообщения, **не заявляется**.
 - Нет распределённого атомарного сохранения между файлом персонажа и world database. После штатного прерывания предмет сохраняется обычным ItemDrop. Гарантия при аварийном завершении процесса в середине native сохранения требует отдельного журнала/изменения модели хранения; такой механизм здесь не добавлен.
 - Выгруженный или переданный другому владельцу объект не реконструируется. Автоматический возврат может быть отменён, настоящий сохранённый предмет остаётся мировым. Дальнее удержание за активной зоной во время боевого полёта специально не добавлено; Returning использует существующий Recall tracking.
-- При неизвестном стороннем prefix на `Humanoid.DropItem` fallback отклоняется: публичного CanDrop-события нет, а исполнять чужие veto-патчи вручную небезопасно. Для диагностики включить QuickThrow CombatDiagnostics/DebugLogging: `QuickThrow inventory Rejected reason=DropPolicyUnavailable owner=...`. Правила собственного Dreams переиспользованы явно. Совместимость с конкретными сторонними enchantment/drop/inventory модами требует игрового теста.
+- При неизвестном стороннем prefix на `Humanoid.DropItem` fallback отклоняется: публичного CanDrop-события нет, а исполнять чужие veto-патчи вручную небезопасно. Исключение — проверенный owner-scope observer Pixler с точным именем/сигнатурой, описанный выше. Для диагностики включить QuickThrow CombatDiagnostics/DebugLogging: `QuickThrow inventory Rejected reason=DropPolicyUnavailable owner=...`. Правила собственного Dreams переиспользованы явно. Совместимость с конкретными сторонними enchantment/drop/inventory модами требует игрового теста.
 - Fallback требует исправно установленных существующих Recall hooks/общей launch integration даже при выключенном модификаторе Recall, поскольку использует pre-callback receipt `Inventory.Changed`. Если hooks не установились, обычный мировой Quick Throw остаётся доступен, инвентарное извлечение отклоняется.
 - Не поддерживаются stacked equipment, неизвестные/неподходящие collider shapes, несколько Rigidbody или охватывающий радиус более 2 м. Stackable equipment с одной единицей может остаться в мире, если прежний Recall merge guard обнаружит одноимённый предмет в инвентаре.
 - В Dreams нет общего запрета на выбрасывание обычных вещей внутри этажа. Сохранены ограничения фрагментов, переходов и выхода за границы; новая механика их не снимает. Геометрический декор Dreams по-прежнему не превращается в физические метательные предметы.
@@ -96,6 +116,7 @@ Inventory -> WorldPrepared -> QuickThrowFlight -> ImpactResolved -> Returning ->
 | `InventoryQuickThrowRules.cs`, `InventoryRemovalReceipt.cs` | Состояния, исходная/возвратная ячейка, expiring permit book, подтверждение списания |
 | `InventoryQuickThrowExtraction.cs`, `InventoryQuickThrowSession.cs` | Нулевой shell, реальные API, проверки геометрии/защит, ожидание разрешения и итогового результата |
 | `QuickThrowService.cs`, `QuickThrowTargeting.cs`, `QuickThrowSession.cs`, `QuickThrowDiagnostics.cs`, `AbilityController.cs` | Явный no-target, inventory fallback, общий session, отмена и причины отказа |
+| `TelekinesisGeometry.cs` | Принадлежность prefab-коллайдера ближайшему Rigidbody без требования live physics attachment |
 | `TelekinesisNetworkManager.cs`, `TelekinesisServer.cs`, `TelekinesisLease.cs`, `TelekinesisNetworkIds.cs`, `SorceryZdoKeys.cs` | Авторизация, репликация нового объекта, итоговый серверный receipt |
 | `TelekinesisItemLocks.cs`, `RecallHooks.cs` | Scoped shell initialization, pre-callback removal receipt, подготовительная защита pickup |
 | `RecallService.cs`, `RecallFlight.cs`, `RecallTransfer.cs` | Явный физический вход Recall, терминальное завершение, исходный слот, отсутствие автоэкипировки |
@@ -117,9 +138,9 @@ Standalone-тесты не запускают Harmony в Unity, Rigidbody physic
 Итоговый прогон:
 
 - Release 0.12.0.0, .NET SDK 8.0.425 и реальные игровые DLL: **0 ошибок**, два прежних MSB3277 (`System.Net.Http`, `System.IO.Compression`), новых C# warnings нет.
-- **1188 проверок прошли**, включая **220 проверок** Inventory Quick Throw, из них 17 добавлены после игрового отчёта о выборе source с AzuEPI. Полный набор Dreams не запускался.
-- `DeployToTestProfile` выполнен автоматически после сборки. SHA-256 исправленной DLL в Release и установленном Test-профиле совпадает: `9143CE0396DF032D524F56BB4DD8D62003BC734CFB703E2C5FBE84E0B03D31A7`. Файлы переводов не менялись этим исправлением.
-- `git diff --check` пройден. Логи исправления находятся в игнорируемой `.tools/inventory-layout-build.log` и `.tools/inventory-layout-checks.log`; локальный SDK также находится только в `.tools`.
+- Текущий профильный прогон: **1194 проверки прошли**, в том числе шесть новых проверок совместимости с реальным Pixler. Полный набор Dreams не запускался. Существующие изменения Dreams в рабочем дереве сохранены; количество прежних проверок отличается от прошлого прогона из-за параллельных изменений дерева. Unity-проверка для этой правки не повторялась; её предыдущее ограничение shutdown описано выше.
+- `DeployToTestProfile` выполнен автоматически после сборки. SHA-256 исправленной DLL в Release и установленном Test-профиле совпадает: `01E53C2F4DBE2E481059E35E30E2BBBE21BBAE178949E76E6C1889ECF8B93D7E`. Файлы переводов не менялись этим исправлением.
+- Логи текущей сборки/тестов: `.tools/inventory-pixler-build.log`, `.tools/inventory-pixler-checks.log`; локальный SDK находится только в `.tools`.
 
 ## Ручная приёмка в Valheim — ещё не выполнена
 

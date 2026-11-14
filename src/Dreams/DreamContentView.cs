@@ -135,10 +135,12 @@ namespace ReddeqsUtilitySorcery.Dreams
         public string GetHoverText()
         {
             var duplicate = Player.m_localPlayer && DreamContentTransactions.Gear(find)
-                ? DreamContentTransactions.Duplicate(Player.m_localPlayer.GetInventory(), find) : null;
+                ? DreamContentTransactions.Duplicate(Player.m_localPlayer.GetInventory(), find.prefab) : null;
             string action = duplicate == null ? "$inventory_pickup" : DreamUpgradeRules.CanUpgrade(duplicate, DreamRunManager.Current?.RunId)
                 && duplicate.m_quality < duplicate.m_shared.m_maxQuality
-                ? Localization.SorceryLocalizationKeys.Dreams.UpgradeFind : Localization.SorceryLocalizationKeys.Dreams.SellOnly;
+                ? Localization.SorceryLocalizationKeys.Dreams.UpgradeFind
+                : DreamContentTransactions.CanImproveDuplicate(duplicate, DreamRunManager.Current?.RunId)
+                    ? Localization.SorceryLocalizationKeys.Dreams.RepairFind : Localization.SorceryLocalizationKeys.Dreams.SellOnly;
             string text = GetHoverName() + (find.amount > 1 ? " x" + find.amount : "") + "\n" + DreamInteractionPrompt.Action(action);
             int price = DreamContentTransactions.Sale(find);
             if (price > 0) text += "\n" + global::Localization.instance.Localize("[<color=yellow><b>Shift + $KEY_Use</b></color>] ")

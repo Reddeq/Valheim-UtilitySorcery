@@ -79,7 +79,10 @@ buttons show the price and are disabled for sold stock, insufficient coins, no n
 inventory capacity or a pending operation. It closes on death, return, floor teardown
 or leaving interaction range. No StoreGui or native progression purchases are used.
 Purchase validates the canonical offer, price and NPC position on the server, then
-grants and pays on the detached inventory. Failed capacity/payment/serialization
+grants and pays on the detached inventory. Matching durable equipment now upgrades
+the existing item instead; at maximum quality it fully repairs a worn item. This
+also works with a full inventory. Pristine maximum-quality duplicates cannot be
+purchased, and the offer/coins remain untouched. Failed capacity/payment/serialization
 never commits that candidate. A successful purchase uses the same durable operation
 ledger and combined inventory/content journal commit as pickup.
 
@@ -97,7 +100,12 @@ Confirm no native trader marker, global key, inventory expansion or ordinary bon
 The mutually exclusive roll is 18% merchant, 18% craftsman, 64% neither, before
 physical placement. There is never more than one NPC, and none is guaranteed on
 floor 1. The craftsman now uses a human-height Troll projection and its own Dreams interaction.
-The window pages through eligible temporary equipment, showing icon/name, current
+The window has Upgrade and Repair tabs. Repair lists only worn eligible temporary
+equipment, restores full durability and retains quality and metadata. Its price
+includes the base merchant value plus all upgrades through the current quality,
+multiplied by wear and rounded up to whole Coins. See the
+[current formulas and duplicate policy](DREAMS_BALANCE_2026_11.md).
+The Upgrade tab pages through eligible temporary equipment, showing icon/name, current
 and next quality, coin cost and disabled availability. Maximum quality is shown with
 the existing vanilla label. It uses the existing mouse-button UI conventions; gamepad
 navigation and actual screen layout still need in-game acceptance.
@@ -167,6 +175,31 @@ Manual acceptance: watch both NPCs for at least 20 seconds (several idle loops),
 empty Skeleton hands, native Skeleton size, human-height Troll, fixed spawn/yaw, floor
 contact and collider targeting. Open both windows, buy and upgrade once, then leave
 and reload the floor. Check for animation/event/IK/controller errors in the player log.
+
+### NPC bounds correction (2026-11-14)
+
+The invisible merchant, distant interaction prompt and blocked approach were traced
+to applying the imported skinned-renderer scale twice while measuring the idle pose.
+Skeleton's mesh transform is approximately 133.38x; Troll's is approximately 130x.
+The resulting bounds displaced the visual and enlarged the merchant's solid capsule.
+`StandingBounds` now uses `BakeMesh(mesh, true)` to compensate for that scale before
+transforming the mesh corners into anchor space, as specified by the
+[Unity 6000.0 API](https://docs.unity.com/en-us/engine/6000.0/script-reference/unityengine/skinnedmeshrenderer/bakemesh).
+The NPC's native scale, fitted position and targeting capsule use these corrected
+bounds; interaction, placement, animation playback, saves and networking are unchanged.
+
+`DreamNpcBoundsChecks.Run` adds a real Unity skinning regression with the imported
+scales, nonzero renderer offsets, a rotated anchor and both ordinary and 5000 m
+altitudes. It checks measured size and center, so the previous double scaling fails.
+Run in an empty Unity 6000.0.61f1 test project with the built mod assembly loaded,
+using `-batchmode -executeMethod DreamNpcBoundsChecks.Run` (without `-quit`).
+The test compiles against the installed Editor assemblies without warnings.
+Execution is blocked by Editor licensing (`com.unity.editor.headless` unavailable);
+no successful Unity runtime or in-game verification is claimed.
+The existing 33 focused NPC checks pass. Release builds with the two existing
+MSB3277 warnings and deploys to Test; source/profile DLL SHA-256 hashes match.
+Revisit the saved merchant room to verify visibility, capsule size, free approach
+and hover targeting, then open the trading window and check idle playback.
 
 ## Drop prefab table
 

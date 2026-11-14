@@ -413,8 +413,13 @@ namespace ReddeqsUtilitySorcery.Dreams
                     var pickup = DreamPickupFeedback.ConfirmedFind(run, received, request, contentOperation, contentTarget);
                     var sold = contentOperation == "sell" && !run.content.operations.Contains(request)
                         ? run.content.finds.Find(f => f.id == contentTarget && !f.taken) : null;
-                    bool upgraded = pickup != null && DreamContentTransactions.Gear(pickup)
-                        && DreamContentTransactions.Duplicate(player.GetInventory(), pickup) != null;
+                    var offer = contentOperation == "buy" ? run.content.encounter?.offers.Find(o => o.id == contentTarget) : null;
+                    var duplicate = pickup != null && DreamContentTransactions.Gear(pickup)
+                        ? DreamContentTransactions.Duplicate(player.GetInventory(), pickup.prefab)
+                        : offer != null ? DreamContentTransactions.Duplicate(player.GetInventory(), offer.prefab) : null;
+                    bool improved = DreamContentTransactions.CanImproveDuplicate(duplicate, run.id);
+                    bool repaired = contentOperation == "repair" || improved && duplicate.m_quality >= duplicate.m_shared.m_maxQuality;
+                    bool upgraded = improved && !repaired;
                     // Server checkpoint is durable already. If local installation fails,
                     // return without uploading the old inventory; resume uses the journal.
                     context.InstallEconomyInventory(received.character);
@@ -422,7 +427,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                     contentPending = false; Teleport.Release(); nextSave = Time.realtimeSinceStartup + 5;
                     if (sold != null) Message(Localization.SorceryLocalization.Format(Localization.SorceryLocalizationKeys.Dreams.SoldFind,
                         DreamContentTransactions.Sale(sold)));
-                    if (upgraded) Message(Localization.SorceryLocalizationKeys.Dreams.UpgradedFind);
+                    if (repaired) Message(Localization.SorceryLocalizationKeys.Dreams.RepairedItem);
+                    else if (upgraded) Message(Localization.SorceryLocalizationKeys.Dreams.UpgradedFind);
                     else if (pickup != null)
                     {
                         // Presentation must not turn a committed pickup into a recovery transition.

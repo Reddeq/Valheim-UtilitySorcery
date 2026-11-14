@@ -28,6 +28,9 @@ namespace ReddeqsUtilitySorcery.Dreams
     internal sealed class DreamWaveTable
     {
         [DataMember(IsRequired = true)] public int firstFloor, lastFloor, growthPerTenFloors;
+        // Zero retains the historical range-start anchor for external tables.
+        [DataMember(EmitDefaultValue = false)] public int growthFirstFloor;
+        [DataMember(EmitDefaultValue = false)] public int? fragments;
         [DataMember(IsRequired = true)] public List<List<DreamWaveDefinition>> waves;
     }
     [DataContract]
@@ -55,6 +58,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 throw new InvalidDataException("Invalid dream boss configuration.");
             foreach (var table in arenas)
                 if (table == null || table.firstFloor < 1 || table.lastFloor != 0 && table.lastFloor < table.firstFloor
+                    || table.growthFirstFloor < 0 || table.growthFirstFloor > table.firstFloor || table.fragments < 0 || table.fragments > 1000
                     || table.growthPerTenFloors < 0 || table.growthPerTenFloors > 3 || table.waves == null || table.waves.Count < 1 || table.waves.Count > 12
                     || table.waves.Any(w => w == null || w.Count == 0 || w.Any(e => e == null || !DreamSpawnPointCatalog.Identifier(e.prefab)
                         || e.count < 1 || e.count > 12) || w.Sum(e => e.count) > 12))
@@ -80,10 +84,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 var table = arenas.SingleOrDefault(t => t.firstFloor <= layout.floor && (t.lastFloor == 0 || layout.floor <= t.lastFloor))
                     ?? throw new InvalidDataException("No dream waves configured for floor " + layout.floor + ".");
+                content.challenge.waveFragments = table.fragments;
                 for (int wave = 0; wave < table.waves.Count; wave++)
                 {
                     content.challenge.waves.Add(false);
-                    int growth = (layout.floor - table.firstFloor) / 10 * table.growthPerTenFloors;
+                    int growth = (layout.floor - (table.growthFirstFloor == 0 ? table.firstFloor : table.growthFirstFloor)) / 10 * table.growthPerTenFloors;
                     foreach (var entry in table.waves[wave])
                         for (int i = 0; i < entry.count + (ReferenceEquals(entry, table.waves[wave][0])
                             ? Math.Min(growth, 12 - table.waves[wave].Sum(e => e.count)) : 0); i++)
@@ -102,6 +107,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember] public int activeWave;
         [DataMember] public string bossPrefab;
         [DataMember] public int? bossFragments;
+        [DataMember(EmitDefaultValue = false)] public int? waveFragments;
         [DataMember] public List<bool> waves = new List<bool>();
         internal bool CanStart(DreamFloorContent content) => !completed && (activeWave == 0 || waves[activeWave - 1]);
         internal void OnDeath(DreamFloorContent content)
@@ -149,6 +155,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 || c.completed != (c.activeWave == c.waves.Count && c.waves.Last())
                 || c.boss && (c.waves.Count != 1 || content.enemies.Count != 1 || c.bossPrefab != content.enemies[0].prefab
                     || c.bossFragments < 0 || c.bossFragments > 1000)
+                || c.waveFragments < 0 || c.waveFragments > 1000 || c.boss && c.waveFragments.HasValue
                 || content.enemies.Select(e => e?.id).Distinct().Count() != content.enemies.Count)
                 throw new InvalidDataException("Invalid dream challenge checkpoint.");
             for (int wave = 1; wave <= c.waves.Count; wave++)

@@ -57,14 +57,23 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (!ZNet.instance.IsDedicated()) gameObject.AddComponent<DreamArenaGrass>().Prepare(layout, Terrain, catalog);
             using (profile.Measure(DreamStage.Exits))
             {
-                if (layout.nextProp != null) DreamExitPresentation.Prop(layout.nextProp, transform, layout.next, 180, true);
+                if (layout.nextProp != null)
+                {
+                    var next = DreamExitPresentation.Prop(layout.nextProp, transform, layout.next, 180, true);
+                    if (DreamExitPropCatalog.IsCandle(layout.nextProp))
+                        DreamArenaPedestal.Mount(next, Terrain.Height(layout.next.x, layout.next.z));
+                }
                 else
                 {
                     var veg = UnityEngine.Object.Instantiate(rooms.Vegvisir, transform, false);
                     veg.name = "Dream arena next floor"; veg.transform.localPosition = layout.next;
                     veg.transform.localRotation = Quaternion.Euler(0, 180, 0); veg.AddComponent<DreamNextFloor>();
                 }
-                if (DreamProgression.Milestone(layout.floor)) DreamWakeTotem.Create(transform, layout.wake, layout.wakeYaw);
+                if (DreamProgression.Milestone(layout.floor))
+                {
+                    var wake = DreamWakeTotem.Create(transform, layout.wake, layout.wakeYaw);
+                    DreamArenaPedestal.Mount(wake, Terrain.Height(layout.wake.x, layout.wake.z));
+                }
             }
         }
         internal void ReleaseResources()

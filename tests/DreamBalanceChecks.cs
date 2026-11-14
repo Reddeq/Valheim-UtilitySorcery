@@ -68,8 +68,9 @@ internal static class DreamBalanceChecks
         check(DreamContentTransactions.Reward(weapon, "loot", gear, (p, n) => { gearGrants++; return false; })
             && gear.m_quality == 2 && gear.m_equipped && full.NrOfItems() == 1 && gearGrants == 0, "Duplicate upgrades in a full inventory without requesting or creating another item");
         gear.m_quality = 4;
+        gear.m_durability = gear.GetMaxDurability();
         check(!DreamContentTransactions.Reward(weapon, "loot", gear, (p, n) => { gearGrants++; return true; })
-            && gearGrants == 0 && !weapon.taken, "Maximum-quality duplicate grants neither another item nor automatic money");
+            && gearGrants == 0 && !weapon.taken, "Undamaged maximum-quality duplicate grants neither another item nor automatic money");
 
         Schedule(check);
         Floors(check);

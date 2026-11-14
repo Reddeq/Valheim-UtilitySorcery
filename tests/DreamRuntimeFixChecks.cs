@@ -72,9 +72,9 @@ internal static class DreamRuntimeFixChecks
         state.inventoryLootRows = 7;
         try { DreamCharacterContext.Validate(state); throw new Exception("Invalid ordinary row count accepted"); }
         catch (FormatException) { check(true, "Ordinary row capacity cannot exceed the physical inventory"); }
-        check(!DreamEnemyRuntime.EnemyPairAllowed(true, true) && !DreamEnemyRuntime.EnemyPairAllowed(false, true)
-            && !DreamEnemyRuntime.EnemyPairAllowed(false, false) && DreamEnemyRuntime.EnemyPairAllowed(true, false),
-            "Arena friendly fire is rejected while ordinary dungeon rules and instance isolation remain intact");
+        check(!DreamEnemyRuntime.EnemyPairAllowed(true, true) && DreamEnemyRuntime.EnemyPairAllowed(false, true)
+            && DreamEnemyRuntime.EnemyPairAllowed(false, false) && DreamEnemyRuntime.EnemyPairAllowed(true, false),
+            "Dream enemies cannot fight each other on any floor; ordinary-world and player checks continue through their existing guards");
         using var assembly = AssemblyDefinition.ReadAssembly(typeof(DreamInventoryPlacement).Assembly.Location);
         var context = assembly.MainModule.Types.Single(t => t.Name == "DreamCharacterContext");
         MethodReference[] Calls(MethodDefinition m) => m.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().ToArray();
@@ -83,7 +83,7 @@ internal static class DreamRuntimeFixChecks
             "Both resume and confirmed pickups recover invalid hidden positions before installation");
         var runtime = assembly.MainModule.Types.Single(t => t.Name == "DreamEnemyRuntime");
         var allows = runtime.Methods.Single(m => m.Name == "Allows" && m.Parameters.Count == 4);
-        check(Calls(allows).Any(m => m.Name == "EnemyPairAllowed"), "Target selection and damage share the actual arena-friendly-fire guard");
+        check(Calls(allows).Any(m => m.Name == "EnemyPairAllowed"), "Target selection and damage share the same dream enemy-pair guard");
         var target = runtime.NestedTypes.Single(t => t.Name == "ArenaTarget");
         var targetCalls = Calls(target.Methods.Single(m => m.Name == "Postfix"));
         check(targetCalls.Any(m => m.Name == "get_ArenaPlayer") && targetCalls.Any(m => m.Name == "Alert")

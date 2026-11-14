@@ -49,7 +49,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             foreach(var collider in prefab.GetComponentsInChildren<Collider>())
             {
                 if(!collider.enabled||collider.isTrigger)continue;
-                if(collider.attachedRigidbody!=body || !TelekinesisGeometry.SupportsClosest(collider))return false;
+                if(TelekinesisGeometry.PrefabBody(collider)!=body || !TelekinesisGeometry.SupportsClosest(collider))return false;
                 solid=true;
             }
             return solid;
@@ -67,9 +67,23 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // prefix by reflection could itself unequip/consume an item. Decline
             // extraction instead of bypassing an opaque drop protection.
             foreach(var prefix in patches.Prefixes)
-                if(prefix.PatchMethod.DeclaringType?.DeclaringType!=typeof(Dreams.DreamItemBoundary))
+                if(prefix.PatchMethod.DeclaringType?.DeclaringType!=typeof(Dreams.DreamItemBoundary)
+                    &&!IsKnownDropObserver(prefix.PatchMethod))
                 {QuickThrowDiagnostics.Inventory("Rejected reason=DropPolicyUnavailable owner="+prefix.owner);return false;}
             return true;
+        }
+        internal static bool IsKnownDropObserver(MethodInfo prefix)
+        {
+            // Verified against installed Pixler 0.4.5: this scope only records
+            // GetPlayerID in a thread context and restores it in a finalizer. It
+            // neither vetoes DropItem nor changes its item, amount or result.
+            // Match the actual method and signature, never trust a Harmony owner ID.
+            if(prefix==null || !prefix.IsStatic || prefix.ReturnType!=typeof(void) || prefix.Name!="Prefix"
+                ||prefix.DeclaringType?.FullName!="PixlerValheim.Summoning.DropOwnerScope"
+                ||prefix.DeclaringType.Assembly.GetName().Name!="PixlerValheim")return false;
+            var parameters=prefix.GetParameters();
+            return parameters.Length==2 && parameters[0].ParameterType==typeof(Humanoid)
+                &&parameters[1].Name=="__state" && parameters[1].IsOut && parameters[1].ParameterType==typeof(long).MakeByRefType();
         }
 
         // Inventory.RemoveItem mutates BEFORE Changed. This receipt runs before any

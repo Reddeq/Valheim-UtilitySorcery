@@ -13,6 +13,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     internal static class DreamFragments
     {
         internal const string Prefab = SorceryPrefabIds.Items.DreamFragment;
+        internal const string WaveRewardId = "reward-waves";
         internal static void Register()
         {
             var item = new CustomItem(Prefab, "Crystal", new ItemConfig {
@@ -52,7 +53,9 @@ namespace ReddeqsUtilitySorcery.Dreams
             var drops = Drops(content).ToArray();
             if (drops.Length > 4096 || drops.Any(d => d == null || d.prefab != Prefab || d.amount < 1 || d.amount > 1000
                 || !d.position.Finite || !layout.bounds.Contains(d.position, 1)
-                || !content.enemies.Any(e => e.dead && d.id == "drop-" + e.id))
+                || (d.id == WaveRewardId
+                    ? content.challenge?.completed != true || content.challenge.boss || d.amount != content.challenge.waveFragments
+                    : !content.enemies.Any(e => e.dead && d.id == "drop-" + e.id)))
                 || drops.Select(d => d.id).Distinct().Count() != drops.Length)
                 throw new InvalidDataException("Invalid dream fragment death ledger.");
         }

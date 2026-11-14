@@ -237,7 +237,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     { Reply(sender,"error",request); return; }
                     SetCombat(run,true); Reply(sender,"combatActive",request); return;
                 }
-                if (op == "loot" || op == "sell" || op == "buy" || op == "upgrade")
+                if (op == "loot" || op == "sell" || op == "buy" || op == "upgrade" || op == "repair")
                 {
                     var floor = package.ReadInt(); var sequence = package.ReadInt();
                     var checkpoint = package.ReadLong(); var state = DreamCodec.Decode<DreamCharacterState>(package.ReadString());

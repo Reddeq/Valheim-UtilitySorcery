@@ -1,5 +1,9 @@
 {
   "reddequs_dream_upgrade_find": "Improve the matching item",
+  "reddequs_dream_repair_find": "Repair the matching item",
+  "reddequs_dream_repaired_item": "Item fully repaired.",
+  "reddequs_dream_upgrade_tab": "Upgrade",
+  "reddequs_dream_repair_tab": "Repair",
   "reddequs_dream_sell_only": "Cannot improve further. Use Shift + E to sell.",
   "reddequs_dream_sell_find": "Sell for {0} coins",
   "reddequs_dream_sold_find": "Find sold for {0} coins.",

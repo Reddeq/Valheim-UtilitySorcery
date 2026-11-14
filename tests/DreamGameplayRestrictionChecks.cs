@@ -77,6 +77,21 @@ internal static class DreamGameplayRestrictionChecks
             check(gui.Fields.Any(f => f.Name == name), "Installed native cancellation/focus field exists: " + name);
 
         using var mod = AssemblyDefinition.ReadAssembly(typeof(DreamGameplayRestrictionRules).Assembly.Location);
+        check(!mod.MainModule.Types.Any(t => t.Name == "DreamItemDurability"),
+            "Dreams no longer patches native weapon, shield, armor or tool durability writes");
+        var wearConfig = new ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisConfig(
+            new BepInEx.Configuration.ConfigFile(System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid() + ".cfg"), false));
+        var equipment = new ItemDrop.ItemData { m_quality = 1, m_stack = 1, m_durability = 50,
+            m_shared = new ItemDrop.ItemData.SharedData { m_useDurability = true, m_maxDurability = 100 } };
+        var dreamEquipment = equipment.Clone();
+        dreamEquipment.m_customData[DreamItemBoundary.ItemTag] = Guid.NewGuid().ToString("N");
+        ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisItemImpact.Apply(equipment, 100, wearConfig);
+        ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisItemImpact.Apply(dreamEquipment, 100, wearConfig);
+        check(dreamEquipment.m_durability == equipment.m_durability && dreamEquipment.m_durability < 50,
+            "Telekinesis spends the same equipment durability inside and outside Dreams");
+        dreamEquipment.m_durability = 1; dreamEquipment.m_shared.m_destroyBroken = true;
+        check(ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisItemImpact.Apply(dreamEquipment, 100, wearConfig)
+            && dreamEquipment.m_durability == 0, "Dream equipment can break under the normal telekinesis rules");
         var restrictions = mod.MainModule.Types.Single(t => t.Name == "DreamGameplayRestrictions");
         foreach (var name in new[] { "CraftExecution", "CraftAndRepairInput", "MapExploration" })
             check(Calls(restrictions.NestedTypes.Single(t => t.Name == name).Methods.Single(m => m.Name == "Prefix"))

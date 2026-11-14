@@ -66,7 +66,11 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {
                     Bounds local;
                     if (renderer is SkinnedMeshRenderer skin)
-                    { skin.BakeMesh(mesh, false); mesh.RecalculateBounds(); local = mesh.bounds; }
+                    {
+                        // Compensate for the renderer's import scale (Skeleton ~133x,
+                        // Troll ~130x): TransformPoint below applies that scale once.
+                        skin.BakeMesh(mesh, true); mesh.RecalculateBounds(); local = mesh.bounds;
+                    }
                     else if (renderer is MeshRenderer && renderer.GetComponent<MeshFilter>() is MeshFilter filter && filter.sharedMesh)
                         local = filter.sharedMesh.bounds;
                     else continue;
