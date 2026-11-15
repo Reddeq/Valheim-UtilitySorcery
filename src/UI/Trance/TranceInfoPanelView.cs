@@ -24,16 +24,22 @@ namespace ReddeqsUtilitySorcery.UI
             var root = TranceWidgets.Rect("InformationPanel", parent, new Vector2(490, 0), new Vector2(470, 860));
             TranceWidgets.Image("StonePanel", root, Vector2.zero, root.sizeDelta, assets.Get("backgrounds/panel.png"), Color.white);
             TranceWidgets.Image("CarvedFrame", root, Vector2.zero, root.sizeDelta, assets.Get("frames/panel.png"), Color.white);
-            var balance = TranceWidgets.Rect("FragmentBalance", root, new Vector2(60, 382), new Vector2(300, 40));
+            var balance = TranceWidgets.Rect("FragmentBalance", root, new Vector2(60, 382), new Vector2(TranceLayout.InfoFragmentHeaderWidth, 40));
             var prefab = ObjectDB.instance ? ObjectDB.instance.GetItemPrefab(Dreams.DreamFragments.Prefab) : null;
             var item = prefab ? prefab.GetComponent<ItemDrop>() : null;
-            TranceWidgets.Image("FragmentIcon", balance, new Vector2(-130, 0), Vector2.one * 32,
-                item ? item.m_itemData.GetIcon() : null, Color.white);
+            var icon = TranceWidgets.Image("FragmentIcon", balance, Vector2.zero, Vector2.one * TranceLayout.InfoFragmentIconSize,
+                assets.FragmentIcon(item ? item.m_itemData.GetIcon() : null), Color.white);
+            icon.enabled = icon.sprite;
+            icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = icon.rectTransform.pivot = new Vector2(1, 0.5f);
+            icon.rectTransform.anchoredPosition = Vector2.zero;
             fragments = TranceWidgets.Text(balance, "", 22, TranceWidgets.Ink);
-            fragments.rectTransform.anchorMin = fragments.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            fragments.rectTransform.anchoredPosition = new Vector2(20, 0);
-            fragments.rectTransform.sizeDelta = new Vector2(260, 40);
+            // Right anchors keep the icon fixed and make additional digits grow only to the left.
+            fragments.rectTransform.anchorMin = fragments.rectTransform.anchorMax = fragments.rectTransform.pivot = new Vector2(1, 0.5f);
+            fragments.rectTransform.anchoredPosition = new Vector2(-TranceLayout.InfoFragmentIconSize - TranceLayout.InfoFragmentGap, 0);
+            fragments.rectTransform.sizeDelta = new Vector2(TranceLayout.InfoFragmentTextWidth, 40);
             fragments.alignment = TextAnchor.MiddleRight;
+            fragments.resizeTextForBestFit = true; fragments.resizeTextMinSize = 12; fragments.resizeTextMaxSize = 22;
+            fragments.verticalOverflow = VerticalWrapMode.Truncate;
             var viewport = TranceWidgets.Rect("DetailsViewport", root, new Vector2(-8, 80), new Vector2(408, 540));
             var hit = viewport.gameObject.AddComponent<Image>(); hit.color = Color.clear;
             viewport.gameObject.AddComponent<RectMask2D>();

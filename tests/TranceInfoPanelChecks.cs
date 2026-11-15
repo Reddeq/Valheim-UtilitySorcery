@@ -7,8 +7,37 @@ using ReddeqsUtilitySorcery.Localization;
 
 internal static class TranceInfoPanelChecks
 {
+    internal static void Fragments(Action<bool, string> check)
+    {
+        UnityEngine.Color32 Clean(byte alpha) => TranceAssetRegistry.FragmentPixel(new UnityEngine.Color32(134, 166, 226, alpha));
+        check(Clean(32).a == 0, "Trance fragments: icon background has an alpha-only cutout");
+        foreach (byte alpha in new byte[] { 0, 1, 18, 22, 32 })
+            check(Clean(alpha).a == 0, "Trance fragments: faint native background is transparent at alpha " + alpha);
+        check(Clean(255).a == 255, "Trance fragments: opaque crystal stays opaque");
+        var monotonic = true;
+        byte previous = 0;
+        for (var alpha = 0; alpha <= 255; alpha++)
+        {
+            var result = Clean((byte)alpha);
+            monotonic &= result.r == 134 && result.g == 166 && result.b == 226 && result.a <= alpha && result.a >= previous;
+            previous = result.a;
+        }
+        check(monotonic, "Trance fragments: alpha cleanup preserves RGB and smooth opacity ordering");
+        using var module = ModuleDefinition.ReadModule(typeof(TranceLayout).Assembly.Location);
+        var constructor = module.Types.Single(t => t.Name == "TranceInfoPanelView").Methods.Single(m => m.IsConstructor);
+        bool Calls(string type, string name) => constructor.Body.Instructions
+            .Any(i => i.Operand is MethodReference call && call.DeclaringType.Name == type && call.Name == name);
+        check(Calls("TranceAssetRegistry", "FragmentIcon"), "Trance fragments: header uses its own transparent icon, not a modified native item");
+        check(TranceLayout.InfoFragmentGap >= 8
+            && TranceLayout.InfoFragmentTextWidth + TranceLayout.InfoFragmentGap + TranceLayout.InfoFragmentIconSize <= TranceLayout.InfoFragmentHeaderWidth,
+            "Trance fragments: count and right-edge icon occupy separate non-overlapping rectangles");
+        check(Calls("Text", "set_resizeTextForBestFit") && Calls("Text", "set_resizeTextMinSize")
+            && Calls("Text", "set_resizeTextMaxSize") && Calls("Text", "set_verticalOverflow"),
+            "Trance fragments: long balances fit within the count rectangle instead of spilling onto the icon");
+    }
     internal static void Run(Action<bool, string> check)
     {
+        Fragments(check);
         using var mod = ModuleDefinition.ReadModule(typeof(TranceLayout).Assembly.Location);
         MethodDefinition Method(string type, string name) => mod.Types.Single(t => t.Name == type).Methods.SingleOrDefault(m => m.Name == name);
         bool Calls(MethodDefinition method, string type, string name) => method != null && method.HasBody

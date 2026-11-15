@@ -7,6 +7,7 @@ namespace ReddeqsUtilitySorcery.UI
     {
         internal const float Width = 1500, Height = 900;
         internal const float InfoDetailsTop = 350;
+        internal const float InfoFragmentHeaderWidth = 300, InfoFragmentIconSize = 32, InfoFragmentGap = 8, InfoFragmentTextWidth = 260;
         // Bottom-aligned actions stay clear of Close; a fourth modifier action reduces only the viewport.
         internal static float InfoActionY(int index, int count) => -341 + (count - 1 - index) * 51;
         internal static float InfoNoticeY(int count) => InfoActionY(0, Math.Max(3, count)) + 58;

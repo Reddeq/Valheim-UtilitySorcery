@@ -31,6 +31,54 @@ namespace ReddeqsUtilitySorcery.UI
         }
         private readonly HashSet<string> missingModifiers = new HashSet<string>(StringComparer.Ordinal);
         internal Sprite Get(string file) => Load(file, "ReddeqsUtilitySorcery.Trance." + file.Replace('/', '.'));
+        internal static Color32 FragmentPixel(Color32 pixel)
+        {
+            // The native Crystal icon has a faint blue backdrop; retain its RGB and solid crystal.
+            const int backgroundAlpha = 32;
+            pixel.a = pixel.a <= backgroundAlpha ? (byte)0 : (byte)((pixel.a - backgroundAlpha) * 255 / (255 - backgroundAlpha));
+            return pixel;
+        }
+        internal Sprite FragmentIcon(Sprite source)
+        {
+            if (!source) return null;
+            const string key = "fragment-icon";
+            if (sprites.TryGetValue(key, out var cached)) return cached;
+            var previous = RenderTexture.active;
+            RenderTexture temporary = null;
+            Texture2D texture = null;
+            Sprite sprite;
+            try
+            {
+                var rect = source.textureRect;
+                var width = Mathf.RoundToInt(rect.width); var height = Mathf.RoundToInt(rect.height);
+                temporary = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
+                // Native atlas textures need not be CPU-readable. Copy only this sprite's rectangle.
+                Graphics.Blit(source.texture, temporary,
+                    new Vector2(rect.width / source.texture.width, rect.height / source.texture.height),
+                    new Vector2(rect.x / source.texture.width, rect.y / source.texture.height));
+                RenderTexture.active = temporary;
+                texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+                    { name = "TranceFragmentIcon", filterMode = source.texture.filterMode, wrapMode = TextureWrapMode.Clamp };
+                texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                var pixels = texture.GetPixels32();
+                for (var i = 0; i < pixels.Length; i++) pixels[i] = FragmentPixel(pixels[i]);
+                texture.SetPixels32(pixels); texture.Apply(false, true);
+                sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), source.pixelsPerUnit);
+            }
+            catch (Exception exception)
+            {
+                if (texture) UnityEngine.Object.Destroy(texture);
+                log.LogWarning("Trance fragment icon background could not be removed: " + exception.Message);
+                return source;
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                if (temporary) RenderTexture.ReleaseTemporary(temporary);
+            }
+            sprites.Add(key, sprite);
+            return sprite;
+        }
         private static string Safe(string id)
         {
             if (string.IsNullOrEmpty(id)) return "unknown";
