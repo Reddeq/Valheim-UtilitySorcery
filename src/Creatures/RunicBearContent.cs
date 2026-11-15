@@ -101,13 +101,19 @@ namespace ReddeqsUtilitySorcery.Creatures
             creature.Prefab.GetComponent<Character>().m_name = SorceryLocalizationKeys.Creatures.RunicBearName;
             var drops = creature.Prefab.GetComponent<CharacterDrop>();
             drops.m_drops = new List<CharacterDrop.Drop>(drops.m_drops);
-            drops.m_drops.Add(new CharacterDrop.Drop { m_prefab = claw, m_amountMin = 1, m_amountMax = 1, m_chance = 1,
-                m_onePerPlayer = false, m_levelMultiplier = false, m_dontScale = true });
+            drops.m_drops.Add(ClawDrop(claw));
             creature.Prefab.AddComponent<RunicBearCombat>();
             creature.Prefab.AddComponent<RunicBearPresentation>();
             if (!CreatureManager.Instance.AddCreature(creature)) throw new InvalidOperationException("Creature registration rejected: " + id);
             return creature;
         }
+        internal static CharacterDrop.Drop ClawDrop(GameObject claw) => new CharacterDrop.Drop
+        {
+            // Native non-scaled drops pass this bound directly to Random.Range;
+            // the integer upper bound is exclusive, so 6 permits a roll of 5.
+            m_prefab = claw, m_amountMin = 1, m_amountMax = 6, m_chance = 1,
+            m_onePerPlayer = false, m_levelMultiplier = false, m_dontScale = true
+        };
         internal void Trace(string message) { if (DebugEnabled()) Log.LogInfo("Runic Bear: " + message); }
         internal void ApplyConfiguration()
         {

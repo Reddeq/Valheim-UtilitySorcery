@@ -42,6 +42,7 @@ namespace ReddeqsUtilitySorcery.Core
             public const string SuspensionAvailable = "reddeq.utilitysorcery.zdo.telekinesis.suspension_available";
             public const string SuspensionCapacity = "reddeq.utilitysorcery.zdo.telekinesis.suspension_capacity";
             public const string CommittedLease = "reddeq.utilitysorcery.zdo.telekinesis.committed_lease";
+            public const string Spent = "reddeq.utilitysorcery.zdo.telekinesis.spent";
             public const string InventoryOperation = "reddeq.utilitysorcery.zdo.telekinesis.inventory_operation.v1";
         }
         public static class RunicDeer
@@ -95,6 +96,7 @@ namespace ReddeqsUtilitySorcery.Core
         public const string Concentration = "reddeq.utilitysorcery.save.concentration";
         public const string ProgressionBackup = "reddeq.utilitysorcery.save.progression_backup";
         public const string ProgressionV4Backup = "reddeq.utilitysorcery.save.progression_backup_vfour";
+        public const string ProgressionV5Backup = "reddeq.utilitysorcery.save.progression_backup_vfive";
         public const string DreamRuns = "reddeq.utilitysorcery.save.dream_runs";
         public const string DreamDeaths = "reddeq.utilitysorcery.save.dream_deaths";
     }

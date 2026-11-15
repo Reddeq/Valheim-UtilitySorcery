@@ -102,6 +102,13 @@ internal static class DreamPersistenceChecks
             "Ready rejects a character outside the accepted checkpoint range");
         run.character.position=run.destination;
         check(DreamRunRules.AtEntry(run,run.destination),"Next-floor ready accepts its new entrance checkpoint");
+        var staleNetwork = DreamFloorPlanner.Add(run.destination, DreamFloorPlanner.P(12, 0, 0));
+        var acceptedState = DreamCodec.Encode(run);
+        check(DreamRunRules.AtEntry(run, run.character.position) && !DreamRunRules.AtEntry(run, staleNetwork),
+            "An accelerated next-floor teleport can have a valid checkpoint while the previous network position is still outside entry");
+        check(DreamRunRules.AtEntry(run, run.character.position) && DreamRunRules.AtEntry(run, run.destination)
+            && DreamCodec.Encode(run) == acceptedState,
+            "A repeated ready request becomes admissible when the network position catches up without changing the accepted checkpoint or entry radius");
         check(!DreamRunRules.BlocksRegion(200,200,"",run.id),"A region owner waiting in their old floor cannot block replacement geometry");
         check(DreamRunRules.BlocksRegion(200,201,"",run.id),"A different player still blocks reserved-region creation");
         check(DreamRunRules.BlocksRegion(200,0,"",run.id) && DreamRunRules.BlocksRegion(200,0,"other",run.id),
@@ -152,9 +159,9 @@ internal static class DreamPersistenceChecks
         var constructors = pluginAwake.Body.Instructions.Where(i => i.OpCode.Code == Mono.Cecil.Cil.Code.Newobj).Select(i => i.Operand).OfType<MethodReference>().ToArray();
         check(!constructors.Any(m => m.DeclaringType.Name == "DreamDebugCommands") && constructors.Count(m => m.DeclaringType.Name == "ConfigReloadCommand") == 1,
             "Dream commands reuse the existing sorcery router without replacing config reload");
-        var spend = mod.MainModule.Types.Single(t => t.Name == "ResourceProgressionService").Methods.Single(m => m.Name == "Spend");
-        check(spend.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().Any(m => m.DeclaringType.Name == "DreamCharacterContext" && m.Name == "IsDreamInventory"),
-            "Temporary sorcery materials cannot purchase permanent awakening or learning");
+        var access = mod.MainModule.Types.Single(t => t.Name == "TranceAccessService").Methods.Single(m => m.Name == "CanOpenTrance");
+        check(access.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().Any(m => m.DeclaringType.Name == "DreamCharacterContext" && m.Name == "IsDreamInventory"),
+            "Trance purchases reject the dream context; temporary materials cannot buy permanent magic");
         var defense = mod.MainModule.Types.Single(t => t.Name == "DefensiveShiftController");
         check(defense.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<MethodReference>()
             .Any(m => m.DeclaringType.Name == "DreamCharacterContext" && m.Name == "TrySetPassiveCooldown"),

@@ -1,4 +1,5 @@
 {
+  "reddequs_message_ability_discovered": "Something itches inside your head...",
   "reddequs_command_config_reload_failure": "Configuration reload failed. Previous settings retained; see BepInEx log.",
   "reddequs_command_config_reload_help": "sorcery config reload - reload settings; clients retain server balance. See BepInEx log for details.",
   "reddequs_command_config_reload_success": "Configuration reloaded. See BepInEx log for applied settings and restart warnings.",

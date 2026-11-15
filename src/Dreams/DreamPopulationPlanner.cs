@@ -8,6 +8,9 @@ namespace ReddeqsUtilitySorcery.Dreams
     internal static class DreamPopulationPlanner
     {
         private const ulong SpawnStream = 0xB5AD4ECEDA1CE2A9UL;
+        internal static int StageFloor(int floor) => 1 + (Math.Max(1, floor) - 1) % 10;
+        internal static int Minimum(DreamFloorLayout layout) => layout.generator >= 16 ? StageFloor(layout.floor) : layout.floor;
+        internal static double AdditionalChance(int floor) => .20 + .05 * (StageFloor(floor) - 1);
         internal static int StartRoom(DreamFloorLayout layout) => layout.generator >= 13 ? layout.spawnRoom : 0;
         internal static int SectionCount(DreamFloorLayout layout) => layout.rooms.Count + (layout.generator >= 13 ? layout.caps.Count : 0);
         internal static int OwnerRoom(DreamFloorLayout layout, int section) => section < layout.rooms.Count ? section : layout.caps[section-layout.rooms.Count].room;
@@ -53,7 +56,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             var enemies=new HashSet<DreamPoint>(EnemyPoints(layout,markers,npcRoom).Select(p=>p.position).Where(p=>!used.Contains(p)));
             var loot=LootPoints(layout,markers,npcRoom).Where(p=>!used.Contains(p.position)).ToArray();
             int sharedNeeded=Math.Max(0,lootNeeded-loot.Count(p=>!enemies.Contains(p.position)));
-            return loot.Length>=lootNeeded && enemies.Count-sharedNeeded>=layout.floor;
+            return loot.Length>=lootNeeded && enemies.Count-sharedNeeded>=Minimum(layout);
         }
         internal static int Distance(DreamFloorLayout layout, int from, int to)
         {
@@ -82,7 +85,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 layout.spawn=DreamFloorPlanner.Add(start.position,DreamFloorPlanner.P(0,.2f,0));
             }
             if(markers.Points(layout,DreamMarkerType.Enemy).Where(p=>!Reserved(layout,p.room,layout.spawnRoom))
-                .Select(p=>p.position).Distinct().Count()<layout.floor) return false;
+                .Select(p=>p.position).Distinct().Count()<Minimum(layout)) return false;
             double SquaredDistance(DreamPoint p)
             {var d=DreamFloorPlanner.Sub(p,layout.spawn);return d.x*d.x+d.y*d.y+d.z*d.z;}
             var rng=markers.Random(layout,DreamSpawnPointCatalog.ExitStream);

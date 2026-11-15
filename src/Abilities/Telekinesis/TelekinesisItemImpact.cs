@@ -7,8 +7,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly ItemDrop item;
         private readonly ItemDrop.ItemData data;
         private readonly ZNetView view;
-        private readonly int stack;
-        private readonly float durability;
+        private int stack;
+        private float durability;
+        private bool launchCostLoaded;
+        private readonly int launchStack;
+        private readonly float launchDurability;
         internal bool IsItem { get; }
 
         internal TelekinesisItemImpact(TelekinesisTargetAdapter target)
@@ -20,31 +23,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             data = item.m_itemData;
             stack = data.m_stack;
             durability = data.m_durability;
+            TelekinesisLaunchCost.Expected(data,out launchStack,out launchDurability,out _);
         }
 
         internal bool Unchanged => !IsItem || (item && view && view.IsValid() && view.IsOwner()
             && ReferenceEquals(item.m_itemData, data) && data.m_stack == stack && data.m_durability == durability);
-
-        internal static bool Apply(ItemDrop.ItemData data, float damage, TelekinesisConfig config)
+        internal void ObserveLaunchCost(string id)
         {
-            if (data.m_shared.m_useDurability)
-            {
-                var loss = TelekinesisThrowMath.DurabilityLoss(data.GetMaxDurability(), damage,
-                    config.DurabilityLossMinimumPercent.Value, config.DurabilityLossMaximumPercent.Value,
-                    config.DurabilityLossPercentPerDamage.Value, config.EquipmentDurabilityMultiplier.Value);
-                data.m_durability = Mathf.Max(0, data.m_durability - loss);
-                // Same broken-item distinction as Humanoid.DrainEquipedItemDurability.
-                // Repairable weapons/armour remain on the ground at zero durability.
-                if (data.m_durability == 0 && data.m_shared.m_destroyBroken) return true;
-            }
-            else
-            {
-                data.m_stack -= TelekinesisThrowMath.StackLoss(data.m_stack, damage, config.StackLossMinimumFraction.Value,
-                    config.StackLossMaximumFraction.Value, config.StackLossReferenceDamage.Value);
-                if (data.m_stack <= 0) return true;
-            }
-            // The native owner serializes the existing ItemDrop. No replacement prefab or detached copy.
-            return false;
+            if(!IsItem||launchCostLoaded||!view||!view.IsValid()||!item||!ReferenceEquals(item.m_itemData,data))return;
+            if(view.GetZDO().GetString(Core.SorceryZdoKeys.Telekinesis.CommittedLease,"")!=id)return;
+            if(data.m_stack!=launchStack || data.m_durability!=launchDurability)return;
+            launchCostLoaded=true;stack=data.m_stack;durability=data.m_durability;
         }
+
     }
 }

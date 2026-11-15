@@ -14,7 +14,7 @@ internal static class DreamGenerator13Checks
             && !markers.Markers("forestcrypt_room1").Any(m=>m.Allows(DreamMarkerType.Loot)),"Latest ForestCrypt export includes the shared shelf marker and revised room markers");
         var starts=new System.Collections.Generic.HashSet<int>();int encounters=0,capUses=0,expanded=0,maxRooms=0;
         DreamFloorLayout sample=null;DreamFloorContent sampleContent=null;
-        foreach(int floor in new[]{1,2,5,6,12,13,20,40,60,100,150,200})
+        foreach(int floor in new[]{1,2,5,6,12,13,20,40,49})
         {
             int trials=floor<=20?20:2,minEnemies=int.MaxValue;
             for(int seed=0;seed<trials;seed++)
@@ -24,7 +24,7 @@ internal static class DreamGenerator13Checks
                 var start=markers.Points(layout,DreamMarkerType.Enemy).Single(p=>p.room==layout.spawnRoom && p.id==layout.spawnMarker);
                 bool valid=layout.generator==DreamFloorPlanner.AuthoredGeneratorVersion && layout.spawn.Equals(DreamFloorPlanner.Add(start.position,DreamFloorPlanner.P(0,.2f,0)))
                     && layout.spawnYaw==start.yaw && DreamFloorPlanner.Definition(layout.rooms[layout.spawnRoom].room).kind==DreamRoomKind.Room
-                    && content.enemies.Count>=floor && content.enemies.All(e=>!DreamPopulationPlanner.Reserved(layout,e.room,layout.spawnRoom)
+                    && content.enemies.Count>=DreamPopulationPlanner.StageFloor(floor) && content.enemies.All(e=>!DreamPopulationPlanner.Reserved(layout,e.room,layout.spawnRoom)
                         && markers.Points(layout,DreamMarkerType.Enemy).Any(p=>p.room==e.room && p.id==e.marker && p.position.Equals(e.position)))
                     && !DreamPopulationPlanner.Reserved(layout,layout.nextRoom,layout.spawnRoom)
                     && !DreamPopulationPlanner.Reserved(layout,layout.wakeRoom,layout.spawnRoom)
@@ -50,14 +50,14 @@ internal static class DreamGenerator13Checks
                 if(layout.rooms.Count>30)expanded++;maxRooms=Math.Max(maxRooms,layout.rooms.Count);
                 if(floor==5 && seed==0){sample=layout;sampleContent=content;}
             }
-            check(minEnemies>=floor,"Minimum population holds for floor "+floor+": minimum="+minEnemies+" trials="+trials);
+            check(minEnemies>=DreamPopulationPlanner.StageFloor(floor),"Minimum population holds for floor "+floor+": minimum="+minEnemies+" trials="+trials);
         }
         check(starts.Count>5 && starts.Any(i=>i>0),"Player starts vary across authored rooms rather than staying in room zero");
         check(encounters>0 && capUses>0,"Real rolls exercise exclusive NPC rooms and shelf loot/exits: NPCs="+encounters+" capUses="+capUses);
-        check(expanded>0,"Insufficient enemy capacity expands the floor beyond 30 rooms: expanded="+expanded+" largest="+maxRooms);
+        check(expanded==0 && maxRooms<=DreamFloorPlanner.MaximumRooms,"New staged population does not expand room count for enemies");
         var emptyRoll=DreamCodec.Copy(DreamEnemyCatalog.Current);emptyRoll.roomChance=new double[256];
-        var filled=DreamCodec.Copy(sampleContent);emptyRoll.Populate(sample,markers,filled);
-        check(filled.enemies.Count==sample.floor,"Zero successful random rolls still produce exactly the floor's required minimum");
+        var filled=DreamCodec.Copy(sampleContent);var legacySample=DreamCodec.Copy(sample);legacySample.generator=13;emptyRoll.Populate(legacySample,markers,filled);
+        check(filled.enemies.Count==sample.floor,"Historical zero-roll rules retain their absolute-floor minimum");
         var chance=DreamEnemyCatalog.Current;
         check(Enumerable.Range(1,199).All(f=>chance.MarkerChance(f+1)>chance.MarkerChance(f)),"Enemy marker chance increases through and beyond the old table's last floor");
         Reject(()=>{var bad=DreamCodec.Copy(sampleContent);bad.enemies.RemoveRange(0,bad.enemies.Count-sample.floor+1);DreamFloorContent.Validate(bad,sample);},"Saved floor with fewer originally spawned enemies than its floor number is rejected");

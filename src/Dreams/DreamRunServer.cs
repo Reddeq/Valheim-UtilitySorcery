@@ -18,7 +18,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private readonly HashSet<string> liveRuns = new HashSet<string>();
         private readonly Dictionary<string,(int revision,DreamPassageGraph graph)> navigation = new Dictionary<string,(int,DreamPassageGraph)>();
         private readonly Dictionary<long,float> passageRate = new Dictionary<long,float>();
-        private float nextOrphanSweep;
+        private float nextOrphanSweep, nextEntryDiagnostic;
         private long combatSequence;
         internal DreamWorldStore Store { get; private set; }
         internal DreamRunServer(Func<bool> debugEnabled, ManualLogSource log, ZRoutedRpc router)
@@ -118,6 +118,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             {
                 var op = package.ReadString(); request = package.ReadString(); var id = package.ReadString(); var revision = package.ReadInt();
                 if (!Guid.TryParseExact(request, "N", out _) || id.Length > 32) return;
+                if (op == "bossReward")
+                {
+                    ReceiveBossReward(sender, player, request, package);
+                    return;
+                }
                 // Exploration has its own small receipts and throttle. It must not
                 // replace cached inventory/transition replies or occupy their queue.
                 if (op == "passage")
@@ -191,7 +196,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                     if (run == null)
                     {
                         run = new DreamRun { id = Guid.NewGuid().ToString("N"), world = Store.Journal.world, player = player, slot = assignment.slot,
-                            seed = Guid.NewGuid().GetHashCode(), region = assignment.position, state = DreamRunState.Preparing };
+                            seed = Guid.NewGuid().GetHashCode(), region = assignment.position, state = DreamRunState.Preparing,
+                            noEntryItems = true };
                         PrepareFloor(run,assignment);
                         Store.Transaction(() => Store.Journal.runs.Add(run));
                     }
@@ -276,6 +282,9 @@ namespace ReddeqsUtilitySorcery.Dreams
                     var checkpoint = package.ReadLong(); var state = DreamCodec.Decode<DreamCharacterState>(package.ReadString());
                     DreamCharacterContext.Validate(state);
                     DreamFragments.ValidateInventory(run, state);
+                    if (op == "ready" && run.noEntryItems && !run.confirmed && run.character == null
+                        && DreamContentTransactions.Decode(state, run.id).NrOfItems() != 0)
+                        throw new InvalidOperationException("Weak dream entry requires an empty initial inventory.");
                     if (checkpoint <= run.checkpoint || !DreamFloorManager.Contains(run, state.position, 2))
                     {
                         if(op=="ready" || schedule)
@@ -285,10 +294,24 @@ namespace ReddeqsUtilitySorcery.Dreams
                         }
                         return;
                     }
-                    if (op == "ready" && (!DreamRunRules.AtEntry(run,character.GetPosition()) || !DreamRunRules.AtEntry(run,state.position)))
+                    if (op == "ready" && !DreamRunRules.AtEntry(run,state.position))
                     {
-                        log.LogWarning("[DreamRun] Ready rejected outside accepted entry target; run="+run.id+" floor="+run.floor);
+                        log.LogWarning("[DreamRun] Ready rejected outside accepted entry target; run="+run.id+" floor="+run.floor
+                            +" checkpoint="+(Vector3)state.position+" network="+character.GetPosition()+" target="+(Vector3)DreamRunRules.EntryTarget(run));
                         Reply(sender,"error",request);return;
+                    }
+                    if (op == "ready" && !DreamRunRules.AtEntry(run,character.GetPosition()))
+                    {
+                        // A shortened native teleport can finish before ZSyncTransform
+                        // publishes its new position. Keep the request pending: its
+                        // normal retries must still pass both entry checks to commit.
+                        if (Time.realtimeSinceStartup >= nextEntryDiagnostic)
+                        {
+                            nextEntryDiagnostic = Time.realtimeSinceStartup + 5;
+                            log.LogWarning("[DreamRun] Ready waiting for network entry position; run="+run.id+" floor="+run.floor
+                                +" checkpoint="+(Vector3)state.position+" network="+character.GetPosition()+" target="+(Vector3)DreamRunRules.EntryTarget(run));
+                        }
+                        return;
                     }
                     using var checkpointTiming = DreamLoadProfile.Measure("server_"+op,op=="ready");
                     Store.Transaction(() =>
@@ -375,6 +398,43 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             var reply=new ZPackage(); reply.Write("passage"); reply.Write(request); reply.Write(id); reply.Write(revision); reply.Write(floor);
             reply.Write(passage); reply.Write(accepted); router.InvokeRoutedRPC(sender,ReplyRpc,reply);
+        }
+        private readonly Dictionary<(long peer, int operation), float> rewardRate = new Dictionary<(long, int), float>();
+        private void ReceiveBossReward(long sender, long player, string request, ZPackage package)
+        {
+            if (Store == null || package.Size() > 512) return;
+            string id = package.ReadString(); bool select = package.ReadBool(), acknowledge = package.ReadBool();
+            bool unlock = package.ReadBool(); int skill = package.ReadInt(); float from = package.ReadSingle();
+            int maxedSkill = package.ReadInt();
+            var rateKey = (sender, acknowledge ? 3 : maxedSkill != 0 ? 2 : select ? 1 : 0);
+            if (rewardRate.TryGetValue(rateKey, out float next) && Time.realtimeSinceStartup < next) return;
+            rewardRate[rateKey] = Time.realtimeSinceStartup + .05f;
+            var reward = id.Length == 0 ? Store.Journal.bossRewards?.Find(r => r.player == player && !r.acknowledged)
+                : Store.Journal.bossRewards?.Find(r => r.player == player && r.id == id);
+            if (reward != null)
+            {
+                if (maxedSkill != 0)
+                    Store.Transaction(() => DreamBossRewards.ReplaceMaxed(reward, maxedSkill, skill, from));
+                // Client owns native Skills, but can only propose a choice for an
+                // already journalled server victory. The durable choice is immutable.
+                if (select && !reward.selected)
+                {
+                    if (skill != 0 && !DreamSkillReward.Eligible((global::Skills.SkillType)skill)) return;
+                    Store.Transaction(() => DreamBossRewards.Select(reward, unlock, skill, from));
+                }
+                if (acknowledge && reward.selected && !reward.acknowledged)
+                {
+                    if (reward.skill != skill || reward.unlock != unlock) return;
+                    // Audit the owner-derived target after its native profile flush.
+                    // This RPC never mutates any character skill or grants a victory.
+                    Store.Transaction(() => { reward.from = from;
+                        reward.target = skill == 0 ? 0 : Math.Min(global::Skills.c_MaxSkillLevel, from + 1);
+                        reward.acknowledged = true; });
+                }
+            }
+            var reply = new ZPackage(); reply.Write("bossReward"); reply.Write(request);
+            reply.Write(reward == null ? "" : DreamCodec.Encode(reward));
+            router.InvokeRoutedRPC(sender, ReplyRpc, reply);
         }
         private void PrepareFloor(DreamRun run,DreamAssignment assignment)
         {

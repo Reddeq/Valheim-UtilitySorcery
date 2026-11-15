@@ -7,7 +7,7 @@
     <AssemblyTitle>Utility Sorcery</AssemblyTitle>
     <Product>Utility Sorcery</Product>
     <Company>Reddeq</Company>
-    <Version>0.12.0</Version>
+    <Version>0.12.1</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <Import Project="Build.local.props" Condition="Exists('Build.local.props')" />
@@ -195,24 +195,30 @@
   </Target>
   <!-- A local opt-in path keeps profile locations out of version control.
        Run after both compilation and the existing Unity synchronization succeed. -->
+  <ItemGroup>
+    <_TestProfileDestination Include="$(TestProfilePluginPath)" Condition="'$(TestProfilePluginPath)' != ''" />
+    <_TestProfileDestination Include="$(AdditionalTestProfilePluginPaths)" Condition="'$(AdditionalTestProfilePluginPaths)' != ''" />
+    <_TestProfileTranslation Include="$(MSBuildProjectDirectory)/Translations/**/*.json" />
+  </ItemGroup>
   <Target Name="DeployToTestProfile" AfterTargets="Build" DependsOnTargets="CopyToUnity"
-          Condition="'$(TestProfilePluginPath)' != '' and '$(DesignTimeBuild)' != 'true'">
-    <Error Condition="!Exists('$(TestProfilePluginPath)/../../../core/BepInEx.dll')"
-           Text="DeployToTestProfile: TestProfilePluginPath must point to BepInEx/plugins/Reddeq-UtilitySorcery/UtilitySorcery in the Test profile." />
-    <ItemGroup>
-      <_TestProfileTranslation Include="$(MSBuildProjectDirectory)/Translations/**/*.json" />
-    </ItemGroup>
-    <MakeDir Directories="$(TestProfilePluginPath)" />
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(TestProfilePluginPath)" SkipUnchangedFiles="true" />
+          Outputs="%(_TestProfileDestination.Identity)"
+          Condition="'@(_TestProfileDestination)' != '' and '$(DesignTimeBuild)' != 'true'">
+    <Error Condition="!Exists('%(_TestProfileDestination.Identity)/../../../core/BepInEx.dll')"
+           Text="DeployToTestProfile: each destination must point to BepInEx/plugins/Reddeq-UtilitySorcery/UtilitySorcery in an existing profile." />
+    <PropertyGroup>
+      <_CurrentTestProfilePluginPath>%(_TestProfileDestination.Identity)</_CurrentTestProfilePluginPath>
+    </PropertyGroup>
+    <MakeDir Directories="%(_TestProfileDestination.Identity)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="%(_TestProfileDestination.Identity)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)/assets/audio/dream_campfire_harp.wav"
-          DestinationFolder="$(TestProfilePluginPath)/Audio" SkipUnchangedFiles="true" />
+          DestinationFolder="%(_TestProfileDestination.Identity)/Audio" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)/assets/audio/the_northern_path.ogg"
-          DestinationFolder="$(TestProfilePluginPath)/Audio" SkipUnchangedFiles="true" />
+          DestinationFolder="%(_TestProfileDestination.Identity)/Audio" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)/assets/audio/DREAM_MUSIC_LICENSE.md"
-          DestinationFolder="$(TestProfilePluginPath)/Audio" SkipUnchangedFiles="true" />
+          DestinationFolder="%(_TestProfileDestination.Identity)/Audio" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(_TestProfileTranslation)"
-          DestinationFiles="@(_TestProfileTranslation->'$(TestProfilePluginPath)/Translations/%(RecursiveDir)%(Filename)%(Extension)')"
+          DestinationFiles="@(_TestProfileTranslation->'$(_CurrentTestProfilePluginPath)/Translations/%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
-    <Message Text="DeployToTestProfile: installed $(TargetFileName) and translations to $(TestProfilePluginPath)." Importance="high" />
+    <Message Text="DeployToTestProfile: installed $(TargetFileName) and translations to %(_TestProfileDestination.Identity)." Importance="high" />
   </Target>
 </Project>

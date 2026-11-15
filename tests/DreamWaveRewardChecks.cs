@@ -37,7 +37,7 @@ internal static class DreamWaveRewardChecks
                 run=DreamCodec.Copy(run);
             }
             var reward=DreamFragments.Drops(run.content).Single(d=>floor==5?d.id==DreamFragments.WaveRewardId:d.id=="drop-boss-1");
-            check(reward.amount==(floor==5?10:20) && reward.position.Equals(DreamFloorPlanner.P(2,.2f,2)),
+            check(reward.amount==(floor==5?5:10) && reward.position.Equals(DreamFloorPlanner.P(2,.2f,2)),
                 "Victory reward has the requested amount and authoritative death position on floor "+floor);
             reward.taken=true;
             run=DreamCodec.Copy(run);DreamFloorContent.Validate(run.content,run.layout);
@@ -69,9 +69,9 @@ internal static class DreamWaveRewardChecks
         catch(InvalidDataException){check(true,"Saved reward must match its completed challenge and configured amount");}
         var bossLayout=DreamProgression.Generate(99,10);
         var oldBoss=new DreamRun {seed=99,floor=10,revision=1,layout=bossLayout,content=DreamLootPlanner.Generate(bossLayout)};
-        oldBoss.content.challenge.bossFragments=10;oldBoss=DreamCodec.Copy(oldBoss);
+        oldBoss.content.challenge.bossFragments=20;oldBoss=DreamCodec.Copy(oldBoss);
         oldBoss.content.challenge.Start(oldBoss,bossLayout.spawn);
         DreamEnemyLedger.Retire(oldBoss,10,1,"boss-1");
-        check(oldBoss.content.fragmentDrops.Single().amount==10,"Previously saved boss rewards keep their persisted amount");
+        check(oldBoss.content.fragmentDrops.Single().amount==20,"Previously saved boss rewards keep their persisted amount");
     }
 }

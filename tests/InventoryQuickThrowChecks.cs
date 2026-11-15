@@ -217,7 +217,7 @@ internal static class InventoryQuickThrowChecks
         check(Calls(Method("TelekinesisServer","QueueInventoryAcquire"),"InventoryThrowPermits","Consume")
             &&Calls(Method("TelekinesisServer","CompleteInventoryAcquires"),"ZDO","get_DataRevision"),"Inventory Quick Throw: server consumes once and waits for native creation/data revision");
         check(Calls(Method("TelekinesisServer","Acquire"),"TelekinesisReservationBook","Reserve")
-            &&Calls(Method("TelekinesisServer","Receipt"),"TelekinesisServer","Commit"),"Inventory Quick Throw: server uses existing reservation and authoritative durability commit");
+            &&Calls(Method("TelekinesisServer","CompleteLaunch"),"TelekinesisServer","ItemResult"),"Inventory Quick Throw: server uses existing reservation and authoritative launch receipt");
         check(Method("TelekinesisServer","Receipt").Body.Instructions.Any(i=>i.Operand is string s&&s==SorceryZdoKeys.Telekinesis.CommittedLease),
             "Inventory Quick Throw: successful damage requires persisted commit marker before Recall settlement");
         var tick=Method("InventoryQuickThrowFlight","Tick");

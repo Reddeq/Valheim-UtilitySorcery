@@ -9,7 +9,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     {
         private readonly AbilityContext context;
         private readonly TelekinesisConfig config;
-        private readonly TelekinesisTargetAdapter target;
+        private TelekinesisTargetAdapter target;
+        private ZDOID objectId;
         private readonly string id;
         private readonly Guid effectId;
         private readonly float started=Time.realtimeSinceStartup;
@@ -25,6 +26,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal QuickThrowSession(AbilityContext context,TelekinesisConfig config,TelekinesisTargetAdapter target,Vector3 aim,QuickThrowCombatSettings settings,string inventoryOperation=null)
         {
             this.context=context;this.config=config;this.target=target;
+            objectId=target.View.GetZDO().m_uid;
             var camera=Utils.GetMainCamera();
             if(!camera)throw new InvalidOperationException("Quick Throw camera became unavailable.");
             var ray=camera.ViewportPointToRay(new Vector3(0.5f,0.5f));
@@ -39,9 +41,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             var network=TelekinesisNetworkManager.Current;var lease=network?network.Get(id):null;
             if(ended||!config.Enabled.Value||QuickThrowService.Current?.Available(context.Player)!=true||lease==null
-                ||lease.Phase==TelekinesisPhase.Released||Time.realtimeSinceStartup-started>config.NetworkTimeout.Value
-                ||!target.View||!target.View.IsValid())return Fail();
+                ||lease.Phase==TelekinesisPhase.Released||Time.realtimeSinceStartup-started>config.NetworkTimeout.Value)return Fail();
             if(lease.Phase==TelekinesisPhase.Requesting)return AbilityResult.Succeeded();
+            if(objectId!=lease.Object)
+            {
+                var unit=TelekinesisNetworkObject.Instance(lease.Object);
+                if(unit==null)return AbilityResult.Succeeded(); // Native creation may follow the routed grant.
+                target=unit;objectId=lease.Object;loaded=false;
+            }
+            if(!target.View||!target.View.IsValid())return Fail();
             lease.Diagnostics=diagnostics;lease.Motion=motion;
             var enemy=QuickThrowCombatTargeting.Find(lease.QuickTarget);
             if(enemy)motion.Sample(QuickThrowCombatTargeting.Center(enemy),enemy.GetVelocity(),Time.fixedTime);

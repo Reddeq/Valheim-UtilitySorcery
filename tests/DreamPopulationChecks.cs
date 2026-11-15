@@ -65,7 +65,7 @@ internal static class DreamPopulationChecks
                         && !DreamPopulationPlanner.Reserved(layout,e.room,layout.spawnRoom) && !e.dead
                         && markers.Points(layout,DreamMarkerType.Enemy).Any(p => p.room == e.room && p.id == e.marker
                             && p.position.Equals(e.position) && p.yaw == e.yaw))
-                    && content.enemies.Count>=floor;
+                    && content.enemies.Count>=DreamPopulationPlanner.StageFloor(floor);
                 if (floor == 1) valid &= content.finds.Count(f => f.guaranteed) == 3
                     && content.finds.Any(f => f.guaranteed && f.category == DreamLootCategory.Food && f.tier == 1
                         && DreamLootCatalog.Current.tiers[0].food.Contains(f.prefab))
@@ -100,15 +100,14 @@ internal static class DreamPopulationChecks
                 if (sample == null && content.enemies.Count >= 2 && content.finds.Count > 0) sample = Run(layout,content);
             }
             double rate = (double)occupied/eligible; rates.Add(rate);
-            check(rate>=DreamEnemyCatalog.Current.MarkerChance(floor)-.04
-                && rate<=DreamEnemyCatalog.Current.MarkerChance(floor)+(double)(floor*1000)/eligible+.04,
+            check(Math.Abs((double)(occupied-DreamPopulationPlanner.StageFloor(floor)*1000)/(eligible-DreamPopulationPlanner.StageFloor(floor)*1000)-DreamPopulationPlanner.AdditionalChance(floor))<.04,
                 "1000 seeds: floor="+floor+" eligible="+eligible+" occupied="+occupied+" rate="+rate.ToString("P2")
                 +" enemies="+total+" doubleRooms="+doubleRooms+" finds="+loot+" NPC="+npcs+" maxRetry="+maxRetry);
         }
         timer.Stop();
         System.Console.WriteLine("7000 production layouts and deterministic replays: " + timer.ElapsedMilliseconds + " ms");
-        check(rates.Take(6).Zip(rates.Skip(1),(a,b) => b >= a-.025).All(b => b) && rates[5] > rates[0]+.45,
-            "Observed enemy marker occupancy grows with depth, including the guaranteed floor minimum");
+        check(rates[4]>rates[0]+.3 && rates[5]<rates[4] && rates[6]>rates[5],
+            "Observed enemy marker occupancy resets with the ten-floor stage");
         check(visuals.SetEquals(new[] { "candle", DreamExitPropCatalog.TotemId }) && species.Count == 7 && npcKinds.Count == 3,
             "All approved species, all three encounter kinds and the candle/totem exit pair occur");
         foreach (int seed in new[] {-1,int.MinValue,int.MaxValue})

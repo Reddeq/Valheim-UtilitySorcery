@@ -71,7 +71,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         public virtual bool CanRequest(Player player) => Body && !Body.isKinematic && Body.gameObject.activeInHierarchy
             && View && View.IsValid() && sync && sync.enabled && sync.m_syncPosition
             && sync.m_syncRotation && !Body.GetComponentInParent<Character>()
-            && (!item || (item.m_itemData != null && item.m_itemData.m_stack > 0 && !RecallFlight.Locked(item)));
+            && (!item || (item.m_itemData != null && (item.m_itemData.m_stack > 0 || TelekinesisLaunchCost.ChargedZero(View)) && !RecallFlight.Locked(item)));
 
         public virtual float EffectiveMass(float cargoMultiplier, float passengerMultiplier) =>
             item ? Mathf.Max(Body.mass, item.m_itemData.GetWeight()) : Body.mass;

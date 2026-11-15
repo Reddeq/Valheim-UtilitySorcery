@@ -7,15 +7,28 @@ using Jotunn.Entities;
 using Jotunn.Managers;
 using UnityEngine;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Items;
+using ReddeqsUtilitySorcery.Effects;
+using UnityEngine.Rendering;
 namespace ReddeqsUtilitySorcery.Dreams
 {
     internal sealed class DreamPotion : IDisposable
     {
         private readonly ManualLogSource log;
         private StatusEffect effect;
-        internal DreamPotion(ManualLogSource log)
+        private readonly EarlyProgressionItemVisuals visuals;
+        private Sprite icon;
+        internal static ItemConfig Recipe() => new ItemConfig
+        {
+            Name = SorceryLocalizationKeys.Items.DreamPotionName, Description = SorceryLocalizationKeys.Items.DreamPotionDescription,
+            Amount = 1, Enabled = true, CraftingStation = null,
+            Requirements = new[] { new RequirementConfig(SorceryPrefabIds.Items.TremblingDust, 1),
+                new RequirementConfig("Mushroom", 1), new RequirementConfig("Honey", 1) }
+        };
+        internal DreamPotion(ManualLogSource log, SorceryEffectRegistry effects)
         {
             this.log = log;
+            visuals = new EarlyProgressionItemVisuals(log, effects);
             DreamConfiguration.DirectoryPath = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "UtilitySorcery", "Dreams");
             PrefabManager.OnVanillaPrefabsAvailable += Register;
         }
@@ -24,14 +37,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             try
             {
                 DreamFragments.Register();
-                var item = new CustomItem(SorceryPrefabIds.Items.DreamPotion, "MeadHealthMinor", new ItemConfig
-                {
-                    Name = SorceryLocalizationKeys.Items.DreamPotionName, Description = SorceryLocalizationKeys.Items.DreamPotionDescription, Amount = 1, Enabled = false
-                });
+                var item = new CustomItem(SorceryPrefabIds.Items.DreamPotion, "MeadHealthMinor", Recipe());
                 var shared = item.ItemDrop.m_itemData.m_shared;
                 effect = ScriptableObject.CreateInstance<StatusEffect>();
                 effect.name = SorceryPrefabIds.Effects.Dreaming; effect.m_name = SorceryLocalizationKeys.Effects.DreamingName;
-                effect.m_tooltip = SorceryLocalizationKeys.Items.DreamPotionDescription;
+                effect.m_tooltip = SorceryLocalizationKeys.Effects.DreamingDescription;
                 effect.m_icon = shared.m_icons[0]; effect.m_ttl = DreamSettings.PotionDuration;
                 if (!ItemManager.Instance.AddStatusEffect(new CustomStatusEffect(effect, false))) throw new InvalidOperationException("Dream effect registration rejected.");
                 shared.m_consumeStatusEffect = effect;
@@ -39,15 +49,40 @@ namespace ReddeqsUtilitySorcery.Dreams
                 shared.m_itemType = ItemDrop.ItemData.ItemType.Consumable;
                 shared.m_maxStackSize = 10; shared.m_weight = 0.2f; shared.m_value = 0;
                 shared.m_questItem = false; shared.m_useDurability = false;
+                visuals.Apply(item.ItemPrefab, SorceryPrefabIds.Items.DreamPotion);
                 if (!ItemManager.Instance.AddItem(item)) throw new InvalidOperationException("Dream potion registration rejected.");
-                log.LogInfo("[Dream] Registered potion and Drowsiness without a crafting recipe.");
+                RenderIcon(item);
+                log.LogInfo("[Dream] Registered potion and Drowsiness with an inventory crafting recipe.");
             }
             catch (Exception error) { log.LogError("[Dream] Item registration failed: " + error); }
             finally { PrefabManager.OnVanillaPrefabsAvailable -= Register; }
         }
-        public void Dispose() => PrefabManager.OnVanillaPrefabsAvailable -= Register;
-        // Native inventory/SE ownership is client-side in Valheim. Observe successful
-        // native consumption, rather than duplicating its animation/removal pipeline.
+        private void RenderIcon(CustomItem item)
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || ZNet.instance && ZNet.instance.IsDedicated()) return;
+            // Render the recoloured model, bypassing stale icons cached for this ID.
+            var request = new RenderManager.RenderRequest(item.ItemPrefab) { UseCache = false };
+            try
+            {
+                icon = RenderManager.Instance.Render(request);
+                if (!icon) throw new InvalidOperationException("Potion model render returned no sprite.");
+                item.ItemDrop.m_itemData.m_shared.m_icons = new[] { icon };
+                if (effect) effect.m_icon = icon;
+            }
+            catch (Exception error) { log.LogWarning("[Dream] Potion icon render failed; native icon retained: " + error); }
+        }
+        private static void DestroyIcon(Sprite sprite)
+        {
+            var texture = sprite.texture; UnityEngine.Object.Destroy(sprite);
+            if (texture) UnityEngine.Object.Destroy(texture);
+        }
+        public void Dispose()
+        {
+            PrefabManager.OnVanillaPrefabsAvailable -= Register;
+            visuals.Dispose(); if (icon) DestroyIcon(icon);
+        }
+        // Native inventory/SE ownership is client-side in Valheim. Guard admission
+        // without duplicating the native animation/removal pipeline.
         [HarmonyPatch(typeof(Player), nameof(Player.ConsumeItem))]
         private static class Consumption
         {
@@ -58,11 +93,6 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (manager && manager.CanConsume(__instance)) return true;
                 __result = false;
                 return false;
-            }
-            private static void Postfix(Player __instance, ItemDrop.ItemData item, bool __result)
-            {
-                if (__result && item?.m_dropPrefab && item.m_dropPrefab.name == SorceryPrefabIds.Items.DreamPotion)
-                    DreamRunManager.Current?.Consumed(__instance);
             }
         }
     }

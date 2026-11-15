@@ -38,6 +38,13 @@ namespace ReddeqsUtilitySorcery.Progression
         internal bool SelectPower(Player player, string ability, string modifier, int power) => access.CanOpenTrance(player)
             && Valid(modifier == null ? UpgradeKind.Ability : UpgradeKind.Modifier, ability, modifier)
             && persistence.Update(player, data => Rules.SelectPower(data, ability, modifier, power));
+        internal bool BuySlot(Player player, int expectedCount)
+        {
+            if (busy || lastFrame == Time.frameCount || !access.CanOpenTrance(player)) return false;
+            busy = true; lastFrame = Time.frameCount;
+            try { return persistence.Update(player, data => DreamProgressionEconomy.BuySlot(data, expectedCount)); }
+            finally { busy = false; }
+        }
         internal bool GrantDebugFragments(Player player, long amount) => progression.CanDebug(player) && amount > 0 && amount <= 1000000
             && persistence.Update(player, data =>
             {

@@ -15,10 +15,8 @@ namespace ReddeqsUtilitySorcery.Items
         private readonly ManualLogSource logger;
         private bool registered;
         private readonly EarlyProgressionItemIcons icons;
-        private static ResourceProgressionService progression;
-        internal SorceryDust(ManualLogSource logger, ResourceProgressionService resources)
+        internal SorceryDust(ManualLogSource logger)
         {
-            progression = resources;
             this.logger = logger;
             icons = new EarlyProgressionItemIcons(logger);
             PrefabManager.OnVanillaPrefabsAvailable += Register;
@@ -33,10 +31,8 @@ namespace ReddeqsUtilitySorcery.Items
                     Name = SorceryLocalizationKeys.Items.SorceryDustName,
                     Description = SorceryLocalizationKeys.Items.SorceryDustDescription,
                     Amount = 1,
-                    Enabled = true,
-                    CraftingStation = "piece_workbench",
-                    MinStationLevel = 1,
-                    Requirements = new[] { new RequirementConfig("TrophyGreydwarfShaman", 1) }
+                    Enabled = false,
+                    Requirements = Array.Empty<RequirementConfig>()
                 });
                 var shared = item.ItemDrop.m_itemData.m_shared;
                 var icon = icons.Resolve(SorceryPrefabIds.Items.SorceryDust);
@@ -53,26 +49,24 @@ namespace ReddeqsUtilitySorcery.Items
                 shared.m_useDurability = false;
                 if (!ItemManager.Instance.AddItem(item)) throw new InvalidOperationException("Jotunn rejected Sorcery Dust.");
                 registered = true;
-                logger.LogInfo("Registered Sorcery Dust: workbench recipe using one Greydwarf Shaman trophy.");
+                logger.LogInfo("Registered legacy Sorcery Dust without a crafting recipe.");
             }
             catch (Exception exception) { logger.LogError("Sorcery Dust registration failed: " + exception); }
             finally { PrefabManager.OnVanillaPrefabsAvailable -= Register; }
         }
         public void Dispose()
         {
-            progression = null;
             icons.Dispose();
             PrefabManager.OnVanillaPrefabsAvailable -= Register;
         }
-        // There is no public consumption veto. This existing narrow hook lets the
-        // awakening transaction reject repeated use without native food effects or item loss.
+        // Retain the old consumable prefab safely, without item loss or awakening.
         [HarmonyPatch(typeof(Player), nameof(Player.ConsumeItem))]
         private static class ConsumeHook
         {
             private static bool Prefix(Player __instance, Inventory inventory, ItemDrop.ItemData item, ref bool __result)
             {
                 if (item?.m_dropPrefab == null || item.m_dropPrefab.name != SorceryPrefabIds.Items.SorceryDust) return true;
-                __result = inventory == __instance.GetInventory() && progression != null && progression.Awaken(__instance, item);
+                __result = false; // Legacy item remains loadable, but cannot awaken magic.
                 return false;
             }
         }

@@ -12,12 +12,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal Vector2i Slot;
         internal ItemDrop Drop;
         internal bool Permitted, Recall, Rejected, Resolved, Survived;
+        internal bool PreparationCancelled,AcquireSent,ServerLaunched;
         internal uint Revision;
         internal void Permit(bool recall) { if(Permitted||Rejected)return; Permitted=true;Recall=recall; }
-        internal void Resolve(ZDOID item,uint revision,bool survived,bool recallAuthorized)
+        internal void Resolve(ZDOID item,uint revision,bool survived,bool recallAuthorized,bool launched)
         {
             if(Resolved||!Drop||Drop.GetComponent<ZNetView>().GetZDO()?.m_uid!=item)return;
-            Resolved=true;Revision=revision;Survived=survived;Recall &= recallAuthorized;
+            Resolved=true;Revision=revision;Survived=survived;Recall &= recallAuthorized;ServerLaunched=launched;
         }
         internal void Cancel(InventoryThrowPhase reason=InventoryThrowPhase.Cancelled)
         {
@@ -69,6 +70,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var aimResult=QuickThrowTargeting.Aim(context.Player,target,out var aim);
             if(!aimResult.Success)return aimResult;
             session=new QuickThrowSession(context,config,target,aim,combat,operation.Id);
+            operation.AcquireSent=true;
             return AbilityResult.Succeeded();
         }
         public void Scroll(float direction) { }
@@ -79,7 +81,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             finally
             {
                 if(session?.Launched!=true)
-                {TelekinesisNetworkManager.Current?.Release(operation.Id);operation.Cancel();}
+                {
+                    TelekinesisNetworkManager.Current?.Release(operation.Id);
+                    if(operation.Drop)operation.PreparationCancelled=true;
+                    else operation.Cancel();
+                }
             }
         }
     }
@@ -122,6 +128,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // owner permanently disqualifies this exact operation from Recall.
             if(zdo.GetOwner()!=ZNet.GetUID() && zdo.GetOwner()!=network.ServerPeer)
             {operation.Cancel(InventoryThrowPhase.OwnershipLost);Destroy(this);return;}
+            if(operation.PreparationCancelled && (!operation.AcquireSent ||operation.Rejected ||operation.Resolved&&!operation.ServerLaunched))
+            {
+                if(!view.IsOwner() ||zdo.DataRevision<operation.Revision ||TelekinesisNetworkManager.Locked(zdo.m_uid)!=null
+                    ||TelekinesisNetworkManager.PendingItem(zdo.m_uid))return;
+                ItemDrop.LoadFromZDO(operation.Drop.m_itemData,zdo);
+                // Only the confirmed surviving native object can be recovered.
+                // Never reconstruct it from a remembered prefab or inventory clone.
+                if(Dreams.DreamItemBoundary.CanDrop(operation.Owner,operation.Drop.m_itemData)
+                    &&TelekinesisPermissions.Allowed(operation.Owner.GetPlayerID(),operation.Drop.transform.position,
+                        operation.Owner.transform.position,0.5f))
+                    RecallTransfer.TryTransfer(operation.Owner,operation.Drop,operation.Slot,network.Log,true);
+                operation.Cancel();Destroy(this);return;
+            }
             if(operation.Rejected){operation.Cancel();Destroy(this);return;}
             if(!operation.Resolved)return;
             if(!operation.Survived){operation.Cancel();Destroy(this);return;}

@@ -41,6 +41,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     throw new FormatException("Invalid or foreign dream transaction item.");
             foreach (var item in inventory.GetAllItems())
                 item.m_durability = InventoryDurability(item.m_durability, item.m_shared.m_useDurability);
+            DreamItemProvenance.AcceptSnapshot(inventory, run);
             DreamItemBoundary.Bind(inventory, run, state.inventoryLootRows);
             return inventory;
         }
@@ -65,7 +66,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (amount < 1 || prototype?.m_shared == null || prototype.m_shared.m_maxStackSize < 1) throw new InvalidOperationException("Invalid dream item quantity.");
             var item = prototype.Clone(); item.m_stack = Math.Min(amount, item.m_shared.m_maxStackSize); item.m_quality = 1;
             item.m_equipped = false; item.m_durability = item.GetMaxDurability();
-            item.m_customData[DreamItemBoundary.ItemTag] = run;
+            if (!DreamItemProvenance.Establish(item, run, "authorized-reward", true) || !DreamItemProvenance.Complete(item, run))
+                throw DreamItemProvenance.Rejected(item, run, "grant", "conflicting-reward-tag");
             if (!inventory.CanAddItem(item, amount)) return false;
             while (amount > 0)
             {
@@ -154,7 +156,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     : !Grant(items, run.id, offer.prefab, offer.amount)) || !Pay(items, offer.price)) return false;
                 SaveInventory(items, state); offer.sold = true; return true;
             }
-            var find = run.content.finds.Concat(DreamFragments.Drops(run.content)).FirstOrDefault(f => f.id == target);
+            var find = DreamFloorContent.AllFinds(run.content).FirstOrDefault(f => f.id == target);
             if ((operation != "loot" && operation != "sell") || find == null || find.taken || !Near(run, find.position, position) || !Near(run, find.position, state.position)) return false;
             var inventory = Decode(state, run.id);
             var duplicate = operation == "loot" && Gear(find) ? Duplicate(inventory, find.prefab) : null;

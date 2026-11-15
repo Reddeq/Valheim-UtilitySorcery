@@ -33,7 +33,7 @@ namespace ReddeqsUtilitySorcery.Progression
                     if (repaired) logger.LogWarning("Recovered scalar-only 0.2.0 Sorcery progression; Slot 1 restored.");
                 }
                 else data = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
-                if (data == null || (data.version != 1 && data.version != 2 && data.version != 3 && data.version != 4 && data.version != PlayerSorceryData.CurrentVersion))
+                if (data == null || data.version < 1 || data.version > PlayerSorceryData.CurrentVersion)
                     throw new FormatException("Unsupported progression version.");
                 if (data.version == 1) SorceryProgression.MigrateVersionOne(data);
                 if (data.version == 2) SorceryProgression.MigrateVersionTwo(data);
@@ -41,6 +41,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (data.version == 3) SorceryProgression.MigrateVersionThree(data);
                 Validate(data);
                 if (data.version == 4) SorceryProgression.MigrateVersionFour(data);
+                Validate(data);
+                if (data.version == 5) SorceryProgression.MigrateVersionFive(data);
                 Validate(data);
             }
             catch (Exception exception)
@@ -53,12 +55,12 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         internal static void Validate(PlayerSorceryData data)
         {
-            if (data == null || data.version != 3 && data.version != 4 && data.version != PlayerSorceryData.CurrentVersion)
+            if (data == null || data.version != 3 && data.version != 4 && data.version != 5 && data.version != PlayerSorceryData.CurrentVersion)
                 throw new FormatException("Unsupported progression version.");
             if (data.version >= 4)
             {
                 if (data.capacityUpgrades < 0 || data.regenUpgrades < 0
-                    || data.fragments < 0 || data.capacityFragmentsSpent < 0 || data.regenFragmentsSpent < 0)
+                    || data.fragments < 0 || data.capacityFragmentsSpent < 0 || data.regenFragmentsSpent < 0 || data.slotFragmentsSpent < 0)
                     throw new FormatException("Invalid Concentration progression.");
             }
             if (double.IsNaN(data.passiveDefensiveShiftCooldownUntil) || double.IsInfinity(data.passiveDefensiveShiftCooldownUntil)
@@ -93,6 +95,17 @@ namespace ReddeqsUtilitySorcery.Progression
                 var receipts = new HashSet<string>();
                 foreach (var id in data.dreamRewardReceipts)
                     if (!Guid.TryParseExact(id, "N", out _) || !receipts.Add(id)) throw new FormatException("Invalid dream payout receipts.");
+            }
+            if (data.dreamBossReceipts != null)
+            {
+                var receipts = new HashSet<string>();
+                foreach (var receipt in data.dreamBossReceipts)
+                    if (receipt == null || !Dreams.DreamBossRewards.ValidId(receipt.id) || !receipts.Add(receipt.id)
+                        || float.IsNaN(receipt.target) || float.IsInfinity(receipt.target)
+                        || float.IsNaN(receipt.from) || float.IsInfinity(receipt.from) || receipt.from < 0 || receipt.from >= 100
+                        || receipt.target < 0 || receipt.target > 100 || receipt.skill == 0 && (receipt.target != 0 || receipt.from != 0)
+                        || receipt.skill != 0 && receipt.target != Math.Min(100, receipt.from + 1) || receipt.unlock && receipt.skill != 0)
+                        throw new FormatException("Invalid dream boss receipt.");
             }
         }
         private static void ValidateLevel(int level, int power, long spent, bool legacy)
@@ -151,7 +164,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (player.m_customData.TryGetValue(SorcerySaveKeys.Progression, out var original))
                 {
                     var originalVersion = SorceryDataCodec.Deserialize(original, out _).version;
-                    var backup = originalVersion == 4 ? SorcerySaveKeys.ProgressionV4Backup : SorcerySaveKeys.ProgressionBackup;
+                    var backup = originalVersion == 5 ? SorcerySaveKeys.ProgressionV5Backup
+                        : originalVersion == 4 ? SorcerySaveKeys.ProgressionV4Backup : SorcerySaveKeys.ProgressionBackup;
                     if (originalVersion < PlayerSorceryData.CurrentVersion && !player.m_customData.ContainsKey(backup))
                         player.m_customData[backup] = original;
                 }

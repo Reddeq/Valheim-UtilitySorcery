@@ -94,7 +94,7 @@ internal static class QuickThrowChecks
         check(Calls(Method("TelekinesisServer","QuickAllowed"),"TelekinesisServer","PlayerAllowed"),"Quick Throw: server checks native identity and published progression with server configuration");
         var available=Method("QuickThrowService","Available");
         foreach(var gate in new[]{"IsAwakened","AbilityAssigned","SelectedAbility","ModifierEnabled"})
-            check(Calls(available,"SorceryPersistence",gate),"Quick Throw: actual availability retains progression gate "+gate);
+            check(Calls(gate=="SelectedAbility"?available:Method("QuickThrowService","Enabled"),"SorceryPersistence",gate),"Quick Throw: actual availability retains progression gate "+gate);
         check(Method("SorceryInput","Update").Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="IsSitting")
             &&Calls(Method("SorceryInput","Update"),"SorceryUI","Open"),"Quick Throw: sitting retains immediate trance route");
         using(var native=ModuleDefinition.ReadModule(typeof(Player).Assembly.Location))

@@ -66,6 +66,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (objects.TryGetValue(objectId, out var owner) && owner == session) objects.Remove(objectId);
             if (players.TryGetValue(peer, out owner) && owner == session) players.Remove(peer);
         }
+        public bool Retarget(string previous,string next,string session)
+        {
+            if(string.IsNullOrEmpty(next)||objects.ContainsKey(next)
+                ||!objects.TryGetValue(previous,out var current)||current!=session)return false;
+            objects.Add(next,session);objects.Remove(previous);return true;
+        }
         // A Quick Throw no longer occupies the player's holding slot once its
         // flight is confirmed. Its object reservation survives until settlement.
         public void ReleasePlayer(long peer,string session)

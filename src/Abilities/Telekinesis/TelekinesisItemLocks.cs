@@ -15,7 +15,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (RecallFlight.Locked(item)) return true;
             if (item && item.m_itemData.m_stack <= 0) return true;
             var view = item ? item.GetComponent<ZNetView>() : null;
-            return view && view.IsValid() && (TelekinesisNetworkManager.Locked(view.GetZDO().m_uid) != null
+            return view && view.IsValid() && (view.GetZDO().GetBool(Core.SorceryZdoKeys.Telekinesis.Spent,false)
+                ||TelekinesisNetworkManager.Locked(view.GetZDO().m_uid) != null
                 || TelekinesisNetworkManager.PendingItem(view.GetZDO().m_uid));
         }
         [HarmonyPatch(typeof(ItemDrop), nameof(ItemDrop.CanPickup))]
@@ -67,6 +68,21 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private static class Reloaded
         {
             private static void Postfix(ItemDrop __instance) { if (TelekinesisNetworkManager.Current) TelekinesisNetworkManager.Current.CorrectLoadedItem(__instance); }
+        }
+        [HarmonyPatch(typeof(ItemDrop), "SlowUpdate")]
+        private static class SpentDrop
+        {
+            private static bool Prefix(ItemDrop __instance)
+            {
+                var view=__instance.GetComponent<ZNetView>();
+                if(!view || !view.IsValid() || !view.IsOwner())return true;
+                var zdo=view.GetZDO();
+                // A world saved/unloaded after expenditure must never resurrect
+                // a consumed unit. Active flights retain their physical shell.
+                if(!zdo.GetBool(Core.SorceryZdoKeys.Telekinesis.Spent,false)
+                    ||TelekinesisNetworkManager.Locked(zdo.m_uid)!=null)return true;
+                ZNetScene.instance.Destroy(__instance.gameObject);return false;
+            }
         }
         // Native ZDOMan/ClaimOwnership would otherwise steal physics during a live lease.
         // ZDO replication uses SetOwnerInternal and is deliberately left untouched.

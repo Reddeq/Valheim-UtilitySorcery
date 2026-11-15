@@ -73,6 +73,7 @@ namespace ReddeqsUtilitySorcery.Localization
         public static class Effects
         {
             public const string DreamingName = "$reddequs_effect_dreaming_name";
+            public const string DreamingDescription = "$reddequs_effect_dreaming_description";
             public const string OffensiveShiftBuffDescription = "$reddequs_modifier_offensive_shift_buff_description";
         }
 
@@ -93,13 +94,24 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Messages
         {
+            public const string AbilityDiscovered = "$reddequs_message_ability_discovered";
             public const string ProgressionAwakened = "$reddequs_message_progression_awakened";
             public const string ProgressionResourcesMissing = "$reddequs_message_progression_resources_missing";
         }
 
         public static class Dreams
         {
+            public const string AwakeningThought = "$reddequs_dream_awakening_thought";
             public const string MerchantName = "$reddequs_dream_merchant_name";
+            public const string MerchantBrowse = "$reddequs_dream_merchant_browse";
+            public const string MerchantBuy = "$reddequs_dream_merchant_buy";
+            public const string MerchantPrice = "$reddequs_dream_merchant_price";
+            public const string MerchantNoCoins = "$reddequs_dream_merchant_no_coins";
+            public const string MerchantFull = "$reddequs_dream_merchant_full";
+            public const string MerchantNoChange = "$reddequs_dream_merchant_no_change";
+            public const string MerchantBusy = "$reddequs_dream_merchant_busy";
+            public const string MerchantUnavailable = "$reddequs_dream_merchant_unavailable";
+            public const string MerchantSold = "$reddequs_dream_merchant_sold";
             public const string CraftsmanName = "$reddequs_dream_craftsman_name";
             public const string FragmentName = "$reddequs_dream_fragment_name";
             public const string FragmentDescription = "$reddequs_dream_fragment_description";
@@ -151,6 +163,7 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string ProgressionNext = "$reddequs_ui_progression_next";
             public const string ProgressionLimit = "$reddequs_ui_progression_limit";
             public const string ProgressionBuy = "$reddequs_ui_progression_buy";
+            public const string ProgressionBuySlot = "$reddequs_ui_progression_buy_slot";
             public const string ProgressionCapacity = "$reddequs_ui_progression_capacity";
             public const string ProgressionRegen = "$reddequs_ui_progression_regen";
             public const string ProgressionPreview = "$reddequs_ui_progression_preview";
@@ -236,6 +249,10 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string SlotAssignment = "$reddequs_ui_slot_assignment";
             public const string TranceAbilities = "$reddequs_ui_trance_abilities";
             public const string TranceAssign = "$reddequs_ui_trance_assign";
+            public const string TranceClearSlot = "$reddequs_ui_trance_clear_slot";
+            public const string TranceBuySlot = "$reddequs_ui_trance_buy_slot";
+            public const string TrancePreviousSlot = "$reddequs_ui_trance_previous_slot";
+            public const string TranceChooseAbility = "$reddequs_ui_trance_choose_ability";
             public const string TranceAssigned = "$reddequs_ui_trance_assigned";
             public const string TranceAssignHint = "$reddequs_ui_trance_assign_hint";
             public const string TranceCancel = "$reddequs_ui_trance_cancel";

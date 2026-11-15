@@ -44,6 +44,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return direction * Math.Max(0, Math.Min(power, available));
         }
 
+        // Compatibility helpers for previously compiled callers. The production
+        // damage/expense pipeline uses TelekinesisThrowDamage and LaunchCost.
         public static float Damage(float mass, float speed, float multiplier, float exponent, float minimumSpeed, float cap)
         {
             if (!TelekinesisBalance.Finite(mass) || !TelekinesisBalance.Finite(speed) || mass <= 0 || speed < minimumSpeed) return 0;

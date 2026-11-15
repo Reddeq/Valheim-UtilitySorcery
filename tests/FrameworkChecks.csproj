@@ -42,6 +42,7 @@
     <EmbeddedResource Include="Fixtures/DreamCatalog-v1.json" LogicalName="DreamCatalog-v1.json" />
     <EmbeddedResource Include="Fixtures/DreamFloor-*.json" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Fixtures/DreamRun-v*.json" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Fixtures/TelekinesisThrowItems.json" LogicalName="TelekinesisThrowItems.json" />
     <ProjectReference Include="../ReddeqsUtilitySorcery.csproj" />
     <!-- Friend access runs pure internal logic from the shipped DLL, without compiling copies. -->
   </ItemGroup>

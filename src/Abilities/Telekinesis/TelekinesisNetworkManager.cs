@@ -21,6 +21,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly Dictionary<ZDOID, uint> corrections = new Dictionary<ZDOID, uint>();
         private readonly Dictionary<ZDOID, long> resultOrder = new Dictionary<ZDOID, long>();
         private readonly Dictionary<string,InventoryQuickThrowOperation> inventoryOperations = new Dictionary<string,InventoryQuickThrowOperation>();
+        private readonly Dictionary<string,QuickThrowWorldSplit> worldSplits=new Dictionary<string,QuickThrowWorldSplit>();
         internal bool InventoryPending
         {
             get
@@ -206,9 +207,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         if(inventoryOperations.TryGetValue(id,out var permitted))permitted.Permit(recall);
                         break;
                     case TelekinesisMessage.InventoryResolved:
-                        var inventoryObject=p.ReadZDOID();var inventoryRevision=p.ReadLong();var survived=p.ReadBool();var recallAuthorized=p.ReadBool();
+                        var inventoryObject=p.ReadZDOID();var inventoryRevision=p.ReadLong();var survived=p.ReadBool();var recallAuthorized=p.ReadBool();var inventoryLaunched=p.ReadBool();
                         if(inventoryRevision>=0&&inventoryRevision<=uint.MaxValue&&inventoryOperations.TryGetValue(id,out var resolved))
-                            resolved.Resolve(inventoryObject,(uint)inventoryRevision,survived,recallAuthorized);
+                            resolved.Resolve(inventoryObject,(uint)inventoryRevision,survived,recallAuthorized,inventoryLaunched);
                         break;
                     case TelekinesisMessage.Lease:
                         var lease = TelekinesisLease.Read(p);
@@ -223,7 +224,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         { lease.HeldSeconds = Mathf.Max(lease.HeldSeconds, old.HeldSeconds); lease.ConcentrationSpent = Mathf.Max(lease.ConcentrationSpent, old.ConcentrationSpent); }
                         Leases[lease.Id] = lease;
                         if (lease.Phase == TelekinesisPhase.Released)
-                        { lease.Diagnostics?.Finish("LeaseEndedWithoutConfirmedHit");released.Add(lease.Id); localRequests.Remove(lease.Id); receipts.Remove(lease.Id); }
+                        { lease.Diagnostics?.Finish("LeaseEndedWithoutConfirmedHit");released.Add(lease.Id); localRequests.Remove(lease.Id); receipts.Remove(lease.Id);worldSplits.Remove(lease.Id); }
                         // Existing authoritative data only; the cosmetic bus isolates subscriber failures.
                         Effects.AbilityEffectEvents.Emit(Effects.AbilityEffectKind.TelekinesisStateChanged, null, AbilityIds.Telekinesis);
                         break;
@@ -232,6 +233,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         Get(id)?.ReceiveResumeResult(resumeOrder, resumeAccepted);
                         break;
                     case TelekinesisMessage.Prepare: Prepare(id); break;
+                    case TelekinesisMessage.LaunchCharge: ChargeLaunch(id,p); break;
+                    case TelekinesisMessage.SplitPrepare: SplitWorld(id,p.ReadInt()); break;
                     case TelekinesisMessage.NearResult:
                         var nearSuccess=p.ReadBool();var nearReason=p.ReadString();var nearPoint=p.ReadVector3();
                         var nearLease=Get(id);if(nearSuccess)nearLease?.Diagnostics?.Mark(nearPoint);
@@ -280,9 +283,45 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             Send(ServerPeer, TelekinesisMessage.Prepared, id, p => { p.Write(okay); p.Write(bytes); p.Write((long)revision); }, false);
         }
+        private void ChargeLaunch(string id,ZPackage packet)
+        {
+            var count=packet.ReadInt();var quality=packet.ReadInt();var durability=packet.ReadSingle();
+            var lease=Get(id);var target=lease!=null?TelekinesisNetworkObject.Instance(lease.Object):null;
+            if(lease==null || lease.Phase!=TelekinesisPhase.Launched || lease.Peer!=ZNet.GetUID()
+                ||target==null || !target.View.IsOwner())return;
+            var drop=target.Body.GetComponent<ItemDrop>();if(!drop)return;
+            var zdo=target.View.GetZDO();var data=drop.m_itemData;
+            var charged=zdo.GetString(SorceryZdoKeys.Telekinesis.CommittedLease,"")==id;
+            if(!charged && data.m_stack==count && data.m_quality==quality && data.m_durability==durability)
+            {
+                // The server authorized this exact snapshot. Persist the receipt with
+                // the native item, before acknowledging; duplicate RPCs cannot charge twice.
+                var destroy=TelekinesisLaunchCost.Apply(data);
+                zdo.Set(SorceryZdoKeys.Telekinesis.CommittedLease,id);
+                zdo.Set(SorceryZdoKeys.Telekinesis.Spent, destroy);
+                TelekinesisLaunchCost.Save(data,zdo);charged=true;
+            }
+            if(!charged)return;
+            ZDOMan.instance.ForceSendZDO(zdo.m_uid);
+            Send(ServerPeer,TelekinesisMessage.LaunchCharged,id,p=>p.Write((long)zdo.DataRevision),false);
+        }
+        private void SplitWorld(string id,int count)
+        {
+            var lease=Get(id);
+            if(lease==null || lease.Phase!=TelekinesisPhase.Requesting || !lease.Quick)return;
+            if(!worldSplits.TryGetValue(id,out var split))
+            {
+                // Register BEFORE native factory callbacks to close reentrant creation.
+                split=new QuickThrowWorldSplit();worldSplits.Add(id,split);
+                try {split.Execute(lease,count);}
+                catch(Exception error){Log.LogError("Quick Throw world split stopped; preserving committed world items: "+error);}
+            }
+            Send(ServerPeer,TelekinesisMessage.SplitPrepared,id,p=>
+            {p.Write(split.Committed);p.Write(split.Child);p.Write((long)split.SourceRevision);p.Write((long)split.ChildRevision);},false);
+        }
         private void ApplyDamage(string id, ZPackage p)
         {
-            var sequence = p.ReadInt(); var targetId = p.ReadZDOID(); var point = p.ReadVector3(); var normal = p.ReadVector3(); var damage = p.ReadSingle();
+            var sequence = p.ReadInt(); var targetId = p.ReadZDOID(); var point = p.ReadVector3(); var normal = p.ReadVector3(); var damage = TelekinesisThrowDamage.Read(p);
             var lease = Get(id);
             if (lease == null || lease.Phase == TelekinesisPhase.Released) return;
             if (!receipts.TryGetValue(id, out var known)) receipts[id] = known = new Dictionary<int, bool>();
@@ -326,6 +365,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             foreach(var operation in new List<InventoryQuickThrowOperation>(inventoryOperations.Values))operation.Cancel();
             inventoryOperations.Clear();
+            worldSplits.Clear();
             TelekinesisImpactHandler.StopAll();
             server = null; router = null; epoch = null;
             Leases.Clear(); receipts.Clear(); localRequests.Clear(); ended.Clear(); released.Clear(); corrections.Clear(); resultOrder.Clear();

@@ -70,7 +70,8 @@ internal static class DreamNpcVisualChecks
             "Hidden/destroyed NPCs dispose their graphs; re-enabled NPCs rebuild playback");
         var content = mod.MainModule.Types.Single(t => t.Name == "DreamContentView").Methods.Single(m => m.Name == "CreateEncounter");
         check(Calls(content).Any(m => m.Name == "Create" && m.DeclaringType.Name == "DreamNpcVisual")
-            && Calls(content).Count(m => m.Name == "AddComponent" && (m.FullName.Contains("DreamMerchant") || m.FullName.Contains("DreamCraftsman"))) == 2,
+            && Calls(content).Count(m => m.Name == "AddComponent" && m is GenericInstanceMethod generic
+                && new[] { "DreamMerchant", "DreamCraftsman" }.Contains(generic.GenericArguments.Single().Name)) == 2,
             "NPC visual replacement retains both existing interaction components");
         var ui = mod.MainModule.Types.Single(t => t.Name == "DreamEncounterUI").Methods.Single(m => m.Name == "Render");
         check(Calls(ui).Any(m => m.Name == "NameToken") && !ui.Body.Instructions.Any(i => i.Operand is string s

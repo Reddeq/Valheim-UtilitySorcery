@@ -18,6 +18,11 @@ namespace ReddeqsUtilitySorcery.Dreams
             Journal = File.Exists(path) ? DreamCodec.Decode<DreamRunJournal>(File.ReadAllText(path)) : new DreamRunJournal { world = ZNet.instance.GetWorldUID() };
             Validate(Journal);
             if (Journal.world != ZNet.instance.GetWorldUID()) throw new InvalidDataException("Dream journal belongs to another world.");
+            if (Journal.version == 1)
+            {
+                if (!File.Exists(path + ".v1.bak")) File.Copy(path, path + ".v1.bak");
+                Journal.version = 2; // Historical completed challenges do not mint new rewards.
+            }
             Floors = new DreamFloorManager();
             var liveRuns = new HashSet<string>(); foreach (var run in Journal.runs) liveRuns.Add(run.id);
             Floors.CleanOrphans(liveRuns);
@@ -44,11 +49,11 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void Transaction(Action mutation)
         {
             var before = DreamCodec.Copy(Journal);
-            try { mutation(); Save(); } catch { Journal = before; throw; }
+            try { mutation(); DreamBossRewards.Collect(Journal); Save(); } catch { Journal = before; throw; }
         }
         internal static void Validate(DreamRunJournal journal)
         {
-            if (journal == null || journal.version != 1 || journal.world == 0 || journal.runs == null || journal.assignments == null)
+            if (journal == null || journal.version < 1 || journal.version > 2 || journal.world == 0 || journal.runs == null || journal.assignments == null)
                 throw new InvalidDataException("Unsupported dream world journal; source preserved.");
             var owners = new HashSet<long>(); var slots = new HashSet<int>();
             foreach (var a in journal.assignments)
@@ -67,6 +72,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                 DreamPersistence.ValidateRun(run);
                 if (run.world != journal.world || !owners.Add(run.player) || !ids.Add(run.id)
                     || !journal.assignments.Exists(a => a.player == run.player && a.slot == run.slot)) throw new InvalidDataException("Foreign/duplicate run or assignment.");
+            }
+            var rewards = new HashSet<string>();
+            foreach (var reward in journal.bossRewards ?? new List<DreamBossReward>())
+            {
+                DreamBossRewards.Validate(reward);
+                if (!rewards.Add(reward.id)) throw new InvalidDataException("Duplicate dream boss reward.");
             }
         }
     }

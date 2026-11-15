@@ -281,7 +281,7 @@ internal static class QuickThrowCombatChecks
         check(Calls(Method("TelekinesisServer","TryNearImpact"),"TelekinesisPermissions","Allowed")
             &&Calls(Method("TelekinesisServer","TryNearImpact"),"QuickThrowCombatTargeting","ServerTarget")
             &&Calls(Method("TelekinesisNetworkManager","ApplyDamage"),"TelekinesisDamagePolicy","TryDamage")
-            &&Calls(Method("TelekinesisServer","Receipt"),"TelekinesisServer","Commit"),"Quick 062: current hostility/PvP/wards, native damage recipient and stack/wear settlement remain in force");
+            &&Calls(Method("TelekinesisServer","CompleteLaunch"),"TelekinesisServer","ItemResult"),"Quick 062: current hostility/PvP/wards, native damage recipient and stack/wear settlement remain in force");
         check(Method("TelekinesisServer","Receive").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="NearAttempted")
             &&Method("QuickThrowNearMiss","Contact").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="TargetOwner"),"Quick 062: duplicate near requests and target ownership discontinuities are explicitly rejected");
         check(Calls(Method("TelekinesisNetworkManager","Update"),"QuickThrowService","Publish"),"Quick 062: availability flag is republished periodically, not only at the first throw");
@@ -363,7 +363,8 @@ internal static class QuickThrowCombatChecks
         leasePacket.ReadString();leasePacket.ReadZDOID();leasePacket.ReadZDOID();leasePacket.ReadLong();leasePacket.ReadLong();
         check(leasePacket.ReadInt()==100,"Network: lease packet transmits validated power before phase");
         leasePacket.ReadInt();leasePacket.ReadInt();leasePacket.ReadSingle();leasePacket.ReadSingle();leasePacket.ReadBool();
-        leasePacket.ReadSingle();leasePacket.ReadSingle();leasePacket.ReadLong();leasePacket.ReadBool();
+        leasePacket.ReadSingle();leasePacket.ReadSingle();leasePacket.ReadLong();
+        leasePacket.ReadBool();leasePacket.ReadInt();leasePacket.ReadSingle();leasePacket.ReadBool();
         for(var i=0;i<4;i++)leasePacket.ReadSingle();leasePacket.ReadVector3();
         settingsType.GetMethod("Read",flags).Invoke(null,new object[]{leasePacket});
         var wireId=leasePacket.ReadZDOID();leasePacket.ReadVector3();var wireReason=leasePacket.ReadString();

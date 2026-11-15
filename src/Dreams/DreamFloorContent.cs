@@ -33,10 +33,13 @@ namespace ReddeqsUtilitySorcery.Dreams
         [DataMember(EmitDefaultValue = false)] public int enemyTableVersion;
         [DataMember(EmitDefaultValue = false)] public List<DreamEnemy> enemies;
         [DataMember(EmitDefaultValue = false)] public List<DreamFind> fragmentDrops;
+        [DataMember(EmitDefaultValue = false)] public List<DreamFind> enemyDrops;
         [DataMember(EmitDefaultValue = false)] public DreamChallenge challenge;
         [DataMember(EmitDefaultValue = false)] public bool nextTierRolled;
-        internal static int OperationLimit(DreamFloorContent content) => content.version >= 5
-            ? 512 + content.finds.Count + (content.enemies?.Count ?? 0) : 512;
+        internal static IEnumerable<DreamFind> AllFinds(DreamFloorContent content)
+            => (content?.finds ?? Enumerable.Empty<DreamFind>()).Concat(DreamFragments.Drops(content)).Concat(DreamEnemyLoot.Drops(content));
+        internal static int OperationLimit(DreamFloorContent content) => (content.version >= 5
+            ? 512 + content.finds.Count + (content.enemies?.Count ?? 0) : 512) + (content.enemyDrops?.Count ?? 0);
         internal static void Validate(DreamFloorContent content, DreamFloorLayout layout)
         {
             if (content == null)
@@ -90,6 +93,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             DreamEncounter.Validate(content.encounter, layout, content.placed, content.technology == 0 ? 5 : content.technology);
             DreamEnemyCatalog.ValidateSaved(content, layout);
             DreamFragments.Validate(content, layout);
+            DreamEnemyLoot.Validate(content, layout);
             if (layout.generator >= 10 && content.encounter != null && content.finds.Any(f => layout.generator>=13
                 ? DreamPopulationPlanner.Reserved(layout,f.room,content.encounter.room) : f.room==content.encounter.room))
                 throw new InvalidDataException("Loot in a reserved dream NPC room.");

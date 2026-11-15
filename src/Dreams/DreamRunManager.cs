@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using BepInEx.Logging;
 using HarmonyLib;
 using ReddeqsUtilitySorcery.Core;
@@ -37,6 +38,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         private Audio.SorceryAudioRegistry candleAudio;
         private AudioSource candleSound;
         private bool candleSoundFailed;
+        private float nextRewardPoll;
+        private string rewardRequest;
         private void BeginLoadProfile()
         {
             if (!DreamPreparationProfile.Enabled) return;
@@ -51,6 +54,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal string RunId => context?.DreamItemsInstalled == true ? run?.id : null;
         internal int Floor => run?.floor ?? 0;
         internal DreamSpawnScope.Stamp SpawnStamp => RunId != null ? DreamSpawnScope.Stamp.FromRun(run) : default;
+        internal DreamSpawnScope.Stamp CharacterStamp(Player local) => DreamCharacterContext.IsDreamInventory(local)
+            && DreamCharacterContext.Current.RunId == run?.id ? DreamSpawnScope.Stamp.FromRun(run) : default;
         internal int Revision => run?.revision ?? 0;
         internal DreamRun NavigationRun => run;
         internal bool NavigationTracks => CanUseContent && !entering && DreamCombatState.Enabled(RunId,Floor,Revision);
@@ -194,6 +199,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                     Request(run?.state == DreamRunState.DeathPending ? "death" : "hello");
                 }
                 if (!initialized && pending == null && Time.realtimeSinceStartup >= nextRetry) Request("hello");
+                if (initialized && Time.realtimeSinceStartup >= nextRewardPoll && progression.CanWrite(player))
+                    PollBossReward();
                 if (Time.realtimeSinceStartup >= nextPermit)
                 {
                     nextPermit = Time.realtimeSinceStartup + 0.2f;
@@ -293,6 +300,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             context = null; Teleport.Release(); router = null; server = null; player = null; run = null;
             entering = returning = initialized = brokenArchive = settlementAuthorized = checkpointFailed = retryFinish = contentPending = false; ClearRequest();
+            rewardRequest = null; nextRewardPoll = 0;
         }
         internal bool RequestBed(Bed source, Player local)
         {
@@ -307,8 +315,6 @@ namespace ReddeqsUtilitySorcery.Dreams
             bed = source;
             Request("enter", p => { p.Write(view.GetZDO().m_uid); p.Write(false); }); return true;
         }
-        internal void Consumed(Player local)
-        { if (PlayerAuthority.IsLocalOwner(local)) Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.Ready); }
         private void Request(string operation, Action<ZPackage> body = null, float sendDelay = 0)
         {
             if (router == null || !player || pending != null) return;
@@ -353,6 +359,14 @@ namespace ReddeqsUtilitySorcery.Dreams
             try
             {
                 var operation = package.ReadString(); var request = package.ReadString();
+                if (operation == "bossReward")
+                {
+                    if (request != rewardRequest) return;
+                    rewardRequest = null;
+                    string saved = package.ReadString();
+                    if (saved.Length > 0) ReceiveBossReward(DreamCodec.Decode<DreamBossReward>(saved));
+                    return;
+                }
                 if(operation=="passage")
                 {
                     var id=package.ReadString();var revision=package.ReadInt();var floor=package.ReadInt();
@@ -412,7 +426,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                         || !received.content.operations.Contains(request)) throw new InvalidOperationException("Mismatched dream operation receipt.");
                     var pickup = DreamPickupFeedback.ConfirmedFind(run, received, request, contentOperation, contentTarget);
                     var sold = contentOperation == "sell" && !run.content.operations.Contains(request)
-                        ? run.content.finds.Find(f => f.id == contentTarget && !f.taken) : null;
+                        ? DreamFloorContent.AllFinds(run.content).FirstOrDefault(f => f.id == contentTarget && !f.taken) : null;
                     var offer = contentOperation == "buy" ? run.content.encounter?.offers.Find(o => o.id == contentTarget) : null;
                     var duplicate = pickup != null && DreamContentTransactions.Gear(pickup)
                         ? DreamContentTransactions.Duplicate(player.GetInventory(), pickup.prefab)
@@ -420,11 +434,17 @@ namespace ReddeqsUtilitySorcery.Dreams
                     bool improved = DreamContentTransactions.CanImproveDuplicate(duplicate, run.id);
                     bool repaired = contentOperation == "repair" || improved && duplicate.m_quality >= duplicate.m_shared.m_maxQuality;
                     bool upgraded = improved && !repaired;
+                    var beforePurchase = run;
                     // Server checkpoint is durable already. If local installation fails,
                     // return without uploading the old inventory; resume uses the journal.
                     context.InstallEconomyInventory(received.character);
                     DreamPersistence.Store(player, received); run = received;
                     contentPending = false; Teleport.Release(); nextSave = Time.realtimeSinceStartup + 5;
+                    if (contentOperation == "buy")
+                    {
+                        try { DreamMerchantDisplay.ConfirmPurchase(beforePurchase, received, request, contentTarget); }
+                        catch (Exception e) { log.LogWarning("[DreamMerchant] Purchase presentation failed: " + e); }
+                    }
                     if (sold != null) Message(Localization.SorceryLocalization.Format(Localization.SorceryLocalizationKeys.Dreams.SoldFind,
                         DreamContentTransactions.Sale(sold)));
                     if (repaired) Message(Localization.SorceryLocalizationKeys.Dreams.RepairedItem);
@@ -439,6 +459,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 }
                 MergePreparedCheckpoint(received, run);
                 run = received; initialized = true;
+                if (run.confirmed && operation != "active") ConfirmAwakening(false);
                 if (operation == "created") { DreamPersistence.Store(player, run); log.LogInfo("[DreamRun] Test floor created: " + run.id); return; }
                 if (operation == "scheduled")
                 { DreamPersistence.Store(player, run); log.LogInfo("[DreamRun] Next floor kind=" + run.nextFloorKind + "; use the floor vegvisir for the normal saved transition."); return; }
@@ -464,6 +485,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 {
                     if (entering && !Teleport.Ready(true)) { SuspendAndReturn(false); return; }
                     entering = false; run.state = DreamRunState.Active; run.confirmed = true;
+                    ConfirmAwakening(true);
                     context?.ConsumePermit();
                     DreamPersistence.Store(player, run);
                     // No grant exists yet: finish all fallible installation before
@@ -471,7 +493,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     RestoreDescent(); Teleport.Release();
                     loadProfile?.Finish(true); loadProfile = null;
                     Request("combatReady",p=>p.Write(Teleport.Room));
-                    nextSave = Time.realtimeSinceStartup + 5; Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.SessionEntered); return;
+                    nextSave = Time.realtimeSinceStartup + 5; return;
                 }
                 if (operation == "settle")
                 {
@@ -486,12 +508,112 @@ namespace ReddeqsUtilitySorcery.Dreams
                 }
             }
             catch (Exception e)
-            { log.LogError("[DreamRun] Response failed; retaining recovery checkpoint: " + e); if (context != null) SuspendAndReturn(!contentPending); }
+            {
+                log.LogError("[DreamRun] Response failed; retaining recovery checkpoint: " + e);
+                if (context != null) SuspendAndReturn(!contentPending);
+                else if (DreamCharacterContext.Current == null && !returning && !Teleport.InFlight)
+                {
+                    // Enter can fail before installing a context. The ordinary
+                    // character is still intact and needs no return teleport.
+                    bedEntry.Stop(); entering = false; ClearRequest();
+                    RestoreDescent(); loadProfile?.Finish(false); loadProfile = null;
+                    Teleport.Release();
+                    if (run?.state == DreamRunState.Entering) Request("suspend");
+                }
+            }
         }
         private static int SelectedSlot()
         {
             var bar = UnityEngine.Object.FindFirstObjectByType<HotkeyBar>();
             return bar ? Mathf.Clamp(AccessTools.FieldRefAccess<HotkeyBar, int>("m_selected")(bar), 0, 7) : 0;
+        }
+        private void ConfirmAwakening(bool notify)
+        {
+            var data = progression.Snapshot(player);
+            if (data == null || data.DreamAwakeningCompleted) return;
+            bool newMark = !data.FirstAwakeningCompleted;
+            bool newShift = SorceryProgression.FindAbility(data, AbilityIds.Shift) == null;
+            if (!progression.Update(player, SorceryProgression.AwakenInDream))
+                throw new InvalidOperationException("Confirmed dream awakening could not commit.");
+            if (newMark)
+            {
+                var pool = Concentration.ConcentrationService.Current?.Get(player);
+                pool?.Refund(pool.AvailableMaximum);
+            }
+            PersistProfile();
+            if (newShift)
+            {
+                if (notify) AbilityDiscovered();
+                if (Chat.instance) Chat.instance.SendText(Talker.Type.Shout,
+                    Localization.SorceryLocalization.Translate(Localization.SorceryLocalizationKeys.Dreams.AwakeningThought));
+            }
+        }
+        private void AbilityDiscovered() => player.Message(MessageHud.MessageType.Center,
+            Localization.SorceryLocalization.Translate(Localization.SorceryLocalizationKeys.Messages.AbilityDiscovered));
+        private void PollBossReward(string id = "", bool select = false, bool acknowledge = false,
+            bool unlock = false, int skill = 0, float from = 0, int maxedSkill = 0)
+        {
+            nextRewardPoll = Time.realtimeSinceStartup + 5;
+            rewardRequest = Guid.NewGuid().ToString("N");
+            var packet = new ZPackage(); packet.Write("bossReward"); packet.Write(rewardRequest); packet.Write(""); packet.Write(0);
+            packet.Write(id); packet.Write(select); packet.Write(acknowledge); packet.Write(unlock); packet.Write(skill); packet.Write(from);
+            packet.Write(maxedSkill);
+            Send(packet.GetArray());
+        }
+        private void ReceiveBossReward(DreamBossReward reward)
+        {
+            DreamBossRewards.Validate(reward);
+            if (reward.player != player.GetPlayerID() || !progression.CanWrite(player)) return;
+            if (reward.acknowledged) { nextRewardPoll = Time.realtimeSinceStartup; return; }
+            var data = progression.Snapshot(player);
+            var receipt = data.dreamBossReceipts?.Find(r => r.id == reward.id);
+            if (!reward.selected)
+            {
+                bool unlock = receipt?.unlock ?? (DreamBossRewards.Eikthyr(reward) && !data.DreamEikthyrDefeated);
+                var skill = receipt != null || unlock ? null : DreamSkillReward.Choose(player.GetSkills(), reward.seed);
+                // Freeze the choice in the server journal before applying any reward.
+                PollBossReward(reward.id, select: true, unlock: unlock,
+                    skill: receipt?.skill ?? (skill == null ? 0 : (int)skill.m_info.m_skill), from: receipt?.from ?? skill?.m_level ?? 0);
+                return;
+            }
+            bool discovered = false;
+            if (receipt == null)
+            {
+                if (reward.skill != 0)
+                {
+                    // A proposed/echoed level is never authority over native Skills.
+                    // Derive the exact +1 from this character, then persist that target.
+                    if (!DreamSkillReward.TryTarget(player.GetSkills(), reward.skill, out float from, out float target))
+                    {
+                        if (DreamSkillReward.AtMaximum(player.GetSkills(), reward.skill))
+                        {
+                            var replacement = DreamSkillReward.Choose(player.GetSkills(), reward.seed, reward.skippedSkills);
+                            PollBossReward(reward.id, maxedSkill: reward.skill,
+                                skill: replacement == null ? 0 : (int)replacement.m_info.m_skill, from: replacement?.m_level ?? 0);
+                        }
+                        else log.LogWarning("[DreamReward] Chosen native skill unavailable; reward retained: " + reward.id);
+                        return;
+                    }
+                    reward.from = from; reward.target = target;
+                }
+                discovered = reward.unlock && SorceryProgression.FindAbility(data, AbilityIds.Telekinesis) == null;
+                if (!progression.Update(player, current => DreamRewardService.PrepareBoss(current, reward))) return;
+                receipt = progression.Snapshot(player).dreamBossReceipts.Find(r => r.id == reward.id);
+            }
+            if (!receipt.completed)
+            {
+                if (receipt.skill != 0 && !DreamSkillReward.Apply(player.GetSkills(), receipt.skill, receipt.target))
+                { log.LogWarning("[DreamReward] Registered skill unavailable; reward retained: " + reward.id); return; }
+                if (!progression.Update(player, current =>
+                { current.dreamBossReceipts.Find(r => r.id == reward.id).completed = true; return true; })) return;
+                if (receipt.skill == 0 && !reward.unlock)
+                    log.LogInfo("[DreamReward] All eligible Skills are at maximum; no target for " + reward.id);
+            }
+            // Native Skills and custom progression share this ordinary character save.
+            // Never acknowledge the durable server receipt before the flush succeeds.
+            PersistProfile();
+            if (discovered && Active && run?.id == reward.run) AbilityDiscovered();
+            PollBossReward(reward.id, select: true, acknowledge: true, unlock: receipt.unlock, skill: receipt.skill, from: receipt.from);
         }
         internal static void MergePreparedCheckpoint(DreamRun received, DreamRun local)
         {
@@ -571,7 +693,6 @@ namespace ReddeqsUtilitySorcery.Dreams
             returning = false;
             ClearRequest(); Request("returned");
             if (finished) { run = null; settlementAuthorized = false; }
-            Message(ReddeqsUtilitySorcery.Localization.SorceryLocalizationKeys.Dreams.SessionReturned);
         }
         private void PersistProfile()
         {
@@ -585,9 +706,6 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!DreamRewardService.Settle(player, run, progression)) throw new InvalidOperationException("Dream settlement could not commit.");
             settlementAuthorized = true;
             DreamPersistence.Store(player, run);
-            if (run.state == DreamRunState.DeathPending) Message(Localization.SorceryLocalizationKeys.Dreams.Death);
-            else player.Message(MessageHud.MessageType.Center, Localization.SorceryLocalization.Format(
-                Localization.SorceryLocalizationKeys.Dreams.Reward, run.rewardFragments));
             BeginReturn();
         }
         private void ClearWake() { wakeSequence.Clear(); spinningTotem = null; }

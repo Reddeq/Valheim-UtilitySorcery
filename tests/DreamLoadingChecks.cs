@@ -55,12 +55,38 @@ internal static class DreamLoadingChecks
         check(Array.FindIndex(update,m=>m.Name=="Poll")<Array.FindIndex(update,m=>m.Name=="IsDedicated"),"Catalog is polled every frame on dedicated servers as well as clients");
         var receive=manager.Methods.Single(m=>m.Name=="Receive");
         var instructions=receive.Body.Instructions;
+        var failure = receive.Body.ExceptionHandlers.Single(h => h.CatchType?.FullName == "System.Exception"
+            && instructions.SkipWhile(i => i != h.HandlerStart).TakeWhile(i => i != h.HandlerEnd)
+                .Any(i => Equals(i.Operand, "[DreamRun] Response failed; retaining recovery checkpoint: ")));
+        var recovery = instructions.SkipWhile(i => i != failure.HandlerStart).TakeWhile(i => i != failure.HandlerEnd).ToArray();
+        var recoveryCalls = recovery.Select(i => i.Operand).OfType<MethodReference>().ToArray();
+        check(recoveryCalls.Any(m => m.Name == "SuspendAndReturn") && recoveryCalls.Any(m => m.Name == "get_Current" && m.DeclaringType.Name == "DreamCharacterContext")
+            && recovery.Any(i => i.Operand is FieldReference f && f.Name == "returning")
+            && recovery.Any(i => i.Operand is FieldReference f && f.Name == "InFlight"),
+            "Failed responses retain normal context recovery and only release a character before installation and teleport");
+        check(new[] { "Stop", "ClearRequest", "RestoreDescent", "Release", "Request" }.All(name => recoveryCalls.Any(m => m.Name == name))
+            && recovery.Any(i => Equals(i.Operand, "suspend")) && !recoveryCalls.Any(m => m.Name == "Store" || m.Name == "Checkpoint"),
+            "Pre-entry failure releases movement/bed/fade and requests server suspension without overwriting the last checkpoint");
         var combatReady=instructions.Single(i=>Equals(i.Operand,"combatReady"));
         check(instructions.TakeWhile(i=>i!=combatReady).Any(i=>i.Operand is MethodReference m && m.Name=="Release")
             && instructions.Any(i=>Equals(i.Operand,"combat")),"Control release precedes combatReady and authenticated broadcast handling is present");
         var server=mod.MainModule.Types.Single(t=>t.Name=="DreamRunServer");
         var serverReceive=Calls(server.Methods.Single(m=>m.Name=="Receive"));
         check(new[]{"Identity","IsRoot","HasRoot","AtEntry","SetCombat"}.All(n=>serverReceive.Any(m=>m.Name==n)),"Server combat admission retains identity, root and entry-position checks");
+        var serverCode = server.Methods.Single(m => m.Name == "Receive").Body.Instructions;
+        var networkWait = serverCode.Single(i => Equals(i.Operand, "[DreamRun] Ready waiting for network entry position; run="));
+        var waitExit = serverCode.SkipWhile(i => i != networkWait).First(i => i.OpCode.Code == Mono.Cecil.Cil.Code.Leave
+            || i.OpCode.Code == Mono.Cecil.Cil.Code.Leave_S || i.OpCode.Code == Mono.Cecil.Cil.Code.Ret);
+        var waitCode = serverCode.SkipWhile(i => i != networkWait).TakeWhile(i => i != waitExit).ToArray();
+        check(!waitCode.Select(i => i.Operand).OfType<MethodReference>().Any(m => m.Name == "Reply" || m.Name == "Transaction" || m.Name == "SetCombat"),
+            "A valid ready checkpoint with a stale network position remains pending without an error response, commit or combat grant");
+        var readyChecks = serverCode.TakeWhile(i => i != networkWait).Where(i => i.Operand is MethodReference m && m.Name == "AtEntry").ToArray();
+        check(readyChecks.Length == 2 && serverCode.SkipWhile(i => i != readyChecks[0]).TakeWhile(i => i != readyChecks[1])
+            .Any(i => i.Operand is MethodReference m && m.Name == "Reply"),
+            "Checkpoint-position mismatch still rejects immediately before the separate network-position retry gate");
+        check(serverCode.TakeWhile(i => i != networkWait).Any(i => i.Operand is FieldReference f && f.Name == "nextEntryDiagnostic")
+            && serverCode.TakeWhile(i => i != networkWait).Any(i => i.Operand is float seconds && seconds == 5),
+            "Network-position wait diagnostics are throttled instead of logging every ready retry");
         var suspend=Calls(server.Methods.Single(m=>m.Name=="Suspend"));
         check(Array.FindIndex(suspend,m=>m.Name=="SetCombat")<Array.FindIndex(suspend,m=>m.Name=="Transaction"),"Server revokes combat before snapshot, rollback or unload");
         var runtime=mod.MainModule.Types.Single(t=>t.Name=="DreamEnemyRuntime");
@@ -77,7 +103,7 @@ internal static class DreamLoadingChecks
                 "Installed native combat gate signature: "+target.Item1+"."+target.Item2);
         var guard=mod.MainModule.Types.Single(t=>t.Name=="DreamEnemyGuard");
         check(!guard.Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Select(i=>i.Operand).OfType<MethodReference>()
-            .Any(m=>m.Name.Contains("Health") || m.Name.Contains("Death") || m.Name=="Destroy"),"Holding enemies changes neither health, death state nor persistence");
+            .Any(m=>m.Name.Contains("Health") && m.Name!="GetHealth" || m.Name.Contains("Death") || m.Name=="Destroy"),"Holding enemies changes neither health, death state nor persistence");
     }
 
     internal static void Cost()

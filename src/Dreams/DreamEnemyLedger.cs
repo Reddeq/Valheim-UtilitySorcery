@@ -16,6 +16,12 @@ namespace ReddeqsUtilitySorcery.Dreams
             int amount = target.content.challenge?.boss == true ? target.content.challenge.bossFragments ?? 0 : DreamFragments.Roll(target, state);
             var point = position ?? state.position;
             if (!point.Finite || !target.layout.bounds.Contains(point, 0)) point = state.position;
+            var loot = DreamEnemyLoot.Roll(target, state, point);
+            if (loot != null)
+            {
+                target.content.enemyDrops ??= new System.Collections.Generic.List<DreamFind>();
+                target.content.enemyDrops.Add(loot);
+            }
             if (amount > 0)
             {
                 if (target.content.fragmentDrops == null) target.content.fragmentDrops = new System.Collections.Generic.List<DreamFind>();
@@ -23,6 +29,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                     amount = amount, position = point, room = state.room, tier = 1 });
             }
             target.content.challenge?.OnDeath(target.content);
+            if (!wasCompleted && target.content.challenge?.completed == true && target.content.challenge.boss)
+                DreamBossRewards.RecordVictory(target);
             if (!wasCompleted && target.content.challenge?.completed == true && !target.content.challenge.boss
                 && target.content.challenge.waveFragments > 0)
             {

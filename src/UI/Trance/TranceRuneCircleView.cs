@@ -96,8 +96,10 @@ namespace ReddeqsUtilitySorcery.UI
                 TranceLayout.Slot(i, visibleSlots, out var x, out var y);
                 if (i >= data.slots.Count)
                 {
+                    var lockedSlot = -(i + 1);
                     Node(new Vector2(x, y), TranceLayout.SlotSize, assets.BaseRune, new Color(0.23f, 0.23f, 0.25f),
-                        false, false, false, false, null, null, invoke, false, false);
+                        false, false, selectedSlot == lockedSlot, false,
+                        () => select(null, null, lockedSlot), hover => preview(null, null, lockedSlot, hover), invoke, false);
                     continue;
                 }
                 var slot = data.slots[i];

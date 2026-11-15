@@ -84,6 +84,16 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static void ValidateRun(DreamRun run)
         {
+            if (run?.bossVictories != null)
+            {
+                var ids = new HashSet<string>();
+                foreach (var reward in run.bossVictories)
+                {
+                    DreamBossRewards.Validate(reward);
+                    if (reward.run != run.id || reward.player != run.player || reward.selected || !ids.Add(reward.id))
+                        throw new InvalidDataException("Invalid run boss victory ledger.");
+                }
+            }
             if (run == null || run.version != 1 || !Guid.TryParseExact(run.id, "N", out _) || run.player == 0 || run.world == 0
                 || run.slot < 0 || run.floor < 1 || run.revision < 1 || run.checkpoint < 0 || run.rewardFragments < 0
                 || !Enum.IsDefined(typeof(DreamRunState), run.state) || !Enum.IsDefined(typeof(DreamFloorKind), run.nextFloorKind) || !run.origin.Finite || !run.destination.Finite

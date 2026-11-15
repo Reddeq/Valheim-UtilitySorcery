@@ -13,11 +13,12 @@ namespace ReddeqsUtilitySorcery.Dreams
                 || previous?.content == null || received?.content == null
                 || previous.id != received.id || previous.floor != received.floor || previous.revision != received.revision
                 || previous.content.operations.Contains(request) || !received.content.operations.Contains(request)) return null;
-            var before = previous.content.finds.Concat(DreamFragments.Drops(previous.content)).FirstOrDefault(f => f.id == target);
-            var after = received.content.finds.Concat(DreamFragments.Drops(received.content)).FirstOrDefault(f => f.id == target);
+            var before = DreamFloorContent.AllFinds(previous.content).FirstOrDefault(f => f.id == target);
+            var after = DreamFloorContent.AllFinds(received.content).FirstOrDefault(f => f.id == target);
             // Death drops can appear in the floor ZDO after our last run reply.
             // The authenticated operation receipt still proves this exact pickup.
-            if (before == null && after?.taken == true && after.prefab == DreamFragments.Prefab) return after;
+            if (before == null && after?.taken == true && (after.prefab == DreamFragments.Prefab
+                || DreamEnemyLoot.Drops(received.content).Contains(after))) return after;
             return before != null && !before.taken && after?.taken == true
                 && before.prefab == after.prefab && before.amount == after.amount ? after : null;
         }

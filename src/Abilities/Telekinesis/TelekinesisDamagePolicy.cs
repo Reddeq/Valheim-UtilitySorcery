@@ -33,10 +33,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
 
         internal static bool TryDamage(Collider collider, Player attacker, Vector3 point, Vector3 direction,
-            float baseDamage, TelekinesisConfig config, out float damageBeforeResistance)
+            HitData.DamageTypes baseDamage, TelekinesisConfig config, out float damageBeforeResistance)
         {
             damageBeforeResistance = 0;
-            if (!collider || !attacker || baseDamage <= 0) return false;
+            if (!collider || !attacker || !TelekinesisThrowDamage.Valid(baseDamage) || baseDamage.GetTotalDamage() <= 0) return false;
             var root = Projectile.FindHitObject(collider);
             var destructible = root ? root.GetComponent<IDestructible>() : null;
             var component = destructible as Component;
@@ -84,8 +84,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var zdo = view.GetZDO();
             var before = character ? character.GetHealth() : zdo.GetFloat(ZDOVars.s_health, fallbackHealth);
             if (before <= 0 || !TelekinesisBalance.Finite(before)) return false;
-            var damage = Mathf.Min(config.MaximumImpactDamage.Value, baseDamage * multiplier);
-            if (damage <= 0) return false;
+            var damage=baseDamage;damage.Modify(multiplier);
+            if(!TelekinesisThrowDamage.Valid(damage)||damage.GetTotalDamage()<=0)return false;
             var hit = new HitData
             {
                 m_point = point, m_dir = direction.normalized, m_hitCollider = collider,
@@ -93,13 +93,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 m_toolTier = 0, m_pushForce = 0, m_backstabBonus = 1, m_skillRaiseAmount = 0,
                 m_hitType = HitData.HitType.PlayerHit
             };
-            hit.m_damage.m_blunt = damage;
+            hit.m_damage = damage;
             hit.SetAttacker(attacker);
             destructible.Damage(hit);
             var destroyed = !component || !view || !view.IsValid();
             var after = destroyed ? 0 : character ? character.GetHealth() : zdo.GetFloat(ZDOVars.s_health, fallbackHealth);
             if (!TelekinesisBalance.Finite(after) || after >= before) return false;
-            damageBeforeResistance = damage;
+            damageBeforeResistance = damage.GetTotalDamage();
             return true;
         }
 

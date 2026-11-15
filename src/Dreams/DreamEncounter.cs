@@ -17,6 +17,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     [DataContract]
     internal sealed class DreamEncounter
     {
+        internal const int WorldMerchantGenerator = 17, MaximumOffers = 9;
         [DataMember] public DreamEncounterKind kind;
         [DataMember] public int room;
         [DataMember] public DreamPoint position;
@@ -71,20 +72,28 @@ namespace ReddeqsUtilitySorcery.Dreams
             }
             if (encounter.kind != DreamEncounterKind.Merchant) return encounter;
             var tier = catalog.Tier(layout.floor);
+            encounter.offers = Stock(tier, rng, layout.generator);
+            return encounter;
+        }
+        internal static List<DreamOffer> Stock(DreamLootTier tier, DreamRandom rng, int generator)
+        {
+            var offers = new List<DreamOffer>();
             var stock = tier.items.Where(i => !i.disabled).OrderBy(i => i.prefab, StringComparer.Ordinal).ToList();
-            int count = Math.Min(stock.Count, 3 + rng.Next(3));
+            int historicalCount = 3 + rng.Next(3);
+            int count = Math.Min(stock.Count, generator >= WorldMerchantGenerator ? MaximumOffers : historicalCount);
             for (int i = 0; i < count; i++)
             {
                 // The first three offers cover food, a weapon and equipment.
                 var pool = i < 3 ? stock.Where(entry => entry.Category == (DreamLootCategory)i).ToArray() : stock.ToArray();
+                if (pool.Length == 0) pool = stock.ToArray();
                 int ticket = rng.Next(pool.Sum(entry => entry.weight)); var item = pool[0];
                 foreach (var entry in pool) { ticket -= entry.weight; if (ticket < 0) { item = entry; break; } }
                 stock.Remove(item);
                 bool food = item.Category == DreamLootCategory.Food;
-                encounter.offers.Add(new DreamOffer { id = "offer-" + i, prefab = item.prefab, tier = tier.level,
+                offers.Add(new DreamOffer { id = "offer-" + i, prefab = item.prefab, tier = tier.level,
                     amount = item.minimum + rng.Next(item.maximum - item.minimum + 1), price = tier.level * (food ? 6 : 18) });
             }
-            return encounter;
+            return offers;
         }
         private static DreamRandom Random(DreamFloorLayout layout, DreamSpawnPointCatalog markers)
             => markers != null ? markers.Random(layout, DreamSpawnPointCatalog.NpcStream, DreamLootCatalog.Current.version)
@@ -133,7 +142,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     : !DreamContentPlacement.Allowed(layout, encounter.room, encounter.position))
                 || !DreamPoint.FiniteValue(encounter.yaw) || encounter.yaw<0 || encounter.yaw>=360
                 || layout.generator>=9 && !DreamSpawnPointCatalog.Identifier(encounter.marker)
-                || encounter.offers == null || encounter.kind == DreamEncounterKind.Merchant && (encounter.offers.Count < 3 || encounter.offers.Count > 5)
+                || encounter.offers == null || encounter.kind == DreamEncounterKind.Merchant && (encounter.offers.Count < 1 || encounter.offers.Count > MaximumOffers)
                 || encounter.kind != DreamEncounterKind.Merchant && encounter.offers.Count != 0
                 || encounter.kind == DreamEncounterKind.Campfire && layout.generator < 14
                 || encounter.offers.Select(o => o?.id).Distinct().Count() != encounter.offers.Count)

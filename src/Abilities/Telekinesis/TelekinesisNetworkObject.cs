@@ -83,7 +83,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             var obj = ZNetScene.instance.FindInstance(zdo.m_uid);
             var item = obj ? obj.GetComponent<ItemDrop>() : null;
-            if (item && zdo.IsOwner()) ItemDrop.SaveToZDO(item.m_itemData, zdo);
+            if (item && zdo.IsOwner()) TelekinesisLaunchCost.Save(item.m_itemData, zdo);
             return zdo.GetByteArray(ZDOVars.s_itemData, Array.Empty<byte>());
         }
     }

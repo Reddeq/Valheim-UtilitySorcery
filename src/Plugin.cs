@@ -50,6 +50,7 @@ namespace ReddeqsUtilitySorcery
         private DreamPotion dreamPotion;
         private SorceryUI sorceryUI;
         private ConcentrationHud concentrationHud;
+        private QuickThrowInventoryIndicator quickThrowInventoryIndicator;
         private TranceAssetRegistry skillIcons;
         private Audio.TranceAudioController tranceAudio;
         private DreamMusicController dreamMusic;
@@ -80,7 +81,7 @@ namespace ReddeqsUtilitySorcery
                 SorceryLocalization.Initialize(Logger);
                 DreamVeilSettings.Reload(Logger);
                 dreamDungeon = new DreamDungeonBuilder(Logger);
-                dreamPotion = new DreamPotion(Logger);
+                dreamPotion = new DreamPotion(Logger, effectRegistry);
                 var abilities = new AbilityRegistry(message => Logger.LogError(message));
                 shiftEffects = new ShiftEffectsSystem(config, Logger, abilities);
                 // Skills reuse the exact ability rune loader, including local overrides.
@@ -142,43 +143,36 @@ namespace ReddeqsUtilitySorcery
                 var access = new TranceAccessService(progression, config);
                 var progressionService = new ProgressionService(progression, abilities, config);
                 var upgrades = new LevelProgressionService(levelRules, progression, access, progressionService, abilities);
-                var resources = new ResourceProgressionService(progression, progressionService, access, earlyConfig, Logger);
+                var resources = new ResourceProgressionService(progression, access);
                 resources.Register(new ResourceProgressionService.Requirement
                 {
                     Ability = AbilityIds.Telekinesis, Modifier = ModifierIds.Suspension,
-                    Item = SorceryPrefabIds.Items.WeightlessDust, Amount = () => suspensionConfig.UnlockCost.Value,
                     Prerequisite = data => data.FirstAwakeningCompleted && SorceryProgression.FindAbility(data, AbilityIds.Telekinesis) != null
                 });
                 resources.Register(new ResourceProgressionService.Requirement
                 {
-                    Ability=AbilityIds.Telekinesis,Modifier=ModifierIds.QuickThrow,Item=SorceryPrefabIds.Items.WeightlessDust,
-                    Amount=()=>quickThrowConfig.UnlockCost.Value,
+                    Ability=AbilityIds.Telekinesis,Modifier=ModifierIds.QuickThrow,
                     Prerequisite=data=>data.FirstAwakeningCompleted&&SorceryProgression.FindAbility(data,AbilityIds.Telekinesis)!=null
                 });
                 resources.Register(new ResourceProgressionService.Requirement
                 {
                     Ability = AbilityIds.Telekinesis, Modifier = ModifierIds.Recall,
-                    Item = SorceryPrefabIds.Items.WeightlessDust, Amount = () => recallConfig.UnlockCost.Value,
                     Prerequisite = data => data.FirstAwakeningCompleted && SorceryProgression.FindAbility(data, AbilityIds.Telekinesis) != null
                 });
                 resources.Register(new ResourceProgressionService.Requirement
                 {
                     Ability = AbilityIds.Telekinesis, Modifier = ModifierIds.Impulse,
-                    Item = SorceryPrefabIds.Items.WeightlessDust, Amount = () => impulseConfig.UnlockCost.Value,
                     Prerequisite = data => data.FirstAwakeningCompleted && SorceryProgression.FindAbility(data, AbilityIds.Telekinesis) != null
                 });
                 foreach (var id in new[] { ModifierIds.ActiveDefensiveShift, ModifierIds.PassiveDefensiveShift })
                     resources.Register(new ResourceProgressionService.Requirement
                     {
-                        Ability = AbilityIds.Shift, Modifier = id, Item = SorceryPrefabIds.Items.TremblingDust,
-                        Amount = id == ModifierIds.ActiveDefensiveShift ? () => defenseConfig.ActiveDefensiveShiftUnlockCost.Value
-                            : () => defenseConfig.PassiveDefensiveShiftUnlockCost.Value,
+                        Ability = AbilityIds.Shift, Modifier = id,
                         Prerequisite = data => SorceryProgression.FindAbility(data, AbilityIds.Shift) != null
                     });
                 resources.Register(new ResourceProgressionService.Requirement
                 {
-                    Ability = AbilityIds.Shift, Modifier = ModifierIds.OffensiveShift, Item = SorceryPrefabIds.Items.TremblingDust,
-                    Amount = () => offensiveConfig.UnlockCost.Value,
+                    Ability = AbilityIds.Shift, Modifier = ModifierIds.OffensiveShift,
                     Prerequisite = data => SorceryProgression.FindAbility(data, AbilityIds.Shift) != null
                 });
                 earlyItems = new EarlyProgressionItems(earlyConfig, Logger, effectRegistry);
@@ -206,6 +200,8 @@ namespace ReddeqsUtilitySorcery
                     }
                     sorceryUI = gameObject.AddComponent<SorceryUI>();
                     concentrationHud = gameObject.AddComponent<ConcentrationHud>();
+                    quickThrowInventoryIndicator = gameObject.AddComponent<QuickThrowInventoryIndicator>();
+                    quickThrowInventoryIndicator.Initialize(effectRegistry,Logger);
                     dreamUI = gameObject.AddComponent<DreamRunUI>();
                     sorceryUI.Initialize(progression, abilities, awakening, access, progressionService, resources, Logger, effectRegistry,
                         new AbilityStatsProvider(skills, config, defenseConfig, offensiveConfig, telekinesisConfig,
@@ -219,7 +215,7 @@ namespace ReddeqsUtilitySorcery
                     input = gameObject.AddComponent<SorceryInput>();
                     input.Initialize(config, abilities, skills, awakening, progression, sorceryUI, Logger);
                 }
-                sorceryDust = new SorceryDust(Logger, resources);
+                sorceryDust = new SorceryDust(Logger);
                 configReload = new ConfigReloadService(Config, Logger, changed =>
                 {
                     if (sorceryUI) sorceryUI.RefreshConfiguration();
@@ -263,6 +259,7 @@ namespace ReddeqsUtilitySorcery
             if (tranceAudio) { tranceAudio.enabled = false; Destroy(tranceAudio); }
             if (sorceryUI) { sorceryUI.Close(); Destroy(sorceryUI); }
             if (concentrationHud) { Destroy(concentrationHud); concentrationHud = null; }
+            if (quickThrowInventoryIndicator) { DestroyImmediate(quickThrowInventoryIndicator); quickThrowInventoryIndicator = null; }
             if (progressionDebug) { progressionDebug.enabled = false; Destroy(progressionDebug); }
             sorceryDust?.Dispose();
             earlyItems?.Dispose();

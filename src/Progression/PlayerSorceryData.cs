@@ -7,7 +7,10 @@ namespace ReddeqsUtilitySorcery.Progression
     [Serializable, DataContract]
     public sealed class PlayerSorceryData
     {
-        public const int CurrentVersion = 5;
+        public const int CurrentVersion = 6;
+        [DataMember] public bool DreamAwakeningCompleted, DreamEikthyrDefeated;
+        [DataMember] public long slotFragmentsSpent;
+        [DataMember] public List<DreamBossReceipt> dreamBossReceipts;
         [DataMember] public int capacityUpgrades;
         [DataMember] public int regenUpgrades;
         [DataMember] public long fragments;
@@ -41,6 +44,15 @@ namespace ReddeqsUtilitySorcery.Progression
         // The versioned schema retains the early boolean separately from learned modifier IDs.
         [DataMember]
         public AbilityModifiers abilities = new AbilityModifiers();
+    }
+    [Serializable, DataContract]
+    public sealed class DreamBossReceipt
+    {
+        [DataMember] public string id;
+        [DataMember] public int skill;
+        [DataMember] public float from, target;
+        [DataMember] public bool unlock;
+        [DataMember] public bool completed;
     }
     [Serializable, DataContract]
     public sealed class LearnedModifierState

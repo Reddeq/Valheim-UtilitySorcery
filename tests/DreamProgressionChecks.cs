@@ -111,8 +111,8 @@ internal static class DreamProgressionChecks
                 check(challenge.waves[challenge.activeWave - 1], "Reconnect preserves completed wave");
             }
             check(DreamProgression.CanExit(layout, content, true) && DreamProgression.CanExit(layout, content, false), "Victory durably opens both exits");
-            if (floor == 5) check(content.fragmentDrops.Single(d => d.id == DreamFragments.WaveRewardId).amount == 10, "Fifth-floor victory leaves exactly ten reward fragments in addition to ordinary death rolls");
-            if (floor == 10) check(content.fragmentDrops.Single().amount == 20, "Eikthyr leaves exactly twenty collectible fragments");
+            if (floor == 5) check(content.fragmentDrops.Single(d => d.id == DreamFragments.WaveRewardId).amount == 5, "Fifth-floor victory leaves exactly five reward fragments in addition to ordinary death rolls");
+            if (floor == 10) check(content.fragmentDrops.Single().amount == 10, "Eikthyr leaves exactly ten collectible fragments");
             if (floor == 20) check(!DreamFragments.Drops(content).Any(), "Elder has no invented default reward");
         }
         var missing = DreamArenaPlanner.Generate(1, 30);
@@ -140,16 +140,16 @@ internal static class DreamProgressionChecks
     internal static void Fragments(Action<bool, string> check)
     {
         var layout = DreamFloorPlanner.Generate(195, 1);
-        var run = new DreamRun { id = Guid.NewGuid().ToString("N"), floor = 100, revision = 1, seed = 17,
+        var run = new DreamRun { id = Guid.NewGuid().ToString("N"), floor = 990, revision = 1, seed = 17,
             layout = layout, content = DreamLootPlanner.Generate(layout) };
         var enemy = run.content.enemies.First();
-        check(DreamFragments.Chance(-1) == 0 && DreamFragments.Chance(1) == 1 && DreamFragments.Chance(5) == 5
-            && DreamFragments.Chance(20) == 20 && DreamFragments.Chance(500) == 100, "Fragment probability clamps the floor to 0–100 percent");
-        check(DreamEnemyLedger.Retire(run, 100, 1, enemy.id, enemy.position), "Confirmed death records a drop and tombstone together");
-        check(!DreamEnemyLedger.Retire(run, 100, 1, enemy.id) && run.content.fragmentDrops.Count == 1,
+        check(DreamFragments.Chance(-1) == 0 && DreamFragments.Chance(1) == 1 && DreamFragments.Chance(5) == 1
+            && DreamFragments.Chance(20) == 3 && DreamFragments.Chance(500) == 51, "Fragment probability follows floor/10+1 percent");
+        check(DreamEnemyLedger.Retire(run, 990, 1, enemy.id, enemy.position), "Confirmed death records a drop and tombstone together");
+        check(!DreamEnemyLedger.Retire(run, 990, 1, enemy.id) && run.content.fragmentDrops.Count == 1,
             "Duplicate death delivery cannot mint another fragment");
         run = DreamCodec.Copy(run);
-        check(!DreamEnemyLedger.Retire(run, 100, 1, enemy.id) && run.content.fragmentDrops.Single().amount == 1,
+        check(!DreamEnemyLedger.Retire(run, 990, 1, enemy.id) && run.content.fragmentDrops.Single().amount == 1,
             "Unpicked death reward survives serialization and reconnect without reroll");
         run.content.fragmentDrops[0].taken = true;
         run = DreamCodec.Copy(run);
@@ -157,7 +157,7 @@ internal static class DreamProgressionChecks
         int observed = 0;
         run.floor = 20;
         for (int seed = 0; seed < 10000; seed++) { run.seed = seed; observed += DreamFragments.Roll(run, enemy); }
-        check(observed > 1800 && observed < 2200, "Independent death seeds approximate the 20 percent chance: " + observed);
+        check(observed > 230 && observed < 370, "Independent death seeds approximate the 3 percent chance: " + observed);
         var data = new PlayerSorceryData { fragments = 7 };
         DreamRewardService.Credit(data, run.id, 10); DreamRewardService.Credit(data, run.id, 10);
         check(data.fragments == 17 && data.dreamRewardReceipts.Count == 1, "Repeated settlement preserves the existing permanent balance and credits once");

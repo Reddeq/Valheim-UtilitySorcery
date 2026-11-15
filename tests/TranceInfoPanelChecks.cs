@@ -1,0 +1,101 @@
+using System;
+using System.Linq;
+using Mono.Cecil;
+using ReddeqsUtilitySorcery.UI;
+using ReddeqsUtilitySorcery.Progression;
+using ReddeqsUtilitySorcery.Localization;
+
+internal static class TranceInfoPanelChecks
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        using var mod = ModuleDefinition.ReadModule(typeof(TranceLayout).Assembly.Location);
+        MethodDefinition Method(string type, string name) => mod.Types.Single(t => t.Name == type).Methods.SingleOrDefault(m => m.Name == name);
+        bool Calls(MethodDefinition method, string type, string name) => method != null && method.HasBody
+            && method.Body.Instructions.Any(i => i.Operand is MethodReference r && r.DeclaringType.Name == type && r.Name == name);
+        check(Calls(Method("SorceryUI", "ShowInfo"), "TranceInfoPanelView", "SetFragments"),
+            "Trance: every information page refreshes the fixed fragment counter");
+        check(Calls(Method("SorceryUI", "RenderLevels"), "TranceInfoPanelView", "Action")
+            && !Calls(Method("SorceryUI", "RenderLevels"), "TranceInfoPanelView", "DetailAction")
+            && Calls(Method("SorceryUI", "RenderMarkUpgrade"), "TranceInfoPanelView", "Action")
+            && !Calls(Method("SorceryUI", "RenderMarkUpgrade"), "TranceInfoPanelView", "DetailAction"),
+            "Trance: level, power and Mark upgrades are outside scrolling details");
+        check(Calls(Method("SorceryUI", "RenderSlot"), "TranceInfoPanelView", "Action")
+            && Calls(Method("SorceryUI", "SelectNode"), "SorceryUI", "AssignChosenAbility")
+            && Calls(Method("SorceryUI", "AssignChosenAbility"), "ProgressionService", "AssignSlot"),
+            "Trance: slots expose fixed actions and ability clicks use the normal assignment service");
+        check(Calls(Method("SorceryUI", "RenderLockedSlot"), "DreamProgressionEconomy", "SlotCost")
+            && Calls(Method("SorceryUI", "RenderLockedSlot"), "TranceInfoPanelView", "Action")
+            && !Calls(Method("SorceryUI", "RenderDebugSlots"), "DreamProgressionEconomy", "SlotCost"),
+            "Trance: locked-slot purchase and its price live on the slot page, not the Mark");
+        var visibility = Method("TranceInfoPanelView", "VisibilityToggle");
+        check(visibility.Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "actions")
+            && !visibility.Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "details")
+            && Calls(Method("TranceInfoPanelView", "End"), "TranceLayout", "InfoDetailsHeight"),
+            "Trance: Mark visibility is fixed and the details viewport reserves enough footer space");
+        check(!Calls(Method("TranceInfoPanelView", "End"), "Transform", "GetChild"),
+            "Trance: footer layout never enumerates Unity children pending deferred destruction");
+        check(Calls(Method("TranceInfoPanelView", ".ctor"), "ObjectDB", "GetItemPrefab")
+            && Calls(Method("TranceInfoPanelView", ".ctor"), "ItemData", "GetIcon"),
+            "Trance: fixed header uses the registered knowledge-fragment item icon");
+        check(!mod.Types.Single(t => t.Name == "SorceryUI").Methods.Where(m => m.HasBody)
+            .SelectMany(m => m.Body.Instructions).Any(i => Equals(i.Operand, SorceryLocalizationKeys.UI.TranceUnassign))
+            && !Calls(Method("SorceryUI", "BeginAbilityAssignment"), "ProgressionService", "AssignSlot"),
+            "Trance: ability page and double click cannot clear its assigned slots");
+        check(Calls(Method("SorceryUI", "AssignChosenAbility"), "SorceryProgression", "FindAbility")
+            && !Calls(Method("SorceryUI", "AssignChosenAbility"), "SorceryUI", "Purchase")
+            && !Calls(Method("SorceryUI", "AssignChosenAbility"), "SorceryUI", "ToggleModifier"),
+            "Trance: choosing an ability requires learning and never buys or toggles a modifier");
+        check(Method("SorceryUI", "AssignChosenAbility").Body.Instructions
+            .Any(i => Equals(i.Operand, SorceryLocalizationKeys.UI.TranceChooseAbility)),
+            "Trance: clicking a modifier during slot assignment prompts for an ability instead of misreporting its learning state");
+        foreach (var count in new[] { 0, 1, 2, 3, 4 })
+        {
+            var bottom = TranceLayout.InfoDetailsTop - TranceLayout.InfoDetailsHeight(count);
+            var notice = TranceLayout.InfoNoticeY(count);
+            check(TranceLayout.InfoDetailsHeight(count) > 0 && notice + 29 < bottom && TranceLayout.InfoDetailsTop < 362,
+                "Trance: details, notice and currency header do not overlap with " + count + " actions");
+            if (count == 0) continue;
+            check(TranceLayout.InfoActionY(0, count) + 22 < notice - 29
+                && TranceLayout.InfoActionY(count - 1, count) - 22 > -373,
+                "Trance: fixed actions stay between notice and Close with " + count + " actions");
+            for (var i = 1; i < count; i++)
+                check(TranceLayout.InfoActionY(i - 1, count) - TranceLayout.InfoActionY(i, count) > 44,
+                    "Trance: footer rows have separate click targets with " + count + " actions");
+        }
+        int? Resolve(PlayerSorceryData state, int? page) => TranceSlotPages.Resolve(state, page);
+        var selection = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
+        selection.slots.Add(new AbilitySlotState { id = 7 });
+        check(Resolve(selection, -2) == -2, "Trance slots: unopened selection remains locked");
+        selection.slots.Add(new AbilitySlotState { id = 12 });
+        check(Resolve(selection, -2) == 12 && Resolve(selection, 7) == 7 && Resolve(selection, null) == null,
+            "Trance slots: asynchronous unlock resolves the selected position to its actual saved ID");
+        selection.slots.RemoveAt(1);
+        check(Resolve(selection, 12) == null && Resolve(selection, -3) == -3,
+            "Trance slots: removed saved IDs are cleared without changing other locked positions");
+        check(Calls(Method("SorceryUI", "Render"), "TranceSlotPages", "Resolve")
+            && Calls(Method("SorceryUI", "ShowInfo"), "TranceSlotPages", "Resolve"),
+            "Trance slots: both selection and hover details reconcile delayed slot unlocks");
+        var data = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
+        SorceryProgression.FirstAwakening(data);
+        SorceryProgression.Learn(data, "shift");
+        data.fragments = 1110;
+        var before = SorceryDataCodec.Serialize(data);
+        check(DreamProgressionEconomy.SlotCost(1) == 111 && DreamProgressionEconomy.SlotCost(2) == 999
+            && !DreamProgressionEconomy.BuySlot(data, 2) && SorceryDataCodec.Serialize(data) == before,
+            "Trance slots: displayed costs preserve sequential buying without charging a locked third slot early");
+        check(DreamProgressionEconomy.BuySlot(data, 1) && data.fragments == 999
+            && DreamProgressionEconomy.BuySlot(data, 2) && data.fragments == 0,
+            "Trance slots: normal purchases open one slot each and charge the existing prices");
+        before = SorceryDataCodec.Serialize(data);
+        check(!DreamProgressionEconomy.BuySlot(data, 2) && SorceryDataCodec.Serialize(data) == before,
+            "Trance slots: replay cannot purchase or charge twice");
+        check(SorceryProgression.Assign(data, 1, "shift") && SorceryProgression.Assign(data, 2, "shift")
+            && SorceryProgression.Assign(data, 2, null) && data.slots[0].abilityId == "shift" && data.slots[1].abilityId == null,
+            "Trance slots: clearing the chosen slot preserves another slot with the same ability");
+        before = SorceryDataCodec.Serialize(data);
+        check(!SorceryProgression.Assign(data, 2, "unlearned") && !SorceryProgression.Assign(data, 99, "shift")
+            && SorceryDataCodec.Serialize(data) == before,
+            "Trance slots: unknown ability and missing target leave progression untouched");
+    }
+}

@@ -7,6 +7,21 @@ namespace ReddeqsUtilitySorcery.Dreams
 {
     internal static class DreamRewardService
     {
+        internal static bool PrepareBoss(PlayerSorceryData data, DreamBossReward reward)
+        {
+            DreamBossRewards.Validate(reward);
+            if (!reward.selected || data.dreamBossReceipts?.Exists(r => r.id == reward.id) == true) return false;
+            data.dreamBossReceipts ??= new List<DreamBossReceipt>();
+            if (reward.unlock)
+            {
+                if (!data.initiated) SorceryProgression.AwakenInDream(data);
+                SorceryProgression.Learn(data, Core.AbilityIds.Telekinesis);
+            }
+            if (DreamBossRewards.Eikthyr(reward)) data.DreamEikthyrDefeated = true;
+            data.dreamBossReceipts.Add(new DreamBossReceipt { id = reward.id, skill = reward.skill,
+                from = reward.from, target = reward.target, unlock = reward.unlock });
+            return true;
+        }
         private static readonly AccessTools.FieldRef<Player, float> SinceDeath = AccessTools.FieldRefAccess<Player, float>("m_timeSinceDeath");
         internal static bool Credit(PlayerSorceryData data, string runId, long fragments)
         {

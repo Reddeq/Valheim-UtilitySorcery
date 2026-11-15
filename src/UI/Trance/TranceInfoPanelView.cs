@@ -8,13 +8,15 @@ namespace ReddeqsUtilitySorcery.UI
     // A fixed footer keeps actions reachable while arbitrarily long localized details scroll.
     internal sealed class TranceInfoPanelView
     {
-        private readonly RectTransform details, actions;
+        private readonly RectTransform details, actions, scrollbarTrack;
         private readonly ScrollRect scroll;
-        private readonly Text notice;
+        private readonly Text notice, fragments;
         private readonly TranceAssetRegistry assets;
         private readonly Action<Action> invoke;
         private float y;
-        private int actionCount;
+        // Destroy is deferred until end-of-frame; only lay out rows created by the current Begin.
+        private readonly System.Collections.Generic.List<RectTransform> actionRows = new System.Collections.Generic.List<RectTransform>();
+        private int actionCount => actionRows.Count;
         private string key;
         internal TranceInfoPanelView(Transform parent, TranceAssetRegistry assets, Action<Action> invoke, Action close)
         {
@@ -22,7 +24,17 @@ namespace ReddeqsUtilitySorcery.UI
             var root = TranceWidgets.Rect("InformationPanel", parent, new Vector2(490, 0), new Vector2(470, 860));
             TranceWidgets.Image("StonePanel", root, Vector2.zero, root.sizeDelta, assets.Get("backgrounds/panel.png"), Color.white);
             TranceWidgets.Image("CarvedFrame", root, Vector2.zero, root.sizeDelta, assets.Get("frames/panel.png"), Color.white);
-            var viewport = TranceWidgets.Rect("DetailsViewport", root, new Vector2(-8, 110), new Vector2(408, 590));
+            var balance = TranceWidgets.Rect("FragmentBalance", root, new Vector2(60, 382), new Vector2(300, 40));
+            var prefab = ObjectDB.instance ? ObjectDB.instance.GetItemPrefab(Dreams.DreamFragments.Prefab) : null;
+            var item = prefab ? prefab.GetComponent<ItemDrop>() : null;
+            TranceWidgets.Image("FragmentIcon", balance, new Vector2(-130, 0), Vector2.one * 32,
+                item ? item.m_itemData.GetIcon() : null, Color.white);
+            fragments = TranceWidgets.Text(balance, "", 22, TranceWidgets.Ink);
+            fragments.rectTransform.anchorMin = fragments.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            fragments.rectTransform.anchoredPosition = new Vector2(20, 0);
+            fragments.rectTransform.sizeDelta = new Vector2(260, 40);
+            fragments.alignment = TextAnchor.MiddleRight;
+            var viewport = TranceWidgets.Rect("DetailsViewport", root, new Vector2(-8, 80), new Vector2(408, 540));
             var hit = viewport.gameObject.AddComponent<Image>(); hit.color = Color.clear;
             viewport.gameObject.AddComponent<RectMask2D>();
             details = TranceWidgets.Rect("Details", viewport, Vector2.zero, new Vector2(400, 590));
@@ -33,6 +45,7 @@ namespace ReddeqsUtilitySorcery.UI
             // clicking the track use ScrollRect's native state, just like the mouse wheel.
             var track = TranceWidgets.Image("DetailsScrollbar", root, new Vector2(210, 110), new Vector2(10, 590),
                 null, new Color(0.16f, 0.14f, 0.1f, 0.95f));
+            scrollbarTrack = track.rectTransform;
             track.raycastTarget = true;
             var slidingArea = TranceWidgets.Rect("SlidingArea", track.transform, Vector2.zero, Vector2.zero);
             TranceWidgets.Stretch(slidingArea);
@@ -53,16 +66,17 @@ namespace ReddeqsUtilitySorcery.UI
             notice = TranceWidgets.Text(root, "", 17, new Color(0.86f, 0.69f, 0.44f));
             notice.rectTransform.anchorMin = notice.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             notice.rectTransform.anchoredPosition = new Vector2(0, -211); notice.rectTransform.sizeDelta = new Vector2(400, 58);
-            actions = TranceWidgets.Rect("Actions", root, new Vector2(0, -326), new Vector2(400, 154));
+            actions = TranceWidgets.Rect("Actions", root, new Vector2(0, -290), new Vector2(400, 146));
             var button = TranceWidgets.Button(root, SorceryLocalizationKeys.UI.CommonClose, () => invoke(close), true, assets.Get("buttons/action.png"));
             button.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -388);
             button.GetComponent<RectTransform>().sizeDelta = new Vector2(400, 30);
         }
+        internal void SetFragments(long amount) => fragments.text = amount.ToString(System.Globalization.CultureInfo.CurrentCulture);
         internal void Begin(string selectionKey, string message)
         {
             if (key != selectionKey) { scroll.StopMovement(); details.anchoredPosition = Vector2.zero; }
             key = selectionKey; TranceWidgets.Clear(details); TranceWidgets.Clear(actions);
-            y = 0; actionCount = 0; notice.text = SorceryUI.Localize(message);
+            y = 0; actionRows.Clear(); notice.text = SorceryUI.Localize(message);
         }
         internal void Illustration(Sprite sprite, Color color)
         {
@@ -102,7 +116,7 @@ namespace ReddeqsUtilitySorcery.UI
         internal void Action(string token, Action action, bool enabled = true)
         {
             var button = TranceWidgets.Button(actions, token, () => invoke(action), enabled, assets.Get("buttons/action.png"));
-            button.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, 54 - actionCount++ * 51);
+            actionRows.Add(button.GetComponent<RectTransform>());
         }
         internal void DetailAction(string token, Action action, bool enabled = true)
         {
@@ -112,9 +126,8 @@ namespace ReddeqsUtilitySorcery.UI
         }
         internal void VisibilityToggle(string token, bool value, Action<bool> changed, bool enabled)
         {
-            var row = TranceWidgets.Rect("MarkVisibility", details, Vector2.zero, new Vector2(400, 44));
-            row.anchorMin = row.anchorMax = row.pivot = new Vector2(0.5f, 1);
-            row.anchoredPosition = new Vector2(0, -y); y += 56;
+            var row = TranceWidgets.Rect("MarkVisibility", actions, Vector2.zero, new Vector2(400, 44));
+            actionRows.Add(row);
             var box = TranceWidgets.Image("Checkbox", row, new Vector2(-180, 0), new Vector2(28, 28),
                 null, new Color(0.24f, 0.2f, 0.14f));
             box.raycastTarget = true;
@@ -131,6 +144,21 @@ namespace ReddeqsUtilitySorcery.UI
             toggle.interactable = enabled; toggle.isOn = value;
             toggle.onValueChanged.AddListener(visible => invoke(() => changed(visible)));
         }
-        internal void End() => details.sizeDelta = new Vector2(400, Math.Max(590, y));
+        internal void End()
+        {
+            var height = TranceLayout.InfoDetailsHeight(actionCount);
+            var center = TranceLayout.InfoDetailsTop - height / 2;
+            scroll.viewport.anchoredPosition = new Vector2(-8, center);
+            scroll.viewport.sizeDelta = new Vector2(408, height);
+            scrollbarTrack.anchoredPosition = new Vector2(210, center);
+            scrollbarTrack.sizeDelta = new Vector2(10, height);
+            notice.rectTransform.anchoredPosition = new Vector2(0, TranceLayout.InfoNoticeY(actionCount));
+            actions.anchoredPosition = new Vector2(0, -341 + Math.Max(0, actionCount - 1) * 25.5f);
+            actions.sizeDelta = new Vector2(400, 44 + Math.Max(0, actionCount - 1) * 51);
+            for (var i = 0; i < actionCount; i++)
+                actionRows[i].anchoredPosition =
+                    new Vector2(0, TranceLayout.InfoActionY(i, actionCount) - actions.anchoredPosition.y);
+            details.sizeDelta = new Vector2(400, Math.Max(height, y));
+        }
     }
 }

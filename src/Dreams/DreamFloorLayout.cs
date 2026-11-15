@@ -114,7 +114,7 @@ namespace ReddeqsUtilitySorcery.Dreams
     internal static class DreamFloorPlanner
     {
         internal const int GeneratorVersion = 8, CatalogVersion = 3;
-        internal const int AuthoredGeneratorVersion = 15;
+        internal const int AuthoredGeneratorVersion = 17;
         internal const int MinimumRooms = 18, MaximumRooms = 30;
         internal const int MaximumExpandedRooms = 256;
         // A selection policy for new floors only; historical room data stays intact.
@@ -211,7 +211,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 var result=new DreamFloorLayout {seed=seed,floor=floor,attempt=attempt,generator=generator,encounterPlan=encounterPlan};
                 result.rooms.Add(new DreamPlacement {room=entrance.id,turn=entrance.rotations[0],position=P(0,-entrance.ports[0].point.y,0)});
                 int target=measurementCount>0?measurementCount:generator>=12?MinimumRooms+rng.Next(MaximumRooms-MinimumRooms+1):6+rng.Next(5);
-                if(generator>=13) target=Math.Min(MaximumExpandedRooms,target+extraRooms);
+                if(generator>=13 && generator<16) target=Math.Min(MaximumExpandedRooms,target+extraRooms);
                 int mainCount=measurementCount>0?Math.Min(12,target/2+1):Math.Min(target-1,generator>=12?13+rng.Next(7):5+rng.Next(3)),mainDepth=mainCount-1;
                 var open=new List<(int room,int port)>();
                 void Open(int room,DreamRoomDefinition definition,int port)
@@ -295,7 +295,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if(markers!=null && !markers.PlanExits(result))
                 {
                     rejectedMarkers++;
-                    if(generator>=13)
+                    if(generator>=13 && generator<16)
                     {
                         int deficit=Math.Max(0,floor-DreamPopulationPlanner.EnemyPoints(result,markers).Count);
                         extraRooms=Math.Min(MaximumExpandedRooms-MinimumRooms,extraRooms+Math.Max(2,(deficit+3)/4));

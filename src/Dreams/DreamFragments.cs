@@ -26,7 +26,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         internal static IEnumerable<DreamFind> Drops(DreamFloorContent content)
             => content?.fragmentDrops ?? Enumerable.Empty<DreamFind>();
-        internal static int Chance(int floor) => Math.Min(100, Math.Max(0, floor));
+        internal static int Chance(int floor) => floor < 1 ? 0 : Math.Min(100, floor / 10 + 1);
         // A separate deterministic stream makes retry after a failed journal write
         // reproduce the same result. The death tombstone and drop commit together.
         internal static int Roll(DreamRun run, DreamEnemy enemy)

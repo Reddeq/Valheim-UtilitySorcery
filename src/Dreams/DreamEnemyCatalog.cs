@@ -103,7 +103,8 @@ namespace ReddeqsUtilitySorcery.Dreams
             var used=new HashSet<DreamPoint>(content.finds.Select(f=>f.position));
             var points=DreamPopulationPlanner.EnemyPoints(layout,markers,content.encounter?.room??-1)
                 .Where(p=>!used.Contains(p.position)).ToList();
-            if(allowed.Length==0 || points.Count<layout.floor)
+            int minimum = DreamPopulationPlanner.Minimum(layout);
+            if(allowed.Length==0 || points.Count<minimum)
                 throw new InvalidOperationException("Insufficient authored enemy capacity for dream floor "+layout.floor+".");
             void Add(DreamMarkerPlacement point)
             {
@@ -113,6 +114,15 @@ namespace ReddeqsUtilitySorcery.Dreams
                     marker=point.id,prefab=entry.prefab,position=point.position,yaw=point.yaw});
             }
             var remaining=new List<DreamMarkerPlacement>();
+            if (layout.generator >= 16)
+            {
+                // Sample the guaranteed subset first, then roll each free marker once.
+                for (int i = 0; i < minimum; i++)
+                { int index = rng.Next(points.Count); Add(points[index]); points.RemoveAt(index); }
+                foreach (var point in points)
+                    if (rng.Next(10000) < DreamPopulationPlanner.AdditionalChance(layout.floor) * 10000) Add(point);
+                return;
+            }
             foreach(var point in points)
                 if(rng.Next(10000)<MarkerChance(layout.floor)*10000)Add(point);else remaining.Add(point);
             // Complete the minimum without moving markers or sharing an occupied slot.
@@ -138,7 +148,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 +" markerHash="+layout.spawnPointHash+(enemy==null?"":" enemy="+Label(enemy.id)+" room="+enemy.room+" marker="+Label(enemy.marker)));
             if(content.enemyTableVersion<1 || content.enemyTableVersion>1000000 || enemies==null
                 || enemies.Count>(layout.generator>=13?4096:256)) Reject("metadata");
-            if(layout.generator>=13 && enemies.Count<layout.floor) Reject("minimum");
+            if(layout.generator>=13 && enemies.Count<DreamPopulationPlanner.Minimum(layout)) Reject("minimum");
             foreach(var enemy in enemies)
             {
                 if(enemy==null) Reject("null-enemy");

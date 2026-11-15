@@ -145,7 +145,8 @@ namespace ReddeqsUtilitySorcery.Dreams
         }
         private static void RequireGuarantees(DreamLootTier tier)
         {
-            if (new[] { DreamLootCategory.Food, DreamLootCategory.Weapon, DreamLootCategory.Equipment, DreamLootCategory.Ammunition }.Any(c => !tier.Enabled(c).Any()))
+            if (new[] { DreamLootCategory.Food, DreamLootCategory.Weapon, DreamLootCategory.Equipment, DreamLootCategory.Ammunition,
+                DreamLootCategory.Utility }.Any(c => !tier.Enabled(c).Any()))
                 throw new InvalidDataException("Empty guaranteed dream loot category in " + tier.id + ".");
         }
         internal void FilterResources(Func<string, bool> prefab, Func<string, bool> mod, Action<string> warning, Func<string, bool> resource = null)

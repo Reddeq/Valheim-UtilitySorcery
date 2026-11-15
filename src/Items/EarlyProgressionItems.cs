@@ -17,6 +17,11 @@ namespace ReddeqsUtilitySorcery.Items
         private CustomItem food;
         private readonly EarlyProgressionItemIcons icons;
         private readonly EarlyProgressionItemVisuals visuals;
+        internal static ItemConfig TremblingDustRecipe() => new ItemConfig
+        {
+            Enabled = true, CraftingStation = "piece_workbench", MinStationLevel = 1, Amount = 4,
+            Requirements = new[] { new RequirementConfig(SorceryPrefabIds.Items.RunicAntler, 1) }
+        };
         internal EarlyProgressionItems(EarlyProgressionConfig config, ManualLogSource log, SorceryEffectRegistry effects)
         { this.config = config; this.log = log; icons = new EarlyProgressionItemIcons(log); visuals = new EarlyProgressionItemVisuals(log, effects); PrefabManager.OnVanillaPrefabsAvailable += Register; }
         private void Register()
@@ -26,14 +31,11 @@ namespace ReddeqsUtilitySorcery.Items
                 Add(SorceryPrefabIds.Items.RunicAntler, "HardAntler", SorceryLocalizationKeys.Items.RunicAntlerName, SorceryLocalizationKeys.Items.RunicAntlerDescription, null);
                 Add(SorceryPrefabIds.Items.RunicClaw, "WolfFang", SorceryLocalizationKeys.Items.RunicClawName, SorceryLocalizationKeys.Items.RunicClawDescription, null);
                 Add(SorceryPrefabIds.Items.WeightlessDust, "BarleyFlour", SorceryLocalizationKeys.Items.WeightlessDustName, SorceryLocalizationKeys.Items.WeightlessDustDescription,
-                    new ItemConfig { Enabled = true, CraftingStation = "piece_workbench", MinStationLevel = 1, Amount = 1,
-                        Requirements = new[] { new RequirementConfig(SorceryPrefabIds.Items.RunicClaw, 1), new RequirementConfig(SorceryPrefabIds.Items.SorceryDust, 1) } });
+                    null);
                 Add(SorceryPrefabIds.Items.TremblingDust, "BarleyFlour", SorceryLocalizationKeys.Items.TremblingDustName, SorceryLocalizationKeys.Items.TremblingDustDescription,
-                    new ItemConfig { Enabled = true, CraftingStation = "piece_workbench", MinStationLevel = 1, Amount = 1,
-                        Requirements = new[] { new RequirementConfig(SorceryPrefabIds.Items.RunicAntler, 1), new RequirementConfig(SorceryPrefabIds.Items.SorceryDust, 1) } });
+                    TremblingDustRecipe());
                 food = Add(SorceryPrefabIds.Items.TremblingNeckTail, "NeckTailGrilled", SorceryLocalizationKeys.Items.TremblingNeckTailName, SorceryLocalizationKeys.Items.TremblingNeckTailDescription,
-                    new ItemConfig { Enabled = true, CraftingStation = "piece_cauldron", MinStationLevel = 1, Amount = 4,
-                        Requirements = new[] { new RequirementConfig("NeckTailGrilled", 4), new RequirementConfig(SorceryPrefabIds.Items.TremblingDust, 1) } });
+                    null);
                 ApplyConfiguration();
             }
             catch (Exception error) { log.LogError("Early progression item registration failed: " + error); }

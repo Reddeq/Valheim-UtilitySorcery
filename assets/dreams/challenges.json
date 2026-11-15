@@ -7,7 +7,7 @@
         [ { "prefab": "Greyling", "count": 4 } ],
         [ { "prefab": "Greyling", "count": 3 }, { "prefab": "Neck", "count": 2 } ]
       ] },
-    { "firstFloor": 5, "lastFloor": 5, "growthPerTenFloors": 0, "fragments": 10,
+    { "firstFloor": 5, "lastFloor": 5, "growthPerTenFloors": 0, "fragments": 5,
       "waves": [
         [ { "prefab": "Greyling", "count": 1 }, { "prefab": "Neck", "count": 1 }, { "prefab": "Boar", "count": 1 } ],
         [ { "prefab": "Greyling", "count": 1 }, { "prefab": "Boar", "count": 1 }, { "prefab": "Skeleton_Meadows_noarcher", "count": 2 } ],
@@ -21,7 +21,7 @@
       ] }
   ],
   "bosses": [
-    { "floor": 10, "prefab": "Eikthyr", "fragments": 20 },
+    { "floor": 10, "prefab": "Eikthyr", "fragments": 10 },
     { "floor": 20, "prefab": "gd_king", "fragments": null }
   ]
 }

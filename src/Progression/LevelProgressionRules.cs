@@ -23,11 +23,11 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             const string section = SorceryConfigSections.ProgressionTestEconomy;
             TestEconomyEnabled = ConfigBindings.Server(file, section, "Enabled", true,
-                "TEMPORARY TEST ECONOMY. Prices are provisional. No fragment income is added.");
+                "Legacy setting retained for config compatibility; dream progression ignores this switch.");
             ConfigEntry<int> Number(string key, int value, int min, int max, string help) =>
                 ConfigBindings.Server(file, section, key, value, new ConfigDescription(help, new AcceptableValueRange<int>(min, max)));
-            TestBaseCost = Number("BaseUpgradeCost", 10, 1, 1000000, "Temporary fragment price for the first upgrade.");
-            TestCostStep = Number("UpgradeCostStep", 5, 0, 1000000, "Temporary additional price per previously acquired level.");
+            TestBaseCost = Number("BaseUpgradeCost", 10, 1, 1000000, "Legacy setting, ignored. Dream upgrades cost their target level.");
+            TestCostStep = Number("UpgradeCostStep", 5, 0, 1000000, "Legacy setting, ignored. Dream upgrades cost their target level.");
         }
         internal UpgradeQuote Quote(PlayerSorceryData data, UpgradeKind kind, string ability = null, string modifier = null)
         {
@@ -39,13 +39,11 @@ namespace ReddeqsUtilitySorcery.Progression
             var level = mark ? SorceryProgression.MarkLevel(data)
                 : kind == UpgradeKind.Ability ? learned?.level ?? 0 : mod?.level ?? 0;
             long? limit = mark ? (long?)null : SorceryProgression.MaximumElementLevel;
-            var index = Math.Max(0, mark ? level - 1 : level);
-            var priceValid = TestBaseCost.Value > 0 && TestCostStep.Value >= 0
-                && (TestCostStep.Value == 0 || index <= (long.MaxValue - TestBaseCost.Value) / TestCostStep.Value);
-            var cost = priceValid ? TestBaseCost.Value + (long)TestCostStep.Value * index : long.MaxValue;
+            var priceValid = level >= 0 && level < long.MaxValue;
+            var cost = priceValid ? level + 1 : long.MaxValue;
             var room = kind == UpgradeKind.Capacity ? data.capacityUpgrades < int.MaxValue
                 : kind != UpgradeKind.Regeneration || data.regenUpgrades < int.MaxValue;
-            var allowed = TestEconomyEnabled.Value && data.version == PlayerSorceryData.CurrentVersion && data.FirstAwakeningCompleted
+            var allowed = data.version == PlayerSorceryData.CurrentVersion && data.FirstAwakeningCompleted
                 && owned && level >= 0 && (!limit.HasValue || level < limit.Value) && room && priceValid && data.fragments >= cost;
             return new UpgradeQuote(level, limit, cost, allowed);
         }
@@ -63,8 +61,12 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 case UpgradeKind.Capacity: data.capacityUpgrades++; data.capacityFragmentsSpent += quote.Cost; break;
                 case UpgradeKind.Regeneration: data.regenUpgrades++; data.regenFragmentsSpent += quote.Cost; break;
-                case UpgradeKind.Ability: learned.level++; learned.fragmentsSpent += quote.Cost; break;
-                case UpgradeKind.Modifier: mod.level++; mod.fragmentsSpent += quote.Cost; break;
+                case UpgradeKind.Ability:
+                    if (learned.power == learned.level) learned.power++;
+                    learned.level++; learned.fragmentsSpent += quote.Cost; break;
+                case UpgradeKind.Modifier:
+                    if (mod.power == mod.level) mod.power++;
+                    mod.level++; mod.fragmentsSpent += quote.Cost; break;
                 default: return false;
             }
             data.fragments -= quote.Cost;

@@ -86,6 +86,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             Validate(dream);
             // Decode before detaching any ordinary data. Missing mod prefabs fail closed.
             var inventory = DecodeInventory(dream.inventory, player.GetInventory());
+            DreamItemProvenance.AcceptSnapshot(inventory, runId);
             DreamInventoryPlacement.RecoverHidden(inventory, player.GetInventory());
             var foods = DecodeFoods(dream.foods);
             var context = new DreamCharacterContext(player, runId);
@@ -186,8 +187,16 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (!inventory.ContainsItem(item)) throw new InvalidOperationException("Equipment references an item outside its character inventory.");
             return new DreamSlot { present = true, x = item.m_gridPos.x, y = item.m_gridPos.y };
         }
+        internal static DreamSlot AmmoSlot(ItemDrop.ItemData item, Inventory inventory)
+        {
+            // Humanoid caches its selected ammunition even after that instance is
+            // consumed/removed. Native Attack.UseAmmo ignores the stale cache too.
+            // Capture is read-only: never serialize it as a foreign equipped item.
+            return item != null && inventory.ContainsItem(item) ? Slot(item, inventory) : default;
+        }
         internal static DreamCharacterState Capture(Player player)
         {
+            if (IsDreamInventory(player)) DreamItemBoundary.TagInventory(player.GetInventory());
             var package = new ZPackage();
             player.GetInventory().Save(package);
             var state = new DreamCharacterState
@@ -205,18 +214,18 @@ namespace ReddeqsUtilitySorcery.Dreams
             state.passiveCooldown = player.GetComponent<ZNetView>().GetZDO().GetLong(Core.SorceryZdoKeys.DefensiveShift.Cooldown, 0) / (double)TimeSpan.TicksPerSecond;
             state.cooldowns = player.GetComponent<Abilities.AbilityController>()?.SnapshotCooldowns() ?? new Dictionary<string, float>();
             state.hiddenLeft = Slot(HiddenLeft(player), player.GetInventory()); state.hiddenRight = Slot(HiddenRight(player), player.GetInventory());
-            state.ammo = Slot(Ammo(player), player.GetInventory());
+            state.ammo = AmmoSlot(Ammo(player), player.GetInventory());
             foreach (var food in player.GetFoods()) state.foods.Add(new DreamFood
             { name = food.m_name, time = food.m_time, health = food.m_health, stamina = food.m_stamina, eitr = food.m_eitr });
             foreach (var effect in player.GetSEMan().GetStatusEffects()) state.effects.Add(new DreamEffect
             { name = effect.name, time = EffectTime(effect), duration = effect.m_ttl, fields = DreamEffectState.Capture(effect) });
             return state;
         }
-        internal static DreamCharacterState New(Player player, int slot)
+        internal static DreamCharacterState New(Player player, int slot, bool allowItemTransfer = false)
         {
             var inventory = new Inventory("Dream starting item", null, player.GetInventory().GetWidth(), player.GetInventory().GetHeight());
             var selected = player.GetInventory().GetItemAt(slot, 0);
-            if (selected != null) Items(inventory).Add(selected);
+            if (allowItemTransfer && selected != null) Items(inventory).Add(selected);
             var package = new ZPackage(); inventory.Save(package);
             return new DreamCharacterState { inventory = Convert.ToBase64String(package.GetArray()),
                 inventoryWidth = inventory.GetWidth(), inventoryHeight = inventory.GetHeight(),
@@ -245,7 +254,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (!DreamItemsInstalled || Switching) throw new InvalidOperationException("Dream inventory is unavailable.");
             var target = Player.GetInventory();
+            DreamItemBoundary.TagInventory(target);
             var decoded = DecodeInventory(state.inventory, target);
+            DreamItemProvenance.AcceptSnapshot(decoded, RunId);
             DreamInventoryPlacement.RecoverHidden(decoded, target);
             // Preserve live ItemData references (including the equipped upgrade target).
             // Server operations only change stack, quality and durability on old items.

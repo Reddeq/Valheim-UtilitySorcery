@@ -149,7 +149,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             if (c == null || content.version != 1 || !content.placed || content.finds == null || content.finds.Count != 0 || content.encounter != null
                 || c.boss != DreamProgression.Boss(layout.floor) || c.waves == null || c.waves.Count < 1 || c.waves.Count > 12
                 || c.activeWave < 0 || c.activeWave > c.waves.Count || content.enemies == null || content.enemies.Count > 144
-                || content.operations == null || content.operations.Count > 512 || content.sequence != content.operations.Count
+                || content.operations == null || content.operations.Count > DreamFloorContent.OperationLimit(content) || content.sequence != content.operations.Count
                 || content.operations.Distinct().Count() != content.operations.Count || content.operations.Any(id => !Guid.TryParseExact(id, "N", out _))
                 || (content.sequence == 0 ? content.lastOperation != null : content.lastOperation != content.operations.Last())
                 || c.completed != (c.activeWave == c.waves.Count && c.waves.Last())
@@ -170,6 +170,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     || !e.position.Finite || !layout.bounds.Contains(e.position) || !DreamPoint.FiniteValue(e.yaw) || e.yaw < 0 || e.yaw >= 360)
                     throw new InvalidDataException("Invalid dream challenge enemy.");
             DreamFragments.Validate(content, layout);
+            DreamEnemyLoot.Validate(content, layout);
         }
     }
     internal static class DreamConfiguration
@@ -184,7 +185,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (!prefab || !prefab.GetComponent<Character>() || !prefab.GetComponent<MonsterAI>() || !prefab.GetComponent<CharacterDrop>())
                     throw new InvalidDataException("Configured dream creature is unavailable: " + name);
             }
-            var items = (content?.finds ?? new List<DreamFind>()).Select(f => f.prefab)
+            var items = DreamFloorContent.AllFinds(content).Select(f => f.prefab)
                 .Concat((content?.encounter?.offers ?? new List<DreamOffer>()).Select(o => o.prefab)).Append(DreamFragments.Prefab);
             foreach (var name in items.Distinct())
             {

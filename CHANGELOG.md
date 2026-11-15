@@ -1,5 +1,19 @@
 # Changelog / Изменения
 
+## Unreleased — Dream awakening progression
+
+- All dream enemies, including waves and bosses, have a separate 10% ordinary loot roll with Coins/Food/Utility weights 7:2:1. Drops use current-tier pools and persist with death and pickup receipts, independently of fragment rewards.
+- Runic Antler → Trembling Dust → inventory-crafted Weak Dream Potion. Confirmed dream entry grants the permanent Mark, Trance, Shift and one assigned free slot; new weak-potion runs enter without items.
+- Permanent purchases use dream fragments: modifier unlocks 1/10/100/1000 per ability; slots 111/999; upgrades cost their target level. Both Mark statistics share its total-level price ladder.
+- First dream Eikthyr unlocks Telekinesis. Later Eikthyr runs and other dream bosses grant one native skill level, with durable server choices and character receipts. Ordinary Eikthyr cannot grant magic.
+- Generator 16 resets ordinary enemy guarantees/probability every ten floors and does not expand room counts to fit enemies. Legacy floor plans, items, unlocks and spending remain readable; obsolete material/food recipes are disabled. See `docs/DREAMS_AWAKENING_PROGRESSION.md` for migration and verification.
+
+## 0.12.1 — Telekinesis throw damage
+
+- Unified ordinary and Quick Throw damage using native weapon/ammo types or capped unit-weight blunt damage. Quick Throw gains 1.2% damage per modifier power; contact speed is a threshold only.
+- Confirmed launches spend one durability or consumable unit, including misses. Quick Throw splits one world/inventory unit; ordinary throws keep the whole remaining stack. Preserved native receipts, ownership checks and equipment Recall without autoequip.
+- Сервер и клиенты должны обновиться вместе. Release установлен в Test; игровые SP/host/dedicated проверки ещё требуются. Безопасные ограничения отмены/восстановления и таблицы баланса: docs/TELEKINESIS_THROW_DAMAGE_REWORK.md.
+
 ## 0.11.0 — Dreams generator 4
 
 - Fixed seed initialization with deterministic SplitMix64 and unbiased bounded choices. New single-theme floors build a 4–6-edge main route before shorter branches and softly discourage consecutive template repeats. Saved generators 1–3 load their exact layouts; historical seedcheck validates stored data without comparing it against generator 4.

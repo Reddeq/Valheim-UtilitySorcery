@@ -27,7 +27,22 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal float ItemDurability;
         internal byte[] ItemBytes;
         internal bool Quick;
-        // Server-only inventory permit metadata; no changes to ordinary lease packets.
+        internal int QuickLevel;
+        internal HitData.DamageTypes ThrowDamage;
+        internal bool LaunchConfirmed,LaunchChargeSent,LaunchChargeAck,DestroyAfterFlight;
+        internal uint LaunchChargeRevision;
+        internal int LaunchCount;
+        internal float LaunchDurability;
+        internal byte[] QueuedImpact;
+        internal int QueuedImpactPosition;
+        internal float LaunchEvidenceDeadline;
+        internal uint LaunchMotionRevision;
+        internal Vector3 LaunchMotionOrigin;
+        internal bool SplitPending,SplitAcknowledged;
+        internal ZDOID SplitChild;
+        internal int SplitCount;
+        internal uint SplitSourceRevision,SplitChildRevision;
+        // Server-only inventory permit metadata.
         internal bool InventoryQuickThrow, InventoryRecall, InventoryImpactSettled;
         internal float QuickRadius,QuickPower,QuickSpeed,QuickCost;
         internal Vector3 QuickAim;
@@ -57,6 +72,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             package.Write(Power); package.Write((int)Phase); package.Write(Revision); package.Write(Radius); package.Write(Mass); package.Write(Item);
             package.Write(HeldSeconds); package.Write(ConcentrationSpent);
             package.Write((long)MinimumRevision);
+            package.Write(LaunchConfirmed);package.Write(LaunchCount);package.Write(LaunchDurability);
             package.Write(Quick);package.Write(QuickRadius);package.Write(QuickPower);package.Write(QuickSpeed);package.Write(QuickCost);package.Write(QuickAim);
             if(Quick){Combat.Write(package);package.Write(QuickTarget);package.Write(QuickPrepareOrigin);package.Write(QuickTargetReason);}
         }
@@ -67,6 +83,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             Power = p.ReadInt(), Phase = (TelekinesisPhase)p.ReadInt(), Revision = p.ReadInt(), Radius = p.ReadSingle(), Mass = p.ReadSingle(), Item = p.ReadBool(),
             HeldSeconds = p.ReadSingle(), ConcentrationSpent = p.ReadSingle(),
             MinimumRevision = (uint)p.ReadLong(),
+            LaunchConfirmed=p.ReadBool(),LaunchCount=p.ReadInt(),LaunchDurability=p.ReadSingle(),
             Quick=p.ReadBool(),QuickRadius=p.ReadSingle(),QuickPower=p.ReadSingle(),QuickSpeed=p.ReadSingle(),QuickCost=p.ReadSingle(),QuickAim=p.ReadVector3(),
             Updated = Time.realtimeSinceStartup
         };

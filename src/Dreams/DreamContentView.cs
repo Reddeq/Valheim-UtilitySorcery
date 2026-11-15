@@ -68,59 +68,85 @@ namespace ReddeqsUtilitySorcery.Dreams
         private string visualState;
         private float next;
         private GameObject visuals;
+        private GameObject encounterRoot;
+        private DreamEncounter encounterState;
+        private DreamMerchantDisplay merchant;
+        private string identity;
         internal DreamCampfire Campfire { get; private set; }
         private void Awake() => room = GetComponent<DreamRoom>();
         private void Update()
         {
             if (!room || !room.Ready || ZNet.instance && ZNet.instance.IsDedicated() || Time.realtimeSinceStartup < next) return;
             next = Time.realtimeSinceStartup + .2f;
+            var currentIdentity = room.Data.GetString(DreamFloorManager.RunTag, "") + ":"
+                + room.Data.GetInt(DreamFloorManager.FloorTag, 0) + ":" + room.Data.GetInt(DreamFloorManager.RevisionTag, 0);
+            if (identity != currentIdentity) { Clear(); encoded = null; identity = currentIdentity; }
             string value = room.Data.GetString(SorceryZdoKeys.Dream.Content, "");
             if (value == encoded) return;
             encoded = value;
             if (value.Length == 0)
-            { if (visuals) { visuals.SetActive(false); Destroy(visuals); } visualState = null; return; }
+            { Clear(); return; }
             try
             {
                 var content = DreamCodec.Decode<DreamFloorContent>(value); DreamFloorContent.Validate(content, room.Layout);
                 if (!content.placed) throw new InvalidOperationException("Unplaced dream content published.");
-                var finds = content.finds.Concat(DreamFragments.Drops(content)).Where(f => !f.taken).ToArray();
-                var state = string.Join(",", finds.Select(f => f.id)) + "|" + content.encounter?.kind;
-                if (state == visualState) return;
-                visualState = state;
-                if (visuals) { visuals.SetActive(false); Destroy(visuals); }
-                visuals = new GameObject("Dream floor finds"); visuals.transform.SetParent(transform, false);
-                foreach (var find in finds)
+                var finds = DreamFloorContent.AllFinds(content).Where(f => !f.taken).ToArray();
+                var state = string.Join(",", finds.Select(f => f.id));
+                if (state != visualState)
                 {
-                    var item = ObjectDB.instance.GetItemPrefab(find.prefab);
-                    if (!item || !item.GetComponent<ItemDrop>()) throw new InvalidOperationException("Dream item unavailable: " + find.prefab);
-                    // Authored loot can share the arrival footprint. Keep its pickup
-                    // collider targetable without blocking the player or entry safety.
-                    var anchor = new GameObject(find.id); anchor.layer = LayerMask.NameToLayer("piece_nonsolid");
-                    anchor.transform.SetParent(visuals.transform, false); anchor.transform.localPosition = find.position;
-                    anchor.transform.localRotation = Quaternion.Euler(0, find.yaw, 0);
-                    var attach = item.transform.Find("attach");
-                    var visual = DreamContentVisual.Project(attach ? attach : item.transform, anchor.transform);
-                    DreamContentVisual.Fit(visual, .65f);
-                    var hit = anchor.AddComponent<SphereCollider>(); hit.radius = .3f; hit.center = Vector3.up * .32f;
-                    anchor.AddComponent<DreamFindInteraction>().Initialize(room, find, item.GetComponent<ItemDrop>().m_itemData.m_shared.m_name);
+                    visualState = state;
+                    if (visuals) { visuals.SetActive(false); Destroy(visuals); }
+                    visuals = new GameObject("Dream floor finds"); visuals.transform.SetParent(transform, false);
+                    foreach (var find in finds)
+                    {
+                        var item = ObjectDB.instance.GetItemPrefab(find.prefab);
+                        if (!item || !item.GetComponent<ItemDrop>()) throw new InvalidOperationException("Dream item unavailable: " + find.prefab);
+                        // Authored loot can share the arrival footprint. Keep its pickup
+                        // collider targetable without blocking the player or entry safety.
+                        var anchor = new GameObject(find.id); anchor.layer = LayerMask.NameToLayer("piece_nonsolid");
+                        anchor.transform.SetParent(visuals.transform, false); anchor.transform.localPosition = find.position;
+                        anchor.transform.localRotation = Quaternion.Euler(0, find.yaw, 0);
+                        var attach = item.transform.Find("attach");
+                        var visual = DreamContentVisual.Project(attach ? attach : item.transform, anchor.transform);
+                        DreamContentVisual.Fit(visual, .65f);
+                        var hit = anchor.AddComponent<SphereCollider>(); hit.radius = .3f; hit.center = Vector3.up * .32f;
+                        anchor.AddComponent<DreamFindInteraction>().Initialize(room, find, item.GetComponent<ItemDrop>().m_itemData.m_shared.m_name);
+                    }
                 }
-                if (content.encounter != null) CreateEncounter(content.encounter);
+                if (!DreamMerchantPresentation.SameEncounter(encounterState, content.encounter))
+                {
+                    if (encounterRoot) { encounterRoot.SetActive(false); Destroy(encounterRoot); }
+                    merchant = null; Campfire = null;
+                    encounterRoot = new GameObject("Dream floor encounter"); encounterRoot.transform.SetParent(transform, false);
+                    if (content.encounter != null) CreateEncounter(content.encounter);
+                }
+                encounterState = content.encounter;
+                if (merchant) merchant.Sync(content.encounter.offers);
             }
             catch (Exception error)
-            { visualState = null; if (visuals) { visuals.SetActive(false); Destroy(visuals); } Debug.LogError("[DreamLoot] Content projection failed: " + error); }
+            { Clear(); Debug.LogError("[DreamLoot] Content projection failed: " + error); }
         }
+        private void Clear()
+        {
+            if (visuals) { visuals.SetActive(false); Destroy(visuals); }
+            if (encounterRoot) { encounterRoot.SetActive(false); Destroy(encounterRoot); }
+            visuals = encounterRoot = null; visualState = null; encounterState = null; merchant = null; Campfire = null;
+        }
+        private void OnDisable() { Clear(); encoded = identity = null; }
         private void CreateEncounter(DreamEncounter npc)
         {
             if (npc.kind == DreamEncounterKind.Campfire)
-            { Campfire = DreamCampfire.Create(visuals.transform, npc); return; }
+            { Campfire = DreamCampfire.Create(encounterRoot.transform, npc); return; }
             var anchor = new GameObject(npc.kind == DreamEncounterKind.Merchant ? "DreamMerchant" : "DreamCraftsman");
-            anchor.layer = LayerMask.NameToLayer("piece"); anchor.transform.SetParent(visuals.transform, false);
+            anchor.layer = LayerMask.NameToLayer("piece"); anchor.transform.SetParent(encounterRoot.transform, false);
             anchor.transform.localPosition = npc.position;
             anchor.transform.localRotation = Quaternion.Euler(0, npc.yaw, 0);
             DreamNpcVisual.Create(npc.kind, anchor.transform);
             DreamEncounterInteraction interaction = npc.kind == DreamEncounterKind.Merchant
                 ? (DreamEncounterInteraction)anchor.AddComponent<DreamMerchant>() : anchor.AddComponent<DreamCraftsman>();
             interaction.Initialize(room, DreamNpcVisual.NameToken(npc.kind));
+            if (npc.kind == DreamEncounterKind.Merchant)
+            { merchant = anchor.AddComponent<DreamMerchantDisplay>(); merchant.Initialize(room, npc); }
         }
     }
     public sealed class DreamFindInteraction : MonoBehaviour, Hoverable, Interactable
@@ -166,10 +192,14 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal void Initialize(DreamRoom source, string name) { room = source; npcName = name; }
         public float GetHoverOffset() => 0;
         public string GetHoverName() => global::Localization.instance.Localize(npcName);
-        public string GetHoverText() => GetHoverName() + "\n" + DreamInteractionPrompt.Action("$raven_interact");
-        public bool Interact(Humanoid user, bool hold, bool alt) => !hold && user == Player.m_localPlayer && DreamEncounterUI.Open(room);
+        public virtual string GetHoverText() => GetHoverName() + "\n" + DreamInteractionPrompt.Action("$raven_interact");
+        public virtual bool Interact(Humanoid user, bool hold, bool alt) => !hold && user == Player.m_localPlayer && DreamEncounterUI.Open(room);
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
     }
-    public sealed class DreamMerchant : DreamEncounterInteraction { }
+    public sealed class DreamMerchant : DreamEncounterInteraction
+    {
+        public override string GetHoverText() => GetHoverName() + "\n" + global::Localization.instance.Localize(Localization.SorceryLocalizationKeys.Dreams.MerchantBrowse);
+        public override bool Interact(Humanoid user, bool hold, bool alt) => false;
+    }
     public sealed class DreamCraftsman : DreamEncounterInteraction { }
 }

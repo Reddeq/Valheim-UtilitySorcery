@@ -14,12 +14,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal bool Operational=>!failed&&Config.Enabled.Value;
         internal QuickThrowService(QuickThrowConfig config,SorceryPersistence progression)
         { Config=config;this.progression=progression;Current=this; }
-        internal bool Available(Player player) => Operational && PlayerAuthority.IsLocalOwner(player)
+        private bool Enabled(Player player) => Operational && PlayerAuthority.IsLocalOwner(player)
             &&TelekinesisNetworkManager.Current&&TelekinesisNetworkManager.Current.Config.Enabled.Value
             && !player.IsDead()&&!player.IsTeleporting()&&!player.InCutscene()&&!player.IsSitting()
             && progression.IsAwakened(player)&&progression.AbilityAssigned(player,AbilityIds.Telekinesis)
-            && progression.SelectedAbility(player)==AbilityIds.Telekinesis
             && progression.ModifierEnabled(player,AbilityIds.Telekinesis,ModifierIds.QuickThrow);
+        internal bool Available(Player player) => Enabled(player) && progression.SelectedAbility(player)==AbilityIds.Telekinesis;
+        internal bool InventorySourceEnabled(Player player) => Config.InventoryFallbackEnabled.Value && Enabled(player);
         internal void Publish(Player player)
         {
             if(failed)return;

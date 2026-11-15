@@ -138,6 +138,33 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         private static bool Blocked(string reason) { QuickThrowDiagnostics.Inventory("Rejected reason="+reason);return false; }
 
+        // Same zero-count native factory as inventory extraction. A split never
+        // exposes an extra unit while the original stack still contains it.
+        internal static ItemDrop WorldShell(Player player,ItemDrop.ItemData source)
+        {
+            if(!SupportedPrefab(source.m_dropPrefab)||!Position(player,source.m_dropPrefab,out var position))return null;
+            var receipt=source.Clone();receipt.m_stack=0;receipt.m_equipped=false;
+            var scope=new Creation{Prefab=source.m_dropPrefab.name,Receipt=receipt};
+            var previous=creating;creating=scope;ItemDrop drop=null;var success=false;
+            try
+            {
+                drop=ItemDrop.DropItem(receipt,0,position,Quaternion.identity);
+                var view=drop?drop.GetComponent<ZNetView>():null;
+                success=drop && ReferenceEquals(drop,scope.Shell) && view && view.IsValid() && view.IsOwner()
+                    &&drop.m_itemData.m_stack==0 &&Free(position,TelekinesisNetworkObject.Radius(source.m_dropPrefab)+0.05f,drop);
+                if(success)
+                {
+                    success=false;drop.OnPlayerDrop();success=true;
+                }
+                return success?drop:null;
+            }
+            finally
+            {
+                creating=previous;
+                if(!success && scope.Shell)ZNetScene.instance.Destroy(scope.Shell.gameObject);
+            }
+        }
+
         internal static ItemDrop Extract(Player player,ItemDrop.ItemData source,Vector2i slot,string operation,InventoryThrowState state,QuickThrowCombatSettings combat)
         {
             var inventory=player.GetInventory();

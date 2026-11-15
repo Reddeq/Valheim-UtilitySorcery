@@ -54,14 +54,14 @@ internal static class DreamBalanceChecks
         {
             grants++;
             if (prefab != "Coins" || amount != 9) throw new Exception("Sale granted an item or wrong coin amount");
-            return DreamContentTransactions.GrantItem(inventory, "run", coin, amount);
+            return DreamContentTransactions.GrantItem(inventory, "1234567890abcdef1234567890abcdef", coin, amount);
         }
         check(DreamContentTransactions.Reward(sale, "sell", null, Grant) && inventory.GetAllItems().Single().m_stack == 9
             && grants == 1 && !sale.taken, "Sale grants exactly the whole-find price into a real native inventory, leaving consumption to the atomic caller");
         var full = new Inventory("Full inventory", null, 1, 1);
         var gear = new ItemDrop.ItemData { m_shared = new ItemDrop.ItemData.SharedData { m_name = "gear", m_maxStackSize = 1, m_maxQuality = 4, m_maxDurability = 100, m_durabilityPerLevel = 50 }, m_stack = 1, m_quality = 1, m_durability = 50, m_equipped = true };
         full.GetAllItems().Add(gear);
-        check(!DreamContentTransactions.Reward(sale, "sell", null, (p, n) => DreamContentTransactions.GrantItem(full, "run", coin, n))
+        check(!DreamContentTransactions.Reward(sale, "sell", null, (p, n) => DreamContentTransactions.GrantItem(full, "1234567890abcdef1234567890abcdef", coin, n))
             && full.NrOfItems() == 1 && !sale.taken, "Full coin capacity rejects sale without consuming the find");
         int gearGrants = 0;
         var weapon = new DreamFind { prefab = "weapon", category = DreamLootCategory.Weapon, amount = 1, tier = 1 };

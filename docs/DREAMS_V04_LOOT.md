@@ -1,5 +1,25 @@
 # Dreams v0.4 — loot and encounters
 
+> Enemy loot (2026-11-15): every newly accepted dream enemy death, including waves
+> and bosses, has a separate 10% loot roll. Conditional weights are Coins 7,
+> Food 2, Utility 1: 7% / 2% / 1% per death. Food/Utility use enabled weighted
+> entries and quantity ranges from the floor's current loot tier; coins use
+> 5–12 plus three per tier above T1. These drops use the existing pickup/sale
+> interaction and remain separate from fragment rolls and completion rewards.
+> Optional `enemyDrops` are saved atomically with death tombstones, including
+> collected state; old deaths are not rerolled. Each tier must retain at least
+> one Food and Utility entry after optional-resource filtering. No new game text.
+> Verification: `--dream-enemy-loot` 67 checks, `--dream-wave-rewards` 54 checks,
+> `--dream-fragments` 10 checks passed. Release built with the two existing
+> MSB3277 warnings and installed through `DeployToTestProfile` into Test and
+> Isekaiheim_Test; all 16 payload hashes matched in each profile, including the
+> tested DLL. No in-game verification was performed.
+
+> Current merchant (2026-11-15): world-space offers replace the merchant window.
+> New generator-17 merchants have up to nine offers; saved 3–5-offer merchants keep
+> their stock. Craftsman upgrade/repair UI remains unchanged. See
+> [DREAMS_WORLD_MERCHANT.md](DREAMS_WORLD_MERCHANT.md) for implementation and verification.
+
 > Current balance: generator 15 / content 5 replaces the historical attempt budget with independent marker rolls, adds current-tier guarantees on each dungeon floor, duplicate upgrades, Shift+E sales and ten-floor encounter guarantees. See [the November balance report](DREAMS_BALANCE_2026_11.md). The prototype descriptions below remain historical.
 
 > Update 2026-11-05: generator 10 now activates the reviewed ForestCrypt authoring data, restores random loot and first-floor guarantees, reserves NPC rooms and adds enemies and decorative exits. See [current population and persistence rules](DREAMS_POPULATION.md). Generator-8 floors retain their saved paused-loot behavior. The implementation details below describe the historical loot prototype.

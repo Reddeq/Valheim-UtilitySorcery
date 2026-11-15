@@ -29,6 +29,26 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--trance-ui")
+        { TranceInfoPanelChecks.Run(Check); TranceLayoutChecks.Run(Check); TranceNodeClickChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-merchant-cells")
+        { DreamMerchantCellChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-enemy-loot")
+        { DreamEnemyLootChecks.Run(Check); DreamPickupFeedbackChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-potion-balance")
+        { DreamPotionBalanceChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if(args.Length==1&&args[0]=="--quick-throw-inventory-indicator")
+        {QuickThrowInventoryIndicatorChecks.Run(Check);QuickThrowChecks.Run(Check);System.Console.WriteLine("Passed "+checks+" checks.");return;}
+        if (args.Length == 1 && args[0] == "--dream-item-boundary")
+        { DreamItemBoundaryChecks.RunChecks(Check); DreamPersistenceChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-ammo-slot")
+        { DreamAmmoSlotChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-world-merchant")
+        { DreamWorldMerchantChecks.Run(Check); DreamRepairChecks.Run(Check); DreamNpcVisualChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-awakening")
+        { DreamAwakeningProgressionChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if(args.Length==1&&args[0]=="--telekinesis-damage-rework")
+        {TelekinesisDamageReworkChecks.Run(Check);TelekinesisDamageBalanceChecks.Run(Check);System.Console.WriteLine("Passed "+checks+" checks.");return;}
         if (args.Length == 1 && args[0] == "--dream-repairs")
         { DreamRepairChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-arena-pedestals")
@@ -157,6 +177,7 @@ internal static class Program
         }
         if (args.Length == 1 && args[0] == "--dreams")
         {
+            DreamItemBoundaryChecks.RunChecks(Check);
             DreamVeilChecks.Run(Check);
             DreamGameplayRestrictionChecks.Run(Check);
             DreamNavigationChecks.Run(Check);
@@ -235,6 +256,8 @@ internal static class Program
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
+        DreamAwakeningProgressionChecks.Run(Check);
+        DreamItemBoundaryChecks.RunChecks(Check);
         DreamGameplayRestrictionChecks.Run(Check);
         DreamVeilChecks.Run(Check);
         DreamNavigationChecks.Run(Check);
@@ -274,6 +297,7 @@ internal static class Program
         ShiftNamingChecks.Run(Check);
         InternalIdentifierChecks.Run(Check);
         PrefabIdChecks.Run(Check);
+        TranceInfoPanelChecks.Run(Check);
         TranceLayoutChecks.Run(Check);
         TranceNodeClickChecks.Run(Check);
         ConfigReloadChecks.Run(Check);

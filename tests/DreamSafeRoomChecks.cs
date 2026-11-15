@@ -21,7 +21,7 @@ internal static class DreamSafeRoomChecks
             var content = DreamLootPlanner.Generate(layout);
             DreamFloorPlanner.Validate(layout); DreamFloorContent.Validate(content, layout);
             var fire = content.encounter;
-            bool valid = layout.generator == 15 && content.version == 5 && fire?.kind == DreamEncounterKind.Campfire
+            bool valid = layout.generator == DreamFloorPlanner.AuthoredGeneratorVersion && content.version == 5 && fire?.kind == DreamEncounterKind.Campfire
                 && fire.offers.Count == 0
                 && markers.Points(layout, DreamMarkerType.Merchant).Concat(markers.Points(layout, DreamMarkerType.Craftsman))
                     .Any(p => p.room == fire.room && p.id == fire.marker && p.position.Equals(fire.position) && p.yaw == fire.yaw)

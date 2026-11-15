@@ -18,14 +18,14 @@ internal static class ZeroLevelProgressionChecks
         check(data.learnedAbilities[0].level == 0 && data.learnedAbilities[0].power == 0
             && data.learnedModifiers[0].level == 0 && data.learnedModifiers[0].power == 0, "Zero levels: learning starts both elements at zero");
         check(rules.Purchase(data, UpgradeKind.Ability, AbilityIds.Shift, null, 0) && data.learnedAbilities[0].level == 1
-            && data.learnedAbilities[0].power == 0 && data.fragments == 990 && data.learnedAbilities[0].fragmentsSpent == 10,
-            "Zero levels: first purchase is atomic 0 to 1 without changing selected zero");
+            && data.learnedAbilities[0].power == 1 && data.fragments == 999 && data.learnedAbilities[0].fragmentsSpent == 1,
+            "Zero levels: first purchase is atomic 0 to 1 and follows the maximum");
         check(!rules.Purchase(data, UpgradeKind.Ability, AbilityIds.Shift, null, 0), "Zero levels: replay cannot purchase twice");
-        check(rules.SelectPower(data, AbilityIds.Shift, null, 1) && rules.SelectPower(data, AbilityIds.Shift, null, 0)
+        check(!rules.SelectPower(data, AbilityIds.Shift, null, 1) && rules.SelectPower(data, AbilityIds.Shift, null, 0)
             && !rules.SelectPower(data, AbilityIds.Shift, null, 2), "Zero levels: selection includes zero but never exceeds learning");
         check(rules.Purchase(data, UpgradeKind.Modifier, AbilityIds.Shift, ModifierIds.PassiveDefensiveShift, 0)
-            && data.learnedModifiers[0].level == 1 && data.learnedModifiers[0].power == 0,
-            "Zero levels: modifier purchase raises learned level without changing selected zero");
+            && data.learnedModifiers[0].level == 1 && data.learnedModifiers[0].power == 1,
+            "Zero levels: modifier purchase follows maximum selected power");
         data.learnedModifiers[0].level = 100;
         var modifierBefore = SorceryDataCodec.Serialize(data);
         check(!rules.Purchase(data, UpgradeKind.Modifier, AbilityIds.Shift, ModifierIds.PassiveDefensiveShift, 100)
@@ -46,9 +46,9 @@ internal static class ZeroLevelProgressionChecks
         SorceryProgression.SetParameter(legacy, AbilityIds.Shift, ModifierIds.PassiveDefensiveShift, true);
         SorceryProgression.Assign(legacy, 1, AbilityIds.Shift);
         SorceryPersistence.Validate(legacy);
-        SorceryProgression.MigrateVersionFour(legacy); SorceryPersistence.Validate(legacy);
+        SorceryProgression.MigrateVersionFour(legacy); SorceryProgression.MigrateVersionFive(legacy); SorceryPersistence.Validate(legacy);
         check(legacy.learnedAbilities[0].level == 10 && legacy.learnedAbilities[0].power == 4 && legacy.fragments == data.fragments
-            && legacy.learnedAbilities[0].fragmentsSpent == 10 && legacy.capacityUpgrades == 300000 && legacy.regenUpgrades == 200000,
+            && legacy.learnedAbilities[0].fragmentsSpent == 1 && legacy.capacityUpgrades == 300000 && legacy.regenUpgrades == 200000,
             "Zero levels: v4 migration preserves purchases, currency and Mark counters");
         check(SorceryProgression.Parameter(legacy, AbilityIds.Shift, ModifierIds.PassiveDefensiveShift)
             && SorceryProgression.Selected(legacy) == AbilityIds.Shift && !SorceryProgression.IsMarkVisible(legacy),

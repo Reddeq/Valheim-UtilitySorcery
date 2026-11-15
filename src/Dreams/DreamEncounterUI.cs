@@ -25,7 +25,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         internal static bool Open(DreamRoom source)
         {
             var manager = DreamRunManager.Current; var run = manager?.DisplayRun;
-            if (!source || !source.Ready || !manager || !manager.CanUseContent || (run?.content?.encounter == null || run.content.encounter.kind == DreamEncounterKind.Campfire)
+            if (!source || !source.Ready || !manager || !manager.CanUseContent || run?.content?.encounter?.kind != DreamEncounterKind.Craftsman
                 || source.Data.GetString(DreamFloorManager.RunTag, "") != run.id
                 || source.Data.GetInt(DreamFloorManager.RevisionTag, 0) != run.revision
                 || SorceryUI.GameplayBlocked || !GUIManager.CustomGUIFront
@@ -49,7 +49,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             bool held = UnityInput.Current.GetKey(KeyCode.Mouse0);
             deferRender = held || mouseHeld; mouseHeld = held;
             var manager = DreamRunManager.Current; var run = manager?.DisplayRun;
-            if (!room || (run?.content?.encounter == null || run.content.encounter.kind == DreamEncounterKind.Campfire) || run.revision != revision || !Player.m_localPlayer
+            if (!room || run?.content?.encounter?.kind != DreamEncounterKind.Craftsman || run.revision != revision || !Player.m_localPlayer
                 || Player.m_localPlayer.IsDead() || manager.Teleport.InFlight
                 || !DreamContentTransactions.Near(run, run.content.encounter.position, Player.m_localPlayer.transform.position)
                 || ZInput.GetKeyDown(KeyCode.Escape)) { Close(); return; }
@@ -90,28 +90,6 @@ namespace ReddeqsUtilitySorcery.Dreams
                     () => SelectTab(true), !repairTab, null).GetComponent<RectTransform>();
                 repairs.sizeDelta = new Vector2(190, 36); repairs.anchoredPosition = new Vector2(100, 166);
                 RenderUpgrades(manager, run, inventory);
-            }
-            else for (int i = 0; i < npc.offers.Count; i++)
-            {
-                var offer = npc.offers[i]; var prefab = ObjectDB.instance.GetItemPrefab(offer.prefab);
-                if (!prefab) continue;
-                var item = prefab.GetComponent<ItemDrop>().m_itemData;
-                var row = TranceWidgets.Rect("Offer", root, new Vector2(0, 138 - i * 68), new Vector2(640, 62));
-                var icon = item.GetIcon(); if (icon) TranceWidgets.Image("Item", row, new Vector2(-282, 0), new Vector2(46, 46), icon, offer.sold ? Color.gray : Color.white);
-                var label = TranceWidgets.Text(row, Native(item.m_shared.m_name), 18, offer.sold ? Color.gray : TranceWidgets.Ink);
-                label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(.5f, .5f);
-                label.rectTransform.sizeDelta = new Vector2(300, 54); label.rectTransform.anchoredPosition = new Vector2(-86, 0);
-                label.alignment = TextAnchor.MiddleLeft;
-                label.text += " x" + offer.amount;
-                var duplicate = DreamContentTransactions.Duplicate(inventory, offer.prefab);
-                if (!DreamUpgradeRules.Maintainable(duplicate, run.id)) duplicate = null;
-                if (duplicate != null) label.text += "\n<size=14>" + Native(duplicate.m_quality < duplicate.m_shared.m_maxQuality
-                    ? Localization.SorceryLocalizationKeys.Dreams.UpgradeFind : DreamRepairRules.NeedsRepair(duplicate)
-                        ? Localization.SorceryLocalizationKeys.Dreams.RepairFind : "$inventory_maxquality") + "</size>";
-                bool available = !offer.sold && manager.CanUseContent && DreamContentTransactions.Coins(inventory) >= offer.price
-                    && (duplicate != null ? DreamContentTransactions.CanImproveDuplicate(duplicate, run.id) : inventory.CanAddItem(item, offer.amount));
-                var button = TranceWidgets.Button(row, Native(offer.price + " $item_coins"), () => manager.UseContent("buy", offer.id), available, null);
-                var rect = button.GetComponent<RectTransform>(); rect.sizeDelta = new Vector2(178, 44); rect.anchoredPosition = new Vector2(220, 0);
             }
             var close = TranceWidgets.Button(root, Native("$menu_cancel"), Close, true, null).GetComponent<RectTransform>();
             close.sizeDelta = new Vector2(180, 42); close.anchoredPosition = new Vector2(0, -228);

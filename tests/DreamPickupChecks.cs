@@ -28,11 +28,12 @@ internal static class DreamPickupChecks
             "Live inventory tagging works before the manager publishes the entering context");
         var entryCode = enter.Body.Instructions.ToList();
         int publish = entryCode.FindIndex(i => i.Operand is MethodReference m && m.Name == "set_Current");
+        int admit = entryCode.FindIndex(i => i.Operand is MethodReference m && m.Name == "AcceptSnapshot");
         int install = entryCode.FindIndex(i => i.Operand is MethodReference m && m.Name == "set_DreamItemsInstalled");
         int tag = entryCode.FindIndex(i => i.Operand is MethodReference m && m.DeclaringType.Name == "DreamItemBoundary" && m.Name == "TagInventory");
         int changed = entryCode.FindIndex(i => i.Operand is FieldReference f && f.Name == "Changed");
-        check(publish >= 0 && install > publish && tag > install && changed > tag,
-            "Decoded dream items receive their tag after installation and before inventory notification");
+        check(admit >= 0 && publish > admit && install > publish && tag > install && changed > tag,
+            "Accepted snapshot is admitted before switching; installed items are validated before inventory notification");
         var receive = manager.Methods.Single(m => m.Name == "Receive").Body.Instructions;
         int call = receive.ToList().FindIndex(i => i.Operand is MethodReference m
             && m.DeclaringType.Name == "DreamCharacterContext" && m.Name == "Enter");

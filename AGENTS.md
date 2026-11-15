@@ -93,4 +93,3 @@ These instructions govern how the coding agent works in this repository. They de
 - Mention material deviations from the request or documentation.
 - Do not claim completion if an essential requirement is unimplemented or unverified; clearly distinguish those cases.
 - Do not automatically suggest a new milestone or continue into another feature after completing the task.
-- После внесения изменений и проведения тестов обновляй текущую документацию в https://docs.google.com/spreadsheets/d/1slCiCikgV1xz1oQNVL9JVWMEvAZHnc05L_og33o7hNQ/edit?usp=drive_link

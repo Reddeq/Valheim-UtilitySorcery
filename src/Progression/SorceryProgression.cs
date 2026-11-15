@@ -37,6 +37,15 @@ namespace ReddeqsUtilitySorcery.Progression
             // remains in the learned lists, including newly studied level zero.
             foreach (var ability in data.learnedAbilities) { ability.level--; ability.power--; }
             foreach (var modifier in data.learnedModifiers) { modifier.level--; modifier.power--; }
+            data.version = 5;
+        }
+        public static void MigrateVersionFive(PlayerSorceryData data)
+        {
+            if (data.version != 5) return;
+            // Retain every earned unlock and historical cost. Legacy Telekinesis
+            // learned through dust does not prove a confirmed dream boss victory.
+            data.DreamAwakeningCompleted = data.FirstAwakeningCompleted
+                && data.TranceUnlocked && FindAbility(data, AbilityIds.Shift) != null && data.slots.Count > 0;
             data.version = PlayerSorceryData.CurrentVersion;
         }
         public static bool HasPermanentMark(PlayerSorceryData data) => data?.FirstAwakeningCompleted == true;
@@ -57,6 +66,23 @@ namespace ReddeqsUtilitySorcery.Progression
             data.FirstAwakeningCompleted = true;
             return true;
         }
+        // Called only after the server confirms physical entry. Existing characters
+        // keep their slots, powers and assignments; the new grant is idempotent.
+        internal static bool AwakenInDream(PlayerSorceryData data)
+        {
+            if (data.DreamAwakeningCompleted) return false;
+            FirstAwakening(data);
+            data.TranceUnlocked = true;
+            if (data.slots.Count == 0) AddSlot(data);
+            var learned = Learn(data, AbilityIds.Shift);
+            if (learned)
+            {
+                var first = data.slots.Find(s => s.id == 1);
+                if (first != null && first.abilityId == null) Assign(data, 1, AbilityIds.Shift);
+            }
+            data.DreamAwakeningCompleted = true;
+            return true;
+        }
         public static void MigrateVersionTwo(PlayerSorceryData data)
         {
             if (data.version != 2) return;
@@ -64,7 +90,6 @@ namespace ReddeqsUtilitySorcery.Progression
             foreach (var ability in data.learnedAbilities)
                 foreach (var parameter in ability.parameters)
                     data.learnedModifiers.Add(new LearnedModifierState { abilityId = ability.id, id = parameter.id });
-            data.TranceUnlocked = false;
             data.version = 3;
         }
         public static bool ModifierLearned(PlayerSorceryData data, string abilityId, string id) =>

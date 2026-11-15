@@ -85,12 +85,12 @@ internal static class DreamGameplayRestrictionChecks
             m_shared = new ItemDrop.ItemData.SharedData { m_useDurability = true, m_maxDurability = 100 } };
         var dreamEquipment = equipment.Clone();
         dreamEquipment.m_customData[DreamItemBoundary.ItemTag] = Guid.NewGuid().ToString("N");
-        ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisItemImpact.Apply(equipment, 100, wearConfig);
-        ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisItemImpact.Apply(dreamEquipment, 100, wearConfig);
+        ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisLaunchCost.Apply(equipment);
+        ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisLaunchCost.Apply(dreamEquipment);
         check(dreamEquipment.m_durability == equipment.m_durability && dreamEquipment.m_durability < 50,
             "Telekinesis spends the same equipment durability inside and outside Dreams");
         dreamEquipment.m_durability = 1; dreamEquipment.m_shared.m_destroyBroken = true;
-        check(ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisItemImpact.Apply(dreamEquipment, 100, wearConfig)
+        check(ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisLaunchCost.Apply(dreamEquipment)
             && dreamEquipment.m_durability == 0, "Dream equipment can break under the normal telekinesis rules");
         var restrictions = mod.MainModule.Types.Single(t => t.Name == "DreamGameplayRestrictions");
         foreach (var name in new[] { "CraftExecution", "CraftAndRepairInput", "MapExploration" })

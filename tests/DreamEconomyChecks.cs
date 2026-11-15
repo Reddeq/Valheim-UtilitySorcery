@@ -39,7 +39,8 @@ internal static class DreamEconomyChecks
             { check(npc.offers.Count == 0, "Campfire has no merchant stock: " + seed); continue; }
             if (npc.kind == DreamEncounterKind.Craftsman)
             { check(npc.offers.Count == 0, "Craftsman has no merchant stock: " + seed); continue; }
-            check(npc.offers.Count >= 3 && npc.offers.Count <= 5
+            check(npc.offers.Count == Math.Min(DreamEncounter.MaximumOffers,
+                    DreamLootCatalog.Current.Tier(floor).items.Count(item => !item.disabled))
                 && npc.offers.All(o => o.tier <= DreamLootCatalog.Current.Tier(floor).level && o.price > 0)
                 && npc.offers.Select(o => o.prefab).Distinct().Count() == npc.offers.Count,
                 "Encounter seed " + seed + " has bounded unique tier-appropriate stock");

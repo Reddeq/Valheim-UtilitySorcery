@@ -94,13 +94,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {var enemy=QuickThrowCombatTargeting.Find(quick.QuickTarget);if(enemy){previousPath=LocalPath(enemy);pathReady=true;}}
         }
 
-        private bool Valid() => active && config.Enabled.Value && PlayerAuthority.IsWorldReady
+        private bool Valid()
+        {
+            item?.ObserveLaunchCost(SessionId.ToString("N"));
+            return active && config.Enabled.Value && PlayerAuthority.IsWorldReady
             && PlayerAuthority.IsLocalOwner(player) && !player.IsDead() && !player.IsTeleporting() && !player.InCutscene()
             && controller && controller.isActiveAndEnabled && controller.SelectedAbilityId == AbilityIds.Telekinesis
             && SorceryAwakeningService.Current != null && SorceryAwakeningService.Current.IsAwakened(player)
             && target.CanControl(player) && target.View.GetZDO().m_uid == objectId && target.View.GetZDO().GetOwner() == ownerId
             && item.Unchanged && Time.time - startedAt < config.ProjectileLifetime.Value
             && NetworkValid();
+        }
 
         private bool NetworkValid()
         {
@@ -116,6 +120,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!active) return;
             try
             {
+                item?.ObserveLaunchCost(SessionId.ToString("N"));
                 if (!Valid()) { outcome="LocalFlightInvalid";Stop(); return; }
                 if(Time.fixedTime!=impulseFixedTime)quick?.Diagnostics?.ActualLaunch(target.Body.linearVelocity);
                 // Item layers may not generate physical contacts with character layers.

@@ -51,19 +51,22 @@ internal static class DreamRuntimeFixChecks
         try { DreamInventoryPlacement.RecoverHidden(inventory, 4, item => ReferenceEquals(item, equipped)); throw new Exception("Hidden item silently discarded"); }
         catch (InvalidOperationException) { check(inventory.NrOfItems() == beforeCount, "Recovery with no visible space fails without deleting the hidden item"); }
         var granted = new Inventory("Native unknown-item placement", null, 8, 6);
-        DreamItemBoundary.Bind(granted, Guid.NewGuid().ToString("N"), 4);
+        var grantedRun = Guid.NewGuid().ToString("N");
+        DreamItemBoundary.Bind(granted, grantedRun, 4);
         var food = new ItemDrop.ItemData { m_stack = 3, m_quality = 1, m_shared = new ItemDrop.ItemData.SharedData {
             m_name = "$item_boarjerky", m_itemType = ItemDrop.ItemData.ItemType.Consumable, m_maxStackSize = 20 } };
         var legs = new ItemDrop.ItemData { m_stack = 1, m_quality = 1, m_shared = new ItemDrop.ItemData.SharedData {
             m_name = "$item_legs_rags", m_itemType = ItemDrop.ItemData.ItemType.Legs, m_maxStackSize = 1 } };
         foreach (var item in new[] { food, legs })
         {
+            DreamItemProvenance.Establish(item, grantedRun, "verified-native-factory");
             object[] placement = { granted, default(Vector2i), false }; interceptor.Invoke(null, placement);
-            check(granted.AddItem(item, (Vector2i)placement[1]) && item.m_gridPos.y < 4 && granted.ContainsItem(item),
+            check(DreamItemBoundary.Admit(grantedRun, item) && granted.AddItem(item, (Vector2i)placement[1]) && item.m_gridPos.y < 4 && granted.ContainsItem(item),
                 "Real native inventory accepts the item into ordinary cells without any known-item prerequisite: " + item.m_shared.m_name);
         }
         var moreFood = food.Clone(); moreFood.m_stack = 2;
-        check(granted.AddItem(moreFood) && food.m_stack == 5 && granted.NrOfItems() == 2,
+        DreamItemProvenance.Copy(food, moreFood);
+        check(DreamItemBoundary.Admit(grantedRun, moreFood) && granted.AddItem(moreFood) && food.m_stack == 5 && granted.NrOfItems() == 2,
             "Native stacking retains the acquired food instead of adding hidden duplicate stacks");
         var state = new DreamCharacterState { inventory = "AQID", inventoryWidth = 8, inventoryHeight = 6, inventoryLootRows = 4,
             health = 25, maxHealth = 25, stamina = 50, maxStamina = 50 };

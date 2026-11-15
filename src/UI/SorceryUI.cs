@@ -35,13 +35,14 @@ namespace ReddeqsUtilitySorcery.UI
         private static int lastCloseFrame = -1;
         private string abilityPage;
         private string modifierPage, assigningAbility, flashKey;
-        private int? slotPage;
+        // Negative page values identify locked visual positions, never persisted slot IDs.
+        private int? slotPage, assigningSlot;
         private TranceAssetRegistry assets;
         private TranceRuneCircleView circle;
         private TranceInfoPanelView info;
         private Vector2 previousSize;
         private float inventoryRefreshAt;
-        private int displayedOwned = -1;
+        private long displayedOwned = -1;
         private string displayedAbility, displayedModifier;
         private int? displayedSlot;
         private bool rebuilding;
@@ -148,7 +149,8 @@ namespace ReddeqsUtilitySorcery.UI
             var data = persistence.Snapshot(owner);
             if (data == null || data.version != PlayerSorceryData.CurrentVersion) { Close(); return; }
             if (assigningAbility != null && (SorceryProgression.FindAbility(data, assigningAbility) == null || data.slots.Count == 0)) assigningAbility = null;
-            if (slotPage.HasValue && !data.slots.Exists(s => s.id == slotPage)) slotPage = null;
+            slotPage = TranceSlotPages.Resolve(data, slotPage);
+            if (assigningSlot.HasValue && !data.slots.Exists(s => s.id == assigningSlot && s.abilityId == null)) assigningSlot = null;
             if (!panel)
             {
                 panel = TranceWidgets.Rect("TranceScreen", overlay.transform, Vector2.zero,
@@ -177,6 +179,7 @@ namespace ReddeqsUtilitySorcery.UI
         }
         private void SelectNode(string ability, string modifier, int? slot)
         {
+            if (AssignChosenAbility(ability, modifier, slot)) { nodeClicks.Reset(); return; }
             var activate = nodeClicks.Register(ability, modifier, slot, Time.unscaledTime);
             Select(ability, modifier, slot);
             if (!activate || !registry.TryGet(ability, out var entry)) return;
@@ -186,7 +189,7 @@ namespace ReddeqsUtilitySorcery.UI
             if (modifier == null)
             {
                 if (!learnedAbility) Purchase(ability, null);
-                else ToggleAssignment(ability);
+                else BeginAbilityAssignment(ability);
                 return;
             }
             foreach (var parameter in entry.Definition.Parameters)
@@ -206,38 +209,50 @@ namespace ReddeqsUtilitySorcery.UI
             status = success ? null : SorceryLocalizationKeys.UI.ProgressionUnavailable;
             if (success) flashKey = abilityId + "/" + modifierId;
         }
-        private void ToggleAssignment(string abilityId)
+        private void BeginAbilityAssignment(string abilityId)
         {
             var data = persistence.Snapshot(owner);
             if (data == null || SorceryProgression.FindAbility(data, abilityId) == null) return;
             if (data.slots.Count == 0) { status = SorceryLocalizationKeys.UI.TranceNoSlots; return; }
-            if (!data.slots.Exists(slot => slot.abilityId == abilityId))
-            { assigningAbility = abilityId; status = null; return; }
-            var success = true;
-            foreach (var slot in data.slots)
-                if (slot.abilityId == abilityId) success &= progression.AssignSlot(owner, slot.id, null);
-            status = success ? SorceryLocalizationKeys.UI.TranceRemoved : SorceryLocalizationKeys.UI.ProgressionUnavailable;
+            assigningSlot = null; assigningAbility = abilityId; status = null;
+        }
+        private bool AssignChosenAbility(string ability, string modifier, int? slot)
+        {
+            if (!assigningSlot.HasValue) return false;
+            // Clicking another seal changes selection instead of assigning a modifier or buying an ability.
+            if (slot.HasValue) { assigningSlot = null; return false; }
+            if (modifier != null) { status = SorceryLocalizationKeys.UI.TranceChooseAbility; return true; }
+            var data = persistence.Snapshot(owner);
+            if (ability == null || data == null || SorceryProgression.FindAbility(data, ability) == null)
+            { status = SorceryLocalizationKeys.UI.AbilityUnlearned; return true; }
+            var target = assigningSlot.Value;
+            if (!progression.AssignSlot(owner, target, ability))
+            { status = SorceryLocalizationKeys.UI.ProgressionUnavailable; return true; }
+            assigningSlot = null; abilityPage = modifierPage = null; slotPage = target;
+            flashKey = "slot/" + target; status = SorceryLocalizationKeys.UI.TranceAssigned;
+            return true;
         }
         private void Select(string ability, string modifier, int? slot)
         {
-            if (slot.HasValue && assigningAbility != null)
+            status = null;
+            if (slot > 0 && assigningAbility != null)
             {
                 if (progression.AssignSlot(owner, slot.Value, assigningAbility))
                 { flashKey = "slot/" + slot.Value; status = SorceryLocalizationKeys.UI.TranceAssigned; assigningAbility = null; }
                 else status = SorceryLocalizationKeys.UI.ProgressionUnavailable;
             }
-            else if (slot == null) assigningAbility = null;
+            else if (slot == null || slot < 0) assigningAbility = null;
             abilityPage = ability; modifierPage = modifier; slotPage = slot;
         }
         private void ReturnToMark()
         {
             abilityPage = modifierPage = assigningAbility = null;
-            slotPage = null;
+            slotPage = assigningSlot = null;
             status = flashKey = null;
         }
         private void Preview(string ability, string modifier, int? slot, bool hover)
         {
-            if (!IsOpen || rebuilding || assigningAbility != null) return;
+            if (!IsOpen || rebuilding || assigningAbility != null || assigningSlot.HasValue) return;
             if (hover) ShowInfo(ability, modifier, slot);
             else ShowInfo(abilityPage, modifierPage, slotPage);
         }
@@ -246,34 +261,30 @@ namespace ReddeqsUtilitySorcery.UI
             if (info == null || !owner) return;
             var data = persistence.Snapshot(owner);
             if (data == null) return;
+            slotId = TranceSlotPages.Resolve(data, slotId);
+            info.SetFragments(data.fragments);
             displayedAbility = abilityId; displayedModifier = modifierId; displayedSlot = slotId;
-            displayedStats = assigningAbility == null && !slotId.HasValue
+            displayedStats = assigningAbility == null && !assigningSlot.HasValue && !slotId.HasValue
                 ? statsProvider?.Get(owner, abilityId, modifierId) ?? AbilityStats.Empty : AbilityStats.Empty;
             configurationChanged = false;
             resources.Inspect(owner, abilityId, modifierId, out _, out displayedOwned, out _);
             var overview = abilityId == null && !slotId.HasValue;
-            info.Begin(abilityId + "/" + modifierId + "/" + slotId, overview || slotId.HasValue && assigningAbility == null ? null : status);
-            if (assigningAbility != null)
+            info.Begin(abilityId + "/" + modifierId + "/" + slotId + "/" + assigningSlot,
+                overview && assigningAbility == null && !assigningSlot.HasValue ? null : status);
+            if (assigningSlot.HasValue)
+            {
+                info.Illustration(assets.BaseRune, TranceWidgets.Bronze);
+                info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.TranceSlotTitle, assigningSlot.Value), 27);
+                info.Label(SorceryLocalizationKeys.UI.TranceChooseAbility, 21);
+                info.Action(SorceryLocalizationKeys.UI.TranceCancel, () => assigningSlot = null);
+            }
+            else if (assigningAbility != null)
             {
                 info.Illustration(assets.Rune(assigningAbility), registry.TryGet(assigningAbility, out var a) ? assets.Color(a.Definition) : Color.white);
                 info.Label(SorceryLocalizationKeys.UI.TranceChooseSlot, 27); info.Label(SorceryLocalizationKeys.UI.TranceAssignHint, 20);
                 info.Action(SorceryLocalizationKeys.UI.TranceCancel, () => assigningAbility = null);
             }
-            else if (slotId.HasValue)
-            {
-                var slot = data.slots.Find(s => s.id == slotId.Value);
-                if (slot == null) return;
-                var filled = registry.TryGet(slot.abilityId, out var assigned);
-                info.Illustration(filled ? assets.Rune(slot.abilityId) : assets.BaseRune, filled ? assets.Color(assigned.Definition) : TranceWidgets.Bronze);
-                if (!filled) info.Label(SorceryLocalizationKeys.UI.CommonEmpty, 29);
-                else
-                {
-                    info.Label(assigned.Definition.NameToken, 29, assets.Color(assigned.Definition));
-                    foreach (var modifier in assigned.Definition.Parameters)
-                        if (SorceryProgression.Parameter(data, slot.abilityId, modifier.Id))
-                            info.Label(modifier.NameToken, 21);
-                }
-            }
+            else if (slotId.HasValue) RenderSlot(data, slotId.Value);
             else if (abilityId != null && registry.TryGet(abilityId, out var ability))
             {
                 var definition = ability.Definition;
@@ -314,12 +325,6 @@ namespace ReddeqsUtilitySorcery.UI
                 else if (parameter != null && learnedAbility)
                     info.Action(active ? SorceryLocalizationKeys.UI.TranceDisable : SorceryLocalizationKeys.UI.TranceEnable, () =>
                         ToggleModifier(abilityId, modifierId));
-                else if (parameter == null)
-                {
-                    info.Action(active ? SorceryLocalizationKeys.UI.TranceUnassign : SorceryLocalizationKeys.UI.TranceAssign, () =>
-                        ToggleAssignment(abilityId), data.slots.Count > 0);
-                    if (data.slots.Count == 0) info.Label(SorceryLocalizationKeys.UI.TranceNoSlots, 19);
-                }
                 if (parameter == null && definition.Parameters.Count > 0)
                 {
                     info.Separator(); info.Label(SorceryLocalizationKeys.UI.TranceModifiers, 18);
@@ -339,8 +344,56 @@ namespace ReddeqsUtilitySorcery.UI
                         : (learned ? DebugProgressionOperation.RevokeModifier : DebugProgressionOperation.UnlockModifier), abilityId, modifierId ?? ""), parameter == null || learnedAbility || learned);
                 }
             }
-            if (assigningAbility == null && overview) RenderMark(data);
+            if (assigningAbility == null && !assigningSlot.HasValue && overview) RenderMark(data);
             info.End();
+        }
+        private void RenderSlot(PlayerSorceryData data, int slotId)
+        {
+            if (slotId < 0) { RenderLockedSlot(data, -slotId); return; }
+            var slot = data.slots.Find(s => s.id == slotId);
+            if (slot == null) return;
+            var filled = registry.TryGet(slot.abilityId, out var assigned);
+            info.Illustration(filled ? assets.Rune(slot.abilityId) : assets.BaseRune,
+                filled ? assets.Color(assigned.Definition) : TranceWidgets.Bronze);
+            if (!filled) info.Label(SorceryLocalizationKeys.UI.CommonEmpty, 29);
+            else
+            {
+                info.Label(assigned.Definition.NameToken, 29, assets.Color(assigned.Definition));
+                foreach (var modifier in assigned.Definition.Parameters)
+                    if (SorceryProgression.Parameter(data, slot.abilityId, modifier.Id)) info.Label(modifier.NameToken, 21);
+            }
+            if (slot.abilityId != null)
+                info.Action(SorceryLocalizationKeys.UI.TranceClearSlot, () =>
+                {
+                    var success = progression.AssignSlot(owner, slot.id, null);
+                    abilityPage = modifierPage = null; slotPage = slot.id;
+                    status = success ? SorceryLocalizationKeys.UI.TranceRemoved : SorceryLocalizationKeys.UI.ProgressionUnavailable;
+                });
+            else
+                info.Action(SorceryLocalizationKeys.UI.TranceAssign, () =>
+                {
+                    assigningAbility = null; assigningSlot = slot.id;
+                    abilityPage = modifierPage = null; slotPage = slot.id; status = null;
+                });
+        }
+        private void RenderLockedSlot(PlayerSorceryData data, int number)
+        {
+            var cost = DreamProgressionEconomy.SlotCost(number - 1);
+            info.Illustration(assets.BaseRune, TranceWidgets.Bronze);
+            info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.TranceSlotTitle, number), 27);
+            info.Label(SorceryLocalizationKeys.UI.ProgressionLocked, 21);
+            info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionBuySlot, number, cost), 21);
+            var expectedCount = number - 1;
+            if (data.slots.Count != expectedCount) info.Label(SorceryLocalizationKeys.UI.TrancePreviousSlot, 19);
+            info.Action(SorceryLocalizationKeys.UI.TranceBuySlot, () =>
+            {
+                if (!upgrades.BuySlot(owner, expectedCount)) { status = SorceryLocalizationKeys.UI.ProgressionUnavailable; return; }
+                var updated = persistence.Snapshot(owner);
+                slotPage = updated.slots[expectedCount].id;
+                abilityPage = modifierPage = null; status = null;
+                flashKey = "slot/" + slotPage.Value;
+            }, cost > 0 && data.FirstAwakeningCompleted && data.slots.Count == expectedCount && data.fragments >= cost
+                && data.slotFragmentsSpent <= long.MaxValue - cost);
         }
         private void RenderMark(PlayerSorceryData data)
         {
@@ -359,7 +412,6 @@ namespace ReddeqsUtilitySorcery.UI
                 info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ConcentrationResting, 3 * regen), 19);
                 var pool = Concentration.ConcentrationService.Current?.Get(owner);
                 if (pool != null) info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ConcentrationAvailable, pool.AvailableMaximum, pool.Reserved), 19);
-                RenderCurrency(data);
                 RenderMarkUpgrade(data, UpgradeKind.Capacity, maximum, maximum + 1, SorceryLocalizationKeys.UI.ProgressionCapacity);
                 RenderMarkUpgrade(data, UpgradeKind.Regeneration, regen, regen + 0.05f, SorceryLocalizationKeys.UI.ProgressionRegen);
             }
@@ -367,17 +419,11 @@ namespace ReddeqsUtilitySorcery.UI
                 visible => awakening.SetMarkVisible(owner, visible), awakened);
             RenderDebugSlots(data);
         }
-        private void RenderCurrency(PlayerSorceryData data)
-        {
-            info.Separator();
-            info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.FragmentsBalance, data.fragments), 20);
-            info.Label(SorceryLocalizationKeys.UI.ProgressionTestEconomy, 17, TranceWidgets.Bronze);
-        }
         private void RenderMarkUpgrade(PlayerSorceryData data, UpgradeKind kind, float current, float next, string token)
         {
             var quote = upgrades.Quote(data, kind);
             info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionPreview, current, next), 19);
-            info.DetailAction(SorceryLocalization.Format(token, quote.Cost), () =>
+            info.Action(SorceryLocalization.Format(token, quote.Cost), () =>
                 upgrades.Purchase(owner, kind, null, null, quote.Level), quote.CanPurchase);
             if (quote.AtLimit) info.Label(SorceryLocalizationKeys.UI.ProgressionLimit, 17);
         }
@@ -389,16 +435,15 @@ namespace ReddeqsUtilitySorcery.UI
             var power = learned ? AbilityBalanceRuntime.Power(owner, ability, modifier) : 0;
             info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionLevels, level, power), 20);
             if (!learned) return;
-            RenderCurrency(data);
             var quote = upgrades.Quote(data, modifier == null ? UpgradeKind.Ability : UpgradeKind.Modifier, ability, modifier);
-            info.DetailAction(SorceryLocalizationKeys.UI.ProgressionPowerDown, () => upgrades.SelectPower(owner, ability, modifier, power - 1), power > 0);
-            info.DetailAction(SorceryLocalizationKeys.UI.ProgressionPowerUp, () => upgrades.SelectPower(owner, ability, modifier, power + 1), power < level);
+            info.Action(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionBuy, quote.Cost), () =>
+                upgrades.Purchase(owner, modifier == null ? UpgradeKind.Ability : UpgradeKind.Modifier, ability, modifier, quote.Level), quote.CanPurchase);
+            info.Action(SorceryLocalizationKeys.UI.ProgressionPowerUp, () => upgrades.SelectPower(owner, ability, modifier, power + 1), power < level);
+            info.Action(SorceryLocalizationKeys.UI.ProgressionPowerDown, () => upgrades.SelectPower(owner, ability, modifier, power - 1), power > 0);
             if (!quote.AtLimit)
             {
                 info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionNext, level + 1), 19);
                 info.Statistics(statsProvider.Get(owner, ability, modifier, level + 1));
-                info.DetailAction(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionBuy, quote.Cost), () =>
-                    upgrades.Purchase(owner, modifier == null ? UpgradeKind.Ability : UpgradeKind.Modifier, ability, modifier, quote.Level), quote.CanPurchase);
             }
             else info.Label(SorceryLocalizationKeys.UI.ProgressionLimit, 18);
         }
@@ -452,7 +497,7 @@ namespace ReddeqsUtilitySorcery.UI
                 {
                     inventoryRefreshAt = Time.unscaledTime + 0.5f;
                     resources.Inspect(owner, displayedAbility, displayedModifier, out _, out var owned, out _);
-                    var stats = assigningAbility == null && !displayedSlot.HasValue
+                    var stats = assigningAbility == null && !assigningSlot.HasValue && !displayedSlot.HasValue
                         ? statsProvider?.Get(owner, displayedAbility, displayedModifier) ?? AbilityStats.Empty : AbilityStats.Empty;
                     if (configurationChanged || owned != displayedOwned || !stats.SameAs(displayedStats))
                         ShowInfo(displayedAbility, displayedModifier, displayedSlot);
@@ -485,7 +530,7 @@ namespace ReddeqsUtilitySorcery.UI
             overlay = null;
             mist = null;
             panel = null;
-            circle = null; info = null; modifierPage = assigningAbility = null; slotPage = null;
+            circle = null; info = null; modifierPage = assigningAbility = null; slotPage = assigningSlot = null;
             owner = null;
             abilityPage = null;
 
