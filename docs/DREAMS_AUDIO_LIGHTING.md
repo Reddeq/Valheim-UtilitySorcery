@@ -99,8 +99,9 @@ The local character context keeps it active across floor preparation and all
 four dungeon/arena transition combinations. Death/reward/return stop selection;
 world teardown, component disable and plugin shutdown release resources.
 
-The controller queues one non-ambient looping `NamedMusic` directly through
-the verified private native method, with a 2.5-second fade. The normal selector
+The controller starts a one-shot intro, then repeats only the main loop through
+the native source. Entry and safe-room switches retain the 2.5-second native fade;
+the natural intro-to-loop handoff preserves gain without another fade. The normal selector
 and competing start/stop requests are guarded only while Dreams owns that
 client's source, including the exit fade. Native proximity volume zones and
 event music ducking cannot silence the dream track. The event mixer parameter
@@ -111,13 +112,20 @@ continues to apply. `TranceAudioController` already ducks that native master gai
 Dreams neither writes the master gain nor adds a second attenuation controller.
 SFX and ability audio remain on their existing routes.
 
-The official recording, with quiet edges trimmed (source 0.55–198.5 s) and playback gain 0.75, is supplied as `Audio/the_northern_path.ogg` beside
-the installed DLL. UnityWebRequest loads only a `file:` URI with `streamAudio`;
+The recording is supplied as `Audio/the_northern_path_intro.ogg` (30.2 seconds)
+and `Audio/the_northern_path_seamless_loop.ogg` (106.666667 seconds), beside the
+installed DLL, at playback gain 0.75. Entering through the bed starts the intro,
+then only the loop repeats. Leaving resets this sequence; reentering the same saved
+dream starts the intro again. No dream ID is used for music sequencing, and floor
+changes do not restart it. Safe rooms retain their existing selection and
+fades; an interrupted intro resumes at its saved position, even after a long visit.
+After the intro completes, returning from a safe room selects only the main loop.
+UnityWebRequest loads only local `file:` URIs with `streamAudio`;
 no internet or managed full-track PCM array is required. Requests and streamed
 clips are disposed/destroyed after playback ends and during teardown. A missing,
 invalid or failed main clip logs one warning and retains exclusive ownership
 with a silent main selection; loaded native safe-room tracks can still play.
-Failure is cached until world reset. A successful track
+Failure is cached until the next entry or world reset. A successful track
 can be loaded again for a subsequent run. Track selection is represented by a
 `NamedMusic`, independent of floor lifetime, so additional profiles can later
 select clips without moving audio ownership into rooms.
@@ -128,7 +136,8 @@ explicit `BepInEx/plugins/...` routing preserves that layout in Gale/Thunderstor
 
 ## Verification and limits
 
-`--dream-music`: 20 pure lifecycle and compiled-IL checks passed. These cover
+`--dream-music`: pure lifecycle and compiled-IL checks cover intro completion,
+safe-room interruptions, a fresh intro on the next entry, and resource cleanup, plus
 loading/failure ownership, all floor transitions, exit fade ownership, reset and
 resume, no duplicate sources/PCM arrays, settings isolation and world teardown.
 They do not execute Unity audio or constitute an in-game listening test.
@@ -159,7 +168,8 @@ also conflict; shader/pipeline changes need a new installed-assembly audit.
 1. Enter and resume a saved dream; verify the main track outside safe rooms and no Meadows music.
 2. Traverse Dungeon → Dungeon, Dungeon → Arena, Arena → Dungeon, Arena → Arena;
    verify playback position continues, including long floor preparation.
-3. Listen past 3:22 with continuous ambient music both off and on; verify looping.
+3. Listen through the 30.2-second intro and multiple main-loop repetitions with
+   continuous ambient music both off and on; verify the intro does not repeat.
 4. Set music volume to zero, then restore it; open/close trance and verify ducking.
 5. Wake, die and trigger failed preparation; verify a smooth exit and normal music.
 6. Disconnect, switch world, restart the server, disable/unload the plugin and

@@ -2,7 +2,7 @@
   "name": "Utility_Sorcery",
   "version_number": "0.12.1",
   "website_url": "https://github.com/Reddeq/Valheim-UtilitySorcery",
-  "description": "Utility magic, runes and sorcery progression for Valheim. Music: The Northern Path — Alexander Nakarada — CC BY 4.0. https://creatorchords.com/music/the-northern-path/ https://creativecommons.org/licenses/by/4.0/ (MP3 to OGG).",
+  "description": "Utility magic, runes, endless rogue-lite dungeon and sorcery progression for Valheim.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2351",
     "ValheimModding-Jotunn-2.30.2"

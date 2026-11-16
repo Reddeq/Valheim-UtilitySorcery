@@ -43,7 +43,8 @@ $files = [ordered]@{
     'icon.png' = $iconPath
     "$pluginFolder/UtilitySorcery.dll" = $dllPath
     "$pluginFolder/Audio/dream_campfire_harp.wav" = (Join-Path $PSScriptRoot 'assets/audio/dream_campfire_harp.wav')
-    "$pluginFolder/Audio/the_northern_path.ogg" = (Join-Path $PSScriptRoot 'assets/audio/the_northern_path.ogg')
+    "$pluginFolder/Audio/the_northern_path_intro.ogg" = (Join-Path $PSScriptRoot 'assets/audio/the_northern_path_intro.ogg')
+    "$pluginFolder/Audio/the_northern_path_seamless_loop.ogg" = (Join-Path $PSScriptRoot 'assets/audio/the_northern_path_seamless_loop.ogg')
     "$pluginFolder/Audio/DREAM_MUSIC_LICENSE.md" = (Join-Path $PSScriptRoot 'assets/audio/DREAM_MUSIC_LICENSE.md')
 }
 $changelogPath = Join-Path $PSScriptRoot 'CHANGELOG.md'

@@ -188,6 +188,12 @@ if (Test-Path -LiteralPath $package) {
     $validated = Read-ReleaseArchive $package $currentManifest.name $currentManifest.version_number
     Assert-Check ($validated.Length -gt 0) 'Existing real release ZIP passes file-list and integrity checks'
     Assert-Fails { Read-ReleaseArchive $package Wrong_Name $currentManifest.version_number } 'does not match'
+    $extraAudio = Join-Path $directory 'unexpected-audio.zip'
+    Copy-Item -LiteralPath $package -Destination $extraAudio
+    $zip = [IO.Compression.ZipFile]::Open($extraAudio, [IO.Compression.ZipArchiveMode]::Update)
+    try { [void]$zip.CreateEntry('BepInEx/plugins/Reddeq-UtilitySorcery/UtilitySorcery/Audio/Unexpected.dll') }
+    finally { $zip.Dispose() }
+    Assert-Fails { Read-ReleaseArchive $extraAudio $currentManifest.name $currentManifest.version_number } 'Unexpected release ZIP entry'
 }
 if ($IsWindows) {
     $credentialsPath = Join-Path $directory 'test-credentials.xml'

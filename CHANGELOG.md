@@ -1,6 +1,6 @@
 # Changelog / Изменения
 
-## Unreleased — Dream awakening progression
+## 0.12.1 — Dream awakening, Telekinesis and Trance
 
 - All dream enemies, including waves and bosses, have a separate 10% ordinary loot roll with Coins/Food/Utility weights 7:2:1. Drops use current-tier pools and persist with death and pickup receipts, independently of fragment rewards.
 - Runic Antler → Trembling Dust → inventory-crafted Weak Dream Potion. Confirmed dream entry grants the permanent Mark, Trance, Shift and one assigned free slot; new weak-potion runs enter without items.
@@ -8,7 +8,9 @@
 - First dream Eikthyr unlocks Telekinesis. Later Eikthyr runs and other dream bosses grant one native skill level, with durable server choices and character receipts. Ordinary Eikthyr cannot grant magic.
 - Generator 16 resets ordinary enemy guarantees/probability every ten floors and does not expand room counts to fit enemies. Legacy floor plans, items, unlocks and spending remain readable; obsolete material/food recipes are disabled. See `docs/DREAMS_AWAKENING_PROGRESSION.md` for migration and verification.
 
-## 0.12.1 — Telekinesis throw damage
+- Trance now keeps the fragment balance and primary actions outside scrolling details. Assign, clear and purchase slots from their own cards; the transparent fragment icon stays on the right with the count to its left.
+
+### Telekinesis throw damage
 
 - Unified ordinary and Quick Throw damage using native weapon/ammo types or capped unit-weight blunt damage. Quick Throw gains 1.2% damage per modifier power; contact speed is a threshold only.
 - Confirmed launches spend one durability or consumable unit, including misses. Quick Throw splits one world/inventory unit; ordinary throws keep the whole remaining stack. Preserved native receipts, ownership checks and equipment Recall without autoequip.

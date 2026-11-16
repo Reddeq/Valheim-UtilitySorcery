@@ -76,13 +76,16 @@ internal static class VerticalShiftChecks
         for (var level = 0; level < 100; level++)
         {
             var quote = rules.Quote(data, UpgradeKind.Modifier, AbilityIds.Shift, ModifierIds.AirShift);
-            check(quote.Level == level && quote.Limit == 100 && quote.CanPurchase
+            check(quote.Level == level && quote.Limit == 100 && quote.CanPurchase && quote.Cost == level + 1
                 && rules.Purchase(data, UpgradeKind.Modifier, AbilityIds.Shift, ModifierIds.AirShift, level)
-                && mod.level == level + 1 && mod.power == 0 && data.fragments == balance - quote.Cost,
-                "Vertical Shift: ordinary purchase raises learning without selecting power " + level);
+                && mod.level == level + 1 && mod.power == (level == 0 ? 1 : 0) && data.fragments == balance - quote.Cost,
+                "Vertical Shift: target-level price and selected-power policy preserved at level " + level);
+            if (level == 0)
+                check(rules.SelectPower(data, AbilityIds.Shift, ModifierIds.AirShift, 0),
+                    "Vertical Shift: maximum power follows the first upgrade; a deliberately lower choice stays selected thereafter");
             balance = data.fragments;
         }
-        check(mod.fragmentsSpent == 25750 && rules.SelectPower(data, AbilityIds.Shift, ModifierIds.AirShift, 100),
+        check(mod.fragmentsSpent == Enumerable.Range(1, 100).Sum() && rules.SelectPower(data, AbilityIds.Shift, ModifierIds.AirShift, 100),
             "Vertical Shift: same fragment economy and full purchased power available");
         data = SorceryDataCodec.Copy(data); SorceryPersistence.Validate(data);
         check(SorceryProgression.Power(data, AbilityIds.Shift, ModifierIds.AirShift) == 100

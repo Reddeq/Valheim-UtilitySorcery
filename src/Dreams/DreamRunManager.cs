@@ -476,6 +476,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                         context = DreamCharacterContext.Enter(player, run.character, run.id);
                     }
                     entering = true; returning = false;
+                    if (operation == "enter") DreamMusicController.ResetCurrent();
                     Teleport.Room = room;
                     Teleport.Expect(run);
                     if (operation == "enter" && bed && bedEntry.Begin(player, bed)) return;
