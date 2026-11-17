@@ -14,6 +14,9 @@ namespace ReddeqsUtilitySorcery.UI
     {
         internal readonly TranceAstralKind Kind;
         internal readonly string Ability, Modifier;
+        // Slot presentation only; do not conflate the assigned ability with
+        // a rune's selection target (which must remain the slot ID).
+        internal readonly string AssignedAbility;
         internal readonly int? Slot;
         internal readonly int SlotNumber;
         internal readonly string NameToken;
@@ -22,11 +25,12 @@ namespace ReddeqsUtilitySorcery.UI
 
         internal TranceAstralNode(TranceAstralKind kind, string ability, string modifier,
             int? slot, int slotNumber, string nameToken, float yaw, float pitch,
-            float size, bool learned, bool active)
+            float size, bool learned, bool active, string assignedAbility = null)
         {
             Kind = kind; Ability = ability; Modifier = modifier; Slot = slot;
             SlotNumber = slotNumber; NameToken = nameToken; Yaw = yaw; Pitch = pitch;
             Size = size; Learned = learned; Active = active;
+            AssignedAbility = assignedAbility;
         }
     }
 
@@ -91,7 +95,8 @@ namespace ReddeqsUtilitySorcery.UI
                 int visualId = unlocked ? slot.id : -(i + 1);
                 result.Add(new TranceAstralNode(TranceAstralKind.Slot, null, null,
                     visualId, i + 1, null, (i - 1) * 13, -28, 67, unlocked,
-                    unlocked && slot.id == data.activeSlot));
+                    unlocked && slot.id == data.activeSlot,
+                    unlocked ? slot.abilityId : null));
             }
             return result;
         }
