@@ -101,6 +101,13 @@ namespace ReddeqsUtilitySorcery.UI
             return result;
         }
 
+        // A filled slot displays the assigned ability's actual rune. Empty
+        // and locked slots retain their base rune/lock overlay. Selection must
+        // continue to use node.Slot, never this presentation-only ability id.
+        internal static string SlotRuneAbility(TranceAstralNode node) =>
+            node != null && node.Kind == TranceAstralKind.Slot && node.Learned &&
+            !string.IsNullOrEmpty(node.AssignedAbility) ? node.AssignedAbility : null;
+
         internal static Vector2 AbilityLocation(int index, int total)
         {
             const int perRow = 4;
