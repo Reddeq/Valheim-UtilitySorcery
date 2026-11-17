@@ -34,7 +34,7 @@ internal static class Program
         if (args.Length == 1 && args[0] == "--trance-ui")
         { TranceInfoPanelChecks.Run(Check); TranceLayoutChecks.Run(Check); TranceNodeClickChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--astral-trance")
-        { TranceAstralChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        { TranceAstralChecks.Run(Check); TranceAstralFunctionChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-merchant-cells")
         { DreamMerchantCellChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-enemy-loot")
@@ -305,6 +305,7 @@ internal static class Program
         TranceLayoutChecks.Run(Check);
         TranceNodeClickChecks.Run(Check);
         TranceAstralChecks.Run(Check);
+        TranceAstralFunctionChecks.Run(Check);
         ConfigReloadChecks.Run(Check);
         ProgressionFoundationChecks.Run(Check);
         PermanentMarkChecks.Run(Check);
