@@ -62,13 +62,14 @@ namespace ReddeqsUtilitySorcery.UI
                 var id = registry.OrderedIds[a];
                 if (!registry.TryGet(id, out var ability)) continue;
                 var def = ability.Definition;
-                // These are angular positions relative to the gaze when trance opens.
-                // Two abilities are visible at once; a larger registry spreads the arc.
-                var center = count == 1 ? -22f : Mathf.Lerp(-25f, 25f, (float)a / (count - 1));
+                // Four abilities per arc keeps growing registries readable.
+                // Extra abilities use a lower row instead of crowding together.
+                var location = AbilityLocation(a, count);
+                var center = location.x;
                 var learned = SorceryProgression.FindAbility(data, id) != null;
                 var assigned = learned && data.slots.Exists(s => s.abilityId == id);
                 result.Add(new TranceAstralNode(TranceAstralKind.Ability, id, null, null,
-                    0, def.NameToken, center, 4, 112, learned, assigned));
+                    0, def.NameToken, center, location.y, 112, learned, assigned));
 
                 var side = center <= 0 ? -1 : 1;
                 for (int m = 0; m < def.Parameters.Count; ++m)
@@ -93,6 +94,22 @@ namespace ReddeqsUtilitySorcery.UI
                     unlocked && slot.id == data.activeSlot));
             }
             return result;
+        }
+
+        internal static Vector2 AbilityLocation(int index, int total)
+        {
+            const int perRow = 4;
+            if (total <= 0 || index < 0 || index >= total) return Vector2.zero;
+            int row = index / perRow;
+            int first = row * perRow;
+            int countInRow = Mathf.Min(perRow, total - first);
+            int column = index - first;
+            if (total == 1) return new Vector2(-20f, 4f);
+            if (countInRow == 1) return new Vector2(0f, 4f - 17f * row);
+            float spread = countInRow == 2 ? 25f :
+                countInRow == 3 ? 42f : 56f;
+            return new Vector2(Mathf.Lerp(-spread, spread,
+                (float)column / (countInRow - 1)), 4f - 17f * row);
         }
 
         // Only these top-level entries are visible when a trance begins.
