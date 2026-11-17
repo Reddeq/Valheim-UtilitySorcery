@@ -525,16 +525,19 @@ namespace ReddeqsUtilitySorcery.UI
                     camera.transform.position, 7f * Mathf.Sin(time * .39f + i),
                     3f * Mathf.Sin(time * .33f + i));
                 DrawThread(visual, parentPosition, visual.Root.position,
-                    time, i, reveal);
+                    time, i, reveal, nodes[i].Kind == TranceAstralKind.Modifier &&
+                    nodes[i].Active);
             }
         }
 
         private static void DrawThread(Visual child, Vector3 from, Vector3 to,
-            float time, int index, float reveal)
+            float time, int index, float reveal, bool activeModifier)
         {
             if (!child.Thread) return;
             var line = child.Thread;
             line.enabled = reveal > .01f;
+            var halo = child.ThreadHalo;
+            if (halo) halo.enabled = line.enabled && activeModifier;
             if (!line.enabled) return;
             Vector3 lateral = Vector3.Cross(to - from, Vector3.up);
             if (lateral.sqrMagnitude < .0001f) lateral = Vector3.right;
@@ -546,11 +549,31 @@ namespace ReddeqsUtilitySorcery.UI
                 float sway = Mathf.Sin(Mathf.PI * t) * (
                     .047f * Mathf.Sin(time * 1.56f + phase + t * 6f) +
                     .025f * Mathf.Sin(time * .92f + phase * .6f + t * 11f));
-                line.SetPosition(p, Vector3.Lerp(from, to, t) + lateral * sway);
+                Vector3 point = Vector3.Lerp(from, to, t) + lateral * sway;
+                line.SetPosition(p, point);
+                if (halo && halo.enabled) halo.SetPosition(p, point);
             }
-            var color = child.Color;
-            line.startColor = new Color(color.r, color.g, color.b, reveal * .55f);
-            line.endColor = new Color(color.r, color.g, color.b, reveal * .28f);
+            float brightness = TranceAstralLayout.ThreadBrightness(activeModifier,
+                time, index);
+            // A disabled modifier retains a fine, subdued thread. An active
+            // one gains a brighter, thicker core and a broad transparent halo.
+            line.startWidth = activeModifier ? .031f : .013f;
+            line.endWidth = activeModifier ? .022f : .008f;
+            var color = Color.Lerp(child.Color, Color.white,
+                activeModifier ? .34f : 0f);
+            line.startColor = new Color(color.r, color.g, color.b,
+                reveal * (activeModifier ? brightness : .32f));
+            line.endColor = new Color(color.r, color.g, color.b,
+                reveal * (activeModifier ? brightness * .72f : .13f));
+            if (halo && halo.enabled)
+            {
+                halo.startWidth = .09f;
+                halo.endWidth = .065f;
+                halo.startColor = new Color(child.Color.r, child.Color.g,
+                    child.Color.b, reveal * brightness * .23f);
+                halo.endColor = new Color(child.Color.r, child.Color.g,
+                    child.Color.b, reveal * brightness * .13f);
+            }
         }
 
         private void UpdateHighlights()
@@ -570,7 +593,10 @@ namespace ReddeqsUtilitySorcery.UI
                     hoveredNow ? .26f : 0f);
                 if (visual.Aura) visual.Aura.color = new Color(
                     color.r, color.g, color.b,
-                    (hoveredNow ? .7f : selected ? .39f : node.Active ? .23f : .14f)
+                    (hoveredNow ? .7f : selected ? .39f :
+                        node.Kind == TranceAstralKind.Modifier && node.Active
+                            ? .37f + .06f * Mathf.Sin(Time.unscaledTime * 2.15f + i)
+                            : node.Active ? .23f : .14f)
                     * opacity);
                 if (visual.Rim) visual.Rim.color = new Color(
                     color.r, color.g, color.b, (hoveredNow ? 1f : .78f) * opacity);
