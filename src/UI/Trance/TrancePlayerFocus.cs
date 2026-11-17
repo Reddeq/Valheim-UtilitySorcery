@@ -287,6 +287,17 @@ namespace ReddeqsUtilitySorcery.UI
                 image.texture = null;
                 texture.Release();
                 Destroy(texture);
+                texture = null;
+            }
+            // A resize during the dive must release the previous world RT,
+            // otherwise resizing/Alt+Enter leaks an additional full-screen RT.
+            if (diveTexture)
+            {
+                if (diveCamera) diveCamera.targetTexture = null;
+                if (diveImage) diveImage.texture = null;
+                diveTexture.Release();
+                Destroy(diveTexture);
+                diveTexture = null;
             }
             textureWidth = size.x;
             textureHeight = size.y;
@@ -301,7 +312,7 @@ namespace ReddeqsUtilitySorcery.UI
             camera.targetTexture = texture;
             image.texture = texture;
 
-            if (diveCamera)
+            if (diveCamera && diveImage)
             {
                 diveTexture = new RenderTexture(size.x, size.y, 24, RenderTextureFormat.ARGB32)
                 {
