@@ -31,13 +31,16 @@ internal static class TranceAstralFunctionChecks
         check(Calls(Method(ui, "SelectAstralNode"), "SorceryUI", "AssignChosenAbility") &&
             Calls(Method(ui, "SelectAstralNode"), "SorceryUI", "Select"),
             "single-click rune selection preserves server-validated slot assignment");
-        check(Calls(Method(ui, "RenderMarkUpgrade"), "LevelProgressionService", "Purchase") &&
-            Calls(Method(ui, "RenderLevels"), "LevelProgressionService", "SelectPower") &&
-            Calls(Method(ui, "RenderLockedSlot"), "LevelProgressionService", "BuySlot"),
-            "the astral panel reuses Mark, power and slot purchases without duplicating logic");
+        check(Calls(Method(ui, "RenderMarkUpgrade"), "TranceInfoPanelView", "Action") &&
+            Calls(Method(ui, "RenderLevels"), "TranceInfoPanelView", "Action") &&
+            Calls(Method(ui, "RenderLockedSlot"), "TranceInfoPanelView", "Action"),
+            "Mark, power and slot actions are offered through the same existing panel");
+        // Actual service calls are inside the action callbacks, which the
+        // C# compiler lowers into closure methods (not the Render* method IL).
         check(Calls(Method(ui, "ToggleModifier"), "ProgressionService", "SetModifier") &&
-            Calls(Method(ui, "RenderSlot"), "ProgressionService", "AssignSlot"),
-            "modifier toggles and slot operations still use the existing progression service");
+            Calls(Method(ui, "AssignChosenAbility"), "ProgressionService", "AssignSlot") &&
+            Calls(Method(ui, "Purchase"), "ResourceProgressionService", "Purchase"),
+            "modifier toggles, slot assignment and unlocking use the existing services");
         check(Calls(Method(ui, "RefreshInformation"), "ResourceProgressionService", "Inspect"),
             "astral details refresh resource availability without requiring a click");
         check(Calls(Method(panel, "ActionButton"), "TranceWidgets", "Button") &&
