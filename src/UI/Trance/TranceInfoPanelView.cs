@@ -121,22 +121,34 @@ namespace ReddeqsUtilitySorcery.UI
         private void StyleAstralText(Text text, bool accent = false)
         {
             if (!astral || !text) return;
-            text.color = accent ? new Color(.77f, .9f, 1f, 1f) :
-                Color.Lerp(text.color, new Color(.9f, .96f, 1f), .7f);
+            // Pale, readable glyph cores over dense fog; the glow is formed
+            // by the letters themselves, never by a panel or colored box.
+            text.color = accent ? new Color(.89f, .97f, 1f, 1f) :
+                Color.Lerp(text.color, new Color(.79f, .91f, 1f), .8f);
             text.raycastTarget = false;
+
+            // Wide faint haze plus a tighter cyan-blue corona simulate
+            // emissive writing without requiring an HDR post-processing pass.
+            var haze = text.gameObject.AddComponent<Shadow>();
+            haze.effectColor = new Color(.19f, .58f, 1f, .25f);
+            haze.effectDistance = new Vector2(2.8f, -2.8f);
+            haze.useGraphicAlpha = true;
             var glow = text.gameObject.AddComponent<Shadow>();
-            glow.effectColor = new Color(.34f, .71f, 1f, .75f);
-            glow.effectDistance = new Vector2(1.2f, -1.2f);
+            glow.effectColor = new Color(.37f, .79f, 1f, .67f);
+            glow.effectDistance = new Vector2(1.15f, -1.15f);
             glow.useGraphicAlpha = true;
             if (accent)
             {
-                // Only headings and actions receive the wider halo. Applying
-                // this to every description line would look blurred and busy.
+                // Main headings and actions burn a little more intensely.
                 var halo = text.gameObject.AddComponent<Outline>();
-                halo.effectColor = new Color(.24f, .67f, 1f, .29f);
-                halo.effectDistance = new Vector2(1f, 1f);
+                halo.effectColor = new Color(.28f, .72f, 1f, .42f);
+                halo.effectDistance = new Vector2(1.1f, 1.1f);
                 halo.useGraphicAlpha = true;
             }
+
+            // Must run AFTER Shadow/Outline: the per-glyph ignition wave also
+            // reveals their glow copies instead of flashing the whole UI block.
+            text.gameObject.AddComponent<TranceAstralGlyphIgnition>();
         }
 
         private Button ActionButton(Transform parent, string token, Action action, bool enabled)
