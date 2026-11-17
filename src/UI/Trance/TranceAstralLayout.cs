@@ -38,7 +38,8 @@ namespace ReddeqsUtilitySorcery.UI
         internal const float MaximumPitch = 40f;
         internal const float RuneFlightSeconds = 1.25f;
         internal const float RuneStaggerSeconds = .055f;
-        internal const float RuneLaunchDelay = .45f;
+        // Let the visible camera enter the character before the seals emerge.
+        internal const float RuneLaunchDelay = .96f;
 
         // Flight progress is stable across repeated state/localization renders.
         // Index-staggering keeps the seal constellation from popping in together.
