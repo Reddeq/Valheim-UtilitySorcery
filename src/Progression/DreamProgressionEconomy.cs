@@ -8,7 +8,7 @@ namespace ReddeqsUtilitySorcery.Progression
         internal static int ModifierCost(PlayerSorceryData data, string ability)
         {
             int count = data.learnedModifiers.Count(m => m.abilityId == ability);
-            return count == 0 ? 1 : count == 1 ? 10 : count == 2 ? 100 : count == 3 ? 1000 : 0;
+            return count < 4 ? 25 : 0;
         }
         internal static bool BuyModifier(PlayerSorceryData data, string ability, string modifier)
         {
@@ -20,7 +20,7 @@ namespace ReddeqsUtilitySorcery.Progression
             return true;
         }
         internal static int SlotCost(PlayerSorceryData data) => SlotCost(data.slots.Count);
-        internal static int SlotCost(int openedSlots) => openedSlots == 1 ? 111 : openedSlots == 2 ? 999 : 0;
+        internal static int SlotCost(int openedSlots) => openedSlots == 1 ? 50 : openedSlots == 2 ? 1000 : 0;
         internal static bool BuySlot(PlayerSorceryData data, int expectedCount)
         {
             int cost = SlotCost(data);

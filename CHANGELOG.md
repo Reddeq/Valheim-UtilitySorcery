@@ -1,6 +1,10 @@
 # Changelog / Изменения
 
-## 0.12.1 — Dream awakening, Telekinesis and Trance
+## 0.12.3 — Progression rebalance
+
+- Changes to new slots and modifiers costs.
+
+## 0.12.2 — Dream music
 
 - Dream music now plays seamlessly.
 
