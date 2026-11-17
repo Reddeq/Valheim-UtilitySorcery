@@ -114,9 +114,14 @@ namespace ReddeqsUtilitySorcery.UI
                 SorceryProgression.MarkLevel(data));
             if (entranceStartedAt < 0f) entranceStartedAt = Time.unscaledTime;
             var previousPositions = new Dictionary<string, Vector3>(StringComparer.Ordinal);
+            var previousScales = new Dictionary<string, float>(StringComparer.Ordinal);
             for (int i = 0; i < nodes.Count && i < visuals.Count; i++)
                 if (visuals[i].Root)
-                    previousPositions[NodeIdentity(nodes[i])] = visuals[i].Root.position;
+                {
+                    var identity = NodeIdentity(nodes[i]);
+                    previousPositions[identity] = visuals[i].Root.position;
+                    previousScales[identity] = visuals[i].Root.localScale.x;
+                }
             ClearGlyphs();
             nodes = TranceAstralLayout.Build(registry, data);
             if (expandedGroup != null && !nodes.Exists(node =>
@@ -136,7 +141,9 @@ namespace ReddeqsUtilitySorcery.UI
                 rootObject.transform.position = previousPositions.TryGetValue(
                     NodeIdentity(node), out var remembered) ? remembered
                     : TranceAstralLayout.IsRoot(node) ? focus.BurstOrigin : home;
-                rootObject.transform.localScale = Vector3.one * .001f;
+                rootObject.transform.localScale = Vector3.one *
+                    (previousScales.TryGetValue(NodeIdentity(node), out var scale)
+                        ? scale : .001f);
                 if (!TranceAstralLayout.IsRoot(node))
                     rootObject.SetActive(false);
                 var color = NodeColor(registry, node);
@@ -295,9 +302,14 @@ namespace ReddeqsUtilitySorcery.UI
             {
                 var visual = visuals[i];
                 if (!visual.Root || !visual.Root.gameObject.activeInHierarchy) continue;
-                if (TranceAstralLayout.IsRoot(nodes[i]) &&
-                    TranceAstralLayout.RuneArrival(Time.unscaledTime - entranceStartedAt, i) < .96f)
-                    continue;
+                if (TranceAstralLayout.IsRoot(nodes[i]))
+                {
+                    int ordinal = 0;
+                    for (int j = 0; j < i; j++)
+                        if (TranceAstralLayout.IsRoot(nodes[j])) ordinal++;
+                    if (TranceAstralLayout.RuneArrival(
+                        Time.unscaledTime - entranceStartedAt, ordinal) < .96f) continue;
+                }
                 var screen = camera.WorldToViewportPoint(visual.Root.position);
                 if (screen.z <= 0f || screen.x < 0f || screen.x > 1f ||
                     screen.y < 0f || screen.y > 1f) continue;
@@ -391,6 +403,7 @@ namespace ReddeqsUtilitySorcery.UI
             var burst = focus.BurstOrigin;
             int focusedIndex = RootIndex(expandedGroup);
             var rotation = Quaternion.Euler(0, focus.InitialYaw, 0);
+            int rootOrdinal = 0;
 
             // Roots persist throughout navigation. Only the chosen rune approaches
             // the viewpoint, while every other root moves deeper into the fog.
@@ -409,7 +422,8 @@ namespace ReddeqsUtilitySorcery.UI
                         ? TranceAstralLayout.RecessedRootPosition(visual.Home,
                             focus.InitialYaw) : visual.Home;
                 target += wave;
-                float launch = TranceAstralLayout.RuneArrival(time - entranceStartedAt, i);
+                float launch = TranceAstralLayout.RuneArrival(time - entranceStartedAt,
+                    rootOrdinal++);
                 float targetScale = focusedIndex >= 0 && !focused ? .79f : 1f;
                 if (launch < 1f)
                 {
