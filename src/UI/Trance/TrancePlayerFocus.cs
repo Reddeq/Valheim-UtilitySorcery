@@ -34,6 +34,13 @@ namespace ReddeqsUtilitySorcery.UI
         private RenderTexture texture;
         private GameObject sceneRoot;
         private Light fillLight;
+        // The live Valheim body material deliberately masks skin beneath armor.
+        // A neutral, opaque base mesh fills those otherwise empty pieces in the
+        // separate astral projection. Armor and genuine skin render on top.
+        private SkinnedMeshRenderer baseBody;
+        private SkinnedMeshRenderer baseBodySource;
+        private Material baseBodyMaterial;
+        private bool loggedBody;
         private Vector3 origin;
         private float originalYaw, yaw, pitch = 11f;
         private float rescanAt;
@@ -167,6 +174,7 @@ namespace ReddeqsUtilitySorcery.UI
                 ResizeTexture();
                 if (!texture) return;
                 foreach (var mirror in mirrors) UpdateMirror(mirror);
+                UpdateBaseBody();
                 // Built-in Unity rendering chooses the correct lit/transparent
                 // shader passes, unlike CommandBuffer.DrawRenderer(pass 0).
                 camera.Render();
@@ -194,6 +202,7 @@ namespace ReddeqsUtilitySorcery.UI
                     sources.Add(source);
             // Some avatars replace the body mesh outside of the normal subtree.
             if (bodyRenderer) sources.Add(bodyRenderer);
+            EnsureBaseBody(bodyRenderer as SkinnedMeshRenderer);
 
             for (int i = mirrors.Count - 1; i >= 0; --i)
             {
@@ -246,6 +255,78 @@ namespace ReddeqsUtilitySorcery.UI
                     SourceSkin = sourceSkin, CopySkin = clonedSkin
                 });
             }
+        }
+
+        // No skin material masks here: those masks are useful in world rendering
+        // but cause an incomplete floating suit of armor when the avatar is
+        // composited on transparent fog. Place the opaque original body geometry
+        // first; actual skin, face, hair and armor render over this foundation.
+        internal static int BaseBodySubmeshCount(int count) => Mathf.Max(1, count);
+
+        private void EnsureBaseBody(SkinnedMeshRenderer source)
+        {
+            if (!source || !source.sharedMesh)
+            {
+                if (baseBody) { Destroy(baseBody.gameObject); baseBody = null; }
+                baseBodySource = null;
+                return;
+            }
+            if (!loggedBody)
+            {
+                loggedBody = true;
+                log?.LogInfo("[Astral Trance] Base body mesh: " + source.name +
+                    ", submeshes=" + source.sharedMesh.subMeshCount +
+                    ", enabled=" + source.enabled +
+                    ", active=" + source.gameObject.activeInHierarchy);
+            }
+            if (!baseBody)
+            {
+                var shader = Shader.Find("Standard") ?? Shader.Find("Diffuse");
+                if (!shader)
+                {
+                    log?.LogWarning("[Astral Trance] Cannot create opaque body base: no suitable shader.");
+                    return;
+                }
+                baseBodyMaterial = new Material(shader)
+                {
+                    name = "AstralTranceBaseBody",
+                    color = new Color(.49f, .61f, .67f, 1f),
+                    // Render just before ordinary opaque armor and skin.
+                    renderQueue = 1980
+                };
+                var obj = new GameObject("AstralCharacterBaseBody", typeof(SkinnedMeshRenderer));
+                obj.layer = VisualLayer;
+                obj.hideFlags = HideFlags.HideAndDontSave;
+                obj.transform.SetParent(sceneRoot.transform, false);
+                baseBody = obj.GetComponent<SkinnedMeshRenderer>();
+                baseBody.updateWhenOffscreen = true;
+                baseBody.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                baseBody.receiveShadows = false;
+                baseBody.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            }
+            baseBodySource = source;
+            baseBody.sharedMesh = source.sharedMesh;
+            var materials = new Material[BaseBodySubmeshCount(source.sharedMesh.subMeshCount)];
+            for (int i = 0; i < materials.Length; i++) materials[i] = baseBodyMaterial;
+            baseBody.sharedMaterials = materials;
+        }
+
+        private void UpdateBaseBody()
+        {
+            if (!baseBody || !baseBodySource || !baseBodySource.sharedMesh) return;
+            // The source may be disabled by VisEquipment for a specific armor set.
+            // Its original bones still drive the fully opaque silhouette.
+            baseBody.enabled = true;
+            baseBody.sharedMesh = baseBodySource.sharedMesh;
+            baseBody.bones = baseBodySource.bones;
+            baseBody.rootBone = baseBodySource.rootBone;
+            baseBody.localBounds = baseBodySource.localBounds;
+            var transformSource = baseBodySource.transform;
+            baseBody.transform.SetPositionAndRotation(transformSource.position, transformSource.rotation);
+            baseBody.transform.localScale = transformSource.lossyScale;
+            var mesh = baseBodySource.sharedMesh;
+            for (int i = 0; i < mesh.blendShapeCount; i++)
+                baseBody.SetBlendShapeWeight(i, baseBodySource.GetBlendShapeWeight(i));
         }
 
         private void UpdateMirror(Mirror mirror)
@@ -305,6 +386,9 @@ namespace ReddeqsUtilitySorcery.UI
 
         private void Cleanup()
         {
+            if (baseBody) { Destroy(baseBody.gameObject); baseBody = null; }
+            baseBodySource = null;
+            if (baseBodyMaterial) { Destroy(baseBodyMaterial); baseBodyMaterial = null; }
             if (image) { image.enabled = false; image.texture = null; }
             if (camera) camera.targetTexture = null;
             if (texture) { texture.Release(); Destroy(texture); texture = null; }
