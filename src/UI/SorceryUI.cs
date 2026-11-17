@@ -312,12 +312,21 @@ namespace ReddeqsUtilitySorcery.UI
                 if (!assigningSlot.HasValue) astral?.Back();
                 return;
             }
+            if (assigningAbility != null && slot < 0)
+            {
+                // A locked visual slot is not a legal assignment target.
+                // Keep the pending ability assignment active.
+                status = SorceryLocalizationKeys.UI.TranceChooseSlot;
+                return;
+            }
             Select(ability, modifier, slot);
         }
 
         private void RefreshInformation()
         {
             inventoryRefreshAt = Time.unscaledTime + .5f;
+            if (astralActive && !astralHasSelection &&
+                assigningAbility == null && !assigningSlot.HasValue) return;
             resources.Inspect(owner, displayedAbility, displayedModifier, out _,
                 out var owned, out _);
             var stats = assigningAbility == null && !assigningSlot.HasValue &&
@@ -382,7 +391,8 @@ namespace ReddeqsUtilitySorcery.UI
             configurationChanged = false;
             resources.Inspect(owner, abilityId, modifierId, out _, out displayedOwned, out _);
             var overview = abilityId == null && !slotId.HasValue;
-            info.Begin(abilityId + "/" + modifierId + "/" + slotId + "/" + assigningSlot,
+            info.Begin(abilityId + "/" + modifierId + "/" + slotId + "/" +
+                assigningSlot + "/" + assigningAbility,
                 overview && assigningAbility == null && !assigningSlot.HasValue ? null : status);
             if (assigningSlot.HasValue)
             {
