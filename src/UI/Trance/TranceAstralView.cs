@@ -26,6 +26,7 @@ namespace ReddeqsUtilitySorcery.UI
         private readonly List<Visual> visuals = new List<Visual>();
         private List<TranceAstralNode> nodes = new List<TranceAstralNode>();
         private readonly Text selectedText, hint;
+        private readonly RectTransform reticle;
         private float yaw, pitch;
         private int hovered = -1;
         private string selectedAbility, selectedModifier;
@@ -43,7 +44,7 @@ namespace ReddeqsUtilitySorcery.UI
             root.offsetMin = root.offsetMax = Vector2.zero;
 
             // The reticle never collides with the world or UI nodes.
-            var reticle = TranceWidgets.Rect("AstralReticle", root, Vector2.zero, Vector2.one * 32);
+            reticle = TranceWidgets.Rect("AstralReticle", root, Vector2.zero, Vector2.one * 32);
             var reticleColor = new Color(.75f, .88f, .94f, .72f);
             TranceWidgets.Image("Horizontal", reticle, Vector2.zero, new Vector2(18, 1), null, reticleColor);
             TranceWidgets.Image("Vertical", reticle, Vector2.zero, new Vector2(1, 18), null, reticleColor);
@@ -121,6 +122,10 @@ namespace ReddeqsUtilitySorcery.UI
                 visuals.Add(new Visual { Root = rect, Glow = glow, Rim = rim, Rune = rune,
                     Label = label, Color = color });
             }
+            // The reticle and captions must render above the rune sprites.
+            reticle.SetAsLastSibling();
+            selectedText.rectTransform.SetAsLastSibling();
+            hint.rectTransform.SetAsLastSibling();
             hovered = -1;
             Paint();
         }
