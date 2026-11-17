@@ -18,6 +18,7 @@ namespace ReddeqsUtilitySorcery.UI
             internal Transform Root;
             internal Vector3 Home;
             internal SpriteRenderer Aura, Rim, Rune;
+            internal LineRenderer Thread;
             internal Color Color;
         }
 
@@ -27,8 +28,10 @@ namespace ReddeqsUtilitySorcery.UI
         private readonly List<Visual> visuals = new List<Visual>();
         private List<TranceAstralNode> nodes = new List<TranceAstralNode>();
         private readonly Text selectedText, hint;
-        private Material discMaterial;
+        private Material discMaterial, threadMaterial;
         private int hovered = -1;
+        private string expandedGroup;
+        private float groupOpenedAt;
         // Never restart the burst when progression/localization refreshes the nodes.
         private float entranceStartedAt = -1f;
         private string selectedAbility, selectedModifier, markName;
@@ -48,6 +51,10 @@ namespace ReddeqsUtilitySorcery.UI
                 discMaterial = new Material(shader);
                 discMaterial.color = new Color(.24f, .27f, .3f, 1f);
             }
+            var threadShader = Shader.Find("Sprites/Default") ??
+                Shader.Find("Particles/Alpha Blended");
+            if (threadShader) threadMaterial = new Material(threadShader)
+                { name = "AstralTranceThreads" };
             root = TranceWidgets.Rect("AstralAimHUD", parent, Vector2.zero, Vector2.zero);
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
@@ -58,6 +65,7 @@ namespace ReddeqsUtilitySorcery.UI
             TranceWidgets.Image("Horizontal", reticle, Vector2.zero, new Vector2(18, 1), null, tint);
             TranceWidgets.Image("Vertical", reticle, Vector2.zero, new Vector2(1, 18), null, tint);
             TranceWidgets.Image("Center", reticle, Vector2.zero, new Vector2(3, 3), null, tint);
+            reticle.gameObject.SetActive(false); // Navigation now uses a real mouse cursor.
 
             selectedText = TranceWidgets.Text(root, "", 24, TranceWidgets.Ink);
             selectedText.rectTransform.anchorMin = selectedText.rectTransform.anchorMax = new Vector2(.5f, .085f);
@@ -65,7 +73,8 @@ namespace ReddeqsUtilitySorcery.UI
             selectedText.alignment = TextAnchor.MiddleCenter;
             selectedText.raycastTarget = false;
 
-            hint = TranceWidgets.Text(root, "E    ·    Esc", 17, new Color(.76f, .84f, .88f, .8f));
+            hint = TranceWidgets.Text(root, "LMB - Select   |   RMB - Back   |   Esc - Exit",
+                17, new Color(.76f, .84f, .88f, .8f));
             hint.rectTransform.anchorMin = hint.rectTransform.anchorMax = new Vector2(.5f, .03f);
             hint.rectTransform.sizeDelta = new Vector2(500, 34);
             hint.alignment = TextAnchor.MiddleCenter;
@@ -78,13 +87,13 @@ namespace ReddeqsUtilitySorcery.UI
             previousVisibility = Cursor.visible;
             previousLock = Cursor.lockState;
             cursorCaptured = true;
-            if (Application.isFocused) LockCursor();
+            if (Application.isFocused) ShowCursor();
         }
 
-        private static void LockCursor()
+        private static void ShowCursor()
         {
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
         }
 
         internal void ReleaseCursor()
@@ -104,8 +113,16 @@ namespace ReddeqsUtilitySorcery.UI
             markName = SorceryLocalization.Format(SorceryLocalizationKeys.UI.MarkHeading,
                 SorceryProgression.MarkLevel(data));
             if (entranceStartedAt < 0f) entranceStartedAt = Time.unscaledTime;
+            var previousPositions = new Dictionary<string, Vector3>(StringComparer.Ordinal);
+            for (int i = 0; i < nodes.Count && i < visuals.Count; i++)
+                if (visuals[i].Root)
+                    previousPositions[NodeIdentity(nodes[i])] = visuals[i].Root.position;
             ClearGlyphs();
             nodes = TranceAstralLayout.Build(registry, data);
+            if (expandedGroup != null && !nodes.Exists(node =>
+                TranceAstralLayout.IsRoot(node) &&
+                TranceAstralLayout.RootKey(node) == expandedGroup))
+                expandedGroup = null;
 
             var scene = focus.SceneRoot;
             if (!scene) return;
@@ -116,8 +133,12 @@ namespace ReddeqsUtilitySorcery.UI
                 rootObject.layer = TrancePlayerFocus.VisualLayer;
                 rootObject.transform.SetParent(scene, false);
                 var home = TranceAstralLayout.WorldPosition(node, focus.Origin, focus.InitialYaw);
-                rootObject.transform.position = focus.BurstOrigin;
+                rootObject.transform.position = previousPositions.TryGetValue(
+                    NodeIdentity(node), out var remembered) ? remembered
+                    : TranceAstralLayout.IsRoot(node) ? focus.BurstOrigin : home;
                 rootObject.transform.localScale = Vector3.one * .001f;
+                if (!TranceAstralLayout.IsRoot(node))
+                    rootObject.SetActive(false);
                 var color = NodeColor(registry, node);
                 float diameter = node.Size / 140f;
                 CreateDisc(rootObject.transform, diameter);
@@ -145,7 +166,9 @@ namespace ReddeqsUtilitySorcery.UI
                         new Vector3(diameter * .31f, -diameter * .31f, -.065f);
                 }
                 visuals.Add(new Visual { Root = rootObject.transform, Home = home,
-                    Aura = aura, Rim = rim, Rune = rune, Color = color });
+                    Aura = aura, Rim = rim, Rune = rune, Color = color,
+                    Thread = TranceAstralLayout.IsRoot(node) ? null :
+                        CreateThread(scene, color) });
             }
             hovered = -1;
             UpdateVisuals();
@@ -190,10 +213,38 @@ namespace ReddeqsUtilitySorcery.UI
             return sr;
         }
 
+        private static string NodeIdentity(TranceAstralNode node) =>
+            node.Kind + "/" + node.Ability + "/" + node.Modifier + "/" + node.SlotNumber;
+
+        private LineRenderer CreateThread(Transform scene, Color color)
+        {
+            if (!threadMaterial) return null;
+            var obj = new GameObject("AstralRuneThread", typeof(LineRenderer));
+            obj.layer = TrancePlayerFocus.VisualLayer;
+            obj.transform.SetParent(scene, false);
+            var line = obj.GetComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.positionCount = 13;
+            line.startWidth = .018f;
+            line.endWidth = .01f;
+            line.numCapVertices = 2;
+            line.sharedMaterial = threadMaterial;
+            line.startColor = new Color(color.r, color.g, color.b, .5f);
+            line.endColor = new Color(color.r, color.g, color.b, .25f);
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.enabled = false;
+            return line;
+        }
+
         private void ClearGlyphs()
         {
             foreach (var visual in visuals)
-                if (visual.Root) { visual.Root.gameObject.SetActive(false); UnityEngine.Object.Destroy(visual.Root.gameObject); }
+            {
+                if (visual.Thread) UnityEngine.Object.Destroy(visual.Thread.gameObject);
+                if (visual.Root) { visual.Root.gameObject.SetActive(false);
+                    UnityEngine.Object.Destroy(visual.Root.gameObject); }
+            }
             visuals.Clear();
         }
 
