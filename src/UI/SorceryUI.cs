@@ -45,6 +45,7 @@ namespace ReddeqsUtilitySorcery.UI
         private TrancePlayerFocus playerFocus;
         private ConfigEntry<bool> astralPrototype;
         private bool astralActive;
+        private bool astralHasSelection;
         private Vector2 previousSize;
         private float inventoryRefreshAt;
         private long displayedOwned = -1;
@@ -119,6 +120,7 @@ namespace ReddeqsUtilitySorcery.UI
                 player.GetComponent<AbilityController>()?.ReleaseForTrance();
                 abilityPage = null;
                 astralActive = astralPrototype?.Value == true;
+                astralHasSelection = false;
 
                 status = null;
                 CreateOverlay();
@@ -303,6 +305,8 @@ namespace ReddeqsUtilitySorcery.UI
         // purchases using the labeled controls in the glowing text panel.
         private void SelectAstralNode(string ability, string modifier, int? slot)
         {
+            astralHasSelection = astral?.HasExpandedGroup == true ||
+                ability != null || modifier != null || slot.HasValue;
             if (AssignChosenAbility(ability, modifier, slot))
             {
                 if (!assigningSlot.HasValue) astral?.Back();
@@ -355,6 +359,21 @@ namespace ReddeqsUtilitySorcery.UI
             if (info == null || !owner) return;
             var data = persistence.Snapshot(owner);
             if (data == null) return;
+            if (astralActive && !astralHasSelection &&
+                assigningAbility == null && !assigningSlot.HasValue)
+            {
+                // On entry the world contains just the root runes. Keep the
+                // written surface equally uncluttered until a rune is chosen.
+                displayedAbility = displayedModifier = null;
+                displayedSlot = null;
+                displayedStats = AbilityStats.Empty;
+                configurationChanged = false;
+                displayedOwned = -1;
+                info.SetFragments(data.fragments);
+                info.Begin("astral/idle", null);
+                info.End();
+                return;
+            }
             slotId = TranceSlotPages.Resolve(data, slotId);
             info.SetFragments(data.fragments);
             displayedAbility = abilityId; displayedModifier = modifierId; displayedSlot = slotId;
@@ -597,7 +616,11 @@ namespace ReddeqsUtilitySorcery.UI
                     astral.Tick();
                     if (Application.isFocused && UnityEngine.Input.GetMouseButtonDown(1))
                     {
-                        if (astral.Back()) InvokeNode(ReturnToMark);
+                        if (astral.Back())
+                        {
+                            astralHasSelection = false;
+                            InvokeNode(ReturnToMark);
+                        }
                     }
                     else if (Application.isFocused && UnityEngine.Input.GetMouseButtonDown(0)
                         && !info.ContainsAstralPointer(UnityEngine.Input.mousePosition)
@@ -641,7 +664,8 @@ namespace ReddeqsUtilitySorcery.UI
             overlay = null;
             mist = null;
             panel = null;
-            circle = null; info = null; astral = null; playerFocus = null; astralActive = false;
+            circle = null; info = null; astral = null; playerFocus = null;
+            astralActive = false; astralHasSelection = false;
             modifierPage = assigningAbility = null; slotPage = assigningSlot = null;
             owner = null;
             abilityPage = null;
