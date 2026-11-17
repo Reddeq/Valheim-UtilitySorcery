@@ -128,6 +128,15 @@ namespace ReddeqsUtilitySorcery.UI
             glow.effectColor = new Color(.34f, .71f, 1f, .75f);
             glow.effectDistance = new Vector2(1.2f, -1.2f);
             glow.useGraphicAlpha = true;
+            if (accent)
+            {
+                // Only headings and actions receive the wider halo. Applying
+                // this to every description line would look blurred and busy.
+                var halo = text.gameObject.AddComponent<Outline>();
+                halo.effectColor = new Color(.24f, .67f, 1f, .29f);
+                halo.effectDistance = new Vector2(1f, 1f);
+                halo.useGraphicAlpha = true;
+            }
         }
 
         private Button ActionButton(Transform parent, string token, Action action, bool enabled)
