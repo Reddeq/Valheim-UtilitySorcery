@@ -8,7 +8,9 @@ namespace ReddeqsUtilitySorcery.UI
     // A fixed footer keeps actions reachable while arbitrarily long localized details scroll.
     internal sealed class TranceInfoPanelView
     {
-        private readonly RectTransform details, actions, scrollbarTrack;
+        private readonly RectTransform root, details, actions, scrollbarTrack;
+        private readonly bool astral;
+        private readonly TranceAstralTextFade textFade;
         private readonly ScrollRect scroll;
         private readonly Text notice, fragments;
         private readonly TranceAssetRegistry assets;
@@ -18,12 +20,25 @@ namespace ReddeqsUtilitySorcery.UI
         private readonly System.Collections.Generic.List<RectTransform> actionRows = new System.Collections.Generic.List<RectTransform>();
         private int actionCount => actionRows.Count;
         private string key;
-        internal TranceInfoPanelView(Transform parent, TranceAssetRegistry assets, Action<Action> invoke, Action close)
+        internal TranceInfoPanelView(Transform parent, TranceAssetRegistry assets, Action<Action> invoke, Action close, bool astral = false)
         {
-            this.assets = assets; this.invoke = invoke;
-            var root = TranceWidgets.Rect("InformationPanel", parent, new Vector2(490, 0), new Vector2(470, 860));
-            TranceWidgets.Image("StonePanel", root, Vector2.zero, root.sizeDelta, assets.Get("backgrounds/panel.png"), Color.white);
-            TranceWidgets.Image("CarvedFrame", root, Vector2.zero, root.sizeDelta, assets.Get("frames/panel.png"), Color.white);
+            this.assets = assets; this.invoke = invoke; this.astral = astral;
+            root = TranceWidgets.Rect(astral ? "AstralWritingOnMist" : "InformationPanel",
+                parent, astral ? new Vector2(-26, 0) : new Vector2(490, 0),
+                new Vector2(470, 860));
+            if (astral)
+            {
+                // Camera-independent writing, not a card: no panel image, backdrop,
+                // frame or opaque rectangle. It stays on the right side of the fog.
+                root.anchorMin = root.anchorMax = root.pivot = new Vector2(1f, .5f);
+                textFade = root.gameObject.AddComponent<TranceAstralTextFade>();
+                textFade.Initialize(root.gameObject.AddComponent<CanvasGroup>());
+            }
+            else
+            {
+                TranceWidgets.Image("StonePanel", root, Vector2.zero, root.sizeDelta, assets.Get("backgrounds/panel.png"), Color.white);
+                TranceWidgets.Image("CarvedFrame", root, Vector2.zero, root.sizeDelta, assets.Get("frames/panel.png"), Color.white);
+            }
             var balance = TranceWidgets.Rect("FragmentBalance", root, new Vector2(60, 382), new Vector2(TranceLayout.InfoFragmentHeaderWidth, 40));
             var prefab = ObjectDB.instance ? ObjectDB.instance.GetItemPrefab(Dreams.DreamFragments.Prefab) : null;
             var item = prefab ? prefab.GetComponent<ItemDrop>() : null;
@@ -40,6 +55,7 @@ namespace ReddeqsUtilitySorcery.UI
             fragments.alignment = TextAnchor.MiddleRight;
             fragments.resizeTextForBestFit = true; fragments.resizeTextMinSize = 12; fragments.resizeTextMaxSize = 22;
             fragments.verticalOverflow = VerticalWrapMode.Truncate;
+            StyleAstralText(fragments, true);
             var viewport = TranceWidgets.Rect("DetailsViewport", root, new Vector2(-8, 80), new Vector2(408, 540));
             var hit = viewport.gameObject.AddComponent<Image>(); hit.color = Color.clear;
             viewport.gameObject.AddComponent<RectMask2D>();
@@ -47,16 +63,18 @@ namespace ReddeqsUtilitySorcery.UI
             details.anchorMin = details.anchorMax = details.pivot = new Vector2(0.5f, 1);
             scroll = viewport.gameObject.AddComponent<ScrollRect>(); scroll.viewport = viewport; scroll.content = details;
             scroll.horizontal = false; scroll.movementType = ScrollRect.MovementType.Clamped; scroll.scrollSensitivity = 32;
+            if (astral) scroll.inertia = false;
             // Reserve a separate strip inside the painted frame; dragging the thumb and
             // clicking the track use ScrollRect's native state, just like the mouse wheel.
             var track = TranceWidgets.Image("DetailsScrollbar", root, new Vector2(210, 110), new Vector2(10, 590),
-                null, new Color(0.16f, 0.14f, 0.1f, 0.95f));
+                null, astral ? Color.clear : new Color(0.16f, 0.14f, 0.1f, 0.95f));
             scrollbarTrack = track.rectTransform;
             track.raycastTarget = true;
             var slidingArea = TranceWidgets.Rect("SlidingArea", track.transform, Vector2.zero, Vector2.zero);
             TranceWidgets.Stretch(slidingArea);
             slidingArea.offsetMin = new Vector2(2, 2); slidingArea.offsetMax = new Vector2(-2, -2);
-            var handle = TranceWidgets.Image("Handle", slidingArea, Vector2.zero, Vector2.zero, null, Color.white);
+            var handle = TranceWidgets.Image("Handle", slidingArea, Vector2.zero, Vector2.zero, null,
+                astral ? new Color(.53f, .79f, .95f, .5f) : Color.white);
             TranceWidgets.Stretch(handle.rectTransform); handle.raycastTarget = true;
             var scrollbar = track.gameObject.AddComponent<Scrollbar>();
             scrollbar.handleRect = handle.rectTransform; scrollbar.targetGraphic = handle;
@@ -67,25 +85,84 @@ namespace ReddeqsUtilitySorcery.UI
             colors.highlightedColor = new Color(0.82f, 0.71f, 0.49f);
             colors.pressedColor = new Color(0.95f, 0.85f, 0.64f);
             scrollbar.colors = colors;
+            if (astral)
+            {
+                colors.normalColor = new Color(.56f, .78f, 1f, .45f);
+                colors.highlightedColor = new Color(.78f, .89f, 1f, .8f);
+                colors.pressedColor = Color.white;
+                scrollbar.colors = colors;
+            }
             scroll.verticalScrollbar = scrollbar;
             scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
             notice = TranceWidgets.Text(root, "", 17, new Color(0.86f, 0.69f, 0.44f));
             notice.rectTransform.anchorMin = notice.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             notice.rectTransform.anchoredPosition = new Vector2(0, -211); notice.rectTransform.sizeDelta = new Vector2(400, 58);
+            StyleAstralText(notice, true);
             actions = TranceWidgets.Rect("Actions", root, new Vector2(0, -290), new Vector2(400, 146));
-            var button = TranceWidgets.Button(root, SorceryLocalizationKeys.UI.CommonClose, () => invoke(close), true, assets.Get("buttons/action.png"));
+            var button = ActionButton(root, SorceryLocalizationKeys.UI.CommonClose, () => invoke(close), true);
             button.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -388);
             button.GetComponent<RectTransform>().sizeDelta = new Vector2(400, 30);
         }
         internal void SetFragments(long amount) => fragments.text = amount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+
+        internal bool ContainsAstralPointer(Vector2 screenPosition) =>
+            astral && root && RectTransformUtility.RectangleContainsScreenPoint(root, screenPosition);
+
+        internal void FitAstral(Vector2 screenSize)
+        {
+            if (!astral || !root) return;
+            // 470x860 design units on large screens, proportionally smaller
+            // on 720p / narrower views without covering the central rune group.
+            float scale = Mathf.Min(1f, (screenSize.y - 42f) / 860f,
+                screenSize.x * .34f / 470f);
+            root.localScale = Vector3.one * Mathf.Clamp(scale, .48f, 1f);
+        }
+
+        private void StyleAstralText(Text text, bool accent = false)
+        {
+            if (!astral || !text) return;
+            text.color = accent ? new Color(.77f, .9f, 1f, 1f) :
+                Color.Lerp(text.color, new Color(.9f, .96f, 1f), .7f);
+            text.raycastTarget = false;
+            var glow = text.gameObject.AddComponent<Shadow>();
+            glow.effectColor = new Color(.34f, .71f, 1f, .75f);
+            glow.effectDistance = new Vector2(1.2f, -1.2f);
+            glow.useGraphicAlpha = true;
+        }
+
+        private Button ActionButton(Transform parent, string token, Action action, bool enabled)
+        {
+            var button = TranceWidgets.Button(parent, token, action, enabled,
+                astral ? null : assets.Get("buttons/action.png"));
+            if (!astral) return button;
+            // Transparent hit area, but glowing letters: no rectangular button
+            // background. Native Button/ScrollRect still handle mouse events.
+            var hit = button.GetComponent<Image>();
+            hit.sprite = null;
+            hit.color = Color.clear;
+            hit.raycastTarget = true;
+            var label = button.GetComponentInChildren<Text>();
+            StyleAstralText(label, true);
+            button.targetGraphic = label;
+            var colors = button.colors;
+            colors.normalColor = new Color(.75f, .88f, 1f);
+            colors.highlightedColor = new Color(1f, 1f, 1f);
+            colors.pressedColor = new Color(.4f, .8f, 1f);
+            colors.disabledColor = new Color(.43f, .5f, .57f, .55f);
+            colors.fadeDuration = .17f;
+            button.colors = colors;
+            return button;
+        }
         internal void Begin(string selectionKey, string message)
         {
             if (key != selectionKey) { scroll.StopMovement(); details.anchoredPosition = Vector2.zero; }
+            if (astral && key != selectionKey) textFade.Pulse();
             key = selectionKey; TranceWidgets.Clear(details); TranceWidgets.Clear(actions);
             y = 0; actionRows.Clear(); notice.text = SorceryUI.Localize(message);
         }
         internal void Illustration(Sprite sprite, Color color)
         {
+            if (astral) { y = 8f; return; } // The actual rune is already floating in 3D.
             var backdrop = TranceWidgets.Image("IllustrationSeal", details, new Vector2(0, -84), Vector2.one * 156, assets.Get("rings/carved.png"), TranceWidgets.Bronze);
             backdrop.rectTransform.anchorMin = backdrop.rectTransform.anchorMax = new Vector2(0.5f, 1);
             var glow = TranceWidgets.Image("IllustrationGlow", details, new Vector2(0, -84), new Vector2(245, 170), assets.Get("effects/glow.png"), new Color(color.r, color.g, color.b, 0.4f));
@@ -97,6 +174,7 @@ namespace ReddeqsUtilitySorcery.UI
         internal void Label(string token, int size = 21, Color? color = null)
         {
             var text = TranceWidgets.Text(details, token, size, color ?? TranceWidgets.Ink);
+            StyleAstralText(text, size >= 25);
             text.rectTransform.pivot = new Vector2(0.5f, 1);
             text.rectTransform.anchoredPosition = new Vector2(0, -y);
             // Unity's actual font metrics account for both localization and line wrapping.
@@ -116,17 +194,19 @@ namespace ReddeqsUtilitySorcery.UI
         }
         internal void Separator()
         {
-            var line = TranceWidgets.Image("Divider", details, new Vector2(0, -y), new Vector2(400, 1), null, TranceWidgets.Bronze);
+            var line = TranceWidgets.Image("Divider", details, new Vector2(0, -y),
+                new Vector2(400, 1), null,
+                astral ? new Color(.43f, .74f, .95f, .27f) : TranceWidgets.Bronze);
             line.rectTransform.anchorMin = line.rectTransform.anchorMax = new Vector2(0.5f, 1); y += 20;
         }
         internal void Action(string token, Action action, bool enabled = true)
         {
-            var button = TranceWidgets.Button(actions, token, () => invoke(action), enabled, assets.Get("buttons/action.png"));
+            var button = ActionButton(actions, token, () => invoke(action), enabled);
             actionRows.Add(button.GetComponent<RectTransform>());
         }
         internal void DetailAction(string token, Action action, bool enabled = true)
         {
-            var button = TranceWidgets.Button(details, token, () => invoke(action), enabled, assets.Get("buttons/action.png"));
+            var button = ActionButton(details, token, () => invoke(action), enabled);
             var rect = button.GetComponent<RectTransform>(); rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1);
             rect.anchoredPosition = new Vector2(0, -y); y += 56;
         }
@@ -135,11 +215,12 @@ namespace ReddeqsUtilitySorcery.UI
             var row = TranceWidgets.Rect("MarkVisibility", actions, Vector2.zero, new Vector2(400, 44));
             actionRows.Add(row);
             var box = TranceWidgets.Image("Checkbox", row, new Vector2(-180, 0), new Vector2(28, 28),
-                null, new Color(0.24f, 0.2f, 0.14f));
+                null, astral ? Color.clear : new Color(0.24f, 0.2f, 0.14f));
             box.raycastTarget = true;
             var check = TranceWidgets.Image("Checked", box.transform, Vector2.zero, new Vector2(18, 18),
                 null, TranceWidgets.Bronze);
             var label = TranceWidgets.Text(row, token, 19, TranceWidgets.Ink);
+            StyleAstralText(label);
             label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             label.rectTransform.anchoredPosition = new Vector2(20, 0);
             label.rectTransform.sizeDelta = new Vector2(350, 44);
@@ -149,6 +230,13 @@ namespace ReddeqsUtilitySorcery.UI
             toggle.navigation = new Navigation { mode = Navigation.Mode.None };
             toggle.interactable = enabled; toggle.isOn = value;
             toggle.onValueChanged.AddListener(visible => invoke(() => changed(visible)));
+            if (astral)
+            {
+                check.color = new Color(.5f, .87f, 1f);
+                var glow = check.gameObject.AddComponent<Shadow>();
+                glow.effectColor = new Color(.35f, .74f, 1f, .75f);
+                glow.effectDistance = Vector2.one;
+            }
         }
         internal void End()
         {
