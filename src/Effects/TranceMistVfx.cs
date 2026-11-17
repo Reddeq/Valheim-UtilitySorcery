@@ -19,8 +19,9 @@ namespace ReddeqsUtilitySorcery.Effects
         private float fadeOutElapsed;
         private CanvasGroup closingOverlay;
         private static bool warnedUnavailable;
+        private bool dense;
 
-        internal static TranceMistVfx Create(Transform overlay, ManualLogSource log)
+        internal static TranceMistVfx Create(Transform overlay, ManualLogSource log, bool dense = false)
         {
             GameObject root = null;
             try
@@ -49,7 +50,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 rect.anchorMax = Vector2.one;
                 rect.offsetMin = rect.offsetMax = Vector2.zero;
                 var effect = root.AddComponent<TranceMistVfx>();
-                effect.Initialize(texture);
+                effect.Initialize(texture, dense);
                 return effect;
             }
             catch (Exception exception)
@@ -61,8 +62,9 @@ namespace ReddeqsUtilitySorcery.Effects
             }
         }
 
-        private void Initialize(Texture texture)
+        private void Initialize(Texture texture, bool dense)
         {
+            this.dense = dense;
             group = GetComponent<CanvasGroup>();
             group.alpha = 0f;
             group.interactable = false;
@@ -124,7 +126,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 rect.anchorMax = center + halfSize;
                 rect.offsetMin = rect.offsetMax = Vector2.zero;
                 clouds[i].color = new Color(0.88f, 0.92f, 0.94f,
-                    0.73f + Mathf.Sin(elapsed * 0.17f + phase) * 0.07f);
+                    (dense ? 0.88f : 0.73f) + Mathf.Sin(elapsed * 0.17f + phase) * (dense ? 0.05f : 0.07f));
             }
         }
         // The overlay destroys the graphics; the borrowed vanilla texture is never destroyed.
