@@ -158,7 +158,17 @@ namespace ReddeqsUtilitySorcery.UI
             mist = Effects.TranceMistVfx.Create(overlay.transform, logger);
             // Composite only the live character over the fog, not the room.
             // The following astral canvas is drawn above the focus layer.
-            if (astralActive) playerFocus = TrancePlayerFocus.Create(overlay.transform, owner, logger);
+            if (astralActive)
+            {
+                playerFocus = TrancePlayerFocus.Create(overlay.transform, owner, logger);
+                if (!playerFocus)
+                {
+                    logger.LogWarning("Astral Trance orbit camera unavailable; using the classic Trance instead.");
+                    astralActive = false;
+                    overlay.GetComponent<Image>().raycastTarget = true;
+                    overlay.AddComponent<TranceBackgroundClick>().Initialize(() => Invoke(ReturnToMark));
+                }
+            }
         }
         private void Render()
         {
@@ -177,7 +187,7 @@ namespace ReddeqsUtilitySorcery.UI
                 var group = panel.AddComponent<CanvasGroup>();
                 if (astralActive)
                 {
-                    astral = new TranceAstralView(panel.transform, assets);
+                    astral = new TranceAstralView(panel.transform, assets, playerFocus);
                 }
                 else
                 {
@@ -561,6 +571,7 @@ namespace ReddeqsUtilitySorcery.UI
         {
             nodeClicks.Reset();
             astral?.ReleaseCursor();
+            astral?.Dispose();
             var wasOpen = blocked;
             if (immediate) DestroyFadingOverlay();
             if (overlay)
