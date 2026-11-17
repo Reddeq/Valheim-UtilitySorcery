@@ -554,11 +554,16 @@ namespace ReddeqsUtilitySorcery.UI
                 if (localizationChanged || lastDebugPermission != CanManageProgression) Render();
                 else if (astralActive && astral != null)
                 {
-                    // Selection only. Stage 4 will expose purchase/upgrade actions.
-                    // No raycasts or colliders from the ordinary world are consulted.
+                    // Hierarchical 3D selection using the ordinary mouse cursor.
+                    // Project visual rune positions, never physical world raycasts.
+                    // No purchases or server progression actions in this prototype.
                     astral.Tick();
-                    if (Application.isFocused && UnityInput.Current.GetKeyDown(KeyCode.E)
-                        && astral.TryGetHovered(out var ability, out var modifier, out var slot))
+                    if (Application.isFocused && UnityEngine.Input.GetMouseButtonDown(1))
+                    {
+                        if (astral.Back()) InvokeNode(ReturnToMark);
+                    }
+                    else if (Application.isFocused && UnityEngine.Input.GetMouseButtonDown(0)
+                        && astral.TryClick(out var ability, out var modifier, out var slot))
                         InvokeNode(() => Select(ability, modifier, slot));
                 }
                 // Leave pressed controls and scrollbar drags alive until the gesture ends.
