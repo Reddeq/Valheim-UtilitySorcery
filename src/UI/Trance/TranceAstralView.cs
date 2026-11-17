@@ -30,6 +30,7 @@ namespace ReddeqsUtilitySorcery.UI
         private int hovered = -1;
         private string selectedAbility, selectedModifier;
         private int? selectedSlot;
+        private string markName;
         private bool cursorCaptured, priorVisible;
         private CursorLockMode priorLock;
 
@@ -87,6 +88,8 @@ namespace ReddeqsUtilitySorcery.UI
             string ability, string modifier, int? slot)
         {
             selectedAbility = ability; selectedModifier = modifier; selectedSlot = slot;
+            markName = SorceryLocalization.Format(SorceryLocalizationKeys.UI.MarkHeading,
+                SorceryProgression.MarkLevel(data));
             foreach (var visual in visuals)
                 if (visual.Root) { visual.Root.gameObject.SetActive(false); UnityEngine.Object.Destroy(visual.Root.gameObject); }
             visuals.Clear();
@@ -138,16 +141,16 @@ namespace ReddeqsUtilitySorcery.UI
             return color;
         }
 
-        private static string NodeName(TranceAstralNode node)
+        private string NodeName(TranceAstralNode node)
         {
-            if (node.Kind == TranceAstralKind.Mark) return SorceryLocalization.Translate(SorceryLocalizationKeys.UI.MarkHeading);
+            if (node.Kind == TranceAstralKind.Mark) return markName;
             if (node.Kind == TranceAstralKind.Slot)
                 return SorceryLocalization.Format(SorceryLocalizationKeys.UI.TranceSlotTitle, node.SlotNumber);
             return SorceryLocalization.Translate(node.NameToken);
         }
 
         private bool Selected(TranceAstralNode node) =>
-            node.Kind != TranceAstralKind.Mark && node.Ability == selectedAbility &&
+            node.Ability == selectedAbility &&
             node.Modifier == selectedModifier && node.Slot == selectedSlot &&
             (node.Kind != TranceAstralKind.Slot || node.Slot.HasValue);
 
@@ -210,7 +213,7 @@ namespace ReddeqsUtilitySorcery.UI
             ability = modifier = null; slot = null;
             if (hovered < 0 || hovered >= nodes.Count) return false;
             var target = nodes[hovered];
-            if (target.Kind == TranceAstralKind.Mark) return false; // read-only prototype
+            // The Mark is selectable too, but this preview never invokes a purchase.
             ability = target.Ability; modifier = target.Modifier; slot = target.Slot;
             return true;
         }
