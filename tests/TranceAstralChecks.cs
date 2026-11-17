@@ -63,5 +63,18 @@ internal static class TranceAstralChecks
         check(TranceAstralLayout.VerticalFov > 50 &&
             TranceAstralLayout.VerticalFov < 90,
             "initial vertical FOV remains usable in narrow spaces");
+
+        var native = TrancePlayerFocus.TextureSize(1280, 720);
+        check(native.x == 1280 && native.y == 720,
+            "astral player silhouette retains standard client resolution");
+        var large = TrancePlayerFocus.TextureSize(3840, 2160);
+        check(large.x == 1920 && large.y == 1080,
+            "astral player silhouette bounds render texture memory at 4K");
+        var ultrawide = TrancePlayerFocus.TextureSize(3440, 1440);
+        check(ultrawide.x <= 1920 && ultrawide.y <= 1080
+            && Mathf.Abs((float)ultrawide.x / ultrawide.y - 3440f / 1440) < .01f,
+            "astral player silhouette preserves ultrawide aspect ratio");
+        check(TrancePlayerFocus.TextureSize(0, 0) == Vector2Int.zero,
+            "astral silhouette ignores invalid resolutions");
     }
 }
