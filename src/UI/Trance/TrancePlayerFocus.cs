@@ -1,191 +1,304 @@
 using System;
+using System.Collections.Generic;
 using BepInEx.Logging;
 using UnityEngine;
-using UnityEngine.Rendering;
 using UnityEngine.UI;
 
 namespace ReddeqsUtilitySorcery.UI
 {
-    // Render only the existing local player's live meshes into a transparent
-    // texture, then composite them above the trance fog and below the runes.
-    // No layers, materials, renderers, animator state or world cameras are
-    // modified on the actual player. Never creates a networked character clone.
+    // A real, client-only 3D orbit camera, composited between the trance mist
+    // and the reticle. Only visual copies of the local player and astral glyphs
+    // exist on its private render layer; the physical world never enters it.
     internal sealed class TrancePlayerFocus : MonoBehaviour
     {
-        private const int MaxTextureWidth = 1920;
-        private const int MaxTextureHeight = 1080;
+        internal const int VisualLayer = 30;
+        private const float OrbitDistance = 4.35f;
+        private const float TargetHeight = 1.15f;
+        private const int MaxWidth = 1920, MaxHeight = 1080;
         private static bool warned;
 
-        private Player player;
-        private ManualLogSource logger;
+        private sealed class Mirror
+        {
+            internal Renderer Source, Copy;
+            internal Transform Transform;
+            internal SkinnedMeshRenderer SourceSkin, CopySkin;
+        }
+
+        private readonly List<Mirror> mirrors = new List<Mirror>();
+        private readonly HashSet<Renderer> sources = new HashSet<Renderer>();
+        private readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
+        private Player owner;
+        private ManualLogSource log;
         private RawImage image;
-        private Camera sourceCamera, portraitCamera;
+        private Camera camera;
         private RenderTexture texture;
-        private CommandBuffer commands;
+        private GameObject sceneRoot;
+        private Light fillLight;
+        private Vector3 origin;
+        private float originalYaw, yaw, pitch = 11f;
+        private float rescanAt;
         private int textureWidth, textureHeight;
 
-        internal static TrancePlayerFocus Create(Transform overlay, Player player, ManualLogSource log)
+        internal Camera AstralCamera => camera;
+        internal Transform SceneRoot => sceneRoot ? sceneRoot.transform : null;
+        internal Vector3 Origin => origin;
+        internal float InitialYaw => originalYaw;
+
+        internal static TrancePlayerFocus Create(Transform parent, Player player, ManualLogSource logger)
         {
-            if (!player || !overlay) return null;
-            GameObject root = null;
+            if (!parent || !player) return null;
+            GameObject ui = null;
             try
             {
-                root = new GameObject("AstralTrancePlayerFocus", typeof(RectTransform), typeof(RawImage));
-                root.layer = overlay.gameObject.layer;
-                var rect = root.GetComponent<RectTransform>();
-                rect.SetParent(overlay, false);
-                rect.anchorMin = Vector2.zero;
-                rect.anchorMax = Vector2.one;
+                ui = new GameObject("AstralPlayerAndRunes", typeof(RectTransform), typeof(RawImage));
+                ui.layer = parent.gameObject.layer;
+                var rect = ui.GetComponent<RectTransform>();
+                rect.SetParent(parent, false);
+                rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
                 rect.offsetMin = rect.offsetMax = Vector2.zero;
-                var focus = root.AddComponent<TrancePlayerFocus>();
-                focus.player = player;
-                focus.logger = log;
-                focus.image = root.GetComponent<RawImage>();
-                focus.image.raycastTarget = false;
-                focus.image.color = Color.white;
-                focus.image.enabled = false;
+                var focus = ui.AddComponent<TrancePlayerFocus>();
+                focus.Initialize(player, logger);
                 return focus;
             }
-            catch (Exception error)
+            catch (Exception e)
             {
-                if (root) Destroy(root);
-                if (!warned) { warned = true; log?.LogWarning("Astral Trance player focus unavailable: " + error); }
-                return null; // The original fog/menu must keep working.
+                if (ui) Destroy(ui);
+                if (!warned) { warned = true; logger?.LogWarning("Astral Trance 3D camera unavailable: " + e); }
+                return null;
             }
         }
 
-        private static Camera FindCamera()
+        private void Initialize(Player player, ManualLogSource logger)
         {
-            // The full player silhouette must match the normal third-person
-            // view (including zoom and seated pose), not the virtual rune gaze.
-            var camera = GameCamera.instance ? GameCamera.instance.GetComponent<Camera>() : null;
-            return camera ? camera : Camera.main;
+            owner = player; log = logger;
+            origin = owner.transform.position;
+            originalYaw = yaw = owner.transform.eulerAngles.y;
+            image = GetComponent<RawImage>();
+            image.raycastTarget = false;
+            image.color = Color.white;
+            image.enabled = false;
+
+            sceneRoot = new GameObject("AstralTranceVisualScene");
+            sceneRoot.hideFlags = HideFlags.HideAndDontSave;
+            sceneRoot.layer = VisualLayer;
+
+            var go = new GameObject("AstralTranceOrbitCamera", typeof(Camera));
+            go.hideFlags = HideFlags.HideAndDontSave;
+            go.transform.SetParent(sceneRoot.transform, false);
+            camera = go.GetComponent<Camera>();
+            var source = GameCamera.instance ? GameCamera.instance.GetComponent<Camera>() : Camera.main;
+            if (source) camera.CopyFrom(source);
+            camera.enabled = false;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0, 0, 0, 0);
+            camera.cullingMask = 1 << VisualLayer;
+            camera.useOcclusionCulling = false;
+            camera.allowHDR = false;
+            camera.allowMSAA = false;
+            camera.fieldOfView = 64f;
+            camera.nearClipPlane = .05f;
+            camera.farClipPlane = 50f;
+            camera.depthTextureMode = DepthTextureMode.None;
+            camera.renderingPath = RenderingPath.Forward;
+
+            // Lighting affects the copied character only, never actual Valheim.
+            var lightObject = new GameObject("AstralCharacterFill", typeof(Light));
+            lightObject.hideFlags = HideFlags.HideAndDontSave;
+            lightObject.layer = VisualLayer;
+            lightObject.transform.SetParent(sceneRoot.transform, false);
+            lightObject.transform.rotation = Quaternion.Euler(45f, originalYaw - 25f, 0);
+            fillLight = lightObject.GetComponent<Light>();
+            fillLight.type = LightType.Directional;
+            fillLight.intensity = .9f;
+            fillLight.color = new Color(.83f, .91f, 1f);
+            fillLight.shadows = LightShadows.None;
+            fillLight.cullingMask = 1 << VisualLayer;
+
+            RefreshMirrors();
+            UpdateCamera();
         }
 
         internal static Vector2Int TextureSize(int width, int height)
         {
             if (width < 1 || height < 1) return Vector2Int.zero;
-            float scale = Mathf.Min(1f, Mathf.Min((float)MaxTextureWidth / width, (float)MaxTextureHeight / height));
+            var scale = Mathf.Min(1f, Mathf.Min((float)MaxWidth / width, (float)MaxHeight / height));
             return new Vector2Int(Mathf.Max(1, Mathf.RoundToInt(width * scale)),
                 Mathf.Max(1, Mathf.RoundToInt(height * scale)));
         }
 
+        // Mouse movement controls the actual view camera around the seated hero.
+        // Never modifies GameCamera, PlayerController, player facing or physics.
+        internal void Orbit(float horizontal, float vertical)
+        {
+            yaw += horizontal;
+            pitch = Mathf.Clamp(pitch - vertical, -28f, 58f);
+            UpdateCamera();
+        }
+
+        private void UpdateCamera()
+        {
+            if (!camera || !owner) return;
+            // The avatar is stationary while trance is active, but its seated
+            // animation and presentation are read fresh every frame.
+            var target = owner.transform.position + Vector3.up * TargetHeight;
+            var rotation = Quaternion.Euler(pitch, yaw, 0);
+            camera.transform.SetPositionAndRotation(
+                target - rotation * Vector3.forward * OrbitDistance, rotation);
+        }
+
         private void LateUpdate()
         {
-            if (!player || !image) { if (image) image.enabled = false; return; }
+            if (!owner || !camera || !image)
+            {
+                if (image) image.enabled = false;
+                return;
+            }
             try
             {
-                var current = FindCamera();
-                if (!current) { image.enabled = false; return; }
-                if (!portraitCamera) CreateCamera(current);
-                if (!portraitCamera) return;
-                sourceCamera = current;
+                if (Time.unscaledTime >= rescanAt)
+                {
+                    RefreshMirrors();
+                    rescanAt = Time.unscaledTime + .7f;
+                }
+                UpdateCamera();
                 ResizeTexture();
                 if (!texture) return;
-
-                var source = sourceCamera.transform;
-                portraitCamera.transform.SetPositionAndRotation(source.position, source.rotation);
-                portraitCamera.projectionMatrix = sourceCamera.projectionMatrix;
-                portraitCamera.nearClipPlane = sourceCamera.nearClipPlane;
-                portraitCamera.farClipPlane = sourceCamera.farClipPlane;
-                portraitCamera.orthographic = sourceCamera.orthographic;
-                portraitCamera.orthographicSize = sourceCamera.orthographicSize;
-                portraitCamera.fieldOfView = sourceCamera.fieldOfView;
-                RebuildCommands();
+                foreach (var mirror in mirrors) UpdateMirror(mirror);
+                // Built-in Unity rendering chooses the correct lit/transparent
+                // shader passes, unlike CommandBuffer.DrawRenderer(pass 0).
+                camera.Render();
                 image.enabled = true;
             }
-            catch (Exception error)
+            catch (Exception e)
             {
                 image.enabled = false;
-                if (!warned) { warned = true; logger?.LogWarning("Astral Trance player silhouette disabled: " + error); }
+                if (!warned) { warned = true; log?.LogWarning("Astral Trance 3D rendering disabled: " + e); }
                 enabled = false;
                 Cleanup();
             }
         }
 
-        private void CreateCamera(Camera source)
+        private void RefreshMirrors()
         {
-            var obj = new GameObject("AstralTrancePlayerRenderCamera", typeof(Camera));
-            obj.hideFlags = HideFlags.HideAndDontSave;
-            portraitCamera = obj.GetComponent<Camera>();
-            portraitCamera.CopyFrom(source);
-            portraitCamera.cullingMask = 0; // Never render walls or any other character.
-            portraitCamera.clearFlags = CameraClearFlags.SolidColor;
-            portraitCamera.backgroundColor = new Color(0, 0, 0, 0);
-            portraitCamera.allowHDR = false;
-            portraitCamera.allowMSAA = false;
-            portraitCamera.useOcclusionCulling = false;
-            portraitCamera.depthTextureMode = DepthTextureMode.None;
-            commands = new CommandBuffer { name = "AstralTrancePlayerOnly" };
-            portraitCamera.AddCommandBuffer(CameraEvent.AfterEverything, commands);
+            if (!owner || !sceneRoot) return;
+            var visible = owner.GetComponentsInChildren<Renderer>(true);
+            var body = owner.GetComponentInChildren<VisEquipment>(true);
+            var bodyRenderer = body ? body.m_bodyModel : null;
+
+            sources.Clear();
+            foreach (var source in visible)
+                if (source && (source is SkinnedMeshRenderer || source is MeshRenderer))
+                    sources.Add(source);
+            // Some avatars replace the body mesh outside of the normal subtree.
+            if (bodyRenderer) sources.Add(bodyRenderer);
+
+            for (int i = mirrors.Count - 1; i >= 0; --i)
+            {
+                if (mirrors[i].Source && sources.Contains(mirrors[i].Source)) continue;
+                if (mirrors[i].Transform) Destroy(mirrors[i].Transform.gameObject);
+                mirrors.RemoveAt(i);
+            }
+            foreach (var source in sources)
+            {
+                bool exists = false;
+                foreach (var mirror in mirrors)
+                    if (mirror.Source == source) { exists = true; break; }
+                if (exists) continue;
+
+                var sourceSkin = source as SkinnedMeshRenderer;
+                var sourceMesh = source as MeshRenderer;
+                if (sourceSkin && !sourceSkin.sharedMesh) continue;
+                if (sourceMesh)
+                {
+                    var filter = source.GetComponent<MeshFilter>();
+                    if (!filter || !filter.sharedMesh) continue;
+                }
+                var cloneGo = new GameObject("AstralCharacter_" + source.name);
+                cloneGo.layer = VisualLayer;
+                cloneGo.hideFlags = HideFlags.HideAndDontSave;
+                cloneGo.transform.SetParent(sceneRoot.transform, false);
+                Renderer clone;
+                SkinnedMeshRenderer clonedSkin = null;
+                if (sourceSkin)
+                {
+                    clonedSkin = cloneGo.AddComponent<SkinnedMeshRenderer>();
+                    clonedSkin.sharedMesh = sourceSkin.sharedMesh;
+                    clonedSkin.bones = sourceSkin.bones;
+                    clonedSkin.rootBone = sourceSkin.rootBone;
+                    clonedSkin.localBounds = sourceSkin.localBounds;
+                    clonedSkin.updateWhenOffscreen = true;
+                    clone = clonedSkin;
+                }
+                else
+                {
+                    cloneGo.AddComponent<MeshFilter>().sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
+                    clone = cloneGo.AddComponent<MeshRenderer>();
+                }
+                clone.sharedMaterials = source.sharedMaterials;
+                clone.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                clone.receiveShadows = false;
+                mirrors.Add(new Mirror
+                {
+                    Source = source, Copy = clone, Transform = cloneGo.transform,
+                    SourceSkin = sourceSkin, CopySkin = clonedSkin
+                });
+            }
+        }
+
+        private void UpdateMirror(Mirror mirror)
+        {
+            if (!mirror.Source || !mirror.Copy) return;
+            var body = owner.GetComponentInChildren<VisEquipment>(true);
+            bool forceBody = body && mirror.Source == body.m_bodyModel;
+            mirror.Copy.enabled = (mirror.Source.enabled || forceBody) && mirror.Source.gameObject.activeInHierarchy;
+            if (!mirror.Copy.enabled) return;
+            var t = mirror.Source.transform;
+            mirror.Transform.SetPositionAndRotation(t.position, t.rotation);
+            mirror.Transform.localScale = t.lossyScale;
+            mirror.Copy.sharedMaterials = mirror.Source.sharedMaterials;
+            mirror.Source.GetPropertyBlock(properties);
+            mirror.Copy.SetPropertyBlock(properties);
+            properties.Clear();
+            if (mirror.SourceSkin && mirror.CopySkin)
+            {
+                mirror.CopySkin.sharedMesh = mirror.SourceSkin.sharedMesh;
+                mirror.CopySkin.bones = mirror.SourceSkin.bones;
+                mirror.CopySkin.rootBone = mirror.SourceSkin.rootBone;
+                if (mirror.SourceSkin.sharedMesh)
+                    for (int i = 0; i < mirror.SourceSkin.sharedMesh.blendShapeCount; i++)
+                        mirror.CopySkin.SetBlendShapeWeight(i, mirror.SourceSkin.GetBlendShapeWeight(i));
+            }
         }
 
         private void ResizeTexture()
         {
             var size = TextureSize(Screen.width, Screen.height);
-            if (size.x < 1 || size.y < 1) return;
-            if (texture && size.x == textureWidth && size.y == textureHeight) return;
+            if (size.x == 0 || size.y == 0) return;
+            if (texture && textureWidth == size.x && textureHeight == size.y) return;
             if (texture)
             {
-                portraitCamera.targetTexture = null;
-                image.texture = null;
-                texture.Release();
-                Destroy(texture);
-                texture = null;
+                camera.targetTexture = null; image.texture = null;
+                texture.Release(); Destroy(texture);
             }
             textureWidth = size.x; textureHeight = size.y;
-            texture = new RenderTexture(textureWidth, textureHeight, 16, RenderTextureFormat.ARGB32)
+            texture = new RenderTexture(size.x, size.y, 24, RenderTextureFormat.ARGB32)
             {
-                name = "AstralTrancePlayerTexture",
-                filterMode = FilterMode.Bilinear,
-                wrapMode = TextureWrapMode.Clamp
+                name = "AstralTranceOnlyPlayerAndRunes", filterMode = FilterMode.Bilinear
             };
             texture.Create();
-            portraitCamera.targetTexture = texture;
+            camera.aspect = (float)size.x / size.y;
+            camera.targetTexture = texture;
             image.texture = texture;
-        }
-
-        private void RebuildCommands()
-        {
-            commands.Clear();
-            // A fresh transparent surface every frame; there is deliberately
-            // no depth buffer from the ordinary world to hide the player.
-            commands.ClearRenderTarget(true, true, new Color(0, 0, 0, 0));
-            // Equipment and armor have their own child SkinnedMeshRenderers.
-            // Draw the ACTUAL renderers, so seated animations and worn items
-            // stay in sync; changing the character's layer would break physics.
-            var renderers = player.GetComponentsInChildren<Renderer>(true);
-            foreach (var renderer in renderers)
-            {
-                if (!renderer || !renderer.enabled || !renderer.gameObject.activeInHierarchy ||
-                    !(renderer is MeshRenderer || renderer is SkinnedMeshRenderer))
-                    continue;
-                var materials = renderer.sharedMaterials;
-                if (materials == null) continue;
-                for (int i = 0; i < materials.Length; i++)
-                    if (materials[i])
-                        commands.DrawRenderer(renderer, materials[i], i, 0);
-            }
         }
 
         private void Cleanup()
         {
-            if (portraitCamera)
-            {
-                portraitCamera.enabled = false;
-                if (commands != null) portraitCamera.RemoveCommandBuffer(CameraEvent.AfterEverything, commands);
-                portraitCamera.targetTexture = null;
-                Destroy(portraitCamera.gameObject);
-                portraitCamera = null;
-            }
-            if (commands != null) { commands.Release(); commands = null; }
-            if (image) image.texture = null;
-            if (texture)
-            {
-                texture.Release();
-                Destroy(texture);
-                texture = null;
-            }
+            if (image) { image.enabled = false; image.texture = null; }
+            if (camera) camera.targetTexture = null;
+            if (texture) { texture.Release(); Destroy(texture); texture = null; }
+            if (sceneRoot) { Destroy(sceneRoot); sceneRoot = null; }
+            mirrors.Clear(); sources.Clear();
+            camera = null; fillLight = null;
         }
 
         private void OnDisable() => Cleanup();
