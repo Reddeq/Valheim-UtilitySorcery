@@ -22,7 +22,7 @@ namespace ReddeqsUtilitySorcery.UI
             internal Color Color;
         }
 
-        private readonly RectTransform root, reticle;
+        private readonly RectTransform root;
         private readonly TranceAssetRegistry assets;
         private readonly TrancePlayerFocus focus;
         private readonly List<Visual> visuals = new List<Visual>();
@@ -59,13 +59,6 @@ namespace ReddeqsUtilitySorcery.UI
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
             root.offsetMin = root.offsetMax = Vector2.zero;
-
-            reticle = TranceWidgets.Rect("AstralReticle", root, Vector2.zero, Vector2.one * 32);
-            var tint = new Color(.74f, .89f, .95f, .83f);
-            TranceWidgets.Image("Horizontal", reticle, Vector2.zero, new Vector2(18, 1), null, tint);
-            TranceWidgets.Image("Vertical", reticle, Vector2.zero, new Vector2(1, 18), null, tint);
-            TranceWidgets.Image("Center", reticle, Vector2.zero, new Vector2(3, 3), null, tint);
-            reticle.gameObject.SetActive(false); // Navigation now uses a real mouse cursor.
 
             selectedText = TranceWidgets.Text(root, "", 24, TranceWidgets.Ink);
             selectedText.rectTransform.anchorMin = selectedText.rectTransform.anchorMax = new Vector2(.5f, .085f);
@@ -310,6 +303,14 @@ namespace ReddeqsUtilitySorcery.UI
                     if (TranceAstralLayout.RuneArrival(
                         Time.unscaledTime - entranceStartedAt, ordinal) < .96f) continue;
                 }
+                if (!TranceAstralLayout.IsRoot(nodes[i]))
+                {
+                    int focusIndex = RootIndex(expandedGroup);
+                    int childIndex = ChildOrdinal(i, focusIndex, out _);
+                    if (childIndex < 0 || TranceAstralLayout.ChildArrival(
+                        Time.unscaledTime - groupOpenedAt, childIndex) < .83f)
+                        continue; // Do not click nearly invisible flying-in children.
+                }
                 var screen = camera.WorldToViewportPoint(visual.Root.position);
                 if (screen.z <= 0f || screen.x < 0f || screen.x > 1f ||
                     screen.y < 0f || screen.y > 1f) continue;
@@ -533,6 +534,7 @@ namespace ReddeqsUtilitySorcery.UI
         {
             ClearGlyphs();
             if (discMaterial) { UnityEngine.Object.Destroy(discMaterial); discMaterial = null; }
+            if (threadMaterial) { UnityEngine.Object.Destroy(threadMaterial); threadMaterial = null; }
         }
     }
 }
