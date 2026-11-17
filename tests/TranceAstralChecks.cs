@@ -111,6 +111,40 @@ internal static class TranceAstralChecks
         check(firstModifier.x * oppositeModifier.x < 0f &&
             firstModifier.y * oppositeModifier.y < 0f,
             "ability modifiers form a balanced constellation around their parent");
+        var focused = TranceAstralLayout.FocusedRootPosition(Vector3.zero, 0f);
+        var restingAbility = TranceAstralLayout.WorldPosition(nodes[1],
+            Vector3.zero, 0f);
+        var restingMark = TranceAstralLayout.WorldPosition(nodes[0],
+            Vector3.zero, 0f);
+        check(restingAbility.magnitude > 3.5f && restingMark.magnitude > 4f,
+            "root runes sit farther from the viewer rather than appearing oversized");
+        check(focused.y < restingAbility.y && focused.z > 2.7f &&
+            focused.magnitude < restingAbility.magnitude,
+            "focused rune lowers and stays forward without rushing into the camera");
+        var recessed = TranceAstralLayout.RecessedRootPosition(restingAbility, 0f);
+        check(recessed.z > restingAbility.z + 1.5f,
+            "unselected abilities retreat farther into the fog");
+        var frontTop = TranceAstralLayout.ChildOffset(0, 4, false);
+        var frontBottom = TranceAstralLayout.ChildOffset(2, 4, false);
+        check(frontTop.y < .25f && frontBottom.y < -.55f &&
+            frontTop.z > .3f && frontBottom.z > .3f,
+            "modifier seals sit lower and deeper around a focused ability");
+        // Use the fallback seated eye height and a 64-degree vertical FOV.
+        // With the actual world positions, both upper and lower satellites
+        // must remain safely inside the visible camera frame.
+        const float eyeHeight = 1.28f;
+        const float halfCameraFov = 32f;
+        for (int i = 0; i < 4; ++i)
+        {
+            var satellite = focused + TranceAstralLayout.ChildOffset(i, 4, false);
+            var angle = Mathf.Atan2(satellite.y - eyeHeight, satellite.z) *
+                Mathf.Rad2Deg;
+            check(Mathf.Abs(angle) < halfCameraFov - 6f,
+                "modifier " + i + " has a safe vertical screen margin");
+        }
+        var slotWorld = focused + TranceAstralLayout.ChildOffset(1, 3, true);
+        check(slotWorld.y > .3f && slotWorld.z > focused.z,
+            "Mark ability slots remain visible below the lower focus position");
         check(TranceAstralLayout.ChildArrival(0f, 0) == 0f &&
             TranceAstralLayout.ChildArrival(3f, 7) == 1f &&
             TranceAstralLayout.ChildArrival(.3f, 0) >
