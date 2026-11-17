@@ -81,12 +81,12 @@ internal static class TranceAstralChecks
         check((worldMark - origin).magnitude > 2f &&
             (worldSlot - origin).magnitude > 1f,
             "runes have tangible distance from the hero, not screen coordinates");
-        check(TrancePlayerFocus.OrbitPitch(11f, 7f) == 4f &&
-            TrancePlayerFocus.OrbitPitch(11f, -7f) == 18f,
-            "mouse up tilts the physical orbit camera upward, without inversion");
-        check(TrancePlayerFocus.OrbitPitch(11f, 999f) == -28f &&
-            TrancePlayerFocus.OrbitPitch(11f, -999f) == 58f,
-            "the real orbit camera cannot flip over vertically");
+        check(TrancePlayerFocus.FirstPersonPitch(11f, 7f) == 4f &&
+            TrancePlayerFocus.FirstPersonPitch(11f, -7f) == 18f,
+            "mouse up looks upward in first person");
+        check(TrancePlayerFocus.FirstPersonPitch(11f, 999f) == -75f &&
+            TrancePlayerFocus.FirstPersonPitch(11f, -999f) == 75f,
+            "first-person camera cannot flip vertically");
 
         var cameraBehind = new Vector3(0f, 0f, -4f);
         var straightRune = TranceAstralView.RuneFacing(Vector3.zero, cameraBehind);
@@ -98,22 +98,31 @@ internal static class TranceAstralChecks
         var angledRune = TranceAstralView.RuneFacing(Vector3.zero, cameraSide);
         check(Vector3.Dot(angledRune * Vector3.back, cameraSide.normalized) > .999f,
             "rune stays front-facing while the camera orbits the player");
-        check(TrancePlayerFocus.BaseBodySubmeshCount(0) == 1 &&
-            TrancePlayerFocus.BaseBodySubmeshCount(1) == 1 &&
-            TrancePlayerFocus.BaseBodySubmeshCount(4) == 4,
-            "opaque player fallback covers every submesh, including multi-part skins");
+        check(TrancePlayerFocus.DiveProgress(-1f) == 0f &&
+            TrancePlayerFocus.DiveProgress(TrancePlayerFocus.DiveSeconds) == 1f,
+            "astral camera smoothly dives from third-person position to the eyes");
+        check(TranceAstralLayout.RuneArrival(0f, 0) == 0f &&
+            TranceAstralLayout.RuneArrival(4f, 20) == 1f,
+            "runes fly from the center and eventually reach their 3D destinations");
+        check(TranceAstralLayout.RuneArrival(.85f, 0) >
+            TranceAstralLayout.RuneArrival(.85f, 5),
+            "rune release is staggered instead of simultaneous");
+        check(TranceAstralBackdrop.Opacity(0f) < 1f &&
+            TranceAstralBackdrop.Opacity(TranceAstralBackdrop.OpaqueAfterSeconds) == 1f &&
+            TranceAstralBackdrop.Opacity(5f) == 1f,
+            "astral fog becomes completely opaque and never reveals the HUD or world");
 
         var native = TrancePlayerFocus.TextureSize(1280, 720);
         check(native.x == 1280 && native.y == 720,
-            "astral player silhouette retains standard client resolution");
+            "first-person rune render keeps standard resolution");
         var large = TrancePlayerFocus.TextureSize(3840, 2160);
         check(large.x == 1920 && large.y == 1080,
-            "astral player silhouette bounds render texture memory at 4K");
+            "first-person rune render bounds texture memory at 4K");
         var ultrawide = TrancePlayerFocus.TextureSize(3440, 1440);
         check(ultrawide.x <= 1920 && ultrawide.y <= 1080
             && Mathf.Abs((float)ultrawide.x / ultrawide.y - 3440f / 1440) < .01f,
-            "astral player silhouette preserves ultrawide aspect ratio");
+            "astral rune view preserves ultrawide aspect ratio");
         check(TrancePlayerFocus.TextureSize(0, 0) == Vector2Int.zero,
-            "astral silhouette ignores invalid resolutions");
+            "astral first-person rendering ignores invalid resolutions");
     }
 }
