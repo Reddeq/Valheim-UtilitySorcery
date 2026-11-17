@@ -8,57 +8,55 @@ using UnityEngine.UI;
 
 namespace ReddeqsUtilitySorcery.UI
 {
-    // Client-only prototype for stages 1–3. It owns rendering and gaze input,
-    // but has no references to persistence, currencies, RPCs or purchase services.
-    // All nodes are painted in GUIManager.CustomGUIFront, ABOVE the existing mist.
+    // Real 3D runes, created in the isolated astral scene around a seated hero.
+    // Only the reticle and compact hover caption are UI overlays. The player's
+    // orbit camera supplies genuine perspective and parallax, not fake 2D motion.
     internal sealed class TranceAstralView
     {
         private sealed class Visual
         {
-            internal RectTransform Root;
-            internal Image Glow, Rim, Rune;
-            internal Text Label;
+            internal Transform Root;
+            internal Vector3 Home;
+            internal SpriteRenderer Aura, Rim, Rune;
             internal Color Color;
         }
 
-        private readonly RectTransform root;
+        private readonly RectTransform root, reticle;
         private readonly TranceAssetRegistry assets;
+        private readonly TrancePlayerFocus focus;
         private readonly List<Visual> visuals = new List<Visual>();
         private List<TranceAstralNode> nodes = new List<TranceAstralNode>();
         private readonly Text selectedText, hint;
-        private readonly RectTransform reticle;
-        private float yaw, pitch;
         private int hovered = -1;
-        private string selectedAbility, selectedModifier;
+        private string selectedAbility, selectedModifier, markName;
         private int? selectedSlot;
-        private string markName;
-        private bool cursorCaptured, priorVisible;
-        private CursorLockMode priorLock;
+        private bool cursorCaptured, previousVisibility;
+        private CursorLockMode previousLock;
 
-        internal TranceAstralView(Transform parent, TranceAssetRegistry assets)
+        internal TranceAstralView(Transform parent, TranceAssetRegistry assets, TrancePlayerFocus focus)
         {
             this.assets = assets;
-            root = TranceWidgets.Rect("AstralConstellation", parent, Vector2.zero, Vector2.zero);
+            this.focus = focus ?? throw new ArgumentNullException(nameof(focus));
+            root = TranceWidgets.Rect("AstralAimHUD", parent, Vector2.zero, Vector2.zero);
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
             root.offsetMin = root.offsetMax = Vector2.zero;
 
-            // The reticle never collides with the world or UI nodes.
             reticle = TranceWidgets.Rect("AstralReticle", root, Vector2.zero, Vector2.one * 32);
-            var reticleColor = new Color(.75f, .88f, .94f, .72f);
-            TranceWidgets.Image("Horizontal", reticle, Vector2.zero, new Vector2(18, 1), null, reticleColor);
-            TranceWidgets.Image("Vertical", reticle, Vector2.zero, new Vector2(1, 18), null, reticleColor);
-            TranceWidgets.Image("Center", reticle, Vector2.zero, new Vector2(3, 3), null, reticleColor);
+            var tint = new Color(.74f, .89f, .95f, .83f);
+            TranceWidgets.Image("Horizontal", reticle, Vector2.zero, new Vector2(18, 1), null, tint);
+            TranceWidgets.Image("Vertical", reticle, Vector2.zero, new Vector2(1, 18), null, tint);
+            TranceWidgets.Image("Center", reticle, Vector2.zero, new Vector2(3, 3), null, tint);
 
-            selectedText = TranceWidgets.Text(root, "", 25, TranceWidgets.Ink);
-            selectedText.rectTransform.anchorMin = selectedText.rectTransform.anchorMax = new Vector2(.5f, .075f);
-            selectedText.rectTransform.sizeDelta = new Vector2(850, 46);
+            selectedText = TranceWidgets.Text(root, "", 24, TranceWidgets.Ink);
+            selectedText.rectTransform.anchorMin = selectedText.rectTransform.anchorMax = new Vector2(.5f, .085f);
+            selectedText.rectTransform.sizeDelta = new Vector2(800, 48);
             selectedText.alignment = TextAnchor.MiddleCenter;
             selectedText.raycastTarget = false;
 
-            hint = TranceWidgets.Text(root, "E   ·   Esc", 17, new Color(.77f, .82f, .85f, .85f));
-            hint.rectTransform.anchorMin = hint.rectTransform.anchorMax = new Vector2(.5f, .025f);
-            hint.rectTransform.sizeDelta = new Vector2(680, 36);
+            hint = TranceWidgets.Text(root, "E    ·    Esc", 17, new Color(.76f, .84f, .88f, .8f));
+            hint.rectTransform.anchorMin = hint.rectTransform.anchorMax = new Vector2(.5f, .03f);
+            hint.rectTransform.sizeDelta = new Vector2(500, 34);
             hint.alignment = TextAnchor.MiddleCenter;
             hint.raycastTarget = false;
         }
@@ -66,7 +64,8 @@ namespace ReddeqsUtilitySorcery.UI
         internal void CaptureCursor()
         {
             if (cursorCaptured) return;
-            priorVisible = Cursor.visible; priorLock = Cursor.lockState;
+            previousVisibility = Cursor.visible;
+            previousLock = Cursor.lockState;
             cursorCaptured = true;
             if (Application.isFocused) LockCursor();
         }
@@ -81,68 +80,94 @@ namespace ReddeqsUtilitySorcery.UI
         {
             if (!cursorCaptured) return;
             cursorCaptured = false;
-            Cursor.lockState = priorLock;
-            Cursor.visible = priorVisible;
+            Cursor.lockState = previousLock;
+            Cursor.visible = previousVisibility;
         }
 
         internal void Sync(AbilityRegistry registry, PlayerSorceryData data,
             string ability, string modifier, int? slot)
         {
-            selectedAbility = ability; selectedModifier = modifier; selectedSlot = slot;
+            selectedAbility = ability;
+            selectedModifier = modifier;
+            selectedSlot = slot;
             markName = SorceryLocalization.Format(SorceryLocalizationKeys.UI.MarkHeading,
                 SorceryProgression.MarkLevel(data));
+            ClearGlyphs();
+            nodes = TranceAstralLayout.Build(registry, data);
+
+            var scene = focus.SceneRoot;
+            if (!scene) return;
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var node = nodes[i];
+                var rootObject = new GameObject("AstralWorldRune_" + node.Kind + "_" + i);
+                rootObject.layer = TrancePlayerFocus.VisualLayer;
+                rootObject.transform.SetParent(scene, false);
+                var home = TranceAstralLayout.WorldPosition(node, focus.Origin, focus.InitialYaw);
+                rootObject.transform.position = home;
+                var color = NodeColor(registry, node);
+                float diameter = node.Size / 140f;
+                var aura = SpritePart(rootObject.transform, "Aura",
+                    assets.Get("effects/glow.png"), diameter * 1.62f,
+                    new Color(color.r, color.g, color.b, .22f), 0);
+                SpritePart(rootObject.transform, "StoneSocket",
+                    assets.Get("frames/socket.png"), diameter,
+                    new Color(.82f, .79f, .77f, .85f), 1);
+                var rim = SpritePart(rootObject.transform, "Rim",
+                    assets.Get("rings/rim.png"), diameter,
+                    new Color(color.r, color.g, color.b, .85f), 2);
+                var icon = node.Kind == TranceAstralKind.Modifier
+                    ? assets.Modifier(node.Ability, node.Modifier)
+                    : node.Kind == TranceAstralKind.Ability
+                        ? assets.Rune(node.Ability) : assets.BaseRune;
+                var rune = SpritePart(rootObject.transform, "Rune", icon, diameter * .64f,
+                    new Color(color.r, color.g, color.b, 1f), 3);
+                if (!node.Learned)
+                {
+                    var locked = SpritePart(rootObject.transform, "Locked",
+                        assets.Get("runes/lock.png"), diameter * .22f,
+                        new Color(.8f, .79f, .78f, .85f), 4);
+                    if (locked) locked.transform.localPosition =
+                        new Vector3(diameter * .31f, -diameter * .31f, -.01f);
+                }
+                visuals.Add(new Visual { Root = rootObject.transform, Home = home,
+                    Aura = aura, Rim = rim, Rune = rune, Color = color });
+            }
+            hovered = -1;
+            UpdateVisuals();
+        }
+
+        private static SpriteRenderer SpritePart(Transform parent, string name, Sprite sprite,
+            float diameter, Color color, int order)
+        {
+            if (!sprite) return null;
+            var go = new GameObject(name, typeof(SpriteRenderer));
+            go.layer = TrancePlayerFocus.VisualLayer;
+            go.transform.SetParent(parent, false);
+            var sr = go.GetComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.color = color;
+            sr.sortingOrder = order;
+            // Sprite pixels-per-unit vary across assets: normalize world size.
+            float size = Mathf.Max(.001f, Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y));
+            go.transform.localScale = Vector3.one * (diameter / size);
+            return sr;
+        }
+
+        private void ClearGlyphs()
+        {
             foreach (var visual in visuals)
                 if (visual.Root) { visual.Root.gameObject.SetActive(false); UnityEngine.Object.Destroy(visual.Root.gameObject); }
             visuals.Clear();
-            nodes = TranceAstralLayout.Build(registry, data);
-
-            foreach (var node in nodes)
-            {
-                var size = node.Size;
-                var rect = TranceWidgets.Rect("Astral_" + node.Kind, root, Vector2.zero, Vector2.one * size);
-                var color = NodeColor(registry, node);
-                var glow = TranceWidgets.Image("Aura", rect, Vector2.zero, Vector2.one * size * 1.7f,
-                    assets.Get("effects/glow.png"), color);
-                TranceWidgets.Image("Socket", rect, Vector2.zero, Vector2.one * size,
-                    assets.Get("frames/socket.png"), new Color(.9f, .86f, .76f, .72f));
-                var rim = TranceWidgets.Image("Rim", rect, Vector2.zero, Vector2.one * size,
-                    assets.Get("rings/rim.png"), color);
-                var rune = TranceWidgets.Image("Rune", rect, Vector2.zero, Vector2.one * size * .64f,
-                    NodeRune(node), color);
-                if (!node.Learned)
-                    TranceWidgets.Image("Locked", rect, new Vector2(size * .31f, -size * .31f),
-                        Vector2.one * 19, assets.Get("runes/lock.png"), new Color(.7f, .67f, .65f, .7f));
-                // Text is deliberately compact; the detailed panel is stage 4.
-                var label = TranceWidgets.Text(rect, NodeName(node), 14, TranceWidgets.Ink);
-                label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(.5f, 0);
-                label.rectTransform.anchoredPosition = new Vector2(0, -17);
-                label.rectTransform.sizeDelta = new Vector2(148, 27);
-                label.alignment = TextAnchor.MiddleCenter;
-                label.raycastTarget = false;
-                visuals.Add(new Visual { Root = rect, Glow = glow, Rim = rim, Rune = rune,
-                    Label = label, Color = color });
-            }
-            // The reticle and captions must render above the rune sprites.
-            reticle.SetAsLastSibling();
-            selectedText.rectTransform.SetAsLastSibling();
-            hint.rectTransform.SetAsLastSibling();
-            hovered = -1;
-            Paint();
-        }
-
-        private Sprite NodeRune(TranceAstralNode node)
-        {
-            if (node.Kind == TranceAstralKind.Modifier) return assets.Modifier(node.Ability, node.Modifier);
-            return node.Kind == TranceAstralKind.Ability ? assets.Rune(node.Ability) : assets.BaseRune;
         }
 
         private Color NodeColor(AbilityRegistry registry, TranceAstralNode node)
         {
             Color color = TranceWidgets.Bronze;
-            if (node.Ability != null && registry.TryGet(node.Ability, out var a))
-                color = assets.Color(a.Definition);
-            if (node.Kind == TranceAstralKind.Slot) color = new Color(.69f, .76f, .87f);
-            if (!node.Learned) color = Color.Lerp(color, new Color(.35f, .35f, .39f), .64f);
+            if (node.Ability != null && registry.TryGet(node.Ability, out var ability))
+                color = assets.Color(ability.Definition);
+            if (node.Kind == TranceAstralKind.Slot) color = new Color(.68f, .78f, .88f);
+            if (!node.Learned) color = Color.Lerp(color, new Color(.35f, .36f, .4f), .65f);
             return color;
         }
 
@@ -155,8 +180,8 @@ namespace ReddeqsUtilitySorcery.UI
         }
 
         private bool Selected(TranceAstralNode node) =>
-            node.Ability == selectedAbility &&
-            node.Modifier == selectedModifier && node.Slot == selectedSlot &&
+            node.Ability == selectedAbility && node.Modifier == selectedModifier &&
+            node.Slot == selectedSlot &&
             (node.Kind != TranceAstralKind.Slot || node.Slot.HasValue);
 
         internal void Tick()
@@ -166,8 +191,7 @@ namespace ReddeqsUtilitySorcery.UI
                 if (Application.isFocused)
                 {
                     LockCursor();
-                    TranceAstralLayout.MoveGaze(ref yaw, ref pitch,
-                        UnityEngine.Input.GetAxisRaw("Mouse X") * 1.8f,
+                    focus.Orbit(UnityEngine.Input.GetAxisRaw("Mouse X") * 1.8f,
                         UnityEngine.Input.GetAxisRaw("Mouse Y") * 1.8f);
                 }
                 else
@@ -176,41 +200,70 @@ namespace ReddeqsUtilitySorcery.UI
                     Cursor.visible = true;
                 }
             }
-            hovered = Application.isFocused ? TranceAstralLayout.Hover(nodes, yaw, pitch,
-                root.rect.width, root.rect.height) : -1;
-            Paint();
+            hovered = Application.isFocused ? HoverWorldRune() : -1;
+            UpdateVisuals();
         }
 
-        private void Paint()
+        private int HoverWorldRune()
         {
-            var time = Time.unscaledTime;
-            for (int i = 0; i < nodes.Count; i++)
+            var camera = focus.AstralCamera;
+            if (!camera) return -1;
+            float width = Mathf.Max(1f, root.rect.width);
+            float height = Mathf.Max(1f, root.rect.height);
+            float lens = (.5f * height) / Mathf.Tan(.5f * camera.fieldOfView * Mathf.Deg2Rad);
+            int selected = -1;
+            float closest = float.MaxValue;
+            for (int i = 0; i < visuals.Count; i++)
             {
-                var node = nodes[i]; var visual = visuals[i];
-                float depth;
-                var point = TranceAstralLayout.Project(node.Yaw, node.Pitch,
-                    yaw, pitch, root.rect.width, root.rect.height, out depth);
-                var visible = depth > .05f && Mathf.Abs(point.x) < root.rect.width * .6f &&
-                    Mathf.Abs(point.y) < root.rect.height * .6f;
-                visual.Root.gameObject.SetActive(visible);
-                if (!visible) continue;
-                var hover = i == hovered;
-                var selected = Selected(node);
-                visual.Root.anchoredPosition = point + Vector2.up *
-                    (3.5f * Mathf.Sin(time * (1.15f + (i % 3) * .12f) + i * 1.2f));
-                float emphasis = hover ? 1.12f : selected ? 1.06f : 1;
-                visual.Root.localScale = Vector3.one * emphasis;
-                var tint = Color.Lerp(visual.Color, Color.white, hover ? .24f : 0);
-                visual.Glow.color = new Color(tint.r, tint.g, tint.b,
-                    (node.Active ? .27f : .13f) + (hover ? .35f : selected ? .17f : 0) +
-                    .04f * Mathf.Sin(time * 1.6f + i));
-                visual.Rim.color = new Color(tint.r, tint.g, tint.b, hover ? 1 : .67f);
-                visual.Rune.color = new Color(tint.r, tint.g, tint.b, hover ? 1 : .83f);
-                visual.Label.color = new Color(.88f, .87f, .82f, hover ? 1 : .68f);
+                var visual = visuals[i];
+                if (!visual.Root) continue;
+                var screen = camera.WorldToViewportPoint(visual.Root.position);
+                if (screen.z <= 0 || screen.x < 0 || screen.x > 1 ||
+                    screen.y < 0 || screen.y > 1) continue;
+                var x = (screen.x - .5f) * width;
+                var y = (screen.y - .5f) * height;
+                var radius = Mathf.Clamp(lens * (nodes[i].Size / 260f) / screen.z, 25f, 70f);
+                var distance = x * x + y * y;
+                if (distance >= closest || distance > radius * radius) continue;
+                closest = distance;
+                selected = i;
             }
-            var target = hovered >= 0 ? nodes[hovered] : null;
-            if (target != null) selectedText.text = NodeName(target);
-            else selectedText.text = string.Empty;
+            return selected;
+        }
+
+        private void UpdateVisuals()
+        {
+            var camera = focus.AstralCamera;
+            float time = Time.unscaledTime;
+            for (int i = 0; i < visuals.Count; i++)
+            {
+                var visual = visuals[i];
+                if (!visual.Root) continue;
+                var node = nodes[i];
+                float phase = i * 1.17f;
+                visual.Root.position = visual.Home + Vector3.up *
+                    (.065f * Mathf.Sin(time * (1.05f + (i % 3) * .09f) + phase));
+                if (camera)
+                    visual.Root.rotation = Quaternion.LookRotation(
+                        camera.transform.position - visual.Root.position, Vector3.up)
+                        * Quaternion.Euler(0, 11f * Mathf.Sin(time * .43f + phase),
+                            3f * Mathf.Sin(time * .38f + phase));
+
+                bool aiming = i == hovered;
+                bool selected = Selected(node);
+                var color = Color.Lerp(visual.Color, Color.white, aiming ? .3f : 0);
+                if (visual.Aura) visual.Aura.color = new Color(
+                    color.r, color.g, color.b,
+                    (aiming ? .72f : selected ? .4f : node.Active ? .26f : .16f)
+                    + .035f * Mathf.Sin(time * 1.5f + phase));
+                if (visual.Rim) visual.Rim.color = new Color(
+                    color.r, color.g, color.b, aiming ? 1f : .8f);
+                if (visual.Rune) visual.Rune.color = new Color(
+                    color.r, color.g, color.b, aiming ? 1f : .88f);
+                visual.Root.localScale = Vector3.one * (aiming ? 1.13f : selected ? 1.06f : 1f);
+            }
+            selectedText.text = hovered >= 0 && hovered < nodes.Count
+                ? NodeName(nodes[hovered]) : string.Empty;
         }
 
         internal bool TryGetHovered(out string ability, out string modifier, out int? slot)
@@ -218,9 +271,12 @@ namespace ReddeqsUtilitySorcery.UI
             ability = modifier = null; slot = null;
             if (hovered < 0 || hovered >= nodes.Count) return false;
             var target = nodes[hovered];
-            // The Mark is selectable too, but this preview never invokes a purchase.
-            ability = target.Ability; modifier = target.Modifier; slot = target.Slot;
+            ability = target.Ability;
+            modifier = target.Modifier;
+            slot = target.Slot;
             return true;
         }
+
+        internal void Dispose() => ClearGlyphs();
     }
 }
