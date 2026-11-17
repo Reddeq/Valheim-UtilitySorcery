@@ -52,11 +52,11 @@ internal static class TranceAstralChecks
         float yaw = 0, pitch = 0;
         TranceAstralLayout.MoveGaze(ref yaw, ref pitch, 10000, 10000);
         check(yaw == TranceAstralLayout.MaximumYaw &&
-            pitch == TranceAstralLayout.MinimumPitch,
+            pitch == TranceAstralLayout.MaximumPitch,
             "virtual gaze is bounded and never rotates the player");
         TranceAstralLayout.MoveGaze(ref yaw, ref pitch, -10000, -10000);
         check(yaw == -TranceAstralLayout.MaximumYaw &&
-            pitch == TranceAstralLayout.MaximumPitch, "gaze clamp works in both directions");
+            pitch == TranceAstralLayout.MinimumPitch, "gaze clamp works in both directions");
         check(TranceAstralLayout.ModifierOffset(0, 4, -1).x < 0 &&
             TranceAstralLayout.ModifierOffset(0, 4, 1).x > 0,
             "modifier constellation mirrors across the central Mark");
