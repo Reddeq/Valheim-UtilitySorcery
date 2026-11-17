@@ -101,6 +101,16 @@ internal static class TranceAstralChecks
         check(active0 > .7f && active1 > .7f &&
             Mathf.Abs(active0 - active1) > .01f,
             "active modifier tether is much brighter and softly pulses");
+        check(Mathf.Abs(TranceAstralLayout.ThreadOffset(0f, 1f, 2, true)) < .0001f &&
+            Mathf.Abs(TranceAstralLayout.ThreadOffset(1f, 1f, 2, true)) < .0001f,
+            "waving tether remains attached to both runes");
+        float activeArc = TranceAstralLayout.ThreadOffset(.5f, 1f, 2, true);
+        float idleArc = TranceAstralLayout.ThreadOffset(.5f, 1f, 2, false);
+        check(activeArc > idleArc && activeArc > .07f,
+            "active tether has a visible arc instead of a straight beam");
+        check(Mathf.Abs(TranceAstralLayout.ThreadOffset(.5f, 1f, 2, true) -
+            TranceAstralLayout.ThreadOffset(.5f, 2.7f, 2, true)) > .008f,
+            "active tether bends and sways gradually over time");
 
         check(TranceAstralLayout.RootKey(nodes[0]) == "@mark" &&
             TranceAstralLayout.RootKey(nodes[1]) == "shift",

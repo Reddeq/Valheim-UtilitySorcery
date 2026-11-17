@@ -187,6 +187,17 @@ namespace ReddeqsUtilitySorcery.UI
             return .84f + .12f * Mathf.Sin(time * 2.15f + index * .67f);
         }
 
+        // Screen-facing arc with a slow, slightly uneven wave. Both ends stay
+        // pinned to the runes, even while the active strand visibly breathes.
+        internal static float ThreadOffset(float t, float time, int index, bool active)
+        {
+            float phase = index * 1.31f;
+            float drift = .033f * Mathf.Sin(time * .86f + phase) +
+                .026f * Mathf.Sin(time * 1.57f + phase + t * 6.6f);
+            return Mathf.Sin(Mathf.PI * Mathf.Clamp01(t)) *
+                ((active ? .145f : .065f) + drift);
+        }
+
         internal static bool HitCursor(Vector2 cursor, Vector2 center, float radius)
         {
             return radius > 0f && (cursor - center).sqrMagnitude <= radius * radius;
