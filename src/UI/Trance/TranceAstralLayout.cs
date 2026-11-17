@@ -139,7 +139,7 @@ namespace ReddeqsUtilitySorcery.UI
         internal static void MoveGaze(ref float yaw, ref float pitch, float deltaX, float deltaY)
         {
             yaw = Mathf.Clamp(yaw + deltaX, -MaximumYaw, MaximumYaw);
-            pitch = Mathf.Clamp(pitch - deltaY, MinimumPitch, MaximumPitch);
+            pitch = Mathf.Clamp(pitch + deltaY, MinimumPitch, MaximumPitch);
         }
     }
 }
