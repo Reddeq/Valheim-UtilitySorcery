@@ -72,7 +72,12 @@ namespace ReddeqsUtilitySorcery.UI
             this.progression = progression;
             this.resources = resources;
             this.upgrades = upgrades;
-            this.astralPrototype = astralPrototype;
+            // UI-only local preference; no server sync, progression data or save migration.
+            var plugin = GetComponent<ReddeqsUtilitySorcery.Plugin>();
+            this.astralPrototype = astralPrototype ?? (plugin
+                ? plugin.Config.Bind("Trance", "AstralPrototypeEnabled", false,
+                    "Experimental gaze-controlled astral constellation. The classic Trance remains the default; the prototype is selection-only.")
+                : null);
             persistence.Changed += OnProgressionChanged;
             progression.DebugCompleted += OnDebugCompleted;
             this.logger = logger;
