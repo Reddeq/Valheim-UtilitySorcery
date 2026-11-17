@@ -121,16 +121,9 @@ namespace ReddeqsUtilitySorcery.Effects
                 center += new Vector2(Mathf.Sin(elapsed * 0.13f + phase) * 0.08f,
                     Mathf.Cos(elapsed * 0.09f + phase) * 0.07f);
                 var halfSize = new Vector2(0.60f, 0.70f);
-                if (dense)
-                {
-                    // A brief outward-moving tunnel of mist accompanies the
-                    // first-person camera dive; after 0.9 s it settles into
-                    // the same drifting field used by classic Trance.
-                    var dive = Mathf.SmoothStep(0f, 1f,
-                        Mathf.Clamp01(elapsed / 0.9f));
-                    center = Vector2.Lerp(new Vector2(.5f, .5f), center, dive);
-                    halfSize = Vector2.Lerp(new Vector2(.18f, .22f), halfSize, dive);
-                }
+                // Astral mode now has a real moving world camera. Avoid the
+                // former center-expanding mist tunnel: it made the fog look
+                // like it was rushing toward a stationary viewpoint.
                 var rect = clouds[i].rectTransform;
                 rect.anchorMin = center - halfSize;
                 rect.anchorMax = center + halfSize;
