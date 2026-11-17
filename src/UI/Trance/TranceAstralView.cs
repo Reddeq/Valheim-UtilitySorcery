@@ -283,6 +283,7 @@ namespace ReddeqsUtilitySorcery.UI
         {
             var camera = focus.AstralCamera;
             float time = Time.unscaledTime;
+            var burstPoint = focus.BurstOrigin;
             for (int i = 0; i < visuals.Count; i++)
             {
                 var visual = visuals[i];
@@ -296,7 +297,7 @@ namespace ReddeqsUtilitySorcery.UI
                     time - entranceStartedAt, i);
                 var destination = visual.Home + Vector3.up *
                     (.065f * Mathf.Sin(time * (1.05f + (i % 3) * .09f) + phase));
-                visual.Root.position = Vector3.Lerp(focus.BurstOrigin, destination, arrival);
+                visual.Root.position = Vector3.Lerp(burstPoint, destination, arrival);
                 if (camera)
                     visual.Root.rotation = RuneFacing(
                         visual.Root.position, camera.transform.position,
