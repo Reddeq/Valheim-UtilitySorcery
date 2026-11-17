@@ -70,6 +70,23 @@ internal static class TranceAstralChecks
         check(TranceAstralLayout.RootKey(nodes[0]) == "@mark" &&
             TranceAstralLayout.RootKey(nodes[1]) == "shift",
             "root groups have stable keys for UI state preservation");
+        var futureAbility = new TranceAstralNode(TranceAstralKind.Ability,
+            "clairvoyance", null, null, 0, "clairvoyance", 0f, 4f,
+            112f, false, false);
+        check(TranceAstralLayout.IsRoot(futureAbility) &&
+            TranceAstralLayout.RootKey(futureAbility) == "clairvoyance",
+            "future registered abilities are top-level without a hardcoded list");
+        var pairLeft = TranceAstralLayout.AbilityLocation(0, 2);
+        var pairRight = TranceAstralLayout.AbilityLocation(1, 2);
+        check(pairLeft.x == -25f && pairRight.x == 25f &&
+            pairLeft.y == pairRight.y,
+            "current Shift/Telekinesis retain a balanced top-level arc");
+        var firstRow = TranceAstralLayout.AbilityLocation(0, 6);
+        var secondRow = TranceAstralLayout.AbilityLocation(4, 6);
+        check(firstRow.y > secondRow.y &&
+            firstRow.x < secondRow.x &&
+            TranceAstralLayout.AbilityLocation(5, 6).x > secondRow.x,
+            "new abilities wrap to lower rows instead of overlapping root runes");
         check(TranceAstralLayout.IsChildOf(nodes[3], nodes[0]) &&
             !TranceAstralLayout.IsChildOf(nodes[3], nodes[1]),
             "ability slots belong only to the Mark");
