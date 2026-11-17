@@ -136,6 +136,19 @@ namespace ReddeqsUtilitySorcery.UI
             return best;
         }
 
+        // Physical rune constellation: node positions are fixed relative to
+        // the seated player, never fixed to the camera or to screen pixels.
+        // The orbit camera then provides real depth, perspective and parallax.
+        internal static Vector3 WorldPosition(TranceAstralNode node, Vector3 origin, float facingYaw)
+        {
+            float radius = node.Kind == TranceAstralKind.Slot ? 1.9f : 2.8f;
+            float angle = node.Yaw * Mathf.Deg2Rad;
+            var local = new Vector3(Mathf.Sin(angle) * radius,
+                Mathf.Max(.48f, 1.35f + node.Pitch * .043f),
+                Mathf.Cos(angle) * radius);
+            return origin + Quaternion.Euler(0, facingYaw, 0) * local;
+        }
+
         internal static void MoveGaze(ref float yaw, ref float pitch, float deltaX, float deltaY)
         {
             yaw = Mathf.Clamp(yaw + deltaX, -MaximumYaw, MaximumYaw);
