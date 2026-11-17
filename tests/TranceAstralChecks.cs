@@ -1,0 +1,67 @@
+using System;
+using System.Collections.Generic;
+using ReddeqsUtilitySorcery.UI;
+using UnityEngine;
+
+// Pure offline checks; the visual/input wiring requires a real Valheim client.
+internal static class TranceAstralChecks
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        float depth;
+        var centered = TranceAstralLayout.Project(0, 0, 0, 0, 1920, 1080, out depth);
+        check(centered.sqrMagnitude < .001f && depth > .99f,
+            "astral forward projection is centered");
+        var right = TranceAstralLayout.Project(20, 0, 0, 0, 1920, 1080, out depth);
+        var left = TranceAstralLayout.Project(-20, 0, 0, 0, 1920, 1080, out depth);
+        check(right.x > 0 && left.x < 0 && Mathf.Abs(right.x + left.x) < 1,
+            "astral perspective respects horizontal directions");
+        var raised = TranceAstralLayout.Project(0, 20, 0, 0, 1920, 1080, out depth);
+        check(raised.y > 0, "astral perspective respects elevation");
+        var looking = TranceAstralLayout.Project(20, -12, 20, -12, 1920, 1080, out depth);
+        check(looking.sqrMagnitude < .001f && depth > .99f,
+            "moving virtual gaze re-centers the selected angle");
+        var behind = TranceAstralLayout.Project(180, 0, 0, 0, 1920, 1080, out depth);
+        check(depth < 0 && behind.x == float.MaxValue,
+            "astral projection rejects nodes behind gaze");
+
+        var nodes = new List<TranceAstralNode>
+        {
+            new TranceAstralNode(TranceAstralKind.Mark, null, null, null,
+                0, null, 0, 22, 118, true, true),
+            new TranceAstralNode(TranceAstralKind.Ability, "shift", null, null,
+                0, "shift", -25, 4, 112, true, true),
+            new TranceAstralNode(TranceAstralKind.Modifier, "shift", "air", null,
+                0, "air", -41, 17, 70, true, true),
+            new TranceAstralNode(TranceAstralKind.Slot, null, null, -2,
+                2, null, 0, -28, 67, false, false)
+        };
+        check(TranceAstralLayout.Hover(nodes, 0, 22, 1920, 1080) == 0,
+            "Mark can be aimed at without colliders");
+        check(TranceAstralLayout.Hover(nodes, -25, 4, 1920, 1080) == 1,
+            "ability selection uses projected position");
+        check(TranceAstralLayout.Hover(nodes, -41, 17, 1920, 1080) == 2,
+            "modifier selection uses projected position");
+        check(TranceAstralLayout.Hover(nodes, 0, -28, 1920, 1080) == 3,
+            "locked slot remains a distinct selectable preview");
+        check(TranceAstralLayout.Hover(nodes, 40, 0, 1920, 1080) == -1,
+            "empty space does not select any rune");
+        check(TranceAstralLayout.Hover(nodes, 0, 22, 0, 0) == -1,
+            "invalid canvas size has no false hover");
+
+        float yaw = 0, pitch = 0;
+        TranceAstralLayout.MoveGaze(ref yaw, ref pitch, 10000, 10000);
+        check(yaw == TranceAstralLayout.MaximumYaw &&
+            pitch == TranceAstralLayout.MinimumPitch,
+            "virtual gaze is bounded and never rotates the player");
+        TranceAstralLayout.MoveGaze(ref yaw, ref pitch, -10000, -10000);
+        check(yaw == -TranceAstralLayout.MaximumYaw &&
+            pitch == TranceAstralLayout.MaximumPitch, "gaze clamp works in both directions");
+        check(TranceAstralLayout.ModifierOffset(0, 4, -1).x < 0 &&
+            TranceAstralLayout.ModifierOffset(0, 4, 1).x > 0,
+            "modifier constellation mirrors across the central Mark");
+        check(TranceAstralLayout.VerticalFov > 50 &&
+            TranceAstralLayout.VerticalFov < 90,
+            "initial vertical FOV remains usable in narrow spaces");
+    }
+}
