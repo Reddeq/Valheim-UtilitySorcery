@@ -77,7 +77,7 @@ namespace ReddeqsUtilitySorcery.UI
             var plugin = GetComponent<ReddeqsUtilitySorcery.Plugin>();
             this.astralPrototype = astralPrototype ?? (plugin
                 ? plugin.Config.Bind("Trance", "AstralPrototypeEnabled", false,
-                    "Experimental gaze-controlled astral constellation. The classic Trance remains the default; the prototype is selection-only.")
+                    "Experimental hierarchical 3D rune interface with mouse-click navigation. Classic Trance stays default; astral mode is selection-only.")
                 : null);
             persistence.Changed += OnProgressionChanged;
             progression.DebugCompleted += OnDebugCompleted;
