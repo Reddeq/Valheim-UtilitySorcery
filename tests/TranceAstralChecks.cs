@@ -67,6 +67,26 @@ internal static class TranceAstralChecks
             !TranceAstralLayout.IsRoot(nodes[2]) &&
             !TranceAstralLayout.IsRoot(nodes[3]),
             "only Mark and main abilities are top-level astral runes");
+        var assignedSlot = new TranceAstralNode(TranceAstralKind.Slot,
+            null, null, 1, 1, null, 0, -28, 67, true, true, "shift");
+        var emptySlot = new TranceAstralNode(TranceAstralKind.Slot,
+            null, null, 2, 2, null, 13, -28, 67, true, false);
+        var lockedSlot = new TranceAstralNode(TranceAstralKind.Slot,
+            null, null, -3, 3, null, 26, -28, 67, false, false, "shift");
+        check(TranceAstralLayout.SlotRuneAbility(assignedSlot) == "shift" &&
+            assignedSlot.Ability == null && assignedSlot.Slot == 1,
+            "occupied slot shows assigned Shift rune but remains a slot selection");
+        check(TranceAstralLayout.SlotRuneAbility(emptySlot) == null &&
+            TranceAstralLayout.SlotRuneAbility(lockedSlot) == null,
+            "empty and locked slots keep their base rune and lock presentation");
+        check(TranceAstralLayout.ThreadBrightness(false, 1f, 0) == .22f,
+            "inactive modifier tether stays faint");
+        float active0 = TranceAstralLayout.ThreadBrightness(true, 0f, 0);
+        float active1 = TranceAstralLayout.ThreadBrightness(true, 1f, 0);
+        check(active0 > .7f && active1 > .7f &&
+            Mathf.Abs(active0 - active1) > .01f,
+            "active modifier tether is much brighter and softly pulses");
+
         check(TranceAstralLayout.RootKey(nodes[0]) == "@mark" &&
             TranceAstralLayout.RootKey(nodes[1]) == "shift",
             "root groups have stable keys for UI state preservation");
