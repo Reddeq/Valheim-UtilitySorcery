@@ -335,8 +335,8 @@ namespace ReddeqsUtilitySorcery.UI
             if (!focus.ReadyForAim || !Application.isFocused) return false;
             if (hovered < 0 || hovered >= nodes.Count)
             {
-                Back();
-                return false;
+                // Empty-space click closes a group and restores Mark overview.
+                return Back();
             }
             var node = nodes[hovered];
             if (TranceAstralLayout.IsRoot(node))
@@ -353,6 +353,17 @@ namespace ReddeqsUtilitySorcery.UI
             modifier = node.Modifier;
             slot = node.Slot;
             return true;
+        }
+
+        internal void OpenMarkGroup()
+        {
+            const string markKey = "@mark";
+            if (expandedGroup == markKey) return;
+            closingGroup = expandedGroup;
+            groupClosedAt = Time.unscaledTime;
+            expandedGroup = markKey;
+            groupOpenedAt = Time.unscaledTime;
+            hovered = -1;
         }
 
         internal bool Back()
