@@ -18,7 +18,7 @@ namespace ReddeqsUtilitySorcery.UI
             internal Transform Root;
             internal Vector3 Home;
             internal SpriteRenderer Aura, Rim, Rune;
-            internal LineRenderer Thread;
+            internal LineRenderer Thread, ThreadHalo;
             internal Color Color;
         }
 
@@ -152,10 +152,12 @@ namespace ReddeqsUtilitySorcery.UI
                 var rim = SpritePart(rootObject.transform, "Rim",
                     assets.Get("rings/rim.png"), diameter,
                     new Color(color.r, color.g, color.b, .85f), 2);
+                var slotAbility = TranceAstralLayout.SlotRuneAbility(node);
                 var icon = node.Kind == TranceAstralKind.Modifier
                     ? assets.Modifier(node.Ability, node.Modifier)
                     : node.Kind == TranceAstralKind.Ability
-                        ? assets.Rune(node.Ability) : assets.BaseRune;
+                        ? assets.Rune(node.Ability)
+                        : slotAbility != null ? assets.Rune(slotAbility) : assets.BaseRune;
                 var rune = SpritePart(rootObject.transform, "Rune", icon, diameter * .64f,
                     new Color(color.r, color.g, color.b, 1f), 3);
                 if (!node.Learned)
@@ -169,7 +171,9 @@ namespace ReddeqsUtilitySorcery.UI
                 visuals.Add(new Visual { Root = rootObject.transform, Home = home,
                     Aura = aura, Rim = rim, Rune = rune, Color = color,
                     Thread = TranceAstralLayout.IsRoot(node) ? null :
-                        CreateThread(scene, color) });
+                        CreateThread(scene, color, false),
+                    ThreadHalo = node.Kind == TranceAstralKind.Modifier ?
+                        CreateThread(scene, color, true) : null });
             }
             hovered = -1;
             UpdateVisuals();
@@ -217,21 +221,25 @@ namespace ReddeqsUtilitySorcery.UI
         private static string NodeIdentity(TranceAstralNode node) =>
             node.Kind + "/" + node.Ability + "/" + node.Modifier + "/" + node.SlotNumber;
 
-        private LineRenderer CreateThread(Transform scene, Color color)
+        private LineRenderer CreateThread(Transform scene, Color color, bool halo)
         {
             if (!threadMaterial) return null;
-            var obj = new GameObject("AstralRuneThread", typeof(LineRenderer));
+            var obj = new GameObject(halo ? "AstralRuneThreadHalo" :
+                "AstralRuneThread", typeof(LineRenderer));
             obj.layer = TrancePlayerFocus.VisualLayer;
             obj.transform.SetParent(scene, false);
             var line = obj.GetComponent<LineRenderer>();
             line.useWorldSpace = true;
             line.positionCount = 13;
-            line.startWidth = .018f;
-            line.endWidth = .01f;
+            line.startWidth = halo ? .08f : .018f;
+            line.endWidth = halo ? .055f : .01f;
+            line.sortingOrder = halo ? 0 : 1;
             line.numCapVertices = 2;
             line.sharedMaterial = threadMaterial;
-            line.startColor = new Color(color.r, color.g, color.b, .5f);
-            line.endColor = new Color(color.r, color.g, color.b, .25f);
+            line.startColor = new Color(color.r, color.g, color.b,
+                halo ? .08f : .5f);
+            line.endColor = new Color(color.r, color.g, color.b,
+                halo ? .05f : .25f);
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             line.receiveShadows = false;
             line.enabled = false;
@@ -243,6 +251,8 @@ namespace ReddeqsUtilitySorcery.UI
             foreach (var visual in visuals)
             {
                 if (visual.Thread) UnityEngine.Object.Destroy(visual.Thread.gameObject);
+                if (visual.ThreadHalo)
+                    UnityEngine.Object.Destroy(visual.ThreadHalo.gameObject);
                 if (visual.Root) { visual.Root.gameObject.SetActive(false);
                     UnityEngine.Object.Destroy(visual.Root.gameObject); }
             }
@@ -254,7 +264,13 @@ namespace ReddeqsUtilitySorcery.UI
             Color color = TranceWidgets.Bronze;
             if (node.Ability != null && registry.TryGet(node.Ability, out var ability))
                 color = assets.Color(ability.Definition);
-            if (node.Kind == TranceAstralKind.Slot) color = new Color(.68f, .78f, .88f);
+            if (node.Kind == TranceAstralKind.Slot)
+            {
+                string assigned = TranceAstralLayout.SlotRuneAbility(node);
+                if (assigned != null && registry.TryGet(assigned, out var equipped))
+                    color = assets.Color(equipped.Definition);
+                else color = new Color(.68f, .78f, .88f);
+            }
             if (!node.Learned) color = Color.Lerp(color, new Color(.35f, .36f, .4f), .65f);
             return color;
         }
@@ -490,6 +506,7 @@ namespace ReddeqsUtilitySorcery.UI
                 if (ordinal < 0)
                 {
                     if (visual.Thread) visual.Thread.enabled = false;
+                    if (visual.ThreadHalo) visual.ThreadHalo.enabled = false;
                     visual.Root.gameObject.SetActive(false);
                     continue;
                 }
