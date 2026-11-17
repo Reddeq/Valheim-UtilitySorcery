@@ -42,6 +42,7 @@ namespace ReddeqsUtilitySorcery.UI
         private TranceRuneCircleView circle;
         private TranceInfoPanelView info;
         private TranceAstralView astral;
+        private TrancePlayerFocus playerFocus;
         private ConfigEntry<bool> astralPrototype;
         private bool astralActive;
         private Vector2 previousSize;
@@ -155,6 +156,9 @@ namespace ReddeqsUtilitySorcery.UI
             overlay.GetComponent<Image>().raycastTarget = !astralActive;
             // Render creates the menu afterwards, keeping its controls above the local mist.
             mist = Effects.TranceMistVfx.Create(overlay.transform, logger);
+            // Composite only the live character over the fog, not the room.
+            // The following astral canvas is drawn above the focus layer.
+            if (astralActive) playerFocus = TrancePlayerFocus.Create(overlay.transform, owner, logger);
         }
         private void Render()
         {
@@ -579,7 +583,7 @@ namespace ReddeqsUtilitySorcery.UI
             overlay = null;
             mist = null;
             panel = null;
-            circle = null; info = null; astral = null; astralActive = false;
+            circle = null; info = null; astral = null; playerFocus = null; astralActive = false;
             modifierPage = assigningAbility = null; slotPage = assigningSlot = null;
             owner = null;
             abilityPage = null;
