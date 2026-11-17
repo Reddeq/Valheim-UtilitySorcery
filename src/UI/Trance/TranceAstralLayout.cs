@@ -134,17 +134,16 @@ namespace ReddeqsUtilitySorcery.UI
 
         internal static Vector3 FocusedRootPosition(Vector3 origin, float yaw)
         {
-            // Below eye height instead of above it: the upper modifiers
-            // must remain comfortably inside the camera's vertical FOV.
-            // Still closer than the default roots, but less in-your-face.
+            // The focused root stays below eye height and genuinely closer
+            // than resting roots, but now leaves breathing room for satellites.
             return origin + Quaternion.Euler(0f, yaw, 0f) *
-                new Vector3(0f, 1.22f, 2.85f);
+                new Vector3(0f, 1.22f, 3.75f);
         }
 
         internal static Vector3 RecessedRootPosition(Vector3 home, float yaw)
         {
             return home + Quaternion.Euler(0f, yaw, 0f) *
-                new Vector3(0f, 0f, 1.6f);
+                new Vector3(0f, 0f, 2.0f);
         }
 
         internal static Vector3 ChildOffset(int index, int count, bool slot)
@@ -152,11 +151,12 @@ namespace ReddeqsUtilitySorcery.UI
             if (slot)
                 return new Vector3((index - (count - 1) * .5f) * .85f,
                     -.74f, .36f);
-            // Narrower, slightly lower satellites: even the topmost rune
-            // stays below the viewport's upper edge after its parent focuses.
+            // Expand the modifier orbit so each child reads as a separate
+            // floating rune, not a badge attached to the parent. Push the
+            // children back slightly and bias them down for safe top margins.
             float angle = (index + .5f) * Mathf.PI * 2f / Mathf.Max(1, count);
-            return new Vector3(Mathf.Sin(angle) * .94f,
-                Mathf.Cos(angle) * .60f - .22f, .40f);
+            return new Vector3(Mathf.Sin(angle) * 1.40f,
+                Mathf.Cos(angle) * .90f - .35f, .72f);
         }
 
         internal const float ChildFlightSeconds = .55f;
@@ -232,12 +232,12 @@ namespace ReddeqsUtilitySorcery.UI
         {
             // Three distinct depth bands are noticeable from first person
             // when the player looks around, unlike an angular flat UI arc.
-            // Push the initial constellation ~18% farther from the camera.
-            // Root seals retain their real 3D dimensions, so they feel
-            // naturally smaller rather than becoming flat scaled-down icons.
-            float radius = node.Kind == TranceAstralKind.Slot ? 2.6f
-                : node.Kind == TranceAstralKind.Modifier ? 3.2f
-                : node.Kind == TranceAstralKind.Mark ? 4.1f : 3.65f;
+            // Increase the real depth again (~25% for the visible roots)
+            // while preserving their original model proportions and labels.
+            // The initial flight still lands at these actual 3D positions.
+            float radius = node.Kind == TranceAstralKind.Slot ? 3.15f
+                : node.Kind == TranceAstralKind.Modifier ? 4.05f
+                : node.Kind == TranceAstralKind.Mark ? 5.15f : 4.65f;
             float angle = node.Yaw * Mathf.Deg2Rad;
             var local = new Vector3(Mathf.Sin(angle) * radius,
                 Mathf.Max(.52f, 1.28f + node.Pitch * .043f),
