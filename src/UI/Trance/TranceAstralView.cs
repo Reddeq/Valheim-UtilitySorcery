@@ -360,58 +360,159 @@ namespace ReddeqsUtilitySorcery.UI
                 Quaternion.Euler(0f, wobbleYaw, wobbleRoll);
         }
 
+        private int RootIndex(string key)
+        {
+            for (int i = 0; i < nodes.Count; i++)
+                if (TranceAstralLayout.IsRoot(nodes[i]) &&
+                    TranceAstralLayout.RootKey(nodes[i]) == key)
+                    return i;
+            return -1;
+        }
+
+        private int ChildOrdinal(int index, int rootIndex, out int childCount)
+        {
+            int ordinal = -1;
+            childCount = 0;
+            if (rootIndex < 0) return -1;
+            for (int i = 0; i < nodes.Count; i++)
+                if (TranceAstralLayout.IsChildOf(nodes[i], nodes[rootIndex]))
+                {
+                    if (i == index) ordinal = childCount;
+                    childCount++;
+                }
+            return ordinal;
+        }
+
         private void UpdateVisuals()
         {
             var camera = focus.AstralCamera;
             float time = Time.unscaledTime;
-            var burstPoint = focus.BurstOrigin;
+            float follow = 1f - Mathf.Exp(-7.5f * Time.unscaledDeltaTime);
+            var burst = focus.BurstOrigin;
+            int focusedIndex = RootIndex(expandedGroup);
+            var rotation = Quaternion.Euler(0, focus.InitialYaw, 0);
+
+            // Roots persist throughout navigation. Only the chosen rune approaches
+            // the viewpoint, while every other root moves deeper into the fog.
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var node = nodes[i];
+                if (!TranceAstralLayout.IsRoot(node)) continue;
+                var visual = visuals[i];
+                if (!visual.Root) continue;
+                var wave = Vector3.up * (.055f *
+                    Mathf.Sin(time * 1.05f + i * 1.17f));
+                bool focused = i == focusedIndex;
+                Vector3 target = focused
+                    ? TranceAstralLayout.FocusedRootPosition(focus.Origin, focus.InitialYaw)
+                    : focusedIndex >= 0
+                        ? TranceAstralLayout.RecessedRootPosition(visual.Home,
+                            focus.InitialYaw) : visual.Home;
+                target += wave;
+                float launch = TranceAstralLayout.RuneArrival(time - entranceStartedAt, i);
+                float targetScale = focusedIndex >= 0 && !focused ? .79f : 1f;
+                if (launch < 1f)
+                {
+                    visual.Root.position = Vector3.Lerp(burst, visual.Home + wave, launch);
+                    visual.Root.localScale = Vector3.one * Mathf.Max(.001f, launch);
+                }
+                else
+                {
+                    visual.Root.position = Vector3.Lerp(visual.Root.position, target, follow);
+                    var scale = Mathf.Lerp(visual.Root.localScale.x, targetScale, follow);
+                    visual.Root.localScale = Vector3.one * scale;
+                }
+                if (camera) visual.Root.rotation = RuneFacing(visual.Root.position,
+                    camera.transform.position, 8f * Mathf.Sin(time * .44f + i),
+                    2.5f * Mathf.Sin(time * .38f + i));
+                visual.Root.gameObject.SetActive(true);
+            }
+
+            // The selected rune reveals only its own children. Each satellite
+            // unfolds from the parent along a moving, softly swaying energy thread.
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                if (TranceAstralLayout.IsRoot(nodes[i])) continue;
+                var visual = visuals[i];
+                if (!visual.Root) continue;
+                int ordinal = ChildOrdinal(i, focusedIndex, out int count);
+                if (ordinal < 0)
+                {
+                    if (visual.Thread) visual.Thread.enabled = false;
+                    visual.Root.gameObject.SetActive(false);
+                    continue;
+                }
+                var parent = visuals[focusedIndex];
+                if (!parent.Root) continue;
+                float reveal = TranceAstralLayout.ChildArrival(
+                    time - groupOpenedAt, ordinal);
+                if (!visual.Root.gameObject.activeSelf)
+                    visual.Root.gameObject.SetActive(true);
+                var targetOffset = TranceAstralLayout.ChildOffset(ordinal, count,
+                    nodes[i].Kind == TranceAstralKind.Slot);
+                var parentPosition = parent.Root.position;
+                var destination = parentPosition + rotation * targetOffset +
+                    Vector3.up * (.045f * Mathf.Sin(time * 1.26f + i));
+                visual.Root.position = Vector3.Lerp(parentPosition, destination, reveal);
+                visual.Root.localScale = Vector3.one * Mathf.Max(.001f, reveal);
+                if (camera) visual.Root.rotation = RuneFacing(visual.Root.position,
+                    camera.transform.position, 7f * Mathf.Sin(time * .39f + i),
+                    3f * Mathf.Sin(time * .33f + i));
+                DrawThread(visual, parentPosition, visual.Root.position,
+                    time, i, reveal);
+            }
+        }
+
+        private static void DrawThread(Visual child, Vector3 from, Vector3 to,
+            float time, int index, float reveal)
+        {
+            if (!child.Thread) return;
+            var line = child.Thread;
+            line.enabled = reveal > .01f;
+            if (!line.enabled) return;
+            Vector3 lateral = Vector3.Cross(to - from, Vector3.up);
+            if (lateral.sqrMagnitude < .0001f) lateral = Vector3.right;
+            lateral.Normalize();
+            float phase = index * 1.31f;
+            for (int p = 0; p < line.positionCount; p++)
+            {
+                float t = (float)p / (line.positionCount - 1);
+                float sway = Mathf.Sin(Mathf.PI * t) * (
+                    .047f * Mathf.Sin(time * 1.56f + phase + t * 6f) +
+                    .025f * Mathf.Sin(time * .92f + phase * .6f + t * 11f));
+                line.SetPosition(p, Vector3.Lerp(from, to, t) + lateral * sway);
+            }
+            var color = child.Color;
+            line.startColor = new Color(color.r, color.g, color.b, reveal * .55f);
+            line.endColor = new Color(color.r, color.g, color.b, reveal * .28f);
+        }
+
+        private void UpdateHighlights()
+        {
             for (int i = 0; i < visuals.Count; i++)
             {
                 var visual = visuals[i];
-                if (!visual.Root) continue;
+                if (!visual.Root || !visual.Root.gameObject.activeSelf) continue;
                 var node = nodes[i];
-                float phase = i * 1.17f;
-                // The runes originate from one point in front of the eyes and
-                // travel to physical 3D locations; camera movement cannot turn
-                // them into static screen-space buttons.
-                float arrival = TranceAstralLayout.RuneArrival(
-                    time - entranceStartedAt, i);
-                var destination = visual.Home + Vector3.up *
-                    (.065f * Mathf.Sin(time * (1.05f + (i % 3) * .09f) + phase));
-                visual.Root.position = Vector3.Lerp(burstPoint, destination, arrival);
-                if (camera)
-                    visual.Root.rotation = RuneFacing(
-                        visual.Root.position, camera.transform.position,
-                        11f * Mathf.Sin(time * .43f + phase),
-                        3f * Mathf.Sin(time * .38f + phase));
-
-                bool aiming = i == hovered;
+                bool hoveredNow = i == hovered;
                 bool selected = Selected(node);
-                var color = Color.Lerp(visual.Color, Color.white, aiming ? .3f : 0);
+                bool recessed = expandedGroup != null &&
+                    TranceAstralLayout.IsRoot(node) &&
+                    TranceAstralLayout.RootKey(node) != expandedGroup;
+                float opacity = recessed ? .43f : 1f;
+                var color = Color.Lerp(visual.Color, Color.white,
+                    hoveredNow ? .26f : 0f);
                 if (visual.Aura) visual.Aura.color = new Color(
                     color.r, color.g, color.b,
-                    (aiming ? .72f : selected ? .4f : node.Active ? .26f : .16f)
-                    + .035f * Mathf.Sin(time * 1.5f + phase));
+                    (hoveredNow ? .7f : selected ? .39f : node.Active ? .23f : .14f)
+                    * opacity);
                 if (visual.Rim) visual.Rim.color = new Color(
-                    color.r, color.g, color.b, aiming ? 1f : .8f);
+                    color.r, color.g, color.b, (hoveredNow ? 1f : .78f) * opacity);
                 if (visual.Rune) visual.Rune.color = new Color(
-                    color.r, color.g, color.b, aiming ? 1f : .88f);
-                visual.Root.localScale = Vector3.one *
-                    Mathf.Lerp(.001f, aiming ? 1.13f : selected ? 1.06f : 1f, arrival);
+                    color.r, color.g, color.b, (hoveredNow ? 1f : .87f) * opacity);
             }
             selectedText.text = hovered >= 0 && hovered < nodes.Count
                 ? NodeName(nodes[hovered]) : string.Empty;
-        }
-
-        internal bool TryGetHovered(out string ability, out string modifier, out int? slot)
-        {
-            ability = modifier = null; slot = null;
-            if (hovered < 0 || hovered >= nodes.Count) return false;
-            var target = nodes[hovered];
-            ability = target.Ability;
-            modifier = target.Modifier;
-            slot = target.Slot;
-            return true;
         }
 
         internal void Dispose()
