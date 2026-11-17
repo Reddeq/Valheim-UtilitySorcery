@@ -95,6 +95,61 @@ namespace ReddeqsUtilitySorcery.UI
             return result;
         }
 
+        // Only these top-level entries are visible when a trance begins.
+        // The hierarchy is derived from ability definitions, so newly registered
+        // abilities automatically become top-level runes without manual layout.
+        internal static bool IsRoot(TranceAstralNode node) =>
+            node != null && (node.Kind == TranceAstralKind.Mark ||
+                node.Kind == TranceAstralKind.Ability);
+
+        internal static string RootKey(TranceAstralNode node) =>
+            node == null ? null : node.Kind == TranceAstralKind.Mark ? "@mark" :
+                node.Kind == TranceAstralKind.Ability ? node.Ability : null;
+
+        internal static bool IsChildOf(TranceAstralNode child, TranceAstralNode parent)
+        {
+            if (child == null || !IsRoot(parent)) return false;
+            if (parent.Kind == TranceAstralKind.Mark)
+                return child.Kind == TranceAstralKind.Slot;
+            return child.Kind == TranceAstralKind.Modifier &&
+                child.Ability == parent.Ability;
+        }
+
+        internal static Vector3 FocusedRootPosition(Vector3 origin, float yaw)
+        {
+            return origin + Quaternion.Euler(0f, yaw, 0f) *
+                new Vector3(0f, 1.72f, 2.38f);
+        }
+
+        internal static Vector3 RecessedRootPosition(Vector3 home, float yaw)
+        {
+            return home + Quaternion.Euler(0f, yaw, 0f) *
+                new Vector3(0f, 0f, 1.25f);
+        }
+
+        internal static Vector3 ChildOffset(int index, int count, bool slot)
+        {
+            if (slot)
+                return new Vector3((index - (count - 1) * .5f) * .93f,
+                    -.98f, -.08f);
+            float angle = (index + .5f) * Mathf.PI * 2f / Mathf.Max(1, count);
+            return new Vector3(Mathf.Sin(angle) * 1.08f,
+                Mathf.Cos(angle) * .76f, .12f);
+        }
+
+        internal const float ChildFlightSeconds = .55f;
+        internal static float ChildArrival(float elapsed, int ordinal)
+        {
+            var start = .1f + Mathf.Max(ordinal, 0) * .085f;
+            return Mathf.SmoothStep(0f, 1f,
+                Mathf.Clamp01((elapsed - start) / ChildFlightSeconds));
+        }
+
+        internal static bool HitCursor(Vector2 cursor, Vector2 center, float radius)
+        {
+            return radius > 0f && (cursor - center).sqrMagnitude <= radius * radius;
+        }
+
         internal static Vector2 ModifierOffset(int index, int count, int side)
         {
             // The original two-ability constellation has four satellites around
