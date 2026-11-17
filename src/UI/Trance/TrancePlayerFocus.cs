@@ -25,6 +25,7 @@ namespace ReddeqsUtilitySorcery.UI
         private Camera camera;
         private RenderTexture texture;
         private GameObject sceneRoot;
+        private Transform headBone;
         private Vector3 origin, initialPosition;
         private Quaternion initialRotation;
         private float originalYaw, yaw, pitch;
@@ -74,6 +75,9 @@ namespace ReddeqsUtilitySorcery.UI
             owner = player;
             log = logger;
             origin = owner.transform.position;
+            var animator = owner.GetComponentInChildren<Animator>();
+            if (animator && animator.isHuman)
+                headBone = animator.GetBoneTransform(HumanBodyBones.Head);
             originalYaw = yaw = owner.transform.eulerAngles.y;
             pitch = 0f;
             enteredAt = Time.unscaledTime;
@@ -136,14 +140,9 @@ namespace ReddeqsUtilitySorcery.UI
         private Vector3 FindEyePosition()
         {
             if (!owner) return origin + Vector3.up * DefaultSeatedEyeHeight;
-            // Use the actual animated head if the Valheim rig exposes a
-            // humanoid Animator. Otherwise retain a stable seated-height pivot.
-            var animator = owner.GetComponentInChildren<Animator>();
-            if (animator && animator.isHuman)
-            {
-                var head = animator.GetBoneTransform(HumanBodyBones.Head);
-                if (head) return head.position + owner.transform.forward * .055f;
-            }
+            // Follow the original animated head; never clone its renderer.
+            // Resolve bones only on entry rather than searching every frame.
+            if (headBone) return headBone.position + owner.transform.forward * .055f;
             return owner.transform.position + Vector3.up * DefaultSeatedEyeHeight;
         }
 
@@ -241,6 +240,7 @@ namespace ReddeqsUtilitySorcery.UI
             if (camera) camera.targetTexture = null;
             if (texture) { texture.Release(); Destroy(texture); texture = null; }
             if (sceneRoot) { Destroy(sceneRoot); sceneRoot = null; }
+            headBone = null;
             camera = null;
         }
 
