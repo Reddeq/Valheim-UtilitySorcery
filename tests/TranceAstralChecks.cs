@@ -60,6 +60,50 @@ internal static class TranceAstralChecks
         check(TranceAstralLayout.ModifierOffset(0, 4, -1).x < 0 &&
             TranceAstralLayout.ModifierOffset(0, 4, 1).x > 0,
             "modifier constellation mirrors across the central Mark");
+        // The new hierarchical mode initially exposes only the Mark and
+        // top-level abilities. Slots and modifiers live under their parent.
+        check(TranceAstralLayout.IsRoot(nodes[0]) &&
+            TranceAstralLayout.IsRoot(nodes[1]) &&
+            !TranceAstralLayout.IsRoot(nodes[2]) &&
+            !TranceAstralLayout.IsRoot(nodes[3]),
+            "only Mark and main abilities are top-level astral runes");
+        check(TranceAstralLayout.RootKey(nodes[0]) == "@mark" &&
+            TranceAstralLayout.RootKey(nodes[1]) == "shift",
+            "root groups have stable keys for UI state preservation");
+        check(TranceAstralLayout.IsChildOf(nodes[3], nodes[0]) &&
+            !TranceAstralLayout.IsChildOf(nodes[3], nodes[1]),
+            "ability slots belong only to the Mark");
+        check(TranceAstralLayout.IsChildOf(nodes[2], nodes[1]) &&
+            !TranceAstralLayout.IsChildOf(nodes[2], nodes[0]),
+            "modifiers belong to their own ability and never to the Mark");
+        var otherModifier = new TranceAstralNode(TranceAstralKind.Modifier,
+            "telekinesis", "quick_throw", null, 0, "quick_throw", 10, 12, 70,
+            true, true);
+        check(!TranceAstralLayout.IsChildOf(otherModifier, nodes[1]),
+            "opening Shift does not reveal Telekinesis modifiers");
+        check(TranceAstralLayout.FocusedRootPosition(origin: Vector3.zero, yaw: 0f).z <
+            TranceAstralLayout.RecessedRootPosition(new Vector3(0f, 0f, 3f), 0f).z,
+            "focused parent comes forward and unselected roots recede");
+        var leftSlot = TranceAstralLayout.ChildOffset(0, 3, true);
+        var rightSlot = TranceAstralLayout.ChildOffset(2, 3, true);
+        check(leftSlot.x < 0f && rightSlot.x > 0f &&
+            Mathf.Abs(leftSlot.y - rightSlot.y) < .001f,
+            "Mark children open as a symmetric row of three ability slots");
+        var firstModifier = TranceAstralLayout.ChildOffset(0, 4, false);
+        var oppositeModifier = TranceAstralLayout.ChildOffset(2, 4, false);
+        check(firstModifier.x * oppositeModifier.x < 0f &&
+            firstModifier.y * oppositeModifier.y < 0f,
+            "ability modifiers form a balanced constellation around their parent");
+        check(TranceAstralLayout.ChildArrival(0f, 0) == 0f &&
+            TranceAstralLayout.ChildArrival(3f, 7) == 1f &&
+            TranceAstralLayout.ChildArrival(.3f, 0) >
+                TranceAstralLayout.ChildArrival(.3f, 3),
+            "child runes unfold sequentially instead of appearing all at once");
+        check(TranceAstralLayout.HitCursor(new Vector2(10, 10),
+            new Vector2(20, 10), 11f) &&
+            !TranceAstralLayout.HitCursor(new Vector2(10, 10),
+                new Vector2(20, 10), 8f),
+            "mouse cursor selects projected rune circles without world colliders");
         check(TranceAstralLayout.VerticalFov > 50 &&
             TranceAstralLayout.VerticalFov < 90,
             "initial vertical FOV remains usable in narrow spaces");
