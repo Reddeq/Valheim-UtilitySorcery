@@ -1,82 +1,58 @@
-# Astral Trance — игровой прототип 3D-рун и орбитальной камеры
+# Astral Trance — first-person prototype (stages 1–3)
 
-Ветка: `feature/astral-trance`, исходный `main` коммит `52b829e795643a8bfb75efe4da38ef30f7ad894b`.
+Branch: `feature/astral-trance`. Based on the existing Trance, unchanged progression, persistence, purchases, concentration and dream systems. **Do not merge into main until the player has tested it in Valheim.**
 
-**Статус:** исходники изменены в ветке; локальная сборка и запуск Valheim здесь недоступны. Не сливать в `main` до игровой приёмки.
+## Design
 
-## Замечания по первой проверке (17 ноября 2026)
+Trance is a subjective first-person vision, not a third-person character showcase. The player sits, the camera appears to dive into their eyes as dense mist shuts out the physical world, then rune seals burst from a single point ahead and spread into an explorable 3D constellation. Moving the mouse looks around the seal field, and aiming at a rune + E selects it.
 
-По снимку первого игрового запуска выявлены два фундаментальных дефекта:
+The original menu remains the default and remains fully functional. The experimental scene is selection-only, pending the right-hand information panel and purchase actions in stages 4–5.
 
-1. `CommandBuffer.DrawRenderer(renderer, material, submesh, shaderPass: 0)` показывал часть экипировки, но не тело персонажа. Мировые материалы Valheim нельзя надёжно отрисовать одним принудительным shader pass.
-2. Старые руны жили в `CustomGUIFront`, а мышь только меняла `yaw/pitch` математической проекции; физического положения в мире и орбиты камеры не было. В результате интерфейс выглядел обычным меню.
+## Client implementation
 
-Первая версия сохранена в истории коммитов. В текущем варианте заменены обе части.
+- `SorceryUI` still owns the normal access rules, open/close and progression presentation; it selects the new representation using local `[Trance] AstralPrototypeEnabled=true`. No new RPCs and no changes to save formats.
+- `TrancePlayerFocus` is now **rune-only first-person rendering**. It owns one disabled-for-normal-rendering Unity Camera, rendered explicitly into an RGBA RenderTexture in the menu. Its culling mask contains only the local rune presentation layer (30), not any world, player, armor, NPC, or item. The former skinned renderer copies, opaque body fallback and orbit camera are removed entirely.
+- On entry the astral camera interpolates from the ordinary camera's position and rotation to the avatar's animated head/eye position over `0.9 s` with FOV `78 → 64°`. A stable seated-eye fallback is used if an Animator humanoid head cannot be resolved. The normal `GameCamera` is **not** moved, reparented, or mutated, and the actual character remains seated.
+- After the dive, mouse X/Y updates the separate first-person camera with natural vertical direction and pitch clamp ±75°. The rune constellation is anchored to the character's entry position/yaw, **not attached to the camera**, so the player can turn around and see genuine depth and parallax.
+- `TranceAstralLayout.WorldPosition` places the Metка, abilities, modifiers and three slot seals at distinct depths (2.2–3.4 m). All sprites retain the corrected orientation and front-facing sides and use thin 3D disc backgrounds.
+- `TranceAstralLayout.RuneArrival` animates runes from `TrancePlayerFocus.BurstOrigin`, about 0.72 m in front of the eyes, to their physical world positions. Launch begins after `0.45 s`, each next rune is staggered by `0.055 s`, and each flies for `1.25 s`. Scaling starts near zero. Subsequent selection/localization updates **do not restart the burst**.
+- `TranceAstralBackdrop` gradually changes the underlying full-screen backdrop from 78% opacity to **100% by 0.68 s**. No pixels of the world, furniture, inventory/HUD or other players can show through that backdrop after the entrance transition. `TranceMistVfx` overlays denser moving clouds for the astral mode only; the classic Trance retains its previous cloud opacity and dark backdrop. The solid base is retained even if the borrowed mist texture is missing.
+- The aiming reticle and small hover label stay in `CustomGUIFront`; the rune artwork is rendered in the 3D RenderTexture. Targeting projects actual 3D positions with `Camera.WorldToViewportPoint`, ignores physical-world raycasts and disregards in-flight runes until they are nearly at their destinations.
+- E selects without spending fragments. Esc exits using the **existing fog/menu fade**; a reverse converge/dive-out transition has **not yet been implemented**. The existing music and world-volume ducking remain unchanged.
+- When the experimental scene cannot be created, `SorceryUI` restores the classic translucent backdrop/UI rather than leaving an unusable opaque screen.
 
-## Текущая архитектура
+## Enable / revert
 
-- `SorceryUI` — всё ещё единственный контроллер сеанса Транса. Он сохраняет условия открытия, блокировку боевого ввода, события музыки, обновление данных и закрытие. Покупки/прогрессия/сохранения **не изменены**.
-- `TranceMistVfx` — прежние анимация тумана и затемнение. Окружение рисуется обычной игровой камерой, но находится ниже тумана.
-- `TrancePlayerFocus` — собственная **орбитальная камера** поверх тумана, направленная на сидящего персонажа. В её RGBA `RenderTexture` попадают только клиентские визуальные меши персонажа и руны. Она не использует обычную коллизию камеры со стенами и не меняет `GameCamera`, поворот игрока либо физику. Камера располагается вокруг живого персонажа на радиусе около 4,35 м и поворачивается мышью; нет искусственного ограничения горизонтального вращения.
-- Источник модели — настоящие `SkinnedMeshRenderer` и `MeshRenderer` текущего `Player` с сохранёнными материалами, скелетными костями, blendshapes, глобальными и *per-material* property blocks. `VisEquipment.m_bodyModel` дополнительно учитывается явно. Используются только **визуальные копии компонентов рендера**, а не новый персонаж, prefab или network entity.
-- **Исправление неполного тела по второму скриншоту:** добавлена отдельная локальная подложка из оригинального skinned body-mesh (`VisEquipment.m_bodyModel`) с собственным непрозрачным серо-голубым материалом без масок скрытия тела, которые штатно применяет броня. Материал присваивается **каждому submesh**, а кости, позы, blendshapes и трансформация следуют за реальным персонажем. Подложка рисуется раньше обычных мешей кожи/брони, чтобы восстановить целостный силуэт, но сохранить оригинальные текстуры и экипировку поверх него. Это временное визуальное решение: его необходимо проверить на разных типах брони и телосложения. Источник тела и число submesh однократно записываются в BepInEx log.
-- Визуальный мир изолирован на рендер-слое 30. В камеру не попадают стены, пол, деревья, мебель, NPC и посторонние игроки. Фон камеры прозрачный. Существующая игровая модель не меняет слои, материалы, активность и сетевые состояния. Локальная подсветка влияет только на этот слой.
-- `TranceAstralView` создаёт **настоящие трёхмерные позиции** для Метки, Сдвига, Телекинеза, всех зарегистрированных модификаторов и трёх слотов. Они закреплены относительно начального направления сидящего игрока, а не относительно экрана или камеры.
-- Каждая руна состоит из тонкой объёмной основы (цилиндр без Collider), лицевого изображения, кольца и прозрачного glow. Руны слегка покачиваются и разворачиваются к орбитальной камере с небольшим угловым отклонением. Орбитальное движение даёт **реальный параллакс, перспективное масштабирование и смену ракурса**.
-- **Исправление зеркальности по второму игровому скриншоту:** у Unity `SpriteRenderer` лицевая сторона расположена по локальной оси `-Z`, поэтому `RuneFacing` направляет локальную `+Z` от камеры. Лицевые изображения размещены перед объёмным диском по `-Z`, halo за диском по `+Z`. Никаких универсальных `flipX` для спрайтов не используется.
-- Для выбора `TranceAstralView` проецирует реальное положение каждого 3D-узла камерой `WorldToViewportPoint` и сравнивает его с центром прицела. Коллайдеры из обычного мира игнорируются. `E` меняет только выделение, **не покупает**. `Esc` закрывает Транс.
-- Наверху тумана больше нет плоской таблицы рун. `GUIManager.CustomGUIFront` содержит только RenderTexture с видимым персонажем/рунами и небольшой overlay-прицел/подпись.
-- Мышь вверх → орбитальная камера смотрит вверх (`pitch` уменьшается), мышь вниз → вниз; горизонтальная орбита свободная. Игрок остаётся сидеть на месте.
-
-### Жизненный цикл и безопасность
-
-- Рендерные копии не имеют `ZNetView`, `Animator`, `Rigidbody`, `Collider` или игровых компонентов предметов. Коллайдер объёмного диска сразу отключается и удаляется.
-- Меши/материалы тела читаются из существующего персонажа, в том числе после смены экипировки. Проверка списка визуальных компонентов происходит периодически, а позы костей отслеживаются по живому оригинальному скелету.
-- Созданные камера, `RenderTexture`, подсветка, руны и копии мешей удаляются при закрытии/уничтожении. Результат успешной рендер-итерации не влияет на сервер.
-- `AstralPrototypeEnabled = false` сохраняет прежний полноценный UI по умолчанию. В экспериментальном варианте пока **нет покупок, изменения мощности и управления слотами** — это этапы 4–5.
-
-## Включение
-
-В локальном BepInEx-конфиге мода:
+Set in the BepInEx configuration:
 
 ```ini
 [Trance]
 AstralPrototypeEnabled = true
 ```
 
-Открыть Транс сидя (обычно **G**), вращать камеру мышью, навести центр на руну и нажать **E**. **Esc** — выход. Для работы с настоящей прогрессией временно вернуть настройку в `false`.
+Restart or reload configuration before opening Trance; the flag is read on entry. Sit down, activate Trance (normally G), observe the fogging camera dive and rune burst, move the mouse to look, press E to select, and Esc to leave. Return `AstralPrototypeEnabled=false` for the normal, fully operational progression menu.
 
-## Автоматические тесты
+## Tests and manual acceptance
 
-Команда при наличии установленных зависимостей:
+Added pure checks to `tests/TranceAstralChecks.cs` for first-person mouse direction/clamps, dive easing, rune depth bands, staggered flight and full fog opacity, alongside the earlier perspective/orientation/resolution tests.
+
+Command on a computer with real Valheim/BepInEx/Jötunn references:
 
 ```powershell
 dotnet run --project tests/FrameworkChecks.csproj -c Release -- --astral-trance
 ```
 
-Добавлены проверки `WorldPosition` (положение узлов вокруг человека и поворот при смене ориентации), `OrbitPitch` (правильная вертикальная ось и пределы), размеров `RenderTexture`. Старые проверки математической проекции сохранены как исторические/регрессионные; текущая интеракция использует `Camera.WorldToViewportPoint`.
+**These tests and a Release build have not been executed in this editing environment.** Compile with the user's installed Valheim first; then test:
 
-**Сборка, выполнение тестов и визуальный запуск в Valheim не проводились в этой среде.** Нельзя считать код проверенным, пока не пройдёт приёмку в игре.
+1. Default flag false: classic Trance and its upgrades are unchanged.
+2. Flag true, seated outside and in a room: camera seems to move inward; by ~0.68 s the entire physical world and ordinary Valheim HUD have completely vanished, including bright torches, walls and furniture.
+3. All runes emerge from the center at different times, disperse to correct 3D positions, and stop moving apart; no sprites are mirrored.
+4. Move the mouse horizontally through a full turn and vertically: the camera actually looks around the rune field from eye height. The player model/body never appears, including armor or the camera clipping into the helmet.
+5. Aim at every seal; hover and E selection work after the flight, with no accidental purchases or modification of progression.
+6. Repeated Open/Esc, changing focus/Alt+Tab, changing resolution and UI scale, player death/teleport or interruption: cursor input and normal screen visibility recover without leaks.
+7. Run in a dedicated-server setup; this client-side camera creates no ZNetView, player clone or network entities.
+8. Compare FPS, allocations and render texture cleanup after many open/close cycles. The Unity layer-30 collision with other mods remains a known integration risk.
 
-## Приёмка в игре — обязательно
+## Scope boundary
 
-1. Запустить **новую** сборку ветки. Убедиться, что обычный Транс в режиме `false` работает как прежде.
-2. Сесть на землю и на мебель; проверить туман и музыку.
-3. Рассмотреть **лицо, голову, кожу, кисти рук, ноги, волосы/бороду**, затем надеть/снять броню, оружие и щит. Нельзя принимать результат, где видны только броня или чёрные/белые меши. Серая подложка тела допускается только там, где реальный skin-mesh отбрасывает пиксели; не должно быть двойных рук/голов, наложений или заметного Z-fighting.
-4. Навести камеру вверх, вниз, вправо, влево и совершить полный оборот вокруг персонажа. Персонаж должен оставаться в центре, быть видимым со всех сторон, а мир не должен появляться.
-5. Убедиться, что руны действительно перемещаются относительно персонажа и друг друга при вращении камеры: изменяются расстояние, перекрытие, параллакс и видимый размер. Они должны **оставаться на своих местах в 3D**, а не сопровождать движение мыши, как экранные значки. Проверить, что асимметричные символы Сдвига, Телекинеза, Импульса и стрелок не отзеркалены при разных углах камеры.
-6. Проверить тёмную комнату, стену между камерой и персонажем, низкий потолок, открытое пространство. Окружение — в тумане, а **персонаж и руны видны сквозь стены**.
-7. Проверить выбор каждой руны через **E** и отсутствие списания фрагментов.
-8. Проверить закрытие Esc, повторное открытие, Alt+Tab, смерть/телепорт, смену персонажа, разные разрешения экрана и корректный возврат к управлению.
-9. Проверить производительность: 3D-камера рендерит дополнительный небольшой набор мешей; не должно быть заметного фриза или утечки памяти после нескольких сеансов.
-10. В мультиплеере убедиться, что отдельную камеру и руны видит только локальный игрок.
-
-### Возможные остаточные проблемы
-
-- Некоторые модифицированные модели тела могут использовать собственные нестандартные шейдеры, `MaterialPropertyBlock`, компоненты вне иерархии игрока или особые обновления костей; их стоит отдельно проверять. При проблеме необходимо записать названия оригинальных `Renderer`/материалов и содержимое BepInEx log. Если исходный `m_bodyModel` не является `SkinnedMeshRenderer` или отсутствует, подложка не создаётся — нужна диагностика по логу, а не подмена случайным humanoid prefab.
-- Слой 30 выбран как локальный слой изоляции; надо проверить, не используют ли сторонние моды тот же слой для мировых объектов.
-- Размеры, глубину сцены, наклон и освещение рун следует отрегулировать по новому скриншоту, а не по предположениям.
-
-## Следующая работа
-
-Этап 4 — парящий информационный текст справа, действия, прокрутка; этап 5 — полный функционал приобретения/улучшения/слотов; этапы 6–7 — визуальная полировка и регрессия. Пока в `main` изменений нет.
+Stage 4 will add a floating right-side text/info/action surface; stage 5 will restore all purchases, modifier adjustments, ability assignments and fragment actions; stage 6 can polish the reverse exit choreography. This branch remains experimental until player acceptance.
