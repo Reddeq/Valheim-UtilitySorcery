@@ -77,7 +77,7 @@ namespace ReddeqsUtilitySorcery.UI
             var plugin = GetComponent<ReddeqsUtilitySorcery.Plugin>();
             this.astralPrototype = astralPrototype ?? (plugin
                 ? plugin.Config.Bind("Trance", "AstralPrototypeEnabled", false,
-                    "Experimental hierarchical 3D rune interface with mouse-click navigation. Classic Trance stays default; astral mode is selection-only.")
+                    "Experimental 3D rune Trance with glowing frameless text and all progression actions. Classic Trance remains the default.")
                 : null);
             persistence.Changed += OnProgressionChanged;
             progression.DebugCompleted += OnDebugCompleted;
@@ -195,6 +195,9 @@ namespace ReddeqsUtilitySorcery.UI
                 if (astralActive)
                 {
                     astral = new TranceAstralView(panel.transform, assets, playerFocus);
+                    // Same information/actions and progression services as classic
+                    // Trance; only their appearance changes to luminous mist text.
+                    info = new TranceInfoPanelView(panel.transform, assets, Invoke, Close, true);
                 }
                 else
                 {
@@ -206,10 +209,11 @@ namespace ReddeqsUtilitySorcery.UI
             }
             if (astralActive)
             {
-                // Read-only prototype: the controller still owns selection and
-                // progression; it never creates a second purchase implementation.
+                // No duplicate progression logic: the original ShowInfo renders
+                // every Mark/ability/modifier/slot action into a frameless panel.
                 astral.Sync(registry, data, abilityPage, modifierPage, slotPage);
                 flashKey = null;
+                ShowInfo(abilityPage, modifierPage, slotPage);
                 return;
             }
             rebuilding = true;
@@ -233,6 +237,7 @@ namespace ReddeqsUtilitySorcery.UI
                 rect.anchorMax = Vector2.one;
                 rect.offsetMin = rect.offsetMax = Vector2.zero;
                 panel.transform.localScale = Vector3.one;
+                info?.FitAstral(previousSize);
                 return;
             }
             panel.transform.localScale = Vector3.one * (float)TranceLayout.Scale(previousSize.x, previousSize.y);
@@ -275,6 +280,7 @@ namespace ReddeqsUtilitySorcery.UI
             if (data == null || SorceryProgression.FindAbility(data, abilityId) == null) return;
             if (data.slots.Count == 0) { status = SorceryLocalizationKeys.UI.TranceNoSlots; return; }
             assigningSlot = null; assigningAbility = abilityId; status = null;
+            if (astralActive) astral?.OpenMarkGroup();
         }
         private bool AssignChosenAbility(string ability, string modifier, int? slot)
         {
@@ -292,6 +298,34 @@ namespace ReddeqsUtilitySorcery.UI
             flashKey = "slot/" + target; status = SorceryLocalizationKeys.UI.TranceAssigned;
             return true;
         }
+        // Astral clicks are single, explicit selections. Do not reuse the
+        // classic double-click auto-purchase gesture: the player chooses
+        // purchases using the labeled controls in the glowing text panel.
+        private void SelectAstralNode(string ability, string modifier, int? slot)
+        {
+            if (AssignChosenAbility(ability, modifier, slot))
+            {
+                if (!assigningSlot.HasValue) astral?.Back();
+                return;
+            }
+            Select(ability, modifier, slot);
+        }
+
+        private void RefreshInformation()
+        {
+            inventoryRefreshAt = Time.unscaledTime + .5f;
+            resources.Inspect(owner, displayedAbility, displayedModifier, out _,
+                out var owned, out _);
+            var stats = assigningAbility == null && !assigningSlot.HasValue &&
+                !displayedSlot.HasValue
+                ? statsProvider?.Get(owner, displayedAbility, displayedModifier) ??
+                    AbilityStats.Empty
+                : AbilityStats.Empty;
+            if (configurationChanged || owned != displayedOwned ||
+                !stats.SameAs(displayedStats))
+                ShowInfo(displayedAbility, displayedModifier, displayedSlot);
+        }
+
         private void Select(string ability, string modifier, int? slot)
         {
             status = null;
@@ -385,6 +419,9 @@ namespace ReddeqsUtilitySorcery.UI
                 else if (parameter != null && learnedAbility)
                     info.Action(active ? SorceryLocalizationKeys.UI.TranceDisable : SorceryLocalizationKeys.UI.TranceEnable, () =>
                         ToggleModifier(abilityId, modifierId));
+                else if (parameter == null && learnedAbility && astralActive)
+                    info.Action(SorceryLocalizationKeys.UI.TranceAssign,
+                        () => BeginAbilityAssignment(abilityId), data.slots.Count > 0);
                 if (parameter == null && definition.Parameters.Count > 0)
                 {
                     info.Separator(); info.Label(SorceryLocalizationKeys.UI.TranceModifiers, 18);
@@ -434,6 +471,7 @@ namespace ReddeqsUtilitySorcery.UI
                 {
                     assigningAbility = null; assigningSlot = slot.id;
                     abilityPage = modifierPage = null; slotPage = slot.id; status = null;
+                    if (astralActive) astral?.Back();
                 });
         }
         private void RenderLockedSlot(PlayerSorceryData data, int number)
@@ -554,27 +592,24 @@ namespace ReddeqsUtilitySorcery.UI
                 if (localizationChanged || lastDebugPermission != CanManageProgression) Render();
                 else if (astralActive && astral != null)
                 {
-                    // Hierarchical 3D selection using the ordinary mouse cursor.
-                    // Project visual rune positions, never physical world raycasts.
-                    // No purchases or server progression actions in this prototype.
+                    // UI actions use the exact same server-validated services as
+                    // classic Trance; only selection is handled by the 3D view.
                     astral.Tick();
                     if (Application.isFocused && UnityEngine.Input.GetMouseButtonDown(1))
                     {
                         if (astral.Back()) InvokeNode(ReturnToMark);
                     }
                     else if (Application.isFocused && UnityEngine.Input.GetMouseButtonDown(0)
+                        && !info.ContainsAstralPointer(UnityEngine.Input.mousePosition)
                         && astral.TryClick(out var ability, out var modifier, out var slot))
-                        InvokeNode(() => Select(ability, modifier, slot));
+                        InvokeNode(() => SelectAstralNode(ability, modifier, slot));
+                    if (Time.unscaledTime >= inventoryRefreshAt &&
+                        !UnityInput.Current.GetMouseButton(0)) RefreshInformation();
                 }
                 // Leave pressed controls and scrollbar drags alive until the gesture ends.
                 else if (Time.unscaledTime >= inventoryRefreshAt && !UnityInput.Current.GetMouseButton(0))
                 {
-                    inventoryRefreshAt = Time.unscaledTime + 0.5f;
-                    resources.Inspect(owner, displayedAbility, displayedModifier, out _, out var owned, out _);
-                    var stats = assigningAbility == null && !assigningSlot.HasValue && !displayedSlot.HasValue
-                        ? statsProvider?.Get(owner, displayedAbility, displayedModifier) ?? AbilityStats.Empty : AbilityStats.Empty;
-                    if (configurationChanged || owned != displayedOwned || !stats.SameAs(displayedStats))
-                        ShowInfo(displayedAbility, displayedModifier, displayedSlot);
+                    RefreshInformation();
                 }
             }
         }
