@@ -58,7 +58,8 @@ namespace ReddeqsUtilitySorcery.UI
         {
             // The full player silhouette must match the normal third-person
             // view (including zoom and seated pose), not the virtual rune gaze.
-            return GameCamera.instance ? GameCamera.instance.GetComponent<Camera>() : Camera.main;
+            var camera = GameCamera.instance ? GameCamera.instance.GetComponent<Camera>() : null;
+            return camera ? camera : Camera.main;
         }
 
         internal static Vector2Int TextureSize(int width, int height)
