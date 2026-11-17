@@ -104,9 +104,19 @@ internal static class TranceAstralChecks
         check(TranceAstralLayout.RuneArrival(0f, 0) == 0f &&
             TranceAstralLayout.RuneArrival(4f, 20) == 1f,
             "runes fly from the center and eventually reach their 3D destinations");
-        check(TranceAstralLayout.RuneArrival(.85f, 0) >
-            TranceAstralLayout.RuneArrival(.85f, 5),
+        check(TranceAstralLayout.RuneArrival(1.35f, 0) >
+            TranceAstralLayout.RuneArrival(1.35f, 5),
             "rune release is staggered instead of simultaneous");
+        check(TranceAstralLayout.RuneArrival(TrancePlayerFocus.DiveSeconds, 0) == 0f &&
+            TranceAstralLayout.RuneArrival(
+                TranceAstralLayout.RuneLaunchDelay + .01f, 0) > 0f,
+            "rune flight begins only after the visible camera has entered the eyes");
+        check(TrancePlayerFocus.WorldViewOpacity(0f) == 1f &&
+            TrancePlayerFocus.WorldViewOpacity(.18f) == 1f &&
+            TrancePlayerFocus.WorldViewOpacity(.52f) > 0f &&
+            TrancePlayerFocus.WorldViewOpacity(.52f) < 1f &&
+            TrancePlayerFocus.WorldViewOpacity(TrancePlayerFocus.DiveSeconds) == 0f,
+            "real-world scene stays visible during the dive and fades out before runes disperse");
         check(TranceAstralBackdrop.Opacity(0f) < 1f &&
             TranceAstralBackdrop.Opacity(TranceAstralBackdrop.OpaqueAfterSeconds) == 1f &&
             TranceAstralBackdrop.Opacity(5f) == 1f,
