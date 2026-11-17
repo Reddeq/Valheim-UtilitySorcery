@@ -36,6 +36,18 @@ namespace ReddeqsUtilitySorcery.UI
         internal const float MaximumYaw = 64f;
         internal const float MinimumPitch = -40f;
         internal const float MaximumPitch = 40f;
+        internal const float RuneFlightSeconds = 1.25f;
+        internal const float RuneStaggerSeconds = .055f;
+        internal const float RuneLaunchDelay = .45f;
+
+        // Flight progress is stable across repeated state/localization renders.
+        // Index-staggering keeps the seal constellation from popping in together.
+        internal static float RuneArrival(float elapsed, int index)
+        {
+            float start = RuneLaunchDelay + Mathf.Max(0, index) * RuneStaggerSeconds;
+            return Mathf.SmoothStep(0f, 1f,
+                Mathf.Clamp01((elapsed - start) / RuneFlightSeconds));
+        }
 
         internal static List<TranceAstralNode> Build(AbilityRegistry registry, PlayerSorceryData data)
         {
@@ -136,15 +148,18 @@ namespace ReddeqsUtilitySorcery.UI
             return best;
         }
 
-        // Physical rune constellation: node positions are fixed relative to
-        // the seated player, never fixed to the camera or to screen pixels.
-        // The orbit camera then provides real depth, perspective and parallax.
+        // Physical rune positions are fixed relative to the seated player.
+        // The first-person astral camera can look around without moving them.
         internal static Vector3 WorldPosition(TranceAstralNode node, Vector3 origin, float facingYaw)
         {
-            float radius = node.Kind == TranceAstralKind.Slot ? 1.9f : 2.8f;
+            // Three distinct depth bands are noticeable from first person
+            // when the player looks around, unlike an angular flat UI arc.
+            float radius = node.Kind == TranceAstralKind.Slot ? 2.2f
+                : node.Kind == TranceAstralKind.Modifier ? 2.75f
+                : node.Kind == TranceAstralKind.Mark ? 3.4f : 3.0f;
             float angle = node.Yaw * Mathf.Deg2Rad;
             var local = new Vector3(Mathf.Sin(angle) * radius,
-                Mathf.Max(.48f, 1.35f + node.Pitch * .043f),
+                Mathf.Max(.52f, 1.28f + node.Pitch * .043f),
                 Mathf.Cos(angle) * radius);
             return origin + Quaternion.Euler(0, facingYaw, 0) * local;
         }
