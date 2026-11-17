@@ -116,19 +116,44 @@ internal static class TranceAstralChecks
             Vector3.zero, 0f);
         var restingMark = TranceAstralLayout.WorldPosition(nodes[0],
             Vector3.zero, 0f);
-        check(restingAbility.magnitude > 3.5f && restingMark.magnitude > 4f,
-            "root runes sit farther from the viewer rather than appearing oversized");
-        check(focused.y < restingAbility.y && focused.z > 2.7f &&
+        check(restingAbility.magnitude > 4.75f && restingMark.magnitude > 5.2f,
+            "resting root runes sit substantially farther from the viewer");
+        check(focused.y < restingAbility.y && focused.z > 3.65f &&
             focused.magnitude < restingAbility.magnitude,
-            "focused rune lowers and stays forward without rushing into the camera");
+            "focused rune remains lowered and nearer than unselected roots");
         var recessed = TranceAstralLayout.RecessedRootPosition(restingAbility, 0f);
-        check(recessed.z > restingAbility.z + 1.5f,
-            "unselected abilities retreat farther into the fog");
+        check(recessed.z > restingAbility.z + 1.9f,
+            "unselected roots retreat deeper into the fog");
         var frontTop = TranceAstralLayout.ChildOffset(0, 4, false);
         var frontBottom = TranceAstralLayout.ChildOffset(2, 4, false);
-        check(frontTop.y < .25f && frontBottom.y < -.55f &&
-            frontTop.z > .3f && frontBottom.z > .3f,
-            "modifier seals sit lower and deeper around a focused ability");
+        check(frontTop.y < .4f && frontBottom.y < -.9f &&
+            frontTop.z > .65f && frontBottom.z > .65f &&
+            Mathf.Abs(frontTop.x) > 0.95f,
+            "modifier seals spread farther horizontally and vertically around the parent");
+        // The four child discs should be separated from the parent's visible
+        // edge, not merely have different world positions. Validate projected
+        // circles at a typical 1080p/64-degree first-person perspective.
+        var lens = 540f / Mathf.Tan(32f * Mathf.Deg2Rad);
+        var projectedParent = new Vector2(0f,
+            lens * (focused.y - 1.28f) / focused.z);
+        var parentRadius = lens * (112f / 140f) * .5f / focused.z;
+        var childPixels = new Vector2[4];
+        var childRadius = 0f;
+        for (int i = 0; i < 4; ++i)
+        {
+            var child = focused + TranceAstralLayout.ChildOffset(i, 4, false);
+            childPixels[i] = new Vector2(
+                lens * child.x / child.z, lens * (child.y - 1.28f) / child.z);
+            childRadius = lens * (70f / 140f) * .5f / child.z;
+            check(Vector2.Distance(projectedParent, childPixels[i]) >
+                parentRadius + childRadius + 20f,
+                "modifier " + i + " does not crowd the selected rune");
+        }
+        for (int a = 0; a < childPixels.Length; ++a)
+            for (int b = a + 1; b < childPixels.Length; ++b)
+                check(Vector2.Distance(childPixels[a], childPixels[b]) >
+                    childRadius * 2f + 25f,
+                    "modifier discs " + a + "/" + b + " remain individually readable");
         // Use the fallback seated eye height and a 64-degree vertical FOV.
         // With the actual world positions, both upper and lower satellites
         // must remain safely inside the visible camera frame.
