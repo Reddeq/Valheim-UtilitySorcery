@@ -49,7 +49,7 @@ internal static class TranceAstralFunctionChecks
         check(Calls(Method(ui, "ShowInfo"), "TranceInfoPanelView", "Begin") &&
             Calls(Method(ui, "ShowInfo"), "TranceInfoPanelView", "End"),
             "all astral information pages render through the original detail pipeline");
-        check(Calls(Method(ui, "ShowInfo"), "TranceInfoPanelView", "VisibilityToggle") &&
+        check(Calls(Method(ui, "RenderMark"), "TranceInfoPanelView", "VisibilityToggle") &&
             Calls(Method(ui, "RenderLevels"), "TranceInfoPanelView", "Action") &&
             Calls(Method(ui, "RenderMarkUpgrade"), "TranceInfoPanelView", "Action"),
             "visibility, power and Mark actions stay available in the mist view");
