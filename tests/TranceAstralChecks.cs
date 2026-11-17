@@ -88,6 +88,21 @@ internal static class TranceAstralChecks
             TrancePlayerFocus.OrbitPitch(11f, -999f) == 58f,
             "the real orbit camera cannot flip over vertically");
 
+        var cameraBehind = new Vector3(0f, 0f, -4f);
+        var straightRune = TranceAstralView.RuneFacing(Vector3.zero, cameraBehind);
+        check(Vector3.Dot(straightRune * Vector3.back, cameraBehind.normalized) > .999f,
+            "rune's actual sprite front (-Z) faces the orbit camera");
+        check(Vector3.Dot(straightRune * Vector3.right, Vector3.right) > .999f,
+            "unmirrored rune keeps the correct horizontal orientation");
+        var cameraSide = new Vector3(4f, .3f, -2f);
+        var angledRune = TranceAstralView.RuneFacing(Vector3.zero, cameraSide);
+        check(Vector3.Dot(angledRune * Vector3.back, cameraSide.normalized) > .999f,
+            "rune stays front-facing while the camera orbits the player");
+        check(TrancePlayerFocus.BaseBodySubmeshCount(0) == 1 &&
+            TrancePlayerFocus.BaseBodySubmeshCount(1) == 1 &&
+            TrancePlayerFocus.BaseBodySubmeshCount(4) == 4,
+            "opaque player fallback covers every submesh, including multi-part skins");
+
         var native = TrancePlayerFocus.TextureSize(1280, 720);
         check(native.x == 1280 && native.y == 720,
             "astral player silhouette retains standard client resolution");
