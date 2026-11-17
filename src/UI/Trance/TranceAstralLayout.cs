@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using ReddeqsUtilitySorcery.Abilities;
+using ReddeqsUtilitySorcery.Progression;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.UI
+{
+    // Pure layout/projection for the prototype: nothing in this list is a world
+    // object, an inventory item, a purchase command, or a network entity.
+    internal enum TranceAstralKind { Mark, Ability, Modifier, Slot }
+
+    internal sealed class TranceAstralNode
+    {
+        internal readonly TranceAstralKind Kind;
+        internal readonly string Ability, Modifier;
+        internal readonly int? Slot;
+        internal readonly int SlotNumber;
+        internal readonly string NameToken;
+        internal readonly float Yaw, Pitch, Size;
+        internal readonly bool Learned, Active;
+
+        internal TranceAstralNode(TranceAstralKind kind, string ability, string modifier,
+            int? slot, int slotNumber, string nameToken, float yaw, float pitch,
+            float size, bool learned, bool active)
+        {
+            Kind = kind; Ability = ability; Modifier = modifier; Slot = slot;
+            SlotNumber = slotNumber; NameToken = nameToken; Yaw = yaw; Pitch = pitch;
+            Size = size; Learned = learned; Active = active;
+        }
+    }
+
+    internal static class TranceAstralLayout
+    {
+        internal const float VerticalFov = 73f;
+        internal const float MaximumYaw = 64f;
+        internal const float MinimumPitch = -40f;
+        internal const float MaximumPitch = 40f;
+
+        internal static List<TranceAstralNode> Build(AbilityRegistry registry, PlayerSorceryData data)
+        {
+            var result = new List<TranceAstralNode>();
+            result.Add(new TranceAstralNode(TranceAstralKind.Mark, null, null, null,
+                0, null, 0, 22, 118, SorceryProgression.HasPermanentMark(data), true));
+
+            int count = registry.OrderedIds.Count;
+            for (int a = 0; a < count; ++a)
+            {
+                var id = registry.OrderedIds[a];
+                if (!registry.TryGet(id, out var ability)) continue;
+                var def = ability.Definition;
+                // These are angular positions relative to the gaze when trance opens.
+                // Two abilities are visible at once; a larger registry spreads the arc.
+                var center = count == 1 ? -22f : Mathf.Lerp(-25f, 25f, (float)a / (count - 1));
+                var learned = SorceryProgression.FindAbility(data, id) != null;
+                var assigned = learned && data.slots.Exists(s => s.abilityId == id);
+                result.Add(new TranceAstralNode(TranceAstralKind.Ability, id, null, null,
+                    0, def.NameToken, center, 4, 112, learned, assigned));
+
+                var side = center <= 0 ? -1 : 1;
+                for (int m = 0; m < def.Parameters.Count; ++m)
+                {
+                    var parameter = def.Parameters[m];
+                    Vector2 offset = ModifierOffset(m, def.Parameters.Count, side);
+                    bool known = SorceryProgression.ModifierLearned(data, id, parameter.Id);
+                    bool enabled = known && SorceryProgression.Parameter(data, id, parameter.Id);
+                    result.Add(new TranceAstralNode(TranceAstralKind.Modifier, id,
+                        parameter.Id, null, 0, parameter.NameToken, center + offset.x,
+                        4 + offset.y, 70, known, enabled));
+                }
+            }
+
+            for (int i = 0; i < SorceryProgression.MaximumSlots; ++i)
+            {
+                bool unlocked = i < data.slots.Count;
+                var slot = unlocked ? data.slots[i] : null;
+                int visualId = unlocked ? slot.id : -(i + 1);
+                result.Add(new TranceAstralNode(TranceAstralKind.Slot, null, null,
+                    visualId, i + 1, null, (i - 1) * 13, -28, 67, unlocked,
+                    unlocked && slot.id == data.activeSlot));
+            }
+            return result;
+        }
+
+        internal static Vector2 ModifierOffset(int index, int count, int side)
+        {
+            // The original two-ability constellation has four satellites around
+            // each large rune. Do not assume fixed IDs or their registration order.
+            if (count == 4)
+            {
+                switch (index)
+                {
+                    case 0: return new Vector2(side * 16f, 13f);
+                    case 1: return new Vector2(side * 18f, -12f);
+                    case 2: return new Vector2(-side * 4f, -23f);
+                    default: return new Vector2(-side * 16f, -12f);
+                }
+            }
+            var angle = 2f * Mathf.PI * index / Mathf.Max(1, count);
+            return new Vector2(16f * Mathf.Cos(angle), 18f * Mathf.Sin(angle));
+        }
+
+        // A camera-independent perspective projection onto a topmost UI canvas:
+        // occluding world geometry, fog and physics cannot hide or select nodes.
+        internal static Vector2 Project(float yaw, float pitch, float lookYaw,
+            float lookPitch, float width, float height, out float depth)
+        {
+            var delta = (yaw - lookYaw) * Mathf.Deg2Rad;
+            var rise = pitch * Mathf.Deg2Rad;
+            var look = lookPitch * Mathf.Deg2Rad;
+            var horizontal = Mathf.Sin(delta) * Mathf.Cos(rise);
+            var forward = Mathf.Cos(delta) * Mathf.Cos(rise);
+            var vertical = Mathf.Sin(rise) * Mathf.Cos(look) - forward * Mathf.Sin(look);
+            depth = Mathf.Sin(rise) * Mathf.Sin(look) + forward * Mathf.Cos(look);
+            if (depth <= 0.05f || width <= 0 || height <= 0)
+                return new Vector2(float.MaxValue, float.MaxValue);
+            var factor = 0.5f * height / Mathf.Tan(VerticalFov * 0.5f * Mathf.Deg2Rad);
+            return new Vector2(factor * horizontal / depth, factor * vertical / depth);
+        }
+
+        internal static int Hover(IReadOnlyList<TranceAstralNode> nodes,
+            float lookYaw, float lookPitch, float width, float height)
+        {
+            int best = -1;
+            float closest = float.MaxValue;
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                float depth;
+                var position = Project(nodes[i].Yaw, nodes[i].Pitch, lookYaw,
+                    lookPitch, width, height, out depth);
+                var radius = Mathf.Max(28, nodes[i].Size * 0.64f);
+                var distance = position.sqrMagnitude;
+                if (distance > radius * radius || distance >= closest) continue;
+                closest = distance; best = i;
+            }
+            return best;
+        }
+
+        internal static void MoveGaze(ref float yaw, ref float pitch, float deltaX, float deltaY)
+        {
+            yaw = Mathf.Clamp(yaw + deltaX, -MaximumYaw, MaximumYaw);
+            pitch = Mathf.Clamp(pitch - deltaY, MinimumPitch, MaximumPitch);
+        }
+    }
+}
