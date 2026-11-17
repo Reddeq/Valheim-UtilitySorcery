@@ -30,8 +30,8 @@ namespace ReddeqsUtilitySorcery.UI
         private readonly Text selectedText, hint;
         private Material discMaterial, threadMaterial;
         private int hovered = -1;
-        private string expandedGroup;
-        private float groupOpenedAt;
+        private string expandedGroup, closingGroup;
+        private float groupOpenedAt, groupClosedAt;
         // Never restart the burst when progression/localization refreshes the nodes.
         private float entranceStartedAt = -1f;
         private string selectedAbility, selectedModifier, markName;
@@ -342,6 +342,8 @@ namespace ReddeqsUtilitySorcery.UI
             if (TranceAstralLayout.IsRoot(node))
             {
                 string key = TranceAstralLayout.RootKey(node);
+                closingGroup = expandedGroup;
+                groupClosedAt = Time.unscaledTime;
                 expandedGroup = expandedGroup == key ? null : key;
                 groupOpenedAt = Time.unscaledTime;
                 hovered = -1;
@@ -356,6 +358,8 @@ namespace ReddeqsUtilitySorcery.UI
         internal bool Back()
         {
             if (expandedGroup == null) return false;
+            closingGroup = expandedGroup;
+            groupClosedAt = Time.unscaledTime;
             expandedGroup = null;
             groupOpenedAt = Time.unscaledTime;
             hovered = -1;
@@ -403,6 +407,13 @@ namespace ReddeqsUtilitySorcery.UI
             float follow = 1f - Mathf.Exp(-7.5f * Time.unscaledDeltaTime);
             var burst = focus.BurstOrigin;
             int focusedIndex = RootIndex(expandedGroup);
+            int closingIndex = RootIndex(closingGroup);
+            float closingTime = time - groupClosedAt;
+            if (closingTime > .42f)
+            {
+                closingIndex = -1;
+                closingGroup = null;
+            }
             var rotation = Quaternion.Euler(0, focus.InitialYaw, 0);
             int rootOrdinal = 0;
 
@@ -451,16 +462,27 @@ namespace ReddeqsUtilitySorcery.UI
                 var visual = visuals[i];
                 if (!visual.Root) continue;
                 int ordinal = ChildOrdinal(i, focusedIndex, out int count);
+                bool collapsing = ordinal < 0 && closingIndex >= 0;
+                int parentIndex = focusedIndex;
+                float reveal;
+                if (collapsing)
+                {
+                    ordinal = ChildOrdinal(i, closingIndex, out count);
+                    parentIndex = closingIndex;
+                    reveal = 1f - Mathf.SmoothStep(0f, 1f,
+                        Mathf.Clamp01(closingTime / .42f));
+                }
+                else
+                    reveal = TranceAstralLayout.ChildArrival(
+                        time - groupOpenedAt, ordinal);
                 if (ordinal < 0)
                 {
                     if (visual.Thread) visual.Thread.enabled = false;
                     visual.Root.gameObject.SetActive(false);
                     continue;
                 }
-                var parent = visuals[focusedIndex];
+                var parent = visuals[parentIndex];
                 if (!parent.Root) continue;
-                float reveal = TranceAstralLayout.ChildArrival(
-                    time - groupOpenedAt, ordinal);
                 if (!visual.Root.gameObject.activeSelf)
                     visual.Root.gameObject.SetActive(true);
                 var targetOffset = TranceAstralLayout.ChildOffset(ordinal, count,
