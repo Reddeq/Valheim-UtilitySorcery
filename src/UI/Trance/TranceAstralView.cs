@@ -30,6 +30,7 @@ namespace ReddeqsUtilitySorcery.UI
         private readonly Text selectedText, hint;
         private Material discMaterial, threadMaterial;
         private int hovered = -1;
+        internal bool HasExpandedGroup => expandedGroup != null;
         private string expandedGroup, closingGroup;
         private float groupOpenedAt, groupClosedAt;
         // Never restart the burst when progression/localization refreshes the nodes.
