@@ -64,6 +64,30 @@ internal static class TranceAstralChecks
             TranceAstralLayout.VerticalFov < 90,
             "initial vertical FOV remains usable in narrow spaces");
 
+        // World-space constellations must really live around the seated
+        // player: their position cannot depend on a camera or pixel location.
+        var origin = new Vector3(10f, 3f, 20f);
+        var worldMark = TranceAstralLayout.WorldPosition(nodes[0], origin, 0f);
+        var worldAbility = TranceAstralLayout.WorldPosition(nodes[1], origin, 0f);
+        var worldSlot = TranceAstralLayout.WorldPosition(nodes[3], origin, 0f);
+        check(worldMark.y > worldAbility.y && worldAbility.y > worldSlot.y,
+            "Mark floats above abilities and ability seals hover near the player's feet");
+        check(worldAbility.x < origin.x && worldAbility.z > origin.z,
+            "Shift is placed physically to the left and in front of the player");
+        var turned = TranceAstralLayout.WorldPosition(nodes[1], origin, 90f);
+        check(Mathf.Abs((turned.x - origin.x) - (worldAbility.z - origin.z)) < .001f &&
+            Mathf.Abs((turned.z - origin.z) + (worldAbility.x - origin.x)) < .001f,
+            "world runes retain their 3D relative geometry when the player faces east");
+        check((worldMark - origin).magnitude > 2f &&
+            (worldSlot - origin).magnitude > 1f,
+            "runes have tangible distance from the hero, not screen coordinates");
+        check(TrancePlayerFocus.OrbitPitch(11f, 7f) == 4f &&
+            TrancePlayerFocus.OrbitPitch(11f, -7f) == 18f,
+            "mouse up tilts the physical orbit camera upward, without inversion");
+        check(TrancePlayerFocus.OrbitPitch(11f, 999f) == -28f &&
+            TrancePlayerFocus.OrbitPitch(11f, -999f) == 58f,
+            "the real orbit camera cannot flip over vertically");
+
         var native = TrancePlayerFocus.TextureSize(1280, 720);
         check(native.x == 1280 && native.y == 720,
             "astral player silhouette retains standard client resolution");
