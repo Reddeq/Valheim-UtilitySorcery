@@ -273,53 +273,80 @@ namespace ReddeqsUtilitySorcery.UI
 
         internal void Tick()
         {
-            if (cursorCaptured)
-            {
-                if (Application.isFocused)
-                {
-                    LockCursor();
-                    focus.Look(UnityEngine.Input.GetAxisRaw("Mouse X") * 1.8f,
-                        UnityEngine.Input.GetAxisRaw("Mouse Y") * 1.8f);
-                }
-                else
-                {
-                    Cursor.lockState = CursorLockMode.None;
-                    Cursor.visible = true;
-                }
-            }
-            bool ready = focus.ReadyForAim;
-            reticle.gameObject.SetActive(ready);
+            if (cursorCaptured && Application.isFocused)
+                ShowCursor(); // Valheim may try to re-lock the mouse after leaving world input.
+            var ready = Application.isFocused && focus.ReadyForAim;
             hint.gameObject.SetActive(ready);
-            hovered = Application.isFocused && ready ? HoverWorldRune() : -1;
             UpdateVisuals();
+            hovered = ready ? HoverWorldRune() : -1;
+            UpdateHighlights();
         }
 
         private int HoverWorldRune()
         {
             var camera = focus.AstralCamera;
-            if (!camera) return -1;
-            float width = Mathf.Max(1f, root.rect.width);
-            float height = Mathf.Max(1f, root.rect.height);
-            float lens = (.5f * height) / Mathf.Tan(.5f * camera.fieldOfView * Mathf.Deg2Rad);
-            int selected = -1;
+            if (!camera || Screen.width < 1 || Screen.height < 1) return -1;
+            Vector2 cursor = UnityEngine.Input.mousePosition;
+            float lens = (.5f * Screen.height) /
+                Mathf.Tan(.5f * camera.fieldOfView * Mathf.Deg2Rad);
+            int best = -1;
             float closest = float.MaxValue;
             for (int i = 0; i < visuals.Count; i++)
             {
                 var visual = visuals[i];
-                if (!visual.Root || TranceAstralLayout.RuneArrival(
-                    Time.unscaledTime - entranceStartedAt, i) < .96f) continue;
+                if (!visual.Root || !visual.Root.gameObject.activeInHierarchy) continue;
+                if (TranceAstralLayout.IsRoot(nodes[i]) &&
+                    TranceAstralLayout.RuneArrival(Time.unscaledTime - entranceStartedAt, i) < .96f)
+                    continue;
                 var screen = camera.WorldToViewportPoint(visual.Root.position);
-                if (screen.z <= 0 || screen.x < 0 || screen.x > 1 ||
-                    screen.y < 0 || screen.y > 1) continue;
-                var x = (screen.x - .5f) * width;
-                var y = (screen.y - .5f) * height;
-                var radius = Mathf.Clamp(lens * (nodes[i].Size / 260f) / screen.z, 25f, 70f);
-                var distance = x * x + y * y;
-                if (distance >= closest || distance > radius * radius) continue;
-                closest = distance;
-                selected = i;
+                if (screen.z <= 0f || screen.x < 0f || screen.x > 1f ||
+                    screen.y < 0f || screen.y > 1f) continue;
+                Vector2 center = new Vector2(screen.x * Screen.width,
+                    screen.y * Screen.height);
+                float radius = Mathf.Clamp(lens * (nodes[i].Size / 260f) /
+                    screen.z, 28f, 78f);
+                if (!TranceAstralLayout.HitCursor(cursor, center, radius)) continue;
+                float normalizedDistance = (cursor - center).sqrMagnitude / (radius * radius);
+                if (normalizedDistance >= closest) continue;
+                closest = normalizedDistance;
+                best = i;
             }
-            return selected;
+            return best;
+        }
+
+        // Clicking a root opens its children in 3D. Clicking a child only
+        // selects that page of the existing progression controller: no purchase.
+        internal bool TryClick(out string ability, out string modifier, out int? slot)
+        {
+            ability = modifier = null; slot = null;
+            if (!focus.ReadyForAim || !Application.isFocused) return false;
+            if (hovered < 0 || hovered >= nodes.Count)
+            {
+                Back();
+                return false;
+            }
+            var node = nodes[hovered];
+            if (TranceAstralLayout.IsRoot(node))
+            {
+                string key = TranceAstralLayout.RootKey(node);
+                expandedGroup = expandedGroup == key ? null : key;
+                groupOpenedAt = Time.unscaledTime;
+                hovered = -1;
+                if (expandedGroup == null) return true;
+            }
+            ability = node.Ability;
+            modifier = node.Modifier;
+            slot = node.Slot;
+            return true;
+        }
+
+        internal bool Back()
+        {
+            if (expandedGroup == null) return false;
+            expandedGroup = null;
+            groupOpenedAt = Time.unscaledTime;
+            hovered = -1;
+            return true;
         }
 
         // Sprites face local -Z. Point the seal's +Z AWAY from the orbit camera:
