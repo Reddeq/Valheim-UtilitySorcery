@@ -71,17 +71,21 @@ namespace ReddeqsUtilitySorcery.UI
                 float glyphPosition = Mathf.Clamp01(horizontal * .82f + row * .18f);
                 float reveal = Reveal(elapsed, glyphPosition);
                 float flash = Flash(elapsed, glyphPosition);
+                // Each glyph catches differently, like a line of fire passing
+                // through the fog, instead of one uniformly tinted UI label.
+                float heat = flash * (.83f + .17f *
+                    Mathf.Sin(glyphPosition * 91f + 2.7f));
                 // The luminous edge flickers only during ignition. After
                 // RevealSeconds, every glyph is stable and fully legible.
-                float flicker = flash * .08f * Mathf.Sin(
+                float flicker = heat * .09f * Mathf.Sin(
                     elapsed * 57f + glyphPosition * 31f);
                 var baseColor = (Color)vertex.color;
-                var hotColor = new Color(.92f, .98f, 1f, baseColor.a);
+                var hotColor = new Color(1f, 1f, .96f, baseColor.a);
                 Color final = Color.Lerp(baseColor, hotColor,
-                    Mathf.Clamp01(flash * .82f));
+                    Mathf.Clamp01(heat * .94f));
                 final.a = baseColor.a *
                     Mathf.Clamp01(.02f + reveal * .98f +
-                        flash * .12f + flicker);
+                        heat * .16f + flicker);
                 vertex.color = (Color32)final;
                 vertices.SetUIVertex(vertex, i);
             }

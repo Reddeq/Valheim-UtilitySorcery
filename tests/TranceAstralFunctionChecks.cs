@@ -7,7 +7,7 @@ internal static class TranceAstralFunctionChecks
 {
     internal static void Run(Action<bool, string> check)
     {
-        check(Math.Abs(TranceAstralTextFade.Opacity(0f) - .2f) < .0001f &&
+        check(Math.Abs(TranceAstralTextFade.Opacity(0f) - .7f) < .0001f &&
             Math.Abs(TranceAstralTextFade.Opacity(TranceAstralTextFade.FadeSeconds) - 1f) < .0001f,
             "astral writing fades in gently without appearing as a UI panel");
         check(TranceAstralTextFade.Opacity(.09f) <

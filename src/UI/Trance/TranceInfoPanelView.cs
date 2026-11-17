@@ -123,26 +123,31 @@ namespace ReddeqsUtilitySorcery.UI
             if (!astral || !text) return;
             // Pale, readable glyph cores over dense fog; the glow is formed
             // by the letters themselves, never by a panel or colored box.
-            text.color = accent ? new Color(.89f, .97f, 1f, 1f) :
-                Color.Lerp(text.color, new Color(.79f, .91f, 1f), .8f);
+            // A readable white-hot core and several translucent blue edges make
+            // the writing look embedded in the mist, not like flat blue UI.
+            text.color = accent ? new Color(.97f, .99f, 1f, 1f) :
+                Color.Lerp(text.color, new Color(.89f, .96f, 1f), .93f);
+            text.fontSize = Mathf.RoundToInt(text.fontSize * (accent ? 1.12f : 1.08f));
             text.raycastTarget = false;
 
-            // Wide faint haze plus a tighter cyan-blue corona simulate
-            // emissive writing without requiring an HDR post-processing pass.
             var haze = text.gameObject.AddComponent<Shadow>();
-            haze.effectColor = new Color(.19f, .58f, 1f, .25f);
-            haze.effectDistance = new Vector2(2.8f, -2.8f);
+            haze.effectColor = new Color(.13f, .39f, .91f, .55f);
+            haze.effectDistance = new Vector2(3.4f, -3.4f);
             haze.useGraphicAlpha = true;
             var glow = text.gameObject.AddComponent<Shadow>();
-            glow.effectColor = new Color(.37f, .79f, 1f, .67f);
-            glow.effectDistance = new Vector2(1.15f, -1.15f);
+            glow.effectColor = new Color(.3f, .69f, 1f, .86f);
+            glow.effectDistance = new Vector2(1.9f, -1.9f);
             glow.useGraphicAlpha = true;
+            var edge = text.gameObject.AddComponent<Outline>();
+            edge.effectColor = new Color(.27f, .66f, 1f, .57f);
+            edge.effectDistance = new Vector2(1.25f, 1.25f);
+            edge.useGraphicAlpha = true;
             if (accent)
             {
-                // Main headings and actions burn a little more intensely.
+                // Headlines and actions have a second, broader ignition rim.
                 var halo = text.gameObject.AddComponent<Outline>();
-                halo.effectColor = new Color(.28f, .72f, 1f, .42f);
-                halo.effectDistance = new Vector2(1.1f, 1.1f);
+                halo.effectColor = new Color(.23f, .59f, 1f, .26f);
+                halo.effectDistance = new Vector2(2.1f, 2.1f);
                 halo.useGraphicAlpha = true;
             }
 

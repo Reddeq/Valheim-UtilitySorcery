@@ -28,7 +28,7 @@ namespace ReddeqsUtilitySorcery.UI
         private readonly List<Visual> visuals = new List<Visual>();
         private List<TranceAstralNode> nodes = new List<TranceAstralNode>();
         private readonly Text selectedText, hint;
-        private Material discMaterial, threadMaterial;
+        private Material discMaterial, threadMaterial, threadGlowMaterial;
         private int hovered = -1;
         internal bool HasExpandedGroup => expandedGroup != null;
         private string expandedGroup, closingGroup;
@@ -56,6 +56,9 @@ namespace ReddeqsUtilitySorcery.UI
                 Shader.Find("Particles/Alpha Blended");
             if (threadShader) threadMaterial = new Material(threadShader)
                 { name = "AstralTranceThreads" };
+            var glowShader = Shader.Find("Particles/Additive") ?? threadShader;
+            if (glowShader) threadGlowMaterial = new Material(glowShader)
+                { name = "AstralTranceThreadGlow" };
             root = TranceWidgets.Rect("AstralAimHUD", parent, Vector2.zero, Vector2.zero);
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
@@ -152,12 +155,7 @@ namespace ReddeqsUtilitySorcery.UI
                 var rim = SpritePart(rootObject.transform, "Rim",
                     assets.Get("rings/rim.png"), diameter,
                     new Color(color.r, color.g, color.b, .85f), 2);
-                var slotAbility = TranceAstralLayout.SlotRuneAbility(node);
-                var icon = node.Kind == TranceAstralKind.Modifier
-                    ? assets.Modifier(node.Ability, node.Modifier)
-                    : node.Kind == TranceAstralKind.Ability
-                        ? assets.Rune(node.Ability)
-                        : slotAbility != null ? assets.Rune(slotAbility) : assets.BaseRune;
+                var icon = NodeRune(registry, node);
                 var rune = SpritePart(rootObject.transform, "Rune", icon, diameter * .64f,
                     new Color(color.r, color.g, color.b, 1f), 3);
                 if (!node.Learned)
@@ -177,6 +175,19 @@ namespace ReddeqsUtilitySorcery.UI
             }
             hovered = -1;
             UpdateVisuals();
+        }
+
+        // Slot icons take the same registered ability sprite as the root rune;
+        // the slot's identity/selection remains its numeric slot ID.
+        private Sprite NodeRune(AbilityRegistry registry, TranceAstralNode node)
+        {
+            if (node.Kind == TranceAstralKind.Modifier)
+                return assets.Modifier(node.Ability, node.Modifier);
+            if (node.Kind == TranceAstralKind.Ability)
+                return assets.Rune(node.Ability);
+            var assigned = TranceAstralLayout.SlotRuneAbility(node);
+            return assigned != null && registry.TryGet(assigned, out var ability)
+                ? assets.Rune(ability.Definition.Id) : assets.BaseRune;
         }
 
         private void CreateDisc(Transform parent, float diameter)
@@ -231,11 +242,12 @@ namespace ReddeqsUtilitySorcery.UI
             var line = obj.GetComponent<LineRenderer>();
             line.useWorldSpace = true;
             line.positionCount = 13;
-            line.startWidth = halo ? .08f : .018f;
-            line.endWidth = halo ? .055f : .01f;
+            line.startWidth = halo ? .16f : .018f;
+            line.endWidth = halo ? .12f : .01f;
             line.sortingOrder = halo ? 0 : 1;
-            line.numCapVertices = 2;
-            line.sharedMaterial = threadMaterial;
+            line.numCapVertices = 4;
+            line.numCornerVertices = 3;
+            line.sharedMaterial = halo ? threadGlowMaterial : threadMaterial;
             line.startColor = new Color(color.r, color.g, color.b,
                 halo ? .08f : .5f);
             line.endColor = new Color(color.r, color.g, color.b,
@@ -557,22 +569,24 @@ namespace ReddeqsUtilitySorcery.UI
                 time, index);
             // A disabled modifier retains a fine, subdued thread. An active
             // one gains a brighter, thicker core and a broad transparent halo.
-            line.startWidth = activeModifier ? .031f : .013f;
-            line.endWidth = activeModifier ? .022f : .008f;
+            line.startWidth = activeModifier ? .052f : .011f;
+            line.endWidth = activeModifier ? .036f : .007f;
+            // Preserve the ability hue over the pale mist. A nearly white
+            // core looked gray and concealed whether a modifier was enabled.
             var color = Color.Lerp(child.Color, Color.white,
-                activeModifier ? .34f : 0f);
+                activeModifier ? .15f : 0f);
             line.startColor = new Color(color.r, color.g, color.b,
-                reveal * (activeModifier ? brightness : .32f));
+                reveal * (activeModifier ? brightness : .22f));
             line.endColor = new Color(color.r, color.g, color.b,
-                reveal * (activeModifier ? brightness * .72f : .13f));
+                reveal * (activeModifier ? brightness * .88f : .11f));
             if (halo && halo.enabled)
             {
-                halo.startWidth = .09f;
-                halo.endWidth = .065f;
+                halo.startWidth = .18f;
+                halo.endWidth = .13f;
                 halo.startColor = new Color(child.Color.r, child.Color.g,
-                    child.Color.b, reveal * brightness * .23f);
+                    child.Color.b, reveal * brightness * .34f);
                 halo.endColor = new Color(child.Color.r, child.Color.g,
-                    child.Color.b, reveal * brightness * .13f);
+                    child.Color.b, reveal * brightness * .20f);
             }
         }
 
@@ -599,9 +613,9 @@ namespace ReddeqsUtilitySorcery.UI
                             : node.Active ? .23f : .14f)
                     * opacity);
                 if (visual.Rim) visual.Rim.color = new Color(
-                    color.r, color.g, color.b, (hoveredNow ? 1f : .78f) * opacity);
+                    color.r, color.g, color.b, (hoveredNow || node.Kind == TranceAstralKind.Modifier && node.Active ? 1f : .78f) * opacity);
                 if (visual.Rune) visual.Rune.color = new Color(
-                    color.r, color.g, color.b, (hoveredNow ? 1f : .87f) * opacity);
+                    color.r, color.g, color.b, (hoveredNow || node.Kind == TranceAstralKind.Modifier && node.Active ? 1f : .87f) * opacity);
             }
             selectedText.text = hovered >= 0 && hovered < nodes.Count
                 ? NodeName(nodes[hovered]) : string.Empty;
@@ -612,6 +626,7 @@ namespace ReddeqsUtilitySorcery.UI
             ClearGlyphs();
             if (discMaterial) { UnityEngine.Object.Destroy(discMaterial); discMaterial = null; }
             if (threadMaterial) { UnityEngine.Object.Destroy(threadMaterial); threadMaterial = null; }
+            if (threadGlowMaterial) { UnityEngine.Object.Destroy(threadGlowMaterial); threadGlowMaterial = null; }
         }
     }
 }

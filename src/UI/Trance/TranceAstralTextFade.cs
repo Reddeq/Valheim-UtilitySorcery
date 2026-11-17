@@ -20,7 +20,7 @@ namespace ReddeqsUtilitySorcery.UI
         {
             float t = Mathf.SmoothStep(0f, 1f,
                 Mathf.Clamp01(elapsed / FadeSeconds));
-            return Mathf.Lerp(.2f, 1f, t);
+            return Mathf.Lerp(.7f, 1f, t);
         }
 
         internal void Pulse()

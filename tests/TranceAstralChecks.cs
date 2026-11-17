@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using ReddeqsUtilitySorcery.UI;
+using ReddeqsUtilitySorcery.Abilities;
+using ReddeqsUtilitySorcery.Progression;
 using UnityEngine;
 
 // Pure offline checks; the visual/input wiring requires a real Valheim client.
@@ -79,6 +81,19 @@ internal static class TranceAstralChecks
         check(TranceAstralLayout.SlotRuneAbility(emptySlot) == null &&
             TranceAstralLayout.SlotRuneAbility(lockedSlot) == null,
             "empty and locked slots keep their base rune and lock presentation");
+        // Verify the real persisted assignment makes it through Build(), not
+        // only a synthetic visual node with a manually supplied ability ID.
+        var savedSlots = new PlayerSorceryData();
+        savedSlots.slots.Add(new AbilitySlotState { id = 1, abilityId = "shift" });
+        savedSlots.slots.Add(new AbilitySlotState { id = 2 });
+        var fromSave = TranceAstralLayout.Build(new AbilityRegistry(_ => { }), savedSlots);
+        var assignedFromSave = fromSave.Find(node =>
+            node.Kind == TranceAstralKind.Slot && node.Slot == 1);
+        var emptyFromSave = fromSave.Find(node =>
+            node.Kind == TranceAstralKind.Slot && node.Slot == 2);
+        check(TranceAstralLayout.SlotRuneAbility(assignedFromSave) == "shift" &&
+            TranceAstralLayout.SlotRuneAbility(emptyFromSave) == null,
+            "persisted assignment selects the ability rune; empty slot keeps the Mark rune");
         check(TranceAstralLayout.ThreadBrightness(false, 1f, 0) == .22f,
             "inactive modifier tether stays faint");
         float active0 = TranceAstralLayout.ThreadBrightness(true, 0f, 0);
