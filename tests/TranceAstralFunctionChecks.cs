@@ -41,7 +41,7 @@ internal static class TranceAstralFunctionChecks
         check(Calls(Method(ui, "RefreshInformation"), "ResourceProgressionService", "Inspect"),
             "astral details refresh resource availability without requiring a click");
         check(Calls(Method(panel, "ActionButton"), "TranceWidgets", "Button") &&
-            Calls(Method(panel, "ActionButton"), "Button", "set_targetGraphic") &&
+            Calls(Method(panel, "ActionButton"), "Selectable", "set_targetGraphic") &&
             Calls(Method(panel, "StyleAstralText"), "GameObject", "AddComponent"),
             "transparent native buttons have glowing labels and normal mouse interaction");
         check(Calls(Method(ui, "Update"), "TranceInfoPanelView", "ContainsAstralPointer"),
