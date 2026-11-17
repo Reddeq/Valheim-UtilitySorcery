@@ -36,6 +36,8 @@ internal static class TranceAstralFunctionChecks
             method.Body.Instructions.Any(i => i.Operand is MethodReference call &&
                 call.DeclaringType.Name == targetType && call.Name == targetMethod);
 
+        check(Calls(Method(view, "Sync"), "TranceAstralLayout", "SameSceneNodes"),
+            "astral view reuses existing 3D seals when only the selection changes");
         check(Calls(Method(ui, "Render"), "TranceInfoPanelView", ".ctor") &&
             Calls(Method(ui, "Render"), "SorceryUI", "ShowInfo"),
             "astral Trance uses the existing information/action renderer");

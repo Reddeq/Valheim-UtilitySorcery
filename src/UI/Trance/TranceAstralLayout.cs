@@ -108,6 +108,37 @@ namespace ReddeqsUtilitySorcery.UI
             node != null && node.Kind == TranceAstralKind.Slot && node.Learned &&
             !string.IsNullOrEmpty(node.AssignedAbility) ? node.AssignedAbility : null;
 
+        // Pure snapshot comparison. Only rebuild Unity objects if the rune
+        // presentation actually changed; selected page is intentionally absent.
+        // This still catches modifier enable/learn, slot assignment, unlocks,
+        // registry changes and positional changes.
+        internal static bool SameSceneNodes(IReadOnlyList<TranceAstralNode> previous,
+            IReadOnlyList<TranceAstralNode> current)
+        {
+            if (previous == null || current == null ||
+                previous.Count != current.Count) return false;
+            for (int i = 0; i < previous.Count; i++)
+            {
+                var a = previous[i];
+                var b = current[i];
+                if (a == null || b == null ||
+                    a.Kind != b.Kind ||
+                    a.Ability != b.Ability ||
+                    a.Modifier != b.Modifier ||
+                    a.AssignedAbility != b.AssignedAbility ||
+                    a.Slot != b.Slot ||
+                    a.SlotNumber != b.SlotNumber ||
+                    a.NameToken != b.NameToken ||
+                    a.Learned != b.Learned ||
+                    a.Active != b.Active ||
+                    a.Yaw != b.Yaw ||
+                    a.Pitch != b.Pitch ||
+                    a.Size != b.Size)
+                    return false;
+            }
+            return true;
+        }
+
         internal static Vector2 AbilityLocation(int index, int total)
         {
             const int perRow = 4;

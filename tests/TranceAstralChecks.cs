@@ -69,12 +69,31 @@ internal static class TranceAstralChecks
             !TranceAstralLayout.IsRoot(nodes[2]) &&
             !TranceAstralLayout.IsRoot(nodes[3]),
             "only Mark and main abilities are top-level astral runes");
+        var unchanged = new List<TranceAstralNode>(nodes);
+        check(TranceAstralLayout.SameSceneNodes(nodes, unchanged),
+            "unchanged astral scene is reused across page navigation");
+        var editedState = new List<TranceAstralNode>(nodes);
+        editedState[2] = new TranceAstralNode(TranceAstralKind.Modifier,
+            "shift", "air", null, 0, "air", -41, 17, 70, true, false);
+        check(!TranceAstralLayout.SameSceneNodes(nodes, editedState),
+            "toggling a modifier invalidates the cached rune visuals");
+        var shiftedGeometry = new List<TranceAstralNode>(nodes);
+        shiftedGeometry[2] = new TranceAstralNode(TranceAstralKind.Modifier,
+            "shift", "air", null, 0, "air", -42, 17, 70, true, true);
+        check(!TranceAstralLayout.SameSceneNodes(nodes, shiftedGeometry) &&
+            !TranceAstralLayout.SameSceneNodes(nodes, new List<TranceAstralNode>()),
+            "changing the layout or number of runes forces reconstruction");
         var assignedSlot = new TranceAstralNode(TranceAstralKind.Slot,
             null, null, 1, 1, null, 0, -28, 67, true, true, "shift");
         var emptySlot = new TranceAstralNode(TranceAstralKind.Slot,
             null, null, 2, 2, null, 13, -28, 67, true, false);
         var lockedSlot = new TranceAstralNode(TranceAstralKind.Slot,
             null, null, -3, 3, null, 26, -28, 67, false, false, "shift");
+        var previouslyEmptySlot = new TranceAstralNode(TranceAstralKind.Slot,
+            null, null, 1, 1, null, 0, -28, 67, true, true);
+        check(!TranceAstralLayout.SameSceneNodes(
+            new[] { previouslyEmptySlot }, new[] { assignedSlot }),
+            "slot assignment updates the rune instead of reusing the old icon");
         check(TranceAstralLayout.SlotRuneAbility(assignedSlot) == "shift" &&
             assignedSlot.Ability == null && assignedSlot.Slot == 1,
             "occupied slot shows assigned Shift rune but remains a slot selection");

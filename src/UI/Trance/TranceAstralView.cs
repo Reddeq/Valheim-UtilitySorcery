@@ -110,6 +110,18 @@ namespace ReddeqsUtilitySorcery.UI
             markName = SorceryLocalization.Format(SorceryLocalizationKeys.UI.MarkHeading,
                 SorceryProgression.MarkLevel(data));
             if (entranceStartedAt < 0f) entranceStartedAt = Time.unscaledTime;
+            var updatedNodes = TranceAstralLayout.Build(registry, data);
+            // Selection and group navigation only change which existing seals
+            // move into focus. Recreating every primitive, line and sprite on
+            // each click caused a large allocation/Destroy spike.
+            if (visuals.Count == nodes.Count &&
+                TranceAstralLayout.SameSceneNodes(nodes, updatedNodes))
+            {
+                nodes = updatedNodes;
+                UpdateVisuals();
+                UpdateHighlights();
+                return;
+            }
             var previousPositions = new Dictionary<string, Vector3>(StringComparer.Ordinal);
             var previousScales = new Dictionary<string, float>(StringComparer.Ordinal);
             for (int i = 0; i < nodes.Count && i < visuals.Count; i++)
@@ -120,7 +132,7 @@ namespace ReddeqsUtilitySorcery.UI
                     previousScales[identity] = visuals[i].Root.localScale.x;
                 }
             ClearGlyphs();
-            nodes = TranceAstralLayout.Build(registry, data);
+            nodes = updatedNodes;
             if (expandedGroup != null && !nodes.Exists(node =>
                 TranceAstralLayout.IsRoot(node) &&
                 TranceAstralLayout.RootKey(node) == expandedGroup))

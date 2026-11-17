@@ -121,35 +121,24 @@ namespace ReddeqsUtilitySorcery.UI
         private void StyleAstralText(Text text, bool accent = false)
         {
             if (!astral || !text) return;
-            // Pale, readable glyph cores over dense fog; the glow is formed
-            // by the letters themselves, never by a panel or colored box.
-            // A readable white-hot core and several translucent blue edges make
-            // the writing look embedded in the mist, not like flat blue UI.
+            // Pale, readable glyph cores over dense fog, never a panel.
+            // UI shadows and outlines replicate vertices multiplicatively:
+            // two Shadows + two Outlines inflated accent text to 100x its
+            // original geometry, then ignition animated all of those vertices.
+            // One of each preserves the cyan corona with only 10x geometry.
             text.color = accent ? new Color(.97f, .99f, 1f, 1f) :
                 Color.Lerp(text.color, new Color(.89f, .96f, 1f), .93f);
             text.fontSize = Mathf.RoundToInt(text.fontSize * (accent ? 1.12f : 1.08f));
             text.raycastTarget = false;
 
-            var haze = text.gameObject.AddComponent<Shadow>();
-            haze.effectColor = new Color(.13f, .39f, .91f, .55f);
-            haze.effectDistance = new Vector2(3.4f, -3.4f);
-            haze.useGraphicAlpha = true;
             var glow = text.gameObject.AddComponent<Shadow>();
-            glow.effectColor = new Color(.3f, .69f, 1f, .86f);
+            glow.effectColor = new Color(.3f, .69f, 1f, accent ? .86f : .74f);
             glow.effectDistance = new Vector2(1.9f, -1.9f);
             glow.useGraphicAlpha = true;
             var edge = text.gameObject.AddComponent<Outline>();
-            edge.effectColor = new Color(.27f, .66f, 1f, .57f);
+            edge.effectColor = new Color(.27f, .66f, 1f, accent ? .62f : .53f);
             edge.effectDistance = new Vector2(1.25f, 1.25f);
             edge.useGraphicAlpha = true;
-            if (accent)
-            {
-                // Headlines and actions have a second, broader ignition rim.
-                var halo = text.gameObject.AddComponent<Outline>();
-                halo.effectColor = new Color(.23f, .59f, 1f, .26f);
-                halo.effectDistance = new Vector2(2.1f, 2.1f);
-                halo.useGraphicAlpha = true;
-            }
 
             // Must run AFTER Shadow/Outline: the per-glyph ignition wave also
             // reveals their glow copies instead of flashing the whole UI block.
