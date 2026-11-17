@@ -27,6 +27,7 @@ namespace ReddeqsUtilitySorcery.UI
         private readonly List<Visual> visuals = new List<Visual>();
         private List<TranceAstralNode> nodes = new List<TranceAstralNode>();
         private readonly Text selectedText, hint;
+        private Material discMaterial;
         private int hovered = -1;
         private string selectedAbility, selectedModifier, markName;
         private int? selectedSlot;
@@ -37,6 +38,14 @@ namespace ReddeqsUtilitySorcery.UI
         {
             this.assets = assets;
             this.focus = focus ?? throw new ArgumentNullException(nameof(focus));
+            // Real shallow 3D seals provide edges and depth when orbiting,
+            // rather than a flat collection of canvas buttons.
+            var shader = Shader.Find("Standard") ?? Shader.Find("Diffuse");
+            if (shader)
+            {
+                discMaterial = new Material(shader);
+                discMaterial.color = new Color(.24f, .27f, .3f, 1f);
+            }
             root = TranceWidgets.Rect("AstralAimHUD", parent, Vector2.zero, Vector2.zero);
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
@@ -107,6 +116,7 @@ namespace ReddeqsUtilitySorcery.UI
                 rootObject.transform.position = home;
                 var color = NodeColor(registry, node);
                 float diameter = node.Size / 140f;
+                CreateDisc(rootObject.transform, diameter);
                 var aura = SpritePart(rootObject.transform, "Aura",
                     assets.Get("effects/glow.png"), diameter * 1.62f,
                     new Color(color.r, color.g, color.b, .22f), 0);
@@ -137,6 +147,24 @@ namespace ReddeqsUtilitySorcery.UI
             UpdateVisuals();
         }
 
+        private void CreateDisc(Transform parent, float diameter)
+        {
+            if (!discMaterial) return; // Keep sprites available on shader-limited clients.
+            var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            disc.name = "AstralRuneDepth";
+            disc.layer = TrancePlayerFocus.VisualLayer;
+            disc.transform.SetParent(parent, false);
+            // The cylinder's native axis is Y; turn it into a thin Z-facing disc.
+            disc.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            disc.transform.localScale = new Vector3(diameter, .018f, diameter);
+            var collider = disc.GetComponent<Collider>();
+            if (collider) { collider.enabled = false; UnityEngine.Object.Destroy(collider); }
+            var renderer = disc.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = discMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+        }
+
         private static SpriteRenderer SpritePart(Transform parent, string name, Sprite sprite,
             float diameter, Color color, int order)
         {
@@ -144,6 +172,7 @@ namespace ReddeqsUtilitySorcery.UI
             var go = new GameObject(name, typeof(SpriteRenderer));
             go.layer = TrancePlayerFocus.VisualLayer;
             go.transform.SetParent(parent, false);
+            go.transform.localPosition = Vector3.forward * (name == "Aura" ? -.04f : .045f);
             var sr = go.GetComponent<SpriteRenderer>();
             sr.sprite = sprite;
             sr.color = color;
@@ -277,6 +306,10 @@ namespace ReddeqsUtilitySorcery.UI
             return true;
         }
 
-        internal void Dispose() => ClearGlyphs();
+        internal void Dispose()
+        {
+            ClearGlyphs();
+            if (discMaterial) { UnityEngine.Object.Destroy(discMaterial); discMaterial = null; }
+        }
     }
 }
