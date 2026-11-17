@@ -41,6 +41,7 @@ namespace ReddeqsUtilitySorcery.UI
         private SkinnedMeshRenderer baseBodySource;
         private Material baseBodyMaterial;
         private bool loggedBody;
+        private bool warnedBodyShader;
         private Vector3 origin;
         private float originalYaw, yaw, pitch = 11f;
         private float rescanAt;
@@ -267,6 +268,12 @@ namespace ReddeqsUtilitySorcery.UI
         {
             if (!source || !source.sharedMesh)
             {
+                if (!loggedBody)
+                {
+                    loggedBody = true;
+                    log?.LogWarning("[Astral Trance] VisEquipment.m_bodyModel has no skinned mesh; " +
+                        "the opaque body fallback cannot be built for this character.");
+                }
                 if (baseBody) { Destroy(baseBody.gameObject); baseBody = null; }
                 baseBodySource = null;
                 return;
@@ -284,7 +291,11 @@ namespace ReddeqsUtilitySorcery.UI
                 var shader = Shader.Find("Standard") ?? Shader.Find("Diffuse");
                 if (!shader)
                 {
-                    log?.LogWarning("[Astral Trance] Cannot create opaque body base: no suitable shader.");
+                    if (!warnedBodyShader)
+                    {
+                        warnedBodyShader = true;
+                        log?.LogWarning("[Astral Trance] Cannot create opaque body base: no suitable shader.");
+                    }
                     return;
                 }
                 baseBodyMaterial = new Material(shader)
