@@ -128,10 +128,13 @@ namespace ReddeqsUtilitySorcery.UI
 
         // Mouse movement controls the actual view camera around the seated hero.
         // Never modifies GameCamera, PlayerController, player facing or physics.
+        internal static float OrbitPitch(float current, float mouseY) =>
+            Mathf.Clamp(current - mouseY, -28f, 58f);
+
         internal void Orbit(float horizontal, float vertical)
         {
             yaw += horizontal;
-            pitch = Mathf.Clamp(pitch - vertical, -28f, 58f);
+            pitch = OrbitPitch(pitch, vertical);
             UpdateCamera();
         }
 
@@ -259,6 +262,15 @@ namespace ReddeqsUtilitySorcery.UI
             mirror.Source.GetPropertyBlock(properties);
             mirror.Copy.SetPropertyBlock(properties);
             properties.Clear();
+            // Valheim's body shader can place skin/chest/leg texture overrides
+            // on individual material slots, rather than the whole renderer.
+            var materials = mirror.Source.sharedMaterials;
+            for (int i = 0; i < materials.Length; i++)
+            {
+                mirror.Source.GetPropertyBlock(properties, i);
+                mirror.Copy.SetPropertyBlock(properties, i);
+                properties.Clear();
+            }
             if (mirror.SourceSkin && mirror.CopySkin)
             {
                 mirror.CopySkin.sharedMesh = mirror.SourceSkin.sharedMesh;
