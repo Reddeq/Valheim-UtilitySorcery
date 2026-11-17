@@ -236,7 +236,10 @@ namespace ReddeqsUtilitySorcery.UI
                     Cursor.visible = true;
                 }
             }
-            hovered = Application.isFocused && focus.ReadyForAim ? HoverWorldRune() : -1;
+            bool ready = focus.ReadyForAim;
+            reticle.gameObject.SetActive(ready);
+            hint.gameObject.SetActive(ready);
+            hovered = Application.isFocused && ready ? HoverWorldRune() : -1;
             UpdateVisuals();
         }
 
