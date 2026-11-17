@@ -29,6 +29,8 @@ namespace ReddeqsUtilitySorcery.UI
         private readonly Text selectedText, hint;
         private Material discMaterial;
         private int hovered = -1;
+        // Never restart the burst when progression/localization refreshes the nodes.
+        private float entranceStartedAt = -1f;
         private string selectedAbility, selectedModifier, markName;
         private int? selectedSlot;
         private bool cursorCaptured, previousVisibility;
@@ -101,6 +103,7 @@ namespace ReddeqsUtilitySorcery.UI
             selectedSlot = slot;
             markName = SorceryLocalization.Format(SorceryLocalizationKeys.UI.MarkHeading,
                 SorceryProgression.MarkLevel(data));
+            if (entranceStartedAt < 0f) entranceStartedAt = Time.unscaledTime;
             ClearGlyphs();
             nodes = TranceAstralLayout.Build(registry, data);
 
@@ -113,7 +116,8 @@ namespace ReddeqsUtilitySorcery.UI
                 rootObject.layer = TrancePlayerFocus.VisualLayer;
                 rootObject.transform.SetParent(scene, false);
                 var home = TranceAstralLayout.WorldPosition(node, focus.Origin, focus.InitialYaw);
-                rootObject.transform.position = home;
+                rootObject.transform.position = focus.BurstOrigin;
+                rootObject.transform.localScale = Vector3.one * .001f;
                 var color = NodeColor(registry, node);
                 float diameter = node.Size / 140f;
                 CreateDisc(rootObject.transform, diameter);
@@ -223,7 +227,7 @@ namespace ReddeqsUtilitySorcery.UI
                 if (Application.isFocused)
                 {
                     LockCursor();
-                    focus.Orbit(UnityEngine.Input.GetAxisRaw("Mouse X") * 1.8f,
+                    focus.Look(UnityEngine.Input.GetAxisRaw("Mouse X") * 1.8f,
                         UnityEngine.Input.GetAxisRaw("Mouse Y") * 1.8f);
                 }
                 else
@@ -232,7 +236,7 @@ namespace ReddeqsUtilitySorcery.UI
                     Cursor.visible = true;
                 }
             }
-            hovered = Application.isFocused ? HoverWorldRune() : -1;
+            hovered = Application.isFocused && focus.ReadyForAim ? HoverWorldRune() : -1;
             UpdateVisuals();
         }
 
@@ -248,7 +252,8 @@ namespace ReddeqsUtilitySorcery.UI
             for (int i = 0; i < visuals.Count; i++)
             {
                 var visual = visuals[i];
-                if (!visual.Root) continue;
+                if (!visual.Root || TranceAstralLayout.RuneArrival(
+                    Time.unscaledTime - entranceStartedAt, i) < .96f) continue;
                 var screen = camera.WorldToViewportPoint(visual.Root.position);
                 if (screen.z <= 0 || screen.x < 0 || screen.x > 1 ||
                     screen.y < 0 || screen.y > 1) continue;
@@ -284,8 +289,14 @@ namespace ReddeqsUtilitySorcery.UI
                 if (!visual.Root) continue;
                 var node = nodes[i];
                 float phase = i * 1.17f;
-                visual.Root.position = visual.Home + Vector3.up *
+                // The runes originate from one point in front of the eyes and
+                // travel to physical 3D locations; camera movement cannot turn
+                // them into static screen-space buttons.
+                float arrival = TranceAstralLayout.RuneArrival(
+                    time - entranceStartedAt, i);
+                var destination = visual.Home + Vector3.up *
                     (.065f * Mathf.Sin(time * (1.05f + (i % 3) * .09f) + phase));
+                visual.Root.position = Vector3.Lerp(focus.BurstOrigin, destination, arrival);
                 if (camera)
                     visual.Root.rotation = RuneFacing(
                         visual.Root.position, camera.transform.position,
@@ -303,7 +314,8 @@ namespace ReddeqsUtilitySorcery.UI
                     color.r, color.g, color.b, aiming ? 1f : .8f);
                 if (visual.Rune) visual.Rune.color = new Color(
                     color.r, color.g, color.b, aiming ? 1f : .88f);
-                visual.Root.localScale = Vector3.one * (aiming ? 1.13f : selected ? 1.06f : 1f);
+                visual.Root.localScale = Vector3.one *
+                    Mathf.Lerp(.001f, aiming ? 1.13f : selected ? 1.06f : 1f, arrival);
             }
             selectedText.text = hovered >= 0 && hovered < nodes.Count
                 ? NodeName(nodes[hovered]) : string.Empty;
