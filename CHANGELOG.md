@@ -2,6 +2,10 @@
 
 ## 0.12.1 — Dream awakening, Telekinesis and Trance
 
+- Dream music now plays seamlessly.
+
+## 0.12.1 — Dream awakening, Telekinesis and Trance
+
 - All dream enemies, including waves and bosses, have a separate 10% ordinary loot roll with Coins/Food/Utility weights 7:2:1. Drops use current-tier pools and persist with death and pickup receipts, independently of fragment rewards.
 - Runic Antler → Trembling Dust → inventory-crafted Weak Dream Potion. Confirmed dream entry grants the permanent Mark, Trance, Shift and one assigned free slot; new weak-potion runs enter without items.
 - Permanent purchases use dream fragments: modifier unlocks 1/10/100/1000 per ability; slots 111/999; upgrades cost their target level. Both Mark statistics share its total-level price ladder.
