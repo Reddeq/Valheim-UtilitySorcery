@@ -1,6 +1,7 @@
 using System;
 using BepInEx;
 using BepInEx.Logging;
+using BepInEx.Configuration;
 using Jotunn.Managers;
 using ReddeqsUtilitySorcery.Abilities;
 using ReddeqsUtilitySorcery.Core;
@@ -40,6 +41,9 @@ namespace ReddeqsUtilitySorcery.UI
         private TranceAssetRegistry assets;
         private TranceRuneCircleView circle;
         private TranceInfoPanelView info;
+        private TranceAstralView astral;
+        private ConfigEntry<bool> astralPrototype;
+        private bool astralActive;
         private Vector2 previousSize;
         private float inventoryRefreshAt;
         private long displayedOwned = -1;
@@ -58,7 +62,7 @@ namespace ReddeqsUtilitySorcery.UI
         internal event Action<Player> TranceStarted;
         internal event Action TranceEnded;
         internal void Initialize(SorceryPersistence persistence, AbilityRegistry registry,
-            SorceryAwakeningService awakening, TranceAccessService access, ProgressionService progression, ResourceProgressionService resources, ManualLogSource logger, Effects.SorceryEffectRegistry effects, AbilityStatsProvider statsProvider, LevelProgressionService upgrades)
+            SorceryAwakeningService awakening, TranceAccessService access, ProgressionService progression, ResourceProgressionService resources, ManualLogSource logger, Effects.SorceryEffectRegistry effects, AbilityStatsProvider statsProvider, LevelProgressionService upgrades, ConfigEntry<bool> astralPrototype)
         {
             this.statsProvider = statsProvider;
             this.persistence = persistence;
@@ -68,6 +72,7 @@ namespace ReddeqsUtilitySorcery.UI
             this.progression = progression;
             this.resources = resources;
             this.upgrades = upgrades;
+            this.astralPrototype = astralPrototype;
             persistence.Changed += OnProgressionChanged;
             progression.DebugCompleted += OnDebugCompleted;
             this.logger = logger;
@@ -107,11 +112,13 @@ namespace ReddeqsUtilitySorcery.UI
                 owner = player;
                 player.GetComponent<AbilityController>()?.ReleaseForTrance();
                 abilityPage = null;
+                astralActive = astralPrototype?.Value == true;
 
                 status = null;
                 CreateOverlay();
                 Render();
                 GUIManager.BlockInput(true);
+                astral?.CaptureCursor();
                 blocked = true;
                 inputBlocked = true;
                 TranceStarted?.Invoke(owner);
@@ -131,7 +138,8 @@ namespace ReddeqsUtilitySorcery.UI
             DestroyFadingOverlay();
             overlay = new GameObject("UtilitySorceryTrance", typeof(RectTransform), typeof(Image));
             overlay.layer = GUIManager.UILayer;
-            overlay.AddComponent<TranceBackgroundClick>().Initialize(() => Invoke(ReturnToMark));
+            if (!astralActive)
+                overlay.AddComponent<TranceBackgroundClick>().Initialize(() => Invoke(ReturnToMark));
             var rect = overlay.GetComponent<RectTransform>();
             rect.SetParent(GUIManager.CustomGUIFront.transform, false);
             rect.anchorMin = Vector2.zero;
@@ -139,6 +147,7 @@ namespace ReddeqsUtilitySorcery.UI
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
             overlay.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.7f);
+            overlay.GetComponent<Image>().raycastTarget = !astralActive;
             // Render creates the menu afterwards, keeping its controls above the local mist.
             mist = Effects.TranceMistVfx.Create(overlay.transform, logger);
         }
@@ -153,13 +162,29 @@ namespace ReddeqsUtilitySorcery.UI
             if (assigningSlot.HasValue && !data.slots.Exists(s => s.id == assigningSlot && s.abilityId == null)) assigningSlot = null;
             if (!panel)
             {
-                panel = TranceWidgets.Rect("TranceScreen", overlay.transform, Vector2.zero,
-                    new Vector2(TranceLayout.Width, TranceLayout.Height)).gameObject;
+                panel = TranceWidgets.Rect(astralActive ? "AstralTranceScreen" : "TranceScreen",
+                    overlay.transform, Vector2.zero,
+                    astralActive ? Vector2.zero : new Vector2(TranceLayout.Width, TranceLayout.Height)).gameObject;
                 var group = panel.AddComponent<CanvasGroup>();
-                circle = new TranceRuneCircleView(panel.transform, assets);
-                info = new TranceInfoPanelView(panel.transform, assets, Invoke, Close);
+                if (astralActive)
+                {
+                    astral = new TranceAstralView(panel.transform, assets);
+                }
+                else
+                {
+                    circle = new TranceRuneCircleView(panel.transform, assets);
+                    info = new TranceInfoPanelView(panel.transform, assets, Invoke, Close);
+                }
                 panel.AddComponent<TranceAnimation>().Initialize(group);
                 Fit();
+            }
+            if (astralActive)
+            {
+                // Read-only prototype: the controller still owns selection and
+                // progression; it never creates a second purchase implementation.
+                astral.Sync(registry, data, abilityPage, modifierPage, slotPage);
+                flashKey = null;
+                return;
             }
             rebuilding = true;
             try
@@ -175,6 +200,15 @@ namespace ReddeqsUtilitySorcery.UI
         {
             if (!panel || !overlay) return;
             previousSize = overlay.GetComponent<RectTransform>().rect.size;
+            if (astralActive)
+            {
+                var rect = panel.GetComponent<RectTransform>();
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+                panel.transform.localScale = Vector3.one;
+                return;
+            }
             panel.transform.localScale = Vector3.one * (float)TranceLayout.Scale(previousSize.x, previousSize.y);
         }
         private void SelectNode(string ability, string modifier, int? slot)
@@ -492,6 +526,15 @@ namespace ReddeqsUtilitySorcery.UI
             {
                 if (overlay.GetComponent<RectTransform>().rect.size != previousSize) Fit();
                 if (localizationChanged || lastDebugPermission != CanManageProgression) Render();
+                else if (astralActive && astral != null)
+                {
+                    // Selection only. Stage 4 will expose purchase/upgrade actions.
+                    // No raycasts or colliders from the ordinary world are consulted.
+                    astral.Tick();
+                    if (Application.isFocused && UnityInput.Current.GetKeyDown(KeyCode.E)
+                        && astral.TryGetHovered(out var ability, out var modifier, out var slot))
+                        InvokeNode(() => Select(ability, modifier, slot));
+                }
                 // Leave pressed controls and scrollbar drags alive until the gesture ends.
                 else if (Time.unscaledTime >= inventoryRefreshAt && !UnityInput.Current.GetMouseButton(0))
                 {
@@ -508,6 +551,7 @@ namespace ReddeqsUtilitySorcery.UI
         private void Close(bool immediate)
         {
             nodeClicks.Reset();
+            astral?.ReleaseCursor();
             var wasOpen = blocked;
             if (immediate) DestroyFadingOverlay();
             if (overlay)
@@ -530,7 +574,8 @@ namespace ReddeqsUtilitySorcery.UI
             overlay = null;
             mist = null;
             panel = null;
-            circle = null; info = null; modifierPage = assigningAbility = null; slotPage = assigningSlot = null;
+            circle = null; info = null; astral = null; astralActive = false;
+            modifierPage = assigningAbility = null; slotPage = assigningSlot = null;
             owner = null;
             abilityPage = null;
 
