@@ -179,6 +179,14 @@ namespace ReddeqsUtilitySorcery.UI
                 Mathf.Clamp01((elapsed - start) / ChildFlightSeconds));
         }
 
+        // A gentle pulse for equipped modifiers; independent of ordinary
+        // selection and learned status. Disabled links stay noticeably dim.
+        internal static float ThreadBrightness(bool enabled, float time, int index)
+        {
+            if (!enabled) return .22f;
+            return .84f + .12f * Mathf.Sin(time * 2.15f + index * .67f);
+        }
+
         internal static bool HitCursor(Vector2 cursor, Vector2 center, float radius)
         {
             return radius > 0f && (cursor - center).sqrMagnitude <= radius * radius;
