@@ -13,7 +13,6 @@ namespace ReddeqsUtilitySorcery.UI
         internal const float FlashSeconds = .23f;
         private float startedAt;
         private bool finished;
-        private readonly UIVertex[] unused = new UIVertex[0];
 
         protected override void OnEnable()
         {
