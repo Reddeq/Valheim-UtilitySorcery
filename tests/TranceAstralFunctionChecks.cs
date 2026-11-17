@@ -46,8 +46,17 @@ internal static class TranceAstralFunctionChecks
             "transparent native buttons have glowing labels and normal mouse interaction");
         check(Calls(Method(ui, "Update"), "TranceInfoPanelView", "ContainsAstralPointer"),
             "clicking the text panel never selects a rune behind it");
-        check(Calls(Method(view, "OpenMarkGroup"), "TranceAstralLayout", "RootKey") == false,
-            "ability assignment navigates to Mark directly without changing costs");
+        check(Calls(Method(ui, "ShowInfo"), "TranceInfoPanelView", "Begin") &&
+            Calls(Method(ui, "ShowInfo"), "TranceInfoPanelView", "End"),
+            "all astral information pages render through the original detail pipeline");
+        check(Calls(Method(ui, "ShowInfo"), "TranceInfoPanelView", "VisibilityToggle") &&
+            Calls(Method(ui, "RenderLevels"), "TranceInfoPanelView", "Action") &&
+            Calls(Method(ui, "RenderMarkUpgrade"), "TranceInfoPanelView", "Action"),
+            "visibility, power and Mark actions stay available in the mist view");
+        check(Method(view, "OpenMarkGroup").Body.Instructions.Any(i =>
+                Equals(i.Operand, "@mark")) &&
+            Calls(Method(ui, "BeginAbilityAssignment"), "TranceAstralView", "OpenMarkGroup"),
+            "ability assignment opens the Mark slot constellation without purchasing");
         check(!view.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
             .Any(i => i.Operand is MethodReference call &&
                 (call.DeclaringType.Name == "LevelProgressionService" ||
