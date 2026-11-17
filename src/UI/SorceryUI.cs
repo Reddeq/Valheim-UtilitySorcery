@@ -152,20 +152,27 @@ namespace ReddeqsUtilitySorcery.UI
             rect.anchorMax = Vector2.one;
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
-            overlay.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.7f);
-            overlay.GetComponent<Image>().raycastTarget = !astralActive;
-            // Render creates the menu afterwards, keeping its controls above the local mist.
-            mist = Effects.TranceMistVfx.Create(overlay.transform, logger);
-            // Composite only the live character over the fog, not the room.
-            // The following astral canvas is drawn above the focus layer.
+            var background = overlay.GetComponent<Image>();
+            background.color = new Color(0f, 0f, 0f, 0.7f);
+            background.raycastTarget = !astralActive;
+            // First-person Trance completely conceals the world, even if the
+            // borrowed particle texture is unavailable on this game version.
+            if (astralActive)
+                overlay.AddComponent<TranceAstralBackdrop>().Initialize(background);
+            // Classic Trance deliberately keeps its original semi-transparent fog.
+            mist = Effects.TranceMistVfx.Create(overlay.transform, logger, astralActive);
+            // The first-person camera renders only 3D runes, over this dense fog.
             if (astralActive)
             {
                 playerFocus = TrancePlayerFocus.Create(overlay.transform, owner, logger);
                 if (!playerFocus)
                 {
-                    logger.LogWarning("Astral Trance orbit camera unavailable; using the classic Trance instead.");
+                    logger.LogWarning("Astral Trance first-person camera unavailable; using the classic Trance instead.");
                     astralActive = false;
-                    overlay.GetComponent<Image>().raycastTarget = true;
+                    var backdrop = overlay.GetComponent<TranceAstralBackdrop>();
+                    if (backdrop) { backdrop.enabled = false; Destroy(backdrop); }
+                    background.color = new Color(0f, 0f, 0f, .7f);
+                    background.raycastTarget = true;
                     overlay.AddComponent<TranceBackgroundClick>().Initialize(() => Invoke(ReturnToMark));
                 }
             }
