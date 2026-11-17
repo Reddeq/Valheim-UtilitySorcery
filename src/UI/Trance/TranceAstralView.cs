@@ -138,7 +138,7 @@ namespace ReddeqsUtilitySorcery.UI
                         assets.Get("runes/lock.png"), diameter * .22f,
                         new Color(.8f, .79f, .78f, .85f), 4);
                     if (locked) locked.transform.localPosition =
-                        new Vector3(diameter * .31f, -diameter * .31f, -.01f);
+                        new Vector3(diameter * .31f, -diameter * .31f, -.065f);
                 }
                 visuals.Add(new Visual { Root = rootObject.transform, Home = home,
                     Aura = aura, Rim = rim, Rune = rune, Color = color });
@@ -172,7 +172,10 @@ namespace ReddeqsUtilitySorcery.UI
             var go = new GameObject(name, typeof(SpriteRenderer));
             go.layer = TrancePlayerFocus.VisualLayer;
             go.transform.SetParent(parent, false);
-            go.transform.localPosition = Vector3.forward * (name == "Aura" ? -.04f : .045f);
+            // Unity SpriteRenderer displays its front on local -Z. Place the
+            // artwork on the camera-facing side of the opaque 3D seal;
+            // the halo is intentionally behind the seal.
+            go.transform.localPosition = Vector3.forward * (name == "Aura" ? .04f : -.045f);
             var sr = go.GetComponent<SpriteRenderer>();
             sr.sprite = sprite;
             sr.color = color;
@@ -260,6 +263,17 @@ namespace ReddeqsUtilitySorcery.UI
             return selected;
         }
 
+        // Sprites face local -Z. Point the seal's +Z AWAY from the orbit camera:
+        // otherwise every rune is seen from its back and appears mirrored.
+        internal static Quaternion RuneFacing(Vector3 runePosition, Vector3 cameraPosition,
+            float wobbleYaw = 0f, float wobbleRoll = 0f)
+        {
+            var away = runePosition - cameraPosition;
+            if (away.sqrMagnitude < .0001f) return Quaternion.identity;
+            return Quaternion.LookRotation(away.normalized, Vector3.up) *
+                Quaternion.Euler(0f, wobbleYaw, wobbleRoll);
+        }
+
         private void UpdateVisuals()
         {
             var camera = focus.AstralCamera;
@@ -273,10 +287,10 @@ namespace ReddeqsUtilitySorcery.UI
                 visual.Root.position = visual.Home + Vector3.up *
                     (.065f * Mathf.Sin(time * (1.05f + (i % 3) * .09f) + phase));
                 if (camera)
-                    visual.Root.rotation = Quaternion.LookRotation(
-                        camera.transform.position - visual.Root.position, Vector3.up)
-                        * Quaternion.Euler(0, 11f * Mathf.Sin(time * .43f + phase),
-                            3f * Mathf.Sin(time * .38f + phase));
+                    visual.Root.rotation = RuneFacing(
+                        visual.Root.position, camera.transform.position,
+                        11f * Mathf.Sin(time * .43f + phase),
+                        3f * Mathf.Sin(time * .38f + phase));
 
                 bool aiming = i == hovered;
                 bool selected = Selected(node);
