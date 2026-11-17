@@ -14,6 +14,17 @@ internal static class TranceAstralFunctionChecks
             TranceAstralTextFade.Opacity(.25f) &&
             TranceAstralTextFade.Opacity(10f) == 1f,
             "astral writing animation is monotonic and finishes");
+        check(TranceAstralGlyphIgnition.Reveal(-.2f, 0f) == 0f &&
+            TranceAstralGlyphIgnition.Reveal(
+                TranceAstralGlyphIgnition.RevealSeconds, 1f) == 1f,
+            "mist writing begins invisible and ends fully readable");
+        check(TranceAstralGlyphIgnition.Reveal(.3f, 0f) >
+            TranceAstralGlyphIgnition.Reveal(.3f, 1f),
+            "letters ignite progressively across each line instead of fading in as one box");
+        check(TranceAstralGlyphIgnition.Flash(.35f, .5f) > .5f &&
+            TranceAstralGlyphIgnition.Flash(1.3f, .5f) == 0f,
+            "ignition produces a short bright flare without persistent flicker");
+
 
         using var mod = ModuleDefinition.ReadModule(typeof(TranceLayout).Assembly.Location);
         var ui = mod.Types.Single(t => t.Name == "SorceryUI");
