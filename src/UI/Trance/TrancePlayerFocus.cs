@@ -172,7 +172,7 @@ namespace ReddeqsUtilitySorcery.UI
             if (portraitCamera)
             {
                 portraitCamera.enabled = false;
-                if (commands) portraitCamera.RemoveCommandBuffer(CameraEvent.AfterEverything, commands);
+                if (commands != null) portraitCamera.RemoveCommandBuffer(CameraEvent.AfterEverything, commands);
                 portraitCamera.targetTexture = null;
                 Destroy(portraitCamera.gameObject);
                 portraitCamera = null;
