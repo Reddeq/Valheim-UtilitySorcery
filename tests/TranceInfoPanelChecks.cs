@@ -108,14 +108,18 @@ internal static class TranceInfoPanelChecks
         var data = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
         SorceryProgression.FirstAwakening(data);
         SorceryProgression.Learn(data, "shift");
-        data.fragments = 1110;
+        data.fragments = 1050;
         var before = SorceryDataCodec.Serialize(data);
-        check(DreamProgressionEconomy.SlotCost(1) == 111 && DreamProgressionEconomy.SlotCost(2) == 999
-            && !DreamProgressionEconomy.BuySlot(data, 2) && SorceryDataCodec.Serialize(data) == before,
-            "Trance slots: displayed costs preserve sequential buying without charging a locked third slot early");
-        check(DreamProgressionEconomy.BuySlot(data, 1) && data.fragments == 999
-            && DreamProgressionEconomy.BuySlot(data, 2) && data.fragments == 0,
-            "Trance slots: normal purchases open one slot each and charge the existing prices");
+        check(DreamProgressionEconomy.SlotCost(1) == 50 &&
+            DreamProgressionEconomy.SlotCost(2) == 1000 &&
+            DreamProgressionEconomy.SlotCost(3) == 0 &&
+            !DreamProgressionEconomy.BuySlot(data, 2) &&
+            SorceryDataCodec.Serialize(data) == before,
+            "Trance slots: 50/1000 displayed costs preserve sequential buying without charging the third slot early");
+        check(DreamProgressionEconomy.BuySlot(data, 1) && data.fragments == 1000
+            && DreamProgressionEconomy.BuySlot(data, 2) && data.fragments == 0
+            && data.slotFragmentsSpent == 1050,
+            "Trance slots: normal purchases open one slot each and charge the current fixed prices");
         before = SorceryDataCodec.Serialize(data);
         check(!DreamProgressionEconomy.BuySlot(data, 2) && SorceryDataCodec.Serialize(data) == before,
             "Trance slots: replay cannot purchase or charge twice");
