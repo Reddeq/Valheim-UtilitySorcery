@@ -35,11 +35,12 @@ internal static class DreamEntityIsolationChecks
             "A trusted ordinary dream origin is used when an NPC lacks its anchor");
         check(!DreamEntityIsolation.TryReturnPoint(first, Vector3.positiveInfinity, out _),
             "Missing anchors cannot cause an unsafe teleport or NPC deletion");
-        check(DreamEntityIsolation.RejectPosition(false, false, first)
-            && !DreamEntityIsolation.RejectPosition(true, false, first)
-            && !DreamEntityIsolation.RejectPosition(false, true, first)
-            && !DreamEntityIsolation.RejectPosition(false, false, saved),
-            "Native ZDO position gate blocks only untagged foreign creatures entering dream space");
+        check(DreamEntityIsolation.RejectPosition(false, false, true, first)
+            && !DreamEntityIsolation.RejectPosition(true, false, true, first)
+            && !DreamEntityIsolation.RejectPosition(false, true, true, first)
+            && !DreamEntityIsolation.RejectPosition(false, false, false, first)
+            && !DreamEntityIsolation.RejectPosition(false, false, true, saved),
+            "Native ZDO position gate blocks only anchored foreign NPCs, never uninitialized spawns");
         check(!DreamEntityIsolation.ForeignCharacter(null, null),
             "Server evacuation cannot mistakenly treat a missing prefab as a foreign creature");
         DreamEntityIsolation.Clear();

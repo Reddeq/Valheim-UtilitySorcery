@@ -4,9 +4,11 @@ Generic isolation for **networked Character entities**, independent of VikingsFo
 
 ## Mechanisms
 
-1. A Harmony prefix on `ZDO.SetPosition(Vector3)` refuses attempts to write
-   an untagged foreign Character inside a reserved dream slot. Player ZDOs and
-   valid run-stamped dream creatures are exempt. No foreign mod methods patched.
+1. A Harmony prefix on `ZDO.SetPosition(Vector3)` refuses attempts to move
+   an already-observed, untagged foreign Character into the reserved dream grid.
+   It requires a valid saved ordinary-world anchor: fresh ZDOs may not have
+   been initialized yet, so their initial spawn is left intact for the server
+   sweep. Player ZDOs and valid run-stamped creatures are exempt.
 2. On the NPC's owner, `Character.CustomFixedUpdate` restores its Transform
    if a third-party teleport already moved it into the dream (including cases
    where the ZDO write was vetoed). Whenever possible, the guard retains the

@@ -40,8 +40,12 @@ namespace ReddeqsUtilitySorcery.Dreams
             => data != null && prefab && prefab.GetComponent<Character>() && !prefab.GetComponent<Player>()
                 && !DreamSpawnScope.FromData(data).Valid;
 
-        internal static bool RejectPosition(bool isPlayer, bool dreamStamped, Vector3 target)
-            => Unauthorized(isPlayer, dreamStamped, target);
+        // Only veto an existing NPC's movement when we already observed its
+        // ordinary position. A newly created ZDO may temporarily have (0,0,0)
+        // during prefab setup: blocking its first SetPosition would corrupt
+        // the spawn. Direct spawns are handled by the server sweep instead.
+        internal static bool RejectPosition(bool isPlayer, bool dreamStamped, bool hasAnchor, Vector3 target)
+            => hasAnchor && Unauthorized(isPlayer, dreamStamped, target);
 
         internal static bool TryReturnPoint(Vector3 lastOrdinary, Vector3 ownerOrigin, out Vector3 result)
         {
@@ -150,6 +154,8 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if (!InDreamSpace(pos) || !ZNetScene.instance) return true;
                 var prefab = ZNetScene.instance.GetPrefab(__instance.GetPrefab());
                 if (!ForeignCharacter(__instance, prefab)) return true;
+                var saved = __instance.GetVec3(SorceryZdoKeys.Dream.LastOrdinaryPosition, Vector3.positiveInfinity);
+                if (!RejectPosition(false, false, DreamTeleportService.Ordinary(saved), pos)) return true;
                 var ordinary = __instance.GetPosition();
                 if (DreamTeleportService.Ordinary(ordinary))
                     __instance.Set(SorceryZdoKeys.Dream.LastOrdinaryPosition, ordinary);
