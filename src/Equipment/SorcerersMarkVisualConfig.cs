@@ -6,6 +6,8 @@ namespace ReddeqsUtilitySorcery.Equipment
 {
     internal sealed class SorcerersMarkVisualConfig
     {
+        // Default pale-blue rune shared by the character mark and Trance.
+        internal static readonly Color DefaultMarkTint = new Color(.6f, .85f, 1f, 1f);
         private const string Section = SorceryConfigSections.SorcerersMarkVisual;
         internal ConfigEntry<float> MarkOffsetX { get; }
         internal ConfigEntry<float> MarkOffsetY { get; }
@@ -37,7 +39,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             Rotation = file.Bind(Section, "Rotation", Vector3.zero,
                 "Euler degrees relative to the camera-facing rune plane.");
             Size = Number(file, "Size", 0.15f, 0.03f, 0.5f, "Rune plane size in metres.");
-            Color = file.Bind(Section, "Color", new Color(0.6f, 0.85f, 1f, 1f),
+            Color = file.Bind(Section, "Color", DefaultMarkTint,
                 "Rune tint and main opacity (RGBA). Pale blue by default.");
             GlowOpacity = Number(file, "GlowOpacity", 0.12f, 0f, 0.5f, "Faint enlarged rune opacity; no Bloom or PointLight required.");
             GlowScale = Number(file, "GlowScale", 1.18f, 1f, 1.5f, "Glow plane size relative to the main rune.");

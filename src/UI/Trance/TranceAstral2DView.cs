@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ReddeqsUtilitySorcery.Abilities;
+using ReddeqsUtilitySorcery.Equipment;
 using ReddeqsUtilitySorcery.Localization;
 using ReddeqsUtilitySorcery.Progression;
 using UnityEngine;
@@ -38,6 +39,9 @@ namespace ReddeqsUtilitySorcery.UI
         private bool cursorCaptured, previousVisibility, previouslyHadLinks;
         private CursorLockMode previousLock;
 
+        // Match the ordinary Sorcerer's Mark on the character, not the
+        // bronze accent from the removed classic interface.
+        internal static Color MarkTint => SorcerersMarkVisualConfig.DefaultMarkTint;
         internal bool HasExpandedGroup => expandedGroup != null;
 
         internal TranceAstral2DView(Transform parent, TranceAssetRegistry assets,
@@ -195,7 +199,7 @@ namespace ReddeqsUtilitySorcery.UI
         private void RefreshSeal(Seal seal, TranceAstralNode node,
             AbilityRegistry registry)
         {
-            Color hue = TranceWidgets.Bronze;
+            Color hue = node.Kind == TranceAstralKind.Mark ? MarkTint : TranceWidgets.Bronze;
             if (node.Ability != null && registry.TryGet(node.Ability, out var entry))
                 hue = assets.Color(entry.Definition);
             if (node.Kind == TranceAstralKind.Slot)
@@ -414,7 +418,11 @@ namespace ReddeqsUtilitySorcery.UI
                         activeModifier ? .35f + .06f * Mathf.Sin(Time.unscaledTime * 2.1f + i) : .16f));
                 s.Rim.color = new Color(hue.r, hue.g, hue.b, alpha);
                 s.Rune.color = new Color(hue.r, hue.g, hue.b, alpha);
-                s.Socket.color = new Color(.82f, .79f, .77f, alpha * .82f);
+                // A neutral-cool socket prevents the old brown frame from
+                // tinting the pale-blue Mark; all other sockets stay unchanged.
+                s.Socket.color = nodes[i].Kind == TranceAstralKind.Mark
+                    ? new Color(.79f, .86f, .94f, alpha * .82f)
+                    : new Color(.82f, .79f, .77f, alpha * .82f);
                 s.Lock.color = new Color(.8f, .79f, .78f, alpha);
             }
         }

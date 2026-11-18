@@ -79,6 +79,11 @@ internal static class TranceAstralChecks
         check(TranceAstralLayout.SlotRuneAbility(visual.Find(n =>
             n.Kind == TranceAstralKind.Slot && n.Slot == 1)) == "shift",
             "persisted slot assignment reaches the 2D constellation");
+        var markTint = TranceAstral2DView.MarkTint;
+        check(Mathf.Abs(markTint.r - .6f) < .001f &&
+            Mathf.Abs(markTint.g - .85f) < .001f &&
+            Mathf.Abs(markTint.b - 1f) < .001f,
+            "Trance central Mark shares the player's pale-blue default rune tint");
         var screen = new Vector2(1920f, 1080f);
         check(TranceAstral2DLayout.FieldCenter(screen) < 0f &&
             TranceAstral2DLayout.Scale(new Vector2(1280f, 720f)) <
