@@ -12,7 +12,7 @@ namespace ReddeqsUtilitySorcery.Effects
     {
         private const int CloudCount = 6;
         private const float FadeInSeconds = 1.2f;
-        private static readonly int AlbedoMap = Shader.PropertyToID("_AlbedoMap");
+        // Shader property IDs are resolved only while the Unity scene is live.
         private readonly RawImage[] clouds = new RawImage[CloudCount];
         private CanvasGroup group;
         private Material[] clearingMaterials;
@@ -34,7 +34,8 @@ namespace ReddeqsUtilitySorcery.Effects
                 var prefab = PrefabManager.Instance.GetPrefab(ModConstants.TranceMistSourcePrefab);
                 var renderer = prefab ? prefab.GetComponent<ParticleSystemRenderer>() : null;
                 var material = renderer ? renderer.sharedMaterial : null;
-                var texture = material && material.HasProperty(AlbedoMap) ? material.GetTexture(AlbedoMap) : null;
+                int albedoMap = Shader.PropertyToID("_AlbedoMap");
+                var texture = material && material.HasProperty(albedoMap) ? material.GetTexture(albedoMap) : null;
                 if (!texture)
                 {
                     if (!warnedUnavailable)

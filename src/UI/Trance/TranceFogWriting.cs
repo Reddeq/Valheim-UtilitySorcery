@@ -20,9 +20,9 @@ namespace ReddeqsUtilitySorcery.UI
         internal static readonly Color BodyInk = new Color(.095f, .20f, .25f, 1f);
         internal static readonly Color AccentInk = new Color(.045f, .145f, .20f, 1f);
         private static bool fallbackLogged;
-        private static readonly int RevealId = Shader.PropertyToID("_Reveal");
-        private static readonly int ModeId = Shader.PropertyToID("_Mode");
-        private static readonly int NoiseId = Shader.PropertyToID("_NoiseTex");
+        // Resolving Unity property IDs in a static initializer makes pure
+        // .NET tests fail before they can call our calculation helpers.
+        private int revealId, modeId, noiseId;
         private RectTransform detailsViewport, actions, balance;
         private Vector2 detailsOrigin, actionsOrigin, balanceOrigin;
         private CanvasGroup panelGroup, detailsGroup, actionsGroup, noticeGroup;
@@ -87,13 +87,17 @@ namespace ReddeqsUtilitySorcery.UI
                     }
                     return;
                 }
+                // Native shader calls are allowed here, inside live Unity.
+                revealId = Shader.PropertyToID("_Reveal");
+                modeId = Shader.PropertyToID("_Mode");
+                noiseId = Shader.PropertyToID("_NoiseTex");
                 noise = CreateNoise();
                 material = new Material(shader) { name = "TranceFogWritingText" };
-                material.SetTexture(NoiseId, noise);
-                material.SetFloat(ModeId, 0f);
-                material.SetFloat(RevealId, 0f);
+                material.SetTexture(noiseId, noise);
+                material.SetFloat(modeId, 0f);
+                material.SetFloat(revealId, 0f);
                 outgoingMaterial = new Material(material) { name = "TranceFogOutgoingText" };
-                outgoingMaterial.SetFloat(RevealId, 1f);
+                outgoingMaterial.SetFloat(revealId, 1f);
             }
             catch (Exception e)
             {
@@ -210,7 +214,7 @@ namespace ReddeqsUtilitySorcery.UI
             outgoingActions = MoveChildrenToOutgoing(actionsArea, out outgoingActionsGroup);
             outgoingAt = Time.unscaledTime;
             if (outgoingMaterial)
-                outgoingMaterial.SetFloat(RevealId, 1f);
+                outgoingMaterial.SetFloat(revealId, 1f);
         }
 
         private RectTransform MoveChildrenToOutgoing(RectTransform source,
@@ -281,7 +285,7 @@ namespace ReddeqsUtilitySorcery.UI
         {
             if (!panelGroup) return;
             if (material)
-                material.SetFloat(RevealId, reveal);
+                material.SetFloat(revealId, reveal);
             // Parent controls ONLY initial entry / exit. New page groups
             // dissolve independently from the outgoing copies, even with
             // no shader bundle; never hide outgoing text with parent alpha.
@@ -305,7 +309,7 @@ namespace ReddeqsUtilitySorcery.UI
                 // Exit overlaps the new page, but gives the old text enough
                 // time to visibly dissipate before being destroyed.
                 float remaining = 1f - Revealed((Time.unscaledTime - outgoingAt) * 1.55f);
-                if (outgoingMaterial) outgoingMaterial.SetFloat(RevealId, remaining);
+                if (outgoingMaterial) outgoingMaterial.SetFloat(revealId, remaining);
                 if (outgoingDetailsGroup)
                     outgoingDetailsGroup.alpha = outgoingMaterial ? 1f : remaining;
                 if (outgoingActionsGroup)
