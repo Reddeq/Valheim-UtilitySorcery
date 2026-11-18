@@ -14,7 +14,7 @@ namespace ReddeqsUtilitySorcery.UI
         private GameObject overlay;
         private CanvasGroup backgroundFade;
         private RawImage preview;
-        private Camera worldCamera;
+        private Camera worldCamera, nativeCamera;
         private RenderTexture target;
         private GameObject cameraRoot;
         private Vector3 eyePosition, worldPosition;
@@ -85,6 +85,7 @@ namespace ReddeqsUtilitySorcery.UI
                 TrancePlayerFocus.DiveSeconds);
             eyePosition = entrance.EyePosition;
             eyeRotation = Quaternion.Euler(0f, entrance.InitialYaw, 0f);
+            nativeCamera = original;
             worldPosition = original.transform.position;
             worldRotation = original.transform.rotation;
             worldFov = original.fieldOfView;
@@ -147,6 +148,15 @@ namespace ReddeqsUtilitySorcery.UI
 
         private void RenderPreview(float elapsed)
         {
+            // Input is released immediately on closing Trance. Follow the
+            // latest native camera target so looking or moving during the
+            // reverse flight does not cause a snap on the final frame.
+            if (nativeCamera)
+            {
+                worldPosition = nativeCamera.transform.position;
+                worldRotation = nativeCamera.transform.rotation;
+                worldFov = nativeCamera.fieldOfView;
+            }
             float depth = TrancePlayerFocus.ExitCameraDepth(entryElapsed, elapsed);
             worldCamera.transform.SetPositionAndRotation(
                 Vector3.Lerp(worldPosition, eyePosition, depth),
@@ -211,7 +221,8 @@ namespace ReddeqsUtilitySorcery.UI
         private void Cleanup()
         {
             ReleaseTexture();
-            if (worldCamera) worldCamera = null;
+            worldCamera = null;
+            nativeCamera = null;
             if (cameraRoot) { Destroy(cameraRoot); cameraRoot = null; }
         }
 
