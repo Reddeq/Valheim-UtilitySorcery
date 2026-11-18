@@ -35,7 +35,7 @@ namespace ReddeqsUtilitySorcery.UI
         private string expandedGroup, closingGroup;
         private float openedAt, closedAt, enteredAt;
         private int hovered = -1, lastCaption = -2;
-        private bool cursorCaptured, previousVisibility;
+        private bool cursorCaptured, previousVisibility, previouslyHadLinks;
         private CursorLockMode previousLock;
 
         internal bool HasExpandedGroup => expandedGroup != null;
@@ -233,7 +233,9 @@ namespace ReddeqsUtilitySorcery.UI
                 lastCaption = hovered;
                 caption.text = hovered < 0 ? "" : Name(nodes[hovered]);
             }
-            threads.SetVerticesDirty();
+            bool hasLinks = expandedGroup != null || closingGroup != null;
+            if (hasLinks || previouslyHadLinks) threads.SetVerticesDirty();
+            previouslyHadLinks = hasLinks;
         }
 
         private string Name(TranceAstralNode node)
@@ -545,7 +547,13 @@ namespace ReddeqsUtilitySorcery.UI
             var screen = TranceAstralLayout.Project(node.Yaw, node.Pitch,
                 0f, 0f, size.x, size.y, out depth);
             float unit = Scale(size);
-            return new Vector2(FieldCenter(size) + screen.x * unit * .82f,
+            float fieldWidth = size.x - 470f * DockScale(size) - 26f;
+            float halfField = Mathf.Max(140f, fieldWidth * .5f - 90f * unit);
+            float center = FieldCenter(size);
+            // The fourth and later registered powers must not disappear
+            // behind the classic info panel or beyond the left edge.
+            return new Vector2(Mathf.Clamp(center + screen.x * unit * .82f,
+                    center - halfField, center + halfField),
                 screen.y * unit * .77f);
         }
     }

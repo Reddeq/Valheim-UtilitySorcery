@@ -105,6 +105,12 @@ internal static class TranceAstralChecks
             TranceAstral2DLayout.RootHome(nodes[0], screen2D).y >
             TranceAstral2DLayout.RootHome(nodes[1], screen2D).y,
             "2.5D projection reserves the right panel and retains Mark elevation");
+        var rightmost = new TranceAstralNode(TranceAstralKind.Ability,
+            "fourth", null, null, 0, "fourth", 56f, 4f, 112f, false, false);
+        float field = screen2D.x - 470f * TranceAstral2DLayout.DockScale(screen2D) - 26f;
+        check(TranceAstral2DLayout.RootHome(rightmost, screen2D).x <
+            TranceAstral2DLayout.FieldCenter(screen2D) + field * .5f,
+            "wide rune arcs stay clear of the classic information panel");
         check(TranceAstral2DLayout.Scale(new Vector2(1280f, 720f)) <
             TranceAstral2DLayout.Scale(screen2D),
             "2.5D rune composition scales down for smaller windows");
