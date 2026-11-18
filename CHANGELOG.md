@@ -1,5 +1,9 @@
 # Changelog / Изменения
 
+## 0.13.0 — UI Beautification Project
+
+- Trance UI changes, more to come.
+
 ## 0.12.3 — Progression rebalance
 
 - Changes to new slots and modifiers costs.
