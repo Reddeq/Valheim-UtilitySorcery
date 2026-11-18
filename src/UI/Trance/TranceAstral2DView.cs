@@ -478,8 +478,10 @@ namespace ReddeqsUtilitySorcery.UI
                 if (parent < 0) continue;
                 var child = seals[i];
                 var source = seals[parent];
-                bool active = nodes[i].Kind == TranceAstralKind.Modifier &&
-                    nodes[i].Active;
+                // An equipped ability energizes the Mark -> slot tether,
+                // even when that slot is not the currently selected hotbar slot.
+                // The slot's hue already comes from its assigned ability.
+                bool active = TranceAstral2DLayout.GlowingTether(nodes[i]);
                 float brightness = TranceAstralLayout.ThreadBrightness(active, time, i);
                 float alpha = Mathf.Min(child.Alpha, source.Alpha) * brightness;
                 if (alpha < .01f) continue;
@@ -527,6 +529,13 @@ namespace ReddeqsUtilitySorcery.UI
 
     internal static class TranceAstral2DLayout
     {
+        // The selected hotbar slot and a populated slot are different states:
+        // every populated, unlocked slot needs an illuminated Mark connection.
+        internal static bool GlowingTether(TranceAstralNode node) =>
+            node != null && (node.Kind == TranceAstralKind.Modifier && node.Active ||
+                node.Kind == TranceAstralKind.Slot &&
+                TranceAstralLayout.SlotRuneAbility(node) != null);
+
         internal static float DockScale(Vector2 size) =>
             Mathf.Clamp(Mathf.Min(1f, (size.y - 42f) / 860f,
                 size.x * .34f / 470f), .48f, 1f);

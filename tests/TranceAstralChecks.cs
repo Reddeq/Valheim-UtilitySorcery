@@ -89,6 +89,20 @@ internal static class TranceAstralChecks
             null, null, 2, 2, null, 13, -28, 67, true, false);
         var lockedSlot = new TranceAstralNode(TranceAstralKind.Slot,
             null, null, -3, 3, null, 26, -28, 67, false, false, "shift");
+        var assignedButNotSelected = new TranceAstralNode(TranceAstralKind.Slot,
+            null, null, 2, 2, null, 13, -28, 67, true, false, "telekinesis");
+        var emptyButSelected = new TranceAstralNode(TranceAstralKind.Slot,
+            null, null, 2, 2, null, 13, -28, 67, true, true);
+        check(TranceAstral2DLayout.GlowingTether(assignedSlot) &&
+            TranceAstral2DLayout.GlowingTether(assignedButNotSelected),
+            "every populated slot illuminates its Mark connection regardless of selected slot");
+        check(!TranceAstral2DLayout.GlowingTether(emptySlot) &&
+            !TranceAstral2DLayout.GlowingTether(emptyButSelected) &&
+            !TranceAstral2DLayout.GlowingTether(lockedSlot),
+            "empty and locked slots retain subdued Mark connections");
+        check(TranceAstral2DLayout.GlowingTether(nodes[2]) &&
+            !TranceAstral2DLayout.GlowingTether(editedState[2]),
+            "existing active modifier tether behavior is unchanged");
         var previouslyEmptySlot = new TranceAstralNode(TranceAstralKind.Slot,
             null, null, 1, 1, null, 0, -28, 67, true, true);
         check(!TranceAstralLayout.SameSceneNodes(
