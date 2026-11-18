@@ -76,6 +76,8 @@ internal static class Program
         { DreamVeilCloudChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-veil")
         { DreamVeilChecks.Run(Check); DreamNavigationChecks.Tracking(Check); DreamNavigationChecks.Caps(Check); DreamLayoutCompatibilityChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--dream-isolation")
+        { DreamEntityIsolationChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-restrictions")
         { DreamGameplayRestrictionChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-navigation")
@@ -205,6 +207,7 @@ internal static class Program
             DreamCatalogChecks.Run(Check);
             DreamRoomExpansionChecks.Run(Check);
             DreamRegionAllocatorChecks.Run(Check);
+        DreamEntityIsolationChecks.Run(Check);
 #if DREAM_DIAGNOSTICS
             DreamTraversalGridChecks.Run(Check);
 #endif

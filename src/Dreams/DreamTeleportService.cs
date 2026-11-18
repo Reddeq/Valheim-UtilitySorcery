@@ -68,6 +68,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             if (!PlayerAuthority.IsLocalOwner(player)) return false;
             Protect(player);
+            // Snapshot nearby owned companions before the player leaves the ordinary world.
+            if (toRoom && DreamRunManager.Current?.RunId != null)
+                DreamEntityIsolation.CaptureNearby(player);
             FinishProfile("retargeted");
             Target = target;
             Room = room;

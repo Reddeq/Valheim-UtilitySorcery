@@ -78,6 +78,7 @@ namespace ReddeqsUtilitySorcery.Core
             public const string Seed = "reddeq.utilitysorcery.zdo.dream.seed";
             public const string Origin = "reddeq.utilitysorcery.zdo.dream.origin";
             public const string Permit = "reddeq.utilitysorcery.zdo.dream.permit";
+            public const string LastOrdinaryPosition = "reddeq.utilitysorcery.zdo.dream.last_ordinary_position.v1";
             public const string Layout = "reddeq.utilitysorcery.zdo.dream.layout";
             public const string Content = "reddeq.utilitysorcery.zdo.dream.content";
             public const string Enemy = "reddeq.utilitysorcery.zdo.dream.enemy.v1";

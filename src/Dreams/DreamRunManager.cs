@@ -83,6 +83,22 @@ namespace ReddeqsUtilitySorcery.Dreams
             && room.Data.GetInt(DreamFloorManager.RevisionTag, 0) == run.revision && Inside(player.transform.position, 2);
         internal bool Inside(Vector3 point, float margin = 0) => run?.layout != null
             && run.layout.bounds.Contains(DreamFloorPlanner.Sub(point,run.region),margin);
+        // The NPC's network owner may be on the server rather than the sleeping player's client.
+        internal bool TryOrdinaryOriginAt(Vector3 position, out Vector3 origin)
+        {
+            origin = Vector3.positiveInfinity;
+            bool Match(DreamRun candidate) => candidate != null
+                && Mathf.Abs(position.x - candidate.region.x) <= DreamFloorPlanner.RegionHalfSize + 32
+                && Mathf.Abs(position.z - candidate.region.z) <= DreamFloorPlanner.RegionHalfSize + 32
+                && Mathf.Abs(position.y - candidate.region.y) <= 52;
+            if (Match(run) && DreamTeleportService.Ordinary(run.origin))
+            { origin = run.origin; return true; }
+            if (ZNet.instance && ZNet.instance.IsServer() && server?.Store != null)
+                foreach (var candidate in server.Store.Journal.runs)
+                    if (Match(candidate) && DreamTeleportService.Ordinary(candidate.origin))
+                    { origin = candidate.origin; return true; }
+            return false;
+        }
         internal void UseExit(bool next,ZDOID root, DreamWakeTotem totem = null, DreamCandle candle = null)
         {
             if (!CanUseContent) return;
@@ -286,6 +302,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             DreamArenaValidationCache.Clear();
             DreamCombatState.Clear();
             DreamLayoutValidationCache.Clear();
+            DreamEntityIsolation.Clear();
             loadProfile?.Finish(false); loadProfile = null;
             DreamAtmosphereController.RestoreCurrent();
             bedEntry.Stop();
