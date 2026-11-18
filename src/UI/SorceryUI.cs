@@ -1,4 +1,5 @@
 using System;
+using BepInEx;
 using BepInEx.Logging;
 using Jotunn.Managers;
 using ReddeqsUtilitySorcery.Abilities;
