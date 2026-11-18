@@ -60,6 +60,9 @@
       <Private>false</Private>
     </Reference>
     <EmbeddedResource Include="assets/vfx/surfaceglow" LogicalName="ReddeqsUtilitySorcery.Assets.surfaceglow" />
+    <!-- Built in the bundled Unity project with tools/BuildTranceFog.ps1.
+         Missing bundle is safe: animated normal text remains readable. -->
+    <EmbeddedResource Include="assets/ui/trance/trancefog" LogicalName="ReddeqsUtilitySorcery.Assets.trancefog" Condition="Exists('assets/ui/trance/trancefog')" />
     <Reference Include="UnityEngine.AssetBundleModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.AssetBundleModule.dll</HintPath>
       <Private>false</Private>

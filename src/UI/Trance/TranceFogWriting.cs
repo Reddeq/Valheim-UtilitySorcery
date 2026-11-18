@@ -1,0 +1,286 @@
+using System;
+using System.IO;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ReddeqsUtilitySorcery.UI
+{
+    // Lightweight GPU reveal + three drifting UI groups.
+    // No vertex effects, text outlines, extra cameras or per-letter objects.
+    // If the optional Unity-built shader bundle is not available, the panel
+    // still has a readable CanvasGroup reveal and gentle movement.
+    internal sealed class TranceFogWriting : MonoBehaviour
+    {
+        internal const float RevealSeconds = .68f;
+        internal const float HoverPeriod = 7.4f;
+        private static readonly int RevealId = Shader.PropertyToID("_Reveal");
+        private static readonly int ModeId = Shader.PropertyToID("_Mode");
+        private static readonly int NoiseId = Shader.PropertyToID("_NoiseTex");
+        private RectTransform detailsViewport, actions, balance;
+        private Vector2 detailsOrigin, actionsOrigin, balanceOrigin;
+        private CanvasGroup panelGroup;
+        private Material material, outgoingMaterial;
+        private RectTransform outgoingDetails, outgoingActions;
+        private float outgoingAt = -1f;
+        private CanvasGroup outgoingDetailsGroup, outgoingActionsGroup;
+        private Texture2D noise;
+        private AssetBundle shaderBundle;
+        private Shader shader;
+        private float started, entryOpacity, reveal;
+        private bool disposed, entryStarted;
+        private Effects.TranceMistVfx mist;
+        internal Shader FogShader => shader;
+        internal Texture2D FogNoise => noise;
+
+        internal static float Revealed(float elapsed) =>
+            Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / RevealSeconds));
+
+        internal static Vector2 Drift(float time, float phase, float horizontal, float vertical) =>
+            new Vector2(Mathf.Sin(time * (2f * Mathf.PI / HoverPeriod) + phase) * horizontal,
+                Mathf.Sin(time * (2f * Mathf.PI / (HoverPeriod * 1.31f)) + phase * 1.7f) * vertical);
+
+        internal void Initialize(CanvasGroup group)
+        {
+            panelGroup = group;
+            started = Time.unscaledTime;
+            // This optional shader is shipped as a Unity-built AssetBundle.
+            // A raw ShaderLab source file is NOT a runtime shader.
+            try
+            {
+                var bytes = ReadShaderBytes();
+                if (bytes == null) return;
+                shaderBundle = AssetBundle.LoadFromMemory(bytes);
+                if (!shaderBundle) return;
+                var loaded = shaderBundle.LoadAllAssets<Shader>();
+                shader = loaded != null && loaded.Length > 0 ? loaded[0] : null;
+                if (!shader || !shader.isSupported)
+                {
+                    shader = null;
+                    return;
+                }
+                noise = CreateNoise();
+                material = new Material(shader) { name = "TranceFogWritingText" };
+                material.SetTexture(NoiseId, noise);
+                material.SetFloat(ModeId, 0f);
+                material.SetFloat(RevealId, 0f);
+                outgoingMaterial = new Material(material) { name = "TranceFogOutgoingText" };
+                outgoingMaterial.SetFloat(RevealId, 1f);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Utility Sorcery: fog text shader unavailable; " +
+                    "using ordinary animated text. " + e.Message);
+                shader = null;
+                if (material) Destroy(material);
+                material = null;
+                if (noise) Destroy(noise);
+                noise = null;
+                if (shaderBundle) shaderBundle.Unload(false);
+                shaderBundle = null;
+            }
+        }
+
+        private static byte[] ReadShaderBytes()
+        {
+            var folder = Path.GetDirectoryName(typeof(TranceFogWriting).Assembly.Location);
+            var external = Path.Combine(folder, "assets", "ui", "trance", "trancefog");
+            if (File.Exists(external)) return File.ReadAllBytes(external);
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(
+                "ReddeqsUtilitySorcery.Assets.trancefog"))
+            {
+                if (stream == null) return null;
+                using (var memory = new MemoryStream())
+                {
+                    stream.CopyTo(memory);
+                    return memory.ToArray();
+                }
+            }
+        }
+
+        private static Texture2D CreateNoise()
+        {
+            const int size = 64;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false, true)
+            {
+                name = "TranceFogNoise64",
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color32[size * size];
+            var rng = new System.Random(71082);
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                byte v = (byte)rng.Next(0, 256);
+                pixels[i] = new Color32(v, v, v, 255);
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        internal void Attach(RectTransform viewport, RectTransform actionArea, RectTransform balanceArea,
+            Effects.TranceMistVfx mistEffect)
+        {
+            detailsViewport = viewport;
+            actions = actionArea;
+            balance = balanceArea;
+            mist = mistEffect;
+            if (mist) mist.ConfigureTextClearing(shader, noise,
+                (RectTransform)transform);
+        }
+
+        internal void Register(Text text)
+        {
+            if (!text) return;
+            text.color = Color.Lerp(text.color, new Color(.88f, .94f, 1f, 1f), .90f);
+            if (material) text.material = material;
+        }
+
+        internal void SetRestPositions()
+        {
+            if (detailsViewport) detailsOrigin = detailsViewport.anchoredPosition;
+            if (actions) actionsOrigin = actions.anchoredPosition;
+            if (balance) balanceOrigin = balance.anchoredPosition;
+        }
+
+        // Move old page children into two short-lived noninteractive layers.
+        // No text objects or glyph meshes are cloned. A second copy of the
+        // same lightweight GPU material dissolves them during the crossfade.
+        internal void CaptureOutgoing(RectTransform details, RectTransform actionsArea)
+        {
+            ClearOutgoing();
+            if (!details || !actionsArea || details.childCount + actionsArea.childCount == 0)
+                return;
+            outgoingDetails = MoveChildrenToOutgoing(details, out outgoingDetailsGroup);
+            outgoingActions = MoveChildrenToOutgoing(actionsArea, out outgoingActionsGroup);
+            outgoingAt = Time.unscaledTime;
+            if (outgoingMaterial)
+                outgoingMaterial.SetFloat(RevealId, 1f);
+        }
+
+        private RectTransform MoveChildrenToOutgoing(RectTransform source,
+            out CanvasGroup group)
+        {
+            var holder = new GameObject("OutgoingGhostWriting",
+                typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
+            holder.gameObject.layer = source.gameObject.layer;
+            holder.SetParent(source.parent, false);
+            holder.anchorMin = source.anchorMin;
+            holder.anchorMax = source.anchorMax;
+            holder.pivot = source.pivot;
+            holder.sizeDelta = source.sizeDelta;
+            holder.anchoredPosition = source.anchoredPosition;
+            holder.SetSiblingIndex(source.GetSiblingIndex() + 1);
+            group = holder.GetComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            for (int i = source.childCount - 1; i >= 0; i--)
+            {
+                var child = source.GetChild(i);
+                child.SetParent(holder, false);
+            }
+            if (outgoingMaterial)
+                foreach (var t in holder.GetComponentsInChildren<Text>(true))
+                    t.material = outgoingMaterial;
+            return holder;
+        }
+
+        private void ClearOutgoing()
+        {
+            outgoingAt = -1f;
+            if (outgoingDetails)
+            {
+                outgoingDetails.gameObject.SetActive(false);
+                Destroy(outgoingDetails.gameObject);
+            }
+            if (outgoingActions)
+            {
+                outgoingActions.gameObject.SetActive(false);
+                Destroy(outgoingActions.gameObject);
+            }
+            outgoingDetails = outgoingActions = null;
+            outgoingDetailsGroup = outgoingActionsGroup = null;
+        }
+
+        internal void Pulse()
+        {
+            started = Time.unscaledTime;
+            reveal = 0f;
+            ApplyReveal();
+        }
+
+        internal void SetEntryOpacity(float alpha)
+        {
+            alpha = Mathf.Clamp01(alpha);
+            if (!entryStarted && alpha > .001f)
+            {
+                entryStarted = true;
+                Pulse();
+            }
+            if (Mathf.Abs(entryOpacity - alpha) < .0001f) return;
+            entryOpacity = alpha;
+            ApplyReveal();
+        }
+
+        private void ApplyReveal()
+        {
+            if (!panelGroup) return;
+            if (material)
+            {
+                material.SetFloat(RevealId, reveal);
+                // The shader dissolves glyphs; CanvasGroup only handles
+                // the initial dive/overall visibility and input blocking.
+                panelGroup.alpha = entryOpacity;
+            }
+            else panelGroup.alpha = entryOpacity * reveal;
+            panelGroup.blocksRaycasts = panelGroup.interactable =
+                entryOpacity > .98f && reveal > .97f;
+            if (mist) mist.SetTextClearing(entryOpacity * reveal);
+        }
+
+        private void Update()
+        {
+            if (disposed) return;
+            if (outgoingAt >= 0f)
+            {
+                float remaining = 1f - Revealed((Time.unscaledTime - outgoingAt) * 1.75f);
+                if (outgoingMaterial) outgoingMaterial.SetFloat(RevealId, remaining);
+                if (outgoingDetailsGroup)
+                    outgoingDetailsGroup.alpha = outgoingMaterial ? 1f : remaining;
+                if (outgoingActionsGroup)
+                    outgoingActionsGroup.alpha = outgoingMaterial ? 1f : remaining;
+                if (remaining <= .001f) ClearOutgoing();
+            }
+            float next = Revealed(Time.unscaledTime - started);
+            if (!Mathf.Approximately(reveal, next))
+            {
+                reveal = next;
+                ApplyReveal();
+            }
+
+            // Three entire UI islands drift without changing glyph meshes.
+            float time = Time.unscaledTime;
+            if (detailsViewport)
+                detailsViewport.anchoredPosition = detailsOrigin +
+                    Drift(time, .2f, 1.6f, 2.1f);
+            if (actions)
+                actions.anchoredPosition = actionsOrigin +
+                    Drift(time, 2.5f, .55f, .7f);
+            if (balance)
+                balance.anchoredPosition = balanceOrigin +
+                    Drift(time, 4.1f, .9f, 1.2f);
+        }
+
+        private void OnDestroy()
+        {
+            disposed = true;
+            ClearOutgoing();
+            if (mist) mist.ClearTextClearing();
+            if (outgoingMaterial) Destroy(outgoingMaterial);
+            if (material) Destroy(material);
+            if (noise) Destroy(noise);
+            if (shaderBundle) shaderBundle.Unload(false);
+        }
+    }
+}

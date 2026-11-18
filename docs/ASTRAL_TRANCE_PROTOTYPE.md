@@ -18,9 +18,10 @@ their parent; one `Graphic` mesh draws thin curved, moving energy threads,
 brightening only enabled modifiers. Slot icons resolve to assigned ability runes.
 Nodes are reused across selections and updated in place on progression changes.
 
-The right side deliberately uses `TranceInfoPanelView` in **classic**
-mode with the original framed panel, native text and normal buttons.
-`TranceAstralGlyphIgnition` is not instantiated for the new UI.
+The right side reuses `TranceInfoPanelView` and its **original progression
+actions**, now as frameless pale fog writing. The optional GPU dissolve is
+available through a built shader bundle; a soft CanvasGroup fade is the
+no-bundle fallback. `TranceAstralGlyphIgnition` is not instantiated.
 All original progression/purchase/assignment handlers and server validation
 remain in `SorceryUI`; only representation changes.
 
@@ -31,6 +32,63 @@ the rune field. The classic Trance is still selected by the original local
 
 The old `TranceAstralView` 3D implementation remains in source for historical
 reference but is no longer instantiated by `SorceryUI`.
+
+## Fog writing prototype (GPU reveal + drifting text)
+
+The 2.5D trance no longer displays the carved classic panel. Instead it
+keeps **all the same progression information and native UI actions** as
+before, but renders them as readable pale writing directly over the fog.
+
+- **Compiled shader path**: `unity/Reddeq-UtilitySorceryAssets/Assets/TranceFog/TranceFogUI.shader`
+  implements one low-cost UI texture pass. A static 64x64 noise texture
+  dissolves the existing text pixels over ~0.68 seconds. A second shader
+  mode softly reduces opacity of the six *existing* drifting fog layers
+  around the writing. No per-glyph `BaseMeshEffect`, `Outline` or `Shadow`
+  is installed; the legacy `TranceAstralGlyphIgnition` remains unused.
+- **Motion**: only the details viewport, action group and fragment balance
+  drift independently by a few pixels with long sinusoidal periods.
+  Buttons' visual surfaces and hit targets move together.
+- **Switching pages**: the old text/buttons are briefly reparented into
+  non-interactive dissolving layers (not cloned); new writing emerges
+  concurrently. These outgoing objects are destroyed after their fade.
+  The content's ScrollRect and regular purchase/assignment actions remain.
+- **GPU fallback**: if the compiled shader is absent or unsupported, the
+  interface still works with a CanvasGroup dissolve. A low-vertex-count
+  (`12x12` per existing cloud) mist mesh softly opens around the text.
+  It runs only while the opening is visible.
+- **Isolation**: the mist and constellation use separate UI Canvases;
+  there are no persistent additional render cameras or full-screen
+  RenderTextures for the writing.
+
+### Building the optional shader bundle
+
+ShaderLab source is **not** a runtime shader in Unity Player. Build the real
+AssetBundle once from the repository's Unity project (Unity version must
+match that project, with the Windows D3D11/Vulkan built-in pipeline):
+
+```powershell
+.\tools\BuildTranceFog.ps1 -UnityEditor "C:\Path\To\Unity\Editor\Unity.exe"
+# Then rebuild the DLL so the generated bundle is embedded in the assembly.
+.\build.ps1 -Configuration Debug
+```
+
+The builder writes `assets/ui/trance/trancefog`, embedded into
+`UtilitySorcery.dll` by the conditional project resource. No extra
+file is required in the Thunderstore package. The runtime can alternatively
+load `assets/ui/trance/trancefog` adjacent to the plugin DLL.
+
+### Manual visual/performance checks
+
+1. Enter Trance and confirm text and actions emerge only after the dive.
+   They should appear from the fog, with a faint opening behind them.
+2. Switch between Mark/abilities/modifiers repeatedly; old text dissolves
+   out while new text appears. Scroll and click actions during/after the
+   transition; stale buttons must not be clickable.
+3. Test disabling/removing the shader bundle: plain text still works and
+   the local fog opening remains visible.
+4. Check at 1080p, 720p, ultrawide, different GUI scales and localizations.
+5. Compare FPS, draw calls and GC allocations with the previous 2.5D build.
+   Avoid claiming performance parity until measured inside Valheim.
 
 ## Reverse exit dive
 

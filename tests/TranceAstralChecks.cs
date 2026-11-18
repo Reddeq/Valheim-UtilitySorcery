@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using ReddeqsUtilitySorcery.UI;
 using ReddeqsUtilitySorcery.Abilities;
 using ReddeqsUtilitySorcery.Progression;
+using ReddeqsUtilitySorcery.Effects;
 using UnityEngine;
 
 // Pure offline checks; the visual/input wiring requires a real Valheim client.
@@ -316,6 +317,20 @@ internal static class TranceAstralChecks
         var angledRune = TranceAstralView.RuneFacing(Vector3.zero, cameraSide);
         check(Vector3.Dot(angledRune * Vector3.back, cameraSide.normalized) > .999f,
             "rune stays front-facing while the camera orbits the player");
+        check(TranceFogWriting.Revealed(-1f) == 0f &&
+            TranceFogWriting.Revealed(TranceFogWriting.RevealSeconds) == 1f &&
+            TranceFogWriting.Revealed(.22f) > 0f &&
+            TranceFogWriting.Revealed(.22f) < 1f,
+            "fog writing reveals smoothly over a bounded GPU transition");
+        var drifting = TranceFogWriting.Drift(2.7f, .9f, 1.6f, 2.1f);
+        var driftingLater = TranceFogWriting.Drift(5.1f, .9f, 1.6f, 2.1f);
+        check(Mathf.Abs(drifting.x) <= 1.6f && Mathf.Abs(drifting.y) <= 2.1f &&
+            (drifting - driftingLater).sqrMagnitude > .001f,
+            "the whole writing block drifts gently without changing glyph geometry");
+        check(Mathf.Abs(TranceFogClearingImage.RemainingOpacity(0f, 1f) - .34f) < .001f &&
+            Mathf.Abs(TranceFogClearingImage.RemainingOpacity(2f, 1f) - 1f) < .001f &&
+            Mathf.Abs(TranceFogClearingImage.RemainingOpacity(0f, 0f) - 1f) < .001f,
+            "fog opening dims only the mist around writing and restores full opacity at rest");
         check(TrancePlayerFocus.DiveProgress(-1f) == 0f &&
             TrancePlayerFocus.DiveProgress(TrancePlayerFocus.DiveSeconds) == 1f,
             "astral camera smoothly dives from third-person position to the eyes");

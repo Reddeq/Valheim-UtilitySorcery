@@ -48,8 +48,13 @@ internal static class TranceAstralFunctionChecks
         check(Calls(Method(view, "Sync"), "TranceAstral2DView", "SameStructure"),
             "astral view reuses 2D Images instead of rebuilding them on selection");
         check(Calls(Method(ui, "Render"), "TranceInfoPanelView", ".ctor") &&
-            Calls(Method(ui, "Render"), "SorceryUI", "ShowInfo"),
-            "astral Trance uses the existing information/action renderer");
+            Calls(Method(ui, "Render"), "SorceryUI", "ShowInfo") &&
+            Calls(Method(ui, "Render"), "TranceInfoPanelView", "AttachFog"),
+            "2.5D uses the existing progression panel with GPU fog writing attached");
+        check(Calls(Method(panel, "StyleAstralText"), "TranceFogWriting", "Register") &&
+            Calls(Method(panel, "Begin"), "TranceFogWriting", "Pulse") &&
+            Calls(Method(panel, "Begin"), "TranceFogWriting", "CaptureOutgoing"),
+            "new ghost writing cross-dissolves existing UI objects without per-letter effects");
         check(Calls(Method(ui, "SelectAstralNode"), "SorceryUI", "AssignChosenAbility") &&
             Calls(Method(ui, "SelectAstralNode"), "SorceryUI", "Select"),
             "single-click rune selection preserves server-validated slot assignment");

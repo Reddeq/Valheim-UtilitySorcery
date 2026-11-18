@@ -197,10 +197,12 @@ namespace ReddeqsUtilitySorcery.UI
                 if (astralActive)
                 {
                     astral = new TranceAstral2DView(panel.transform, assets, playerFocus);
-                    // Keep the ordinary framed information panel and native text:
-                    // expensive per-glyph fog ignition is intentionally disabled.
+                    // The 2.5D panel writes directly on the fog using a
+                    // small GPU dissolve and slow drifting UI groups.
+                    // Never enable the old per-letter mesh ignition effect.
                     info = new TranceInfoPanelView(panel.transform, assets, Invoke, Close,
-                        docked2D: true);
+                        docked2D: true, fogText: true);
+                    info.AttachFog(mist);
                 }
                 else
                 {

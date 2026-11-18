@@ -9,8 +9,9 @@ namespace ReddeqsUtilitySorcery.UI
     internal sealed class TranceInfoPanelView
     {
         private readonly RectTransform root, details, actions, scrollbarTrack;
-        private readonly bool astral, docked2D;
+        private readonly bool astral, docked2D, fogText;
         private readonly TranceAstralTextFade textFade;
+        private readonly TranceFogWriting fogWriting;
         private readonly CanvasGroup dockedFade;
         private readonly ScrollRect scroll;
         private readonly Text notice, fragments;
@@ -22,11 +23,14 @@ namespace ReddeqsUtilitySorcery.UI
         private int actionCount => actionRows.Count;
         private string key;
         internal TranceInfoPanelView(Transform parent, TranceAssetRegistry assets,
-            Action<Action> invoke, Action close, bool astral = false, bool docked2D = false)
+            Action<Action> invoke, Action close, bool astral = false,
+            bool docked2D = false, bool fogText = false)
         {
             this.assets = assets; this.invoke = invoke;
             this.astral = astral; this.docked2D = docked2D;
+            this.fogText = fogText && docked2D;
             root = TranceWidgets.Rect(astral ? "AstralWritingOnMist" :
+                this.fogText ? "AstralFogWriting" :
                 docked2D ? "AstralClassicInfo" : "InformationPanel",
                 parent, (astral || docked2D) ? new Vector2(-26, 0) : new Vector2(490, 0),
                 new Vector2(470, 860));
@@ -37,6 +41,11 @@ namespace ReddeqsUtilitySorcery.UI
                 dockedFade = root.gameObject.AddComponent<CanvasGroup>();
                 dockedFade.alpha = 0f;
                 dockedFade.interactable = dockedFade.blocksRaycasts = false;
+                if (this.fogText)
+                {
+                    fogWriting = root.gameObject.AddComponent<TranceFogWriting>();
+                    fogWriting.Initialize(dockedFade);
+                }
             }
             if (astral)
             {
@@ -46,7 +55,7 @@ namespace ReddeqsUtilitySorcery.UI
                 textFade = root.gameObject.AddComponent<TranceAstralTextFade>();
                 textFade.Initialize(root.gameObject.AddComponent<CanvasGroup>());
             }
-            else
+            else if (!this.fogText)
             {
                 TranceWidgets.Image("StonePanel", root, Vector2.zero, root.sizeDelta, assets.Get("backgrounds/panel.png"), Color.white);
                 TranceWidgets.Image("CarvedFrame", root, Vector2.zero, root.sizeDelta, assets.Get("frames/panel.png"), Color.white);
@@ -75,18 +84,18 @@ namespace ReddeqsUtilitySorcery.UI
             details.anchorMin = details.anchorMax = details.pivot = new Vector2(0.5f, 1);
             scroll = viewport.gameObject.AddComponent<ScrollRect>(); scroll.viewport = viewport; scroll.content = details;
             scroll.horizontal = false; scroll.movementType = ScrollRect.MovementType.Clamped; scroll.scrollSensitivity = 32;
-            if (astral) scroll.inertia = false;
+            if (astral || this.fogText) scroll.inertia = false;
             // Reserve a separate strip inside the painted frame; dragging the thumb and
             // clicking the track use ScrollRect's native state, just like the mouse wheel.
             var track = TranceWidgets.Image("DetailsScrollbar", root, new Vector2(210, 110), new Vector2(10, 590),
-                null, astral ? Color.clear : new Color(0.16f, 0.14f, 0.1f, 0.95f));
+                null, (astral || this.fogText) ? Color.clear : new Color(0.16f, 0.14f, 0.1f, 0.95f));
             scrollbarTrack = track.rectTransform;
             track.raycastTarget = true;
             var slidingArea = TranceWidgets.Rect("SlidingArea", track.transform, Vector2.zero, Vector2.zero);
             TranceWidgets.Stretch(slidingArea);
             slidingArea.offsetMin = new Vector2(2, 2); slidingArea.offsetMax = new Vector2(-2, -2);
             var handle = TranceWidgets.Image("Handle", slidingArea, Vector2.zero, Vector2.zero, null,
-                astral ? new Color(.53f, .79f, .95f, .5f) : Color.white);
+                (astral || this.fogText) ? new Color(.53f, .79f, .95f, .5f) : Color.white);
             TranceWidgets.Stretch(handle.rectTransform); handle.raycastTarget = true;
             var scrollbar = track.gameObject.AddComponent<Scrollbar>();
             scrollbar.handleRect = handle.rectTransform; scrollbar.targetGraphic = handle;
@@ -97,7 +106,7 @@ namespace ReddeqsUtilitySorcery.UI
             colors.highlightedColor = new Color(0.82f, 0.71f, 0.49f);
             colors.pressedColor = new Color(0.95f, 0.85f, 0.64f);
             scrollbar.colors = colors;
-            if (astral)
+            if (astral || this.fogText)
             {
                 colors.normalColor = new Color(.56f, .78f, 1f, .45f);
                 colors.highlightedColor = new Color(.78f, .89f, 1f, .8f);
@@ -134,13 +143,30 @@ namespace ReddeqsUtilitySorcery.UI
         internal void SetDockedReveal(float alpha)
         {
             if (!dockedFade) return;
+            if (fogWriting)
+            {
+                fogWriting.SetEntryOpacity(alpha);
+                return;
+            }
             dockedFade.alpha = Mathf.Clamp01(alpha);
             dockedFade.blocksRaycasts = dockedFade.interactable = alpha > .98f;
         }
 
+        internal void AttachFog(Effects.TranceMistVfx mist)
+        {
+            if (fogWriting)
+                fogWriting.Attach(scroll.viewport, actions, (RectTransform)fragments.transform.parent, mist);
+        }
+
         private void StyleAstralText(Text text, bool accent = false)
         {
-            if (!astral || !text) return;
+            if (!text) return;
+            if (fogText)
+            {
+                fogWriting?.Register(text);
+                return;
+            }
+            if (!astral) return;
             // Pale, readable glyph cores over dense fog, never a panel.
             // UI shadows and outlines replicate vertices multiplicatively:
             // two Shadows + two Outlines inflated accent text to 100x its
@@ -168,8 +194,8 @@ namespace ReddeqsUtilitySorcery.UI
         private Button ActionButton(Transform parent, string token, Action action, bool enabled)
         {
             var button = TranceWidgets.Button(parent, token, action, enabled,
-                astral ? null : assets.Get("buttons/action.png"));
-            if (!astral) return button;
+                (astral || fogText) ? null : assets.Get("buttons/action.png"));
+            if (!astral && !fogText) return button;
             // Transparent hit area, but glowing letters: no rectangular button
             // background. Native Button/ScrollRect still handle mouse events.
             var hit = button.GetComponent<Image>();
@@ -190,14 +216,22 @@ namespace ReddeqsUtilitySorcery.UI
         }
         internal void Begin(string selectionKey, string message)
         {
-            if (key != selectionKey) { scroll.StopMovement(); details.anchoredPosition = Vector2.zero; }
-            if (astral && key != selectionKey) textFade.Pulse();
-            key = selectionKey; TranceWidgets.Clear(details); TranceWidgets.Clear(actions);
+            bool changed = key != selectionKey;
+            if (fogText && changed && key != null)
+                fogWriting.CaptureOutgoing(details, actions);
+            if (changed) { scroll.StopMovement(); details.anchoredPosition = Vector2.zero; }
+            if (astral && changed) textFade.Pulse();
+            if (fogText && changed) fogWriting.Pulse();
+            key = selectionKey;
+            // Captured children were reparented out of these containers;
+            // ordinary same-page updates still use the original clear path.
+            TranceWidgets.Clear(details);
+            TranceWidgets.Clear(actions);
             y = 0; actionRows.Clear(); notice.text = SorceryUI.Localize(message);
         }
         internal void Illustration(Sprite sprite, Color color)
         {
-            if (astral) { y = 8f; return; } // The actual rune is already floating in 3D.
+            if (astral || fogText) { y = 8f; return; } // Rune is already visible in the 2.5D constellation.
             var backdrop = TranceWidgets.Image("IllustrationSeal", details, new Vector2(0, -84), Vector2.one * 156, assets.Get("rings/carved.png"), TranceWidgets.Bronze);
             backdrop.rectTransform.anchorMin = backdrop.rectTransform.anchorMax = new Vector2(0.5f, 1);
             var glow = TranceWidgets.Image("IllustrationGlow", details, new Vector2(0, -84), new Vector2(245, 170), assets.Get("effects/glow.png"), new Color(color.r, color.g, color.b, 0.4f));
@@ -231,7 +265,7 @@ namespace ReddeqsUtilitySorcery.UI
         {
             var line = TranceWidgets.Image("Divider", details, new Vector2(0, -y),
                 new Vector2(400, 1), null,
-                astral ? new Color(.43f, .74f, .95f, .27f) : TranceWidgets.Bronze);
+                (astral || fogText) ? new Color(.43f, .74f, .95f, .27f) : TranceWidgets.Bronze);
             line.rectTransform.anchorMin = line.rectTransform.anchorMax = new Vector2(0.5f, 1); y += 20;
         }
         internal void Action(string token, Action action, bool enabled = true)
@@ -250,7 +284,7 @@ namespace ReddeqsUtilitySorcery.UI
             var row = TranceWidgets.Rect("MarkVisibility", actions, Vector2.zero, new Vector2(400, 44));
             actionRows.Add(row);
             var box = TranceWidgets.Image("Checkbox", row, new Vector2(-180, 0), new Vector2(28, 28),
-                null, astral ? Color.clear : new Color(0.24f, 0.2f, 0.14f));
+                null, (astral || fogText) ? Color.clear : new Color(0.24f, 0.2f, 0.14f));
             box.raycastTarget = true;
             var check = TranceWidgets.Image("Checked", box.transform, Vector2.zero, new Vector2(18, 18),
                 null, TranceWidgets.Bronze);
@@ -288,6 +322,7 @@ namespace ReddeqsUtilitySorcery.UI
                 actionRows[i].anchoredPosition =
                     new Vector2(0, TranceLayout.InfoActionY(i, actionCount) - actions.anchoredPosition.y);
             details.sizeDelta = new Vector2(400, Math.Max(height, y));
+            fogWriting?.SetRestPositions();
         }
     }
 }
