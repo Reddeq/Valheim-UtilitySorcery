@@ -12,8 +12,13 @@ namespace ReddeqsUtilitySorcery.UI
     // still has a readable CanvasGroup reveal and gentle movement.
     internal sealed class TranceFogWriting : MonoBehaviour
     {
-        internal const float RevealSeconds = .68f;
-        internal const float HoverPeriod = 7.4f;
+        // A visible, deliberate reveal; the old 0.68 s fade felt instant
+        // against the bright, moving mist. A short hold makes it readable.
+        internal const float RevealSeconds = 1.65f;
+        internal const float RevealDelay = .12f;
+        internal const float HoverPeriod = 8.6f;
+        internal static readonly Color BodyInk = new Color(.095f, .20f, .25f, 1f);
+        internal static readonly Color AccentInk = new Color(.045f, .145f, .20f, 1f);
         private static bool fallbackLogged;
         private static readonly int RevealId = Shader.PropertyToID("_Reveal");
         private static readonly int ModeId = Shader.PropertyToID("_Mode");
@@ -35,7 +40,14 @@ namespace ReddeqsUtilitySorcery.UI
         internal Texture2D FogNoise => noise;
 
         internal static float Revealed(float elapsed) =>
-            Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / RevealSeconds));
+            Mathf.SmoothStep(0f, 1f,
+                Mathf.Clamp01((elapsed - RevealDelay) / RevealSeconds));
+
+        // An entire block seems to rise out of the haze while fading in;
+        // no glyph transforms or vertex effects are involved.
+        internal static Vector2 ArrivalOffset(float progress, float x, float y) =>
+            new Vector2(x, y) * (1f - Mathf.SmoothStep(0f, 1f,
+                Mathf.Clamp01(progress)));
 
         internal static Vector2 Drift(float time, float phase, float horizontal, float vertical) =>
             new Vector2(Mathf.Sin(time * (2f * Mathf.PI / HoverPeriod) + phase) * horizontal,
@@ -147,10 +159,13 @@ namespace ReddeqsUtilitySorcery.UI
                 (RectTransform)transform);
         }
 
-        internal void Register(Text text)
+        internal void Register(Text text, bool accent = false)
         {
             if (!text) return;
-            text.color = Color.Lerp(text.color, new Color(.88f, .94f, 1f, 1f), .90f);
+            // The fog is pale grey/white in-game. Bright silver lettering
+            // becomes invisible on it, so use ink-dark blue-green instead.
+            // Keep accents just slightly deeper; avoid expensive outlines.
+            text.color = accent ? AccentInk : BodyInk;
             if (material) text.material = material;
         }
 
@@ -261,7 +276,9 @@ namespace ReddeqsUtilitySorcery.UI
             if (disposed) return;
             if (outgoingAt >= 0f)
             {
-                float remaining = 1f - Revealed((Time.unscaledTime - outgoingAt) * 1.75f);
+                // Exit overlaps the new page, but gives the old text enough
+                // time to visibly dissipate before being destroyed.
+                float remaining = 1f - Revealed((Time.unscaledTime - outgoingAt) * 1.55f);
                 if (outgoingMaterial) outgoingMaterial.SetFloat(RevealId, remaining);
                 if (outgoingDetailsGroup)
                     outgoingDetailsGroup.alpha = outgoingMaterial ? 1f : remaining;
@@ -276,17 +293,22 @@ namespace ReddeqsUtilitySorcery.UI
                 ApplyReveal();
             }
 
-            // Three entire UI islands drift without changing glyph meshes.
+            // Slow but perceptible motion: the descriptive page breathes
+            // ~12 px horizontally / ~10 px vertically. Controls barely move
+            // so their native click/hover targets remain predictable.
             float time = Time.unscaledTime;
             if (detailsViewport)
                 detailsViewport.anchoredPosition = detailsOrigin +
-                    Drift(time, .2f, 1.6f, 2.1f);
+                    Drift(time, .2f, 12f, 10f) +
+                    ArrivalOffset(reveal, 9f, -18f);
             if (actions)
                 actions.anchoredPosition = actionsOrigin +
-                    Drift(time, 2.5f, .55f, .7f);
+                    Drift(time, 2.5f, 2.5f, 2f) +
+                    ArrivalOffset(reveal, 3f, -6f);
             if (balance)
                 balance.anchoredPosition = balanceOrigin +
-                    Drift(time, 4.1f, .9f, 1.2f);
+                    Drift(time, 4.1f, 5f, 4f) +
+                    ArrivalOffset(reveal, 3f, -5f);
         }
 
         private void OnDestroy()

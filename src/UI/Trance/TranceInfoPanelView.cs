@@ -95,7 +95,8 @@ namespace ReddeqsUtilitySorcery.UI
             TranceWidgets.Stretch(slidingArea);
             slidingArea.offsetMin = new Vector2(2, 2); slidingArea.offsetMax = new Vector2(-2, -2);
             var handle = TranceWidgets.Image("Handle", slidingArea, Vector2.zero, Vector2.zero, null,
-                (astral || this.fogText) ? new Color(.53f, .79f, .95f, .5f) : Color.white);
+                this.fogText ? new Color(.23f, .42f, .48f, .75f) :
+                astral ? new Color(.53f, .79f, .95f, .5f) : Color.white);
             TranceWidgets.Stretch(handle.rectTransform); handle.raycastTarget = true;
             var scrollbar = track.gameObject.AddComponent<Scrollbar>();
             scrollbar.handleRect = handle.rectTransform; scrollbar.targetGraphic = handle;
@@ -108,9 +109,12 @@ namespace ReddeqsUtilitySorcery.UI
             scrollbar.colors = colors;
             if (astral || this.fogText)
             {
-                colors.normalColor = new Color(.56f, .78f, 1f, .45f);
-                colors.highlightedColor = new Color(.78f, .89f, 1f, .8f);
-                colors.pressedColor = Color.white;
+                colors.normalColor = this.fogText ? new Color(.21f, .4f, .47f, .7f) :
+                    new Color(.56f, .78f, 1f, .45f);
+                colors.highlightedColor = this.fogText ? new Color(.13f, .29f, .36f, .95f) :
+                    new Color(.78f, .89f, 1f, .8f);
+                colors.pressedColor = this.fogText ? new Color(.10f, .26f, .34f) :
+                    Color.white;
                 scrollbar.colors = colors;
             }
             scroll.verticalScrollbar = scrollbar;
@@ -163,7 +167,7 @@ namespace ReddeqsUtilitySorcery.UI
             if (!text) return;
             if (fogText)
             {
-                fogWriting?.Register(text);
+                fogWriting?.Register(text, accent);
                 return;
             }
             if (!astral) return;
@@ -206,10 +210,16 @@ namespace ReddeqsUtilitySorcery.UI
             StyleAstralText(label, true);
             button.targetGraphic = label;
             var colors = button.colors;
-            colors.normalColor = new Color(.75f, .88f, 1f);
-            colors.highlightedColor = new Color(1f, 1f, 1f);
-            colors.pressedColor = new Color(.4f, .8f, 1f);
-            colors.disabledColor = new Color(.43f, .5f, .57f, .55f);
+            // ColorTint multiplies the label's own color. Keep normal state
+            // white so the dark fog-writing ink stays high-contrast.
+            colors.normalColor = fogText ? Color.white :
+                new Color(.75f, .88f, 1f);
+            colors.highlightedColor = fogText ? new Color(.65f, .9f, 1f) :
+                Color.white;
+            colors.pressedColor = fogText ? new Color(.42f, .74f, .82f) :
+                new Color(.4f, .8f, 1f);
+            colors.disabledColor = fogText ? new Color(.6f, .69f, .73f, .7f) :
+                new Color(.43f, .5f, .57f, .55f);
             colors.fadeDuration = .17f;
             button.colors = colors;
             return button;
@@ -265,7 +275,8 @@ namespace ReddeqsUtilitySorcery.UI
         {
             var line = TranceWidgets.Image("Divider", details, new Vector2(0, -y),
                 new Vector2(400, 1), null,
-                (astral || fogText) ? new Color(.43f, .74f, .95f, .27f) : TranceWidgets.Bronze);
+                fogText ? new Color(.12f, .31f, .38f, .32f) :
+                astral ? new Color(.43f, .74f, .95f, .27f) : TranceWidgets.Bronze);
             line.rectTransform.anchorMin = line.rectTransform.anchorMax = new Vector2(0.5f, 1); y += 20;
         }
         internal void Action(string token, Action action, bool enabled = true)

@@ -45,8 +45,14 @@ before, but renders them as readable pale writing directly over the fog.
   mode softly reduces opacity of the six *existing* drifting fog layers
   around the writing. No per-glyph `BaseMeshEffect`, `Outline` or `Shadow`
   is installed; the legacy `TranceAstralGlyphIgnition` remains unused.
-- **Motion**: only the details viewport, action group and fragment balance
-  drift independently by a few pixels with long sinusoidal periods.
+- **Contrast (revision)**: pale/white text was unreadable against Valheim's
+  bright fog, so body text and headings now use deep cold blue-green ink,
+  while controls preserve a high-contrast dark normal state. Rune captions
+  and bottom hints are similarly darkened.
+- **Motion**: the detail viewport now drifts perceptibly (up to 12 px
+  horizontally / 10 px vertically); action buttons only move ~2.5 px
+  to preserve precise native hit targets. The new page also rises gently
+  from the fog during its longer 1.65 s reveal.
   Buttons' visual surfaces and hit targets move together.
 - **Switching pages**: the old text/buttons are briefly reparented into
   non-interactive dissolving layers (not cloned); new writing emerges

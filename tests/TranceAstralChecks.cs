@@ -318,15 +318,23 @@ internal static class TranceAstralChecks
         check(Vector3.Dot(angledRune * Vector3.back, cameraSide.normalized) > .999f,
             "rune stays front-facing while the camera orbits the player");
         check(TranceFogWriting.Revealed(-1f) == 0f &&
-            TranceFogWriting.Revealed(TranceFogWriting.RevealSeconds) == 1f &&
-            TranceFogWriting.Revealed(.22f) > 0f &&
-            TranceFogWriting.Revealed(.22f) < 1f,
-            "fog writing reveals smoothly over a bounded GPU transition");
-        var drifting = TranceFogWriting.Drift(2.7f, .9f, 1.6f, 2.1f);
-        var driftingLater = TranceFogWriting.Drift(5.1f, .9f, 1.6f, 2.1f);
-        check(Mathf.Abs(drifting.x) <= 1.6f && Mathf.Abs(drifting.y) <= 2.1f &&
-            (drifting - driftingLater).sqrMagnitude > .001f,
-            "the whole writing block drifts gently without changing glyph geometry");
+            TranceFogWriting.Revealed(TranceFogWriting.RevealDelay) == 0f &&
+            TranceFogWriting.Revealed(TranceFogWriting.RevealSeconds +
+                TranceFogWriting.RevealDelay) == 1f &&
+            TranceFogWriting.Revealed(.7f) > 0f &&
+            TranceFogWriting.Revealed(.7f) < 1f,
+            "fog writing has a noticeable 1.65s reveal after a brief hold");
+        var drifting = TranceFogWriting.Drift(2.7f, .9f, 12f, 10f);
+        var driftingLater = TranceFogWriting.Drift(5.1f, .9f, 12f, 10f);
+        check(Mathf.Abs(drifting.x) <= 12f && Mathf.Abs(drifting.y) <= 10f &&
+            (drifting - driftingLater).magnitude > 2f &&
+            TranceFogWriting.ArrivalOffset(0f, 9f, -18f).y == -18f &&
+            TranceFogWriting.ArrivalOffset(1f, 9f, -18f).sqrMagnitude < .001f,
+            "writing visibly floats and slowly arrives from within the mist");
+        check(TranceFogWriting.BodyInk.r < .2f &&
+            TranceFogWriting.BodyInk.g < .3f &&
+            TranceFogWriting.AccentInk.b < .3f,
+            "dark ghost ink stays legible on a white fog background");
         check(Mathf.Abs(TranceFogClearingImage.RemainingOpacity(0f, 1f) - .34f) < .001f &&
             Mathf.Abs(TranceFogClearingImage.RemainingOpacity(2f, 1f) - 1f) < .001f &&
             Mathf.Abs(TranceFogClearingImage.RemainingOpacity(0f, 0f) - 1f) < .001f,

@@ -58,7 +58,7 @@ namespace ReddeqsUtilitySorcery.UI
             threads.raycastTarget = false;
             threads.Attach(this);
 
-            caption = TranceWidgets.Text(root, "", 23, new Color(.88f, .93f, 1f));
+            caption = TranceWidgets.Text(root, "", 23, new Color(.09f, .21f, .27f));
             caption.alignment = TextAnchor.MiddleCenter;
             caption.rectTransform.anchorMin = caption.rectTransform.anchorMax =
                 caption.rectTransform.pivot = new Vector2(.5f, .5f);
@@ -66,7 +66,7 @@ namespace ReddeqsUtilitySorcery.UI
             caption.raycastTarget = false;
             hint = TranceWidgets.Text(root,
                 "LMB - Select   |   RMB - Back   |   Esc - Exit",
-                16, new Color(.77f, .86f, .94f, .8f));
+                16, new Color(.14f, .29f, .34f, .88f));
             hint.alignment = TextAnchor.MiddleCenter;
             hint.rectTransform.anchorMin = hint.rectTransform.anchorMax =
                 hint.rectTransform.pivot = new Vector2(.5f, .5f);
