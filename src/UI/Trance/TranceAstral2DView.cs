@@ -60,12 +60,16 @@ namespace ReddeqsUtilitySorcery.UI
 
             caption = TranceWidgets.Text(root, "", 23, new Color(.88f, .93f, 1f));
             caption.alignment = TextAnchor.MiddleCenter;
+            caption.rectTransform.anchorMin = caption.rectTransform.anchorMax =
+                caption.rectTransform.pivot = new Vector2(.5f, .5f);
             caption.rectTransform.sizeDelta = new Vector2(600, 42);
             caption.raycastTarget = false;
             hint = TranceWidgets.Text(root,
                 "LMB - Select   |   RMB - Back   |   Esc - Exit",
                 16, new Color(.77f, .86f, .94f, .8f));
             hint.alignment = TextAnchor.MiddleCenter;
+            hint.rectTransform.anchorMin = hint.rectTransform.anchorMax =
+                hint.rectTransform.pivot = new Vector2(.5f, .5f);
             hint.rectTransform.sizeDelta = new Vector2(620, 36);
             hint.raycastTarget = false;
         }
@@ -274,7 +278,7 @@ namespace ReddeqsUtilitySorcery.UI
             if (retractTime > .42f) { retractIndex = -1; closingGroup = null; }
             Vector2 mouse;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                root, Input.mousePosition, null, out mouse)) mouse = Vector2.zero;
+                root, UnityEngine.Input.mousePosition, null, out mouse)) mouse = Vector2.zero;
             // Far seals move less than the selected foreground seal.
             var parallax = new Vector2(mouse.x / Mathf.Max(1f, size.x) * 25f,
                 mouse.y / Mathf.Max(1f, size.y) * 15f);
@@ -363,7 +367,7 @@ namespace ReddeqsUtilitySorcery.UI
             if (!Application.isFocused) return -1;
             Vector2 mouse;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                root, Input.mousePosition, null, out mouse)) return -1;
+                root, UnityEngine.Input.mousePosition, null, out mouse)) return -1;
             float closest = float.MaxValue;
             int best = -1;
             for (int i = 0; i < seals.Count; i++)
