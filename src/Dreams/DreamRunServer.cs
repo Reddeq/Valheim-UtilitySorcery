@@ -18,7 +18,7 @@ namespace ReddeqsUtilitySorcery.Dreams
         private readonly HashSet<string> liveRuns = new HashSet<string>();
         private readonly Dictionary<string,(int revision,DreamPassageGraph graph)> navigation = new Dictionary<string,(int,DreamPassageGraph)>();
         private readonly Dictionary<long,float> passageRate = new Dictionary<long,float>();
-        private float nextOrphanSweep, nextEntryDiagnostic;
+        private float nextOrphanSweep, nextEntryDiagnostic, nextIsolationSweep;
         private long combatSequence;
         internal DreamWorldStore Store { get; private set; }
         internal DreamRunServer(Func<bool> debugEnabled, ManualLogSource log, ZRoutedRpc router)
@@ -80,6 +80,13 @@ namespace ReddeqsUtilitySorcery.Dreams
                         }
                     }
                 }
+            }
+            if (Time.realtimeSinceStartup >= nextIsolationSweep)
+            {
+                nextIsolationSweep = Time.realtimeSinceStartup + 2f;
+                foreach (var active in Store.Journal.runs)
+                    if (active.peer != 0 && (active.state == DreamRunState.Active || active.state == DreamRunState.Entering))
+                        Store.Floors.EvacuateForeignCharacters(active, Assignment(active));
             }
             if (Time.realtimeSinceStartup >= nextOrphanSweep)
             {

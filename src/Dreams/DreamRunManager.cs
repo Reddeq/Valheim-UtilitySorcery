@@ -196,6 +196,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                 router.Register<ZDOID>(SorceryRpcIds.DreamRun.EnemyDeath, server.EnemyDied);
                 router.Register<ZDOID>(SorceryRpcIds.DreamRun.EnemyDeathAck, DreamEnemyDeath.Acknowledge);
                 router.Register<ZPackage>(SorceryRpcIds.DreamRun.Reply, Receive);
+                router.Register<ZPackage>(SorceryRpcIds.DreamRun.IsolationReturn, DreamEntityIsolation.ReceiveReturn);
             }
             try
             {

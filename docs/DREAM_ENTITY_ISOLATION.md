@@ -1,40 +1,57 @@
-# Dream Entity Isolation (prototype)
+# Dream Entity Isolation (experimental)
 
-Universal **Character-level** guard for follower/creature mods. No VikingsForHire
-dependency, no NPC command changes, no un-taming, deletion or ownership transfer.
+Generic isolation for **networked Character entities**, independent of VikingsForHire.
 
-- Only network owners write NPC coordinates. Ordinary-world positions of nearby
-  Characters are sampled into `reddeq.utilitysorcery.zdo.dream.last_ordinary_position.v1`
-  when moving at least 3m, no faster than every 0.75s. A synchronous snapshot
-  occurs before entering a dream if the local peer owns the creature.
-- On `Character.CustomFixedUpdate`, a foreign Character crossing the allocator's
-  dream slot grid at 5000m is returned to its own stored ordinary-world position.
-  A valid `DreamSpawnScope` stamp exempts generated dream enemies and creatures.
-  Players are always exempt.
-- If the NPC's anchor is unavailable, use the ordinary origin of the matching
-  dream from local run or authoritative server journal. If neither exists,
-  **do not guess** a position or delete the NPC. Warn once every ten seconds.
-- Reset volatile sample throttles on world change; leave persisted ZDO data intact.
+## Mechanisms
 
-## Scope and limitations
+1. A Harmony prefix on `ZDO.SetPosition(Vector3)` refuses attempts to write
+   an untagged foreign Character inside a reserved dream slot. Player ZDOs and
+   valid run-stamped dream creatures are exempt. No foreign mod methods patched.
+2. On the NPC's owner, `Character.CustomFixedUpdate` restores its Transform
+   if a third-party teleport already moved it into the dream (including cases
+   where the ZDO write was vetoed). Whenever possible, the guard retains the
+   NPC's last observed ordinary position in its own ZDO.
+3. The **server** scans reserved zones during an active/entering run every 2 s
+   and immediately before `DreamFloorManager.CheckVacant`. This catches
+   objects created at dream coordinates (no SetPosition call) and abandoned
+   ZDOs whose Unity Character no longer exists. Only verified Character
+   prefabs are evacuated; other blockers still fail closed.
+4. The server restores the NPC's last ordinary position, falling back to the
+   matching dream's recorded ordinary origin if no previous NPC anchor exists.
+   The server moves the ZDO without stealing ownership, and sends a validated
+   RPC to a connected remote owner to move its Unity instance as well.
+   If no ordinary return point exists, it logs a warning and does **not**
+   delete, overwrite or teleport the entity to arbitrary coordinates.
+5. On world reset, only transient sampling/rate-limit dictionaries are cleared.
 
-This guards *networked Characters*, not all possible foreign GameObjects,
-items, vehicles or custom networking protocols. A mod that continuously
-teleports a follower after each fixed-update may cause repeated corrections.
-Unusual historical dream regions at nonstandard altitudes are not covered.
-Ownership migration and dedicated-server behavior require actual game tests.
+## Limits
 
-Automated policy/geometry checks:
+- This covers `Character` objects using native ZDOs, **not** modded items,
+  vehicles, or completely custom networking.
+- Nonstandard historical allocations outside the current grid are not guarded.
+- Mods that spawn NPCs directly in dreams may still briefly instantiate them
+  before the next server sweep, or repeatedly attempt the forbidden transition.
+- Native ZDO mutations from a different owner need in-game validation; neither
+  local Unity state nor remote ownership is modified destructively.
+- A stored ordinary-world position is not necessarily a traversable spot when
+  world terrain has changed. Take backups before testing on valuable worlds.
+
+## Log evidence (2026-11-18)
+
+`[DreamRun] ... Foreign network object occupies reserved dream instance:
+prefab=VNPC_Viking position=(-31.73, 5000.30, 38.42)`
+
+The same test log shows `Spawned VNPC_Viking` twice while a dream run
+was active. Thus a Character-only fixed-update guard was insufficient:
+native ZDO-level creation/movement must be handled before floor occupancy.
+
+## Tests
+
 `dotnet run --project tests/FrameworkChecks.csproj -- --dream-isolation`
-(requires locally installed game assemblies).
 
-## Manual verification
+Requires the installed Valheim, BepInEx, Jotunn DLLs as project references.
+Gameplay acceptance must cover: VikingsForHire following, NPC spawning while
+in a dream, floor transitions, wake, respawn, dream resume, client ownership
+migration and dedicated servers, plus other dream players and ordinary AI.
 
-With VikingsForHire and UtilitySorcery on all peers: hire NPCs; enter a
-dream beside them; check no companions in the dream; change floors; wake;
-verify original NPCs remain alive, owned, equipped and able to follow.
-Then test multiplayer/dedicated server, remote AI owner, repeated teleports,
-disconnect/rejoin, resume after restart, NPCs outside snapshot range and
-independent dreams. Test normal dream enemy AI, merchants/craftsmen and saves.
-
-**No in-game integration test has been run for this commit.**
+**This change has not yet been compiled or playtested in this environment.**

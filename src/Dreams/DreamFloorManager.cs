@@ -52,11 +52,27 @@ namespace ReddeqsUtilitySorcery.Dreams
                 if(DreamRunRules.BlocksRegion(assignment.player,occupant,zdo.GetString(RunTag,""),run))
                 {
                     if(DreamRegionOccupancy.IsTransientEffect(zdo,prefab))continue;
+                    // ZDO-only intruders do not execute Character.CustomFixedUpdate.
+                    // Recover foreign creatures before rejecting an otherwise
+                    // valid floor, retaining fail-closed behavior for other objects.
+                    var origin = Vector3.positiveInfinity;
+                    DreamRunManager.Current?.TryOrdinaryOriginAt(zdo.GetPosition(), out origin);
+                    if (DreamEntityIsolation.EvacuateZdo(zdo,prefab,origin)) continue;
                     blocker="prefab="+(prefab?prefab.name:zdo.GetPrefab().ToString())+" position="+zdo.GetPosition()+" occupant="+occupant;
                     return false;
                 }
             }
             return true;
+        }
+        internal void EvacuateForeignCharacters(DreamRun run, DreamAssignment assignment)
+        {
+            if (run == null || assignment == null || !DreamTeleportService.Ordinary(run.origin)) return;
+            foreach (var data in Nearby(assignment.position))
+            {
+                if (!Contains(assignment,data.GetPosition(),40)) continue;
+                var prefab = ZNetScene.instance.GetPrefab(data.GetPrefab());
+                DreamEntityIsolation.EvacuateZdo(data,prefab,run.origin);
+            }
         }
         private List<ZDO> Nearby(Vector3 point)
         {
