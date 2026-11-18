@@ -147,6 +147,9 @@ namespace ReddeqsUtilitySorcery.UI
             }
             for (int i = 0; i < nodes.Count; i++)
                 RefreshSeal(seals[i], nodes[i], registry);
+            // A language reload can keep the same hovered rune index.
+            // Invalidate cached hover captions even when geometry is unchanged.
+            lastCaption = -2;
             if (!same) UpdateVisuals();
             UpdateHighlights();
         }

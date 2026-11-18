@@ -37,8 +37,6 @@ namespace ReddeqsUtilitySorcery.UI
         private float started, entryOpacity, reveal;
         private bool disposed, entryStarted;
         private Effects.TranceMistVfx mist;
-        internal Shader FogShader => shader;
-        internal Texture2D FogNoise => noise;
 
         internal static float Revealed(float elapsed) =>
             Mathf.SmoothStep(0f, 1f,

@@ -58,8 +58,8 @@ namespace ReddeqsUtilitySorcery.UI
             scroll = viewport.gameObject.AddComponent<ScrollRect>(); scroll.viewport = viewport; scroll.content = details;
             scroll.horizontal = false; scroll.movementType = ScrollRect.MovementType.Clamped; scroll.scrollSensitivity = 32;
             scroll.inertia = false;
-            // Reserve a separate strip inside the painted frame; dragging the thumb and
-            // clicking the track use ScrollRect's native state, just like the mouse wheel.
+            // Keep the scrollbar's native click/drag strip outside the drifting text.
+            // The transparent track remains fully functional.
             var track = TranceWidgets.Image("DetailsScrollbar", root, new Vector2(210, 110), new Vector2(10, 590),
                 null, Color.clear);
             scrollbarTrack = track.rectTransform;
@@ -75,10 +75,6 @@ namespace ReddeqsUtilitySorcery.UI
             scrollbar.direction = Scrollbar.Direction.BottomToTop;
             scrollbar.navigation = new Navigation { mode = Navigation.Mode.None };
             var colors = scrollbar.colors;
-            colors.normalColor = new Color(0.6f, 0.5f, 0.33f);
-            colors.highlightedColor = new Color(0.82f, 0.71f, 0.49f);
-            colors.pressedColor = new Color(0.95f, 0.85f, 0.64f);
-            scrollbar.colors = colors;
             colors.normalColor = new Color(.21f, .4f, .47f, .7f);
             colors.highlightedColor = new Color(.13f, .29f, .36f, .95f);
             colors.pressedColor = new Color(.10f, .26f, .34f);
