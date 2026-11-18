@@ -14,6 +14,7 @@ namespace ReddeqsUtilitySorcery.UI
     {
         internal const float RevealSeconds = .68f;
         internal const float HoverPeriod = 7.4f;
+        private static bool fallbackLogged;
         private static readonly int RevealId = Shader.PropertyToID("_Reveal");
         private static readonly int ModeId = Shader.PropertyToID("_Mode");
         private static readonly int NoiseId = Shader.PropertyToID("_NoiseTex");
@@ -49,7 +50,17 @@ namespace ReddeqsUtilitySorcery.UI
             try
             {
                 var bytes = ReadShaderBytes();
-                if (bytes == null) return;
+                if (bytes == null)
+                {
+                    if (!fallbackLogged)
+                    {
+                        fallbackLogged = true;
+                        Debug.LogWarning("Utility Sorcery: TranceFog UI AssetBundle not built; "
+                            + "using safe CanvasGroup dissolve and low-poly mist clearing. "
+                            + "Run tools/BuildTranceFog.ps1 in Unity, then rebuild the DLL.");
+                    }
+                    return;
+                }
                 shaderBundle = AssetBundle.LoadFromMemory(bytes);
                 if (!shaderBundle) return;
                 var loaded = shaderBundle.LoadAllAssets<Shader>();
@@ -57,6 +68,12 @@ namespace ReddeqsUtilitySorcery.UI
                 if (!shader || !shader.isSupported)
                 {
                     shader = null;
+                    if (!fallbackLogged)
+                    {
+                        fallbackLogged = true;
+                        Debug.LogWarning("Utility Sorcery: TranceFog GPU shader unsupported; "
+                            + "using CanvasGroup/mesh fallback.");
+                    }
                     return;
                 }
                 noise = CreateNoise();
