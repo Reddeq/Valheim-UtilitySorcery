@@ -62,21 +62,32 @@ internal static class DreamAwakeningProgressionChecks
         SorceryProgression.Learn(data, AbilityIds.Telekinesis);
         foreach (string ability in new[] { AbilityIds.Shift, AbilityIds.Telekinesis })
         {
-            foreach (var pair in new[] { ("fourth", 1), ("second", 10), ("first", 100), ("third", 1000) })
+            foreach (var modifier in new[] { "fourth", "second", "first", "third" })
             {
+                const int price = 25;
                 long before = data.fragments;
-                check(DreamProgressionEconomy.ModifierCost(data, ability) == pair.Item2
-                    && DreamProgressionEconomy.BuyModifier(data, ability, pair.Item1)
-                    && data.fragments == before - pair.Item2 && data.learnedModifiers.Last().level == 0,
-                    "Modifier order price independent of identity: " + ability + "/" + pair.Item1 + "=" + pair.Item2);
+                check(DreamProgressionEconomy.ModifierCost(data, ability) == price
+                    && DreamProgressionEconomy.BuyModifier(data, ability, modifier)
+                    && data.fragments == before - price
+                    && data.learnedModifiers.Last().level == 0
+                    && data.learnedModifiers.Last().fragmentsSpent == price,
+                    "Fixed modifier price independent of identity: " + ability + "/" + modifier + "=25");
                 var saved = SorceryDataCodec.Serialize(data);
-                check(!DreamProgressionEconomy.BuyModifier(data, ability, pair.Item1) && SorceryDataCodec.Serialize(data) == saved, "Duplicate modifier purchase is free of side effects");
+                check(!DreamProgressionEconomy.BuyModifier(data, ability, modifier)
+                    && SorceryDataCodec.Serialize(data) == saved,
+                    "Duplicate modifier purchase is free of side effects");
             }
+            var full = SorceryDataCodec.Serialize(data);
+            check(DreamProgressionEconomy.ModifierCost(data, ability) == 0
+                && !DreamProgressionEconomy.BuyModifier(data, ability, "fifth")
+                && SorceryDataCodec.Serialize(data) == full,
+                "Modifier limit: a fifth purchase is rejected without spending fragments for " + ability);
         }
-        check(DreamProgressionEconomy.SlotCost(data) == 111 && DreamProgressionEconomy.BuySlot(data, 1)
-            && DreamProgressionEconomy.SlotCost(data) == 999 && !DreamProgressionEconomy.BuySlot(data, 1)
+        check(DreamProgressionEconomy.SlotCost(data) == 50 && DreamProgressionEconomy.BuySlot(data, 1)
+            && DreamProgressionEconomy.SlotCost(data) == 1000 && !DreamProgressionEconomy.BuySlot(data, 1)
             && DreamProgressionEconomy.BuySlot(data, 2) && !DreamProgressionEconomy.BuySlot(data, 3)
-            && data.slotFragmentsSpent == 1110 && data.slots.Count == 3, "Slot prices: 111, 999, maximum three and stale purchase rejected");
+            && data.slotFragmentsSpent == 1050 && data.slots.Count == 3,
+            "Slot prices: 50, 1000, maximum three and stale purchase rejected");
         check(rules.Quote(data, UpgradeKind.Capacity).Cost == 2 && rules.Purchase(data, UpgradeKind.Capacity, null, null, 1)
             && rules.Quote(data, UpgradeKind.Regeneration).Cost == 3 && rules.Purchase(data, UpgradeKind.Regeneration, null, null, 2)
             && rules.Quote(data, UpgradeKind.Capacity).Cost == 4, "Both Mark upgrades share one price ladder: 2, 3, 4");
