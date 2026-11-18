@@ -32,6 +32,21 @@ the rune field. The classic Trance is still selected by the original local
 The old `TranceAstralView` 3D implementation remains in source for historical
 reference but is no longer instantiated by `SorceryUI`.
 
+## Reverse exit dive
+
+Normal astral Trance exits (Esc, close button, or an ordinary access loss)
+now play a 0.9 s reverse flight. The first-person camera travels smoothly from
+the player's animated eyes toward the untouched GameCamera viewpoint, while
+its real-world image emerges from the fog. The original 2D constellation and
+classic information panel fade away. The preview camera and RenderTexture
+exist **only** during that brief exit; they are released when the full overlay
+is destroyed. Immediate shutdown (GUI replacement, component disable or
+scene teardown) skips the animation.
+
+The exit uses the original entrance easing and accommodates leaving while
+the entrance is still playing. UI input is released immediately as before,
+and a new Trance opening cancels any unfinished fading overlay.
+
 ## Acceptance in Valheim
 
 1. Enable `AstralPrototypeEnabled=true`, sit and enter Trance. Verify the
@@ -44,7 +59,12 @@ reference but is no longer instantiated by `SorceryUI`.
 4. Verify purchases, levels, all modifier toggles, assigning/clearing slots,
    debug actions, localization, scroll, right-click back and Esc close.
 5. Test 1920×1080, 1280×720, ultrawide and GUI scaling. Watch for panel overlap.
-6. Compare FPS and GC allocations before and after repeated selections,
+6. Press Esc or Close and watch the real-world camera move from the eyes
+   back to the ordinary third-person view, revealing the world through fog.
+   Check visual continuity, including early exit during the entrance.
+7. Close repeatedly or reopen before the reverse flight finishes. Verify
+   cleanup, input release, no additional cameras or RenderTextures left alive.
+8. Compare FPS and GC allocations before and after repeated selections,
    focus switches and multiple open/close cycles.
 
 Offline checks: `dotnet run --project tests/FrameworkChecks.csproj -c Debug -- --astral-trance`.

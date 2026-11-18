@@ -36,6 +36,12 @@ internal static class TranceAstralFunctionChecks
             method.Body.Instructions.Any(i => i.Operand is MethodReference call &&
                 call.DeclaringType.Name == targetType && call.Name == targetMethod);
 
+        var closeWithFade = ui.Methods.Single(m =>
+            m.Name == "Close" && m.Parameters.Count == 1);
+        var exit = mod.Types.Single(t => t.Name == "TranceExitDive");
+        check(Calls(closeWithFade, "TranceExitDive", "Begin") &&
+            Calls(Method(exit, "LateUpdate"), "TranceExitDive", "RenderPreview"),
+            "astral close starts an independent temporary reverse camera");
         check(Calls(Method(ui, "Render"), "TranceAstral2DView", ".ctor") &&
             !Calls(Method(ui, "Render"), "TranceAstralView", ".ctor"),
             "astral mode creates screen-space runes, never the old 3D rune scene");

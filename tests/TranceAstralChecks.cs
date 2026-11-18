@@ -319,6 +319,22 @@ internal static class TranceAstralChecks
         check(TrancePlayerFocus.DiveProgress(-1f) == 0f &&
             TrancePlayerFocus.DiveProgress(TrancePlayerFocus.DiveSeconds) == 1f,
             "astral camera smoothly dives from third-person position to the eyes");
+        check(Mathf.Abs(TrancePlayerFocus.ExitCameraDepth(.9f, 0f) - 1f) < .0001f &&
+            Mathf.Abs(TrancePlayerFocus.ExitCameraDepth(.9f, .9f)) < .0001f &&
+            TrancePlayerFocus.ExitCameraDepth(.9f, .45f) > 0f &&
+            TrancePlayerFocus.ExitCameraDepth(.9f, .45f) < 1f,
+            "exit dive travels backward from the eyes to the third-person viewpoint");
+        check(Mathf.Abs(TrancePlayerFocus.ExitCameraDepth(.35f, 0f) -
+            TrancePlayerFocus.DiveProgress(.35f)) < .0001f &&
+            TrancePlayerFocus.ExitCameraDepth(.35f, .9f) == 0f,
+            "leaving during entry reverses from the actual partial camera position");
+        check(TrancePlayerFocus.ExitWorldOpacity(.9f, 0f) == 0f &&
+            TrancePlayerFocus.ExitWorldOpacity(.9f, .9f) == 1f &&
+            TrancePlayerFocus.ExitWorldOpacity(.9f, .65f) >
+            TrancePlayerFocus.ExitWorldOpacity(.9f, .25f) &&
+            Mathf.Abs(TrancePlayerFocus.ExitWorldOpacity(.35f, 0f) -
+                TrancePlayerFocus.WorldViewOpacity(.35f)) < .0001f,
+            "exit image fades back in without an early-exit opacity jump");
         check(TranceAstralLayout.RuneArrival(0f, 0) == 0f &&
             TranceAstralLayout.RuneArrival(4f, 20) == 1f,
             "runes fly from the center and eventually reach their 3D destinations");

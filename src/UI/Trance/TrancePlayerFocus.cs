@@ -5,9 +5,9 @@ using UnityEngine.UI;
 
 namespace ReddeqsUtilitySorcery.UI
 {
-    // An isolated first-person astral camera, not a modified GameCamera.
-    // It renders only local rune geometry. The real world and avatar are
-    // excluded entirely, and the opaque trance fog hides the normal scene.
+    // Temporary first-person camera for the entrance dive. The active 2.5D
+    // Trance uses only a real-world preview for 0.9 seconds; the legacy 3D
+    // renderer path is retained for historical checks but not instantiated.
     internal sealed class TrancePlayerFocus : MonoBehaviour
     {
         internal const int VisualLayer = 30;
@@ -15,7 +15,7 @@ namespace ReddeqsUtilitySorcery.UI
         private const int MaxWidth = 1920;
         private const int MaxHeight = 1080;
         private const float DefaultSeatedEyeHeight = 1.28f;
-        private const float AstralFov = 64f;
+        internal const float AstralFov = 64f;
         private static bool warned;
 
         private Player owner;
@@ -201,6 +201,18 @@ namespace ReddeqsUtilitySorcery.UI
 
         internal static float DiveProgress(float elapsed) =>
             Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / DiveSeconds));
+
+        // Retrace the same camera path without changing GameCamera itself.
+        // The first factor also permits leaving during the entrance animation.
+        internal static float ExitCameraDepth(float entryElapsed, float exitElapsed) =>
+            DiveProgress(Mathf.Clamp(entryElapsed, 0f, DiveSeconds)) *
+            (1f - DiveProgress(exitElapsed));
+
+        // Inverse of the entrance's fog/world-image crossfade. For an early
+        // exit it starts at precisely the visibility already on screen.
+        internal static float ExitWorldOpacity(float entryElapsed, float exitElapsed) =>
+            WorldViewOpacity(Mathf.Clamp(entryElapsed, 0f, DiveSeconds) *
+                (1f - Mathf.Clamp01(exitElapsed / DiveSeconds)));
 
         internal void Look(float horizontal, float vertical)
         {
@@ -411,11 +423,17 @@ namespace ReddeqsUtilitySorcery.UI
             if (camera) camera.targetTexture = null;
             if (texture) { texture.Release(); Destroy(texture); texture = null; }
             if (sceneRoot) { Destroy(sceneRoot); sceneRoot = null; }
-            headBone = null;
+            // Keep the animated eye bone while this disabled component
+            // remains on the fading overlay: exit playback starts from the
+            // actual head position, not the approximate seated-height fallback.
             camera = null;
         }
 
         private void OnDisable() => Cleanup();
-        private void OnDestroy() => Cleanup();
+        private void OnDestroy()
+        {
+            Cleanup();
+            headBone = null;
+        }
     }
 }

@@ -657,8 +657,13 @@ namespace ReddeqsUtilitySorcery.UI
             nodeClicks.Reset();
             astral?.ReleaseCursor();
             astral?.Dispose();
-            playerFocus?.StopDive();
             var wasOpen = blocked;
+            // Keep the actual third-person-to-eyes transition, played backward
+            // on ordinary exits. This preview owns the fading overlay until
+            // it reaches the unmodified GameCamera viewpoint.
+            bool reverseDive = !immediate && wasOpen && astralActive && overlay &&
+                TranceExitDive.Begin(overlay, owner, playerFocus, logger);
+            playerFocus?.StopDive();
             if (immediate) DestroyFadingOverlay();
             if (overlay)
             {
@@ -667,11 +672,16 @@ namespace ReddeqsUtilitySorcery.UI
                     // Menu and input close now; only non-interactive presentation remains.
                     if (panel) { panel.GetComponent<CanvasGroup>().blocksRaycasts = false; panel.GetComponent<TranceAnimation>().Close(); }
                     overlay.GetComponent<Image>().raycastTarget = false;
-                    if (mist) mist.FadeOut(overlay);
-                    else
+                    if (!reverseDive)
                     {
-                        var fade = overlay.AddComponent<TranceAnimation>();
-                        fade.Initialize(overlay.AddComponent<CanvasGroup>()); fade.Close();
+                        // Classic Trance and a failed reverse preview keep
+                        // the original safe, non-interactive fade behavior.
+                        if (mist) mist.FadeOut(overlay);
+                        else
+                        {
+                            var fade = overlay.AddComponent<TranceAnimation>();
+                            fade.Initialize(overlay.AddComponent<CanvasGroup>()); fade.Close();
+                        }
                     }
                     fadingOverlay = overlay;
                 }
