@@ -65,7 +65,7 @@ namespace ReddeqsUtilitySorcery.UI
             caption.rectTransform.sizeDelta = new Vector2(600, 42);
             caption.raycastTarget = false;
             hint = TranceWidgets.Text(root,
-                "LMB - Select   |   RMB - Back   |   Esc - Exit",
+                SorceryLocalizationKeys.UI.TranceControls,
                 16, new Color(.14f, .29f, .34f, .88f));
             hint.alignment = TextAnchor.MiddleCenter;
             hint.rectTransform.anchorMin = hint.rectTransform.anchorMax =
@@ -123,6 +123,8 @@ namespace ReddeqsUtilitySorcery.UI
                 SorceryProgression.MarkLevel(data));
             if (markName != freshMarkName) lastCaption = -2;
             markName = freshMarkName;
+            var controls = SorceryLocalization.Translate(SorceryLocalizationKeys.UI.TranceControls);
+            if (hint.text != controls) hint.text = controls;
             var updated = TranceAstralLayout.Build(registry, data);
             bool same = SameStructure(nodes, updated);
             if (!same)

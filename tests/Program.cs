@@ -32,7 +32,7 @@ internal static class Program
         if (args.Length == 1 && args[0] == "--trance-fragments")
         { TranceInfoPanelChecks.Fragments(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--trance-ui")
-        { TranceInfoPanelChecks.Run(Check); TranceLayoutChecks.Run(Check); TranceNodeClickChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        { TranceInfoPanelChecks.Run(Check);   System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--astral-trance")
         { TranceAstralChecks.Run(Check); TranceAstralFunctionChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--dream-merchant-cells")
@@ -302,8 +302,8 @@ internal static class Program
         InternalIdentifierChecks.Run(Check);
         PrefabIdChecks.Run(Check);
         TranceInfoPanelChecks.Run(Check);
-        TranceLayoutChecks.Run(Check);
-        TranceNodeClickChecks.Run(Check);
+        
+        
         TranceAstralChecks.Run(Check);
         TranceAstralFunctionChecks.Run(Check);
         ConfigReloadChecks.Run(Check);

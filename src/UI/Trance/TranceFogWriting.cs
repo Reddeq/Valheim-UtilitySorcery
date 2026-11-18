@@ -25,7 +25,8 @@ namespace ReddeqsUtilitySorcery.UI
         private static readonly int NoiseId = Shader.PropertyToID("_NoiseTex");
         private RectTransform detailsViewport, actions, balance;
         private Vector2 detailsOrigin, actionsOrigin, balanceOrigin;
-        private CanvasGroup panelGroup;
+        private CanvasGroup panelGroup, detailsGroup, actionsGroup, noticeGroup;
+        private bool balanceOriginCaptured;
         private Material material, outgoingMaterial;
         private RectTransform outgoingDetails, outgoingActions;
         private float outgoingAt = -1f;
@@ -148,24 +149,43 @@ namespace ReddeqsUtilitySorcery.UI
             return texture;
         }
 
-        internal void Attach(RectTransform viewport, RectTransform actionArea, RectTransform balanceArea,
+        internal void Attach(RectTransform viewport, RectTransform details,
+            RectTransform actionArea, RectTransform balanceArea, Text notice,
             Effects.TranceMistVfx mistEffect)
         {
             detailsViewport = viewport;
             actions = actionArea;
             balance = balanceArea;
+            detailsGroup = details.gameObject.AddComponent<CanvasGroup>();
+            actionsGroup = actionArea.gameObject.AddComponent<CanvasGroup>();
+            noticeGroup = notice.gameObject.AddComponent<CanvasGroup>();
+            foreach (var g in new[] { detailsGroup, actionsGroup, noticeGroup })
+            {
+                g.blocksRaycasts = true;
+                g.interactable = true;
+            }
             mist = mistEffect;
             if (mist) mist.ConfigureTextClearing(shader, noise,
                 (RectTransform)transform);
         }
 
-        internal void Register(Text text, bool accent = false)
+        // Preserve the hue of ability/state labels but cap their brightness
+        // for readability on white fog. Neutral text remains cold, dark ink.
+        internal static Color ReadableInk(Color? semantic, bool accent)
+        {
+            if (!semantic.HasValue) return accent ? AccentInk : BodyInk;
+            var color = semantic.Value;
+            float top = Mathf.Max(color.r, Mathf.Max(color.g, color.b));
+            if (top <= .001f) return BodyInk;
+            return new Color(.045f + .19f * color.r / top,
+                .065f + .18f * color.g / top,
+                .08f + .17f * color.b / top, 1f);
+        }
+
+        internal void Register(Text text, bool accent = false, Color? semantic = null)
         {
             if (!text) return;
-            // The fog is pale grey/white in-game. Bright silver lettering
-            // becomes invisible on it, so use ink-dark blue-green instead.
-            // Keep accents just slightly deeper; avoid expensive outlines.
-            text.color = accent ? AccentInk : BodyInk;
+            text.color = ReadableInk(semantic, accent);
             if (material) text.material = material;
         }
 
@@ -173,7 +193,11 @@ namespace ReddeqsUtilitySorcery.UI
         {
             if (detailsViewport) detailsOrigin = detailsViewport.anchoredPosition;
             if (actions) actionsOrigin = actions.anchoredPosition;
-            if (balance) balanceOrigin = balance.anchoredPosition;
+            if (balance && !balanceOriginCaptured)
+            {
+                balanceOrigin = balance.anchoredPosition;
+                balanceOriginCaptured = true;
+            }
         }
 
         // Move old page children into two short-lived noninteractive layers.
@@ -259,15 +283,19 @@ namespace ReddeqsUtilitySorcery.UI
         {
             if (!panelGroup) return;
             if (material)
-            {
                 material.SetFloat(RevealId, reveal);
-                // The shader dissolves glyphs; CanvasGroup only handles
-                // the initial dive/overall visibility and input blocking.
-                panelGroup.alpha = entryOpacity;
-            }
-            else panelGroup.alpha = entryOpacity * reveal;
-            panelGroup.blocksRaycasts = panelGroup.interactable =
-                entryOpacity > .98f && reveal > .97f;
+            // Parent controls ONLY initial entry / exit. New page groups
+            // dissolve independently from the outgoing copies, even with
+            // no shader bundle; never hide outgoing text with parent alpha.
+            panelGroup.alpha = entryOpacity;
+            bool readyForInput = entryOpacity > .98f;
+            panelGroup.blocksRaycasts = panelGroup.interactable = readyForInput;
+            float incomingAlpha = material ? 1f : reveal;
+            if (detailsGroup) detailsGroup.alpha = incomingAlpha;
+            if (actionsGroup) actionsGroup.alpha = incomingAlpha;
+            if (noticeGroup) noticeGroup.alpha = incomingAlpha;
+            // Do not disable new page buttons for 1.65 seconds: old
+            // outgoing controls are blocked by their own CanvasGroups.
             if (mist) mist.SetTextClearing(entryOpacity * reveal);
         }
 

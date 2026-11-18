@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.UI
 {
-    // Pure layout/projection for the prototype: nothing in this list is a world
+    // Screen-space layout: nothing in this list is a world
     // object, an inventory item, a purchase command, or a network entity.
     internal enum TranceAstralKind { Mark, Ability, Modifier, Slot }
 
@@ -37,9 +37,6 @@ namespace ReddeqsUtilitySorcery.UI
     internal static class TranceAstralLayout
     {
         internal const float VerticalFov = 73f;
-        internal const float MaximumYaw = 64f;
-        internal const float MinimumPitch = -40f;
-        internal const float MaximumPitch = 40f;
         internal const float RuneFlightSeconds = 1.25f;
         internal const float RuneStaggerSeconds = .055f;
         // Let the visible camera enter the character before the seals emerge.
@@ -108,37 +105,6 @@ namespace ReddeqsUtilitySorcery.UI
             node != null && node.Kind == TranceAstralKind.Slot && node.Learned &&
             !string.IsNullOrEmpty(node.AssignedAbility) ? node.AssignedAbility : null;
 
-        // Pure snapshot comparison. Only rebuild Unity objects if the rune
-        // presentation actually changed; selected page is intentionally absent.
-        // This still catches modifier enable/learn, slot assignment, unlocks,
-        // registry changes and positional changes.
-        internal static bool SameSceneNodes(IReadOnlyList<TranceAstralNode> previous,
-            IReadOnlyList<TranceAstralNode> current)
-        {
-            if (previous == null || current == null ||
-                previous.Count != current.Count) return false;
-            for (int i = 0; i < previous.Count; i++)
-            {
-                var a = previous[i];
-                var b = current[i];
-                if (a == null || b == null ||
-                    a.Kind != b.Kind ||
-                    a.Ability != b.Ability ||
-                    a.Modifier != b.Modifier ||
-                    a.AssignedAbility != b.AssignedAbility ||
-                    a.Slot != b.Slot ||
-                    a.SlotNumber != b.SlotNumber ||
-                    a.NameToken != b.NameToken ||
-                    a.Learned != b.Learned ||
-                    a.Active != b.Active ||
-                    a.Yaw != b.Yaw ||
-                    a.Pitch != b.Pitch ||
-                    a.Size != b.Size)
-                    return false;
-            }
-            return true;
-        }
-
         internal static Vector2 AbilityLocation(int index, int total)
         {
             const int perRow = 4;
@@ -173,20 +139,6 @@ namespace ReddeqsUtilitySorcery.UI
                 return child.Kind == TranceAstralKind.Slot;
             return child.Kind == TranceAstralKind.Modifier &&
                 child.Ability == parent.Ability;
-        }
-
-        internal static Vector3 FocusedRootPosition(Vector3 origin, float yaw)
-        {
-            // The focused root stays below eye height and genuinely closer
-            // than resting roots, but now leaves breathing room for satellites.
-            return origin + Quaternion.Euler(0f, yaw, 0f) *
-                new Vector3(0f, 1.22f, 3.75f);
-        }
-
-        internal static Vector3 RecessedRootPosition(Vector3 home, float yaw)
-        {
-            return home + Quaternion.Euler(0f, yaw, 0f) *
-                new Vector3(0f, 0f, 2.0f);
         }
 
         internal static Vector3 ChildOffset(int index, int count, bool slot)
@@ -229,11 +181,6 @@ namespace ReddeqsUtilitySorcery.UI
                 ((active ? .145f : .065f) + drift);
         }
 
-        internal static bool HitCursor(Vector2 cursor, Vector2 center, float radius)
-        {
-            return radius > 0f && (cursor - center).sqrMagnitude <= radius * radius;
-        }
-
         internal static Vector2 ModifierOffset(int index, int count, int side)
         {
             // The original two-ability constellation has four satellites around
@@ -270,47 +217,5 @@ namespace ReddeqsUtilitySorcery.UI
             return new Vector2(factor * horizontal / depth, factor * vertical / depth);
         }
 
-        internal static int Hover(IReadOnlyList<TranceAstralNode> nodes,
-            float lookYaw, float lookPitch, float width, float height)
-        {
-            int best = -1;
-            float closest = float.MaxValue;
-            for (int i = 0; i < nodes.Count; i++)
-            {
-                float depth;
-                var position = Project(nodes[i].Yaw, nodes[i].Pitch, lookYaw,
-                    lookPitch, width, height, out depth);
-                var radius = Mathf.Max(28, nodes[i].Size * 0.64f);
-                var distance = position.sqrMagnitude;
-                if (distance > radius * radius || distance >= closest) continue;
-                closest = distance; best = i;
-            }
-            return best;
-        }
-
-        // Physical rune positions are fixed relative to the seated player.
-        // The first-person astral camera can look around without moving them.
-        internal static Vector3 WorldPosition(TranceAstralNode node, Vector3 origin, float facingYaw)
-        {
-            // Three distinct depth bands are noticeable from first person
-            // when the player looks around, unlike an angular flat UI arc.
-            // Increase the real depth again (~25% for the visible roots)
-            // while preserving their original model proportions and labels.
-            // The initial flight still lands at these actual 3D positions.
-            float radius = node.Kind == TranceAstralKind.Slot ? 3.15f
-                : node.Kind == TranceAstralKind.Modifier ? 4.05f
-                : node.Kind == TranceAstralKind.Mark ? 5.15f : 4.65f;
-            float angle = node.Yaw * Mathf.Deg2Rad;
-            var local = new Vector3(Mathf.Sin(angle) * radius,
-                Mathf.Max(.52f, 1.28f + node.Pitch * .043f),
-                Mathf.Cos(angle) * radius);
-            return origin + Quaternion.Euler(0, facingYaw, 0) * local;
-        }
-
-        internal static void MoveGaze(ref float yaw, ref float pitch, float deltaX, float deltaY)
-        {
-            yaw = Mathf.Clamp(yaw + deltaX, -MaximumYaw, MaximumYaw);
-            pitch = Mathf.Clamp(pitch + deltaY, MinimumPitch, MaximumPitch);
-        }
     }
 }

@@ -1,135 +1,33 @@
-# Astral Trance — 2.5D migration
+# Astral Trance — 2.5D interface
 
-Branch: `feature/astral-trance`. Experimental: do not merge into `main` without in-game testing.
+Production UI in `feature/astral-trance`. The old circular UI, world-space 3D rune renderer, and per-glyph ignition were removed. Do not merge into `main` until the in-game release checklist below passes.
 
-## What changed
+## Runtime architecture
 
-The real first-person camera dive into the character's eyes stays intact.
-During the short 0.9 s dive, `TrancePlayerFocus` creates a temporary
-world-preview camera and RenderTexture, then destroys them and stops updating.
-No rune camera, light, 3D seal, cylinder, world-space sprite or LineRenderer
-is created by the 2.5D presentation after entry.
+- `SorceryUI` always creates a single screen-space `TranceAstral2DView` and the frameless `TranceInfoPanelView`. No old `AstralPrototypeEnabled` toggle or alternative classic rendering path remains. Existing saved progression, authoritative purchase and assignment services are unchanged.
+- `TranceAstralLayout` is the shared source of 2D node data, ability/Mark hierarchy, slot and modifier state, projection, and animation curves. Slots show their assigned ability rune; active modifiers and filled slots have bright colored tethers. One UI mesh draws all curved links.
+- `TrancePlayerFocus` briefly renders the real world during the 0.9-second fly-in to the player's eyes and releases its temporary camera and RenderTexture. `TranceExitDive` performs the reverse fly-out and releases its own preview. Neither keeps a camera running while the player is reading the UI.
+- `TranceMistVfx` uses the existing fog layers with a soft clearing around writing. `TranceFogWriting` animates an approximately 1.65-second text dissolve, slow UI-block drift, and old/new-page crossfade. The initial entrance opacity belongs to the panel's parent CanvasGroup; independent incoming groups allow the previous page to dissolve even without the GPU shader.
+- The text shader is precompiled by Unity in `assets/ui/trance/trancefog` and embedded by `ReddeqsUtilitySorcery.csproj` when present. `unity/Reddeq-UtilitySorceryAssets/Assets/TranceFog/TranceFogUI.shader` and `tools/BuildTranceFog.ps1` are the regeneration sources. If the bundle is absent or unsupported, a simple CanvasGroup dissolve plus low-poly fog mesh is used. The fallback must remain fully functional.
+- Neutral text uses dark ink on the light mist. Semantic labels retain contrasting hue. The descriptive area drifts visibly, interactive action rows only a couple pixels. Details, buttons, and notifications are visible and clickable independently of page reveal; clicks are not held for the whole 1.65-second transition.
+- Rune navigation instructions use localized `reddequs_ui_trance_controls` (English and Russian).
 
-`TranceAstral2DView` creates pooled screen-space UI Images for the Mark,
-abilities, modifiers and slots. These are composed with layered aura/socket/
-rim/rune/lock sprites, faux depth (scale/alpha/position), subtle cursor parallax,
-floating motion, root recession and a foreground root. Children unfold from
-their parent; one `Graphic` mesh draws thin curved, moving energy threads,
-brightening only enabled modifiers. Slot icons resolve to assigned ability runes.
-Nodes are reused across selections and updated in place on progression changes.
+## Compatibility and cleanup
 
-The right side reuses `TranceInfoPanelView` and its **original progression
-actions**, now as frameless pale fog writing. The optional GPU dissolve is
-available through a built shader bundle; a soft CanvasGroup fade is the
-no-bundle fallback. `TranceAstralGlyphIgnition` is not instantiated.
-All original progression/purchase/assignment handlers and server validation
-remain in `SorceryUI`; only representation changes.
+The old UI has **not** been saved as a second mode in the shipping code; the Git branch history preserves it. The obsolete `[Trance] AstralPrototypeEnabled` configuration key, if present in a player's config, is ignored.
 
-The 2D rune field and drifting mist use their own nested Canvases to avoid
-dirtying the information panel while animating. Mouse selection stays local to
-the rune field. The classic Trance is still selected by the original local
-`[Trance] AstralPrototypeEnabled = false` setting.
+The following legacy implementations and their tests/assets are gone: `TranceRuneCircleView`, `TranceNodeView`, `TranceNodeClicks`, `TranceMotes`, `TranceBackgroundClick`, `TranceAstralView`, `TranceAstralGlyphIgnition`, `TranceAstralTextFade`, old 3D world positions, unused carousel art.
 
-The old `TranceAstralView` 3D implementation remains in source for historical
-reference but is no longer instantiated by `SorceryUI`.
+The **general-purpose** `TranceWidgets`, `TranceLayout` (only text/action spacing), `TranceAssetRegistry`, `TranceAnimation`, and progression/ability state services remain; they are not alternate UI implementations.
 
-## Fog writing prototype (GPU reveal + drifting text)
+## Test / release gate
 
-The 2.5D trance no longer displays the carved classic panel. Instead it
-keeps **all the same progression information and native UI actions** as
-before, but renders them as readable pale writing directly over the fog.
+1. Build: `./build.ps1 -Configuration Release -RunChecks`; separately run `dotnet run --project tests/FrameworkChecks.csproj -c Release -- --astral-trance` and `--trance-ui`.
+2. Load the mod from a **clean release archive** and verify the compiled `trancefog` bundle is embedded. Repeat once with the bundle omitted to confirm the fallback, using a fresh build.
+3. Confirm 0.9-second dive in, fully 2D rune constellation, no persistent second camera, and reverse fly-out on close. Try closing during entry and reopening immediately.
+4. Verify all ability/Mark/modifier unlocks, level/power changes, assign/clear slots (including empty and locked slots), debug buttons, mouse hover, right-click back, Esc close, scroll wheel/scrollbar.
+5. Switch pages rapidly. Old writing should dissolve as new writing appears; try clicking immediately after a page change, and ensure outgoing buttons **cannot** be clicked.
+6. Open/close and change selected rune dozens of times. Check fragment balance stays anchored, no drift accumulation, no leaked cameras/materials/RenderTextures, and no abnormal GC spikes.
+7. Test English and Russian, 1280×720, 1920×1080, ultrawide, different GUI scales; inspect text contrast and pointer targets.
 
-- **Compiled shader path**: `unity/Reddeq-UtilitySorceryAssets/Assets/TranceFog/TranceFogUI.shader`
-  implements one low-cost UI texture pass. A static 64x64 noise texture
-  dissolves the existing text pixels over ~0.68 seconds. A second shader
-  mode softly reduces opacity of the six *existing* drifting fog layers
-  around the writing. No per-glyph `BaseMeshEffect`, `Outline` or `Shadow`
-  is installed; the legacy `TranceAstralGlyphIgnition` remains unused.
-- **Contrast (revision)**: pale/white text was unreadable against Valheim's
-  bright fog, so body text and headings now use deep cold blue-green ink,
-  while controls preserve a high-contrast dark normal state. Rune captions
-  and bottom hints are similarly darkened.
-- **Motion**: the detail viewport now drifts perceptibly (up to 12 px
-  horizontally / 10 px vertically); action buttons only move ~2.5 px
-  to preserve precise native hit targets. The new page also rises gently
-  from the fog during its longer 1.65 s reveal.
-  Buttons' visual surfaces and hit targets move together.
-- **Switching pages**: the old text/buttons are briefly reparented into
-  non-interactive dissolving layers (not cloned); new writing emerges
-  concurrently. These outgoing objects are destroyed after their fade.
-  The content's ScrollRect and regular purchase/assignment actions remain.
-- **GPU fallback**: if the compiled shader is absent or unsupported, the
-  interface still works with a CanvasGroup dissolve. A low-vertex-count
-  (`12x12` per existing cloud) mist mesh softly opens around the text.
-  It runs only while the opening is visible.
-- **Isolation**: the mist and constellation use separate UI Canvases;
-  there are no persistent additional render cameras or full-screen
-  RenderTextures for the writing.
-
-### Building the optional shader bundle
-
-ShaderLab source is **not** a runtime shader in Unity Player. Build the real
-AssetBundle once from the repository's Unity project (Unity version must
-match that project, with the Windows D3D11/Vulkan built-in pipeline):
-
-```powershell
-.\tools\BuildTranceFog.ps1 -UnityEditor "C:\Path\To\Unity\Editor\Unity.exe"
-# Then rebuild the DLL so the generated bundle is embedded in the assembly.
-.\build.ps1 -Configuration Debug
-```
-
-The builder writes `assets/ui/trance/trancefog`, embedded into
-`UtilitySorcery.dll` by the conditional project resource. No extra
-file is required in the Thunderstore package. The runtime can alternatively
-load `assets/ui/trance/trancefog` adjacent to the plugin DLL.
-
-### Manual visual/performance checks
-
-1. Enter Trance and confirm text and actions emerge only after the dive.
-   They should appear from the fog, with a faint opening behind them.
-2. Switch between Mark/abilities/modifiers repeatedly; old text dissolves
-   out while new text appears. Scroll and click actions during/after the
-   transition; stale buttons must not be clickable.
-3. Test disabling/removing the shader bundle: plain text still works and
-   the local fog opening remains visible.
-4. Check at 1080p, 720p, ultrawide, different GUI scales and localizations.
-5. Compare FPS, draw calls and GC allocations with the previous 2.5D build.
-   Avoid claiming performance parity until measured inside Valheim.
-
-## Reverse exit dive
-
-Normal astral Trance exits (Esc, close button, or an ordinary access loss)
-now play a 0.9 s reverse flight. The first-person camera travels smoothly from
-the player's animated eyes toward the untouched GameCamera viewpoint, while
-its real-world image emerges from the fog. The original 2D constellation and
-classic information panel fade away. The preview camera and RenderTexture
-exist **only** during that brief exit; they are released when the full overlay
-is destroyed. Immediate shutdown (GUI replacement, component disable or
-scene teardown) skips the animation.
-
-The exit uses the original entrance easing and accommodates leaving while
-the entrance is still playing. UI input is released immediately as before,
-and a new Trance opening cancels any unfinished fading overlay.
-
-## Acceptance in Valheim
-
-1. Enable `AstralPrototypeEnabled=true`, sit and enter Trance. Verify the
-   real world moves toward the player's eyes; the dive disappears after 0.9s.
-   With Unity's profiler, confirm there is no persistent astral-camera render.
-2. Mark and abilities emerge after the dive. Select roots and observe
-   foreground scaling, recessed roots, cursor parallax and animated satellites.
-3. Verify softly curved tethers, a bright active modifier, dim inactive ones,
-   occupied/empty/locked slot icons and no raycast through the classic panel.
-4. Verify purchases, levels, all modifier toggles, assigning/clearing slots,
-   debug actions, localization, scroll, right-click back and Esc close.
-5. Test 1920×1080, 1280×720, ultrawide and GUI scaling. Watch for panel overlap.
-6. Press Esc or Close and watch the real-world camera move from the eyes
-   back to the ordinary third-person view, revealing the world through fog.
-   Check visual continuity, including early exit during the entrance.
-7. Close repeatedly or reopen before the reverse flight finishes. Verify
-   cleanup, input release, no additional cameras or RenderTextures left alive.
-8. Compare FPS and GC allocations before and after repeated selections,
-   focus switches and multiple open/close cycles.
-
-Offline checks: `dotnet run --project tests/FrameworkChecks.csproj -c Debug -- --astral-trance`.
-Requires installed Valheim, BepInEx and Jötunn assemblies.
+Only final in-game tests can confirm shader/material compatibility and actual FPS. No automatic run is implied merely by compiling this documentation.

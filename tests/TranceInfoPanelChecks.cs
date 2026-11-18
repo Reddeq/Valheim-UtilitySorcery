@@ -50,7 +50,7 @@ internal static class TranceInfoPanelChecks
             && !Calls(Method("SorceryUI", "RenderMarkUpgrade"), "TranceInfoPanelView", "DetailAction"),
             "Trance: level, power and Mark upgrades are outside scrolling details");
         check(Calls(Method("SorceryUI", "RenderSlot"), "TranceInfoPanelView", "Action")
-            && Calls(Method("SorceryUI", "SelectNode"), "SorceryUI", "AssignChosenAbility")
+            && Calls(Method("SorceryUI", "SelectAstralNode"), "SorceryUI", "AssignChosenAbility")
             && Calls(Method("SorceryUI", "AssignChosenAbility"), "ProgressionService", "AssignSlot"),
             "Trance: slots expose fixed actions and ability clicks use the normal assignment service");
         check(Calls(Method("SorceryUI", "RenderLockedSlot"), "DreamProgressionEconomy", "SlotCost")

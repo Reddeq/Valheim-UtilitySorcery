@@ -64,6 +64,7 @@
   "reddequs_ui_trance_slot_title": "Ability slot {0}",
   "reddequs_ui_trance_slots": "Ability slots",
   "reddequs_ui_trance_title": "SORCERY TRANCE",
+  "reddequs_ui_trance_controls": "LMB · Select   |   RMB · Back   |   Esc · Exit",
   "reddequs_ui_trance_unassign": "Remove from slot",
   "reddequs_ui_trance_unlock_cost": "LEARNING REQUIREMENTS",
   "reddequs_ui_mark_awakened": "Magic awakened. Your Mark is permanent.",

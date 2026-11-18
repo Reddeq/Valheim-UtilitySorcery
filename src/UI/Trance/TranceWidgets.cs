@@ -81,11 +81,6 @@ namespace ReddeqsUtilitySorcery.UI
         }
         internal static void Clear(Transform root)
         { for (var i = root.childCount - 1; i >= 0; i--) { var obj = root.GetChild(i).gameObject; obj.SetActive(false); UnityEngine.Object.Destroy(obj); } }
-        internal static void Line(Transform parent, Vector2 from, Vector2 to, float width, Color color)
-        {
-            var delta = to - from;
-            var line = Image("EnergyChannel", parent, (from + to) / 2, new Vector2(delta.magnitude, width), null, color);
-            line.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
-        }
+
     }
 }

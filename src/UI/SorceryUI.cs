@@ -1,7 +1,5 @@
 using System;
-using BepInEx;
 using BepInEx.Logging;
-using BepInEx.Configuration;
 using Jotunn.Managers;
 using ReddeqsUtilitySorcery.Abilities;
 using ReddeqsUtilitySorcery.Core;
@@ -35,25 +33,20 @@ namespace ReddeqsUtilitySorcery.UI
         private static bool inputBlocked;
         private static int lastCloseFrame = -1;
         private string abilityPage;
-        private string modifierPage, assigningAbility, flashKey;
+        private string modifierPage, assigningAbility;
         // Negative page values identify locked visual positions, never persisted slot IDs.
         private int? slotPage, assigningSlot;
         private TranceAssetRegistry assets;
-        private TranceRuneCircleView circle;
         private TranceInfoPanelView info;
         private TranceAstral2DView astral;
         private TrancePlayerFocus playerFocus;
-        private ConfigEntry<bool> astralPrototype;
-        private bool astralActive;
         private bool astralHasSelection;
         private Vector2 previousSize;
         private float inventoryRefreshAt;
         private long displayedOwned = -1;
         private string displayedAbility, displayedModifier;
         private int? displayedSlot;
-        private bool rebuilding;
         private int lastActionFrame = -1;
-        private readonly TranceNodeClicks nodeClicks = new TranceNodeClicks();
         private string status;
         private bool localizationChanged, configurationChanged;
         private AbilityStatsProvider statsProvider;
@@ -64,7 +57,7 @@ namespace ReddeqsUtilitySorcery.UI
         internal event Action<Player> TranceStarted;
         internal event Action TranceEnded;
         internal void Initialize(SorceryPersistence persistence, AbilityRegistry registry,
-            SorceryAwakeningService awakening, TranceAccessService access, ProgressionService progression, ResourceProgressionService resources, ManualLogSource logger, Effects.SorceryEffectRegistry effects, AbilityStatsProvider statsProvider, LevelProgressionService upgrades, ConfigEntry<bool> astralPrototype = null)
+            SorceryAwakeningService awakening, TranceAccessService access, ProgressionService progression, ResourceProgressionService resources, ManualLogSource logger, Effects.SorceryEffectRegistry effects, AbilityStatsProvider statsProvider, LevelProgressionService upgrades)
         {
             this.statsProvider = statsProvider;
             this.persistence = persistence;
@@ -74,12 +67,6 @@ namespace ReddeqsUtilitySorcery.UI
             this.progression = progression;
             this.resources = resources;
             this.upgrades = upgrades;
-            // UI-only local preference; no server sync, progression data or save migration.
-            var plugin = GetComponent<ReddeqsUtilitySorcery.Plugin>();
-            this.astralPrototype = astralPrototype ?? (plugin
-                ? plugin.Config.Bind("Trance", "AstralPrototypeEnabled", false,
-                    "Experimental 3D rune Trance with glowing frameless text and all progression actions. Classic Trance remains the default.")
-                : null);
             persistence.Changed += OnProgressionChanged;
             progression.DebugCompleted += OnDebugCompleted;
             this.logger = logger;
@@ -96,7 +83,6 @@ namespace ReddeqsUtilitySorcery.UI
         {
             if (player != owner) return;
             status = success ? null : SorceryLocalizationKeys.UI.ProgressionOperationUnavailable;
-            if (success && abilityPage != null) flashKey = abilityPage + (modifierPage == null ? "" : "/" + modifierPage);
             localizationChanged = true;
         }
         private void OnSceneGUIAvailable() => Close(true);
@@ -119,7 +105,6 @@ namespace ReddeqsUtilitySorcery.UI
                 owner = player;
                 player.GetComponent<AbilityController>()?.ReleaseForTrance();
                 abilityPage = null;
-                astralActive = astralPrototype?.Value == true;
                 astralHasSelection = false;
 
                 status = null;
@@ -146,8 +131,6 @@ namespace ReddeqsUtilitySorcery.UI
             DestroyFadingOverlay();
             overlay = new GameObject("UtilitySorceryTrance", typeof(RectTransform), typeof(Image));
             overlay.layer = GUIManager.UILayer;
-            if (!astralActive)
-                overlay.AddComponent<TranceBackgroundClick>().Initialize(() => Invoke(ReturnToMark));
             var rect = overlay.GetComponent<RectTransform>();
             rect.SetParent(GUIManager.CustomGUIFront.transform, false);
             rect.anchorMin = Vector2.zero;
@@ -155,29 +138,12 @@ namespace ReddeqsUtilitySorcery.UI
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
             var background = overlay.GetComponent<Image>();
-            background.color = new Color(0f, 0f, 0f, 0.7f);
-            background.raycastTarget = !astralActive;
-            // First-person Trance completely conceals the world, even if the
-            // borrowed particle texture is unavailable on this game version.
-            if (astralActive)
-                overlay.AddComponent<TranceAstralBackdrop>().Initialize(background);
-            // Classic Trance deliberately keeps its original semi-transparent fog.
-            mist = Effects.TranceMistVfx.Create(overlay.transform, logger, astralActive);
-            // The temporary dive camera retains the entrance, without a 3D rune scene.
-            if (astralActive)
-            {
-                playerFocus = TrancePlayerFocus.Create(overlay.transform, owner, logger, true);
-                if (!playerFocus)
-                {
-                    logger.LogWarning("Astral Trance first-person camera unavailable; using the classic Trance instead.");
-                    astralActive = false;
-                    var backdrop = overlay.GetComponent<TranceAstralBackdrop>();
-                    if (backdrop) { backdrop.enabled = false; Destroy(backdrop); }
-                    background.color = new Color(0f, 0f, 0f, .7f);
-                    background.raycastTarget = true;
-                    overlay.AddComponent<TranceBackgroundClick>().Initialize(() => Invoke(ReturnToMark));
-                }
-            }
+            background.raycastTarget = false;
+            overlay.AddComponent<TranceAstralBackdrop>().Initialize(background);
+            mist = Effects.TranceMistVfx.Create(overlay.transform, logger, true);
+            playerFocus = TrancePlayerFocus.Create(overlay.transform, owner, logger);
+            if (!playerFocus)
+                throw new InvalidOperationException("Trance entrance camera unavailable.");
         }
         private void Render()
         {
@@ -190,87 +156,32 @@ namespace ReddeqsUtilitySorcery.UI
             if (assigningSlot.HasValue && !data.slots.Exists(s => s.id == assigningSlot && s.abilityId == null)) assigningSlot = null;
             if (!panel)
             {
-                panel = TranceWidgets.Rect(astralActive ? "AstralTranceScreen" : "TranceScreen",
-                    overlay.transform, Vector2.zero,
-                    astralActive ? Vector2.zero : new Vector2(TranceLayout.Width, TranceLayout.Height)).gameObject;
+                panel = TranceWidgets.Rect("AstralTranceScreen", overlay.transform,
+                    Vector2.zero, Vector2.zero).gameObject;
                 var group = panel.AddComponent<CanvasGroup>();
-                if (astralActive)
-                {
-                    astral = new TranceAstral2DView(panel.transform, assets, playerFocus);
-                    // The 2.5D panel writes directly on the fog using a
-                    // small GPU dissolve and slow drifting UI groups.
-                    // Never enable the old per-letter mesh ignition effect.
-                    info = new TranceInfoPanelView(panel.transform, assets, Invoke, Close,
-                        docked2D: true, fogText: true);
-                    info.AttachFog(mist);
-                }
-                else
-                {
-                    circle = new TranceRuneCircleView(panel.transform, assets);
-                    info = new TranceInfoPanelView(panel.transform, assets, Invoke, Close);
-                }
+                astral = new TranceAstral2DView(panel.transform, assets, playerFocus);
+                info = new TranceInfoPanelView(panel.transform, assets, Invoke, Close);
+                info.AttachFog(mist);
                 panel.AddComponent<TranceAnimation>().Initialize(group);
                 Fit();
             }
-            if (astralActive)
-            {
-                // No duplicate progression logic: the original ShowInfo renders
-                // every Mark/ability/modifier/slot action into the classic panel.
-                astral.Sync(registry, data, abilityPage, modifierPage, slotPage);
-                flashKey = null;
-                ShowInfo(abilityPage, modifierPage, slotPage);
-                return;
-            }
-            rebuilding = true;
-            try
-            {
-                circle.Render(registry, data, abilityPage, modifierPage, slotPage, assigningAbility != null,
-                    SelectNode, Preview, InvokeNode, flashKey);
-                flashKey = null;
-                ShowInfo(abilityPage, modifierPage, slotPage);
-            }
-            finally { rebuilding = false; }
+            astral.Sync(registry, data, abilityPage, modifierPage, slotPage);
+            ShowInfo(abilityPage, modifierPage, slotPage);
         }
+
         private void Fit()
         {
             if (!panel || !overlay) return;
             previousSize = overlay.GetComponent<RectTransform>().rect.size;
-            if (astralActive)
-            {
-                var rect = panel.GetComponent<RectTransform>();
-                rect.anchorMin = Vector2.zero;
-                rect.anchorMax = Vector2.one;
-                rect.offsetMin = rect.offsetMax = Vector2.zero;
-                panel.transform.localScale = Vector3.one;
-                astral?.Fit(previousSize);
-                info?.FitAstral(previousSize);
-                return;
-            }
-            panel.transform.localScale = Vector3.one * (float)TranceLayout.Scale(previousSize.x, previousSize.y);
+            var rect = panel.GetComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            panel.transform.localScale = Vector3.one;
+            astral?.Fit(previousSize);
+            info?.Fit(previousSize);
         }
-        private void SelectNode(string ability, string modifier, int? slot)
-        {
-            if (AssignChosenAbility(ability, modifier, slot)) { nodeClicks.Reset(); return; }
-            var activate = nodeClicks.Register(ability, modifier, slot, Time.unscaledTime);
-            Select(ability, modifier, slot);
-            if (!activate || !registry.TryGet(ability, out var entry)) return;
-            var data = persistence.Snapshot(owner);
-            if (data == null) return;
-            var learnedAbility = SorceryProgression.FindAbility(data, ability) != null;
-            if (modifier == null)
-            {
-                if (!learnedAbility) Purchase(ability, null);
-                else BeginAbilityAssignment(ability);
-                return;
-            }
-            foreach (var parameter in entry.Definition.Parameters)
-                if (parameter.Id == modifier)
-                {
-                    if (!SorceryProgression.ModifierLearned(data, ability, modifier)) Purchase(ability, modifier);
-                    else if (learnedAbility) ToggleModifier(ability, modifier);
-                    return;
-                }
-        }
+
         private void ToggleModifier(string abilityId, string modifierId)
         {
             var data = persistence.Snapshot(owner);
@@ -278,7 +189,6 @@ namespace ReddeqsUtilitySorcery.UI
             var success = progression.SetModifier(owner, abilityId, modifierId,
                 !SorceryProgression.Parameter(data, abilityId, modifierId));
             status = success ? null : SorceryLocalizationKeys.UI.ProgressionUnavailable;
-            if (success) flashKey = abilityId + "/" + modifierId;
         }
         private void BeginAbilityAssignment(string abilityId)
         {
@@ -286,7 +196,7 @@ namespace ReddeqsUtilitySorcery.UI
             if (data == null || SorceryProgression.FindAbility(data, abilityId) == null) return;
             if (data.slots.Count == 0) { status = SorceryLocalizationKeys.UI.TranceNoSlots; return; }
             assigningSlot = null; assigningAbility = abilityId; status = null;
-            if (astralActive) astral?.OpenMarkGroup();
+            astral?.OpenMarkGroup();
         }
         private bool AssignChosenAbility(string ability, string modifier, int? slot)
         {
@@ -301,12 +211,10 @@ namespace ReddeqsUtilitySorcery.UI
             if (!progression.AssignSlot(owner, target, ability))
             { status = SorceryLocalizationKeys.UI.ProgressionUnavailable; return true; }
             assigningSlot = null; abilityPage = modifierPage = null; slotPage = target;
-            flashKey = "slot/" + target; status = SorceryLocalizationKeys.UI.TranceAssigned;
+            status = SorceryLocalizationKeys.UI.TranceAssigned;
             return true;
         }
-        // Astral clicks are single, explicit selections. Do not reuse the
-        // classic double-click auto-purchase gesture: the player chooses
-        // purchases using the labeled controls in the regular info panel.
+        // A rune click selects; purchases stay explicit server-validated actions.
         private void SelectAstralNode(string ability, string modifier, int? slot)
         {
             astralHasSelection = astral?.HasExpandedGroup == true ||
@@ -329,7 +237,7 @@ namespace ReddeqsUtilitySorcery.UI
         private void RefreshInformation()
         {
             inventoryRefreshAt = Time.unscaledTime + .5f;
-            if (astralActive && !astralHasSelection &&
+            if (!astralHasSelection &&
                 assigningAbility == null && !assigningSlot.HasValue) return;
             resources.Inspect(owner, displayedAbility, displayedModifier, out _,
                 out var owned, out _);
@@ -349,7 +257,10 @@ namespace ReddeqsUtilitySorcery.UI
             if (slot > 0 && assigningAbility != null)
             {
                 if (progression.AssignSlot(owner, slot.Value, assigningAbility))
-                { flashKey = "slot/" + slot.Value; status = SorceryLocalizationKeys.UI.TranceAssigned; assigningAbility = null; }
+                {
+                    status = SorceryLocalizationKeys.UI.TranceAssigned;
+                    assigningAbility = null;
+                }
                 else status = SorceryLocalizationKeys.UI.ProgressionUnavailable;
             }
             else if (slot == null || slot < 0) assigningAbility = null;
@@ -359,20 +270,14 @@ namespace ReddeqsUtilitySorcery.UI
         {
             abilityPage = modifierPage = assigningAbility = null;
             slotPage = assigningSlot = null;
-            status = flashKey = null;
-        }
-        private void Preview(string ability, string modifier, int? slot, bool hover)
-        {
-            if (!IsOpen || rebuilding || assigningAbility != null || assigningSlot.HasValue) return;
-            if (hover) ShowInfo(ability, modifier, slot);
-            else ShowInfo(abilityPage, modifierPage, slotPage);
+            status = null;
         }
         private void ShowInfo(string abilityId, string modifierId, int? slotId)
         {
             if (info == null || !owner) return;
             var data = persistence.Snapshot(owner);
             if (data == null) return;
-            if (astralActive && !astralHasSelection &&
+            if (!astralHasSelection &&
                 assigningAbility == null && !assigningSlot.HasValue)
             {
                 // On entry the world contains just the root runes. Keep the
@@ -400,14 +305,12 @@ namespace ReddeqsUtilitySorcery.UI
                 overview && assigningAbility == null && !assigningSlot.HasValue ? null : status);
             if (assigningSlot.HasValue)
             {
-                info.Illustration(assets.BaseRune, TranceWidgets.Bronze);
                 info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.TranceSlotTitle, assigningSlot.Value), 27);
                 info.Label(SorceryLocalizationKeys.UI.TranceChooseAbility, 21);
                 info.Action(SorceryLocalizationKeys.UI.TranceCancel, () => assigningSlot = null);
             }
             else if (assigningAbility != null)
             {
-                info.Illustration(assets.Rune(assigningAbility), registry.TryGet(assigningAbility, out var a) ? assets.Color(a.Definition) : Color.white);
                 info.Label(SorceryLocalizationKeys.UI.TranceChooseSlot, 27); info.Label(SorceryLocalizationKeys.UI.TranceAssignHint, 20);
                 info.Action(SorceryLocalizationKeys.UI.TranceCancel, () => assigningAbility = null);
             }
@@ -420,7 +323,6 @@ namespace ReddeqsUtilitySorcery.UI
                 var learnedAbility = SorceryProgression.FindAbility(data, abilityId) != null;
                 var learned = parameter == null ? learnedAbility : SorceryProgression.ModifierLearned(data, abilityId, modifierId);
                 var active = parameter == null ? data.slots.Exists(s => s.abilityId == abilityId) : learnedAbility && SorceryProgression.Parameter(data, abilityId, modifierId);
-                info.Illustration(parameter == null ? assets.Rune(abilityId) : assets.Modifier(abilityId, modifierId), assets.Color(definition));
                 info.Label(parameter?.NameToken ?? definition.NameToken, 30);
                 if (parameter != null) info.Label(definition.NameToken, 18, assets.Color(definition));
                 info.Label(learned ? SorceryLocalizationKeys.UI.AbilityLearned : SorceryLocalizationKeys.UI.AbilityUnlearned, 20);
@@ -452,7 +354,7 @@ namespace ReddeqsUtilitySorcery.UI
                 else if (parameter != null && learnedAbility)
                     info.Action(active ? SorceryLocalizationKeys.UI.TranceDisable : SorceryLocalizationKeys.UI.TranceEnable, () =>
                         ToggleModifier(abilityId, modifierId));
-                else if (parameter == null && learnedAbility && astralActive)
+                else if (parameter == null && learnedAbility)
                     info.Action(SorceryLocalizationKeys.UI.TranceAssign,
                         () => BeginAbilityAssignment(abilityId), data.slots.Count > 0);
                 if (parameter == null && definition.Parameters.Count > 0)
@@ -483,8 +385,6 @@ namespace ReddeqsUtilitySorcery.UI
             var slot = data.slots.Find(s => s.id == slotId);
             if (slot == null) return;
             var filled = registry.TryGet(slot.abilityId, out var assigned);
-            info.Illustration(filled ? assets.Rune(slot.abilityId) : assets.BaseRune,
-                filled ? assets.Color(assigned.Definition) : TranceWidgets.Bronze);
             if (!filled) info.Label(SorceryLocalizationKeys.UI.CommonEmpty, 29);
             else
             {
@@ -504,13 +404,12 @@ namespace ReddeqsUtilitySorcery.UI
                 {
                     assigningAbility = null; assigningSlot = slot.id;
                     abilityPage = modifierPage = null; slotPage = slot.id; status = null;
-                    if (astralActive) astral?.Back();
+                    astral?.Back();
                 });
         }
         private void RenderLockedSlot(PlayerSorceryData data, int number)
         {
             var cost = DreamProgressionEconomy.SlotCost(number - 1);
-            info.Illustration(assets.BaseRune, TranceWidgets.Bronze);
             info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.TranceSlotTitle, number), 27);
             info.Label(SorceryLocalizationKeys.UI.ProgressionLocked, 21);
             info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionBuySlot, number, cost), 21);
@@ -522,14 +421,12 @@ namespace ReddeqsUtilitySorcery.UI
                 var updated = persistence.Snapshot(owner);
                 slotPage = updated.slots[expectedCount].id;
                 abilityPage = modifierPage = null; status = null;
-                flashKey = "slot/" + slotPage.Value;
             }, cost > 0 && data.FirstAwakeningCompleted && data.slots.Count == expectedCount && data.fragments >= cost
                 && data.slotFragmentsSpent <= long.MaxValue - cost);
         }
         private void RenderMark(PlayerSorceryData data)
         {
             var tier = SorceryProgression.MarkLevel(data);
-            info.Illustration(assets.BaseRune, TranceWidgets.Bronze);
             info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.MarkHeading, tier), 26);
             var awakened = awakening.IsAwakened(owner);
             info.Label(awakened ? SorceryLocalizationKeys.UI.MarkAwakened : SorceryLocalizationKeys.UI.MarkDormant, 20);
@@ -593,7 +490,6 @@ namespace ReddeqsUtilitySorcery.UI
             if (owned < required) { status = SorceryLocalizationKeys.Messages.ProgressionResourcesMissing; return; }
             var success = resources.Purchase(owner, abilityId, modifierId);
             status = success ? SorceryLocalizationKeys.UI.TranceLearnSuccess : SorceryLocalizationKeys.UI.ProgressionUnavailable;
-            if (success) flashKey = abilityId + (modifierId == null ? "" : "/" + modifierId);
         }
         private void DebugOperation(DebugProgressionOperation operation, string abilityId = "", string modifierId = "")
         {
@@ -601,13 +497,10 @@ namespace ReddeqsUtilitySorcery.UI
             if (!progression.RequestDebug(owner, operation, abilityId, modifierId)) status = SorceryLocalizationKeys.UI.ProgressionOperationUnavailable;
         }
         internal static string Localize(string token) => SorceryLocalization.Translate(token);
-        private void Invoke(Action action) => Invoke(action, true);
-        private void InvokeNode(Action action) => Invoke(action, false);
-        private void Invoke(Action action, bool resetClicks)
+        private void Invoke(Action action)
         {
             if (!IsOpen || lastActionFrame == Time.frameCount) return;
             if (!CanRemainOpen(owner)) { Close(); return; }
-            if (resetClicks) nodeClicks.Reset();
             lastActionFrame = Time.frameCount;
             try { action(); if (IsOpen) Render(); }
             catch (Exception exception) { logger.LogError("Sorcery UI action failed: " + exception); Close(); }
@@ -623,7 +516,7 @@ namespace ReddeqsUtilitySorcery.UI
             {
                 if (overlay.GetComponent<RectTransform>().rect.size != previousSize) Fit();
                 if (localizationChanged || lastDebugPermission != CanManageProgression) Render();
-                else if (astralActive && astral != null)
+                else if (astral != null)
                 {
                     // UI actions use the same server-validated services. The 2D
                     // constellation remains independent from the text panel.
@@ -636,34 +529,28 @@ namespace ReddeqsUtilitySorcery.UI
                         if (astral.Back())
                         {
                             astralHasSelection = false;
-                            InvokeNode(ReturnToMark);
+                            Invoke(ReturnToMark);
                         }
                     }
                     else if (Application.isFocused && UnityEngine.Input.GetMouseButtonDown(0)
-                        && !info.ContainsAstralPointer(UnityEngine.Input.mousePosition)
+                        && !info.ContainsPointer(UnityEngine.Input.mousePosition)
                         && astral.TryClick(out var ability, out var modifier, out var slot))
-                        InvokeNode(() => SelectAstralNode(ability, modifier, slot));
+                        Invoke(() => SelectAstralNode(ability, modifier, slot));
                     if (Time.unscaledTime >= inventoryRefreshAt &&
                         !UnityInput.Current.GetMouseButton(0)) RefreshInformation();
-                }
-                // Leave pressed controls and scrollbar drags alive until the gesture ends.
-                else if (Time.unscaledTime >= inventoryRefreshAt && !UnityInput.Current.GetMouseButton(0))
-                {
-                    RefreshInformation();
                 }
             }
         }
         internal void Close() => Close(false);
         private void Close(bool immediate)
         {
-            nodeClicks.Reset();
             astral?.ReleaseCursor();
             astral?.Dispose();
             var wasOpen = blocked;
             // Keep the actual third-person-to-eyes transition, played backward
             // on ordinary exits. This preview owns the fading overlay until
             // it reaches the unmodified GameCamera viewpoint.
-            bool reverseDive = !immediate && wasOpen && astralActive && overlay &&
+            bool reverseDive = !immediate && wasOpen && overlay &&
                 TranceExitDive.Begin(overlay, owner, playerFocus, logger);
             playerFocus?.StopDive();
             if (immediate) DestroyFadingOverlay();
@@ -676,8 +563,7 @@ namespace ReddeqsUtilitySorcery.UI
                     overlay.GetComponent<Image>().raycastTarget = false;
                     if (!reverseDive)
                     {
-                        // Classic Trance and a failed reverse preview keep
-                        // the original safe, non-interactive fade behavior.
+                        // A camera failure falls back to a noninteractive fade.
                         if (mist) mist.FadeOut(overlay);
                         else
                         {
@@ -692,8 +578,8 @@ namespace ReddeqsUtilitySorcery.UI
             overlay = null;
             mist = null;
             panel = null;
-            circle = null; info = null; astral = null; playerFocus = null;
-            astralActive = false; astralHasSelection = false;
+            info = null; astral = null; playerFocus = null;
+            astralHasSelection = false;
             modifierPage = assigningAbility = null; slotPage = assigningSlot = null;
             owner = null;
             abilityPage = null;

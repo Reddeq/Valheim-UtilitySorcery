@@ -64,6 +64,7 @@
   "reddequs_ui_trance_slot_title": "Слот способности {0}",
   "reddequs_ui_trance_slots": "Слоты способностей",
   "reddequs_ui_trance_title": "КОЛДОВСКОЙ ТРАНС",
+  "reddequs_ui_trance_controls": "ЛКМ · Выбрать   |   ПКМ · Назад   |   Esc · Выход",
   "reddequs_ui_trance_unassign": "Снять из слота",
   "reddequs_ui_trance_unlock_cost": "ТРЕБОВАНИЯ К ИЗУЧЕНИЮ",
   "reddequs_ui_mark_awakened": "Магия пробуждена. Метка постоянна.",

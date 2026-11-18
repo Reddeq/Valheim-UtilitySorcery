@@ -151,6 +151,7 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class UI
         {
+            public const string TranceControls = "$reddequs_ui_trance_controls";
             public const string ConcentrationHud = "$reddequs_ui_concentration_hud";
             public const string ConcentrationMaximum = "$reddequs_ui_concentration_maximum";
             public const string ConcentrationRegen = "$reddequs_ui_concentration_regen";
