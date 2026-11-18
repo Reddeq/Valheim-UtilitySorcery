@@ -42,7 +42,8 @@ namespace ReddeqsUtilitySorcery.Effects
                     return null;
                 }
 
-                root = new GameObject("TranceMist", typeof(RectTransform), typeof(CanvasGroup));
+                root = new GameObject("TranceMist", typeof(RectTransform),
+                    typeof(CanvasGroup), typeof(Canvas));
                 root.layer = overlay.gameObject.layer;
                 var rect = root.GetComponent<RectTransform>();
                 rect.SetParent(overlay, false);

@@ -23,6 +23,7 @@ namespace ReddeqsUtilitySorcery.UI
         private RawImage image;
         private Camera camera;
         private RenderTexture texture;
+        private bool diveOnly;
         // During the dive, a separate world-view camera actually travels
         // from the player's third-person viewpoint to their animated eyes.
         // That image fades into the opaque fog; the rune camera stays isolated.
@@ -46,8 +47,10 @@ namespace ReddeqsUtilitySorcery.UI
         internal Vector3 BurstOrigin =>
             FindEyePosition() + Quaternion.Euler(0, originalYaw, 0) * Vector3.forward * .72f;
         internal bool ReadyForAim => Time.unscaledTime - enteredAt >= DiveSeconds;
+        internal float Elapsed => Time.unscaledTime - enteredAt;
 
-        internal static TrancePlayerFocus Create(Transform parent, Player player, ManualLogSource logger)
+        internal static TrancePlayerFocus Create(Transform parent, Player player,
+            ManualLogSource logger, bool diveOnly = false)
         {
             if (!parent || !player) return null;
             GameObject ui = null;
@@ -61,7 +64,7 @@ namespace ReddeqsUtilitySorcery.UI
                 rect.anchorMax = Vector2.one;
                 rect.offsetMin = rect.offsetMax = Vector2.zero;
                 var focus = ui.AddComponent<TrancePlayerFocus>();
-                focus.Initialize(player, logger);
+                focus.Initialize(player, logger, diveOnly);
                 return focus;
             }
             catch (Exception e)
@@ -76,8 +79,9 @@ namespace ReddeqsUtilitySorcery.UI
             }
         }
 
-        private void Initialize(Player player, ManualLogSource logger)
+        private void Initialize(Player player, ManualLogSource logger, bool diveOnly)
         {
+            this.diveOnly = diveOnly;
             owner = player;
             log = logger;
             origin = owner.transform.position;
@@ -108,19 +112,22 @@ namespace ReddeqsUtilitySorcery.UI
             diveImage.raycastTarget = false;
             diveImage.enabled = false;
 
-            sceneRoot = new GameObject("AstralRuneScene");
+            sceneRoot = new GameObject(diveOnly ? "AstralDiveTemporary" : "AstralRuneScene");
             sceneRoot.hideFlags = HideFlags.HideAndDontSave;
             sceneRoot.layer = VisualLayer;
 
-            var cameraObject = new GameObject("AstralFirstPersonCamera", typeof(Camera));
-            cameraObject.hideFlags = HideFlags.HideAndDontSave;
-            cameraObject.transform.SetParent(sceneRoot.transform, false);
-            camera = cameraObject.GetComponent<Camera>();
             var gameCamera = GameCamera.instance ? GameCamera.instance.GetComponent<Camera>() : Camera.main;
             if (!gameCamera) throw new InvalidOperationException(
                 "No active Valheim camera available for the astral dive.");
-            camera.CopyFrom(gameCamera);
             initialFov = gameCamera.fieldOfView;
+            if (!diveOnly)
+            {
+                var cameraObject = new GameObject("AstralFirstPersonCamera", typeof(Camera));
+                cameraObject.hideFlags = HideFlags.HideAndDontSave;
+                cameraObject.transform.SetParent(sceneRoot.transform, false);
+                camera = cameraObject.GetComponent<Camera>();
+                camera.CopyFrom(gameCamera);
+            }
 
             // This second view is deliberately allowed to see the actual
             // world, including the seated player. Previously our sole camera
@@ -146,7 +153,9 @@ namespace ReddeqsUtilitySorcery.UI
                 ? gameCamera.transform.rotation
                 : Quaternion.Euler(0, originalYaw, 0);
 
-            camera.enabled = false; // Render explicitly to the local UI texture.
+            if (!diveOnly)
+            {
+            camera.enabled = false; // The legacy 3D mode is not used by 2.5D.
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0, 0, 0, 0);
             camera.cullingMask = 1 << VisualLayer;
@@ -173,6 +182,7 @@ namespace ReddeqsUtilitySorcery.UI
             light.color = new Color(.8f, .89f, 1f);
             light.shadows = LightShadows.None;
             light.cullingMask = 1 << VisualLayer;
+            }
 
             UpdateCamera();
         }
@@ -202,19 +212,23 @@ namespace ReddeqsUtilitySorcery.UI
 
         private void UpdateCamera()
         {
-            if (!camera || !owner) return;
+            if (!owner || (!camera && !diveCamera)) return;
             float t = DiveProgress(Time.unscaledTime - enteredAt);
             var goal = Quaternion.Euler(pitch, yaw, 0);
             var position = Vector3.Lerp(initialPosition, FindEyePosition(), t);
             var rotation = Quaternion.Slerp(initialRotation, goal, t);
-            camera.transform.SetPositionAndRotation(position, rotation);
-            camera.fieldOfView = Mathf.Lerp(initialFov, AstralFov, t);
+            float fieldOfView = Mathf.Lerp(initialFov, AstralFov, t);
+            if (camera)
+            {
+                camera.transform.SetPositionAndRotation(position, rotation);
+                camera.fieldOfView = fieldOfView;
+            }
             // Real scene projection follows exactly the same camera path as
             // the rune view. Only its visibility fades during the transition.
             if (diveCamera)
             {
                 diveCamera.transform.SetPositionAndRotation(position, rotation);
-                diveCamera.fieldOfView = camera.fieldOfView;
+                diveCamera.fieldOfView = fieldOfView;
             }
         }
 
@@ -237,7 +251,7 @@ namespace ReddeqsUtilitySorcery.UI
 
         private void LateUpdate()
         {
-            if (!owner || !camera || !image)
+            if (!owner || (!camera && !diveCamera))
             {
                 if (image) image.enabled = false;
                 return;
@@ -245,6 +259,28 @@ namespace ReddeqsUtilitySorcery.UI
             try
             {
                 UpdateCamera();
+                if (diveOnly)
+                {
+                    // Only the first 0.9 seconds are rendered. The 2D runes
+                    // are regular UI Images and need no ongoing render camera.
+                    float alpha = WorldViewOpacity(Elapsed);
+                    if (diveCamera && diveImage && alpha > .0001f)
+                    {
+                        ResizeTexture();
+                        if (diveTexture)
+                        {
+                            diveCamera.Render();
+                            diveImage.color = new Color(1f, 1f, 1f, alpha);
+                            diveImage.enabled = true;
+                        }
+                    }
+                    else
+                    {
+                        ReleaseDivePreview();
+                        enabled = false;
+                    }
+                    return;
+                }
                 ResizeTexture();
                 if (!texture) return;
                 camera.Render();
@@ -280,6 +316,31 @@ namespace ReddeqsUtilitySorcery.UI
         {
             var size = TextureSize(Screen.width, Screen.height);
             if (size.x == 0 || size.y == 0) return;
+            if (diveOnly)
+            {
+                if (diveTexture && textureWidth == size.x && textureHeight == size.y)
+                    return;
+                if (diveTexture)
+                {
+                    diveCamera.targetTexture = null;
+                    diveImage.texture = null;
+                    diveTexture.Release();
+                    Destroy(diveTexture);
+                }
+                textureWidth = size.x;
+                textureHeight = size.y;
+                diveTexture = new RenderTexture(size.x, size.y, 24, RenderTextureFormat.ARGB32)
+                {
+                    name = "AstralDiveTemporaryWorld",
+                    filterMode = FilterMode.Bilinear,
+                    wrapMode = TextureWrapMode.Clamp
+                };
+                diveTexture.Create();
+                diveCamera.aspect = (float)size.x / size.y;
+                diveCamera.targetTexture = diveTexture;
+                diveImage.texture = diveTexture;
+                return;
+            }
             if (texture && textureWidth == size.x && textureHeight == size.y) return;
             if (texture)
             {
@@ -334,6 +395,12 @@ namespace ReddeqsUtilitySorcery.UI
             if (diveTexture) { diveTexture.Release(); Destroy(diveTexture); diveTexture = null; }
             if (diveCamera) { Destroy(diveCamera.gameObject); diveCamera = null; }
             if (diveImage) { Destroy(diveImage.gameObject); diveImage = null; }
+        }
+
+        internal void StopDive()
+        {
+            enabled = false;
+            Cleanup();
         }
 
         private void Cleanup()

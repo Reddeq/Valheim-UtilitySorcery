@@ -94,6 +94,20 @@ internal static class TranceAstralChecks
         check(!TranceAstralLayout.SameSceneNodes(
             new[] { previouslyEmptySlot }, new[] { assignedSlot }),
             "slot assignment updates the rune instead of reusing the old icon");
+        check(TranceAstral2DView.SameStructure(nodes, new List<TranceAstralNode>(nodes)),
+            "2D view keeps visual objects when the constellation is unchanged");
+        check(TranceAstral2DView.SameStructure(nodes, editedState),
+            "2D view keeps objects when only modifier activation changes");
+        check(!TranceAstral2DView.SameStructure(nodes, shiftedGeometry),
+            "2D view rebuilds on actual layout changes");
+        var screen2D = new Vector2(1920f, 1080f);
+        check(TranceAstral2DLayout.FieldCenter(screen2D) < 0f &&
+            TranceAstral2DLayout.RootHome(nodes[0], screen2D).y >
+            TranceAstral2DLayout.RootHome(nodes[1], screen2D).y,
+            "2.5D projection reserves the right panel and retains Mark elevation");
+        check(TranceAstral2DLayout.Scale(new Vector2(1280f, 720f)) <
+            TranceAstral2DLayout.Scale(screen2D),
+            "2.5D rune composition scales down for smaller windows");
         check(TranceAstralLayout.SlotRuneAbility(assignedSlot) == "shift" &&
             assignedSlot.Ability == null && assignedSlot.Slot == 1,
             "occupied slot shows assigned Shift rune but remains a slot selection");

@@ -41,7 +41,7 @@ namespace ReddeqsUtilitySorcery.UI
         private TranceAssetRegistry assets;
         private TranceRuneCircleView circle;
         private TranceInfoPanelView info;
-        private TranceAstralView astral;
+        private TranceAstral2DView astral;
         private TrancePlayerFocus playerFocus;
         private ConfigEntry<bool> astralPrototype;
         private bool astralActive;
@@ -163,10 +163,10 @@ namespace ReddeqsUtilitySorcery.UI
                 overlay.AddComponent<TranceAstralBackdrop>().Initialize(background);
             // Classic Trance deliberately keeps its original semi-transparent fog.
             mist = Effects.TranceMistVfx.Create(overlay.transform, logger, astralActive);
-            // The first-person camera renders only 3D runes, over this dense fog.
+            // The temporary dive camera retains the entrance, without a 3D rune scene.
             if (astralActive)
             {
-                playerFocus = TrancePlayerFocus.Create(overlay.transform, owner, logger);
+                playerFocus = TrancePlayerFocus.Create(overlay.transform, owner, logger, true);
                 if (!playerFocus)
                 {
                     logger.LogWarning("Astral Trance first-person camera unavailable; using the classic Trance instead.");
@@ -196,10 +196,11 @@ namespace ReddeqsUtilitySorcery.UI
                 var group = panel.AddComponent<CanvasGroup>();
                 if (astralActive)
                 {
-                    astral = new TranceAstralView(panel.transform, assets, playerFocus);
-                    // Same information/actions and progression services as classic
-                    // Trance; only their appearance changes to luminous mist text.
-                    info = new TranceInfoPanelView(panel.transform, assets, Invoke, Close, true);
+                    astral = new TranceAstral2DView(panel.transform, assets, playerFocus);
+                    // Keep the ordinary framed information panel and native text:
+                    // expensive per-glyph fog ignition is intentionally disabled.
+                    info = new TranceInfoPanelView(panel.transform, assets, Invoke, Close,
+                        docked2D: true);
                 }
                 else
                 {
@@ -212,7 +213,7 @@ namespace ReddeqsUtilitySorcery.UI
             if (astralActive)
             {
                 // No duplicate progression logic: the original ShowInfo renders
-                // every Mark/ability/modifier/slot action into a frameless panel.
+                // every Mark/ability/modifier/slot action into the classic panel.
                 astral.Sync(registry, data, abilityPage, modifierPage, slotPage);
                 flashKey = null;
                 ShowInfo(abilityPage, modifierPage, slotPage);
@@ -239,6 +240,7 @@ namespace ReddeqsUtilitySorcery.UI
                 rect.anchorMax = Vector2.one;
                 rect.offsetMin = rect.offsetMax = Vector2.zero;
                 panel.transform.localScale = Vector3.one;
+                astral?.Fit(previousSize);
                 info?.FitAstral(previousSize);
                 return;
             }
@@ -302,7 +304,7 @@ namespace ReddeqsUtilitySorcery.UI
         }
         // Astral clicks are single, explicit selections. Do not reuse the
         // classic double-click auto-purchase gesture: the player chooses
-        // purchases using the labeled controls in the glowing text panel.
+        // purchases using the labeled controls in the regular info panel.
         private void SelectAstralNode(string ability, string modifier, int? slot)
         {
             astralHasSelection = astral?.HasExpandedGroup == true ||
@@ -621,9 +623,12 @@ namespace ReddeqsUtilitySorcery.UI
                 if (localizationChanged || lastDebugPermission != CanManageProgression) Render();
                 else if (astralActive && astral != null)
                 {
-                    // UI actions use the exact same server-validated services as
-                    // classic Trance; only selection is handled by the 3D view.
+                    // UI actions use the same server-validated services. The 2D
+                    // constellation remains independent from the text panel.
                     astral.Tick();
+                    if (playerFocus)
+                        info?.SetDockedReveal(Mathf.SmoothStep(0f, 1f,
+                            Mathf.Clamp01((playerFocus.Elapsed - TrancePlayerFocus.DiveSeconds) / .26f)));
                     if (Application.isFocused && UnityEngine.Input.GetMouseButtonDown(1))
                     {
                         if (astral.Back())
@@ -652,6 +657,7 @@ namespace ReddeqsUtilitySorcery.UI
             nodeClicks.Reset();
             astral?.ReleaseCursor();
             astral?.Dispose();
+            playerFocus?.StopDive();
             var wasOpen = blocked;
             if (immediate) DestroyFadingOverlay();
             if (overlay)

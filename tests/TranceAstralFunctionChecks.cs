@@ -29,15 +29,18 @@ internal static class TranceAstralFunctionChecks
         using var mod = ModuleDefinition.ReadModule(typeof(TranceLayout).Assembly.Location);
         var ui = mod.Types.Single(t => t.Name == "SorceryUI");
         var panel = mod.Types.Single(t => t.Name == "TranceInfoPanelView");
-        var view = mod.Types.Single(t => t.Name == "TranceAstralView");
+        var view = mod.Types.Single(t => t.Name == "TranceAstral2DView");
         MethodDefinition Method(TypeDefinition type, string name) =>
             type.Methods.Single(m => m.Name == name);
         bool Calls(MethodDefinition method, string targetType, string targetMethod) =>
             method.Body.Instructions.Any(i => i.Operand is MethodReference call &&
                 call.DeclaringType.Name == targetType && call.Name == targetMethod);
 
-        check(Calls(Method(view, "Sync"), "TranceAstralLayout", "SameSceneNodes"),
-            "astral view reuses existing 3D seals when only the selection changes");
+        check(Calls(Method(ui, "Render"), "TranceAstral2DView", ".ctor") &&
+            !Calls(Method(ui, "Render"), "TranceAstralView", ".ctor"),
+            "astral mode creates screen-space runes, never the old 3D rune scene");
+        check(Calls(Method(view, "Sync"), "TranceAstral2DView", "SameStructure"),
+            "astral view reuses 2D Images instead of rebuilding them on selection");
         check(Calls(Method(ui, "Render"), "TranceInfoPanelView", ".ctor") &&
             Calls(Method(ui, "Render"), "SorceryUI", "ShowInfo"),
             "astral Trance uses the existing information/action renderer");
@@ -59,7 +62,7 @@ internal static class TranceAstralFunctionChecks
         check(Calls(Method(panel, "ActionButton"), "TranceWidgets", "Button") &&
             Calls(Method(panel, "ActionButton"), "Selectable", "set_targetGraphic") &&
             Calls(Method(panel, "StyleAstralText"), "GameObject", "AddComponent"),
-            "transparent native buttons have glowing labels and normal mouse interaction");
+            "legacy fog-text renderer remains available without affecting classic info buttons");
         check(Calls(Method(ui, "Update"), "TranceInfoPanelView", "ContainsAstralPointer"),
             "clicking the text panel never selects a rune behind it");
         check(Calls(Method(ui, "ShowInfo"), "TranceInfoPanelView", "Begin") &&
@@ -71,13 +74,13 @@ internal static class TranceAstralFunctionChecks
             "visibility, power and Mark actions stay available in the mist view");
         check(Method(view, "OpenMarkGroup").Body.Instructions.Any(i =>
                 Equals(i.Operand, "@mark")) &&
-            Calls(Method(ui, "BeginAbilityAssignment"), "TranceAstralView", "OpenMarkGroup"),
+            Calls(Method(ui, "BeginAbilityAssignment"), "TranceAstral2DView", "OpenMarkGroup"),
             "ability assignment opens the Mark slot constellation without purchasing");
         check(!view.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
             .Any(i => i.Operand is MethodReference call &&
                 (call.DeclaringType.Name == "LevelProgressionService" ||
                 call.DeclaringType.Name == "ProgressionService" ||
                 call.DeclaringType.Name == "ResourceProgressionService")),
-            "3D rune renderer cannot mutate player progression or fragment balances");
+            "2D rune renderer cannot mutate player progression or fragment balances");
     }
 }

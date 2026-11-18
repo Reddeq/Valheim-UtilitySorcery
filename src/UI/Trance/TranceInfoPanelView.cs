@@ -9,8 +9,9 @@ namespace ReddeqsUtilitySorcery.UI
     internal sealed class TranceInfoPanelView
     {
         private readonly RectTransform root, details, actions, scrollbarTrack;
-        private readonly bool astral;
+        private readonly bool astral, docked2D;
         private readonly TranceAstralTextFade textFade;
+        private readonly CanvasGroup dockedFade;
         private readonly ScrollRect scroll;
         private readonly Text notice, fragments;
         private readonly TranceAssetRegistry assets;
@@ -20,12 +21,23 @@ namespace ReddeqsUtilitySorcery.UI
         private readonly System.Collections.Generic.List<RectTransform> actionRows = new System.Collections.Generic.List<RectTransform>();
         private int actionCount => actionRows.Count;
         private string key;
-        internal TranceInfoPanelView(Transform parent, TranceAssetRegistry assets, Action<Action> invoke, Action close, bool astral = false)
+        internal TranceInfoPanelView(Transform parent, TranceAssetRegistry assets,
+            Action<Action> invoke, Action close, bool astral = false, bool docked2D = false)
         {
-            this.assets = assets; this.invoke = invoke; this.astral = astral;
-            root = TranceWidgets.Rect(astral ? "AstralWritingOnMist" : "InformationPanel",
-                parent, astral ? new Vector2(-26, 0) : new Vector2(490, 0),
+            this.assets = assets; this.invoke = invoke;
+            this.astral = astral; this.docked2D = docked2D;
+            root = TranceWidgets.Rect(astral ? "AstralWritingOnMist" :
+                docked2D ? "AstralClassicInfo" : "InformationPanel",
+                parent, (astral || docked2D) ? new Vector2(-26, 0) : new Vector2(490, 0),
                 new Vector2(470, 860));
+            if (astral || docked2D)
+                root.anchorMin = root.anchorMax = root.pivot = new Vector2(1f, .5f);
+            if (docked2D)
+            {
+                dockedFade = root.gameObject.AddComponent<CanvasGroup>();
+                dockedFade.alpha = 0f;
+                dockedFade.interactable = dockedFade.blocksRaycasts = false;
+            }
             if (astral)
             {
                 // Camera-independent writing, not a card: no panel image, backdrop,
@@ -106,16 +118,24 @@ namespace ReddeqsUtilitySorcery.UI
         internal void SetFragments(long amount) => fragments.text = amount.ToString(System.Globalization.CultureInfo.CurrentCulture);
 
         internal bool ContainsAstralPointer(Vector2 screenPosition) =>
-            astral && root && RectTransformUtility.RectangleContainsScreenPoint(root, screenPosition);
+            (astral || docked2D) && root &&
+            RectTransformUtility.RectangleContainsScreenPoint(root, screenPosition);
 
         internal void FitAstral(Vector2 screenSize)
         {
-            if (!astral || !root) return;
+            if ((!astral && !docked2D) || !root) return;
             // 470x860 design units on large screens, proportionally smaller
             // on 720p / narrower views without covering the central rune group.
             float scale = Mathf.Min(1f, (screenSize.y - 42f) / 860f,
                 screenSize.x * .34f / 470f);
             root.localScale = Vector3.one * Mathf.Clamp(scale, .48f, 1f);
+        }
+
+        internal void SetDockedReveal(float alpha)
+        {
+            if (!dockedFade) return;
+            dockedFade.alpha = Mathf.Clamp01(alpha);
+            dockedFade.blocksRaycasts = dockedFade.interactable = alpha > .98f;
         }
 
         private void StyleAstralText(Text text, bool accent = false)
