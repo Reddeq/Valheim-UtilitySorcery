@@ -88,9 +88,9 @@ namespace ReddeqsUtilitySorcery.Dreams
         {
             origin = Vector3.positiveInfinity;
             bool Match(DreamRun candidate) => candidate != null
-                && Mathf.Abs(position.x - candidate.region.x) <= DreamFloorPlanner.RegionHalfSize + 32
-                && Mathf.Abs(position.z - candidate.region.z) <= DreamFloorPlanner.RegionHalfSize + 32
-                && Mathf.Abs(position.y - candidate.region.y) <= 52;
+                && Mathf.Abs(position.x - candidate.region.x) <= DreamFloorPlanner.RegionHalfSize + 40
+                && Mathf.Abs(position.z - candidate.region.z) <= DreamFloorPlanner.RegionHalfSize + 40
+                && position.y >= candidate.region.y - 52 && position.y <= candidate.region.y + 60;
             if (Match(run) && DreamTeleportService.Ordinary(run.origin))
             { origin = run.origin; return true; }
             if (ZNet.instance && ZNet.instance.IsServer() && server?.Store != null)

@@ -13,11 +13,12 @@ internal static class DreamEntityIsolationChecks
             && DreamEntityIsolation.InDreamSpace(last),
             "Different reserved regions are isolated without special-casing the local player's slot");
         check(DreamEntityIsolation.InDreamSpace(first + new Vector3(128, -20, 128))
-            && DreamEntityIsolation.InDreamSpace(first + new Vector3(-160, 52, -160)),
+            && DreamEntityIsolation.InDreamSpace(first + new Vector3(-168, 60, -168))
+            && DreamEntityIsolation.InDreamSpace(first + new Vector3(168, -52, 168)),
             "A reserved floor and its safety margin are inside the isolation boundary");
-        check(!DreamEntityIsolation.InDreamSpace(first + new Vector3(161, 0, 0))
-            && !DreamEntityIsolation.InDreamSpace(first + new Vector3(0, 53, 0))
-            && !DreamEntityIsolation.InDreamSpace(first + new Vector3(0, -33, 0))
+        check(!DreamEntityIsolation.InDreamSpace(first + new Vector3(169, 0, 0))
+            && !DreamEntityIsolation.InDreamSpace(first + new Vector3(0, 61, 0))
+            && !DreamEntityIsolation.InDreamSpace(first + new Vector3(0, -53, 0))
             && !DreamEntityIsolation.InDreamSpace(first + new Vector3(512, 0, 0))
             && !DreamEntityIsolation.InDreamSpace(new Vector3(first.x, 100, first.z)),
             "Unrelated world space and spaces between reserved slots remain unrestricted");

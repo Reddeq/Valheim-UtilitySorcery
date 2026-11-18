@@ -10,7 +10,8 @@ namespace ReddeqsUtilitySorcery.Dreams
     // particular follower mod. Never remove, un-tame or take ownership of NPCs.
     internal static class DreamEntityIsolation
     {
-        private const float Margin = 32f, Below = 32f, Above = 52f;
+        // Match DreamFloorManager.CheckVacant(assignment, margin: 40) exactly.
+        private const float Margin = 40f, Below = 52f, Above = 60f;
         private const float NearbyRadius = 64f, ResampleSeconds = .75f, ResampleDistance = 3f;
         private static readonly Dictionary<ZDOID, float> lastSample = new Dictionary<ZDOID, float>();
         private static float nextWarning;
@@ -176,7 +177,7 @@ namespace ReddeqsUtilitySorcery.Dreams
             // A remote owner may have a live Unity instance. Request the same
             // correction on that owner; do not steal ownership as a shortcut.
             var owner = data.GetOwner();
-            if (owner != 0 && owner != ZNet.GetUID() && ZRoutedRpc.instance
+            if (owner != 0 && owner != ZNet.GetUID() && ZRoutedRpc.instance != null
                 && (!nextRemoteRequest.TryGetValue(data.m_uid, out var next) || Time.realtimeSinceStartup >= next))
             {
                 nextRemoteRequest[data.m_uid] = Time.realtimeSinceStartup + 2f;
@@ -197,7 +198,7 @@ namespace ReddeqsUtilitySorcery.Dreams
 
         internal static void ReceiveReturn(long sender, ZPackage payload)
         {
-            if (!ZNet.instance || !ZDOMan.instance || !ZNetScene.instance || payload.Size() > 256) return;
+            if (!ZNet.instance || ZDOMan.instance == null || !ZNetScene.instance || payload.Size() > 256) return;
             long server = ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance.GetServerPeer()?.m_uid ?? 0;
             if (sender != server || server == 0) return;
             var id = payload.ReadZDOID();
