@@ -399,8 +399,9 @@ namespace ReddeqsUtilitySorcery.UI
 
         internal void StopDive()
         {
-            enabled = false;
-            Cleanup();
+            // OnDisable performs Cleanup. Do not release/destroy the same
+            // temporary camera and texture twice in one Unity frame.
+            if (enabled) enabled = false;
         }
 
         private void Cleanup()

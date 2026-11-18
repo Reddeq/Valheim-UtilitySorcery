@@ -119,14 +119,20 @@ namespace ReddeqsUtilitySorcery.UI
             selectedAbility = ability;
             selectedModifier = modifier;
             selectedSlot = slot;
-            markName = SorceryLocalization.Format(SorceryLocalizationKeys.UI.MarkHeading,
+            var freshMarkName = SorceryLocalization.Format(SorceryLocalizationKeys.UI.MarkHeading,
                 SorceryProgression.MarkLevel(data));
+            if (markName != freshMarkName) lastCaption = -2;
+            markName = freshMarkName;
             var updated = TranceAstralLayout.Build(registry, data);
             bool same = SameStructure(nodes, updated);
             if (!same)
             {
                 for (int i = 0; i < seals.Count; i++)
-                    if (seals[i].Rect) UnityEngine.Object.Destroy(seals[i].Rect.gameObject);
+                    if (seals[i].Rect)
+                    {
+                        seals[i].Rect.gameObject.SetActive(false);
+                        UnityEngine.Object.Destroy(seals[i].Rect.gameObject);
+                    }
                 seals.Clear();
             }
             nodes = updated;
@@ -209,6 +215,7 @@ namespace ReddeqsUtilitySorcery.UI
                     ? assets.Rune(power.Definition.Id) : assets.BaseRune;
             }
             if (seal.Rune.sprite != sprite) seal.Rune.sprite = sprite;
+            seal.Rune.enabled = sprite != null;
             if (seal.Lock.gameObject.activeSelf == node.Learned)
                 seal.Lock.gameObject.SetActive(!node.Learned);
         }
