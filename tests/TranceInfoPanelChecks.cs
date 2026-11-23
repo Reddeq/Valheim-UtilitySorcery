@@ -44,15 +44,19 @@ internal static class TranceInfoPanelChecks
             && method.Body.Instructions.Any(i => i.Operand is MethodReference r && r.DeclaringType.Name == type && r.Name == name);
         check(Calls(Method("SorceryUI", "ShowInfo"), "TranceInfoPanelView", "SetFragments"),
             "Trance: every information page refreshes the fixed fragment counter");
-        check(Calls(Method("SorceryUI", "RenderLevels"), "TranceInfoPanelView", "Action")
-            && !Calls(Method("SorceryUI", "RenderLevels"), "TranceInfoPanelView", "DetailAction")
+        check(Method("SorceryUI", "RenderLevels") == null
             && Calls(Method("SorceryUI", "RenderMarkUpgrade"), "TranceInfoPanelView", "Action")
-            && !Calls(Method("SorceryUI", "RenderMarkUpgrade"), "TranceInfoPanelView", "DetailAction"),
-            "Trance: level, power and Mark upgrades are outside scrolling details");
+            && !Calls(Method("SorceryUI", "RenderMarkUpgrade"), "TranceInfoPanelView", "DetailAction")
+            && !Method("TranceInfoPanelView", "Statistics").Body.Instructions
+                .Any(i => Equals(i.Operand, SorceryLocalizationKeys.UI.StatsHeading)),
+            "Trance: only Mark upgrades remain and statistics have no duplicate skill heading");
         check(Calls(Method("SorceryUI", "RenderSlot"), "TranceInfoPanelView", "Action")
-            && Calls(Method("SorceryUI", "SelectAstralNode"), "SorceryUI", "AssignChosenAbility")
+            && Calls(Method("SorceryUI", "SelectAstralNode"), "SorceryUI", "Select")
+            && !Calls(Method("SorceryUI", "SelectAstralNode"), "SorceryUI", "AssignChosenAbility")
+            && Calls(Method("SorceryUI", "ActivateAstralNode"), "SorceryUI", "AssignChosenAbility")
+            && Calls(Method("SorceryUI", "ActivateAstralNode"), "ProgressionService", "AssignSlot")
             && Calls(Method("SorceryUI", "AssignChosenAbility"), "ProgressionService", "AssignSlot"),
-            "Trance: slots expose fixed actions and ability clicks use the normal assignment service");
+            "Trance: single click only selects, double click assigns or clears a slot");
         check(Calls(Method("SorceryUI", "RenderLockedSlot"), "DreamProgressionEconomy", "SlotCost")
             && Calls(Method("SorceryUI", "RenderLockedSlot"), "TranceInfoPanelView", "Action")
             && !Calls(Method("SorceryUI", "RenderDebugSlots"), "DreamProgressionEconomy", "SlotCost"),

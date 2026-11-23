@@ -38,6 +38,11 @@ namespace ReddeqsUtilitySorcery.UI
         private int hovered = -1, lastCaption = -2;
         private bool cursorCaptured, previousVisibility, previouslyHadLinks;
         private CursorLockMode previousLock;
+        private string lastClickKey, lastClickAbility, lastClickModifier;
+        private int? lastClickSlot;
+        private TranceAstralKind lastClickKind;
+        private Vector2 lastClickPosition;
+        private float lastClickTime = -10f;
 
         // Match the ordinary Sorcerer's Mark on the character, not the
         // bronze accent from the removed classic interface.
@@ -427,13 +432,45 @@ namespace ReddeqsUtilitySorcery.UI
             }
         }
 
-        internal bool TryClick(out string ability, out string modifier, out int? slot)
+        // Use unscaled UI time: time may pause while the trance is open.
+        // A moved top-level seal may leave the pointer during its opening tween,
+        // so a second click near the first position still targets that seal.
+        internal static bool IsDoubleClick(float elapsed, float pixelDistance, bool sameTarget) =>
+            sameTarget && elapsed > 0f && elapsed <= .34f && pixelDistance <= 42f;
+
+        private static string ClickKey(TranceAstralNode node) =>
+            node.Kind + "|" + node.Ability + "|" + node.Modifier + "|" + node.Slot;
+
+        internal bool TryClick(out string ability, out string modifier, out int? slot, out bool doubleClick)
         {
             ability = modifier = null;
             slot = null;
+            doubleClick = false;
             if (!focus.ReadyForAim || !Application.isFocused) return false;
-            if (hovered < 0 || hovered >= nodes.Count) return Back();
-            var node = nodes[hovered];
+            var node = hovered >= 0 && hovered < nodes.Count ? nodes[hovered] : null;
+            var currentKey = node == null ? null : ClickKey(node);
+            var cursor = (Vector2)UnityEngine.Input.mousePosition;
+            var sameTarget = currentKey == lastClickKey && currentKey != null ||
+                node == null && lastClickKey != null && lastClickKind == TranceAstralKind.Ability;
+            if (IsDoubleClick(Time.unscaledTime - lastClickTime,
+                Vector2.Distance(cursor, lastClickPosition), sameTarget))
+            {
+                doubleClick = true;
+                ability = lastClickAbility;
+                modifier = lastClickModifier;
+                slot = lastClickSlot;
+                lastClickKey = null;
+                return true;
+            }
+            lastClickKey = null;
+            if (node == null) return Back();
+            lastClickKey = currentKey;
+            lastClickAbility = node.Ability;
+            lastClickModifier = node.Modifier;
+            lastClickSlot = node.Slot;
+            lastClickKind = node.Kind;
+            lastClickTime = Time.unscaledTime;
+            lastClickPosition = cursor;
             if (TranceAstralLayout.IsRoot(node))
             {
                 var key = TranceAstralLayout.RootKey(node);
@@ -463,6 +500,7 @@ namespace ReddeqsUtilitySorcery.UI
 
         internal bool Back()
         {
+            lastClickKey = null;
             if (expandedGroup == null) return false;
             closingGroup = expandedGroup;
             closedAt = Time.unscaledTime;

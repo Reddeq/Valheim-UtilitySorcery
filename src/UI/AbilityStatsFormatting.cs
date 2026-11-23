@@ -18,8 +18,8 @@ namespace ReddeqsUtilitySorcery.UI
         internal static string Value(AbilityStat row)
         {
             var number = Number(row.Value, CultureInfo.CurrentCulture, row.Unit == AbilityStatUnit.PercentBonus);
-            var text = SorceryLocalization.Format(UnitToken(row.Unit), number);
-            return row.State == null ? text : SorceryLocalization.Format(K.StatsValueState, text, SorceryLocalization.Translate(row.State));
+            // Rune colors already communicate availability; the numeric value needs no status suffix.
+            return SorceryLocalization.Format(UnitToken(row.Unit), number);
         }
         internal static string UnitToken(AbilityStatUnit unit)
         {

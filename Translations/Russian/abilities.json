@@ -16,7 +16,7 @@
   "reddequs_ability_telekinesis_name": "Телекинез",
   "reddequs_modifier_active_defensive_shift_description": "Заменяет обычное уклонение на сдвиг, расходует Концентрацию. При отсутствии Концентрации активируется обычное уклонение.",
   "reddequs_modifier_active_defensive_shift_name": "Активный защитный сдвиг",
-  "reddequs_modifier_air_shift_description": "Позволяет выполнять Сдвиг в воздухе. При удержании клавиши подкрадывания Сдвиг перемещает персонажа вертикально вверх. Высота подъёма увеличивается с уровнем модификатора.",
+  "reddequs_modifier_air_shift_description": "Позволяет выполнять Сдвиг в воздухе. При удержании клавиши подкрадывания Сдвиг перемещает персонажа вертикально вверх.",
   "reddequs_modifier_air_shift_name": "Воздушный сдвиг",
   "reddequs_modifier_impulse_description": "Увеличивает скорость и урон физических снарядов, таких как стрелы, болты и копья. Каждое усиление расходует Концентрацию.",
   "reddequs_modifier_impulse_name": "Импульс",

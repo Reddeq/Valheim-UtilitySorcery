@@ -107,10 +107,6 @@ namespace ReddeqsUtilitySorcery.UI
                 || ability == AbilityIds.Telekinesis && telekinesis == null) return AbilityStats.Empty;
             var values = modifier == ModifierIds.OffensiveShift ? AbilityBalance.Offensive(shiftPower, power, level)
                 : AbilityBalance.Calculate(ability, modifier, power, level, telekinesis?.BaseThrowPower.Value ?? 18);
-            Add(K.StatsDiscount, 100 * (1 - AbilityBalance.SkillMultiplier(level)), AbilityStatUnit.PercentBonus);
-            if (values.BaseCost > 0) Add(K.StatsBaseCost, values.BaseCost, AbilityStatUnit.Concentration);
-            if (values.BaseDrain > 0) Add(K.StatsBaseDrain, values.BaseDrain, AbilityStatUnit.ConcentrationPerSecond);
-            if (values.BaseReserve > 0) Add(K.StatsBaseReserve, values.BaseReserve, AbilityStatUnit.Concentration);
             if (ability == AbilityIds.Shift)
             {
                 if (modifier == null && shift != null)
@@ -145,16 +141,10 @@ namespace ReddeqsUtilitySorcery.UI
                     Add(K.StatsDrain, values.Drain, AbilityStatUnit.ConcentrationPerSecond);
                     Add(K.StatsCaptureHoldRange, values.Range, AbilityStatUnit.Metres);
                     Add(K.StatsThrowCost, values.Cost, AbilityStatUnit.Concentration);
-                    Add(K.StatsThrowPower, values.ThrowPower, AbilityStatUnit.MetresPerSecond);
-                    Add(K.StatsSpeedLimit, telekinesis.ThrowSpeedLimit(power), AbilityStatUnit.MetresPerSecond);
-                    Add(K.StatsControlSpeed, telekinesis.ControlSpeed(power), AbilityStatUnit.MetresPerSecond);
-                    Add(K.StatsControlAcceleration, telekinesis.ControlAcceleration(power), AbilityStatUnit.MetresPerSecondSquared);
                 }
                 else if (modifier == ModifierIds.QuickThrow && quick != null)
                 {
                     Add(K.StatsCost, values.Cost, AbilityStatUnit.Concentration);
-                    Add(K.StatsThrowPower, values.ThrowSpeed, AbilityStatUnit.MetresPerSecond);
-                    Add(K.StatsSpeedLimit, values.ThrowSpeed, AbilityStatUnit.MetresPerSecond);
                 }
                 else if (modifier == ModifierIds.Impulse && impulse != null)
                 {
@@ -165,14 +155,11 @@ namespace ReddeqsUtilitySorcery.UI
                 else if (modifier == ModifierIds.Recall && recall != null)
                 {
                     Add(K.StatsReserve, values.Reserve, AbilityStatUnit.Concentration, reserveState);
-                    Add(K.StatsReturnSpeed, values.ReturnSpeed, AbilityStatUnit.MetresPerSecond);
                 }
                 else if (modifier == ModifierIds.Suspension && suspension != null)
                 {
                     Add(K.StatsReservePerObject, values.Reserve, AbilityStatUnit.Concentration);
                     Add(K.StatsMaxSuspended, values.MaxSuspendedObjects, AbilityStatUnit.Count);
-                    if (reserved.HasValue) Add(K.StatsActiveReserve, reserved.Value, AbilityStatUnit.Concentration);
-                    if (telekinesis != null) Add(K.StatsRange, telekinesis.Range(telekinesisPower), AbilityStatUnit.Metres);
                 }
             }
             return rows.Count == 0 ? AbilityStats.Empty : new AbilityStats(level, rows.ToArray());

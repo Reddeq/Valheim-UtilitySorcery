@@ -215,24 +215,82 @@ namespace ReddeqsUtilitySorcery.UI
             status = SorceryLocalizationKeys.UI.TranceAssigned;
             return true;
         }
-        // A rune click selects; purchases stay explicit server-validated actions.
+        // Single clicks only navigate. A second click is required for progression changes.
         private void SelectAstralNode(string ability, string modifier, int? slot)
         {
             astralHasSelection = astral?.HasExpandedGroup == true ||
                 ability != null || modifier != null || slot.HasValue;
-            if (AssignChosenAbility(ability, modifier, slot))
-            {
-                if (!assigningSlot.HasValue) astral?.Back();
-                return;
-            }
             if (assigningAbility != null && slot < 0)
             {
-                // A locked visual slot is not a legal assignment target.
-                // Keep the pending ability assignment active.
                 status = SorceryLocalizationKeys.UI.TranceChooseSlot;
                 return;
             }
+            if (assigningSlot.HasValue && modifier != null)
+            {
+                status = SorceryLocalizationKeys.UI.TranceChooseAbility;
+                return;
+            }
             Select(ability, modifier, slot);
+        }
+
+        // Double clicking an unlocked rune performs the action. All writes use
+        // the same validated progression services as the footer buttons.
+        private void ActivateAstralNode(string ability, string modifier, int? slot)
+        {
+            var data = persistence.Snapshot(owner);
+            if (data == null) return;
+            if (slot.HasValue)
+            {
+                // Negative visual slot IDs are locked and must never be mutated.
+                var target = data.slots.Find(s => s.id == slot.Value);
+                if (target == null) return;
+                if (assigningAbility != null)
+                {
+                    var success = progression.AssignSlot(owner, target.id, assigningAbility);
+                    if (success)
+                    {
+                        assigningAbility = null;
+                        assigningSlot = null;
+                        abilityPage = modifierPage = null;
+                        slotPage = target.id;
+                        status = SorceryLocalizationKeys.UI.TranceAssigned;
+                        astral?.Back();
+                    }
+                    else status = SorceryLocalizationKeys.UI.ProgressionUnavailable;
+                    return;
+                }
+                if (target.abilityId != null)
+                {
+                    var success = progression.AssignSlot(owner, target.id, null);
+                    abilityPage = modifierPage = null;
+                    slotPage = target.id;
+                    status = success ? SorceryLocalizationKeys.UI.TranceRemoved :
+                        SorceryLocalizationKeys.UI.ProgressionUnavailable;
+                    return;
+                }
+                assigningSlot = target.id;
+                assigningAbility = null;
+                abilityPage = modifierPage = null;
+                slotPage = target.id;
+                status = null;
+                astral?.Back();
+                return;
+            }
+            if (modifier != null)
+            {
+                if (assigningAbility == null && !assigningSlot.HasValue &&
+                    SorceryProgression.FindAbility(data, ability) != null &&
+                    SorceryProgression.ModifierLearned(data, ability, modifier))
+                    ToggleModifier(ability, modifier);
+                return;
+            }
+            if (ability == null || SorceryProgression.FindAbility(data, ability) == null) return;
+            if (assigningSlot.HasValue)
+            {
+                if (AssignChosenAbility(ability, null, null) && !assigningSlot.HasValue)
+                    astral?.Back();
+            }
+            else BeginAbilityAssignment(ability);
         }
 
         private void RefreshInformation()
@@ -255,16 +313,6 @@ namespace ReddeqsUtilitySorcery.UI
         private void Select(string ability, string modifier, int? slot)
         {
             status = null;
-            if (slot > 0 && assigningAbility != null)
-            {
-                if (progression.AssignSlot(owner, slot.Value, assigningAbility))
-                {
-                    status = SorceryLocalizationKeys.UI.TranceAssigned;
-                    assigningAbility = null;
-                }
-                else status = SorceryLocalizationKeys.UI.ProgressionUnavailable;
-            }
-            else if (slot == null || slot < 0) assigningAbility = null;
             abilityPage = ability; modifierPage = modifier; slotPage = slot;
         }
         private void ReturnToMark()
@@ -325,9 +373,6 @@ namespace ReddeqsUtilitySorcery.UI
                 var learned = parameter == null ? learnedAbility : SorceryProgression.ModifierLearned(data, abilityId, modifierId);
                 var active = parameter == null ? data.slots.Exists(s => s.abilityId == abilityId) : learnedAbility && SorceryProgression.Parameter(data, abilityId, modifierId);
                 info.Label(parameter?.NameToken ?? definition.NameToken, 30);
-                if (parameter != null) info.Label(definition.NameToken, 18, assets.Color(definition));
-                info.Label(learned ? SorceryLocalizationKeys.UI.AbilityLearned : SorceryLocalizationKeys.UI.AbilityUnlearned, 20);
-                if (learned) info.Label(active ? (parameter == null ? SorceryLocalizationKeys.UI.TranceInSlot : SorceryLocalizationKeys.UI.TranceEnabled) : SorceryLocalizationKeys.UI.TranceInactive, 19, active ? assets.Color(definition) : (Color?)null);
                 if (parameter != null && !learnedAbility) info.Label(SorceryLocalizationKeys.UI.TranceRequiresAbility, 19, new Color(0.77f, 0.53f, 0.4f));
                 info.Separator();
                 info.Label(parameter?.DescriptionToken ?? definition.DescriptionToken, 21);
@@ -357,16 +402,6 @@ namespace ReddeqsUtilitySorcery.UI
                 else if (parameter == null && learnedAbility)
                     info.Action(SorceryLocalizationKeys.UI.TranceAssign,
                         () => BeginAbilityAssignment(abilityId), data.slots.Count > 0);
-                if (parameter == null && definition.Parameters.Count > 0)
-                {
-                    info.Separator(); info.Label(SorceryLocalizationKeys.UI.TranceModifiers, 18);
-                    foreach (var p in definition.Parameters)
-                    {
-                        var state = !SorceryProgression.ModifierLearned(data, abilityId, p.Id) ? SorceryLocalizationKeys.UI.AbilityUnlearned
-                            : SorceryProgression.Parameter(data, abilityId, p.Id) ? SorceryLocalizationKeys.UI.TranceEnabled : SorceryLocalizationKeys.UI.TranceInactive;
-                        info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ParameterState, Localize(p.NameToken), Localize(state)), 18);
-                    }
-                }
                 if (CanManageProgression)
                 {
                     info.Separator(); info.Label(SorceryLocalizationKeys.UI.ProgressionDebugMode, 17);
@@ -514,8 +549,12 @@ namespace ReddeqsUtilitySorcery.UI
                     }
                     else if (Application.isFocused && UnityEngine.Input.GetMouseButtonDown(0)
                         && !info.ContainsPointer(UnityEngine.Input.mousePosition)
-                        && astral.TryClick(out var ability, out var modifier, out var slot))
-                        Invoke(() => SelectAstralNode(ability, modifier, slot));
+                        && astral.TryClick(out var ability, out var modifier, out var slot, out var doubleClick))
+                        Invoke(() =>
+                        {
+                            if (doubleClick) ActivateAstralNode(ability, modifier, slot);
+                            else SelectAstralNode(ability, modifier, slot);
+                        });
                     if (Time.unscaledTime >= inventoryRefreshAt &&
                         !UnityInput.Current.GetMouseButton(0)) RefreshInformation();
                 }

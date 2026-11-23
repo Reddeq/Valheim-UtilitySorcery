@@ -41,14 +41,13 @@ internal static class TranceAstralFunctionChecks
                      m.DeclaringType.Name == "LevelProgressionService" ||
                      m.DeclaringType.Name == "ResourceProgressionService")),
             "runes reuse UI Images and cannot mutate player progression");
-        check(Calls(Method("SorceryUI", "SelectAstralNode"), "SorceryUI",
-                "AssignChosenAbility") &&
-            Calls(Method("SorceryUI", "SelectAstralNode"), "SorceryUI", "Select") &&
-            Calls(Method("SorceryUI", "ToggleModifier"), "ProgressionService",
-                "SetModifier") &&
-            Calls(Method("SorceryUI", "Purchase"), "ResourceProgressionService",
-                "Purchase"),
-            "rune selection retains validated assignment and purchase services");
+        check(Calls(Method("SorceryUI", "SelectAstralNode"), "SorceryUI", "Select") &&
+            !Calls(Method("SorceryUI", "SelectAstralNode"), "SorceryUI", "ToggleModifier") &&
+            Calls(Method("SorceryUI", "ActivateAstralNode"), "SorceryUI", "ToggleModifier") &&
+            Calls(Method("SorceryUI", "ActivateAstralNode"), "SorceryUI", "BeginAbilityAssignment") &&
+            Calls(Method("SorceryUI", "ToggleModifier"), "ProgressionService", "SetModifier") &&
+            Calls(Method("SorceryUI", "Purchase"), "ResourceProgressionService", "Purchase"),
+            "single click navigates, double click uses existing validated modifier/slot actions");
         check(Calls(Method("TranceInfoPanelView", "Begin"), "TranceFogWriting",
                 "CaptureOutgoing") &&
             Calls(Method("TranceInfoPanelView", "Begin"), "TranceFogWriting", "Pulse") &&
@@ -73,12 +72,11 @@ internal static class TranceAstralFunctionChecks
             Calls(Method("TrancePlayerFocus", "LateUpdate"), "Camera",
                 "Render"),
             "transient world cameras enter and leave trance without a rune scene");
-        check(Calls(Method("SorceryUI", "RenderLevels"),
-                "TranceInfoPanelView", "Action") &&
+        check(!ui.Methods.Any(m => m.Name == "RenderLevels") &&
             Calls(Method("SorceryUI", "RenderMarkUpgrade"),
                 "TranceInfoPanelView", "Action") &&
             Calls(Method("SorceryUI", "RenderLockedSlot"),
                 "TranceInfoPanelView", "Action"),
-            "ability progression and slot purchases remain available");
+            "obsolete power progression is absent, Mark and slot purchases remain available");
     }
 }

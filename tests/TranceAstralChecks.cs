@@ -23,6 +23,14 @@ internal static class TranceAstralChecks
             TranceAstralLayout.ModifierOffset(0, 4, 1).x > 0f,
             "four modifier positions mirror across their ability");
 
+        check(TranceAstral2DView.IsDoubleClick(.18f, 12f, true) &&
+            TranceAstral2DView.IsDoubleClick(.34f, 42f, true) &&
+            !TranceAstral2DView.IsDoubleClick(.35f, 12f, true) &&
+            !TranceAstral2DView.IsDoubleClick(.18f, 43f, true) &&
+            !TranceAstral2DView.IsDoubleClick(.18f, 12f, false) &&
+            !TranceAstral2DView.IsDoubleClick(-1f, 0f, true),
+            "Double-click: bounded unscaled time, same rune and pointer tolerance");
+
         var nodes = new List<TranceAstralNode>
         {
             new TranceAstralNode(TranceAstralKind.Mark, null, null, null,

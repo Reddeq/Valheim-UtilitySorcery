@@ -35,21 +35,30 @@ internal static class AbilityStatsChecks
                     : AbilityBalance.Calculate(ability, modifier, power, skill);
                 var stats = provider.Calculate(ability, modifier, skill, power: power, shiftPower: 2, telekinesisPower: 50);
                 check(stats.SkillLevel == skill && stats.Rows.Count > 0, "Stats: real skill and power snapshot " + (ability, modifier, skill, power));
+                check(!stats.Rows.Any(r => r.Label == K.StatsHeading || r.Label == K.StatsDiscount ||
+                    r.Label == K.StatsBaseCost || r.Label == K.StatsBaseDrain || r.Label == K.StatsBaseReserve),
+                    "Stats: no diagnostic heading, native-skill discount or base costs in the card");
                 if (values.BaseCost > 0)
-                    check(Near(Value(stats, K.StatsBaseCost), values.BaseCost)
-                        && Near(Value(stats, modifier == null && ability == AbilityIds.Telekinesis ? K.StatsThrowCost : K.StatsCost), values.Cost),
-                        "Stats: base and paid cost match gameplay, using selected power");
+                    check(Near(Value(stats, modifier == null && ability == AbilityIds.Telekinesis ? K.StatsThrowCost : K.StatsCost), values.Cost),
+                        "Stats: only the effective paid cost is displayed");
                 if (values.BaseDrain > 0) check(Near(Value(stats, K.StatsDrain), values.Drain), "Stats: continuous cost matches gameplay");
                 if (values.BaseReserve > 0) check(Near(Value(stats, modifier == ModifierIds.Suspension ? K.StatsReservePerObject : K.StatsReserve), values.Reserve),
                     "Stats: reservation uses same power and single skill discount as gameplay");
-                if (modifier == ModifierIds.Suspension) check(Value(stats, K.StatsMaxSuspended) == values.MaxSuspendedObjects
-                    && Value(stats, K.StatsRange) == 22, "Stats: Suspension limit and main ability range");
-                if (ability == AbilityIds.Telekinesis && modifier == null) check(Value(stats, K.StatsCaptureHoldRange) == values.Range
-                    && Value(stats, K.StatsThrowPower) == values.ThrowPower
-                    && Value(stats, K.StatsControlSpeed) == tele.ControlSpeed(power)
-                    && Value(stats, K.StatsControlAcceleration) == tele.ControlAcceleration(power)
-                    && stats.Rows.Single(row => row.Label == K.StatsControlAcceleration).Unit == AbilityStatUnit.MetresPerSecondSquared,
-                    "Stats: actual telekinesis range, impulse and selected-power control limits");
+                if (modifier == ModifierIds.Suspension)
+                    check(Value(stats, K.StatsMaxSuspended) == values.MaxSuspendedObjects &&
+                        !stats.Rows.Any(r => r.Label == K.StatsRange || r.Label == K.StatsActiveReserve),
+                        "Stats: Suspension shows capacity but omits duplicate live reserve and range");
+                if (ability == AbilityIds.Telekinesis && modifier == null)
+                    check(Value(stats, K.StatsCaptureHoldRange) == values.Range &&
+                        !stats.Rows.Any(r => r.Label == K.StatsThrowPower || r.Label == K.StatsSpeedLimit ||
+                            r.Label == K.StatsControlSpeed || r.Label == K.StatsControlAcceleration),
+                        "Stats: Telekinesis omits advanced throw physics diagnostics");
+                if (modifier == ModifierIds.QuickThrow)
+                    check(stats.Rows.Count == 1 && stats.Rows[0].Label == K.StatsCost,
+                        "Stats: Quick Throw only shows effective cost");
+                if (modifier == ModifierIds.Recall)
+                    check(!stats.Rows.Any(r => r.Label == K.StatsReturnSpeed),
+                        "Stats: Recall omits return speed");
                 if (modifier == ModifierIds.ActiveDefensiveShift) check(Value(stats, K.StatsAdditionalInvulnerability) == values.AdditionalInvulnerability, "Stats: additional immunity");
                 if (modifier == ModifierIds.AirShift) check(Near(Value(stats, K.StatsVerticalShiftHeight), values.VerticalHeight)
                     && stats.Rows.Single(row => row.Label == K.StatsVerticalShiftHeight).Unit == AbilityStatUnit.Metres,
@@ -79,7 +88,9 @@ internal static class AbilityStatsChecks
                 "Stats: reserve availability presentation retains published state " + state);
         }
         var suspended = provider.Calculate(AbilityIds.Telekinesis, ModifierIds.Suspension, 50, reserved: 36);
-        check(Value(suspended, K.StatsActiveReserve) == 36 && !suspended.Rows.Any(r => r.Label == K.StatsCost), "Stats: actual reservation distinct from expenditure");
+        check(Near(Value(suspended, K.StatsReservePerObject), 9f)
+            && !suspended.Rows.Any(r => r.Label == K.StatsCost || r.Label == K.StatsActiveReserve),
+            "Stats: per-object reserve remains, live diagnostics are hidden");
         foreach (var culture in new[] { CultureInfo.GetCultureInfo("en-US"), CultureInfo.GetCultureInfo("ru-RU") })
         {
             check(AbilityStatsFormatting.Number(7.5f, culture) == (culture.Name == "ru-RU" ? "7,5" : "7.5"), "Stats: localized decimals");

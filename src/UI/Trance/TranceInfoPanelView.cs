@@ -166,8 +166,6 @@ namespace ReddeqsUtilitySorcery.UI
         {
             if (stats == null || stats.Rows.Count == 0) return;
             Separator();
-            Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.StatsHeading,
-                AbilityStatsFormatting.Number(stats.SkillLevel.Value, System.Globalization.CultureInfo.CurrentCulture)), 18, TranceWidgets.Bronze);
             foreach (var row in stats.Rows)
                 Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.StatsRow,
                     SorceryLocalization.Translate(row.Label), AbilityStatsFormatting.Value(row)), 19);
