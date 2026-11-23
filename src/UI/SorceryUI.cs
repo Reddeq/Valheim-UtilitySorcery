@@ -225,9 +225,12 @@ namespace ReddeqsUtilitySorcery.UI
                 status = SorceryLocalizationKeys.UI.TranceChooseSlot;
                 return;
             }
-            if (assigningSlot.HasValue && modifier != null)
+            if (assigningSlot.HasValue && !slot.HasValue && ability != null)
             {
-                status = SorceryLocalizationKeys.UI.TranceChooseAbility;
+                // A double click on an empty slot arms assignment. One click
+                // on a learned ability now assigns it without a second double click.
+                if (AssignChosenAbility(ability, modifier, slot) && !assigningSlot.HasValue)
+                    astral?.Back();
                 return;
             }
             Select(ability, modifier, slot);

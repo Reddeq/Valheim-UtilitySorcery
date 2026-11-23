@@ -52,11 +52,11 @@ internal static class TranceInfoPanelChecks
             "Trance: only Mark upgrades remain and statistics have no duplicate skill heading");
         check(Calls(Method("SorceryUI", "RenderSlot"), "TranceInfoPanelView", "Action")
             && Calls(Method("SorceryUI", "SelectAstralNode"), "SorceryUI", "Select")
-            && !Calls(Method("SorceryUI", "SelectAstralNode"), "SorceryUI", "AssignChosenAbility")
+            && Calls(Method("SorceryUI", "SelectAstralNode"), "SorceryUI", "AssignChosenAbility")
             && Calls(Method("SorceryUI", "ActivateAstralNode"), "SorceryUI", "AssignChosenAbility")
             && Calls(Method("SorceryUI", "ActivateAstralNode"), "ProgressionService", "AssignSlot")
             && Calls(Method("SorceryUI", "AssignChosenAbility"), "ProgressionService", "AssignSlot"),
-            "Trance: single click only selects, double click assigns or clears a slot");
+            "Trance: single-click ability fills a prepared slot; double-click slot still clears or arms assignment");
         check(Calls(Method("SorceryUI", "RenderLockedSlot"), "DreamProgressionEconomy", "SlotCost")
             && Calls(Method("SorceryUI", "RenderLockedSlot"), "TranceInfoPanelView", "Action")
             && !Calls(Method("SorceryUI", "RenderDebugSlots"), "DreamProgressionEconomy", "SlotCost"),

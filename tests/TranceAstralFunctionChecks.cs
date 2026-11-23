@@ -42,6 +42,7 @@ internal static class TranceAstralFunctionChecks
                      m.DeclaringType.Name == "ResourceProgressionService")),
             "runes reuse UI Images and cannot mutate player progression");
         check(Calls(Method("SorceryUI", "SelectAstralNode"), "SorceryUI", "Select") &&
+            Calls(Method("SorceryUI", "SelectAstralNode"), "SorceryUI", "AssignChosenAbility") &&
             !Calls(Method("SorceryUI", "SelectAstralNode"), "SorceryUI", "ToggleModifier") &&
             Calls(Method("SorceryUI", "ActivateAstralNode"), "SorceryUI", "ToggleModifier") &&
             Calls(Method("SorceryUI", "ActivateAstralNode"), "SorceryUI", "BeginAbilityAssignment") &&
