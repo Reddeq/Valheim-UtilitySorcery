@@ -29,7 +29,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             MiscBaseDamage=Bind(file,"MiscBaseDamage",5,0,1000,"Base blunt damage for non-offensive items and physical objects.");
             MiscMassDamageScale=Bind(file,"MiscMassDamageScale",3,0,100,"Blunt damage added per square root of unit mass.");
             MiscMaximumDamage=Bind(file,"MiscMaximumDamage",35,0,10000,"Maximum physical-model base damage before the Quick Throw bonus.");
-            QuickDamagePerLevel=Bind(file,"QuickDamagePerLevel",0.012f,0,1,"Additive damage multiplier per selected Quick Throw power level (0 to 100).");
+            QuickDamageMultiplier=Bind(file,"QuickDamageMultiplier",1.25f,1,4,"Fixed Quick Throw damage multiplier, independent of power level.");
             Enabled = file.Bind(SorceryConfigSections.Telekinesis, "Enabled", true,
                 new ConfigDescription("Enable Telekinesis captures.", null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
             NetworkTimeout = Bind(file, "NetworkTimeout", 8, 3, 30, "Seconds before an unresponsive network session is cancelled.");
