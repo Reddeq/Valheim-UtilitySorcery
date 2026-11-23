@@ -69,8 +69,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var power = character.GetInt(SorceryZdoKeys.Telekinesis.SuspensionPower, -1);
             if (!TelekinesisPowerState.Valid(power, character.GetInt(SorceryZdoKeys.Telekinesis.SuspensionLearnedLevel, -1))
                 || limit != AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.Suspension, power, 0).MaxSuspendedObjects) return 0;
-            if (!TelekinesisBalance.Finite(reserve) || reserve < 16 || reserve > 20
-                || limit < 1 || limit > 1 + AbilityBalanceRuntime.MaximumPower / 10) return 0;
+            if (!TelekinesisBalance.Finite(reserve) || reserve < 8 || reserve > 10
+                || limit != 3) return 0;
             return Math.Min(limit, SuspensionRules.Capacity(character.GetFloat(SorceryZdoKeys.Telekinesis.SuspensionCapacity, 0), reserve));
         }
 

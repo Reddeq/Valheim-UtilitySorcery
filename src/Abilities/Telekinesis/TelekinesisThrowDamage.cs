@@ -22,12 +22,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             else damage=new HitData.DamageTypes{m_blunt=Physical(item!=null?item.GetWeight(1):bodyMass,
                 config.MiscBaseDamage.Value,config.MiscMassDamageScale.Value,config.MiscMaximumDamage.Value)};
-            if(quick)damage.Modify(QuickMultiplier(level,config.QuickDamagePerLevel.Value));
+            if(quick)damage.Modify(QuickMultiplier(level,config.QuickDamageMultiplier.Value));
             return Valid(damage)?damage:throw new InvalidOperationException("Invalid throw damage result.");
         }
         internal static float Physical(float unitMass,float minimum=5,float scale=3,float cap=35)=>
             TelekinesisBalance.Finite(unitMass)&&unitMass>=0?(float)Math.Min(cap,minimum+scale*Math.Sqrt(Math.Min(unitMass,1000000))):0;
-        internal static float QuickMultiplier(int level,float perLevel=0.012f)=>1+perLevel*Math.Max(0,Math.Min(100,level));
+        internal static float QuickMultiplier(int level,float multiplier=1.25f)=>multiplier; // Retired power level has no damage effect.
         internal static HitData.DamageTypes Contact(HitData.DamageTypes damage,float normalSpeed,float minimumSpeed)=>
             TelekinesisBalance.Finite(normalSpeed)&&normalSpeed>=minimumSpeed&&Valid(damage)?damage:default;
         private static bool Component(float value)=>TelekinesisBalance.Finite(value)&&value>=0&&value<=1000000;

@@ -8,7 +8,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal readonly ConfigEntry<bool> Enabled;
         internal readonly ConfigEntry<bool> NetworkDebugLogging;
         internal readonly ConfigEntry<float> NetworkTimeout;
-        internal readonly ConfigEntry<float> WeaponMinimumDamage,AmmoDamageMultiplier,MiscBaseDamage,MiscMassDamageScale,MiscMaximumDamage,QuickDamagePerLevel;
+        internal readonly ConfigEntry<float> WeaponMinimumDamage,AmmoDamageMultiplier,MiscBaseDamage,MiscMassDamageScale,MiscMaximumDamage,QuickDamageMultiplier;
         internal readonly ConfigEntry<string> AllowedResourcePrefabs;
         internal readonly ConfigEntry<float> XPPerSecond, MaximumHoldXPPerSession;
         internal readonly ConfigEntry<float> MinimumHoldDistance, ScrollDistanceStep, BaseControlForce,
@@ -44,14 +44,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             BaseControlForce = Bind(file, "BaseControlForce", 12, 0.1f, 100, "Position gain at reference mass (acceleration per metre).");
             MassInfluence = Bind(file, "MassInfluence", 0.65f, 0.1f, 2, "Exponent reducing response as effective mass increases.");
             MassReference = Bind(file, "MassReference", 20, 0.1f, 1000, "Reference mass in kilograms.");
-            MaximumMovementSpeed = Bind(file, "MaximumMovementSpeed", 10, 0.5f, 30, "Level-zero maximum commanded speed in m/s; selected power adds 0.05 m/s per level. External impacts are braked with limited force.");
-            MaximumAcceleration = Bind(file, "MaximumAcceleration", 25, 1, 100, "Level-zero maximum control acceleration at reference mass in m/s squared; selected power adds 0.1 per level. Gravity compensation is separate.");
+            MaximumMovementSpeed = Bind(file, "MaximumMovementSpeed", 11, 0.5f, 30, "Maximum commanded speed in m/s (no power progression). External impacts are braked with limited force.");
+            MaximumAcceleration = Bind(file, "MaximumAcceleration", 27, 1, 100, "Maximum control acceleration at reference mass in m/s squared (no power progression). Gravity compensation is separate.");
             Damping = Bind(file, "Damping", 7, 0.1f, 50, "Linear velocity damping at reference mass. Never damps angular velocity.");
             CargoMassMultiplier = Bind(file, "CargoMassMultiplier", 1, 0.1f, 10, "Cargo weight contribution to effective transport mass.");
             PassengerMassMultiplier = Bind(file, "PassengerMassMultiplier", 1, 0.1f, 10, "Passenger body and carried inventory mass contribution.");
-            BaseThrowPower = Bind(file, "BaseThrowPower", 18, 0.1f, 100, "Level-zero impulse velocity gain at reference mass in metres per second.");
+            BaseThrowPower = Bind(file, "BaseThrowPower", 25, 0.1f, 100, "Impulse velocity gain at reference mass in metres per second.");
             ThrowMassInfluence = Bind(file, "ThrowMassInfluence", 0.65f, 0.1f, 2, "Mass response exponent for throwing only.");
-            ThrowVelocityLimit = Bind(file, "ThrowVelocityLimit", 30, 1, 100, "Maximum resulting speed from the launch impulse.");
+            ThrowVelocityLimit = Bind(file, "ThrowVelocityLimit", 40, 1, 100, "Maximum resulting speed from the launch impulse.");
             BaseDamageMultiplier = Bind(file, "BaseDamageMultiplier", 0.15f, 0, 10, "Legacy compatibility setting; unused by the current throw damage and launch expenditure model.");
             DamageMassExponent = Bind(file, "DamageMassExponent", 0.5f, 0, 1, "Legacy compatibility setting; unused by the current throw damage and launch expenditure model.");
             MinimumImpactSpeed = Bind(file, "MinimumImpactSpeed", 2, 0.1f, 30, "Minimum normal relative contact speed for damage.");
@@ -90,7 +90,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             + AbilityBalance.Calculate(AbilityIds.Telekinesis, null, power, 0).ControlSpeedBonus;
         internal float ControlAcceleration(int power) => MaximumAcceleration.Value
             + AbilityBalance.Calculate(AbilityIds.Telekinesis, null, power, 0).ControlAccelerationBonus;
-        // Preserve the level-zero cap while allowing the approved +1 impulse per level.
-        internal float ThrowSpeedLimit(int power) => ThrowVelocityLimit.Value + power;
+        // Selected power is legacy network state and never affects physics.
+        internal float ThrowSpeedLimit(int power) => ThrowVelocityLimit.Value;
     }
 }

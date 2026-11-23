@@ -29,65 +29,32 @@ namespace ReddeqsUtilitySorcery.Progression
             TestBaseCost = Number("BaseUpgradeCost", 10, 1, 1000000, "Legacy setting, ignored. Dream upgrades cost their target level.");
             TestCostStep = Number("UpgradeCostStep", 5, 0, 1000000, "Legacy setting, ignored. Dream upgrades cost their target level.");
         }
+        // Ability and modifier power levels have been retired. Only the Mark is upgradeable.
         internal UpgradeQuote Quote(PlayerSorceryData data, UpgradeKind kind, string ability = null, string modifier = null)
         {
-            if (kind < UpgradeKind.Capacity || kind > UpgradeKind.Modifier) return default;
-            var learned = ability == null ? null : SorceryProgression.FindAbility(data, ability);
-            var mod = modifier == null ? null : data.learnedModifiers.Find(m => m.abilityId == ability && m.id == modifier);
-            var mark = kind == UpgradeKind.Capacity || kind == UpgradeKind.Regeneration;
-            var owned = mark ? SorceryProgression.HasPermanentMark(data) : learned != null && (kind == UpgradeKind.Ability || mod != null);
-            var level = mark ? SorceryProgression.MarkLevel(data)
-                : kind == UpgradeKind.Ability ? learned?.level ?? 0 : mod?.level ?? 0;
-            long? limit = mark ? (long?)null : SorceryProgression.MaximumElementLevel;
-            var priceValid = level >= 0 && level < long.MaxValue;
-            var cost = priceValid ? level + 1 : long.MaxValue;
+            if (data == null || ability != null || modifier != null ||
+                kind != UpgradeKind.Capacity && kind != UpgradeKind.Regeneration) return default;
+            var level = SorceryProgression.MarkLevel(data);
+            var cost = level < long.MaxValue ? level + 1 : long.MaxValue;
             var room = kind == UpgradeKind.Capacity ? data.capacityUpgrades < int.MaxValue
-                : kind != UpgradeKind.Regeneration || data.regenUpgrades < int.MaxValue;
-            var allowed = data.version == PlayerSorceryData.CurrentVersion && data.FirstAwakeningCompleted
-                && owned && level >= 0 && (!limit.HasValue || level < limit.Value) && room && priceValid && data.fragments >= cost;
-            return new UpgradeQuote(level, limit, cost, allowed);
+                : data.regenUpgrades < int.MaxValue;
+            var canPurchase = data.version == PlayerSorceryData.CurrentVersion
+                && data.FirstAwakeningCompleted && room && level >= 0 && level < long.MaxValue
+                && data.fragments >= cost;
+            return new UpgradeQuote(level, null, cost, canPurchase);
         }
         internal bool Purchase(PlayerSorceryData data, UpgradeKind kind, string ability, string modifier, long expectedLevel)
         {
             var quote = Quote(data, kind, ability, modifier);
             if (!quote.CanPurchase || quote.Level != expectedLevel) return false;
-            // Check overflow before touching the balance. The caller commits one copied JSON document.
-            var learned = ability == null ? null : SorceryProgression.FindAbility(data, ability);
-            var mod = modifier == null ? null : data.learnedModifiers.Find(m => m.abilityId == ability && m.id == modifier);
-            var spent = kind == UpgradeKind.Capacity ? data.capacityFragmentsSpent : kind == UpgradeKind.Regeneration ? data.regenFragmentsSpent
-                : kind == UpgradeKind.Ability ? learned.fragmentsSpent : mod.fragmentsSpent;
+            var spent = kind == UpgradeKind.Capacity ? data.capacityFragmentsSpent : data.regenFragmentsSpent;
             if (spent > long.MaxValue - quote.Cost) return false;
-            switch (kind)
-            {
-                case UpgradeKind.Capacity: data.capacityUpgrades++; data.capacityFragmentsSpent += quote.Cost; break;
-                case UpgradeKind.Regeneration: data.regenUpgrades++; data.regenFragmentsSpent += quote.Cost; break;
-                case UpgradeKind.Ability:
-                    if (learned.power == learned.level) learned.power++;
-                    learned.level++; learned.fragmentsSpent += quote.Cost; break;
-                case UpgradeKind.Modifier:
-                    if (mod.power == mod.level) mod.power++;
-                    mod.level++; mod.fragmentsSpent += quote.Cost; break;
-                default: return false;
-            }
+            if (kind == UpgradeKind.Capacity) { data.capacityUpgrades++; data.capacityFragmentsSpent += quote.Cost; }
+            else { data.regenUpgrades++; data.regenFragmentsSpent += quote.Cost; }
             data.fragments -= quote.Cost;
             return true;
         }
-        internal bool SelectPower(PlayerSorceryData data, string ability, string modifier, int power)
-        {
-            var learned = SorceryProgression.FindAbility(data, ability);
-            var mod = modifier == null ? null : data.learnedModifiers.Find(m => m.abilityId == ability && m.id == modifier);
-            if (modifier == null)
-            {
-                if (learned == null || power < 0 || power > Math.Min(SorceryProgression.MaximumElementLevel, learned.level) || learned.power == power) return false;
-                learned.power = power;
-            }
-            else
-            {
-                if (learned == null || mod == null || power < 0 || power > Math.Min(SorceryProgression.MaximumElementLevel, mod.level)
-                    || mod.power == power) return false;
-                mod.power = power;
-            }
-            return true;
-        }
+        // Deprecated API for legacy callers; power is no longer an adjustable gameplay statistic.
+        internal bool SelectPower(PlayerSorceryData data, string ability, string modifier, int power) => false;
     }
 }

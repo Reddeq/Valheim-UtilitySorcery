@@ -13,7 +13,7 @@ internal static class TelekinesisDamageReworkChecks
     {
         var config=new TelekinesisConfig(new ConfigFile(Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".cfg"),false));
         foreach(var entry in new[]{config.WeaponMinimumDamage,config.AmmoDamageMultiplier,config.MiscBaseDamage,
-            config.MiscMassDamageScale,config.MiscMaximumDamage,config.QuickDamagePerLevel})
+            config.MiscMassDamageScale,config.MiscMaximumDamage,config.QuickDamageMultiplier})
             check(!entry.Description.AcceptableValues.IsValid(float.NaN)&&!entry.Description.AcceptableValues.IsValid(float.PositiveInfinity),
                 "Damage config: new balance parameter rejects nonfinite values "+entry.Definition.Key);
         var weapon=Item(ItemDrop.ItemData.ItemType.OneHandedWeapon,1,true);
@@ -27,9 +27,9 @@ internal static class TelekinesisDamageReworkChecks
         foreach(var level in new[]{0,25,50,75,100})
         {
             var quick=TelekinesisThrowDamage.Calculate(weapon,1,true,level,config);
-            check(Near(quick.GetTotalDamage(),44*(1+0.012f*level)),"Damage rework: Quick multiplier level "+level);
+            check(Near(quick.GetTotalDamage(),44*config.QuickDamageMultiplier.Value),"Damage rework: Quick multiplier level "+level);
             var balance=AbilityBalance.Calculate(AbilityIds.Telekinesis,ModifierIds.QuickThrow,level,0);
-            check(Near(balance.ThrowSpeed,30+level),"Damage rework: approved Quick speed remains level "+level);
+            check(Near(balance.ThrowSpeed,45),"Damage rework: approved Quick speed remains level "+level);
         }
         var ammo=Item(ItemDrop.ItemData.ItemType.Ammo,50,false);
         ammo.m_shared.m_damages=new HitData.DamageTypes{m_pierce=26,m_poison=52};

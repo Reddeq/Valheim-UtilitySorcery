@@ -29,7 +29,7 @@ Feedback and bug reports are welcome on our [Discord](https://discord.gg/DUbQYMv
 - **Shift:** Teleport wherever you look, reach inaccessible places, evade attacks, or appear behind your enemies.
 - **Telekinesis:** Lift, move, suspend, and throw physical objects — from small items and logs to carts and ships.
 - **8 ability modifiers:** Unlock aerial teleportation, automatic dodges, quick throws, returning weapons, and more.
-- **Sorcery progression:** Develop your abilities, improve your Sorcerer's Mark, and customize your magical powers.
+- **Sorcery progression:** Unlock fixed-strength abilities and modifiers, develop native Shift/Telekinesis skills to reduce Concentration costs, and improve your Sorcerer's Mark.
 - **Runic creatures:** Encounter mysterious deer and dangerous bears with unique magical abilities.
 - **Dreams:** Explore procedurally generated dungeons, collect loot, face challenges, and earn Fragments of Arcane Knowledge for permanent upgrades.
 

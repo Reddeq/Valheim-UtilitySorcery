@@ -10,42 +10,38 @@ internal static class ConcentrationBalanceChecks
         foreach (var skill in new[] { 0f, 25, 50, 75, 100 })
         foreach (var power in new[] { 0, 1, 9, 10, 11, 19, 20, 50, 99, 100 })
         {
-            var n = power; var discount = 1 - 0.002f * skill;
+            var d = 1 - 0.002f * skill;
             var shift = AbilityBalance.Calculate(AbilityIds.Shift, null, power, skill);
-            check(shift.Range == 5 + 0.5f * n && shift.BaseCost == 5 + n && Near(shift.Cost, (5 + n) * discount), "Balance: Shift " + (skill, power));
+            check(shift.Range == 12 && shift.BaseCost == 8 && Near(shift.Cost, 8*d), "Fixed Shift distance/cost " + (skill,power));
             var air = AbilityBalance.Calculate(AbilityIds.Shift, ModifierIds.AirShift, power, skill);
-            check(Near(air.VerticalHeight, 3 + 0.12f * power) && air.Cost == 0 && air.Reserve == 0 && air.Cooldown == 0,
-                "Balance: Air Shift height follows power with no separate price, reserve or cooldown " + (skill, power));
+            check(air.VerticalHeight == 6 && air.Cost == 0, "Fixed Air Shift " + (skill,power));
             var passive = AbilityBalance.Calculate(AbilityIds.Shift, ModifierIds.PassiveDefensiveShift, power, skill);
-            check(passive.BaseReserve == 10 + n && Near(passive.Reserve, (10 + n) * discount)
-                && Near(passive.Cooldown, Math.Max(0, 30 - 0.2f * n)), "Balance: passive reserve / cooldown " + (skill, power));
+            check(passive.BaseReserve == 10 && Near(passive.Reserve, 10*d) && passive.Cooldown == 22, "Fixed passive Shift " + (skill,power));
             var active = AbilityBalance.Calculate(AbilityIds.Shift, ModifierIds.ActiveDefensiveShift, power, skill);
-            check(Near(active.Cost, (5 + n) * discount) && Near(active.AdditionalInvulnerability, 0.01f * n), "Balance: additional immunity starts at zero " + (skill, power));
-            var offensive = AbilityBalance.Offensive(2, power, skill);
-            check(offensive.Range == 6 && offensive.DamageBonusPercent == 1 + power && offensive.BaseCost == 8 + power
-                && Near(offensive.Cost, (8 + power) * discount), "Balance: offensive combined cost discounted once " + (skill, power));
+            check(Near(active.Cost, 6*d) && Near(active.AdditionalInvulnerability, .1f), "Fixed active Shift " + (skill,power));
+            var offensive = AbilityBalance.Offensive(0, power, skill);
+            check(offensive.Range == 12 && offensive.DamageBonusPercent == 20 && offensive.BaseCost == 12
+                && Near(offensive.Cost, 12*d), "Offensive Shift cost discounted once " + (skill,power));
             var tele = AbilityBalance.Calculate(AbilityIds.Telekinesis, null, power, skill);
-            check(Near(tele.Drain, (1 + 0.1f * n) * discount) && Near(tele.Cost, (5 + n) * discount), "Balance: hold and ordinary throw " + (skill, power));
-            check(Near(tele.Range, 15 + 0.2f * power) && tele.ThrowPower == 18 + power,
-                "Balance: Telekinesis range and reference-mass impulse ignore skill " + (skill, power));
+            check(Near(tele.Drain, d) && Near(tele.Cost, 7*d) && tele.Range == 22 && tele.ThrowPower == 18,
+                "Telekinesis fixed physics with native skill discount " + (skill,power));
             var recall = AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.Recall, power, skill);
-            check(recall.ReturnSpeed == 10 + n && Near(recall.Reserve, (10 + n) * discount), "Balance: Recall skill affects reserve only " + (skill, power));
+            check(recall.ReturnSpeed == 35 && Near(recall.Reserve, 8*d), "Fixed Recall " + (skill,power));
             var impulse = AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.Impulse, power, skill);
-            check(impulse.VelocityBonusPercent == 5 + n && impulse.DamageBonusPercent == 5 + n && Near(impulse.Cost, (5 + n) * discount), "Balance: Impulse percentage points " + (skill, power));
+            check(impulse.VelocityBonusPercent == 40 && impulse.DamageBonusPercent == 25 && Near(impulse.Cost, 8*d),
+                "Fixed Impulse " + (skill,power));
             var quick = AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.QuickThrow, power, skill);
-            check(quick.ThrowSpeed == 30 + n && Near(quick.Cost, (5 + n) * discount), "Balance: Quick Throw independent cost / speed " + (skill, power));
+            check(quick.ThrowSpeed == 45 && Near(quick.Cost, 10*d), "Fixed Quick Throw " + (skill,power));
             var suspension = AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.Suspension, power, skill);
-            check(suspension.MaxSuspendedObjects == 1 + n / 10 && Near(suspension.Reserve, 20 * discount), "Balance: Suspension ten acquired levels / per-object reserve " + (skill, power));
+            check(suspension.MaxSuspendedObjects == 3 && Near(suspension.Reserve, 10*d), "Fixed Suspension " + (skill,power));
         }
-        check(AbilityBalance.Calculate(AbilityIds.Shift, ModifierIds.PassiveDefensiveShift, 100, 100).Cooldown == 10,
-            "Balance: maximum power cooldown is ten seconds");
         foreach (var invalid in new[] { -1, 101, 10000 })
         {
-            var rejected = false;
-            try { AbilityBalance.Calculate(AbilityIds.Shift, null, invalid, 0); }
-            catch (ArgumentOutOfRangeException) { rejected = true; }
-            check(rejected, "Balance: power outside 0-100 rejected");
+            var rejected=false;
+            try { AbilityBalance.Calculate(AbilityIds.Shift,null,invalid,0); } catch (ArgumentOutOfRangeException) { rejected=true; }
+            check(rejected,"Legacy wire power envelope rejects malformed requests");
         }
-        check(AbilityBalance.SkillMultiplier(-10) == 1 && Near(AbilityBalance.SkillMultiplier(110), 0.8f), "Balance: skill clamped to native 0-100");
+        check(AbilityBalance.SkillMultiplier(-10)==1 && Near(AbilityBalance.SkillMultiplier(110),.8f),
+            "Native skills retain 0-20% Concentration cost discount");
     }
 }

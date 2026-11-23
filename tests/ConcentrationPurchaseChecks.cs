@@ -24,17 +24,14 @@ internal static class ConcentrationPurchaseChecks
             "Purchase: replay of old expected level cannot charge twice");
         check(rules.Purchase(data, UpgradeKind.Regeneration, null, null, 2) && data.fragments == 95
             && data.regenFragmentsSpent == 3 && SorceryProgression.MarkLevel(data) == 3, "Purchase: shared Mark level determines next price");
-        check(rules.Purchase(data, UpgradeKind.Ability, "shift", null, 0) && data.learnedAbilities[0].level == 1
-            && data.learnedAbilities[0].power == 1, "Purchase: maximum selected power follows the next level");
-        check(!rules.SelectPower(data, "shift", null, 1) && !rules.SelectPower(data, "shift", null, 2)
-            && !rules.SelectPower(data, "shift", null, -1), "Power: only learned powers can be selected");
-        check(rules.SelectPower(data, "shift", null, 0), "Power: can return to cheapest version");
-        check(!rules.Purchase(data, UpgradeKind.Modifier, "shift", "airShift", 1), "Purchase: Air Shift has no invented upgrades");
-        check(!rules.Purchase(data, UpgradeKind.Ability, "telekinesis", null, 0), "Purchase: unlearned ability cannot be upgraded");
-        data.learnedAbilities[0].level = SorceryProgression.MaximumElementLevel;
-        original = SorceryDataCodec.Serialize(data);
-        check(!rules.Purchase(data, UpgradeKind.Ability, "shift", null, 2) && SorceryDataCodec.Serialize(data) == original,
-            "Purchase: fixed level limit is enforced without a charge");
+        var fixedSnapshot = SorceryDataCodec.Serialize(data);
+        check(!rules.Purchase(data, UpgradeKind.Ability, "shift", null, 0)
+            && !rules.Purchase(data, UpgradeKind.Modifier, "shift", "airShift", 0)
+            && !rules.SelectPower(data, "shift", null, 1)
+            && !rules.Quote(data, UpgradeKind.Ability, "shift").CanPurchase
+            && !rules.Quote(data, UpgradeKind.Modifier, "shift", "airShift").CanPurchase
+            && SorceryDataCodec.Serialize(data) == fixedSnapshot,
+            "Ability and modifier power purchases are unavailable, with no currency mutation");
         rules.TestEconomyEnabled.Value = false;
         check(rules.Quote(data, UpgradeKind.Capacity).CanPurchase, "Purchase: legacy test economy switch cannot disable dream progression");
         rules.TestEconomyEnabled.Value = true;
@@ -43,7 +40,7 @@ internal static class ConcentrationPurchaseChecks
         check(!rules.Purchase(data, UpgradeKind.Capacity, null, null, 3) && SorceryDataCodec.Serialize(data) == original,
             "Purchase: spending overflow rejected before balance mutation");
         var loaded = SorceryDataCodec.Copy(data); SorceryPersistence.Validate(loaded);
-        check(loaded.fragments == data.fragments && loaded.learnedAbilities[0].level == 100 && loaded.learnedAbilities[0].power == 0,
+        check(loaded.fragments == data.fragments && loaded.capacityUpgrades == data.capacityUpgrades && loaded.regenUpgrades == data.regenUpgrades,
             "Purchase: balance and selected lower power survive production save");
     }
 }

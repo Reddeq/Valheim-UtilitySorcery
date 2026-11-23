@@ -6,8 +6,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     // authority as modifier availability. RPCs never supply a distance or speed.
     internal static class TelekinesisPowerState
     {
-        internal static bool Valid(int selected, int learned) => selected >= 0 && selected <= learned
-            && learned <= Progression.SorceryProgression.MaximumElementLevel;
+        internal static bool Valid(int selected, int learned) => selected == 0 && learned == 0;
 
         internal static bool TryRead(ZDO character, out int power)
         {

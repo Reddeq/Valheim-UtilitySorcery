@@ -91,20 +91,12 @@ internal static class DreamAwakeningProgressionChecks
         check(rules.Quote(data, UpgradeKind.Capacity).Cost == 2 && rules.Purchase(data, UpgradeKind.Capacity, null, null, 1)
             && rules.Quote(data, UpgradeKind.Regeneration).Cost == 3 && rules.Purchase(data, UpgradeKind.Regeneration, null, null, 2)
             && rules.Quote(data, UpgradeKind.Capacity).Cost == 4, "Both Mark upgrades share one price ladder: 2, 3, 4");
-        var state = data.learnedAbilities[0];
-        check(rules.Purchase(data, UpgradeKind.Ability, AbilityIds.Shift, null, 0) && state.power == 1
-            && state.level == 1 && state.fragmentsSpent == 1, "0 to 1 costs one and selected maximum follows the new maximum");
-        state.power = 0;
-        check(rules.Purchase(data, UpgradeKind.Ability, AbilityIds.Shift, null, 1) && state.power == 0 && state.level == 2,
-            "Intentional lower selected power stays unchanged");
-        foreach (int level in new[] { 2, 9, 49, 99 })
-        {
-            state.level = state.power = level;
-            check(rules.Quote(data, UpgradeKind.Ability, AbilityIds.Shift).Cost == level + 1
-                && rules.Purchase(data, UpgradeKind.Ability, AbilityIds.Shift, null, level) && state.power == level + 1,
-                "Target-level price and maximum follow: " + level + " to " + (level + 1));
-        }
-        check(!rules.Purchase(data, UpgradeKind.Ability, AbilityIds.Shift, null, 100), "Ability cap prevents level 101");
+        var fixedBefore = SorceryDataCodec.Serialize(data);
+        check(!rules.Purchase(data, UpgradeKind.Ability, AbilityIds.Shift, null, 0)
+            && !rules.Purchase(data, UpgradeKind.Modifier, AbilityIds.Shift, ModifierIds.AirShift, 0)
+            && !rules.Quote(data, UpgradeKind.Ability, AbilityIds.Shift).CanPurchase
+            && SorceryDataCodec.Serialize(data) == fixedBefore,
+            "Dreams: study unlocks fixed strength, no ability or modifier power upgrades");
         data.fragments = 0;
         string unchanged = SorceryDataCodec.Serialize(data);
         check(!rules.Purchase(data, UpgradeKind.Capacity, null, null, 3) && !DreamProgressionEconomy.BuySlot(data, 3)

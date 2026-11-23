@@ -42,7 +42,7 @@ internal static class TelekinesisDamageBalanceChecks
             foreach(var level in new[]{0,25,50,75,100})
             {
                 var damage=TelekinesisThrowDamage.Calculate(item,999,true,level,config);
-                check(Near(damage.GetTotalDamage(),ordinary.GetTotalDamage()*(1+.012f*level)),"Native balance: "+fixture.Prefab+" power "+level);
+                check(Near(damage.GetTotalDamage(),ordinary.GetTotalDamage()*config.QuickDamageMultiplier.Value),"Native balance: "+fixture.Prefab+" power "+level);
                 foreach(var speed in new[]{2f,30,60,100,130})
                     check(TelekinesisThrowDamage.Contact(damage,speed,2).Equals(damage),"Native balance: speed "+speed+" leaves damage unchanged for "+fixture.Prefab+" power "+level);
                 check(TelekinesisThrowDamage.Contact(damage,1.99f,2).GetTotalDamage()==0,"Native balance: subthreshold contact rejected for "+fixture.Prefab+" power "+level);
@@ -73,7 +73,7 @@ internal static class TelekinesisDamageBalanceChecks
                 var mean=(Math.Max(0,center-.15f)+Math.Min(1,center+.15f))/2;
                 var nativeHit=(Combat(launcher.Damage)+Combat(ammo.Damage))*mean;
                 var interval=launcher.Draw>0?launcher.Draw*(1-.8f*skill/100):launcher.Reload*(1-.5f*skill/100);
-                var quickZero=Combat(ammo.Damage)*.55f;var quickMax=quickZero*2.2f;
+                var quickZero=Combat(ammo.Damage)*.55f*1.25f;var quickMax=quickZero;
                 table.AppendLine($"| {pair.Item1} + {pair.Item2} | {skill} | {Number(nativeHit)} | {Number(interval)} | {Number(nativeHit/interval)} | {Number(quickZero)} / {Number(quickZero/.88f)} | {Number(quickMax)} / {Number(quickMax/.88f)} |");
                 check(interval>0&&nativeHit>0,"Native balance: vanilla cadence bound "+pair.Item1+" skill "+skill);
             }

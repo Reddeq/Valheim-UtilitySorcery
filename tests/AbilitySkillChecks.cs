@@ -88,9 +88,9 @@ internal static class AbilitySkillChecks
             native[AbilityIds.Telekinesis].m_level = teleLevel;
             var shift = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate(AbilityIds.Shift, null, 0, shiftLevel);
             var tele = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate(AbilityIds.Telekinesis, null, 0, teleLevel);
-            check(shift.Range == 5 && tele.Range == 15 && tele.ThrowPower == 18,
+            check(shift.Range == 12 && tele.Range == 22 && tele.ThrowPower == 18,
                 "native skill levels cannot change physical power");
-            check(Math.Abs(shift.Cost - 5 * (1 - 0.002f * shiftLevel)) < 0.0001f
+            check(Math.Abs(shift.Cost - 8 * (1 - 0.002f * shiftLevel)) < 0.0001f
                 && Math.Abs(tele.Drain - (1 - 0.002f * teleLevel)) < 0.0001f,
                 "each native skill discounts only its own ability");
         }

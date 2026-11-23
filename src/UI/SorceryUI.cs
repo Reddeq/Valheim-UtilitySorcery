@@ -332,7 +332,6 @@ namespace ReddeqsUtilitySorcery.UI
                 info.Separator();
                 info.Label(parameter?.DescriptionToken ?? definition.DescriptionToken, 21);
                 info.Statistics(displayedStats);
-                RenderLevels(data, abilityId, modifierId, learned);
                 info.Separator();
                 if (!learned)
                 {
@@ -455,26 +454,6 @@ namespace ReddeqsUtilitySorcery.UI
             info.Action(SorceryLocalization.Format(token, quote.Cost), () =>
                 upgrades.Purchase(owner, kind, null, null, quote.Level), quote.CanPurchase);
             if (quote.AtLimit) info.Label(SorceryLocalizationKeys.UI.ProgressionLimit, 17);
-        }
-        private void RenderLevels(PlayerSorceryData data, string ability, string modifier, bool learned)
-        {
-            var state = SorceryProgression.FindAbility(data, ability);
-            var mod = modifier == null ? null : data.learnedModifiers.Find(m => m.abilityId == ability && m.id == modifier);
-            var level = modifier == null ? state?.level ?? 0 : mod?.level ?? 0;
-            var power = learned ? AbilityBalanceRuntime.Power(owner, ability, modifier) : 0;
-            info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionLevels, level, power), 20);
-            if (!learned) return;
-            var quote = upgrades.Quote(data, modifier == null ? UpgradeKind.Ability : UpgradeKind.Modifier, ability, modifier);
-            info.Action(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionBuy, quote.Cost), () =>
-                upgrades.Purchase(owner, modifier == null ? UpgradeKind.Ability : UpgradeKind.Modifier, ability, modifier, quote.Level), quote.CanPurchase);
-            info.Action(SorceryLocalizationKeys.UI.ProgressionPowerUp, () => upgrades.SelectPower(owner, ability, modifier, power + 1), power < level);
-            info.Action(SorceryLocalizationKeys.UI.ProgressionPowerDown, () => upgrades.SelectPower(owner, ability, modifier, power - 1), power > 0);
-            if (!quote.AtLimit)
-            {
-                info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionNext, level + 1), 19);
-                info.Statistics(statsProvider.Get(owner, ability, modifier, level + 1));
-            }
-            else info.Label(SorceryLocalizationKeys.UI.ProgressionLimit, 18);
         }
         private void RenderDebugSlots(PlayerSorceryData data)
         {
