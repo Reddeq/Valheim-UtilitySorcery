@@ -1,5 +1,17 @@
 # Changelog / Изменения
 
+## 0.13.3 — UI fixes
+
+- More UI fixes.
+
+## 0.13.2 — UI fixes
+
+- UI fixes.
+
+## 0.13.1 — No more power scaling
+
+- Removed abilities and modifiers leveling.
+
 ## 0.13.0 — UI Beautification Project
 
 - Trance UI changes, more to come.
