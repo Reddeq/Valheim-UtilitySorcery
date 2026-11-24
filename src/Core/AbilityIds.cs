@@ -15,6 +15,8 @@ namespace ReddeqsUtilitySorcery.Core
         public const string Recall = "recall";
         public const string QuickThrow = "quickThrow";
         public const string Suspension = "suspension";
+        public const string Push = "push";
+        public const string Pull = "pull";
         public const string AirShift = "airShift";
         public const string ActiveDefensiveShift = "activeDefensiveShift";
         public const string PassiveDefensiveShift = "passiveDefensiveShift";

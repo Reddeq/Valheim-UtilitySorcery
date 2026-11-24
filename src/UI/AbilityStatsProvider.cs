@@ -152,6 +152,12 @@ namespace ReddeqsUtilitySorcery.UI
                     Add(K.StatsSpeedBonus, values.VelocityBonusPercent, AbilityStatUnit.PercentBonus);
                     Add(K.StatsDirectDamageBonus, values.DamageBonusPercent, AbilityStatUnit.PercentBonus);
                 }
+                else if (modifier == ModifierIds.Push || modifier == ModifierIds.Pull)
+                {
+                    Add(K.StatsCost, values.Cost, AbilityStatUnit.Concentration);
+                    Add(K.StatsRange, values.Range, AbilityStatUnit.Metres);
+                    Add(K.StatsCooldown, values.Cooldown, AbilityStatUnit.Seconds);
+                }
                 else if (modifier == ModifierIds.Recall && recall != null)
                 {
                     Add(K.StatsReserve, values.Reserve, AbilityStatUnit.Concentration, reserveState);

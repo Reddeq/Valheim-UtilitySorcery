@@ -1,5 +1,6 @@
 using System;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 
 namespace ReddeqsUtilitySorcery.Abilities
 {
@@ -17,7 +18,8 @@ namespace ReddeqsUtilitySorcery.Abilities
             ? modifier == null || modifier == ModifierIds.AirShift || modifier == ModifierIds.ActiveDefensiveShift
                 || modifier == ModifierIds.PassiveDefensiveShift || modifier == ModifierIds.OffensiveShift
             : ability == AbilityIds.Telekinesis && (modifier == null || modifier == ModifierIds.Recall || modifier == ModifierIds.Impulse
-                || modifier == ModifierIds.QuickThrow || modifier == ModifierIds.Suspension);
+                || modifier == ModifierIds.QuickThrow || modifier == ModifierIds.Suspension
+                || modifier == ModifierIds.Push || modifier == ModifierIds.Pull);
         internal static float SkillMultiplier(float skill)
         {
             if (float.IsNaN(skill) || float.IsInfinity(skill)) throw new ArgumentOutOfRangeException(nameof(skill));
@@ -54,6 +56,8 @@ namespace ReddeqsUtilitySorcery.Abilities
                     case ModifierIds.Impulse: result.BaseCost = 8; result.VelocityBonusPercent = 40; result.DamageBonusPercent = 25; break;
                     case ModifierIds.QuickThrow: result.BaseCost = 10; result.ThrowSpeed = 45; break;
                     case ModifierIds.Suspension: result.BaseReserve = 10; result.MaxSuspendedObjects = 3; break;
+                    case ModifierIds.Push: result.BaseCost = 8; result.Range = CreatureForceRules.Range; result.Cooldown = CreatureForceRules.Cooldown; break;
+                    case ModifierIds.Pull: result.BaseCost = 10; result.Range = CreatureForceRules.Range; result.Cooldown = CreatureForceRules.Cooldown; break;
                     default: throw new ArgumentException("Unknown Telekinesis modifier.", nameof(modifier));
                 }
             }

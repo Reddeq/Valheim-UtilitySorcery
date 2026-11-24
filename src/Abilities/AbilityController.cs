@@ -53,6 +53,13 @@ namespace ReddeqsUtilitySorcery.Abilities
                 return AbilityResult.Failed(AbilityFailure.UnexpectedError);
             }
         }
+        internal bool TryCreatureForce(bool pull)
+        {
+            if (!ValidatePlayer().Success || session != null || SelectedAbilityId != AbilityIds.Telekinesis
+                || !awakening.IsAwakened(player)) return false;
+            var network = Telekinesis.TelekinesisNetworkManager.Current;
+            return network && network.CreatureForce.TryCast(player, skills, pull);
+        }
         internal bool CapturesScroll => session?.CapturesScroll == true;
         internal bool CapturesInteraction => session is IAbilityInteractionSession;
         internal void Scroll(float direction) => session?.Scroll(direction);

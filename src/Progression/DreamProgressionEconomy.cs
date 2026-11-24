@@ -8,7 +8,7 @@ namespace ReddeqsUtilitySorcery.Progression
         internal static int ModifierCost(PlayerSorceryData data, string ability)
         {
             int count = data.learnedModifiers.Count(m => m.abilityId == ability);
-            return count < 4 ? 25 : 0;
+            return count < (ability == Core.AbilityIds.Telekinesis ? 6 : 4) ? 25 : 0;
         }
         internal static bool BuyModifier(PlayerSorceryData data, string ability, string modifier)
         {

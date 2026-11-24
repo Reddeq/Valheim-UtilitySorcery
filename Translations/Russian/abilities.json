@@ -24,5 +24,9 @@
   "reddequs_modifier_offensive_shift_name": "Атакующий сдвиг",
   "reddequs_modifier_passive_defensive_shift_description": "Резервирует часть максимальной Концентрации, чтобы автоматически избежать атаки. Требует времени на перезарядку.",
   "reddequs_modifier_passive_defensive_shift_name": "Пассивный защитный сдвиг",
-  "reddequs_modifier_offensive_shift_buff_description": "Следующая атака ближнего боя: +{0:0.##}% урона. Действует до {1:0.##} с; промах также расходует баф."
+  "reddequs_modifier_offensive_shift_buff_description": "Следующая атака ближнего боя: +{0:0.##}% урона. Действует до {1:0.##} с; промах также расходует баф.",
+  "reddequs_modifier_push_name": "Толчок",
+  "reddequs_modifier_push_description": "Нажмите клавишу способности (по умолчанию G), наведясь на враждебное существо, чтобы оттолкнуть и ошеломить его. До 6 м в зависимости от массы; общая перезарядка 3 с и иммунитет цели 8 с.",
+  "reddequs_modifier_pull_name": "Притяжение",
+  "reddequs_modifier_pull_description": "Зажмите Shift и нажмите клавишу способности (по умолчанию G), наведясь на врага, чтобы притянуть и ошеломить его. До 12 м в зависимости от массы, остановка в 2 м от игрока; общая перезарядка 3 с и иммунитет цели 8 с."
 }

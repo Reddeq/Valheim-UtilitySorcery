@@ -67,6 +67,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 foreach (var lease in sessions.Values) network.Send(peer, TelekinesisMessage.Lease, lease.Id, lease.Write, true);
                 return;
             }
+            if (op == TelekinesisMessage.CreatureForceRequest)
+            {
+                if (Identity(peer, out var caster, out var playerId) && caster.GetFloat(ZDOVars.s_health, 0) > 0
+                    && SorceryAwakeningService.IsPublishedAwakened(caster)) network.CreatureForce.Request(peer, caster, playerId, id, p);
+                else network.Send(peer, TelekinesisMessage.CreatureForceResult, id, q => q.Write(0), true);
+                return;
+            }
+            if (op == TelekinesisMessage.CreatureForceReceipt) { network.CreatureForce.Receipt(peer, id, p.ReadBool()); return; }
             if(op==TelekinesisMessage.InventoryRequest){InventoryRequest(peer,id,p);return;}
             if(op==TelekinesisMessage.InventoryCancel)
             {

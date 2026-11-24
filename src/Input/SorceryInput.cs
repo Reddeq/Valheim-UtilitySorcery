@@ -128,6 +128,10 @@ namespace ReddeqsUtilitySorcery.Input
             var quickInputAllowed=AllowsGameplayInput&&Application.isFocused&&!localPlayer.IsDead()
                 &&!localPlayer.IsTeleporting()&&!localPlayer.InCutscene()&&!localPlayer.IsAttached();
             if(!quickInputAllowed){gesture.Cancel();controller.CancelQuickThrow();}
+            // Route creature casts before the existing tap/hold gesture. Shift+use is exclusive.
+            if (usePressed && quickInputAllowed && !controller.HasSession && controller.TryCreatureForce(
+                KeyHeld(KeyCode.LeftShift) || KeyHeld(KeyCode.RightShift)))
+            { gesture.Cancel(); gestureSession = null; return; }
             var quick=Abilities.Telekinesis.QuickThrowService.Current;
             var suspension=Abilities.Telekinesis.SuspensionService.Current;
             var suspensionAvailable=suspension&&suspension.Available(localPlayer);

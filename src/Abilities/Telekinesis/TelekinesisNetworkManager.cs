@@ -11,6 +11,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     {
         internal static TelekinesisNetworkManager Current { get; private set; }
         internal static bool ChangingOwner;
+        internal CreatureForceService CreatureForce { get; private set; }
         internal TelekinesisConfig Config { get; private set; }
         internal ManualLogSource Log { get; private set; }
         internal readonly Dictionary<string, TelekinesisLease> Leases = new Dictionary<string, TelekinesisLease>();
@@ -50,7 +51,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal bool Ready => router != null && epoch != null && ZNet.instance && ZNetScene.instance && isActiveAndEnabled;
         internal long ServerPeer => ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance.GetServerPeer()?.m_uid ?? 0;
 
-        internal void Initialize(TelekinesisConfig config, ManualLogSource log) { Config = config; Log = log; Current = this; }
+        internal void Initialize(TelekinesisConfig config, ManualLogSource log) { Config = config; Log = log; CreatureForce = new CreatureForceService(this); Current = this; }
         private void Update()
         {
             if (Config == null || Time.realtimeSinceStartup < nextTick) return;
@@ -59,6 +60,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             try
             {
                 TelekinesisPowerState.Publish(Player.m_localPlayer);
+                CreatureForce.Publish(Player.m_localPlayer);
                 try { QuickThrowService.Current?.Publish(Player.m_localPlayer); }
                 catch(Exception error) { QuickThrowService.Current?.Disable(error,Log); }
                 if (router != ZRoutedRpc.instance)
@@ -71,6 +73,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     nextHello = 0;
                 }
                 server?.Tick();
+                CreatureForce.Tick();
                 if (Time.realtimeSinceStartup >= nextHello)
                 {
                     nextHello = Time.realtimeSinceStartup + 3;
@@ -202,6 +205,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (token != epoch || id.Length > 32) return;
                 switch (op)
                 {
+                    case TelekinesisMessage.CreatureForceApply: CreatureForce.Apply(id, p); break;
+                    case TelekinesisMessage.CreatureForceResult: CreatureForce.Result(id, p.ReadInt()); break;
+                    case TelekinesisMessage.CreatureForceVfx: CreatureForce.Visual(id, p); break;
                     case TelekinesisMessage.InventoryPermit:
                         var recall=p.ReadBool();
                         if(inventoryOperations.TryGetValue(id,out var permitted))permitted.Permit(recall);
@@ -367,6 +373,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             inventoryOperations.Clear();
             worldSplits.Clear();
             TelekinesisImpactHandler.StopAll();
+            CreatureForce?.Clear();
             server = null; router = null; epoch = null;
             Leases.Clear(); receipts.Clear(); localRequests.Clear(); ended.Clear(); released.Clear(); corrections.Clear(); resultOrder.Clear();
             TelekinesisPermissions.Clear();

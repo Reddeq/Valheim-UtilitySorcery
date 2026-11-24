@@ -21,6 +21,10 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Modifiers
         {
+            public const string PushName = "$reddequs_modifier_push_name";
+            public const string PushDescription = "$reddequs_modifier_push_description";
+            public const string PullName = "$reddequs_modifier_pull_name";
+            public const string PullDescription = "$reddequs_modifier_pull_description";
             public const string QuickThrowName = "$reddequs_modifier_quick_throw_name";
             public const string SuspensionName = "$reddequs_modifier_suspension_name";
             public const string SuspensionDescription = "$reddequs_modifier_suspension_description";

@@ -7,6 +7,17 @@ internal static class TelekinesisModifierBalanceChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        check(Math.Abs(CreatureForceRules.Distance(false, 10) - 6) < .001f && Math.Abs(CreatureForceRules.Distance(true, 10) - 12) < .001f,
+            "Creature force maximum distances at reference mass");
+        check(Math.Abs(CreatureForceRules.Distance(false, 40) - 3) < .001f && CreatureForceRules.Distance(true, 0) == 0
+            && CreatureForceRules.Distance(false, float.NaN) == 0 && CreatureForceRules.Distance(true, float.PositiveInfinity) == 0,
+            "Creature force mass resistance and invalid mass rejection");
+        check(CreatureForceRules.PullTravel(1, 12) == 0 && CreatureForceRules.PullTravel(5, 12) == 3
+            && CreatureForceRules.PullTravel(22, 12) == 12, "Pull stops at minimum separation and respects mass cap");
+        check(CreatureForceRules.Cooldown == 3 && CreatureForceRules.TargetImmunity == 8, "Shared creature force timing");
+        var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
+        var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
+        check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");
         var file = new ConfigFile(Path.Combine(Path.GetTempPath(), "SorceryBalance-" + Guid.NewGuid().ToString("N") + ".cfg"), false)
             { SaveOnConfigSet = false };
         var quick = new QuickThrowConfig(file);
