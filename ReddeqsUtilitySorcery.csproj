@@ -7,7 +7,7 @@
     <AssemblyTitle>Utility Sorcery</AssemblyTitle>
     <Product>Utility Sorcery</Product>
     <Company>Reddeq</Company>
-    <Version>0.13.3</Version>
+    <Version>0.13.4</Version>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <Import Project="Build.local.props" Condition="Exists('Build.local.props')" />

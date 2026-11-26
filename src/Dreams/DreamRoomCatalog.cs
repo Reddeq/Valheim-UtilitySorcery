@@ -154,7 +154,7 @@ namespace ReddeqsUtilitySorcery.Dreams
                     pending.AddRange(DreamCatalogData.Current.Rooms.Concat(DreamEndCaps.Catalog).Select(d=>(d,2)));
                     foreach(var def in pending.Select(p=>p.definition).GroupBy(d=>d.id).Select(g=>g.First()))
                     {
-                        var data=rooms.SingleOrDefault(r=>r.m_prefab.Name==def.prefab)
+                        var data=rooms.SingleOrDefault(r=>SoftReferenceName<SoftReference<GameObject>>.Get(r.m_prefab)==def.prefab)
                             ?? throw new InvalidOperationException("Missing allowlisted room: "+def.id);
                         var reference=data.m_prefab; reference.LoadAsync(); references.Add(def.id,reference);
                     }

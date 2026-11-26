@@ -1,8 +1,24 @@
 using System;using System.IO;using System.Linq;using System.Text.Json.Nodes;using ReddeqsUtilitySorcery.Dreams;
 internal static class DreamCatalogChecks
 {
+    private struct LegacyReference { public string Name => "legacy_room"; }
+    private struct CurrentReference { public string name => "current_room"; }
+    private struct BothReference { public string Name => "legacy"; public string name => "current"; }
+    private struct UnknownReference { public int name => 0; }
+
     internal static void Run(Action<bool,string> check)
     {
+        check(SoftReferenceName<LegacyReference>.Get(new LegacyReference())=="legacy_room",
+            "Room name compatibility supports pre-1.0.30 Name");
+        check(SoftReferenceName<CurrentReference>.Get(new CurrentReference())=="current_room",
+            "Room name compatibility supports Valheim 1.0.30 name");
+        check(SoftReferenceName<BothReference>.Get(new BothReference())=="current",
+            "Room name compatibility prefers the current getter if both are present");
+        bool missing=false;
+        try { SoftReferenceName<UnknownReference>.Get(new UnknownReference()); }
+        catch(MissingMemberException) { missing=true; }
+        check(missing,"Unknown room name APIs fail closed with a diagnostic");
+
         using var stream=typeof(DreamCatalogChecks).Assembly.GetManifestResourceStream("DreamCatalog-v1.json");
         using var reader=new StreamReader(stream);var root=JsonNode.Parse(reader.ReadToEnd());
         var definitions=DreamCatalogData.Current.Rooms.Concat(DreamEndCaps.Catalog).ToDictionary(d=>d.id);

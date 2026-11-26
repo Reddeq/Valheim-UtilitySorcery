@@ -1,5 +1,10 @@
 # Changelog / Изменения
 
+## 0.13.4 — Valheim 1.0.30 compatibility
+
+- Fixed dream room catalog initialization and dream entry after Valheim renamed SoftReference.Name to name. Both getter spellings are supported without an external compatibility patcher for Utility Sorcery's own room lookup.
+- Existing dream layouts, progression and saves are unchanged.
+
 ## 0.13.3 — UI fixes
 
 - More UI fixes.
