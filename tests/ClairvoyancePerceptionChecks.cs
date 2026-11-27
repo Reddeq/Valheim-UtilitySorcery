@@ -5,6 +5,21 @@ internal static class ClairvoyancePerceptionChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        check(ClairvoyanceEyesFx.Advance(0f,1f,.09f)>.45f
+            && ClairvoyanceEyesFx.Advance(0f,1f,.2f)==1f
+            && ClairvoyanceEyesFx.Advance(1f,0f,.3f)==0f
+            && ClairvoyanceEyesFx.Advance(.4f,.4f,.1f)==.4f,
+            "Clairvoyance eyes fade in and out independently of camera color grading");
+        check(ClairvoyanceEyesFx.Target(true,true,0f)==1f
+            && ClairvoyanceEyesFx.Target(true,false,.5f)==.5f
+            && ClairvoyanceEyesFx.Target(true,false,0f)==0f
+            && ClairvoyanceEyesFx.Target(false,true,1f)==0f,
+            "eye glow follows active sight and ritual preview, not mere selection");
+        check(ClairvoyanceEyesFx.EyeSide("Eye_L")==-1
+            && ClairvoyanceEyesFx.EyeSide("RightEye")==1
+            && ClairvoyanceEyesFx.EyeSide("eyebrow.L")==0
+            && ClairvoyanceEyesFx.EyeSide("Head")==0,
+            "eye anchors recognize paired eye bones, not eyebrows or head attachments");
         check(ClairvoyanceCategories.Classify("Beehive(Clone)") == PerceptionCategory.Special
             && ClairvoyanceCategories.Classify("piece_beehive") == PerceptionCategory.None
             && ClairvoyanceCategories.Classify("Pickable_Mushroom") == PerceptionCategory.Food

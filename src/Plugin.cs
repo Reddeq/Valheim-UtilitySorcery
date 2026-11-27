@@ -52,6 +52,7 @@ namespace ReddeqsUtilitySorcery
         private TranceAssetRegistry skillIcons;
         private Audio.TranceAudioController tranceAudio;
         private Effects.ClairvoyanceScreenEffects clairvoyanceScreen;
+        private Effects.ClairvoyanceEyesFx clairvoyanceEyes;
         private Effects.ClairvoyancePerception clairvoyancePerception;
         private ProgressionDebugNetwork progressionDebug;
         private SorcerersMarkVisualAssets markVisualAssets;
@@ -211,6 +212,8 @@ namespace ReddeqsUtilitySorcery
                     tranceAudio.Initialize(sorceryUI, Config, Logger);
                     clairvoyanceScreen = gameObject.AddComponent<Effects.ClairvoyanceScreenEffects>();
                     clairvoyanceScreen.Initialize(Config, Logger);
+                    clairvoyanceEyes = gameObject.AddComponent<Effects.ClairvoyanceEyesFx>();
+                    clairvoyanceEyes.Initialize(Config, Logger);
                     clairvoyancePerception = gameObject.AddComponent<Effects.ClairvoyancePerception>();
                     clairvoyancePerception.Initialize(Config, Logger, progression);
                     input = gameObject.AddComponent<SorceryInput>();
@@ -261,6 +264,7 @@ namespace ReddeqsUtilitySorcery
                 Destroy(input);
             }
             if (clairvoyancePerception) { clairvoyancePerception.enabled = false; Destroy(clairvoyancePerception); clairvoyancePerception = null; }
+            if (clairvoyanceEyes) { clairvoyanceEyes.enabled = false; Destroy(clairvoyanceEyes); clairvoyanceEyes = null; }
             if (clairvoyanceScreen) { clairvoyanceScreen.enabled = false; Destroy(clairvoyanceScreen); clairvoyanceScreen = null; }
             if (tranceAudio) { tranceAudio.enabled = false; Destroy(tranceAudio); }
             if (sorceryUI) { sorceryUI.Close(); Destroy(sorceryUI); }
