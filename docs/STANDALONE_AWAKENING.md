@@ -19,4 +19,4 @@ Enable Progression.DebugMode and run `sorcery awakening path` as host/admin with
 
 Troubleshooting: the test command emits `[AwakeningPath]` messages in BepInEx LogOutput.log, covering gameplay/terrain gates, registry search, selected circle, Hugin source and visible-renderer creation. Hugin is selected from the actual native Raven component, including inactive objects, and its visual subtree is revealed without running NPC scripts.
 
-Valheim 1.0.31 compatibility: resolve the native StoneCircle definition by stable hash in ZoneSystem.m_locationsByHash, then compare the definition reference in world location instances. Do not call SoftReference<GameObject>.Name; the runtime getter may be missing even when reference assemblies expose it.
+Valheim 1.0.31 compatibility: inspect runtime location metadata (m_prefabName field or property, then the soft reference's stored m_name/Name if available, then m_name on the definition). Cache the result per definition during each registry scan. Do not bind directly to SoftReference.Name or ZoneSystem.m_locationsByHash; these are not consistently available across reference and runtime assemblies.

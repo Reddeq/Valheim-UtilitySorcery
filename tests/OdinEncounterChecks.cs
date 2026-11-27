@@ -5,6 +5,12 @@ using ReddeqsUtilitySorcery.Progression;
 
 internal static class OdinEncounterChecks
 {
+    private sealed class DirectLocation { public string m_prefabName = "StoneCircle"; }
+    private sealed class LegacyLocation { public LegacyPrefab m_prefab = new LegacyPrefab(); }
+    private sealed class LegacyPrefab { public string m_name = "StoneCircle"; }
+    private sealed class PropertyLocation { public string m_prefabName => "StoneCircle"; }
+    private sealed class MissingLocation { }
+
     internal static void Run(Action<bool, string> check)
     {
         var a = new OdinAwakeningJourney();
@@ -52,7 +58,14 @@ internal static class OdinEncounterChecks
         var networkFields = module.GetTypes().Where(t => t.FullName.Contains("OdinCircleNetwork"))
             .SelectMany(t => t.Methods).Where(m => m.HasBody)
             .SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<FieldReference>();
-        check(networkFields.Any(f => f.Name == "m_locationsByHash"), "circle lookup uses native stable hash registry");
+        check(!networkFields.Any(f => f.Name == "m_locationsByHash"),
+            "circle lookup does not depend on unavailable hash registry");
+        check(OdinLocationIdentity.IsStoneCircle(OdinLocationIdentity.Name(new DirectLocation()))
+            && OdinLocationIdentity.IsStoneCircle(OdinLocationIdentity.Name(new PropertyLocation()))
+            && OdinLocationIdentity.IsStoneCircle(OdinLocationIdentity.Name(new LegacyLocation()))
+            && OdinLocationIdentity.Name(new MissingLocation()) == null
+            && !OdinLocationIdentity.IsStoneCircle("StoneCircle2"),
+            "location identity handles runtime metadata layouts without loading prefabs");
         var types = module.GetTypes().Where(t => t.Name == "OdinLocalVisual" || t.Name == "OdinAwakeningEncounter").ToArray();
         var calls = types.SelectMany(t => t.Methods).Where(m => m.HasBody)
             .SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<MethodReference>().ToArray();

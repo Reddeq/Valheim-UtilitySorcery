@@ -112,19 +112,27 @@ namespace ReddeqsUtilitySorcery.Progression
             circle = default;
             var generator = WorldGenerator.instance;
             if (generator == null || !ZoneSystem.instance) return false;
-            // The registry already indexes location definitions by stable hash.
-            // Compare the actual registered definition; never invoke SoftReference.Name,
-            // whose getter is absent in the Valheim 1.0.31 runtime.
-            var hash = OdinCircleSelection.LocationName.GetStableHashCode();
-            if (!ZoneSystem.instance.m_locationsByHash.TryGetValue(hash, out var definition) || definition == null)
+            // Read each distinct location definition once. All world instances
+            // share the metadata; no prefab loading or hash-table API is needed.
+            var names = new Dictionary<object, string>();
+            var positions = new List<Vector3>();
+            int unnamed = 0;
+            foreach (var instance in ZoneSystem.instance.GetLocationList())
             {
-                if (testPath) log?.LogWarning("[AwakeningPath] StoneCircle definition missing from location hash registry: " + hash);
-                return false;
+                var definition = instance.m_location;
+                if (definition == null) continue;
+                if (!names.TryGetValue(definition, out var name))
+                {
+                    name = OdinLocationIdentity.Name(definition);
+                    names.Add(definition, name);
+                }
+                if (name == null) unnamed++;
+                else if (OdinLocationIdentity.IsStoneCircle(name)) positions.Add(instance.m_position);
             }
-            var positions = ZoneSystem.instance.GetLocationList()
-                .Where(l => ReferenceEquals(l.m_location, definition))
-                .Select(l => l.m_position).ToArray();
-            if (testPath) log?.LogInfo("[AwakeningPath] Registry contains " + positions.Length + " StoneCircle entries; " + positions.Count(p => OdinCircleSelection.Distance(origin, p) <= OdinCircleSelection.MaximumDistance) + " in search radius.");
+            if (testPath) log?.LogInfo("[AwakeningPath] Location metadata: "
+                + names.Count + " definitions, " + unnamed + " unnamed instances; sample="
+                + string.Join(", ", names.Values.Where(n => n != null).Distinct().Take(12)));
+            if (testPath) log?.LogInfo("[AwakeningPath] Registry contains " + positions.Count + " StoneCircle entries; " + positions.Count(p => OdinCircleSelection.Distance(origin, p) <= OdinCircleSelection.MaximumDistance) + " in search radius.");
             var found = OdinCircleSelection.Select(origin, positions, excluded,
                 p => generator.GetBiome(p) == Heightmap.Biome.Meadows
                     && OdinCircleSelection.DryRoute(origin, p, ZoneSystem.instance.m_waterLevel, q => generator.GetHeight(q.x, q.z)),
