@@ -125,6 +125,21 @@ internal static class OdinEncounterChecks
             && !OdinSpectralPresence.CompletePose(true,2,1,1,0)
             && !OdinSpectralPresence.CompletePose(true,1,1,0,0),
             "spectral glitches never animate a staff without the skinned body");
+        check(OdinAwakeningShockwave.FrontRadius(0f)==0f
+            && OdinAwakeningShockwave.FrontRadius(.3f)>OdinAwakeningShockwave.FrontRadius(.15f)
+            && OdinAwakeningShockwave.FrontRadius(.3f)-OdinAwakeningShockwave.FrontRadius(0f)
+                >OdinAwakeningShockwave.FrontRadius(.9f)-OdinAwakeningShockwave.FrontRadius(.6f)
+            && OdinAwakeningShockwave.FrontRadius(2f)==OdinAwakeningShockwave.MaxRadius,
+            "awakening pressure front expands rapidly and decelerates at its outer limit");
+        check(OdinAwakeningShockwave.Crossed(3f,2f,4f)
+            && !OdinAwakeningShockwave.Crossed(3f,4f,5f)
+            && !OdinAwakeningShockwave.Crossed(6f,2f,4f)
+            && OdinAwakeningShockwave.Crossed(0f,0f,.5f),
+            "mist receives the outward impulse only as the pressure front crosses it");
+        check(OdinAwakeningShockwave.RefillWeight(.5f)==0f
+            && OdinAwakeningShockwave.RefillWeight(1.8f)>0f
+            && OdinAwakeningShockwave.RefillWeight(3f)==1f,
+            "the cleared fog wake refills gradually rather than immediately");
         int grants = 0;
         bool Grant() { grants++; return true; }
         check(OdinAwakeningEncounter.CompleteGrant(true, true, Grant) && grants == 0,

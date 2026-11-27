@@ -100,6 +100,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private float departureImpactTime, departureElapsed, actualDepartureAt, departureStartedAt;
         private double departureDspStart;
         private ParticleSystem mist, energy, smoke;
+        private OdinAwakeningShockwave shockwave;
         private Player player;
         private GameObject odin;
         private OdinSpectralPresence presence;
@@ -480,6 +481,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 }
             }
             if(presence && !departed && !departureSoundPlayed) presence.SetRitualPhase(running,elapsed);
+            shockwave?.Tick(dt,mist);
             float strength=ambientStrength*PresentationFade;
             float atmosphere=ambientStrength*AtmosphereEnvelope;
             UpdateDrone(atmosphere);
@@ -506,9 +508,11 @@ namespace ReddeqsUtilitySorcery.Progression
                 var offset=new Vector3(Mathf.Cos(angle)*radius,0,Mathf.Sin(angle)*radius);
                 var origin=approaching && i%2==0?player.transform.position:center;
                 var spot=origin+offset;
-                if(Physics.Raycast(spot+Vector3.up*5,Vector3.down,out var hit,12,LayerMask.GetMask("terrain"),QueryTriggerInteraction.Ignore))
+                // Do not immediately refill the wake cleared by the pressure front.
+                float refill=shockwave?.MistRefill(spot) ?? 1f;
+                if(refill>.015f && Physics.Raycast(spot+Vector3.up*5,Vector3.down,out var hit,12,LayerMask.GetMask("terrain"),QueryTriggerInteraction.Ignore))
                     SorceryParticles.Emit(mist,hit.point+Vector3.up*.22f,offset.normalized*.22f+Vector3.up*.035f,
-                        new Color(.49f,.59f,.69f,.20f*atmosphere),4.3f,particles.RandomFloat(4.5f,7f));
+                        new Color(.49f,.59f,.69f,.20f*atmosphere*refill),4.3f,particles.RandomFloat(4.5f,7f));
             }
             if(odin && !departed)
                 for(int i=0;i<5;i++)
@@ -578,19 +582,16 @@ namespace ReddeqsUtilitySorcery.Progression
         private void Burst()
         {
             var target=Chest();
-            for(int i=0;i<96;i++)
+            // Keep a brief flash at the Mark, but no perfect luminous ring.
+            for(int i=0;i<36;i++)
             {
                 var direction=particles.RandomDirection();
-                SorceryParticles.Emit(energy,target,direction*particles.RandomFloat(2f,6f),new Color(.78f,.92f,1f,.9f),1.0f,.24f);
+                SorceryParticles.Emit(energy,target,direction*particles.RandomFloat(1.5f,4f),
+                    new Color(.78f,.92f,1f,.65f),particles.RandomFloat(.25f,.55f),particles.RandomFloat(.075f,.15f));
             }
-            // Readable expanding wave instead of hiding the scene behind a white overlay.
-            for(int i=0;i<96;i++)
-            {
-                float angle=i*Mathf.PI*2f/96f;
-                var direction=new Vector3(Mathf.Cos(angle),0f,Mathf.Sin(angle));
-                SorceryParticles.Emit(energy,player.transform.position+Vector3.up*.55f+direction*.6f,
-                    direction*8f,new Color(.65f,.86f,1f,.9f),1.15f,.38f);
-            }
+            shockwave?.Dispose();
+            shockwave=new OdinAwakeningShockwave(particles,root,player.transform.position);
+            shockwave.Start(mist);
         }
         private static void PlayOneShot(AudioSource source,float volume)
         {
@@ -708,6 +709,7 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             if(accent) accent.Stop(); if(riser) riser.Stop();
             if(!preserveAtmosphere && departureSound) departureSound.Stop();
+            shockwave?.Dispose(); shockwave=null;
             particles.Release(energy); particles.Release(smoke); particles.Release(spectralAsh);
             energy=smoke=spectralAsh=null; presence=null;
             foreach(var rune in runes) if(rune.Root) { rune.Root.SetActive(false); UnityEngine.Object.Destroy(rune.Root); }
