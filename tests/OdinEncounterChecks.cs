@@ -138,8 +138,16 @@ internal static class OdinEncounterChecks
             "mist receives the outward impulse only as the pressure front crosses it");
         check(OdinAwakeningShockwave.RefillWeight(.5f)==0f
             && OdinAwakeningShockwave.RefillWeight(1.8f)>0f
-            && OdinAwakeningShockwave.RefillWeight(3f)==1f,
+            && OdinAwakeningShockwave.RefillWeight(3.5f)==1f,
             "the cleared fog wake refills gradually rather than immediately");
+        check(OdinAwakeningShockwave.MistImpulse(0f)==17f
+            && OdinAwakeningShockwave.MistImpulse(1f)==6f
+            && OdinAwakeningShockwave.DustCapacity==1200,
+            "pressure wave has a strong bounded dust front and decaying fog impulse");
+        check(OdinRitual.ImpactKick(OdinRitual.GrantAt-.1f)==0f
+            && OdinRitual.ImpactKick(OdinRitual.GrantAt+.055f)>.5f
+            && OdinRitual.ImpactKick(OdinRitual.GrantAt+.4f)==0f,
+            "camera impact kick is brief and only follows the grant");
         int grants = 0;
         bool Grant() { grants++; return true; }
         check(OdinAwakeningEncounter.CompleteGrant(true, true, Grant) && grants == 0,

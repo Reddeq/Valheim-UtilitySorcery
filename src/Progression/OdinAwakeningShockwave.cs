@@ -8,11 +8,16 @@ namespace ReddeqsUtilitySorcery.Progression
     // owned by the ceremony, never EnvMan, colliders, creatures or network state.
     internal sealed class OdinAwakeningShockwave : IDisposable
     {
-        internal const float MaxRadius=13f, TravelTime=.95f;
-        private const float DustStep=.045f;
+        internal const float MaxRadius=15f, TravelTime=1.1f, RefillTime=2.2f;
+        private const float DustStep=.04f;
+        internal const int DustCapacity=1200;
+        internal static float MistImpulse(float fraction)=>Mathf.Lerp(17f,6f,Mathf.Clamp01(fraction));
         private readonly SorceryParticles particles;
         private readonly Vector3 origin;
         private readonly ParticleSystem dust;
+        private Material dustMaterial, originalMaterial;
+        private Texture2D dustTexture;
+        private ParticleSystemRenderer dustRenderer;
         private readonly ParticleSystem.Particle[] fogBuffer=new ParticleSystem.Particle[384];
         private readonly System.Collections.Generic.HashSet<uint> displaced=new System.Collections.Generic.HashSet<uint>();
         private readonly float phase;
@@ -27,7 +32,47 @@ namespace ReddeqsUtilitySorcery.Progression
             phase=particles.RandomFloat(0f,Mathf.PI*2f);
             terrainMask=LayerMask.GetMask("terrain");
             dust=particles.Create(parent,"Private awakening ground pressure dust");
-            if(dust) { var main=dust.main; main.maxParticles=512; }
+            if(dust)
+            {
+                var main=dust.main; main.maxParticles=DustCapacity;
+                ConfigureDustMaterial();
+            }
+        }
+
+        private void ConfigureDustMaterial()
+        {
+            dustRenderer=dust.GetComponent<ParticleSystemRenderer>();
+            if(!dustRenderer || !dustRenderer.sharedMaterial) return;
+            originalMaterial=dustRenderer.sharedMaterial;
+            try
+            {
+                const int size=64;
+                dustTexture=new Texture2D(size,size,TextureFormat.RGBA32,false);
+                dustTexture.name="Private pressure cloud";
+                dustTexture.wrapMode=TextureWrapMode.Clamp;
+                dustTexture.filterMode=FilterMode.Bilinear;
+                var pixels=new Color[size*size];
+                for(int y=0;y<size;y++)
+                for(int x=0;x<size;x++)
+                {
+                    float u=(x+.5f)/size*2f-1f, v=(y+.5f)/size*2f-1f;
+                    float radius=Mathf.Sqrt(u*u+v*v);
+                    float noise=.58f*Mathf.PerlinNoise(u*2.7f+14f,v*2.7f+23f)
+                        +.28f*Mathf.PerlinNoise(u*6.2f+35f,v*6.2f+12f)
+                        +.14f*Mathf.PerlinNoise(u*13f+9f,v*13f+51f);
+                    float edge=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.36f,.98f,radius+(noise-.5f)*.3f));
+                    float alpha=edge*Mathf.Lerp(.54f,1f,noise);
+                    pixels[y*size+x]=new Color(1f,1f,1f,alpha);
+                }
+                dustTexture.SetPixels(pixels); dustTexture.Apply(false,true);
+                dustMaterial=new Material(originalMaterial) { name="Private awakening dust clouds",mainTexture=dustTexture };
+                dustRenderer.sharedMaterial=dustMaterial;
+            }
+            catch(Exception)
+            {
+                // Optional texture must never interrupt the awakening grant.
+                if(dustRenderer) dustRenderer.sharedMaterial=originalMaterial;
+            }
         }
 
         internal static float FrontRadius(float time)
@@ -40,7 +85,7 @@ namespace ReddeqsUtilitySorcery.Progression
             => distance<=current && (distance>previous || previous==0f);
         internal static float RefillWeight(float time)
         {
-            float t=Mathf.Clamp01((time-TravelTime)/1.8f);
+            float t=Mathf.Clamp01((time-TravelTime)/RefillTime);
             return t*t*(3f-2f*t);
         }
         private float Shape(float angle)
@@ -63,8 +108,9 @@ namespace ReddeqsUtilitySorcery.Progression
         internal void Start(ParticleSystem mist)
         {
             // Small, immediate kick beneath the player on the impact frame.
-            EmitDust(.35f,0f,18);
-            PushMist(mist,0f,FrontRadius(.025f));
+            EmitDust(.55f,0f,44);
+            EmitDust(1.45f,.04f,32);
+            PushMist(mist,0f,FrontRadius(.065f));
         }
 
         internal void Tick(float dt,ParticleSystem mist)
@@ -81,7 +127,7 @@ namespace ReddeqsUtilitySorcery.Progression
             while(nextDust<=current && nextDust<TravelTime && steps++<4)
             {
                 float t=nextDust/TravelTime;
-                EmitDust(FrontRadius(nextDust),t,18);
+                EmitDust(FrontRadius(nextDust),t,34);
                 nextDust+=DustStep;
             }
         }
@@ -104,12 +150,16 @@ namespace ReddeqsUtilitySorcery.Progression
                     radial=new Vector3(Mathf.Cos(angle),0f,Mathf.Sin(angle));
                 }
                 else radial/=distance;
-                float force=Mathf.Lerp(9f,2.4f,Mathf.Clamp01(adjusted/MaxRadius));
-                p.velocity=radial*force+Vector3.up*particles.RandomFloat(.45f,1.3f);
+                float force=MistImpulse(adjusted/MaxRadius);
+                p.velocity=radial*force+Vector3.up*particles.RandomFloat(.8f,2.1f);
+                // Billboards are several metres wide. Move their centre a
+                // short distance immediately so they do not fill the wake.
+                p.position+=radial*Mathf.Lerp(1.6f,.55f,Mathf.Clamp01(adjusted/MaxRadius));
                 // The old fog is pushed outward and dissipates, not simply
                 // deleted. The front can be seen as a moving bank of mist.
-                Color tint=p.startColor; tint.a*=.78f; p.startColor=tint;
-                p.remainingLifetime=Mathf.Min(p.remainingLifetime,particles.RandomFloat(.75f,1.35f));
+                Color tint=p.startColor; tint.a*=.52f; p.startColor=tint;
+                p.startSize*=.82f;
+                p.remainingLifetime=Mathf.Min(p.remainingLifetime,particles.RandomFloat(.5f,.95f));
                 fogBuffer[i]=p; changed=true;
             }
             if(changed) mist.SetParticles(fogBuffer,count);
@@ -118,14 +168,14 @@ namespace ReddeqsUtilitySorcery.Progression
         private void EmitDust(float radius,float progress,int count)
         {
             if(!dust) return;
-            float force=1f-progress*.78f;
+            float force=1f-progress*.62f;
             float startAngle=particles.RandomFloat(0f,Mathf.PI*2f);
             for(int i=0;i<count;i++)
             {
                 // Uneven patches, different heights and speeds, overlapping
                 // puffs rather than evenly spaced glowing points.
                 float angle=startAngle+(i+particles.RandomFloat(-.48f,.48f))*Mathf.PI*2f/count;
-                if(particles.RandomFloat()<.12f+progress*.18f) continue;
+                if(particles.RandomFloat()<.06f+progress*.14f) continue;
                 var radial=new Vector3(Mathf.Cos(angle),0f,Mathf.Sin(angle));
                 float r=Mathf.Max(.12f,radius*Shape(angle)+particles.RandomFloat(-.7f,.45f));
                 var sample=origin+radial*r;
@@ -134,19 +184,26 @@ namespace ReddeqsUtilitySorcery.Progression
                 var along=Vector3.ProjectOnPlane(radial,hit.normal).normalized;
                 if(along.sqrMagnitude<.01f) along=radial;
                 var tangent=Vector3.Cross(Vector3.up,radial);
-                var velocity=along*particles.RandomFloat(2.2f,5.5f)*force
-                    +tangent*particles.RandomFloat(-.6f,.6f)
-                    +hit.normal*particles.RandomFloat(.3f,1.15f)*force;
-                float brightness=particles.RandomFloat(.31f,.48f);
-                var color=new Color(brightness,brightness*.91f,brightness*.76f,
-                    particles.RandomFloat(.25f,.48f)*Mathf.Lerp(.48f,1f,force));
-                SorceryParticles.Emit(dust,hit.point+hit.normal*particles.RandomFloat(.08f,.3f),velocity,color,
-                    particles.RandomFloat(.65f,1.4f),particles.RandomFloat(.75f,2.3f));
-                if(progress<.7f && i%4==0)
-                    SorceryParticles.Emit(dust,hit.point+hit.normal*.15f,
-                        along*particles.RandomFloat(3f,6f)*force+hit.normal*particles.RandomFloat(.8f,1.7f),
-                        new Color(.51f,.46f,.37f,.55f*force),particles.RandomFloat(.22f,.48f),
-                        particles.RandomFloat(.07f,.22f));
+                var velocity=along*particles.RandomFloat(5f,10f)*force
+                    +tangent*particles.RandomFloat(-1.3f,1.3f)
+                    +hit.normal*particles.RandomFloat(.9f,2.4f)*force;
+                float brightness=particles.RandomFloat(.60f,.84f);
+                var color=new Color(brightness,brightness*.91f,brightness*.78f,
+                    particles.RandomFloat(.65f,.92f)*Mathf.Lerp(.65f,1f,force));
+                // Large overlapping volumes rise above grass instead of
+                // vanishing below it. A second lower layer follows the ground.
+                SorceryParticles.Emit(dust,hit.point+hit.normal*particles.RandomFloat(.55f,1.05f),velocity,color,
+                    particles.RandomFloat(1.05f,1.85f),particles.RandomFloat(2.3f,4.2f));
+                if(i%2==0)
+                    SorceryParticles.Emit(dust,hit.point+hit.normal*particles.RandomFloat(.15f,.45f),
+                        along*particles.RandomFloat(7f,13f)*force+hit.normal*particles.RandomFloat(.25f,.85f),
+                        new Color(.73f,.67f,.55f,.76f*force),particles.RandomFloat(.65f,1.1f),
+                        particles.RandomFloat(1.2f,2.6f));
+                if(progress<.6f && i%5==0)
+                    SorceryParticles.Emit(dust,hit.point+hit.normal*.4f,
+                        along*particles.RandomFloat(8f,14f)*force+hit.normal*particles.RandomFloat(1.7f,3.8f),
+                        new Color(.76f,.72f,.62f,.72f*force),particles.RandomFloat(.28f,.6f),
+                        particles.RandomFloat(.12f,.32f));
             }
         }
 
@@ -154,7 +211,10 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             if(disposed) return;
             disposed=true;
+            if(dustRenderer && originalMaterial) dustRenderer.sharedMaterial=originalMaterial;
             particles.Release(dust);
+            if(dustMaterial) UnityEngine.Object.Destroy(dustMaterial);
+            if(dustTexture) UnityEngine.Object.Destroy(dustTexture);
             displaced.Clear();
         }
     }

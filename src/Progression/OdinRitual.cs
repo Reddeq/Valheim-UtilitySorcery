@@ -387,7 +387,13 @@ namespace ReddeqsUtilitySorcery.Progression
             if (ritual != null && ritual.running && character == ritual.player && character.GetHealth() < before - .01f)
                 ritual.damaged = true;
         }
-        internal float Flash => running && granted ? Mathf.Clamp01(1f-(elapsed-GrantAt)/.38f)*.24f : 0f;
+        internal float Flash => running && granted ? Mathf.Clamp01(1f-(elapsed-GrantAt)/.17f)*.13f : 0f;
+        internal static float ImpactKick(float time)
+        {
+            float t=time-GrantAt;
+            if(t<0f || t>=.32f) return 0f;
+            return Mathf.Sin(Mathf.PI*Mathf.Clamp01(t/.055f)*.5f)*Mathf.Pow(1f-t/.32f,2f);
+        }
         internal static float MarkGlow(Player p) => Current != null && Current.running && Current.granted && p==Current.player
             ? 1f+2f*Mathf.Clamp01(1f-(Current.elapsed-GrantAt)/1.6f) : 1f;
         internal void Tick()
@@ -631,13 +637,15 @@ namespace ReddeqsUtilitySorcery.Progression
             float weight=Mathf.SmoothStep(0,1,Mathf.Clamp01(elapsed/1.8f))*Mathf.SmoothStep(0,1,PresentationFade);
             appliedFov=Mathf.Max(25f,originalFov-9f*weight); camera.fieldOfView=appliedFov;
             float shake=ShakeStrength(elapsed);
-            if(shake>0f)
+            float kick=granted?ImpactKick(elapsed):0f;
+            if(shake>0f || kick>0f)
             {
                 var t=camera.transform;
                 originalCameraPosition=t.position;
                 float x=(Mathf.PerlinNoise(elapsed*18f,13.7f)-.5f)*2f;
                 float y=(Mathf.PerlinNoise(27.1f,elapsed*21f)-.5f)*2f;
-                appliedCameraPosition=originalCameraPosition+(t.right*x+t.up*y)*(.055f*shake);
+                appliedCameraPosition=originalCameraPosition+(t.right*x+t.up*y)*(.055f*shake+.095f*kick)
+                    -t.forward*(.07f*kick);
                 t.position=appliedCameraPosition; cameraShifted=true;
             }
         }
