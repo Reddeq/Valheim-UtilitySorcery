@@ -4,7 +4,7 @@ The graphical client owns its encounter. The native Odin and raven prefabs suppl
 
 Defaults: 300 seconds of active play (Progression.AwakeningDelaySeconds), 3 raven approaches, 10–13 m between stops, 3 m touch distance. Use the existing vanilla interaction input latch so touching Odin consumes the same E/controller press rather than also opening or picking up a world object. Local blue-white screen flash, then the private Hugin model with a localized tutorial subtitle. This is not a native Raven tutorial entry. No remote grant request is exposed.
 
-The timer is stored in character custom data; interrupted meetings restart from the beginning. No unsafe landing is selected if ground, slope, water, clearance or line of sight checks fail. No attempt is made to modify vanilla Odin appearances or normal tutorial ravens.
+The timer is stored in character custom data; interrupted meetings restart from the beginning. No unsafe landing is selected if ground, slope, water, clearance or line of sight checks fail. If Hugin cannot find a safe landing, the tutorial subtitle still appears. No attempt is made to modify vanilla Odin appearances or normal tutorial ravens.
 
 ## Verification
 

@@ -86,7 +86,7 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 tutorialTime -= dt;
                 PoseActor(dt, ravenIdle);
-                if (tutorialTime <= 0 || !actor || Vector3.Distance(player.transform.position, actor.transform.position) > 18f)
+                if (tutorialTime <= 0 || (actor && Vector3.Distance(player.transform.position, actor.transform.position) > 18f))
                 { tutorial = false; ClearActor(); ClearHint(); }
                 else SetHint(SorceryLocalization.Format(SorceryLocalizationKeys.Messages.OdinTutorial, config.UseAbility.Value.ToString()));
                 return;
@@ -95,6 +95,12 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 ClearActor(); ClearHint();
                 return;
+            }
+            if (journey.Phase != OdinAwakeningPhase.Waiting)
+            {
+                age += dt;
+                if (!actor || age > EncounterTimeout || Vector3.Distance(player.transform.position, landing) > AbandonDistance)
+                { CancelEncounter(); return; }
             }
             if (!Ready(player)) { ClearHint(); return; }
             if (!CanStartAt(player)) { ClearHint(); return; }
@@ -112,13 +118,12 @@ namespace ReddeqsUtilitySorcery.Progression
                 landing = spot;
                 if (!journey.TryBegin()) { ClearActor(); return; }
                 age = 0;
+                flightStart = spot + Vector3.up * 5f - player.transform.forward * 3f;
+                actor.transform.position = flightStart;
+                flight = 0; flying = true;
                 SetHint(SorceryLocalization.Translate(SorceryLocalizationKeys.Messages.OdinFollow));
                 return;
             }
-            age += dt;
-            if (!actor || age > EncounterTimeout || Vector3.Distance(player.transform.position, landing) > AbandonDistance)
-            { CancelEncounter(); return; }
-
             if (journey.Phase == OdinAwakeningPhase.Raven)
             {
                 if (flying)
@@ -233,7 +238,15 @@ namespace ReddeqsUtilitySorcery.Progression
         internal static bool TryInteract(Player player)
         {
             var current = Current;
-            return current && current.CanInteract(player) && current.Complete(player);
+            if (!current || !current.CanInteract(player)) return false;
+            try { current.Complete(player); }
+            catch (Exception error)
+            {
+                current.log.LogWarning("Private Odin interaction presentation failed: " + error);
+                current.CancelEncounter();
+            }
+            // Never route the same press to another ability if the private actor captured it.
+            return true;
         }
 
         private bool Complete(Player player)
@@ -248,11 +261,8 @@ namespace ReddeqsUtilitySorcery.Progression
             // tutorial spawning or chat broadcast is required.
             if (TryLanding(player, player.transform.forward, 4f, out var spot))
                 actor = OdinLocalVisual.Create(ravenPrefab, "PrivateHugin", spot, Face(spot, player.transform.position));
-            if (!actor)
-            {
-                var spotFallback = player.transform.position + player.transform.forward * 2f + Vector3.up * 0.2f;
-                actor = OdinLocalVisual.Create(ravenPrefab, "PrivateHugin", spotFallback, Face(spotFallback, player.transform.position));
-            }
+            // If no safe landing exists, the local tutorial subtitle still works.
+            // Do not place the messenger inside geometry as a fallback.
             tutorial = true; tutorialTime = 24f; animationTime = 0;
             SetHint(SorceryLocalization.Format(SorceryLocalizationKeys.Messages.OdinTutorial, config.UseAbility.Value.ToString()));
             return true;
@@ -261,7 +271,14 @@ namespace ReddeqsUtilitySorcery.Progression
         private void PoseActor(float dt, AnimationClip clip)
         {
             animationTime += dt;
-            OdinLocalVisual.Pose(actor, clip, animationTime);
+            try { OdinLocalVisual.Pose(actor, clip, animationTime); }
+            catch (Exception error)
+            {
+                if (!warned) { warned = true; log.LogWarning("Private encounter animation unavailable: " + error.Message); }
+                if (clip == ravenIdle) ravenIdle = null;
+                if (clip == ravenFlight) ravenFlight = null;
+                if (clip == odinIdle) odinIdle = null;
+            }
         }
 
         private void EnsureOverlay()

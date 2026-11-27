@@ -131,6 +131,7 @@ internal static class Program
         ConfigReloadChecks.Run(Check);
         ProgressionFoundationChecks.Run(Check);
         PermanentMarkChecks.Run(Check);
+        OdinEncounterChecks.Run(Check);
         EarlyProgressionChecks.Run(Check);
         DormantCreatureChecks.Run(Check);
         RunicBearChecks.Run(Check);
