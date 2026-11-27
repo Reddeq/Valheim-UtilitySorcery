@@ -25,7 +25,12 @@ namespace ReddeqsUtilitySorcery.Progression
         internal static bool Atmosphere => AtmosphereStrength > .001f;
         internal static float AtmosphereStrength => Current != null && Current.player && Current.player == Player.m_localPlayer
             ? Current.ambientStrength * Current.AtmosphereEnvelope : 0f;
-        private float PresentationFade => running && departed ? Mathf.Clamp01((EffectiveDuration-elapsed)/1.6f) : 1f;
+        // Camera and runes ease out during the final part of the sound;
+        // only Odin and his shadows disappear on the hard cut.
+        private float PresentationRemaining => departed ? EffectiveDuration-elapsed
+            : departureSoundPlayed ? Mathf.Max(Duration-elapsed,departureLength-departureElapsed+.12f)
+            : Mathf.Max(1.6f,Duration-elapsed);
+        private float PresentationFade => running ? Mathf.Clamp01(PresentationRemaining/1.6f) : 1f;
         private float AtmosphereEnvelope => recovering ? AtmosphereReturnWeight(recoveryAge)
             : running && departed ? AtmosphereReturnWeight(elapsed-actualDepartureAt) : 1f;
         private float EffectiveDuration => departed?Mathf.Max(Duration,actualDepartureAt+.12f):Duration;
@@ -579,7 +584,7 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             if(!running || modifiedCamera) return;
             modifiedCamera=camera; originalFov=camera.fieldOfView;
-            float weight=Mathf.SmoothStep(0,1,Mathf.Clamp01(elapsed/1.8f))*Mathf.SmoothStep(0,1,departed?Mathf.Clamp01((EffectiveDuration-elapsed)/1.6f):1f);
+            float weight=Mathf.SmoothStep(0,1,Mathf.Clamp01(elapsed/1.8f))*Mathf.SmoothStep(0,1,PresentationFade);
             appliedFov=Mathf.Max(25f,originalFov-9f*weight); camera.fieldOfView=appliedFov;
             float shake=ShakeStrength(elapsed);
             if(shake>0f)
