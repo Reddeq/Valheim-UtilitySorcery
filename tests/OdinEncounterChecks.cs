@@ -102,6 +102,9 @@ internal static class OdinEncounterChecks
             && presentation.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
                 .Any(i => i.Operand is string value && value == "teleportin"),
             "private raven activates native appearance state and repairs body visibility after animation");
+        check(calls.Any(m => m.Name == "CaptureAnchor") && calls.Any(m => m.Name == "KeepBodyAtActor")
+            && calls.Any(m => m.Name == "RestoreRig"),
+            "private raven captures placed rig and corrects post-animation displacement with stationary fallback");
         var components = calls.OfType<GenericInstanceMethod>().Where(m => m.Name == "AddComponent")
             .SelectMany(m => m.GenericArguments).Select(t => t.Name).Distinct().ToArray();
         check(components.All(n => new[] { "Outline", "Light", "AudioSource", "OdinRavenPresentation" }.Contains(n))

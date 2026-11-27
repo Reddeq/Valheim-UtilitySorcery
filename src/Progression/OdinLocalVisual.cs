@@ -139,7 +139,11 @@ namespace ReddeqsUtilitySorcery.Progression
                     RevealBody(clone.transform, visual, marker, isRaven);
                 if (!clone.GetComponentsInChildren<Renderer>(false).Any(r => r.enabled && !r.forceRenderingOff && IsBodyMesh(r)))
                     throw new InvalidOperationException("Native private actor has no active body renderer.");
-                if (isRaven) AnchorRavenBody(clone);
+                if (isRaven)
+                {
+                    AnchorRavenBody(clone);
+                    clone.GetComponent<OdinRavenPresentation>().CaptureAnchor();
+                }
                 Debug.Log("[AwakeningPath] Native " + name + " body meshes revealed=" + bodyMeshes.Length
                     + "; active=" + clone.GetComponentsInChildren<Renderer>(false).Count(r => r.enabled && IsBodyMesh(r)));
                 return clone;
