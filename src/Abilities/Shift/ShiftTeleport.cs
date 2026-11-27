@@ -97,6 +97,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 sync.SyncNow();
                 player.ResetCloth();
                 if (facing.HasValue) OffensiveShiftFacing.Begin(player, oldCameraRotation);
+                Anomalies.AnomalyManager.NoteDisplacement(player);
                 return AbilityResult.Succeeded();
             }
             catch (Exception executionError)

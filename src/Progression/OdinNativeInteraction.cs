@@ -16,7 +16,8 @@ namespace ReddeqsUtilitySorcery.Progression
 
         private static void Postfix(Hud __instance)
         {
-            if (!OdinAwakeningEncounter.CapturesInteraction(Player.m_localPlayer)) return;
+            if (!OdinAwakeningEncounter.CapturesInteraction(Player.m_localPlayer)
+                && !Anomalies.AnomalyManager.CapturesInteraction(Player.m_localPlayer)) return;
             var hover = HoverName?.GetValue(__instance) as Component;
             if (!hover || !hover.gameObject.activeInHierarchy || global::Localization.instance == null) return;
             // Keep compatibility with the game's actual text component type

@@ -1,0 +1,249 @@
+using System;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using ReddeqsUtilitySorcery.Abilities.Clairvoyance;
+using ReddeqsUtilitySorcery.Audio;
+using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Effects;
+using ReddeqsUtilitySorcery.Equipment;
+using ReddeqsUtilitySorcery.Localization;
+using ReddeqsUtilitySorcery.Progression;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Anomalies
+{
+    internal sealed class AnomalyManager : MonoBehaviour
+    {
+        internal static AnomalyManager Current { get; private set; }
+        private AnomalyNetwork network;
+        private SorceryPersistence persistence;
+        private ManualLogSource log;
+        private Player owner;
+        private long world;
+        private string ticket;
+        private Vector3 position;
+        private bool confirmed, announced, claiming;
+        private float nextSample, nextClaim, claimUntil, spawnDeadline, suppressTravelUntil;
+        private int learned;
+        private bool dirty = true;
+        private SorceryParticles particles;
+        private HiddenAnomaly visual;
+        private SorceryAudioRegistry audio;
+        private AudioSource sound;
+        private ConfigEntry<float> soundVolume;
+        private static readonly int Ground = LayerMask.GetMask("terrain");
+        private static readonly int Obstacles = LayerMask.GetMask("terrain", "static_solid", "piece", "Default");
+
+        internal void Initialize(AnomalyNetwork transport, SorceryPersistence state, ConfigFile config, ManualLogSource logger)
+        {
+            network = transport; persistence = state; log = logger; Current = this;
+            network.Spawned += OnSpawn; network.Cleared += OnClear; network.Rewarded += OnReward;
+            persistence.Changed += Changed;
+            soundVolume = config.Bind(SorceryConfigSections.Anomalies, "ResonanceVolume", .6f,
+                new ConfigDescription("Local anomaly discovery and completion sound volume.", new AcceptableValueRange<float>(0f, 1f)));
+            particles = new SorceryParticles(log);
+            visual = new HiddenAnomaly(particles, transform);
+            audio = new SorceryAudioRegistry(log);
+            audio.RegisterGenerated("anomaly_discovered", Tone(false), 24000);
+            audio.RegisterGenerated("anomaly_resolved", Tone(true), 24000);
+            sound = gameObject.AddComponent<AudioSource>();
+            sound.playOnAwake = false; sound.spatialBlend = 0; sound.loop = false;
+            sound.bypassReverbZones = true; sound.dopplerLevel = 0;
+        }
+
+        // Original synthetic two-part resonant chime; no external audio asset.
+        private static float[] Tone(bool reward)
+        {
+            const int rate = 24000;
+            var samples = new float[rate * 2];
+            for (int i = 0; i < samples.Length; i++)
+            {
+                double t = i / (double)rate, envelope = Math.Min(1, t / .055) * Math.Exp(-2.7 * t);
+                double fundamental = reward ? 196 : 110;
+                samples[i] = (float)(envelope * (.43 * Math.Sin(2 * Math.PI * fundamental * t)
+                    + .23 * Math.Sin(2 * Math.PI * fundamental * 2.01 * t)
+                    + .16 * Math.Sin(2 * Math.PI * fundamental * 4.07 * t) * Math.Exp(-2 * t)));
+            }
+            return samples;
+        }
+        private void Play(string id)
+        {
+            if (!sound) return;
+            var clip = audio.Resolve(id);
+            if (!clip || soundVolume.Value <= 0f) return;
+            sound.outputAudioMixerGroup = AudioMan.instance ? AudioMan.instance.m_guiMixer : null;
+            sound.PlayOneShot(clip, soundVolume.Value);
+        }
+        private void Changed(Player player) { if (player == owner) dirty = true; }
+        private static bool Valid(Player player) => PlayerAuthority.IsWorldReady && PlayerAuthority.IsLocalOwner(player)
+            && ZNet.instance && !player.IsDead();
+        internal static void NoteDisplacement(Player player)
+        {
+            if (Current && player == Player.m_localPlayer)
+                Current.suppressTravelUntil = Time.realtimeSinceStartup + 2.2f;
+        }
+        private void PublishSight(Player player, bool sight)
+        {
+            if (!PlayerAuthority.IsLocalOwner(player)) return;
+            var zdo = player.GetComponent<ZNetView>().GetZDO();
+            if (zdo.GetBool(SorceryZdoKeys.Anomaly.ClairvoyanceActive, false) != sight)
+                zdo.Set(SorceryZdoKeys.Anomaly.ClairvoyanceActive, sight);
+        }
+        private void Update()
+        {
+            if (network == null) return;
+            var player = Player.m_localPlayer;
+            if (!Valid(player))
+            { if (owner) PublishSight(owner, false); Reset(); owner = null; dirty = true; return; }
+            if (owner != player || world != ZNet.instance.GetWorldUID())
+            { Reset(); owner = player; world = ZNet.instance.GetWorldUID(); dirty = true; nextSample = 0; }
+            if (dirty)
+            {
+                learned = AnomalyRegistry.Learned(persistence.Snapshot(player));
+                dirty = false;
+            }
+            bool eligible = persistence.IsAwakened(player) && (learned & AnomalyRegistry.Clairvoyance) != 0
+                && !OdinAwakeningEncounter.IsEncounterActive;
+            bool sight = eligible && !player.IsTeleporting() && ClairvoyanceSession.IsActive(player);
+            PublishSight(player, sight);
+            float now = Time.realtimeSinceStartup;
+            if (player.IsTeleporting()) suppressTravelUntil = now + 2.2f;
+            if (network.Ready && now >= nextSample)
+            {
+                nextSample = now + 1f;
+                network.Heartbeat(player, learned, now >= suppressTravelUntil && !player.IsTeleporting()
+                    && !player.InCutscene() && Input.SorceryInput.AllowsGameplayInput, sight, eligible);
+            }
+            if (ticket == null) return;
+            if (!eligible || OdinCircleSelection.Distance(player.transform.position, position) > 200f)
+            { Reject(); return; }
+            if (!confirmed)
+            {
+                if (ZNetScene.instance && ZNetScene.instance.IsAreaReady(position))
+                {
+                    if (!CheckSite(position)) { Reject(); return; }
+                    confirmed = true;
+                }
+                else if (now >= spawnDeadline) { Reject(); return; }
+            }
+            if (confirmed && !announced)
+            {
+                announced = true;
+                Play("anomaly_discovered");
+                log.LogInfo("Private hidden anomaly spawned at " + position);
+            }
+            visual.Tick(position, confirmed && sight && !claiming);
+            if (claiming)
+            {
+                if (now >= claimUntil) claiming = false;
+                else if (now >= nextClaim && CanReach(player) && sight)
+                { nextClaim = now + 1f; network.RequestClaim(player, ticket); }
+            }
+        }
+        private static bool CheckSite(Vector3 point)
+        {
+            if (!Physics.Raycast(point + Vector3.up * 4f, Vector3.down, out var hit, 9f, Ground, QueryTriggerInteraction.Ignore)
+                || hit.normal.y < .72f || Mathf.Abs(hit.point.y + 1.15f - point.y) > 1f
+                || hit.point.y < Floating.GetLiquidLevel(hit.point, 1) + .35f) return false;
+            return !Physics.CheckSphere(point, .48f, Obstacles, QueryTriggerInteraction.Ignore);
+        }
+        private void OnSpawn(string id, Vector3 point)
+        {
+            if (!Valid(owner) || ticket != null) return;
+            ticket = id; position = point; spawnDeadline = Time.realtimeSinceStartup + 12f;
+            confirmed = announced = claiming = false;
+        }
+        private void OnClear(string id) { if (ticket == id) Reset(); }
+        private void Reject()
+        {
+            var id = ticket;
+            Reset();
+            if (id != null && Valid(owner) && network.Ready) network.RejectSite(owner, id);
+        }
+        private void Reset()
+        {
+            visual?.Hide();
+            ticket = null; confirmed = announced = claiming = false;
+        }
+
+        internal static float Resonance(Player player, float now)
+        {
+            var c = Current;
+            if (!c || player != c.owner || !c.announced || c.ticket == null || !Valid(player)) return 1f;
+            float distance = Vector3.Distance(player.transform.position, c.position);
+            if (distance > 100f) return 1f;
+            float proximity = 1f - Mathf.Clamp01(distance / 100f);
+            // Smooth pulse, independent of the selected rune/ability.
+            float hz = Mathf.Lerp(.55f, 2.2f, proximity);
+            float pulse = .5f + .5f * Mathf.Sin(now * hz * Mathf.PI * 2f);
+            return 1f + pulse * Mathf.Lerp(.4f, .9f, proximity);
+        }
+        internal static bool CapturesInteraction(Player player) => Current && Current.CanInteract(player);
+        private bool CanReach(Player player)
+        {
+            if (!Valid(player) || player != owner || !confirmed || ticket == null
+                || !GameCamera.instance || player.IsTeleporting()) return false;
+            var camera = GameCamera.instance.transform;
+            return Vector3.Distance(player.transform.position + Vector3.up, position) <= 3f
+                && Vector3.Dot(camera.forward, (position - camera.position).normalized) >= .9f
+                && !Physics.Linecast(camera.position, position, Obstacles, QueryTriggerInteraction.Ignore);
+        }
+        private bool CanInteract(Player player) => !claiming && CanReach(player) && Input.SorceryInput.AllowsGameplayInput
+            && ClairvoyanceSession.IsActive(player);
+        internal static bool TryInteract(Player player)
+        {
+            var c = Current;
+            if (!c || !c.CanInteract(player)) return false;
+            c.claiming = true; c.claimUntil = Time.realtimeSinceStartup + 6f;
+            c.nextClaim = Time.realtimeSinceStartup + 1f;
+            c.PublishSight(player, true);
+            c.network.RequestClaim(player, c.ticket);
+            return true;
+        }
+        private void OnReward(string id, int seed)
+        {
+            if (ticket != id || !claiming || !Valid(owner)) return;
+            var reward = default(AnomalyReward);
+            bool granted = persistence.Update(owner, data => AnomalyRewardService.Apply(data, id, seed, out reward));
+            if (granted)
+            {
+                var point = position;
+                Reset();
+                var mark = owner.GetComponent<SorcerersMarkVisualController>()?.EffectAnchor;
+                visual.Collapse(point, mark ? mark.position : owner.GetCenterPoint());
+                Play("anomaly_resolved");
+                string text;
+                if (reward.Kind == AnomalyRewardKind.Knowledge)
+                    text = SorceryLocalization.Format(SorceryLocalizationKeys.Messages.AnomalyKnowledge, reward.Amount);
+                else
+                {
+                    var token = reward.Kind == AnomalyRewardKind.Ability
+                        ? "$reddequs_ability_" + reward.Ability + "_name"
+                        : ModifierToken(reward.Modifier);
+                    text = SorceryLocalization.Format(SorceryLocalizationKeys.Messages.AnomalyDiscovery, SorceryLocalization.Translate(token));
+                }
+                owner.Message(MessageHud.MessageType.TopLeft, text);
+                log.LogInfo("Private anomaly resolved: " + reward.Kind + " " + reward.Ability + " " + reward.Modifier + " " + reward.Amount);
+            }
+            else { log.LogWarning("Anomaly reward could not be committed to character progression."); Reset(); }
+        }
+        private static string ModifierToken(string id)
+        {
+            var name = System.Text.RegularExpressions.Regex.Replace(id, "[A-Z]", m => "_" + m.Value.ToLowerInvariant());
+            return "$reddequs_modifier_" + name + "_name";
+        }
+        private void OnDisable()
+        {
+            if (owner) PublishSight(owner, false);
+            Reset(); owner = null;
+        }
+        private void OnDestroy()
+        {
+            if (network) { network.Spawned -= OnSpawn; network.Cleared -= OnClear; network.Rewarded -= OnReward; }
+            if (persistence != null) persistence.Changed -= Changed;
+            OnDisable(); visual?.Dispose(); particles?.Dispose(); audio?.Dispose();
+            if (sound) Destroy(sound);
+            if (Current == this) Current = null;
+        }
+    }
+}

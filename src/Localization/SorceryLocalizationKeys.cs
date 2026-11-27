@@ -100,6 +100,8 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Messages
         {
+            public const string AnomalyKnowledge = "$reddequs_message_anomaly_knowledge";
+            public const string AnomalyDiscovery = "$reddequs_message_anomaly_discovery";
             public const string OdinTouch = "$reddequs_message_odin_touch";
             public const string OdinTutorial = "$reddequs_message_odin_tutorial";
             public const string OdinTutorialTopic = "$reddequs_message_odin_tutorial_topic";

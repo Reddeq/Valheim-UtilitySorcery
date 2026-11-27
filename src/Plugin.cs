@@ -42,6 +42,8 @@ namespace ReddeqsUtilitySorcery
         private SorceryAwakeningService awakening;
         private OdinAwakeningEncounter odinEncounter;
         private OdinCircleNetwork odinCircles;
+        private Anomalies.AnomalyNetwork anomalyNetwork;
+        private Anomalies.AnomalyManager anomalyManager;
         private Concentration.ConcentrationService concentration;
         private SorceryDust sorceryDust;
         private SorceryUI sorceryUI;
@@ -179,6 +181,8 @@ namespace ReddeqsUtilitySorcery
                 }
                 odinCircles = gameObject.AddComponent<OdinCircleNetwork>();
                 odinCircles.Initialize(config, Logger);
+                anomalyNetwork = gameObject.AddComponent<Anomalies.AnomalyNetwork>();
+                anomalyNetwork.Initialize(Config, Logger);
                 progressionDebug = gameObject.AddComponent<ProgressionDebugNetwork>();
                 progressionDebug.Initialize(config, progressionService, Logger);
                 CommandManager.Instance.AddConsoleCommand(new DebugSkillCommand(skills, Logger, progression, progressionService,
@@ -210,6 +214,8 @@ namespace ReddeqsUtilitySorcery
                     input.Initialize(config, abilities, skills, awakening, progression, sorceryUI, Logger);
                     odinEncounter = gameObject.AddComponent<OdinAwakeningEncounter>();
                     odinEncounter.Initialize(awakening, config, odinCircles, Logger);
+                    anomalyManager = gameObject.AddComponent<Anomalies.AnomalyManager>();
+                    anomalyManager.Initialize(anomalyNetwork, progression, Config, Logger);
                 }
                 sorceryDust = new SorceryDust(Logger);
                 configReload = new ConfigReloadService(Config, Logger, changed =>
@@ -242,6 +248,8 @@ namespace ReddeqsUtilitySorcery
         private void Shutdown()
         {
             configReload?.Dispose();
+            if (anomalyManager) { anomalyManager.enabled = false; Destroy(anomalyManager); anomalyManager = null; }
+            if (anomalyNetwork) { anomalyNetwork.enabled = false; Destroy(anomalyNetwork); anomalyNetwork = null; }
             if (odinEncounter) { odinEncounter.enabled = false; Destroy(odinEncounter); odinEncounter = null; }
             if (odinCircles) { odinCircles.enabled = false; Destroy(odinCircles); odinCircles = null; }
             if (input)
