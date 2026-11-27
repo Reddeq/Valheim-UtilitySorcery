@@ -94,8 +94,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 // A live vanilla Hugin is often hidden several levels deep.
                 // Do not rely on activeSelf on just one named visual object:
                 // the model, renderer and Animator can have inactive ancestors.
-                int revealed = RevealBody(clone.transform, visual, marker, isRaven);
-                if (revealed == 0)
+                var bodyMeshes = RevealBody(clone.transform, visual, marker, isRaven);
+                if (bodyMeshes.Length == 0)
                     throw new InvalidOperationException("Private actor contains no usable body meshes.");
 
                 foreach (var animator in clone.GetComponentsInChildren<Animator>(true))
@@ -128,6 +128,8 @@ namespace ReddeqsUtilitySorcery.Progression
                         renderer.SetPropertyBlock(null);
                     }
                 }
+                if (isRaven)
+                    clone.AddComponent<OdinRavenPresentation>().Initialize(bodyMeshes);
                 clone.transform.SetParent(null, false);
                 clone.transform.SetPositionAndRotation(position, rotation);
                 clone.SetActive(true);
@@ -139,7 +141,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (!clone.GetComponentsInChildren<Renderer>(false).Any(r => r.enabled && !r.forceRenderingOff && IsBodyMesh(r)))
                     throw new InvalidOperationException("Native private actor has no active body renderer.");
                 if (isRaven) AnchorRavenBody(clone);
-                Debug.Log("[AwakeningPath] Native " + name + " body meshes revealed=" + revealed
+                Debug.Log("[AwakeningPath] Native " + name + " body meshes revealed=" + bodyMeshes.Length
                     + "; active=" + clone.GetComponentsInChildren<Renderer>(false).Count(r => r.enabled && IsBodyMesh(r)));
                 return clone;
             }
@@ -183,7 +185,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 && filter.sharedMesh != null;
         }
 
-        private static int RevealBody(Transform root, Transform visual, Transform marker, bool raven)
+        private static Renderer[] RevealBody(Transform root, Transform visual, Transform marker, bool raven)
         {
             var meshes = root.GetComponentsInChildren<Renderer>(true)
                 .Where(r => IsBodyMesh(r) && !IsMarker(r.transform, root, marker)).ToArray();
@@ -210,7 +212,7 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             if (marker && marker != root && !meshes.Any(r => r.transform == marker || r.transform.IsChildOf(marker)))
                 marker.gameObject.SetActive(false);
-            return meshes.Length;
+            return meshes;
         }
 
         // The native Raven may position its visual child independently of its
@@ -218,7 +220,8 @@ namespace ReddeqsUtilitySorcery.Progression
         internal static void AnchorRavenBody(GameObject actor)
         {
             if (!actor) return;
-            var body = actor.GetComponentsInChildren<SkinnedMeshRenderer>(false)
+            var presentation = actor.GetComponent<OdinRavenPresentation>();
+            var body = presentation ? presentation.Body : actor.GetComponentsInChildren<SkinnedMeshRenderer>(false)
                 .FirstOrDefault(r => r.enabled && r.sharedMesh);
             if (!body) return;
             var bounds = body.bounds;
@@ -235,10 +238,11 @@ namespace ReddeqsUtilitySorcery.Progression
         internal static string DescribeBody(GameObject actor)
         {
             if (!actor) return "no actor";
-            var body = actor.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(r => r.sharedMesh);
+            var presentation = actor.GetComponent<OdinRavenPresentation>();
+            var body = presentation ? presentation.Body : actor.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(r => r.sharedMesh);
             if (!body) return "no skinned body";
             var camera = Camera.main;
-            return "root=" + actor.transform.position + "; body=" + body.bounds.center
+            return "root=" + actor.transform.position + "; renderer=" + body.name + "; body=" + body.bounds.center
                 + "; size=" + body.bounds.size + "; layer=" + body.gameObject.layer
                 + "; enabled=" + body.enabled + "; active=" + body.gameObject.activeInHierarchy
                 + "; viewport=" + (camera ? camera.WorldToViewportPoint(body.bounds.center).ToString() : "no camera");
