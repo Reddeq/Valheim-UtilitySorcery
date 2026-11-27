@@ -133,7 +133,6 @@ namespace ReddeqsUtilitySorcery.Progression
                 clone.transform.SetParent(null, false);
                 clone.transform.SetPositionAndRotation(position, rotation);
                 clone.SetActive(true);
-                SetFlying(clone, false);
                 // Recheck after activation in case the native Animator applies
                 // the starting hidden state while binding its hierarchy.
                 if (!clone.GetComponentsInChildren<Renderer>(false).Any(r => r.enabled && !r.forceRenderingOff && IsBodyMesh(r)))
@@ -246,30 +245,6 @@ namespace ReddeqsUtilitySorcery.Progression
                 + "; size=" + body.bounds.size + "; layer=" + body.gameObject.layer
                 + "; enabled=" + body.enabled + "; active=" + body.gameObject.activeInHierarchy
                 + "; viewport=" + (camera ? camera.WorldToViewportPoint(body.bounds.center).ToString() : "no camera");
-        }
-
-        // Only use parameters that exist on the original controller. Never
-        // change its shared asset. Drive native states through the local Animator.
-        internal static void SetFlying(GameObject visual, bool flying)
-        {
-            if (!visual) return;
-            var presentation = visual.GetComponent<OdinRavenPresentation>();
-            if (presentation) presentation.SetFlying(flying);
-            foreach (var animator in visual.GetComponentsInChildren<Animator>(false))
-            {
-                if (!animator.runtimeAnimatorController) continue;
-                foreach (var parameter in animator.parameters)
-                {
-                    if (parameter.type != AnimatorControllerParameterType.Bool) continue;
-                    if (parameter.name.Equals("flying", StringComparison.OrdinalIgnoreCase)
-                        || parameter.name.Equals("fly", StringComparison.OrdinalIgnoreCase)
-                        || parameter.name.Equals("inflight", StringComparison.OrdinalIgnoreCase)
-                        || parameter.name.Equals("isFlying", StringComparison.OrdinalIgnoreCase))
-                        animator.SetBool(parameter.nameHash, flying);
-                    else if (parameter.name.Equals("away", StringComparison.OrdinalIgnoreCase))
-                        animator.SetBool(parameter.nameHash, false);
-                }
-            }
         }
 
         internal static void Talk(GameObject visual)

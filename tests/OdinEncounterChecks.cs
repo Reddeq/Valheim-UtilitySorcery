@@ -66,7 +66,7 @@ internal static class OdinEncounterChecks
             && OdinLocationIdentity.Name(new MissingLocation()) == null
             && !OdinLocationIdentity.IsStoneCircle("StoneCircle2"),
             "location identity handles runtime metadata layouts without loading prefabs");
-        var types = module.GetTypes().Where(t => t.Name == "OdinLocalVisual" || t.Name == "OdinAwakeningEncounter" || t.Name == "OdinRavenCall" || t.Name == "OdinRavenPresentation").ToArray();
+        var types = module.GetTypes().Where(t => t.Name == "OdinLocalVisual" || t.Name == "OdinAwakeningEncounter" || t.Name == "OdinRavenCall" || t.Name == "OdinRavenPresentation" || t.Name == "OdinRavenTeleportFx").ToArray();
         var calls = types.SelectMany(t => t.Methods).Where(m => m.HasBody)
             .SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<MethodReference>().ToArray();
         check(!calls.Any(m => m.Name == "InvokeRoutedRPC" || m.Name == "InvokeRPC"
@@ -74,15 +74,12 @@ internal static class OdinEncounterChecks
             "Odin encounter: no network instantiation, ZDO manipulation or RPC in visual/controller code");
         check(!calls.Any(m => m.Name == "SampleAnimation"),
             "private NPCs never directly sample non-legacy animation clips");
-        check(calls.Any(m => m.Name == "Create" && m.DeclaringType.Name == "AnimationClipPlayable")
-            && calls.Any(m => m.Name == "Destroy" && m.DeclaringType.Name == "PlayableGraph"),
-            "private raven temporarily plays native flight clip and releases graph on landing");
-        check(OdinRavenPresentation.FlightClipScore("Hugin_fly_loop") > 0
-            && OdinRavenPresentation.FlightClipScore("raven_flying") > 0
-            && OdinRavenPresentation.FlightClipScore("teleportin") < 0
-            && OdinRavenPresentation.FlightClipScore("fly_land") < 0
-            && OdinRavenPresentation.FlightClipScore("idle") < 0,
-            "flight selection excludes appearance, landing and idle clips");
+        check(!calls.Any(m => m.DeclaringType.Name == "AnimationClipPlayable" || m.DeclaringType.Name == "PlayableGraph"
+            || m.Name == "SetFlying" || m.Name == "Lerp" && m.DeclaringType.Name == "Vector3"),
+            "guide teleport no longer uses flight interpolation or animation graphs");
+        check(calls.Any(m => m.Name == "TeleportRaven") && calls.Any(m => m.Name == "Play" && m.DeclaringType.Name == "OdinRavenTeleportFx")
+            && !calls.Any(m => m.DeclaringType.Name == "EffectList" && m.Name == "Create"),
+            "guide hops use private native teleport effects rather than networked EffectList.Create");
         check(calls.Any(m => m.Name == "Instantiate") && calls.Any(m => m.Name == "DestroyImmediate"),
             "private NPCs are cloned and stripped before activation");
         check(OdinLocalVisual.IsPresentation(typeof(UnityEngine.Animator))
