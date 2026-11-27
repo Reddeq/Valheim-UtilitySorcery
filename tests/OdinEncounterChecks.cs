@@ -23,7 +23,12 @@ internal static class OdinEncounterChecks
         check(!a.IsActive, "waiting for a circle does not suspend tutorials or music");
         a.TryBegin(); b.TryBegin();
         check(a.IsActive && b.IsActive, "guide phase activates local atmosphere");
-        a.TryApproachRaven(); a.TryApproachRaven(); a.TryApproachRaven(true);
+        a.TryApproachRaven(); a.TryApproachRaven(); a.TryArriveAtCircle();
+        var shortcut = new OdinAwakeningJourney();
+        check(!shortcut.TryArriveAtCircle() && shortcut.TryBegin()
+            && shortcut.TryArriveAtCircle() && shortcut.Approaches == 0
+            && shortcut.Phase == OdinAwakeningPhase.Odin && !shortcut.TryArriveAtCircle(),
+            "arrival at selected circle requires no raven hops and cannot repeat");
         check(a.Phase == OdinAwakeningPhase.Odin && b.Phase == OdinAwakeningPhase.Raven && b.Approaches == 0,
             "Odin encounter: local player journeys have independent state");
         var first = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };

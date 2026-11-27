@@ -152,7 +152,10 @@ namespace ReddeqsUtilitySorcery.Progression
             if (journey.Phase != OdinAwakeningPhase.Waiting)
             {
                 age += dt;
-                if (!actor || age > EncounterTimeout || Vector3.Distance(player.transform.position, landing) > AbandonDistance)
+                // The selected destination remains valid even when the guide
+                // is left behind. Only the Odin encounter itself can time out.
+                if (journey.Phase == OdinAwakeningPhase.Odin &&
+                    (!actor || age > EncounterTimeout || Vector3.Distance(player.transform.position, landing) > AbandonDistance))
                 { RejectCircle(); return; }
             }
             // Build anticipation on the final approach, even before the raven reaches
@@ -199,6 +202,11 @@ namespace ReddeqsUtilitySorcery.Progression
                     Trace(circles.Request(player, excluded, testPath) ? "Circle query submitted." : "Circle query not ready; will retry.");
                     return;
                 }
+                if (!journey.TryBegin()) return;
+                OdinTutorialSuspension.DismissExisting();
+                age = 0;
+                if (OdinCircleSelection.Arrived(player.transform.position, circle))
+                { EnterCircle(player); return; }
                 if (!PreparePrefabs()) return;
                 var forward = GameCamera.instance ? GameCamera.instance.transform.forward : player.transform.forward;
                 forward.y = 0;
@@ -207,57 +215,67 @@ namespace ReddeqsUtilitySorcery.Progression
                 // toward the selected circle.
                 if (!TryLanding(player, forward, 6f, out var spot)
                     && !TryRouteLanding(player, out spot))
-                { Trace("No valid first landing toward " + circle); RejectCircle(); return; }
-                if (!journey.TryBegin()) return;
+                { Trace("No valid first landing toward " + circle + "; keeping selected circle."); return; }
                 TeleportRaven(player, spot, false);
-                OdinTutorialSuspension.DismissExisting();
-                age = 0;
+                age = 0; retry = 0;
 
                 return;
             }
             if (journey.Phase == OdinAwakeningPhase.Raven)
             {
+                // Arrival takes priority over all guide interaction and recovery.
+                if (OdinCircleSelection.Arrived(player.transform.position, circle))
+                { EnterCircle(player); return; }
                 callTimer -= dt;
-                if (callTimer <= 0f)
+                if (actor && callTimer <= 0f)
                 {
                     OdinRavenCall.Play(ravenCall);
                     callTimer = UnityEngine.Random.Range(5f, 8f);
                     if (testPath) Trace("Raven waiting: " + OdinLocalVisual.DescribeBody(actor));
                 }
-                if (Vector3.Distance(player.transform.position, landing) > Approach)
-                {
-
-
-                    return;
-                }
+                float guideDistance = actor ? Vector3.Distance(player.transform.position, landing) : float.PositiveInfinity;
+                bool closeToGuide = guideDistance <= Approach;
+                bool leftGuideBehind = guideDistance > 24f ||
+                    (guideDistance > Approach && OdinCircleSelection.Distance(player.transform.position, circle) + 4f
+                        < OdinCircleSelection.Distance(landing, circle));
+                if (!closeToGuide && !leftGuideBehind) return;
+                if (retry > 0f) return;
+                retry = 2f;
+                if (!PreparePrefabs() || !TryRouteLanding(player, out var next))
+                { Trace("Guide cannot find a landing; keeping the selected circle."); return; }
+                if (closeToGuide) journey.TryApproachRaven();
+                TeleportRaven(player, next, actor != null);
                 age = 0;
-                if (OdinCircleSelection.Arrived(player.transform.position, circle))
-                {
-                    if (!TryCircleCenter(player, out var center, out var perch)) { RejectCircle(); return; }
-                    ceremonialCenter = center;
-                    TeleportRaven(player, perch, true);
-                    if (!journey.TryApproachRaven(true)) { RejectCircle(); return; }
-                    if (!odinPrefab) odinPrefab = OdinLocalVisual.OdinPrefab();
-                    if (!odinPrefab) { Trace("Odin prefab unavailable at circle."); RejectCircle(); return; }
-                    perchedRaven = actor;
-                    actor = OdinLocalVisual.Create(odinPrefab, "PrivateOdin", ceremonialCenter,
-                        Face(ceremonialCenter, player.transform.position));
-                    if (!actor) { RejectCircle(); return; }
-                    landing = ceremonialCenter;
-                    var glow = actor.AddComponent<Light>();
-                    glow.type = LightType.Point; glow.color = new Color(0.65f, 0.85f, 1f);
-                    glow.range = 9f; glow.intensity = 0.65f; glow.shadows = LightShadows.None;
-                    try { if (ritual == null) ritual = new OdinRitual(transform, log); ritual.Arrive(player, actor, ceremonialCenter, ritualPillars); }
-                    catch (Exception error) { log.LogWarning("Optional ritual presentation unavailable: " + error); ritual?.Dispose(); ritual = null; }
-                   
-                    return;
-                }
-                if (!TryRouteLanding(player, out var next)) { RejectCircle(); return; }
-                if (!journey.TryApproachRaven()) return;
-                TeleportRaven(player, next, true);
-               
-                return;
             }
+        }
+
+        private void EnterCircle(Player player)
+        {
+            // Validate actual location, not the location of the last raven hop.
+            if (!ZNetScene.instance.IsAreaReady(circle)) return;
+            if (!TryCircleCenter(player, out var center, out var perch)) { RejectCircle(); return; }
+            ceremonialCenter = center;
+            if (!odinPrefab) odinPrefab = OdinLocalVisual.OdinPrefab();
+            if (!odinPrefab) { Trace("Odin prefab unavailable at circle."); RejectCircle(); return; }
+            if (!ravenPrefab) ravenPrefab = OdinLocalVisual.RavenPrefab();
+            if (ravenPrefab)
+            {
+                TeleportRaven(player, perch, actor != null);
+                perchedRaven = actor;
+            }
+            else if (actor) { actor.SetActive(false); Destroy(actor); }
+            actor = null;
+            if (!journey.TryArriveAtCircle()) { RejectCircle(); return; }
+            actor = OdinLocalVisual.Create(odinPrefab, "PrivateOdin", ceremonialCenter,
+                Face(ceremonialCenter, player.transform.position));
+            if (!actor) { RejectCircle(); return; }
+            landing = ceremonialCenter; age = 0;
+            var glow = actor.AddComponent<Light>();
+            glow.type = LightType.Point; glow.color = new Color(0.65f, 0.85f, 1f);
+            glow.range = 9f; glow.intensity = 0.65f; glow.shadows = LightShadows.None;
+            try { if (ritual == null) ritual = new OdinRitual(transform, log); ritual.Arrive(player, actor, ceremonialCenter, ritualPillars); }
+            catch (Exception error) { log.LogWarning("Optional ritual presentation unavailable: " + error); ritual?.Dispose(); ritual = null; }
+            Trace("Arrived at selected circle independently of guiding raven.");
         }
 
         private Transform EffectsRoot()
@@ -318,8 +336,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 || hit.normal.y < 0.82f || hit.point.y < Floating.GetLiquidLevel(hit.point, 1) + 0.35f
                 || Physics.CheckCapsule(hit.point + Vector3.up * 0.5f, hit.point + Vector3.up * 1.8f,
                     0.4f, Obstacles, QueryTriggerInteraction.Ignore)
-                || Physics.CheckSphere(hit.point + Vector3.up, 5f, LayerMask.GetMask("piece"), QueryTriggerInteraction.Ignore)
-                || Physics.Linecast(player.transform.position + Vector3.up, hit.point + Vector3.up, Obstacles, QueryTriggerInteraction.Ignore))
+                || Physics.CheckSphere(hit.point + Vector3.up, 5f, LayerMask.GetMask("piece"), QueryTriggerInteraction.Ignore))
                 return false;
             // Require surviving natural upright stones around the location. A cleared
             // or entirely built-over circle is not a suitable ceremonial site.

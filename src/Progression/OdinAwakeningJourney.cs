@@ -20,11 +20,18 @@ namespace ReddeqsUtilitySorcery.Progression
             return true;
         }
 
-        internal bool TryApproachRaven(bool reachedCircle = false)
+        internal bool TryApproachRaven()
         {
             if (Phase != OdinAwakeningPhase.Raven) return false;
             Approaches++;
-            if (reachedCircle) Phase = OdinAwakeningPhase.Odin;
+            return true;
+        }
+
+        // Arrival is independent of the number or position of guide hops.
+        internal bool TryArriveAtCircle()
+        {
+            if (Phase != OdinAwakeningPhase.Raven) return false;
+            Phase = OdinAwakeningPhase.Odin;
             return true;
         }
 
