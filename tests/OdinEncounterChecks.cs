@@ -72,8 +72,17 @@ internal static class OdinEncounterChecks
         check(!calls.Any(m => m.Name == "InvokeRoutedRPC" || m.Name == "InvokeRPC"
             || m.DeclaringType.Name == "ZNetView" || m.DeclaringType.Name == "ZDO" || m.DeclaringType.Name == "ZRoutedRpc"),
             "Odin encounter: no network instantiation, ZDO manipulation or RPC in visual/controller code");
-        check(!calls.Any(m => m.Name == "SampleAnimation" || m.DeclaringType.Name == "AnimationClipPlayable"),
-            "private NPCs use native controller instead of custom animation playback");
+        check(!calls.Any(m => m.Name == "SampleAnimation"),
+            "private NPCs never directly sample non-legacy animation clips");
+        check(calls.Any(m => m.Name == "Create" && m.DeclaringType.Name == "AnimationClipPlayable")
+            && calls.Any(m => m.Name == "Destroy" && m.DeclaringType.Name == "PlayableGraph"),
+            "private raven temporarily plays native flight clip and releases graph on landing");
+        check(OdinRavenPresentation.FlightClipScore("Hugin_fly_loop") > 0
+            && OdinRavenPresentation.FlightClipScore("raven_flying") > 0
+            && OdinRavenPresentation.FlightClipScore("teleportin") < 0
+            && OdinRavenPresentation.FlightClipScore("fly_land") < 0
+            && OdinRavenPresentation.FlightClipScore("idle") < 0,
+            "flight selection excludes appearance, landing and idle clips");
         check(calls.Any(m => m.Name == "Instantiate") && calls.Any(m => m.Name == "DestroyImmediate"),
             "private NPCs are cloned and stripped before activation");
         check(OdinLocalVisual.IsPresentation(typeof(UnityEngine.Animator))

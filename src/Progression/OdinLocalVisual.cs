@@ -253,6 +253,8 @@ namespace ReddeqsUtilitySorcery.Progression
         internal static void SetFlying(GameObject visual, bool flying)
         {
             if (!visual) return;
+            var presentation = visual.GetComponent<OdinRavenPresentation>();
+            if (presentation) presentation.SetFlying(flying);
             foreach (var animator in visual.GetComponentsInChildren<Animator>(false))
             {
                 if (!animator.runtimeAnimatorController) continue;
@@ -260,7 +262,9 @@ namespace ReddeqsUtilitySorcery.Progression
                 {
                     if (parameter.type != AnimatorControllerParameterType.Bool) continue;
                     if (parameter.name.Equals("flying", StringComparison.OrdinalIgnoreCase)
-                        || parameter.name.Equals("fly", StringComparison.OrdinalIgnoreCase))
+                        || parameter.name.Equals("fly", StringComparison.OrdinalIgnoreCase)
+                        || parameter.name.Equals("inflight", StringComparison.OrdinalIgnoreCase)
+                        || parameter.name.Equals("isFlying", StringComparison.OrdinalIgnoreCase))
                         animator.SetBool(parameter.nameHash, flying);
                     else if (parameter.name.Equals("away", StringComparison.OrdinalIgnoreCase))
                         animator.SetBool(parameter.nameHash, false);
