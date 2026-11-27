@@ -54,7 +54,7 @@ namespace ReddeqsUtilitySorcery.UI
         private AbilityStats displayedStats = AbilityStats.Empty;
         internal bool IsOpen => blocked;
         // Closing before SorceryInput.Update must not reuse the same key-down event.
-        internal static bool GameplayBlocked => inputBlocked || Dreams.DreamEncounterUI.Opened || Dreams.DreamMarkerTypesUI.BlocksInput || lastCloseFrame == Time.frameCount;
+        internal static bool GameplayBlocked => inputBlocked || lastCloseFrame == Time.frameCount;
         internal event Action<Player> TranceStarted;
         internal event Action TranceEnded;
         internal void Initialize(SorceryPersistence persistence, AbilityRegistry registry,
@@ -447,7 +447,7 @@ namespace ReddeqsUtilitySorcery.UI
         }
         private void RenderLockedSlot(PlayerSorceryData data, int number)
         {
-            var cost = DreamProgressionEconomy.SlotCost(number - 1);
+            var cost = SorceryProgressionEconomy.SlotCost(number - 1);
             info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.TranceSlotTitle, number), 27);
             info.Label(SorceryLocalizationKeys.UI.ProgressionLocked, 21);
             info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ProgressionBuySlot, number, cost), 21);

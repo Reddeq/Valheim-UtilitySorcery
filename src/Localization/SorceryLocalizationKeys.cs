@@ -52,8 +52,6 @@ namespace ReddeqsUtilitySorcery.Localization
         {
             public const string TremblingDustDescription = "$reddequs_item_trembling_dust_description";
             public const string TremblingDustName = "$reddequs_item_trembling_dust_name";
-            public const string DreamPotionDescription = "$reddequs_item_dream_potion_description";
-            public const string DreamPotionName = "$reddequs_item_dream_potion_name";
             public const string RunicAntlerDescription = "$reddequs_item_runic_antler_description";
             public const string RunicAntlerName = "$reddequs_item_runic_antler_name";
             public const string RunicClawDescription = "$reddequs_item_runic_claw_description";
@@ -76,8 +74,6 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Effects
         {
-            public const string DreamingName = "$reddequs_effect_dreaming_name";
-            public const string DreamingDescription = "$reddequs_effect_dreaming_description";
             public const string OffensiveShiftBuffDescription = "$reddequs_modifier_offensive_shift_buff_description";
         }
 
@@ -86,7 +82,6 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string ConfigReloadFailure = "$reddequs_command_config_reload_failure";
             public const string ConfigReloadHelp = "$reddequs_command_config_reload_help";
             public const string ConfigReloadSuccess = "$reddequs_command_config_reload_success";
-            public const string DebugDreamHelp = "$reddequs_command_debug_dream_help";
             public const string DebugSkillHelp = "$reddequs_command_debug_skill_help";
             public const string RunicBearDenied = "$reddequs_command_runic_bear_denied";
             public const string RunicBearHelp = "$reddequs_command_runic_bear_help";
@@ -103,54 +98,9 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string ProgressionResourcesMissing = "$reddequs_message_progression_resources_missing";
         }
 
-        public static class Dreams
+        public static class Progression
         {
-            public const string AwakeningThought = "$reddequs_dream_awakening_thought";
-            public const string MerchantName = "$reddequs_dream_merchant_name";
-            public const string MerchantBrowse = "$reddequs_dream_merchant_browse";
-            public const string MerchantBuy = "$reddequs_dream_merchant_buy";
-            public const string MerchantPrice = "$reddequs_dream_merchant_price";
-            public const string MerchantNoCoins = "$reddequs_dream_merchant_no_coins";
-            public const string MerchantFull = "$reddequs_dream_merchant_full";
-            public const string MerchantNoChange = "$reddequs_dream_merchant_no_change";
-            public const string MerchantBusy = "$reddequs_dream_merchant_busy";
-            public const string MerchantUnavailable = "$reddequs_dream_merchant_unavailable";
-            public const string MerchantSold = "$reddequs_dream_merchant_sold";
-            public const string CraftsmanName = "$reddequs_dream_craftsman_name";
-            public const string FragmentName = "$reddequs_dream_fragment_name";
-            public const string FragmentDescription = "$reddequs_dream_fragment_description";
-            public const string Reward = "$reddequs_dream_reward";
-            public const string TrialLocked = "$reddequs_dream_trial_locked";
-            public const string UpgradeFind = "$reddequs_dream_upgrade_find";
-            public const string RepairFind = "$reddequs_dream_repair_find";
-            public const string RepairedItem = "$reddequs_dream_repaired_item";
-            public const string UpgradeTab = "$reddequs_dream_upgrade_tab";
-            public const string RepairTab = "$reddequs_dream_repair_tab";
-            public const string SellOnly = "$reddequs_dream_sell_only";
-            public const string SellFind = "$reddequs_dream_sell_find";
-            public const string SoldFind = "$reddequs_dream_sold_find";
-            public const string UpgradedFind = "$reddequs_dream_upgraded_find";
-            public const string FindDenied = "$reddequs_dream_find_denied";
-            public const string MarkerTypesTitle = "$reddequs_dream_marker_types_title";
-            public const string MarkerTypesHint = "$reddequs_dream_marker_types_hint";
-            public const string MarkerTypesMinimum = "$reddequs_dream_marker_types_minimum";
-            public const string MarkerTypesApply = "$reddequs_dream_marker_types_apply";
-            public const string NextFloor = "$reddequs_dream_next_floor";
-            public const string Ready = "$reddequs_dream_ready";
-            public const string Resume = "$reddequs_dream_resume";
-            public const string Floor = "$reddequs_dream_floor";
-            public const string Death = "$reddequs_dream_death";
-            public const string DebugDenied = "$reddequs_dream_debug_denied";
-            public const string EntryFailed = "$reddequs_dream_entry_failed";
-            public const string RegionsFull = "$reddequs_dream_regions_full";
-            public const string EntryInvalid = "$reddequs_dream_entry_invalid";
-            public const string ExitAction = "$reddequs_dream_exit_action";
-            public const string TotemName = "$reddequs_dream_totem_name";
-            public const string TotemAction = "$reddequs_dream_totem_action";
-            public const string CandleName = "$reddequs_dream_candle_name";
-            public const string CandleAction = "$reddequs_dream_candle_action";
-            public const string SessionEntered = "$reddequs_dream_session_entered";
-            public const string SessionReturned = "$reddequs_dream_session_returned";
+            public const string FragmentName = "$reddequs_progression_fragment_name";
         }
 
         public static class UI

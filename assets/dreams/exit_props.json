@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "entries": [
-    { "id": "chair", "prefab": "piece_chair02", "weight": 1, "scale": 0.65, "offset": { "x": 0, "y": 0, "z": 0 }, "rotation": { "x": 0, "y": 0, "z": 0 } },
-    { "id": "stool", "prefab": "piece_chair", "weight": 1, "scale": 0.85, "offset": { "x": 0, "y": 0, "z": 0 }, "rotation": { "x": 0, "y": 0, "z": 0 } },
-    { "id": "tankard", "prefab": "Tankard", "weight": 1, "scale": 1, "offset": { "x": 0, "y": 0, "z": 0 }, "rotation": { "x": 0, "y": 0, "z": 0 } },
-    { "id": "vegvisir", "prefab": "Vegvisir_GDKing", "weight": 1, "scale": 0.25, "offset": { "x": 0, "y": 0, "z": 0 }, "rotation": { "x": 0, "y": 0, "z": 0 } }
-  ]
-}

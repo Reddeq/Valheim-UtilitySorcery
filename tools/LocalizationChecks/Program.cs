@@ -27,7 +27,7 @@ foreach (var directory in Directory.GetDirectories(translations).Order(StringCom
             foreach (var entry in json.RootElement.EnumerateObject())
             {
                 var context = language + "/" + Path.GetFileName(file) + ": " + entry.Name;
-                var keyMatch = Regex.Match(entry.Name, "^reddequs_(skill|ability|modifier|item|creature|effect|equipment|command|message|ui|dream)_[a-z0-9]+(?:_[a-z0-9]+)*$");
+                var keyMatch = Regex.Match(entry.Name, "^reddequs_(skill|ability|modifier|item|creature|effect|equipment|command|message|ui|progression)_[a-z0-9]+(?:_[a-z0-9]+)*$");
                 if (!keyMatch.Success) Error(context + ": invalid key (use reddequs_<category>_<subject>_<purpose>, lowercase snake_case, no $).");
                 else
                 {
@@ -36,7 +36,8 @@ foreach (var directory in Directory.GetDirectories(translations).Order(StringCom
                         "ability" or "modifier" => "abilities.json",
                         "item" => "items.json",
                         "creature" => "creatures.json",
-                        "effect" or "dream" => "dreams.json",
+                        "effect" => "effects.json",
+                        "progression" => "core.json",
                         "ui" => "ui.json",
                         _ => "core.json"
                     };

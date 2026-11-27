@@ -3,7 +3,6 @@
   "reddequs_command_config_reload_failure": "Не удалось перезагрузить конфигурацию. Прежние настройки сохранены; подробности в журнале BepInEx.",
   "reddequs_command_config_reload_help": "sorcery config reload — перезагрузить настройки; клиент сохраняет серверный баланс. Подробности в журнале BepInEx.",
   "reddequs_command_config_reload_success": "Конфигурация перезагружена. Примененные настройки и предупреждения о перезапуске — в журнале BepInEx.",
-  "reddequs_command_debug_dream_help": "dream potion | enter | wake | exit | death | save | check | status | list | create | recover (администратор и DreamSystem.DebugMode; recover доступен владельцу забега).",
   "reddequs_command_debug_skill_help": "[ОТЛАДКА] rus_debug level <abilityId> | progress <abilityId> | progression | xp <abilityId> <положительное число> (abilityId: shift / telekinesis) | air on | air off | air status | learn telekinesis (администратор); вывод в журнал BepInEx. | fragments <1..1000000> (тестовая выдача; требует DebugMode и прав администратора).",
   "reddequs_command_runic_bear_denied": "Требуются DebugMode и права администратора сервера.",
   "reddequs_command_runic_bear_help": "sorcery bear spawn [1..10] | sorcery bear remove",
@@ -16,5 +15,6 @@
   "reddequs_skill_shift_description": "Мастерство мгновенного перемещения и пространственных искажений.",
   "reddequs_skill_shift_name": "Прикладное колдовство: Сдвиг",
   "reddequs_skill_telekinesis_description": "Мастерство перемещения предметов и воздействия на материю силой мысли.",
-  "reddequs_skill_telekinesis_name": "Прикладное колдовство: Телекинез"
+  "reddequs_skill_telekinesis_name": "Прикладное колдовство: Телекинез",
+  "reddequs_progression_fragment_name": "Фрагмент тайного знания"
 }

@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace ReddeqsUtilitySorcery.Progression
 {
-    internal static class DreamProgressionEconomy
+    internal static class SorceryProgressionEconomy
     {
         internal static int ModifierCost(PlayerSorceryData data, string ability)
         {

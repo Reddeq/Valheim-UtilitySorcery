@@ -10,12 +10,8 @@
     <BepInExPath Condition="'$(BEPINEX_PATH)' != ''">$(BEPINEX_PATH)</BepInExPath>
     <JotunnRelativePath Condition="'$(JotunnRelativePath)' == ''">plugins/ValheimModding-Jotunn/Jotunn.dll</JotunnRelativePath>
     <JotunnPath Condition="'$(BEPINEX_PATH)' != ''">$(BEPINEX_PATH)/$(JotunnRelativePath)</JotunnPath>
-    <DreamDiagnostics Condition="'$(DreamDiagnostics)' == '' and '$(Configuration)' == 'Debug'">true</DreamDiagnostics>
-    <DreamDiagnostics Condition="'$(DreamDiagnostics)' == ''">false</DreamDiagnostics>
-    <DefineConstants Condition="'$(DreamDiagnostics)' == 'true'">$(DefineConstants);DREAM_DIAGNOSTICS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="DreamTraversalGridChecks.cs" Condition="'$(DreamDiagnostics)' != 'true'" />
     <Reference Include="0Harmony"><HintPath>$(BepInExPath)/core/0Harmony.dll</HintPath></Reference>
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExPath)/core/Mono.Cecil.dll</HintPath></Reference>
     <Reference Include="Jotunn"><HintPath>$(JotunnPath)</HintPath></Reference>
@@ -42,9 +38,6 @@
     <Reference Include="UnityEngine.AudioModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.AudioModule.dll</HintPath>
     </Reference>
-    <EmbeddedResource Include="Fixtures/DreamCatalog-v1.json" LogicalName="DreamCatalog-v1.json" />
-    <EmbeddedResource Include="Fixtures/DreamFloor-*.json" LogicalName="%(Filename)%(Extension)" />
-    <EmbeddedResource Include="Fixtures/DreamRun-v*.json" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Fixtures/TelekinesisThrowItems.json" LogicalName="TelekinesisThrowItems.json" />
     <ProjectReference Include="../ReddeqsUtilitySorcery.csproj" />
     <!-- Friend access runs pure internal logic from the shipped DLL, without compiling copies. -->

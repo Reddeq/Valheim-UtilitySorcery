@@ -31,7 +31,7 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             if (busy || lastFrame == Time.frameCount || !access.CanOpenTrance(player)) return false;
             busy = true; lastFrame = Time.frameCount;
-            try { return persistence.Update(player, data => DreamProgressionEconomy.BuySlot(data, expectedCount)); }
+            try { return persistence.Update(player, data => SorceryProgressionEconomy.BuySlot(data, expectedCount)); }
             finally { busy = false; }
         }
         internal bool GrantDebugFragments(Player player, long amount) => progression.CanDebug(player) && amount > 0 && amount <= 1000000

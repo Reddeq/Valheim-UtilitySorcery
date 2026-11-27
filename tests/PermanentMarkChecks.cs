@@ -21,8 +21,7 @@ internal static class PermanentMarkChecks
         check(SorceryProgression.AwakenFromOdin(chosen)
             && SorceryProgression.HasPermanentMark(chosen) && chosen.TranceUnlocked
             && chosen.slots.Count == 1 && SorceryProgression.Selected(chosen) == "shift"
-            && SorceryProgression.MaxConcentration(chosen) == 20
-            && !chosen.DreamAwakeningCompleted,
+            && SorceryProgression.MaxConcentration(chosen) == 20,
             "Odin independently grants permanent Mark, trance and initial Shift");
         chosen = SorceryDataCodec.Copy(chosen);
         check(!SorceryProgression.AwakenFromOdin(chosen) && chosen.slots.Count == 1
@@ -54,12 +53,12 @@ internal static class PermanentMarkChecks
             "debug trance, slots and learned abilities do not manufacture awakening");
         check(SorceryProgression.FirstAwakening(data) && data.slots.Count == 1
             && SorceryProgression.HasPermanentMark(data) && SorceryProgression.IsMarkVisible(data),
-            "first potion creates the permanent visible Mark without duplicating a debug slot");
+            "first awakening creates the permanent visible Mark without duplicating a debug slot");
         var fresh = new PlayerSorceryData { version = 3 };
         SorceryProgression.FirstAwakening(fresh);
         check(fresh.learnedAbilities.Count == 0 && fresh.slots.Count == 1,
             "ordinary first awakening does not learn Shift");
-        check(!SorceryProgression.FirstAwakening(data), "repeated potion is still rejected");
+        check(!SorceryProgression.FirstAwakening(data), "repeated awakening is still rejected");
         var visibleJson = SorceryDataCodec.Serialize(data);
         var withoutVisibility = visibleJson.Replace("\"MarkVisible\":null,", "").Replace(",\"MarkVisible\":null", "");
         check(!withoutVisibility.Contains("MarkVisible")

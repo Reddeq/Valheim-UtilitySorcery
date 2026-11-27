@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using ReddeqsUtilitySorcery.Effects;
-using ReddeqsUtilitySorcery.Dreams;
 using BepInEx;
 using Jotunn.Managers;
 using Jotunn.Utils;
@@ -43,18 +42,11 @@ namespace ReddeqsUtilitySorcery
         private SorceryAwakeningService awakening;
         private Concentration.ConcentrationService concentration;
         private SorceryDust sorceryDust;
-        private DreamDungeonBuilder dreamDungeon;
-        private DreamRunManager dreamRuns;
-        private DreamRoomShowroom dreamShowroom;
-        private DreamRunUI dreamUI;
-        private DreamPotion dreamPotion;
         private SorceryUI sorceryUI;
         private ConcentrationHud concentrationHud;
         private QuickThrowInventoryIndicator quickThrowInventoryIndicator;
         private TranceAssetRegistry skillIcons;
         private Audio.TranceAudioController tranceAudio;
-        private DreamMusicController dreamMusic;
-        private DreamAmbientController dreamAmbient;
         private ProgressionDebugNetwork progressionDebug;
         private SorcerersMarkVisualAssets markVisualAssets;
         private ConfigReloadService configReload;
@@ -79,9 +71,6 @@ namespace ReddeqsUtilitySorcery
                 effectRegistry.Register(AbilityIds.Shift, new AbilityEffectDefinition(new Color(164f/255f,117f/255f,1f), new Color(0.8f,0.65f,1f), new Color(0.9f,0.8f,1f), SorceryAssets.Textures.ShiftRune));
                 effectRegistry.Register(AbilityIds.Telekinesis, new AbilityEffectDefinition(new Color(85f/255f,207f/255f,1f), new Color(0.1f,0.35f,1f), new Color(0.8f,0.95f,1f), SorceryAssets.Textures.TelekinesisRune));
                 SorceryLocalization.Initialize(Logger);
-                DreamVeilSettings.Reload(Logger);
-                dreamDungeon = new DreamDungeonBuilder(Logger);
-                dreamPotion = new DreamPotion(Logger, effectRegistry);
                 var abilities = new AbilityRegistry(message => Logger.LogError(message));
                 shiftEffects = new ShiftEffectsSystem(config, Logger, abilities);
                 // Skills reuse the exact ability rune loader, including local overrides.
@@ -91,10 +80,6 @@ namespace ReddeqsUtilitySorcery
                     skillIcons = new TranceAssetRegistry(Logger, effectRegistry, bakeRuneColors: true);
                 var skills = AbilitySkills.Register(skillIcons != null ? skillIcons.Rune : (Func<string, Sprite>)null);
                 var progression = new SorceryPersistence(Logger);
-                dreamRuns = gameObject.AddComponent<DreamRunManager>();
-                dreamRuns.Initialize(progression, () => config.EnableDebugCommands.Value, Logger);
-                dreamShowroom = gameObject.AddComponent<DreamRoomShowroom>();
-                dreamShowroom.Initialize(() => config.DebugMode.Value, Logger);
                 var levelRules = new LevelProgressionRules(Config);
                 AbilityBalanceRuntime.Initialize(progression, skills);
                 concentration = gameObject.AddComponent<Concentration.ConcentrationService>();
@@ -202,16 +187,11 @@ namespace ReddeqsUtilitySorcery
                     concentrationHud = gameObject.AddComponent<ConcentrationHud>();
                     quickThrowInventoryIndicator = gameObject.AddComponent<QuickThrowInventoryIndicator>();
                     quickThrowInventoryIndicator.Initialize(effectRegistry,Logger);
-                    dreamUI = gameObject.AddComponent<DreamRunUI>();
                     sorceryUI.Initialize(progression, abilities, awakening, access, progressionService, resources, Logger, effectRegistry,
                         new AbilityStatsProvider(skills, config, defenseConfig, offensiveConfig, telekinesisConfig,
                             quickThrowConfig, impulseConfig, recallConfig, suspensionConfig), upgrades);
                     tranceAudio = gameObject.AddComponent<Audio.TranceAudioController>();
                     tranceAudio.Initialize(sorceryUI, Config, Logger);
-                    dreamMusic = gameObject.AddComponent<DreamMusicController>();
-                    dreamMusic.Initialize(Logger);
-                    dreamAmbient = gameObject.AddComponent<DreamAmbientController>();
-                    dreamAmbient.Initialize(Logger);
                     input = gameObject.AddComponent<SorceryInput>();
                     input.Initialize(config, abilities, skills, awakening, progression, sorceryUI, Logger);
                 }
@@ -245,11 +225,6 @@ namespace ReddeqsUtilitySorcery
 
         private void Shutdown()
         {
-            if (dreamShowroom) { DestroyImmediate(dreamShowroom); dreamShowroom = null; }
-            if (dreamAmbient) { dreamAmbient.enabled = false; DestroyImmediate(dreamAmbient); dreamAmbient = null; }
-            if (dreamMusic) { dreamMusic.enabled = false; DestroyImmediate(dreamMusic); dreamMusic = null; }
-            if (dreamUI) { DestroyImmediate(dreamUI); dreamUI = null; }
-            if (dreamRuns) { dreamRuns.enabled = false; DestroyImmediate(dreamRuns); dreamRuns = null; }
             configReload?.Dispose();
             if (input)
             {
@@ -267,8 +242,6 @@ namespace ReddeqsUtilitySorcery
             runicBear?.Dispose();
             if (bearDebug) { bearDebug.enabled = false; Destroy(bearDebug); }
             if (deerDebug) { deerDebug.enabled = false; Destroy(deerDebug); }
-            dreamPotion?.Dispose();
-            dreamDungeon?.Dispose();
             TelekinesisImpactHandler.StopAll();
             impulse?.Dispose();
             recall?.Dispose();

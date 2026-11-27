@@ -32,14 +32,14 @@ namespace ReddeqsUtilitySorcery.Progression
                 throw new ArgumentException("Invalid or duplicate modifier requirement.");
             requirements.Add(requirement);
         }
-        internal string ItemName(string ability, string modifier = null) => SorceryLocalizationKeys.Dreams.FragmentName;
+        internal string ItemName(string ability, string modifier = null) => SorceryLocalizationKeys.Progression.FragmentName;
         internal bool Inspect(Player player, string ability, string modifier, out int required, out long owned, out bool prerequisites)
         {
             required = 0; owned = 0; prerequisites = false;
             var rule = requirements.Find(r => r.Ability == ability && r.Modifier == modifier);
             var data = player ? persistence.Snapshot(player) : null;
             if (rule == null || data == null) return false;
-            required = DreamProgressionEconomy.ModifierCost(data, ability); owned = data.fragments;
+            required = SorceryProgressionEconomy.ModifierCost(data, ability); owned = data.fragments;
             prerequisites = data.FirstAwakeningCompleted && data.TranceUnlocked && access.CanOpenTrance(player)
                 && !SorceryProgression.ModifierLearned(data, ability, modifier)
                 && (rule.Prerequisite == null || rule.Prerequisite(data));
@@ -50,7 +50,7 @@ namespace ReddeqsUtilitySorcery.Progression
             if (busy || lastFrame == Time.frameCount || !access.CanOpenTrance(player)
                 || !Inspect(player, ability, modifier, out _, out _, out bool prerequisites) || !prerequisites) return false;
             busy = true; lastFrame = Time.frameCount;
-            try { return persistence.Update(player, data => DreamProgressionEconomy.BuyModifier(data, ability, modifier)); }
+            try { return persistence.Update(player, data => SorceryProgressionEconomy.BuyModifier(data, ability, modifier)); }
             finally { busy = false; }
         }
     }

@@ -34,10 +34,8 @@ namespace ReddeqsUtilitySorcery.UI
             fogWriting = root.gameObject.AddComponent<TranceFogWriting>();
             fogWriting.Initialize(dockedFade);
             var balance = TranceWidgets.Rect("FragmentBalance", root, new Vector2(60, 382), new Vector2(TranceLayout.InfoFragmentHeaderWidth, 40));
-            var prefab = ObjectDB.instance ? ObjectDB.instance.GetItemPrefab(Dreams.DreamFragments.Prefab) : null;
-            var item = prefab ? prefab.GetComponent<ItemDrop>() : null;
             var icon = TranceWidgets.Image("FragmentIcon", balance, Vector2.zero, Vector2.one * TranceLayout.InfoFragmentIconSize,
-                assets.FragmentIcon(item ? item.m_itemData.GetIcon() : null), Color.white);
+                assets.Get("effects/glow.png"), Color.white);
             icon.enabled = icon.sprite;
             icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = icon.rectTransform.pivot = new Vector2(1, 0.5f);
             icon.rectTransform.anchoredPosition = Vector2.zero;

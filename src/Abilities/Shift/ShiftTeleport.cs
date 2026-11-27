@@ -97,7 +97,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 sync.SyncNow();
                 player.ResetCloth();
                 if (facing.HasValue) OffensiveShiftFacing.Begin(player, oldCameraRotation);
-                Dreams.DreamRunManager.Current?.InvalidateNavigation();
                 return AbilityResult.Succeeded();
             }
             catch (Exception executionError)

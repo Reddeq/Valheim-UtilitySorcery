@@ -35,30 +35,10 @@ internal static class Program
         { TranceInfoPanelChecks.Run(Check);   System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--astral-trance")
         { TranceAstralChecks.Run(Check); TranceAstralFunctionChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-merchant-cells")
-        { DreamMerchantCellChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-enemy-loot")
-        { DreamEnemyLootChecks.Run(Check); DreamPickupFeedbackChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-potion-balance")
-        { DreamPotionBalanceChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if(args.Length==1&&args[0]=="--quick-throw-inventory-indicator")
         {QuickThrowInventoryIndicatorChecks.Run(Check);QuickThrowChecks.Run(Check);System.Console.WriteLine("Passed "+checks+" checks.");return;}
-        if (args.Length == 1 && args[0] == "--dream-item-boundary")
-        { DreamItemBoundaryChecks.RunChecks(Check); DreamPersistenceChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-ammo-slot")
-        { DreamAmmoSlotChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-world-merchant")
-        { DreamWorldMerchantChecks.Run(Check); DreamRepairChecks.Run(Check); DreamNpcVisualChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-awakening")
-        { DreamAwakeningProgressionChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if(args.Length==1&&args[0]=="--telekinesis-damage-rework")
         {TelekinesisDamageReworkChecks.Run(Check);TelekinesisDamageBalanceChecks.Run(Check);System.Console.WriteLine("Passed "+checks+" checks.");return;}
-        if (args.Length == 1 && args[0] == "--dream-repairs")
-        { DreamRepairChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-arena-pedestals")
-        { DreamArenaPedestalChecks.Run(Check); DreamCandleChecks.Run(Check); DreamWakeChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-wave-rewards")
-        { DreamWaveRewardChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--inventory-quick-throw")
         {
             InventoryQuickThrowChecks.Run(Check); QuickThrowChecks.Run(Check); QuickThrowCombatChecks.Run(Check);
@@ -66,36 +46,6 @@ internal static class Program
             TelekinesisNetworkChecks.Run(Check); TelekinesisThrowChecks.Run(Check); ConfigReloadChecks.Run(Check);
             System.Console.WriteLine("Passed " + checks + " checks."); return;
         }
-        if (args.Length == 1 && args[0] == "--dream-balance")
-        { DreamBalanceChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-guidance")
-        { DreamGuidanceChecks.Run(Check); DreamNavigationChecks.Tracking(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-npc-visuals")
-        { DreamNpcVisualChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-veil-clouds")
-        { DreamVeilCloudChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-veil")
-        { DreamVeilChecks.Run(Check); DreamNavigationChecks.Tracking(Check); DreamNavigationChecks.Caps(Check); DreamLayoutCompatibilityChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-restrictions")
-        { DreamGameplayRestrictionChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-navigation")
-        { DreamNavigationChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check); DreamTransitionChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-navigation-tracking")
-        { DreamNavigationChecks.Tracking(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-navigation-caps")
-        { DreamNavigationChecks.Caps(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-runtime-fixes")
-        { DreamRuntimeFixChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-fragments")
-        { DreamProgressionChecks.Fragments(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-challenges")
-        { DreamProgressionChecks.Fragments(Check); DreamProgressionChecks.Floors(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-progression")
-        { DreamProgressionChecks.Fragments(Check); DreamProgressionChecks.Floors(Check); DreamProgressionChecks.Loot(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-candle")
-        { DreamCandleChecks.Run(Check); DreamWakeChecks.Run(Check); DreamTransitionChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check); DreamMusicChecks.Run(Check); DreamArenaChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-wake")
-        { DreamWakeChecks.Run(Check); DreamTransitionChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--vertical-shift")
         {
             VerticalShiftChecks.Run(Check);
@@ -105,109 +55,6 @@ internal static class Program
             OffensiveShiftChecks.Run(Check);
             DefensiveShiftChecks.Run(Check);
             EffectsChecks.Run(Check);
-            System.Console.WriteLine("Passed " + checks + " checks.");
-            return;
-        }
-        if (args.Length == 1 && args[0] == "--dream-loading")
-        { DreamLoadingChecks.Run(Check); DreamPreparationChecks.Run(Check); DreamEntryChecks.Run(Check); DreamTransitionChecks.Run(Check); DreamPersistenceChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check); DreamInteriorLightingChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-loading-cost")
-        { DreamLoadingChecks.Cost(); return; }
-        if (args.Length == 1 && args[0] == "--dream-region-occupancy")
-        { DreamRegionOccupancyChecks.Run(Check); DreamPersistenceChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-marker-yaw")
-        { DreamMarkerYawChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-transition")
-        { DreamTransitionChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-safe-rooms")
-        { DreamSafeRoomChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-generator13")
-        { DreamGenerator13Checks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-entry")
-        { DreamEntryChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-size-start")
-        { DreamSizeStartChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-showroom-endcaps")
-        { DreamShowroomEndCapChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-multi-markers")
-        { DreamMultiMarkerChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-pickup")
-        { DreamPickupChecks.Run(Check); DreamPersistenceChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-population")
-        { DreamPopulationChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-showroom-navigation")
-        { DreamSpawnPointChecks.Navigation(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-showroom-material")
-        { DreamSpawnPointChecks.ToolMaterial(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-spawn-points")
-        { DreamSpawnPointChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-preparation")
-        { DreamPreparationChecks.Run(Check); DreamGraphChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check); DreamArenaIntegrationChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-rooms")
-        { DreamRoomExpansionChecks.Run(Check); DreamCatalogChecks.Run(Check); DreamEndCapChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-upgrades")
-        { DreamUpgradeChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-economy")
-        { DreamEconomyChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-loot")
-        { DreamLootChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-ambient")
-        { DreamAmbientChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-music")
-        { DreamMusicChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
-        if (args.Length == 1 && args[0] == "--dream-atmosphere")
-        {
-            DreamMusicChecks.Run(Check); DreamInteriorLightingChecks.Run(Check); DreamRenderLifecycleChecks.Run(Check);
-            DreamArenaIntegrationChecks.Run(Check); DreamLayoutCompatibilityChecks.Run(Check);
-            System.Console.WriteLine("Passed " + checks + " checks."); return;
-        }
-        if (args.Length == 1 && args[0] == "--arena-visuals")
-        { DreamArenaSurfaceChecks.Run(Check); DreamArenaIntegrationChecks.Run(Check); DreamRenderLifecycleChecks.Run(Check); return; }
-        if (args.Length == 1 && args[0] == "--checkpoint-cost")
-        { DreamCheckpointCostChecks.Run(Check); return; }
-        if (args.Length == 1 && args[0] == "--dream-fixes")
-        { DreamRenderLifecycleChecks.Run(Check); DreamArenaIntegrationChecks.Run(Check); DreamArenaValidationChecks.Run(Check); return; }
-        if (args.Length == 1 && args[0] == "--arenas")
-        {
-            DreamArenaChecks.Run(Check);
-            DreamArenaIntegrationChecks.Run(Check);
-            System.Console.WriteLine("Passed " + checks + " checks.");
-            return;
-        }
-        if (args.Length == 1 && args[0] == "--interaction-prompts")
-        {
-            InteractionPromptChecks.Run(Check);
-            System.Console.WriteLine("Passed " + checks + " checks.");
-            return;
-        }
-        if (args.Length == 1 && args[0] == "--dreams")
-        {
-            DreamItemBoundaryChecks.RunChecks(Check);
-            DreamVeilChecks.Run(Check);
-            DreamGameplayRestrictionChecks.Run(Check);
-            DreamNavigationChecks.Run(Check);
-            DreamAmbientChecks.Run(Check);
-            DreamMusicChecks.Run(Check);
-            DreamInteriorLightingChecks.Run(Check);
-            DreamArenaSurfaceChecks.Run(Check);
-            DreamArenaValidationChecks.Run(Check);
-            DreamRenderLifecycleChecks.Run(Check);
-            DreamArenaChecks.Run(Check);
-            DreamArenaIntegrationChecks.Run(Check);
-            InteractionPromptChecks.Run(Check);
-            DreamPreparationChecks.Run(Check);
-            DreamGraphChecks.Run(Check);
-            DreamFloorChecks.Run(Check);
-            DreamPersistenceChecks.Run(Check);
-            DreamRegionOccupancyChecks.Run(Check);
-            DreamEndCapChecks.Run(Check);
-            DreamLayoutCompatibilityChecks.Run(Check);
-            DreamGeneratorV4Checks.Run(Check);
-            DreamCatalogChecks.Run(Check);
-            DreamRoomExpansionChecks.Run(Check);
-            DreamRegionAllocatorChecks.Run(Check);
-#if DREAM_DIAGNOSTICS
-            DreamTraversalGridChecks.Run(Check);
-#endif
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
@@ -260,31 +107,6 @@ internal static class Program
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
-        DreamAwakeningProgressionChecks.Run(Check);
-        DreamItemBoundaryChecks.RunChecks(Check);
-        DreamGameplayRestrictionChecks.Run(Check);
-        DreamVeilChecks.Run(Check);
-        DreamNavigationChecks.Run(Check);
-        DreamArenaSurfaceChecks.Run(Check);
-        DreamArenaValidationChecks.Run(Check);
-        DreamRenderLifecycleChecks.Run(Check);
-        DreamArenaChecks.Run(Check);
-        DreamArenaIntegrationChecks.Run(Check);
-        InteractionPromptChecks.Run(Check);
-        DreamPreparationChecks.Run(Check);
-        DreamGraphChecks.Run(Check);
-        DreamFloorChecks.Run(Check);
-        DreamPersistenceChecks.Run(Check);
-        DreamRegionOccupancyChecks.Run(Check);
-        DreamEndCapChecks.Run(Check);
-        DreamLayoutCompatibilityChecks.Run(Check);
-        DreamGeneratorV4Checks.Run(Check);
-        DreamCatalogChecks.Run(Check);
-        DreamRoomExpansionChecks.Run(Check);
-        DreamRegionAllocatorChecks.Run(Check);
-#if DREAM_DIAGNOSTICS
-        DreamTraversalGridChecks.Run(Check);
-#endif
         ConcentrationChecks.Run(Check);
         ZeroLevelProgressionChecks.Run(Check);
         VerticalShiftChecks.Run(Check);

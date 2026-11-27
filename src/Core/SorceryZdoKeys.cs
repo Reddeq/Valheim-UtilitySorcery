@@ -71,35 +71,15 @@ namespace ReddeqsUtilitySorcery.Core
             public const string Awakened = "reddeq.utilitysorcery.zdo.sorcerers_mark.awakened";
             public const string Visible = "reddeq.utilitysorcery.zdo.sorcerers_mark.visible";
         }
-        public static class Dream
-        {
-            public const string Run = "reddeq.utilitysorcery.zdo.dream.run";
-            public const string Floor = "reddeq.utilitysorcery.zdo.dream.floor";
-            public const string Revision = "reddeq.utilitysorcery.zdo.dream.revision";
-            public const string Complete = "reddeq.utilitysorcery.zdo.dream.complete";
-            public const string Seed = "reddeq.utilitysorcery.zdo.dream.seed";
-            public const string Origin = "reddeq.utilitysorcery.zdo.dream.origin";
-            public const string Permit = "reddeq.utilitysorcery.zdo.dream.permit";
-            public const string Layout = "reddeq.utilitysorcery.zdo.dream.layout";
-            public const string Content = "reddeq.utilitysorcery.zdo.dream.content";
-            public const string Enemy = "reddeq.utilitysorcery.zdo.dream.enemy.v1";
-            public const string EnemyPlayer = "reddeq.utilitysorcery.zdo.dream.enemy_player.v1";
-            public const string NoDrops = "reddeq.utilitysorcery.zdo.dream.no_drops.v1";
-            public const string Arena = "reddeq.utilitysorcery.zdo.dream.arena.v1";
-            public const string BoundsMin = "reddeq.utilitysorcery.zdo.dream.bounds_min";
-            public const string BoundsMax = "reddeq.utilitysorcery.zdo.dream.bounds_max";
-        }
     }
 
     public static class SorcerySaveKeys
     {
-        // Schema versions live in the serialized documents (progression v5; dream run v1).
+        // Schema versions live in the serialized documents (progression v6).
         public const string Progression = "reddeq.utilitysorcery.save.progression";
         public const string Concentration = "reddeq.utilitysorcery.save.concentration";
         public const string ProgressionBackup = "reddeq.utilitysorcery.save.progression_backup";
         public const string ProgressionV4Backup = "reddeq.utilitysorcery.save.progression_backup_vfour";
         public const string ProgressionV5Backup = "reddeq.utilitysorcery.save.progression_backup_vfive";
-        public const string DreamRuns = "reddeq.utilitysorcery.save.dream_runs";
-        public const string DreamDeaths = "reddeq.utilitysorcery.save.dream_deaths";
     }
 }

@@ -12,15 +12,12 @@
 
 ## English
 
-*Utility Sorcery* brings a new kind of magic to Valheim. Teleport across obstacles, manipulate objects with your mind, discover magical creatures, and venture into mysterious dreams to develop your powers.
 
 Magic uses its own resource — **Concentration** — and doesn't require Eitr.
 
 ### ⚠️ Early release — work in progress
 
-Utility Sorcery is under active development and testing. Some mechanics may be unstable, and **dream balance is still rough**.
 
-**For now, we recommend exploring only the first 10 dream floors.** You can venture deeper, but difficulty, rewards, and other gameplay elements may not yet be properly balanced.
 
 Feedback and bug reports are welcome on our [Discord](https://discord.gg/DUbQYMvcnf).
 
@@ -31,17 +28,11 @@ Feedback and bug reports are welcome on our [Discord](https://discord.gg/DUbQYMv
 - **8 ability modifiers:** Unlock aerial teleportation, automatic dodges, quick throws, returning weapons, and more.
 - **Sorcery progression:** Unlock fixed-strength abilities and modifiers, develop native Shift/Telekinesis skills to reduce Concentration costs, and improve your Sorcerer's Mark.
 - **Runic creatures:** Encounter mysterious deer and dangerous bears with unique magical abilities.
-- **Dreams:** Explore procedurally generated dungeons, collect loot, face challenges, and earn Fragments of Arcane Knowledge for permanent upgrades.
 
 ### Getting started
 
 1. **Find a Runic Deer** in the Meadows or Black Forest. Sneak up and strike it with a melee weapon to obtain a Runic Antler.
-2. **Craft a Weak Dream Potion.** At a workbench, turn 1 Runic Antler into 4 Trembling Dust. Combine 1 dust, 1 Mushroom, and 1 Honey in your inventory.
-3. **Enter a dream.** Drink the potion and use a bed. Your first dream grants the Sorcerer's Mark and Shift.
-4. **Explore and progress.** Collect fragments and awaken successfully to keep your rewards. Defeat Eikthyr on dream floor 10 to unlock Telekinesis.
-5. **Develop your magic.** Outside dreams, sit down and press **G** to enter Sorcery Trance, upgrade abilities, and activate modifiers.
 
-Dreams start without your ordinary equipment, but your belongings are safely restored when you return.
 
 ### Controls
 
@@ -74,15 +65,12 @@ Found a bug or have an idea? Join our [Discord](https://discord.gg/DUbQYMvcnf).
 
 **Utility Sorcery** добавляет в Valheim магию, которая пригодится не только в бою, но и в исследовании мира.
 
-Телепортируйтесь, управляйте предметами силой мысли, встречайте необычных магических существ и погружайтесь в загадочные сновидения, чтобы развивать свои способности.
 
 Магия использует собственный ресурс — **Концентрацию** — и не требует эйтра.
 
 ### ⚠️ Ранняя версия — идёт тестирование
 
-Utility Sorcery находится в активной разработке. Некоторые механики могут работать нестабильно, а **баланс сновидений пока требует доработки**.
 
-**На данный момент рекомендуем ограничиться первыми 10 этажами сновидений.** Дальнейшее прохождение возможно, но сложность, награды и другие элементы игрового процесса могут быть несбалансированы.
 
 Будем рады вашим отзывам и сообщениям об ошибках в [Discord](https://discord.gg/DUbQYMvcnf).
 
@@ -93,17 +81,12 @@ Utility Sorcery находится в активной разработке. Н�
 - **8 модификаторов способностей:** Открывайте воздушную телепортацию, автоматические уклонения, быстрый бросок, возвращающееся оружие и многое другое.
 - **Развитие магии:** Улучшайте способности, развивайте Метку колдуна и выбирайте собственный стиль колдовства.
 - **Рунные существа:** Встречайте загадочных оленей и опасных медведей, обладающих магическими способностями.
-- **Сновидения:** Исследуйте процедурные подземелья, собирайте добычу, преодолевайте испытания и добывайте Фрагменты тайного знания для постоянных улучшений.
 
 ### Как начать
 
 1. **Найдите Рунного оленя** в Лугах или Чёрном лесу. Подкрадитесь незаметно и ударьте оружием ближнего боя, чтобы получить Рунный рог.
-2. **Приготовьте Слабое сонное зелье.** На верстаке превратите 1 Рунный рог в 4 Дрожащие пыли. Соедините в инвентаре 1 пыль, 1 гриб и 1 мёд.
-3. **Погрузитесь в сон.** Выпейте зелье и воспользуйтесь кроватью. Первый сон подарит вам Метку колдуна и способность «Сдвиг».
-4. **Исследуйте сновидения.** Собирайте фрагменты и успешно пробуждайтесь, чтобы сохранить награды. Победите Эйктюра на 10-м этаже сна, чтобы открыть Телекинез.
 5. **Развивайте способности.** В обычном мире сядьте и нажмите **G**, чтобы войти в Колдовской транс, улучшать магию и активировать модификаторы.
 
-В сновидение вы отправляетесь без привычного снаряжения, но после возвращения ваши вещи будут восстановлены.
 
 ### Управление
 
@@ -134,7 +117,6 @@ Utility Sorcery находится в активной разработке. Н�
 
 ### Credits / Благодарности
 
-Dream music: **The Northern Path** — Alexander Nakarada, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 [Original composition](https://creatorchords.com/music/the-northern-path/)
 

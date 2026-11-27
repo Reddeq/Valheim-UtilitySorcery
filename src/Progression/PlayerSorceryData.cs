@@ -8,14 +8,10 @@ namespace ReddeqsUtilitySorcery.Progression
     public sealed class PlayerSorceryData
     {
         public const int CurrentVersion = 6;
-        [DataMember] public bool DreamAwakeningCompleted, DreamEikthyrDefeated;
         [DataMember] public long slotFragmentsSpent;
-        [DataMember] public List<DreamBossReceipt> dreamBossReceipts;
         [DataMember] public int capacityUpgrades;
         [DataMember] public int regenUpgrades;
         [DataMember] public long fragments;
-        // Additive v5 field: balance and payout receipt are one progression transaction.
-        [DataMember] public List<string> dreamRewardReceipts;
         [DataMember] public long capacityFragmentsSpent;
         [DataMember] public long regenFragmentsSpent;
         // Additive v3 fields; absent in older saves means no previous cooldown.
@@ -44,15 +40,6 @@ namespace ReddeqsUtilitySorcery.Progression
         // The versioned schema retains the early boolean separately from learned modifier IDs.
         [DataMember]
         public AbilityModifiers abilities = new AbilityModifiers();
-    }
-    [Serializable, DataContract]
-    public sealed class DreamBossReceipt
-    {
-        [DataMember] public string id;
-        [DataMember] public int skill;
-        [DataMember] public float from, target;
-        [DataMember] public bool unlock;
-        [DataMember] public bool completed;
     }
     [Serializable, DataContract]
     public sealed class LearnedModifierState

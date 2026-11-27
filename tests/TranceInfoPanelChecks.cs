@@ -27,7 +27,7 @@ internal static class TranceInfoPanelChecks
         var constructor = module.Types.Single(t => t.Name == "TranceInfoPanelView").Methods.Single(m => m.IsConstructor);
         bool Calls(string type, string name) => constructor.Body.Instructions
             .Any(i => i.Operand is MethodReference call && call.DeclaringType.Name == type && call.Name == name);
-        check(Calls("TranceAssetRegistry", "FragmentIcon"), "Trance fragments: header uses its own transparent icon, not a modified native item");
+        check(Calls("TranceAssetRegistry", "Get"), "Trance fragments: header uses its own transparent icon, not a modified native item");
         check(TranceLayout.InfoFragmentGap >= 8
             && TranceLayout.InfoFragmentTextWidth + TranceLayout.InfoFragmentGap + TranceLayout.InfoFragmentIconSize <= TranceLayout.InfoFragmentHeaderWidth,
             "Trance fragments: count and right-edge icon occupy separate non-overlapping rectangles");
@@ -57,9 +57,9 @@ internal static class TranceInfoPanelChecks
             && Calls(Method("SorceryUI", "ActivateAstralNode"), "ProgressionService", "AssignSlot")
             && Calls(Method("SorceryUI", "AssignChosenAbility"), "ProgressionService", "AssignSlot"),
             "Trance: single-click ability fills a prepared slot; double-click slot still clears or arms assignment");
-        check(Calls(Method("SorceryUI", "RenderLockedSlot"), "DreamProgressionEconomy", "SlotCost")
+        check(Calls(Method("SorceryUI", "RenderLockedSlot"), "SorceryProgressionEconomy", "SlotCost")
             && Calls(Method("SorceryUI", "RenderLockedSlot"), "TranceInfoPanelView", "Action")
-            && !Calls(Method("SorceryUI", "RenderDebugSlots"), "DreamProgressionEconomy", "SlotCost"),
+            && !Calls(Method("SorceryUI", "RenderDebugSlots"), "SorceryProgressionEconomy", "SlotCost"),
             "Trance: locked-slot purchase and its price live on the slot page, not the Mark");
         var visibility = Method("TranceInfoPanelView", "VisibilityToggle");
         check(visibility.Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "actions")
@@ -114,18 +114,18 @@ internal static class TranceInfoPanelChecks
         SorceryProgression.Learn(data, "shift");
         data.fragments = 1050;
         var before = SorceryDataCodec.Serialize(data);
-        check(DreamProgressionEconomy.SlotCost(1) == 50 &&
-            DreamProgressionEconomy.SlotCost(2) == 1000 &&
-            DreamProgressionEconomy.SlotCost(3) == 0 &&
-            !DreamProgressionEconomy.BuySlot(data, 2) &&
+        check(SorceryProgressionEconomy.SlotCost(1) == 50 &&
+            SorceryProgressionEconomy.SlotCost(2) == 1000 &&
+            SorceryProgressionEconomy.SlotCost(3) == 0 &&
+            !SorceryProgressionEconomy.BuySlot(data, 2) &&
             SorceryDataCodec.Serialize(data) == before,
             "Trance slots: 50/1000 displayed costs preserve sequential buying without charging the third slot early");
-        check(DreamProgressionEconomy.BuySlot(data, 1) && data.fragments == 1000
-            && DreamProgressionEconomy.BuySlot(data, 2) && data.fragments == 0
+        check(SorceryProgressionEconomy.BuySlot(data, 1) && data.fragments == 1000
+            && SorceryProgressionEconomy.BuySlot(data, 2) && data.fragments == 0
             && data.slotFragmentsSpent == 1050,
             "Trance slots: normal purchases open one slot each and charge the current fixed prices");
         before = SorceryDataCodec.Serialize(data);
-        check(!DreamProgressionEconomy.BuySlot(data, 2) && SorceryDataCodec.Serialize(data) == before,
+        check(!SorceryProgressionEconomy.BuySlot(data, 2) && SorceryDataCodec.Serialize(data) == before,
             "Trance slots: replay cannot purchase or charge twice");
         check(SorceryProgression.Assign(data, 1, "shift") && SorceryProgression.Assign(data, 2, "shift")
             && SorceryProgression.Assign(data, 2, null) && data.slots[0].abilityId == "shift" && data.slots[1].abilityId == null,

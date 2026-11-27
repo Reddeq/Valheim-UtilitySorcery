@@ -3,13 +3,6 @@ namespace ReddeqsUtilitySorcery.Core
     // Each key identifies one existing packet signature; changing IDs does not change authority or payloads.
     public static class SorceryRpcIds
     {
-        public static class DreamRun
-        {
-            public const string Request = "reddeq.utilitysorcery.rpc.dream_run.request.v1";
-            public const string Reply = "reddeq.utilitysorcery.rpc.dream_run.reply.v1";
-            public const string EnemyDeath = "reddeq.utilitysorcery.rpc.dream_run.enemy_death.v1";
-            public const string EnemyDeathAck = "reddeq.utilitysorcery.rpc.dream_run.enemy_death_ack.v1";
-        }
         public static class Recall
         {
             public const string VisualStart = "reddeq.utilitysorcery.rpc.recall.visual_start.v1";

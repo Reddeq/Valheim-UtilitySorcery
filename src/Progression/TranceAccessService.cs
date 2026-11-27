@@ -12,7 +12,6 @@ namespace ReddeqsUtilitySorcery.Progression
         internal bool CanOpenTrance(Player player) => PlayerAuthority.IsLocalOwner(player)
             && PlayerAuthority.IsWorldReady && !player.IsDead() && !player.IsTeleporting()
             && !player.InCutscene() && player.IsSitting() && persistence.CanWrite(player)
-            && !Dreams.DreamCharacterContext.IsDreamInventory(player) && Dreams.DreamRunManager.Current?.Active != true
             && (config.DebugMode.Value || IsTranceUnlocked(player));
         // Trusted assembly-only entry point. No RPC accepts an unlock source or a trance reward.
         internal bool UnlockTrance(Player player) => persistence.Update(player, data =>

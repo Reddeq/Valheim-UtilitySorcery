@@ -11,8 +11,6 @@ namespace ReddeqsUtilitySorcery.Core
             public const string WeightlessDust = "ReddeqUS_WeightlessDust";
             public const string TremblingNeckTail = "ReddeqUS_TremblingNeckTail";
             public const string SorceryDust = "ReddeqUS_SorceryDust";
-            public const string DreamPotion = "ReddeqUS_DreamPotion";
-            public const string DreamFragment = "ReddeqUS_DreamFragment";
         }
 
         public static class Creatures
@@ -24,15 +22,11 @@ namespace ReddeqsUtilitySorcery.Core
 
         public static class Effects
         {
-            public const string Dreaming = "ReddeqUS_SE_Dreaming";
             public const string OffensiveShift = "ReddeqUS_SE_OffensiveShift";
         }
 
         public static class World
         {
-            public const string DreamRoom = "ReddeqUS_DreamRoom";
-            // Local geometry/visual templates; not registered as network prefabs.
-            public const string DreamTransition = "ReddeqUS_DreamTransition";
             public const string RunicBearStone = "ReddeqUS_RunicBearStone";
             public const string SorcerersMarkVisual = "ReddeqUS_SorcerersMarkVisual";
         }
