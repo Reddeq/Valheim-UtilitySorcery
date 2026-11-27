@@ -35,6 +35,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private float nextReport;
         private int scannedViews, knownResources, maskedResources, harvestedResources, nearbyResources, visibleHalos, fallbackBounds;
         private string resourceSample = "";
+        private int cataloguedPieces, nearbyCataloguedPieces, directPickables, extraPickables;
         private ManualLogSource log;
         private SorceryPersistence persistence;
         private int categoryMask = ClairvoyanceCategories.Default;
@@ -72,7 +73,7 @@ namespace ReddeqsUtilitySorcery.Effects
             internal MeshRenderer Halo;
             internal float RefreshAt;
             internal ResourceVisual(GameObject resource, PerceptionCategory category)
-            { Category = category; Pickable = resource.GetComponent<Pickable>(); Refresh(resource); }
+            { Category = category; Pickable = resource.GetComponent<Pickable>() ?? resource.GetComponentInChildren<Pickable>(true); Refresh(resource); }
             internal void Refresh(GameObject resource)
             {
                 // Resource bounds can come from an active lower LOD. Unlike
@@ -140,6 +141,8 @@ namespace ReddeqsUtilitySorcery.Effects
                         "; opacity="+resourceOpacity.Value+"; mask="+categoryMask+"; views="+scannedViews+
                         "; catalog="+knownResources+"; nearby="+nearbyResources+"; filtered="+maskedResources+
                         "; harvested="+harvestedResources+"; selected="+resources.Count+
+                        "; cataloguedPieces="+cataloguedPieces+"; nearbyPieces="+nearbyCataloguedPieces+
+                        "; pickables="+directPickables+"; extraPickables="+extraPickables+
                         "; halos="+visibleHalos+"; fallbackBounds="+fallbackBounds+
                         "; camera="+camera.name+"; sample="+resourceSample);
                 }
@@ -227,6 +230,26 @@ namespace ReddeqsUtilitySorcery.Effects
             return ClairvoyanceCategories.Classify(instanceName);
         }
 
+        // PlantEverything and similar cultivator mods attach Piece to the
+        // original berry/mushroom prefab, including naturally spawned copies.
+        // The explicit resource catalog, not Piece, determines its identity.
+        internal static bool IsCataloguedResource(PerceptionCategory category, bool itemDrop, bool piece)
+            => !itemDrop && (category == PerceptionCategory.Food || category == PerceptionCategory.Alchemy
+                || category == PerceptionCategory.Crops || category == PerceptionCategory.Materials
+                || category == PerceptionCategory.Minerals || category == PerceptionCategory.Special);
+
+        private void AddResource(GameObject obj, PerceptionCategory category)
+        {
+            if (!obj || resourceTypes.ContainsKey(obj)) return;
+            bool piece = obj.GetComponent<Piece>();
+            if (!IsCataloguedResource(category, obj.GetComponent<ItemDrop>(), piece)) return;
+            resourceTypes.Add(obj, category);
+            loadedResources.Add(obj);
+            knownResources++;
+            if (piece) cataloguedPieces++;
+            if (resourceSample.Length < 150) resourceSample += obj.name + " ";
+        }
+
         private PerceptionCategory ResourceCategory(ZNetView view)
         {
             var zdo = view.GetZDO();
@@ -272,31 +295,42 @@ namespace ReddeqsUtilitySorcery.Effects
                 {
                     nextResourceRefresh = Time.unscaledTime + ResourceRefreshInterval;
                     loadedResources.Clear(); resourceTypes.Clear();
-                    scannedViews = knownResources = 0; resourceSample = "";
-                    // Preserve the explicit catalog: no highlighting arbitrary
-                    // containers, placed pieces or dropped inventory objects.
+                    scannedViews = knownResources = cataloguedPieces = directPickables = extraPickables = 0;
+                    resourceSample = "";
+                    // Preserve the explicit catalog, but allow catalogued
+                    // resources made plantable by third-party mods.
                     foreach (var view in UnityEngine.Object.FindObjectsByType<ZNetView>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
                     {
                         if (!view || !view.IsValid()) continue;
                         scannedViews++;
-                        var obj = view.gameObject;
-                        if (obj.GetComponent<ItemDrop>() || obj.GetComponent<Piece>()) continue;
-                        var category = ResourceCategory(view);
-                        if (category == PerceptionCategory.None || resourceTypes.ContainsKey(obj)) continue;
-                        resourceTypes.Add(obj, category);
-                        loadedResources.Add(obj);
-                        knownResources++;
-                        if (resourceSample.Length < 150) resourceSample += obj.name + " ";
+                        AddResource(view.gameObject, ResourceCategory(view));
+                    }
+                    // Some modded resources have their Pickable on a child
+                    // rather than the network root. Discover those directly
+                    // too, without admitting placement ghosts or prefabs.
+                    foreach (var pickable in UnityEngine.Object.FindObjectsByType<Pickable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                    {
+                        if (!pickable || !pickable.isActiveAndEnabled) continue;
+                        directPickables++;
+                        var view = pickable.GetComponentInParent<ZNetView>();
+                        if (!view || !view.IsValid()) continue;
+                        if (resourceTypes.ContainsKey(view.gameObject)) continue;
+                        var category = ClairvoyanceCategories.Classify(pickable.gameObject.name);
+                        if (category == PerceptionCategory.None) category = ResourceCategory(view);
+                        int before = knownResources;
+                        AddResource(pickable.gameObject, category);
+                        if (knownResources > before) extraPickables++;
                     }
                 }
-                nearbyResources = maskedResources = harvestedResources = 0;
+                nearbyResources = maskedResources = harvestedResources = nearbyCataloguedPieces = 0;
                 foreach (var resource in loadedResources)
                 {
                     if (!resource || !InRange(origin, resource.transform.position, resourceRadius.Value)) continue;
                     nearbyResources++;
+                    if (resource.GetComponent<Piece>()) nearbyCataloguedPieces++;
                     if (!ClairvoyanceCategories.Includes(categoryMask, resourceTypes[resource]))
                     { maskedResources++; continue; }
-                    if (!ResourceEligible(resource, resource.GetComponent<Pickable>()))
+                    if (!ResourceEligible(resource, resource.GetComponent<Pickable>() ?? resource.GetComponentInChildren<Pickable>(true)))
                     { harvestedResources++; continue; }
                     resourceCandidates.Add(resource);
                 }
@@ -311,7 +345,8 @@ namespace ReddeqsUtilitySorcery.Effects
                 }
             }
             else { loadedResources.Clear(); resourceTypes.Clear(); nextResourceRefresh = 0;
-                scannedViews = knownResources = nearbyResources = maskedResources = harvestedResources = 0; resourceSample = ""; }
+                scannedViews = knownResources = nearbyResources = maskedResources = harvestedResources = 0;
+                cataloguedPieces = nearbyCataloguedPieces = directPickables = extraPickables = 0; resourceSample = ""; }
             removedResources.Clear();
             foreach (var pair in resources) if (!seenResources.Contains(pair.Key)) removedResources.Add(pair.Key);
             foreach (var resource in removedResources)

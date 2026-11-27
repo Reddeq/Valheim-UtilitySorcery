@@ -44,6 +44,14 @@ internal static class ClairvoyancePerceptionChecks
             && ClairvoyancePerception.ResolveCategory("RaspberryBush(Clone)",null)==PerceptionCategory.Food
             && ClairvoyancePerception.ResolveCategory("Beehive","piece_beehive")==PerceptionCategory.None,
             "resource detection prefers canonical prefab identity and excludes constructed hives");
+        check(ClairvoyancePerception.IsCataloguedResource(PerceptionCategory.Food,false,true)
+            && ClairvoyancePerception.IsCataloguedResource(PerceptionCategory.Alchemy,false,true)
+            && ClairvoyancePerception.IsCataloguedResource(PerceptionCategory.Crops,false,true)
+            && ClairvoyancePerception.IsCataloguedResource(PerceptionCategory.Minerals,false,false)
+            && !ClairvoyancePerception.IsCataloguedResource(PerceptionCategory.None,false,true)
+            && !ClairvoyancePerception.IsCataloguedResource(PerceptionCategory.Food,true,false)
+            && !ClairvoyancePerception.IsCataloguedResource(ClairvoyanceCategories.Classify("piece_beehive"),false,true),
+            "plantable catalogued resources retain highlights even with Piece, while arbitrary buildings and item drops remain excluded");
         check(ClairvoyancePerception.HaloLayer(1,9)==0
             && ClairvoyancePerception.HaloLayer(1<<9,9)==9
             && ClairvoyancePerception.HaloLayer(1<<8,9)==-1,
