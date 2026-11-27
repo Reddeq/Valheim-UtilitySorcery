@@ -79,6 +79,17 @@ internal static class OdinEncounterChecks
             && OdinRitual.FogDistance(20f,38f,.5f)==20f, "fog fades by optical density without weakening native dense fog");
         check(OdinRitual.PreviewVisualWeight(10f)==1f && OdinRitual.PreviewVisualWeight(1.5f)==.5f
             && OdinRitual.PreviewVisualWeight(0f)==0f, "free sight preview has its own soft visual exit");
+        check(OdinSpectralPresence.PhaseIntensity(false,0f)<OdinSpectralPresence.PhaseIntensity(true,2.5f)
+            && OdinSpectralPresence.PhaseIntensity(true,2.5f)<OdinSpectralPresence.PhaseIntensity(true,4.8f),
+            "Odin spectral instability increases through transfer and departure");
+        check(OdinSpectralPresence.DepartureOpacity(false,5f)==1f
+            && OdinSpectralPresence.DepartureOpacity(true,3.6f)==1f
+            && OdinSpectralPresence.DepartureOpacity(true,4.6f)>0f
+            && OdinSpectralPresence.DepartureOpacity(true,5f)==0f,
+            "Odin dissolves only during the departure phase");
+        check(OdinSpectralPresence.EchoEnvelope(0f)==1f
+            && OdinSpectralPresence.EchoEnvelope(.1f)<1f
+            && OdinSpectralPresence.EchoEnvelope(.5f)==0f, "spectral echoes fade rather than blink off");
         int grants = 0;
         bool Grant() { grants++; return true; }
         check(OdinAwakeningEncounter.CompleteGrant(true, true, Grant) && grants == 0,

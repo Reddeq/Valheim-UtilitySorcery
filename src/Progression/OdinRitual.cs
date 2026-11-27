@@ -86,6 +86,8 @@ namespace ReddeqsUtilitySorcery.Progression
         private ParticleSystem mist, energy, smoke;
         private Player player;
         private GameObject odin;
+        private OdinSpectralPresence presence;
+        private ParticleSystem spectralAsh;
         private Vector3 center, startPosition;
         private float elapsed, nextEmit, previewUntil, ambientStrength, approachTarget;
         private bool damaged;
@@ -297,6 +299,9 @@ namespace ReddeqsUtilitySorcery.Progression
             if(!approaching || player!=owner) { Cancel(); StartAtmosphere(owner,circle); }
             approaching=false; approachTarget=1f;
             player=owner; odin=actor; center=circle; present=true;
+            presence=actor?actor.GetComponent<OdinSpectralPresence>():null;
+            spectralAsh=particles.Create(root,"Odin spectral ash");
+            if(spectralAsh) { var main=spectralAsh.main; main.maxParticles=160; }
             energy=particles.Create(root,"Odin energy");
             if(energy) { var main=energy.main; main.maxParticles=768; }
             smoke=particles.Create(root,"Odin departure");
@@ -401,6 +406,7 @@ namespace ReddeqsUtilitySorcery.Progression
                     return;
                 }
             }
+            if(presence && !departed) presence.SetRitualPhase(running,elapsed);
             float strength=ambientStrength*PresentationFade;
             float atmosphere=ambientStrength*AtmosphereEnvelope;
             UpdateDrone(atmosphere);
@@ -438,6 +444,22 @@ namespace ReddeqsUtilitySorcery.Progression
                     SorceryParticles.Emit(energy,center+offset*particles.RandomFloat(.4f,1.2f)+Vector3.up*particles.RandomFloat(.1f,1.8f),
                         Vector3.up*.60f+Vector3.Cross(Vector3.up,offset)*.5f,blue,1.2f,.17f);
                 }
+            if(presence && odin && !departed)
+            {
+                float instability=presence.Instability;
+                int count=1+Mathf.RoundToInt(instability*4f);
+                for(int i=0;i<count;i++)
+                {
+                    float height=particles.RandomFloat(.15f,1.9f);
+                    var radial=particles.RandomDirection(); radial.y=0f;
+                    var point=odin.transform.position+Vector3.up*height+radial*particles.RandomFloat(.25f,.6f);
+                    bool ash=i%2==0;
+                    SorceryParticles.Emit(spectralAsh,point,
+                        radial*particles.RandomFloat(.12f,.55f)+Vector3.up*particles.RandomFloat(.12f,.48f),
+                        ash?new Color(.14f,.19f,.24f,.52f):new Color(.61f,.84f,1f,.65f),
+                        particles.RandomFloat(.65f,1.45f),particles.RandomFloat(.055f,.14f));
+                }
+            }
             if(running && !granted && elapsed>=.8f)
             {
                 var target=Chest();
@@ -571,6 +593,7 @@ namespace ReddeqsUtilitySorcery.Progression
             // Return to the same circle with its ambient presentation intact.
             // A second interaction must replay the ceremony, not grant instantly.
             RestoreCamera(); running=false; granted=departed=damaged=false;
+            if(presence) presence.SetRitualPhase(false,0f);
             elapsed=0; commit=null; depart=null; finish=null;
             if(accent) accent.Stop(); if(riser) riser.Stop(); if(departureSound) departureSound.Stop();
             if(energy) energy.Clear();
@@ -607,7 +630,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 particles.Release(mist); mist=null;
             }
             if(accent) accent.Stop(); if(riser) riser.Stop(); if(departureSound) departureSound.Stop();
-            particles.Release(energy); particles.Release(smoke); energy=smoke=null;
+            particles.Release(energy); particles.Release(smoke); particles.Release(spectralAsh);
+            energy=smoke=spectralAsh=null; presence=null;
             foreach(var rune in runes) if(rune.Root) { rune.Root.SetActive(false); UnityEngine.Object.Destroy(rune.Root); }
             runes.Clear(); stones.Clear(); odin=null; nextEmit=revealAge=0;
         }

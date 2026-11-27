@@ -270,6 +270,7 @@ namespace ReddeqsUtilitySorcery.Progression
             var glow = actor.AddComponent<Light>();
             glow.type = LightType.Point; glow.color = new Color(0.65f, 0.85f, 1f);
             glow.range = 9f; glow.intensity = 0.65f; glow.shadows = LightShadows.None;
+            OdinSpectralPresence.Install(actor, glow, log);
             try { if (ritual == null) ritual = new OdinRitual(transform, log); ritual.Arrive(player, actor, ceremonialCenter, ritualPillars); }
             catch (Exception error) { log.LogWarning("Optional ritual presentation unavailable: " + error); ritual?.Dispose(); ritual = null; }
             Trace("Arrived at selected circle independently of guiding raven.");
@@ -446,10 +447,10 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             if (ritual?.Running == true || owner != player || !Ready(player) || journey?.Phase != OdinAwakeningPhase.Odin
                 || !actor || (!testPath && awakening.IsAwakened(player)) || (testPath && !TestAllowed()) || !GameCamera.instance) return false;
-            var target = actor.transform.position + Vector3.up * 1.1f;
+            var target = ceremonialCenter + Vector3.up * 1.1f;
             var camera = GameCamera.instance.transform;
             var delta = target - camera.position;
-            return Vector3.Distance(player.transform.position, actor.transform.position) <= TouchDistance
+            return Vector3.Distance(player.transform.position, ceremonialCenter) <= TouchDistance
                 && Vector3.Dot(camera.forward, delta.normalized) >= 0.85f
                 && !Physics.Linecast(camera.position, target, Obstacles, QueryTriggerInteraction.Ignore);
         }
