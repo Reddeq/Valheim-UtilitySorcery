@@ -13,6 +13,19 @@ internal static class TranceAudioChecks
             && TranceAudioController.MusicTarget(true, false, 0.2f) == 0.2f
             && TranceAudioController.MusicTarget(false, false, 0.2f) == 1f,
             "awakening mutes music, trance retains configured gain, inactive restores native gain");
+        check(TranceAudioController.MusicTarget(false, false, .2f, true, .5f) == .5f
+            && TranceAudioController.MusicTarget(true, false, .2f, true, .5f) == .2f
+            && TranceAudioController.MusicTarget(false, true, .2f, true, .5f) == 0f,
+            "Clairvoyance quiet audio has lower priority than trance and awakening");
+        check(TranceAudioController.WhisperTarget(false, false, true, .25f) == .25f
+            && TranceAudioController.WhisperTarget(true, false, true, .25f) == 1f
+            && TranceAudioController.WhisperTarget(false, false, false, .25f) == 0f,
+            "shared whisper loop targets quiet Clairvoyance, full trance or silence");
+        check(Math.Abs(ReddeqsUtilitySorcery.Effects.ClairvoyanceScreenEffects.Saturation(1f, .65f, 1f) - .65f) < .0001f
+            && ReddeqsUtilitySorcery.Effects.ClairvoyanceScreenEffects.Saturation(.8f, .65f, 0f) == .8f
+            && ReddeqsUtilitySorcery.Effects.ClairvoyanceScreenEffects.Vignette(0f, .25f, 1f) == .25f
+            && ReddeqsUtilitySorcery.Effects.ClairvoyanceScreenEffects.Vignette(.4f, .25f, 1f) == .4f,
+            "Clairvoyance respects native saturation and stronger existing vignette");
         using (var stream = typeof(ModConstants).Assembly.GetManifestResourceStream(SorceryAssets.Audio.TranceAmbient))
         using (var memory = new MemoryStream())
         {

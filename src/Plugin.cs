@@ -49,6 +49,7 @@ namespace ReddeqsUtilitySorcery
         private QuickThrowInventoryIndicator quickThrowInventoryIndicator;
         private TranceAssetRegistry skillIcons;
         private Audio.TranceAudioController tranceAudio;
+        private Effects.ClairvoyanceScreenEffects clairvoyanceScreen;
         private ProgressionDebugNetwork progressionDebug;
         private SorcerersMarkVisualAssets markVisualAssets;
         private ConfigReloadService configReload;
@@ -203,6 +204,8 @@ namespace ReddeqsUtilitySorcery
                             quickThrowConfig, impulseConfig, recallConfig, suspensionConfig), upgrades);
                     tranceAudio = gameObject.AddComponent<Audio.TranceAudioController>();
                     tranceAudio.Initialize(sorceryUI, Config, Logger);
+                    clairvoyanceScreen = gameObject.AddComponent<Effects.ClairvoyanceScreenEffects>();
+                    clairvoyanceScreen.Initialize(Config, Logger);
                     input = gameObject.AddComponent<SorceryInput>();
                     input.Initialize(config, abilities, skills, awakening, progression, sorceryUI, Logger);
                     odinEncounter = gameObject.AddComponent<OdinAwakeningEncounter>();
@@ -246,6 +249,7 @@ namespace ReddeqsUtilitySorcery
                 input.enabled = false;
                 Destroy(input);
             }
+            if (clairvoyanceScreen) { clairvoyanceScreen.enabled = false; Destroy(clairvoyanceScreen); clairvoyanceScreen = null; }
             if (tranceAudio) { tranceAudio.enabled = false; Destroy(tranceAudio); }
             if (sorceryUI) { sorceryUI.Close(); Destroy(sorceryUI); }
             if (concentrationHud) { Destroy(concentrationHud); concentrationHud = null; }

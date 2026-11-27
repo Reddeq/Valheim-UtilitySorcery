@@ -31,6 +31,10 @@
       <HintPath>$(ValheimManagedPath)/UnityEngine.UnityWebRequestAudioModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="assembly_postprocessing">
+      <HintPath>$(ValheimManagedPath)/assembly_postprocessing.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="assembly_sunshafts">
       <HintPath>$(ValheimManagedPath)/assembly_sunshafts.dll</HintPath>
       <Private>false</Private>

@@ -16,6 +16,7 @@
     <Reference Include="Mono.Cecil"><HintPath>$(BepInExPath)/core/Mono.Cecil.dll</HintPath></Reference>
     <Reference Include="Jotunn"><HintPath>$(JotunnPath)</HintPath></Reference>
     <Reference Include="assembly_valheim"><HintPath>$(ValheimManagedPath)/assembly_valheim.dll</HintPath></Reference>
+    <Reference Include="assembly_postprocessing"><HintPath>$(ValheimManagedPath)/assembly_postprocessing.dll</HintPath></Reference>
     <Reference Include="assembly_utils"><HintPath>$(ValheimManagedPath)/assembly_utils.dll</HintPath></Reference>
     <Reference Include="BepInEx">
       <HintPath>$(BepInExPath)/core/BepInEx.dll</HintPath>
