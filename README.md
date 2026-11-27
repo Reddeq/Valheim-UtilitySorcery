@@ -24,7 +24,7 @@ Feedback and bug reports are welcome on our [Discord](https://discord.gg/DUbQYMv
 
 - **Shift:** Teleport wherever you look, reach inaccessible places, evade attacks, or appear behind your enemies.
 - **Telekinesis:** Lift, move, suspend, and throw physical objects — from small items and logs to carts and ships.
-- **8 ability modifiers:** Unlock aerial teleportation, automatic dodges, quick throws, returning weapons, and more.
+- **Ability modifiers:** Unlock aerial teleportation, automatic dodges, quick throws, returning weapons, and more.
 - **Sorcery progression:** Unlock fixed-strength abilities and modifiers, develop native Shift/Telekinesis skills to reduce Concentration costs, and improve your Sorcerer's Mark.
 - **Runic creatures:** Encounter mysterious deer and dangerous bears with unique magical abilities.
 
@@ -73,7 +73,7 @@ Found a bug or have an idea? Join our [Discord](https://discord.gg/DUbQYMvcnf).
 
 - **Сдвиг:** Мгновенно перемещайтесь в направлении взгляда, преодолевайте препятствия, уклоняйтесь от ударов и заходите противникам за спину.
 - **Телекинез:** Поднимайте, перемещайте, подвешивайте и бросайте предметы — от мелких вещей и брёвен до телег и кораблей.
-- **8 модификаторов способностей:** Открывайте воздушную телепортацию, автоматические уклонения, быстрый бросок, возвращающееся оружие и многое другое.
+- **Модификаторы способностей:** Открывайте воздушную телепортацию, автоматические уклонения, быстрый бросок, возвращающееся оружие и многое другое.
 - **Развитие магии:** Улучшайте способности, развивайте Метку колдуна и выбирайте собственный стиль колдовства.
 - **Рунные существа:** Встречайте загадочных оленей и опасных медведей, обладающих магическими способностями.
 

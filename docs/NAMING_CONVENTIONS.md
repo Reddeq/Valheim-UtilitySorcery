@@ -7,7 +7,7 @@
 | Категория | Формат | Пример |
 |---|---|---|
 | Prefab ID | `ReddeqUS_PascalCase` | `ReddeqUS_RunicAntler` |
-| StatusEffect ID | `ReddeqUS_SE_PascalCase` | `ReddeqUS_SE_Dreaming` |
+| StatusEffect ID | `ReddeqUS_SE_PascalCase` | `ReddeqUS_SE_OffensiveShift` |
 | Ability ID | `lowercase_snake_case` | `telekinesis` |
 | Modifier ID | `lowerCamelCase` | `airShift` |
 | RPC | `reddeq.utilitysorcery.rpc.<feature>.<action>.v1` | `reddeq.utilitysorcery.rpc.shift.effects.v1` |
@@ -19,14 +19,14 @@
 | Audio registry ID | `lowercase_snake_case` | `telekinesis_loop` |
 | Asset filename | `lowercase_snake_case.ext` | `active_defensive_shift.png` |
 
-У RPC версия обозначает схему сообщения: при несовместимом изменении менять её осознанно. Для простых ZDO-полей версия не нужна; бинарное состояние каменного кольца — `ring_state.v1`. Версии Player JSON хранятся внутри документов: прогрессия v3, DreamSession/DreamJournal v1; ключ сохранения не содержит версию.
+У RPC версия обозначает схему сообщения: при несовместимом изменении менять её осознанно. Для простых ZDO-полей версия не нужна; бинарное состояние каменного кольца — `ring_state.v1`. Версии Player JSON хранятся внутри документов: прогрессия v6; ключ сохранения не содержит версию.
 
 ## Авторитетные определения
 
 - `src/Core/SorceryPrefabIds.cs`: Items, Creatures, Effects, World. Уже унифицированные значения не менялись.
 - `src/Localization/SorceryLocalizationKeys.cs`: все токены локализации. Значения ключей не менялись; правила EN/RU и распределение JSON — в LOCALIZATION.md.
 - `src/Core/AbilityIds.cs`: AbilityIds и ModifierIds. DebugSuccess/DebugRejected включаются только через debug-конфиг.
-- `src/Core/SorceryRpcIds.cs`: группы Shift, DefensiveShift, RunicDeer, RunicBear, Telekinesis, Dream, ProgressionDebug.
+- `src/Core/SorceryRpcIds.cs`: группы Shift, DefensiveShift, RunicDeer, RunicBear, Telekinesis, ProgressionDebug.
 - `src/Core/SorceryZdoKeys.cs`: тематические ZDO-группы и SorcerySaveKeys.
 - `src/Core/SorceryConfigSections.cs`: секции конфигурации; имена параметров задаются соответствующими config-классами. Bind, hot reload и тесты должны ссылаться на те же определения.
 - `src/Core/SorceryAssets.cs`: SorceryAudioIds и SorceryAssets.Audio/Textures/Modifiers. Runtime resource name и audio registry ID — разные сущности.

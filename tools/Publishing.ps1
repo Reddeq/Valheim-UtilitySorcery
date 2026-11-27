@@ -125,12 +125,8 @@ function Read-ReleaseArchive {
             if ($required -cnotin $names) { throw "Release ZIP is missing $required" }
         }
         foreach ($entry in $names) {
-            if ($entry -cnotin @('manifest.json','README.md','icon.png','CHANGELOG.md','BepInEx/plugins/Reddeq-UtilitySorcery/UtilitySorcery/UtilitySorcery.dll',
-                'BepInEx/plugins/Reddeq-UtilitySorcery/UtilitySorcery/Audio/dream_campfire_harp.wav',
-                'BepInEx/plugins/Reddeq-UtilitySorcery/UtilitySorcery/Audio/the_northern_path_intro.ogg',
-                'BepInEx/plugins/Reddeq-UtilitySorcery/UtilitySorcery/Audio/the_northern_path_seamless_loop.ogg',
-                'BepInEx/plugins/Reddeq-UtilitySorcery/UtilitySorcery/Audio/DREAM_MUSIC_LICENSE.md') -and
-                $entry -cnotmatch '^BepInEx/plugins/Reddeq-UtilitySorcery/UtilitySorcery/Translations/(English|Russian)/[A-Za-z0-9_-]+\.json$') {
+            if ($entry -cnotin @('manifest.json','README.md','icon.png','CHANGELOG.md','BepInEx/plugins/Reddeq-UtilitySorcery/UtilitySorcery/UtilitySorcery.dll') -and
+                $entry -cnotmatch '^BepInEx/plugins/Reddeq-UtilitySorcery/UtilitySorcery/Translations/(English|Russian)/(abilities|core|creatures|items|ui|effects)\.json$') {
                 throw "Unexpected release ZIP entry: $entry"
             }
         }

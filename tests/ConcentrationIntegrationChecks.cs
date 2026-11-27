@@ -14,6 +14,8 @@ internal static class ConcentrationIntegrationChecks
     {
         using var assembly = AssemblyDefinition.ReadAssembly(typeof(AbilityController).Assembly.Location);
         var types = assembly.MainModule.GetTypes().ToArray();
+        check(!types.Any(t => t.FullName.IndexOf(".Dreams.", StringComparison.OrdinalIgnoreCase) >= 0),
+            "Integration: standalone assembly contains no dungeon runtime types");
         var forbidden = new[] { "UseEitr", "AddEitr", "GetEitr", "GetMaxEitr", "SetMaxEitr", "RPC_UseEitr" };
         foreach (var type in types)
         {
