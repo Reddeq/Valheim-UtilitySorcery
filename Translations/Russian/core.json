@@ -17,7 +17,6 @@
   "reddequs_skill_telekinesis_description": "Мастерство перемещения предметов и воздействия на материю силой мысли.",
   "reddequs_skill_telekinesis_name": "Прикладное колдовство: Телекинез",
   "reddequs_progression_fragment_name": "Фрагмент тайного знания",
-  "reddequs_message_odin_follow": "Ворон наблюдает за тобой.",
   "reddequs_message_odin_touch": "Прикоснуться",
   "reddequs_message_odin_tutorial": "Всеотец даровал тебе свою силу. Сядь и нажми {0}, чтобы войти в Колдовской транс.",
   "reddequs_command_awakening_path_help": "sorcery awakening path — перезапустить личный путь пробуждения (DebugMode, хост/администратор).",

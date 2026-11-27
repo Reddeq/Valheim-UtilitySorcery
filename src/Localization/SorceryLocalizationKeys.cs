@@ -96,7 +96,6 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Messages
         {
-            public const string OdinFollow = "$reddequs_message_odin_follow";
             public const string OdinTouch = "$reddequs_message_odin_touch";
             public const string OdinTutorial = "$reddequs_message_odin_tutorial";
             public const string OdinTutorialTopic = "$reddequs_message_odin_tutorial_topic";

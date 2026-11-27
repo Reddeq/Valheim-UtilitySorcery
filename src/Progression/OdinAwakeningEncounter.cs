@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using BepInEx.Logging;
 using Jotunn.Managers;
 using ReddeqsUtilitySorcery.Core;
-using ReddeqsUtilitySorcery.Localization;
 using ReddeqsUtilitySorcery.UI;
 using UnityEngine;
 using UnityEngine.UI;
@@ -36,7 +35,6 @@ namespace ReddeqsUtilitySorcery.Progression
         private OdinAwakeningJourney journey;
         private GameObject actor, perchedRaven, overlay;
         private Vector3 ceremonialCenter;
-        private Text hint;
         private AudioSource ravenCall;
         private Transform teleportEffects;
         private float callTimer;
@@ -120,7 +118,7 @@ namespace ReddeqsUtilitySorcery.Progression
             { testPath = false; CancelEncounter(); }
             if (!testPath && awakening.IsAwakened(player))
             {
-                ClearActor(); ClearHint();
+                ClearActor();
                 return;
             }
             if (journey.Phase != OdinAwakeningPhase.Waiting)
@@ -129,8 +127,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (!actor || age > EncounterTimeout || Vector3.Distance(player.transform.position, landing) > AbandonDistance)
                 { RejectCircle(); return; }
             }
-            if (!Ready(player)) { Trace("Waiting for gameplay input (close console/menu, stand up, leave build mode)."); ClearHint(); return; }
-            if (!CanStartAt(player)) { Trace("Waiting for loaded dry terrain beneath player."); ClearHint(); return; }
+            if (!Ready(player)) { Trace("Waiting for gameplay input (close console/menu, stand up, leave build mode)."); return; }
+            if (!CanStartAt(player)) { Trace("Waiting for loaded dry terrain beneath player."); return; }
             if (!testPath)
             {
                 activeSeconds = Mathf.Min(86400f, activeSeconds + dt);
@@ -167,7 +165,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 TeleportRaven(player, spot, false);
                 OdinTutorialSuspension.DismissExisting();
                 age = 0;
-                SetHint(SorceryLocalization.Translate(SorceryLocalizationKeys.Messages.OdinFollow));
+
                 return;
             }
             if (journey.Phase == OdinAwakeningPhase.Raven)
@@ -181,8 +179,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 }
                 if (Vector3.Distance(player.transform.position, landing) > Approach)
                 {
-                    // Keep the first hint visible while the guide is waiting.
-                    SetHint(SorceryLocalization.Translate(SorceryLocalizationKeys.Messages.OdinFollow));
+
+
                     return;
                 }
                 age = 0;
@@ -202,17 +200,15 @@ namespace ReddeqsUtilitySorcery.Progression
                     var glow = actor.AddComponent<Light>();
                     glow.type = LightType.Point; glow.color = new Color(0.65f, 0.85f, 1f);
                     glow.range = 7f; glow.intensity = 0.55f; glow.shadows = LightShadows.None;
-                    ClearHint();
+                   
                     return;
                 }
                 if (!TryRouteLanding(player, out var next)) { RejectCircle(); return; }
                 if (!journey.TryApproachRaven()) return;
                 TeleportRaven(player, next, true);
-                ClearHint();
+               
                 return;
             }
-            if (journey.Phase == OdinAwakeningPhase.Odin)
-                ClearHint(); // OdinNativeInteraction renders the ordinary HUD prompt.
         }
 
         private Transform EffectsRoot()
@@ -408,7 +404,7 @@ namespace ReddeqsUtilitySorcery.Progression
             if (!testPath) SaveTime();
             testPath = false;
             ClearActor();
-            ClearHint();
+           
             flashTime = 0.7f;
             EnsureOverlay();
             flash.color = new Color(0.82f, 0.94f, 1f, 0.9f);
@@ -432,16 +428,7 @@ namespace ReddeqsUtilitySorcery.Progression
             scaler.referenceResolution = new Vector2(1920, 1080);
             flash = TranceWidgets.Image("Flash", overlay.transform, Vector2.zero, Vector2.zero, null, Color.clear);
             TranceWidgets.Stretch(flash.rectTransform);
-            hint = TranceWidgets.Text(overlay.transform, "", 25, new Color(0.92f, 0.96f, 1f));
-            var rect = hint.rectTransform;
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.pivot = new Vector2(0.5f, 0.5f); rect.anchoredPosition = new Vector2(0, -180);
-            rect.sizeDelta = new Vector2(1000, 180);
-            hint.alignment = TextAnchor.MiddleCenter; hint.raycastTarget = false;
-            var outline = hint.gameObject.AddComponent<Outline>(); outline.effectColor = Color.black;
         }
-        private void SetHint(string text) { EnsureOverlay(); hint.text = text; }
-        private void ClearHint() { if (hint) hint.text = ""; }
         private void ClearActor()
         {
             if (actor) { actor.SetActive(false); Destroy(actor); }
@@ -458,14 +445,14 @@ namespace ReddeqsUtilitySorcery.Progression
         private void CancelEncounter()
         {
             circles?.Cancel(); hasCircle = false;
-            ClearActor(); ClearHint(); journey?.Reset(); age = 0; retry = RetrySeconds;
+            ClearActor(); journey?.Reset(); age = 0; retry = RetrySeconds;
         }
         private void ResetCharacter()
         {
             if (owner && !testPath && !awakening.IsAwakened(owner)) SaveTime();
             if (owner) OdinNativeTutorial.ClearPending();
             circles?.Cancel(); hasCircle = false; excluded.Clear(); exclusionUntil = 0;
-            ClearActor(); ClearHint();
+            ClearActor();
             if (flash) flash.color = Color.clear;
             owner = null; world = 0; journey = null;
             activeSeconds = lastSaved = retry = age = flashTime = 0;

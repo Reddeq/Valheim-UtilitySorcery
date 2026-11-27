@@ -17,7 +17,6 @@
   "reddequs_skill_telekinesis_description": "Mastery of moving objects and manipulating matter through force of will.",
   "reddequs_skill_telekinesis_name": "Utility Sorcery: Telekinesis",
   "reddequs_progression_fragment_name": "Fragment of Arcane Knowledge",
-  "reddequs_message_odin_follow": "A raven is watching you.",
   "reddequs_message_odin_touch": "Touch",
   "reddequs_message_odin_tutorial": "The Allfather has bestowed his power upon you. Sit down and press {0} to enter Sorcery Trance.",
   "reddequs_command_awakening_path_help": "sorcery awakening path — restart your private awakening route (DebugMode, host/admin).",

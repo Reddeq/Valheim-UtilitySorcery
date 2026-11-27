@@ -148,9 +148,12 @@ internal static class OdinEncounterChecks
             && calls.Any(m => m.Name == "DismissExisting")
             && !suspensionCalls.Any(m => m.Name == "Clear" || m.Name == "RemoveAll"),
             "ordinary tutorial spawns are suspended only during local encounter without clearing pending entries");
+        check(!calls.Any(m => m.Name == "SetHint" || m.Name == "ClearHint"
+            || m.DeclaringType.Name == "TranceWidgets" && m.Name == "Text"),
+            "awakening guide has no custom text overlay; only the completion flash remains");
         var components = calls.OfType<GenericInstanceMethod>().Where(m => m.Name == "AddComponent")
             .SelectMany(m => m.GenericArguments).Select(t => t.Name).Distinct().ToArray();
-        check(components.All(n => new[] { "Outline", "Light", "AudioSource", "OdinRavenPresentation" }.Contains(n))
+        check(components.All(n => new[] { "Light", "AudioSource", "OdinRavenPresentation" }.Contains(n))
             && components.Contains("Light"),
             "Odin encounter: generated visual and overlay components are allowlisted");
     }
