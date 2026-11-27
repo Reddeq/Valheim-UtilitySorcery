@@ -31,7 +31,9 @@ namespace ReddeqsUtilitySorcery.Progression
         private Player owner;
         private long world;
         private OdinAwakeningJourney journey;
-        private GameObject actor, overlay;
+        private GameObject actor, perchedRaven, overlay;
+        private Vector3 ceremonialCenter;
+        private bool perching;
         private Text hint;
         private Image flash;
         private GameObject ravenPrefab, odinPrefab;
@@ -132,7 +134,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (!TryRouteLanding(player, out var spot)) { RejectCircle(); return; }
                 actor = OdinLocalVisual.Create(ravenPrefab, "PrivateGuidingRaven", spot,
                     Face(spot, player.transform.position));
-                if (!actor) return;
+                if (!actor) { RejectCircle(); return; }
                 landing = spot;
                 if (!journey.TryBegin()) { ClearActor(); return; }
                 age = 0;
@@ -155,6 +157,21 @@ namespace ReddeqsUtilitySorcery.Progression
                     {
                         flying = false;
                         actor.transform.SetPositionAndRotation(landing, Face(landing, player.transform.position));
+                        if (perching)
+                        {
+                            perching = false;
+                            if (!TryCircleCenter(player, out var center, out _)) { RejectCircle(); return; }
+                            ceremonialCenter = center;
+                            if (!journey.TryApproachRaven(true)) { RejectCircle(); return; }
+                            perchedRaven = actor;
+                            actor = OdinLocalVisual.Create(odinPrefab, "PrivateOdin", ceremonialCenter,
+                                Face(ceremonialCenter, player.transform.position));
+                            if (!actor) { RejectCircle(); return; }
+                            landing = ceremonialCenter; animationTime = 0;
+                            var glow = actor.AddComponent<Light>();
+                            glow.type = LightType.Point; glow.color = new Color(0.65f, 0.85f, 1f);
+                            glow.range = 7f; glow.intensity = 0.55f; glow.shadows = LightShadows.None;
+                        }
                     }
                     return;
                 }
@@ -163,12 +180,9 @@ namespace ReddeqsUtilitySorcery.Progression
                 age = 0;
                 if (OdinCircleSelection.Arrived(player.transform.position, circle))
                 {
-                    if (!TryCircleCenter(player, out var center)) { RejectCircle(); return; }
-                    if (!journey.TryApproachRaven(true)) return;
-                    ClearActor();
-                    actor = OdinLocalVisual.Create(odinPrefab, "PrivateOdin", center, Face(center, player.transform.position));
-                    if (!actor) { RejectCircle(); return; }
-                    landing = center; animationTime = 0;
+                    if (!TryCircleCenter(player, out var center, out var perch)) { RejectCircle(); return; }
+                    ceremonialCenter = center;
+                    flightStart = actor.transform.position; landing = perch; flight = 0; flying = true; perching = true;
                     ClearHint();
                     return;
                 }
@@ -203,9 +217,9 @@ namespace ReddeqsUtilitySorcery.Progression
             return false;
         }
 
-        private bool TryCircleCenter(Player player, out Vector3 center)
+        private bool TryCircleCenter(Player player, out Vector3 center, out Vector3 perch)
         {
-            center = default;
+            center = default; perch = default;
             if (!hasCircle || !OdinCircleSelection.Arrived(player.transform.position, circle)
                 || !ZNetScene.instance.IsAreaReady(circle)) return false;
             // Keep Odin at the actual location center, not a random point near it.
@@ -220,6 +234,7 @@ namespace ReddeqsUtilitySorcery.Progression
             // Require surviving natural upright stones around the location. A cleared
             // or entirely built-over circle is not a suitable ceremonial site.
             var pillars = new HashSet<Collider>();
+            float bestPerchDistance = float.PositiveInfinity;
             for (int i = 0; i < 32; i++)
             {
                 var offset = Quaternion.Euler(0, i * 11.25f, 0) * Vector3.forward;
@@ -230,7 +245,12 @@ namespace ReddeqsUtilitySorcery.Progression
                         LayerMask.GetMask("static_solid"), QueryTriggerInteraction.Ignore)
                         && top.point.y > hit.point.y + 2f && top.normal.y > 0.2f
                         && !top.collider.GetComponentInParent<Piece>())
+                    {
                         pillars.Add(top.collider);
+                        float distance = Vector3.Distance(top.point, player.transform.position);
+                        if (distance < bestPerchDistance)
+                        { bestPerchDistance = distance; perch = top.point + Vector3.up * 0.05f; }
+                    }
                 }
             }
             if (pillars.Count < 3) return false;
@@ -384,7 +404,8 @@ namespace ReddeqsUtilitySorcery.Progression
         private void ClearActor()
         {
             if (actor) { actor.SetActive(false); Destroy(actor); }
-            actor = null; flying = false;
+            if (perchedRaven) { perchedRaven.SetActive(false); Destroy(perchedRaven); }
+            actor = perchedRaven = null; flying = perching = false;
         }
         private void SaveTime()
         {

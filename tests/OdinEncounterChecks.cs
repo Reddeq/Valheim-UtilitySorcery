@@ -39,7 +39,7 @@ internal static class OdinEncounterChecks
             "Odin encounter: no network instantiation, ZDO manipulation or RPC in visual/controller code");
         var components = calls.OfType<GenericInstanceMethod>().Where(m => m.Name == "AddComponent")
             .SelectMany(m => m.GenericArguments).Select(t => t.Name).Distinct().ToArray();
-        check(components.All(n => new[] { "MeshFilter", "MeshRenderer", "SkinnedMeshRenderer", "Outline" }.Contains(n))
+        check(components.All(n => new[] { "MeshFilter", "MeshRenderer", "SkinnedMeshRenderer", "Outline", "Light" }.Contains(n))
             && components.Contains("SkinnedMeshRenderer"),
             "Odin encounter: generated visual and overlay components are allowlisted");
     }

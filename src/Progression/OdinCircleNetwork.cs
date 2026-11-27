@@ -32,7 +32,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 router.Register<ZPackage>(SorceryRpcIds.OdinCircle.Request, ReceiveRequest);
                 router.Register<ZPackage>(SorceryRpcIds.OdinCircle.Reply, ReceiveReply);
             }
-            if (pendingId != null && (!ValidPending() || Time.realtimeSinceStartup >= deadline))
+            if ((pendingId != null || resultReady) && (!ValidPending() || Time.realtimeSinceStartup >= deadline))
             { Cancel(); }
         }
         private bool ValidPending() => PlayerAuthority.IsLocalOwner(pendingPlayer) && PlayerAuthority.IsWorldReady
@@ -120,6 +120,7 @@ namespace ReddeqsUtilitySorcery.Progression
                     || OdinCircleSelection.Distance(pendingPlayer.transform.position, circle) > OdinCircleSelection.MaximumDistance + 50f))
                 { Cancel(); return; }
                 result = circle; resultFound = found; resultReady = true; pendingId = null;
+                deadline = Time.realtimeSinceStartup + 30f;
             }
             catch (Exception e) { log?.LogWarning("Invalid private Odin circle reply: " + e.Message); Cancel(); }
         }
