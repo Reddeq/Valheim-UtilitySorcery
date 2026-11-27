@@ -133,5 +133,9 @@
   "reddequs_ui_stats_discount": "Снижение стоимости от навыка",
   "reddequs_ui_stats_additional_invulnerability": "Дополнительная неуязвимость",
   "reddequs_ui_stats_max_suspended": "Максимум подвешенных объектов",
-  "reddequs_ui_stats_unit_count": "{0}"
+  "reddequs_ui_stats_unit_count": "{0}",
+  "reddequs_ui_anomaly_detector_both": "Детектор аномалий: Вкл",
+  "reddequs_ui_anomaly_detector_visual": "Детектор аномалий: Только визуальный",
+  "reddequs_ui_anomaly_detector_audio": "Детектор аномалий: Только звуковой",
+  "reddequs_ui_anomaly_detector_off": "Детектор аномалий: Выкл"
 }

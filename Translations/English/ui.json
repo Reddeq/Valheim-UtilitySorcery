@@ -133,5 +133,9 @@
   "reddequs_ui_stats_discount": "Cost reduction from skill",
   "reddequs_ui_stats_additional_invulnerability": "Additional invulnerability",
   "reddequs_ui_stats_max_suspended": "Maximum suspended objects",
-  "reddequs_ui_stats_unit_count": "{0}"
+  "reddequs_ui_stats_unit_count": "{0}",
+  "reddequs_ui_anomaly_detector_both": "Anomaly detector: On",
+  "reddequs_ui_anomaly_detector_visual": "Anomaly detector: Visual only",
+  "reddequs_ui_anomaly_detector_audio": "Anomaly detector: Audio only",
+  "reddequs_ui_anomaly_detector_off": "Anomaly detector: Off"
 }

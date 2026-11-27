@@ -27,6 +27,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private bool confirmed, announced, claiming, requestedClaim;
         private float nextSample, nextClaim, claimUntil, spawnDeadline, suppressTravelUntil, flashAt;
         private int learned;
+        private AnomalyDetectorMode detectorMode;
+        private float pulsePhase;
+        private AudioSource detectorSound;
+        private ConfigEntry<float> detectorVolume;
         private bool dirty = true;
         private SorceryParticles particles;
         private HiddenAnomaly visual;
@@ -43,14 +47,21 @@ namespace ReddeqsUtilitySorcery.Anomalies
             persistence.Changed += Changed;
             soundVolume = config.Bind(SorceryConfigSections.Anomalies, "ResonanceVolume", .6f,
                 new ConfigDescription("Local anomaly discovery and completion sound volume.", new AcceptableValueRange<float>(0f, 1f)));
+            detectorVolume = config.Bind(SorceryConfigSections.Anomalies, "DetectorVolume", .45f,
+                new ConfigDescription("Local repeated anomaly detector ping volume.", new AcceptableValueRange<float>(0f, 1f)));
             particles = new SorceryParticles(log);
             visual = new HiddenAnomaly(particles, transform);
             audio = new SorceryAudioRegistry(log);
             audio.RegisterGenerated("anomaly_discovered", Tone(false), 24000);
             audio.RegisterGenerated("anomaly_resolved", Tone(true), 24000);
+            audio.RegisterGenerated("anomaly_detector", AnomalyDetector.Ping(), 24000);
             sound = gameObject.AddComponent<AudioSource>();
             sound.playOnAwake = false; sound.spatialBlend = 0; sound.loop = false;
             sound.bypassReverbZones = true; sound.dopplerLevel = 0;
+            detectorSound = gameObject.AddComponent<AudioSource>();
+            detectorSound.playOnAwake = false; detectorSound.spatialBlend = 0; detectorSound.loop = false;
+            detectorSound.bypassReverbZones = true; detectorSound.dopplerLevel = 0;
+            detectorSound.clip = audio.Resolve("anomaly_detector");
         }
 
         // Original synthetic two-part resonant chime; no external audio asset.
@@ -110,7 +121,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
             { Reset(); owner = player; world = ZNet.instance.GetWorldUID(); dirty = true; nextSample = 0; }
             if (dirty)
             {
-                learned = AnomalyRegistry.Learned(persistence.Snapshot(player));
+                var snapshot = persistence.Snapshot(player);
+                learned = AnomalyRegistry.Learned(snapshot);
+                detectorMode = AnomalyDetector.Mode(snapshot?.anomalyDetectorMode ?? 0);
+                if (!AnomalyDetector.Audio(detectorMode) && detectorSound) detectorSound.Stop();
                 dirty = false;
             }
             bool eligible = persistence.IsAwakened(player) && (learned & AnomalyRegistry.Clairvoyance) != 0
@@ -140,9 +154,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if (confirmed && !announced)
             {
                 announced = true; flashAt = now;
-                Play("anomaly_discovered");
+                if (AnomalyDetector.Audio(detectorMode)) Play("anomaly_discovered");
+                pulsePhase = 0f;
                 log.LogInfo("Private hidden anomaly spawned at " + position);
             }
+            TickDetector(player);
             visual.Tick(position, confirmed && sight && !claiming && Vector3.Distance(player.transform.position, position) <= 30f);
             if (claiming)
             {
@@ -150,6 +166,25 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 else if (now >= nextClaim && CanReach(player) && sight)
                 { nextClaim = now + 1f; network.RequestClaim(player, ticket); }
             }
+        }
+        private void TickDetector(Player player)
+        {
+            float distance = Vector3.Distance(player.transform.position, position);
+            if (!announced || claiming || distance > AnomalyDetector.Radius || player.IsTeleporting()
+                || player.InCutscene() || detectorMode == AnomalyDetectorMode.Off)
+            {
+                pulsePhase = 0f;
+                if (detectorSound && detectorSound.isPlaying) detectorSound.Stop();
+                return;
+            }
+            // Integrate phase rather than multiply absolute time by variable frequency.
+            pulsePhase += Time.unscaledDeltaTime / AnomalyDetector.Interval(distance);
+            if (pulsePhase < 1f) return;
+            pulsePhase %= 1f;
+            if (!AnomalyDetector.Audio(detectorMode) || !detectorSound || !detectorSound.clip || detectorVolume.Value <= 0f) return;
+            detectorSound.outputAudioMixerGroup = AudioMan.instance ? AudioMan.instance.m_guiMixer : null;
+            detectorSound.volume = detectorVolume.Value;
+            detectorSound.Play();
         }
         private static bool CheckSite(Vector3 point)
         {
@@ -174,19 +209,20 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private void Reset()
         {
             visual?.Hide();
+            pulsePhase = 0f;
+            if (detectorSound) detectorSound.Stop();
             ticket = null; confirmed = announced = claiming = requestedClaim = false;
         }
 
         internal static float Resonance(Player player, float now)
         {
             var c = Current;
-            if (!c || player != c.owner || !c.announced || c.ticket == null || !Valid(player)) return 1f;
+            if (!c || player != c.owner || !c.announced || c.ticket == null || !Valid(player) || !AnomalyDetector.Visual(c.detectorMode)) return 1f;
             float distance = Vector3.Distance(player.transform.position, c.position);
-            if (distance > 100f) return 1f;
-            float proximity = 1f - Mathf.Clamp01(distance / 100f);
+            if (distance > AnomalyDetector.Radius || c.claiming || player.IsTeleporting() || player.InCutscene()) return 1f;
+            float proximity = 1f - Mathf.Clamp01(distance / AnomalyDetector.Radius);
             // Smooth pulse, independent of the selected rune/ability.
-            float hz = Mathf.Lerp(.55f, 2.2f, proximity);
-            float pulse = .5f + .5f * Mathf.Sin(now * hz * Mathf.PI * 2f);
+            float pulse = .5f + .5f * Mathf.Cos(c.pulsePhase * Mathf.PI * 2f);
             float flash = Mathf.Clamp01(1f - (Time.realtimeSinceStartup - c.flashAt) / .7f);
             return 1f + pulse * Mathf.Lerp(.4f, .9f, proximity) + 2.5f * flash * flash;
         }
@@ -258,6 +294,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if (persistence != null) persistence.Changed -= Changed;
             OnDisable(); visual?.Dispose(); particles?.Dispose(); audio?.Dispose();
             if (sound) Destroy(sound);
+            if (detectorSound) Destroy(detectorSound);
             if (Current == this) Current = null;
         }
     }

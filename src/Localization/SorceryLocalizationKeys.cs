@@ -119,6 +119,10 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class UI
         {
+            public const string AnomalyDetectorBoth = "$reddequs_ui_anomaly_detector_both";
+            public const string AnomalyDetectorVisual = "$reddequs_ui_anomaly_detector_visual";
+            public const string AnomalyDetectorAudio = "$reddequs_ui_anomaly_detector_audio";
+            public const string AnomalyDetectorOff = "$reddequs_ui_anomaly_detector_off";
             public const string TranceControls = "$reddequs_ui_trance_controls";
             public const string ConcentrationHud = "$reddequs_ui_concentration_hud";
             public const string ConcentrationMaximum = "$reddequs_ui_concentration_maximum";

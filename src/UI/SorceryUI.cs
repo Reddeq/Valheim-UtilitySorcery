@@ -483,6 +483,9 @@ namespace ReddeqsUtilitySorcery.UI
             }
             info.VisibilityToggle(SorceryLocalizationKeys.UI.MarkVisible, data.MarkVisible ?? true,
                 visible => awakening.SetMarkVisible(owner, visible), awakened);
+            var detector = Anomalies.AnomalyDetector.Mode(data.anomalyDetectorMode);
+            info.Action(Anomalies.AnomalyDetector.Label(detector), () => persistence.Update(owner,
+                saved => { saved.anomalyDetectorMode = (int)Anomalies.AnomalyDetector.Next(Anomalies.AnomalyDetector.Mode(saved.anomalyDetectorMode)); return true; }), awakened);
             RenderDebugSlots(data);
         }
         private void RenderMarkUpgrade(PlayerSorceryData data, UpgradeKind kind, float current, float next, string token)

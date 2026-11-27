@@ -11,6 +11,19 @@ internal static class AnomalyChecks
         check(AnomalyNetwork.DebugAllowed(true, true) && !AnomalyNetwork.DebugAllowed(false, true)
             && !AnomalyNetwork.DebugAllowed(true, false) && !AnomalyNetwork.DebugAllowed(false, false),
             "anomaly debug commands require both debug mode and administrator permission");
+        var mode = AnomalyDetector.Mode(0);
+        check(AnomalyDetector.Visual(mode) && AnomalyDetector.Audio(mode), "detector defaults to both channels");
+        mode = AnomalyDetector.Next(mode);
+        check(AnomalyDetector.Visual(mode) && !AnomalyDetector.Audio(mode), "visual-only detector");
+        mode = AnomalyDetector.Next(mode);
+        check(!AnomalyDetector.Visual(mode) && AnomalyDetector.Audio(mode), "audio-only detector");
+        mode = AnomalyDetector.Next(mode);
+        check(!AnomalyDetector.Visual(mode) && !AnomalyDetector.Audio(mode)
+            && AnomalyDetector.Next(mode) == AnomalyDetectorMode.Both, "off and cycle back to both");
+        check(AnomalyDetector.Interval(100) > AnomalyDetector.Interval(50)
+            && AnomalyDetector.Interval(50) > AnomalyDetector.Interval(0)
+            && AnomalyDetector.Ping().Length / 24000f < AnomalyDetector.Interval(0),
+            "detector pings faster nearby, clip shorter than minimum interval");
         var tracker = new ExplorationTracker();
         tracker.Reset(Vector3.zero, 400f);
         for (int i = 0; i < 200; i++) tracker.Sample(Vector3.zero, 1f, true);
@@ -28,7 +41,9 @@ internal static class AnomalyChecks
         check(AnomalyRegistry.Supports(AnomalyKind.Hidden, AnomalyRegistry.Learned(data)), "Odin's gift enables hidden anomaly independent of slots");
         check(AnomalyRewardService.Apply(data, "first", 123, out var reward) && reward.Kind == AnomalyRewardKind.Ability
             && data.anomaliesCompleted == 1, "first anomaly grants a missing ability");
+        data.anomalyDetectorMode = (int)AnomalyDetectorMode.Audio;
         data = SorceryDataCodec.Copy(data);
+        check(data.anomalyDetectorMode == (int)AnomalyDetectorMode.Audio, "detector preference persists in character save");
         check(!AnomalyRewardService.Apply(data, "first", 123, out _), "persisted receipt cannot grant twice");
         for (int i = 0; i < 500; i++)
             check(AnomalyRewardService.Apply(data, "receipt" + i, i, out _), "eligible reward or knowledge fallback " + i);
