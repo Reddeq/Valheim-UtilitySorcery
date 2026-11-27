@@ -29,8 +29,20 @@ namespace ReddeqsUtilitySorcery.Progression
         private readonly List<Vector3> worldVertices=new List<Vector3>();
         private Transform[] feet=Array.Empty<Transform>();
         private int contactCount, contactAttempts;
-        private float contactAge, nextContact=.55f, targetRootY, initialRootY;
-        private bool grounded, contactFinished, reportedProbeFailure;
+        private float contactAge, nextContact=.55f, initialRootY;
+        private bool contactFinished, reportedProbeFailure, stonePerch;
+        private Action onLanded;
+        internal bool LandingReady => contactFinished;
+        // Last-resort offsets measured in the runtime log. Prefer actual
+        // local geometry, particularly on uneven ground.
+        internal static float FallbackLandingOffset(bool perch) => perch?-.347f:-.71f;
+        internal static float LandingRootY(float initial,float measuredOffset)
+            => initial+Mathf.Clamp(measuredOffset,-MaxGroundCorrection,MaxGroundCorrection);
+        internal void WhenLanded(Action callback)
+        {
+            if(contactFinished) callback?.Invoke();
+            else onLanded+=callback;
+        }
         private int surfaceMask;
         internal const float ContactClearance=.005f, MaxGroundCorrection=1.5f;
         internal static bool IsFootBone(string name)
@@ -55,10 +67,10 @@ namespace ReddeqsUtilitySorcery.Progression
 
         // Capture the working local rig pose AFTER the actor has been placed
         // at its destination, before the next Animator evaluation.
-        internal void CaptureAnchor(Vector3 surface)
+        internal void CaptureAnchor(Vector3 surface,bool perch)
         {
-            landingSurface=surface;
-            initialRootY=targetRootY=transform.position.y;
+            landingSurface=surface; stonePerch=perch;
+            initialRootY=transform.position.y;
             surfaceMask=LayerMask.GetMask("terrain","static_solid");
             rig = GetComponentsInChildren<Transform>(true).Where(t => t != transform).ToArray();
             feet=bodies.OfType<SkinnedMeshRenderer>().Where(b=>b)
@@ -78,6 +90,9 @@ namespace ReddeqsUtilitySorcery.Progression
             var body = Body;
             if (body) bodyCenter = transform.InverseTransformPoint(body.bounds.center);
             captured = body;
+            // Create calls this before the first rendered frame. Evaluate the
+            // native pose without displaying an ungrounded model.
+            foreach(var renderer in bodies) if(renderer) renderer.forceRenderingOff=true;
         }
 
         private int Depth(Transform t)
@@ -331,51 +346,60 @@ namespace ReddeqsUtilitySorcery.Progression
             return found;
         }
 
+        private void CompleteLanding(float rootY,string source)
+        {
+            // Apply the absolute corrected position BEFORE exposing the body.
+            // Never interpolate a visible raven through the air.
+            var point=transform.position;
+            point.y=LandingRootY(initialRootY,rootY-initialRootY);
+            transform.position=point;
+            contactFinished=true;
+            foreach(var renderer in bodies) if(renderer) renderer.forceRenderingOff=false;
+            Debug.Log("[AwakeningPath] Raven grounded before reveal: surface="+landingSurface.y.ToString("F3")
+                +"; correction="+(point.y-initialRootY).ToString("F3")+"; source="+source);
+            var callback=onLanded; onLanded=null;
+            try { callback?.Invoke(); }
+            catch(Exception error) { Debug.LogWarning("[AwakeningPath] Raven arrival presentation: "+error.Message); }
+        }
+
         private void UpdateGroundContact()
         {
-            if(!captured) return;
+            if(contactFinished) return;
+            if(!captured)
+            {
+                CompleteLanding(initialRootY+FallbackLandingOffset(stonePerch),"fallback; no captured body");
+                return;
+            }
             contactAge+=Mathf.Min(Time.deltaTime,.1f);
-            // Give the native teleport-in animation time to place its rig.
-            // Sample only a few times per landing, not a mesh bake every frame.
-            if(!contactFinished && contactAge>=nextContact)
+            // Give the native animation time to settle, while the body is
+            // hidden. The same geometry probe that worked in the prior log
+            // now runs entirely before the arrival visual and call.
+            if(contactAge<nextContact) return;
+            nextContact=contactAge+.16f;
+            contactAttempts++;
+            if(TryContactHeight(out var correction))
             {
-                nextContact=contactAge+.16f;
-                contactAttempts++;
-                if(TryContactHeight(out var correction))
+                contactSamples[contactCount++]=LandingRootY(initialRootY,
+                    transform.position.y+correction-initialRootY);
+                if(contactCount==contactSamples.Length)
                 {
-                    contactSamples[contactCount++]=Mathf.Clamp(transform.position.y+correction,
-                        initialRootY-MaxGroundCorrection,initialRootY+MaxGroundCorrection);
-                    if(contactCount==contactSamples.Length)
-                    {
-                        Array.Sort(contactSamples);
-                        targetRootY=contactSamples[1];
-                        grounded=true; contactFinished=true;
-                        Debug.Log("[AwakeningPath] Raven ground contact: surface="+landingSurface.y.ToString("F3")
-                            +"; correction="+(targetRootY-transform.position.y).ToString("F3"));
-                    }
-                }
-                if(contactAttempts>=16 && !contactFinished)
-                {
-                    contactFinished=true;
-                    if(contactCount>0)
-                    {
-                        Array.Sort(contactSamples,0,contactCount);
-                        targetRootY=contactSamples[contactCount/2]; grounded=true;
-                        Debug.Log("[AwakeningPath] Raven ground contact from partial samples: "+(targetRootY-initialRootY).ToString("F3"));
-                    }
-                    else Debug.LogWarning("[AwakeningPath] Raven ground contact unavailable after all mesh and bone probes.");
+                    Array.Sort(contactSamples);
+                    CompleteLanding(contactSamples[1],"measured median");
+                    return;
                 }
             }
-            if(grounded)
+            if(contactAttempts<16) return;
+            if(contactCount>0)
             {
-                var point=transform.position;
-                point.y=Mathf.MoveTowards(point.y,targetRootY,1.2f*Mathf.Min(Time.deltaTime,.1f));
-                transform.position=point;
+                Array.Sort(contactSamples,0,contactCount);
+                CompleteLanding(contactSamples[contactCount/2],"partial samples");
             }
+            else CompleteLanding(initialRootY+FallbackLandingOffset(stonePerch),"calibrated fallback");
         }
 
         private void OnDestroy()
         {
+            onLanded=null;
             if(contactMesh) Destroy(contactMesh);
         }
 
@@ -386,7 +410,7 @@ namespace ReddeqsUtilitySorcery.Progression
             foreach (var renderer in bodies)
             {
                 if (!renderer) continue;
-                if (!renderer.gameObject.activeInHierarchy || !renderer.enabled || renderer.forceRenderingOff)
+                if (!renderer.gameObject.activeInHierarchy || !renderer.enabled || (contactFinished && renderer.forceRenderingOff))
                 {
                     if (!reportedRepair)
                     {
@@ -396,8 +420,11 @@ namespace ReddeqsUtilitySorcery.Progression
                     for (var t = renderer.transform; t && t != transform; t = t.parent)
                         if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
                     renderer.enabled = true;
-                    renderer.forceRenderingOff = false;
+                    renderer.forceRenderingOff = !contactFinished;
                 }
+                // Animation can change renderer flags; retain the reveal gate
+                // until the final position has been assigned.
+                if(!contactFinished) renderer.forceRenderingOff=true;
             }
             KeepBodyAtActor();
             UpdateGroundContact();

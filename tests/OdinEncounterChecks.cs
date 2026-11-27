@@ -161,6 +161,11 @@ internal static class OdinEncounterChecks
             && OdinRavenPresentation.IsFootBone("foot.R")
             && !OdinRavenPresentation.IsFootBone("wing_left"),
             "raven contact recognizes foot and toe bones without confusing wings");
+        check(System.Math.Abs(OdinRavenPresentation.LandingRootY(10f,-.71f)-9.29f)<.001f
+            && System.Math.Abs(OdinRavenPresentation.LandingRootY(10f,-.347f)-9.653f)<.001f
+            && OdinRavenPresentation.LandingRootY(10f,-4f)==8.5f
+            && OdinRavenPresentation.FallbackLandingOffset(false)<OdinRavenPresentation.FallbackLandingOffset(true),
+            "raven landing uses an absolute bounded corrected root and different calibrated fallback offsets");
         int grants = 0;
         bool Grant() { grants++; return true; }
         check(OdinAwakeningEncounter.CompleteGrant(true, true, Grant) && grants == 0,

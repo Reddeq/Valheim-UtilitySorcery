@@ -58,7 +58,7 @@ namespace ReddeqsUtilitySorcery.Progression
             || type == typeof(BillboardRenderer) || type == typeof(TrailRenderer)
             || type == typeof(LineRenderer);
 
-        internal static GameObject Create(GameObject source, string name, Vector3 position, Quaternion rotation)
+        internal static GameObject Create(GameObject source, string name, Vector3 position, Quaternion rotation, bool stonePerch = false)
         {
             if (!source) return null;
             var stage = new GameObject("PrivateAwakeningInactive");
@@ -142,7 +142,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (isRaven)
                 {
                     AnchorRavenBody(clone);
-                    clone.GetComponent<OdinRavenPresentation>().CaptureAnchor(position);
+                    clone.GetComponent<OdinRavenPresentation>().CaptureAnchor(position,stonePerch);
                 }
                 Debug.Log("[AwakeningPath] Native " + name + " body meshes revealed=" + bodyMeshes.Length
                     + "; active=" + clone.GetComponentsInChildren<Renderer>(false).Count(r => r.enabled && IsBodyMesh(r)));

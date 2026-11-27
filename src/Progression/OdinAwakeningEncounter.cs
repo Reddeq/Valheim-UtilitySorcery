@@ -234,7 +234,8 @@ namespace ReddeqsUtilitySorcery.Progression
                     if (testPath) Trace("Raven waiting: " + OdinLocalVisual.DescribeBody(actor));
                 }
                 float guideDistance = actor ? Vector3.Distance(player.transform.position, landing) : float.PositiveInfinity;
-                bool closeToGuide = guideDistance <= Approach;
+                var guidePresentation=actor?actor.GetComponent<OdinRavenPresentation>():null;
+                bool closeToGuide = guideDistance <= Approach && (!guidePresentation || guidePresentation.LandingReady);
                 bool leftGuideBehind = guideDistance > 24f ||
                     (guideDistance > Approach && OdinCircleSelection.Distance(player.transform.position, circle) + 4f
                         < OdinCircleSelection.Distance(landing, circle));
@@ -258,7 +259,7 @@ namespace ReddeqsUtilitySorcery.Progression
             if (!odinPrefab) odinPrefab = OdinLocalVisual.OdinPrefab();
             if (!odinPrefab) { Trace("Odin prefab unavailable at circle."); RejectCircle(); return; }
             if (!ravenPrefab) ravenPrefab = OdinLocalVisual.RavenPrefab();
-            if (ravenPrefab && TryTeleportGuide(player, perch, actor != null))
+            if (ravenPrefab && TryTeleportGuide(player, perch, actor != null, true))
                 perchedRaven = actor;
             else if (actor) { actor.SetActive(false); Destroy(actor); }
             actor = null;
@@ -288,9 +289,9 @@ namespace ReddeqsUtilitySorcery.Progression
             return teleportEffects;
         }
 
-        private bool TryTeleportGuide(Player player, Vector3 destination, bool departing)
+        private bool TryTeleportGuide(Player player, Vector3 destination, bool departing, bool stonePerch = false)
         {
-            try { TeleportRaven(player, destination, departing); return true; }
+            try { TeleportRaven(player, destination, departing, stonePerch); return true; }
             catch (Exception error)
             {
                 // A failed optional visual cannot invalidate the selected circle.
@@ -299,25 +300,37 @@ namespace ReddeqsUtilitySorcery.Progression
             }
         }
 
-        private void TeleportRaven(Player player, Vector3 destination, bool departing)
+        private void TeleportRaven(Player player, Vector3 destination, bool departing, bool stonePerch)
         {
             var previous = actor;
             var next = OdinLocalVisual.Create(ravenPrefab, "PrivateGuidingRaven", destination,
-                Face(destination, player.transform.position));
+                Face(destination, player.transform.position), stonePerch);
             if (!next) throw new InvalidOperationException("Private raven could not appear at destination.");
             if (departing && previous)
             {
-                OdinRavenTeleportFx.Play(ravenPrefab, landing, false, EffectsRoot());
+                var priorPresentation=previous.GetComponent<OdinRavenPresentation>();
+                if(!priorPresentation || priorPresentation.LandingReady)
+                    OdinRavenTeleportFx.Play(ravenPrefab, landing, false, EffectsRoot());
                 previous.SetActive(false);
                 Destroy(previous);
             }
             actor = next;
             landing = destination;
-            OdinRavenTeleportFx.Play(ravenPrefab, destination, true, EffectsRoot());
-            ravenCall = OdinRavenCall.Create(actor);
-            OdinRavenCall.Play(ravenCall);
-            callTimer = UnityEngine.Random.Range(5f, 8f);
-            Trace("Raven teleported: " + OdinLocalVisual.DescribeBody(actor));
+            ravenCall=null;
+            callTimer=UnityEngine.Random.Range(5f,8f);
+            var presentation=next.GetComponent<OdinRavenPresentation>();
+            void RevealArrival()
+            {
+                if(!this || !isActiveAndEnabled || !next || !next.activeInHierarchy
+                    || (next!=actor && next!=perchedRaven)) return;
+                OdinRavenTeleportFx.Play(ravenPrefab,destination,true,EffectsRoot());
+                ravenCall=OdinRavenCall.Create(next);
+                OdinRavenCall.Play(ravenCall);
+                callTimer=UnityEngine.Random.Range(5f,8f);
+                Trace("Raven teleported: "+OdinLocalVisual.DescribeBody(next));
+            }
+            if(presentation) presentation.WhenLanded(RevealArrival);
+            else RevealArrival();
         }
 
         private bool TryRouteLanding(Player player, out Vector3 next)
