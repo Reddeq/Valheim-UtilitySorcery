@@ -37,6 +37,7 @@ namespace ReddeqsUtilitySorcery.Input
         private static bool ReadHeld(string name) => Read(name, false);
         private static bool Read(string name, bool down)
         {
+            if (Progression.OdinRitual.BlocksInput) return false;
             var value = down ? ZInput.GetButtonDown(name) : ZInput.GetButton(name);
             var consume = press.Consume(SorceryInput.AllowsGameplayInput, SorceryInput.CapturesInteraction,
                 down, value, ZInput.GetButton(Use) || ZInput.GetButton(JoyUse), Time.frameCount, out var invoke);

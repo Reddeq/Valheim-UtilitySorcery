@@ -114,6 +114,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             var tint = state != null ? state.Color(Time.time) : Color.Lerp(config.Color.Value, reactionFrame.ActiveColor, weight);
             var brightness = effects == null ? 1f : effects.BaseBrightness.Value * (state?.VisualBrightness(Time.time, effects.HoldBrightness.Value) ?? 1f);
             brightness *= Anomalies.AnomalyManager.Resonance(owner, Time.time);
+            brightness *= Progression.OdinRitual.MarkGlow(owner);
             tint *= brightness;
             tint.a *= config.Color.Value.a;
             properties.SetColor(ColorId, tint);

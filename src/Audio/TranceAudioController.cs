@@ -86,7 +86,7 @@ namespace ReddeqsUtilitySorcery.Audio
             var player = Player.m_localPlayer;
             var sight = ambientEnabled.Value && clairvoyanceAudioEnabled.Value
                 && PlayerAuthority.IsWorldReady && PlayerAuthority.IsLocalOwner(player)
-                && !player.IsDead() && !player.IsTeleporting() && ClairvoyanceSession.IsActive(player);
+                && !player.IsDead() && !player.IsTeleporting() && (ClairvoyanceSession.IsActive(player) || OdinRitual.Preview(player));
             var whisperTarget = WhisperTarget(trance, awakening, sight, clairvoyanceWhisper.Value);
             var shouldPlay = whisperTarget > 0f;
             // All three states share a single source, not overlapping loops.
@@ -107,7 +107,7 @@ namespace ReddeqsUtilitySorcery.Audio
             // The awakening is a world encounter: leave footsteps, combat,
             // caws and teleport effects alone. One loop and one music owner
             // serve both modes, so overlapping transitions cannot stack gains.
-            worldBlend = Mathf.MoveTowards(worldBlend, trance ? 1f : 0f, Time.unscaledDeltaTime / transitionSeconds.Value);
+            worldBlend = Mathf.MoveTowards(worldBlend, trance || OdinRitual.Atmosphere ? 1f : 0f, Time.unscaledDeltaTime / transitionSeconds.Value);
             DuckWorld(audio ? audio.m_masterMixer : null, Mathf.SmoothStep(0f, 1f, worldBlend));
             var musicGain = musicFade.Tick(MusicTarget(trance, awakening, musicVolume.Value, sight, clairvoyanceMusic.Value), duration, dt);
             DuckMusic(musicGain);

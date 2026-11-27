@@ -60,7 +60,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 post = camera.GetComponent<PostProcessingBehaviour>();
                 if (!post) post = camera.GetComponentInChildren<PostProcessingBehaviour>();
             }
-            var active = effectEnabled.Value && ClairvoyanceSession.IsActive(player);
+            var active = effectEnabled.Value && (ClairvoyanceSession.IsActive(player) || Progression.OdinRitual.Atmosphere || Progression.OdinRitual.Preview(player));
             blend = Mathf.MoveTowards(blend, active ? 1f : 0f, Time.unscaledDeltaTime / transition.Value);
             if (blend <= 0f) { Restore(); return; }
             if (!post || !post.isActiveAndEnabled || !post.profile)

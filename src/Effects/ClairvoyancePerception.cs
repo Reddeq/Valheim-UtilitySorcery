@@ -104,7 +104,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     categoriesDirty = false;
                     nextScan = 0f;
                 }
-                bool active = ClairvoyanceSession.IsActive(player) && (creatureEnabled.Value || resourceEnabled.Value);
+                bool active = (ClairvoyanceSession.IsActive(player) || OdinRitual.Preview(player)) && (creatureEnabled.Value || resourceEnabled.Value);
                 if (!active && blend <= 0f) return;
                 blend = Mathf.MoveTowards(blend, active ? 1f : 0f, Time.unscaledDeltaTime / FadeSeconds);
                 if (blend <= 0f) { Reset(); return; }

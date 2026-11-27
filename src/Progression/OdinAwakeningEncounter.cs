@@ -21,7 +21,7 @@ namespace ReddeqsUtilitySorcery.Progression
         internal static OdinAwakeningEncounter Current { get; private set; }
         internal static bool IsEncounterActive => Current && Current.isActiveAndEnabled
             && Current.owner && Current.owner == Player.m_localPlayer
-            && Current.actor && Current.journey != null && Current.journey.IsActive;
+            && (Current.ritual?.Running == true || Current.actor && Current.journey != null && Current.journey.IsActive);
         private SorceryAwakeningService awakening;
         private ModConfig config;
         private OdinCircleNetwork circles;
@@ -31,6 +31,10 @@ namespace ReddeqsUtilitySorcery.Progression
         private float exclusionUntil;
         private ManualLogSource log;
         private Player owner;
+        private OdinRitual ritual;
+        private readonly List<Collider> ritualPillars = new List<Collider>();
+        private bool pendingTutorial, tutorialReplay;
+        private float tutorialAt;
         private long world;
         private OdinAwakeningJourney journey;
         private GameObject actor, perchedRaven, overlay;
@@ -110,6 +114,16 @@ namespace ReddeqsUtilitySorcery.Progression
 
             try
             {
+                ritual?.Tick();
+                if (ritual?.Running == true)
+                {
+                    EnsureOverlay(); flash.color = new Color(.82f,.94f,1f,ritual.Flash); return;
+                }
+                if (pendingTutorial && Time.unscaledTime >= tutorialAt)
+                {
+                    pendingTutorial = false;
+                    if (!OdinNativeTutorial.Show(player, config.UseAbility.Value.ToString(), tutorialReplay)) log.LogWarning("Native awakening tutorial unavailable.");
+                }
                 Tick(player);
             }
             catch (Exception error)
@@ -210,7 +224,9 @@ namespace ReddeqsUtilitySorcery.Progression
                     landing = ceremonialCenter;
                     var glow = actor.AddComponent<Light>();
                     glow.type = LightType.Point; glow.color = new Color(0.65f, 0.85f, 1f);
-                    glow.range = 7f; glow.intensity = 0.55f; glow.shadows = LightShadows.None;
+                    glow.range = 7f; glow.intensity = 0.32f; glow.shadows = LightShadows.None;
+                    try { if (ritual == null) ritual = new OdinRitual(transform, log); ritual.Arrive(player, actor, ceremonialCenter, ritualPillars); }
+                    catch (Exception error) { log.LogWarning("Optional ritual presentation unavailable: " + error); ritual?.Dispose(); ritual = null; }
                    
                     return;
                 }
@@ -306,6 +322,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 }
             }
             if (pillars.Count < 3) return false;
+            ritualPillars.Clear(); ritualPillars.AddRange(pillars);
             center = hit.point; return true;
         }
 
@@ -380,7 +397,7 @@ namespace ReddeqsUtilitySorcery.Progression
 
         private bool CanInteract(Player player)
         {
-            if (owner != player || !Ready(player) || journey?.Phase != OdinAwakeningPhase.Odin
+            if (ritual?.Running == true || owner != player || !Ready(player) || journey?.Phase != OdinAwakeningPhase.Odin
                 || !actor || (!testPath && awakening.IsAwakened(player)) || (testPath && !TestAllowed()) || !GameCamera.instance) return false;
             var target = actor.transform.position + Vector3.up * 1.1f;
             var camera = GameCamera.instance.transform;
@@ -396,7 +413,7 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             var current = Current;
             if (!current || !current.CanInteract(player)) return false;
-            try { current.Complete(player); }
+            try { current.BeginRitual(player); }
             catch (Exception error)
             {
                 current.log.LogWarning("Private Odin interaction presentation failed: " + error);
@@ -406,7 +423,20 @@ namespace ReddeqsUtilitySorcery.Progression
             return true;
         }
 
-        private bool Complete(Player player)
+        private void BeginRitual(Player player)
+        {
+            bool replay = testPath;
+            if (ritual != null && ritual.Begin(() => CommitAwakening(player), ClearActor,
+                () => { pendingTutorial = true; tutorialReplay = replay; tutorialAt = Time.unscaledTime + OdinRitual.PreviewDuration; }))
+                return;
+            // Presentation may be unavailable, but the original safe grant remains.
+            if (CommitAwakening(player))
+            {
+                ClearActor(); flashTime=.7f; EnsureOverlay();
+                OdinNativeTutorial.Show(player, config.UseAbility.Value.ToString(), replay);
+            }
+        }
+        private bool CommitAwakening(Player player)
         {
             // A replay never grants another Mark or slot; old characters can receive the missing new gift.
             if (!journey.TryTouchOdin(() => CompleteGrant(testPath, awakening.IsAwakened(player),
@@ -415,13 +445,6 @@ namespace ReddeqsUtilitySorcery.Progression
             if (replay) awakening.GrantMissingClairvoyance(player);
             if (!testPath) SaveTime();
             testPath = false;
-            ClearActor();
-           
-            flashTime = 0.7f;
-            EnsureOverlay();
-            flash.color = new Color(0.82f, 0.94f, 1f, 0.9f);
-            if (!OdinNativeTutorial.Show(player, config.UseAbility.Value.ToString(), replay))
-                log.LogWarning("Native awakening tutorial unavailable.");
             return true;
         }
 
@@ -456,11 +479,13 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         private void CancelEncounter()
         {
+            ritual?.Cancel(); pendingTutorial = false;
             circles?.Cancel(); hasCircle = false;
             ClearActor(); journey?.Reset(); age = 0; retry = RetrySeconds;
         }
         private void ResetCharacter()
         {
+            ritual?.Cancel(); pendingTutorial = false; ritualPillars.Clear();
             if (owner && !testPath && !awakening.IsAwakened(owner)) SaveTime();
             if (owner) OdinNativeTutorial.ClearPending();
             circles?.Cancel(); hasCircle = false; excluded.Clear(); exclusionUntil = 0;
@@ -473,7 +498,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private void OnDisable() => ResetCharacter();
         private void OnDestroy()
         {
-            ResetCharacter();
+            ResetCharacter(); ritual?.Dispose(); ritual = null;
             if (overlay) Destroy(overlay);
             if (Current == this) Current = null;
         }

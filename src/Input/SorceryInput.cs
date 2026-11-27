@@ -49,7 +49,7 @@ namespace ReddeqsUtilitySorcery.Input
         private bool gestureUsesSuspension;
         internal static bool AllowsGameplayInput => current && current.attachedPlayer && current.controller
             && PlayerAuthority.IsLocalOwner(current.attachedPlayer) && PlayerAuthority.IsWorldReady
-            && ZInput.instance != null && Hud.instance && GameCamera.instance && !SorceryUI.GameplayBlocked
+            && ZInput.instance != null && Hud.instance && GameCamera.instance && !SorceryUI.GameplayBlocked && !OdinRitual.BlocksInput
             && !current.attachedPlayer.InPlaceMode() && !Hud.IsPieceSelectionVisible() && !Hud.InRadial()
             && TakeInput(InputManager.Instance, current.useButton);
         internal static bool CapturesScroll => AllowsGameplayInput && current.controller.CapturesScroll;
@@ -107,7 +107,7 @@ namespace ReddeqsUtilitySorcery.Input
             }
 
             // Dedicated servers, menus and transitions have no usable local player/HUD.
-            if (SorceryUI.GameplayBlocked || !localPlayer || !controller || !PlayerAuthority.IsWorldReady
+            if (OdinRitual.BlocksInput || SorceryUI.GameplayBlocked || !localPlayer || !controller || !PlayerAuthority.IsWorldReady
                 || ZInput.instance == null || !Hud.instance || !GameCamera.instance)
             { gesture.Cancel();controller?.CancelQuickThrow();return; }
 
