@@ -30,5 +30,5 @@
   "reddequs_modifier_pull_name": "Pull",
   "reddequs_modifier_pull_description": "Hold Shift and tap the ability key (G by default) while aiming at a hostile creature to draw it toward you and stagger it. Up to 12 m depending on mass, stopping 2 m away; shared 3 s cooldown and 8 s target immunity.",
   "reddequs_ability_clairvoyance_name": "Clairvoyance",
-  "reddequs_ability_clairvoyance_description": "Opens the inner eye. Consumes Concentration on activation and while sustained, pausing regeneration. Press again to deactivate."
+  "reddequs_ability_clairvoyance_description": "Opens the inner eye: reveals hidden anomalies, highlights gatherable resources in gold, and friendly and hostile creatures in green and red even through obstacles. Consumes Concentration on activation and while sustained, pausing regeneration. Press again to deactivate."
 }

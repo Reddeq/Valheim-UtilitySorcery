@@ -37,7 +37,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Clairvoyance
         }
     }
 
-    // Local source of truth for future anomaly visibility; no scanning or highlights yet.
+    // Local source of truth for anomaly visibility and perception highlights.
     internal sealed class ClairvoyanceSession : IAbilitySession
     {
         private readonly AbilityContext context;

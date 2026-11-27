@@ -1,0 +1,318 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using ReddeqsUtilitySorcery.Abilities.Clairvoyance;
+using ReddeqsUtilitySorcery.Core;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace ReddeqsUtilitySorcery.Effects
+{
+    // Presentation only. No cloned characters, material replacement, ZDO writes
+    // or changes to native renderers/animators. One camera and bounded draw lists.
+    internal sealed class ClairvoyancePerception : MonoBehaviour
+    {
+        internal const float ScanInterval = .25f, ResourceRefreshInterval = 1f, FadeSeconds = .4f;
+        internal const int MaximumCreatures = 48, MaximumResources = 96;
+        private static readonly Color Gold = new Color(1f, 210f / 255f, 120f / 255f);
+        private static readonly Color Green = new Color(114f / 255f, 220f / 255f, 160f / 255f);
+        private static readonly Color Red = new Color(239f / 255f, 98f / 255f, 98f / 255f);
+        private static readonly FieldInfo Picked = typeof(Pickable).GetField("m_picked",
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private readonly List<Character> creatureCandidates = new List<Character>();
+        private readonly List<Pickable> resourceCandidates = new List<Pickable>();
+        private Pickable[] loadedResources = Array.Empty<Pickable>();
+        private readonly Dictionary<Character, CreatureVisual> creatures = new Dictionary<Character, CreatureVisual>();
+        private readonly Dictionary<Pickable, ResourceVisual> resources = new Dictionary<Pickable, ResourceVisual>();
+        private readonly HashSet<Character> seenCreatures = new HashSet<Character>();
+        private readonly HashSet<Pickable> seenResources = new HashSet<Pickable>();
+        private readonly List<Character> removedCreatures = new List<Character>();
+        private readonly List<Pickable> removedResources = new List<Pickable>();
+        private readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
+        private ManualLogSource log;
+        private ConfigEntry<bool> creatureEnabled, resourceEnabled;
+        private ConfigEntry<float> creatureRadius, resourceRadius, creatureOpacity, resourceOpacity;
+        private Camera camera;
+        private CommandBuffer silhouettes;
+        private Material friendly, hostile, halo;
+        private Mesh quad;
+        private Texture2D texture;
+        private Player owner;
+        private ZNetScene scene;
+        private float nextScan, nextResourceRefresh, blend;
+        private bool warnedResources;
+        private Vector3 origin;
+
+        private sealed class CreatureVisual
+        {
+            internal Renderer[] Renderers;
+            internal bool Enemy;
+            internal CreatureVisual(Character character)
+            { Renderers = character.GetComponentsInChildren<Renderer>(true); }
+        }
+        private sealed class ResourceVisual
+        {
+            internal Renderer[] Renderers;
+            internal ResourceVisual(Pickable resource)
+            { Renderers = resource.GetComponentsInChildren<Renderer>(true); }
+        }
+
+        internal void Initialize(ConfigFile config, ManualLogSource logger)
+        {
+            log = logger;
+            var section = SorceryConfigSections.ClairvoyanceEffects;
+            creatureEnabled = config.Bind(section, "CreatureHighlights", true, "Show local Clairvoyance creature silhouettes through obstacles.");
+            resourceEnabled = config.Bind(section, "ResourceHighlights", true, "Show local Clairvoyance halos on unharvested gatherable resources.");
+            creatureRadius = Number(config, section, "CreatureRadius", 30f, 5f, 60f, "Creature detection radius in metres.");
+            resourceRadius = Number(config, section, "ResourceRadius", 30f, 5f, 60f, "Gatherable resource detection radius in metres.");
+            creatureOpacity = Number(config, section, "CreatureOpacity", .55f, 0f, 1f, "Creature silhouette opacity.");
+            resourceOpacity = Number(config, section, "ResourceOpacity", .55f, 0f, 1f, "Soft resource halo opacity.");
+        }
+        private static ConfigEntry<float> Number(ConfigFile config, string section, string name, float value, float min, float max, string help) =>
+            config.Bind(section, name, value, new ConfigDescription(help, new AcceptableValueRange<float>(min, max)));
+
+        private void OnEnable() => Camera.onPreCull += Render;
+        private void OnDisable() { Camera.onPreCull -= Render; Reset(); }
+        private void OnDestroy() { Reset(); ReleaseAssets(); }
+        private static bool Valid(Player player) => PlayerAuthority.IsWorldReady && PlayerAuthority.IsLocalOwner(player)
+            && !player.IsDead() && !player.IsTeleporting() && !player.InCutscene() && ZNetScene.instance;
+
+        private void LateUpdate()
+        {
+            if (creatureEnabled == null) return;
+            try
+            {
+                var player = Player.m_localPlayer;
+                if (!Valid(player)) { Reset(); return; }
+                if (owner != player || scene != ZNetScene.instance)
+                { Reset(); owner = player; scene = ZNetScene.instance; }
+
+                bool active = ClairvoyanceSession.IsActive(player) && (creatureEnabled.Value || resourceEnabled.Value);
+                if (!active && blend <= 0f) return;
+                blend = Mathf.MoveTowards(blend, active ? 1f : 0f, Time.unscaledDeltaTime / FadeSeconds);
+                if (blend <= 0f) { Reset(); return; }
+                if (!EnsureAssets()) { enabled = false; return; }
+                var main = Utils.GetMainCamera();
+                if (main != camera) Attach(main);
+                if (!camera) return;
+                if (active && Time.unscaledTime >= nextScan)
+                {
+                    nextScan = Time.unscaledTime + ScanInterval;
+                    Scan(player);
+                }
+            }
+            catch (Exception e) { Fail(e); }
+        }
+
+        private bool EnsureAssets()
+        {
+            if (friendly && hostile && halo && quad && texture) return true;
+            var native = Canvas.GetDefaultCanvasMaterial();
+            if (!native || !native.shader || !native.shader.isSupported)
+            { log.LogWarning("Clairvoyance highlights: native UI shader unavailable."); return false; }
+            friendly = MakeMaterial(native, CompareFunction.Always, "Clairvoyance friendly");
+            hostile = MakeMaterial(native, CompareFunction.Always, "Clairvoyance hostile");
+            halo = MakeMaterial(native, CompareFunction.LessEqual, "Clairvoyance resource");
+            friendly.mainTexture = hostile.mainTexture = Texture2D.whiteTexture;
+            texture = new Texture2D(64, 64, TextureFormat.RGBA32, false) { name = "Clairvoyance soft halo", wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color[64 * 64];
+            for (int y = 0; y < 64; y++)
+            for (int x = 0; x < 64; x++)
+            {
+                float dx = (x - 31.5f) / 31.5f, dy = (y - 31.5f) / 31.5f;
+                float r = Mathf.Sqrt(dx * dx + dy * dy);
+                pixels[y * 64 + x] = new Color(1f, 1f, 1f, Mathf.Pow(Mathf.Clamp01(1f - r), 2f));
+            }
+            texture.SetPixels(pixels); texture.Apply(false, true); halo.mainTexture = texture;
+            quad = new Mesh { name = "Clairvoyance halo quad" };
+            quad.vertices = new[] { new Vector3(-.5f,-.5f,0), new Vector3(-.5f,.5f,0), new Vector3(.5f,.5f,0), new Vector3(.5f,-.5f,0) };
+            quad.uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
+            quad.colors = new[] { Color.white, Color.white, Color.white, Color.white };
+            quad.triangles = new[] { 0,1,2,0,2,3 };
+            quad.RecalculateBounds();
+            return true;
+        }
+        private static Material MakeMaterial(Material native, CompareFunction depth, string name)
+        {
+            var material = new Material(native) { name = name, renderQueue = 3000, color = Color.white };
+            material.SetInt("unity_GUIZTestMode", (int)depth);
+            material.DisableKeyword("UNITY_UI_CLIP_RECT");
+            material.DisableKeyword("UNITY_UI_ALPHACLIP");
+            return material;
+        }
+
+        private void Attach(Camera target)
+        {
+            Detach();
+            if (!target) return;
+            camera = target;
+            silhouettes = new CommandBuffer { name = "Utility Sorcery Clairvoyance silhouettes" };
+            // Draw after the native color grading, so faction colors stay distinct.
+            camera.AddCommandBuffer(CameraEvent.AfterImageEffects, silhouettes);
+        }
+        private void Detach()
+        {
+            if (camera && silhouettes != null) camera.RemoveCommandBuffer(CameraEvent.AfterImageEffects, silhouettes);
+            silhouettes?.Release(); silhouettes = null; camera = null;
+        }
+        private static bool InRange(Vector3 a, Vector3 b, float radius) => (a-b).sqrMagnitude <= radius * radius;
+        private static bool CreatureEligible(Character character, Player player) =>
+            character && character != player && !(character is Player) && character.gameObject.activeInHierarchy && !character.IsDead();
+        private bool ResourceEligible(Pickable resource)
+        {
+            if (!resource || !resource.gameObject.activeInHierarchy || resource.GetComponent<ItemDrop>()) return false;
+            // Do not highlight the harvested bush/stump left by a Pickable.
+            if (Picked == null || Picked.FieldType != typeof(bool))
+            {
+                if (!warnedResources) { warnedResources = true; log.LogWarning("Clairvoyance: native Pickable.m_picked unavailable; gatherable highlights skipped."); }
+                return false;
+            }
+            return !(bool)Picked.GetValue(resource);
+        }
+
+        private void Scan(Player player)
+        {
+            origin = player.transform.position;
+            creatureCandidates.Clear(); seenCreatures.Clear();
+            if (creatureEnabled.Value)
+            {
+                foreach (var character in Character.GetAllCharacters())
+                    if (CreatureEligible(character, player) && InRange(origin, character.transform.position, creatureRadius.Value))
+                        creatureCandidates.Add(character);
+                creatureCandidates.Sort((a,b) => (a.transform.position-origin).sqrMagnitude.CompareTo((b.transform.position-origin).sqrMagnitude));
+                for (int i = 0; i < Math.Min(MaximumCreatures, creatureCandidates.Count); i++)
+                {
+                    var character = creatureCandidates[i];
+                    seenCreatures.Add(character);
+                    if (!creatures.TryGetValue(character, out var item)) creatures.Add(character, item = new CreatureVisual(character));
+                    // Native relationship accounts for faction and taming; no prefab name list.
+                    item.Enemy = !character.IsTamed() && BaseAI.IsEnemy(character, player);
+                }
+            }
+            removedCreatures.Clear();
+            foreach (var pair in creatures) if (!seenCreatures.Contains(pair.Key)) removedCreatures.Add(pair.Key);
+            foreach (var character in removedCreatures) creatures.Remove(character);
+
+            resourceCandidates.Clear(); seenResources.Clear();
+            if (resourceEnabled.Value)
+            {
+                // Pickables without colliders must also be found. Cache the loaded
+                // scene snapshot, then only range-filter it at the faster scan rate.
+                if (Time.unscaledTime >= nextResourceRefresh)
+                {
+                    nextResourceRefresh = Time.unscaledTime + ResourceRefreshInterval;
+                    loadedResources = UnityEngine.Object.FindObjectsByType<Pickable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                }
+                foreach (var resource in loadedResources)
+                    if (resource && InRange(origin, resource.transform.position, resourceRadius.Value) && ResourceEligible(resource))
+                        resourceCandidates.Add(resource);
+                resourceCandidates.Sort((a,b) => (a.transform.position-origin).sqrMagnitude.CompareTo((b.transform.position-origin).sqrMagnitude));
+                for (int i = 0; i < Math.Min(MaximumResources, resourceCandidates.Count); i++)
+                {
+                    var resource = resourceCandidates[i];
+                    seenResources.Add(resource);
+                    if (!resources.ContainsKey(resource)) resources.Add(resource, new ResourceVisual(resource));
+                }
+            }
+            else { loadedResources = Array.Empty<Pickable>(); nextResourceRefresh = 0; }
+            removedResources.Clear();
+            foreach (var pair in resources) if (!seenResources.Contains(pair.Key)) removedResources.Add(pair.Key);
+            foreach (var resource in removedResources) resources.Remove(resource);
+        }
+
+        private static bool Renderable(Renderer renderer) => renderer && renderer.enabled
+            && !renderer.forceRenderingOff && renderer.gameObject.activeInHierarchy
+            && (renderer is MeshRenderer || renderer is SkinnedMeshRenderer);
+        private static Mesh SourceMesh(Renderer renderer) =>
+            renderer is SkinnedMeshRenderer skin ? skin.sharedMesh : renderer.GetComponent<MeshFilter>()?.sharedMesh;
+        private static bool OwnsRenderer(Transform root, Transform child)
+        {
+            for (var node = child; node; node = node.parent)
+            {
+                if (node == root) return true;
+                if (node.GetComponent<Character>() || node.GetComponent<ItemDrop>() || node.GetComponent<ZNetView>()) return false;
+            }
+            return false;
+        }
+        private static Color WithAlpha(Color color, float alpha) { color.a = alpha; return color; }
+
+        private void Render(Camera current)
+        {
+            if (silhouettes == null || current != camera) return;
+            silhouettes.Clear();
+            if (!isActiveAndEnabled || !Valid(owner) || scene != ZNetScene.instance || blend <= 0f) return;
+            try
+            {
+                var strength = Mathf.SmoothStep(0f, 1f, blend);
+                friendly.color = WithAlpha(Green, strength * creatureOpacity.Value);
+                hostile.color = WithAlpha(Red, strength * creatureOpacity.Value);
+                var playerPosition = owner.transform.position;
+                if (creatureEnabled.Value && creatureOpacity.Value > 0f)
+                {
+                    // DrawRenderer uses the native animated skin; there is no CPU
+                    // BakeMesh each frame. Deliberately do not require isVisible:
+                    // occluded creatures are precisely the targets of this pass.
+                    silhouettes.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
+                    foreach (var pair in creatures)
+                    {
+                        if (!CreatureEligible(pair.Key, owner) || !InRange(playerPosition, pair.Key.transform.position, creatureRadius.Value)) continue;
+                        var material = pair.Value.Enemy ? hostile : friendly;
+                        foreach (var renderer in pair.Value.Renderers)
+                        {
+                            if (!Renderable(renderer) || !OwnsRenderer(pair.Key.transform, renderer.transform)) continue;
+                            var mesh = SourceMesh(renderer);
+                            if (!mesh) continue;
+                            for (int i = 0; i < mesh.subMeshCount; i++) silhouettes.DrawRenderer(renderer, material, i, 0);
+                        }
+                    }
+                }
+                if (!resourceEnabled.Value || resourceOpacity.Value <= 0f) return;
+                foreach (var pair in resources)
+                {
+                    if (!ResourceEligible(pair.Key) || !InRange(playerPosition, pair.Key.transform.position, resourceRadius.Value)) continue;
+                    bool found = false;
+                    Bounds bounds = default;
+                    foreach (var renderer in pair.Value.Renderers)
+                    {
+                        if (!Renderable(renderer) || !OwnsRenderer(pair.Key.transform, renderer.transform)) continue;
+                        if (!found) { bounds = renderer.bounds; found = true; }
+                        else bounds.Encapsulate(renderer.bounds);
+                    }
+                    if (!found) continue;
+                    // Soft camera-facing halo, depth-tested against the ordinary
+                    // world. Keep it around the resource, not in front of walls.
+                    float size = Mathf.Clamp(Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z) * 1.65f, .65f, 3f);
+                    properties.SetColor("_Color", WithAlpha(Gold, resourceOpacity.Value * strength));
+                    var matrix = Matrix4x4.TRS(bounds.center, current.transform.rotation, new Vector3(size,size,1f));
+                    Graphics.DrawMesh(quad, matrix, halo, pair.Key.gameObject.layer, current, 0, properties,
+                        ShadowCastingMode.Off, false, null, LightProbeUsage.Off);
+                }
+            }
+            catch (Exception e) { Fail(e); }
+        }
+
+        private void Reset()
+        {
+            Detach(); creatures.Clear(); resources.Clear(); creatureCandidates.Clear(); resourceCandidates.Clear();
+            seenCreatures.Clear(); seenResources.Clear(); removedCreatures.Clear(); removedResources.Clear();
+            loadedResources = Array.Empty<Pickable>(); owner = null; scene = null;
+            nextScan = nextResourceRefresh = blend = 0f;
+        }
+        private void ReleaseAssets()
+        {
+            if (friendly) Destroy(friendly);
+            if (hostile) Destroy(hostile);
+            if (halo) Destroy(halo);
+            if (quad) Destroy(quad);
+            if (texture) Destroy(texture);
+            friendly = hostile = halo = null; quad = null; texture = null;
+        }
+        private void Fail(Exception error)
+        {
+            log?.LogWarning("Clairvoyance perception disabled after presentation failure: " + error);
+            enabled = false; Reset(); ReleaseAssets();
+        }
+    }
+}
