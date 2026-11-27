@@ -45,7 +45,11 @@ namespace ReddeqsUtilitySorcery.Progression
         private float departureProgress=-1f;
         private bool splitCaptured;
         internal static float SlipAmplitude(float intensity) => .09f+.25f*Mathf.Clamp01(intensity);
-        internal static float ShadowSpread(float progress) => .12f+1.15f*Mathf.Clamp01(progress);
+        internal static float ShadowSpread(float progress)
+        {
+            float t=Mathf.Clamp01(progress);
+            return .12f+1.45f*t*t;
+        }
         internal static float ShadowOpacity(float progress)
         {
             if(progress>=1f) return 0f;
@@ -352,14 +356,14 @@ namespace ReddeqsUtilitySorcery.Progression
                 splitCaptured=true;
             }
             float spread=ShadowSpread(progress);
-            float motion=age*24f;
+            float motion=age*38f;
             // Not a radial explosion: irregular staggered lateral/upward slips,
             // as if multiple unstable versions of the same being coexist.
             transform.position=anchorPosition+anchorRotation*new Vector3(
                 Mathf.Sin(motion*1.3f)*spread*.30f,Mathf.Sin(motion*.81f)*spread*.15f,
                 Mathf.Cos(motion*.71f)*spread*.14f);
             transform.rotation=anchorRotation*Quaternion.Euler(0f,Mathf.Sin(motion)*12f*progress,0f);
-            ApplyBody(1f-progress*.65f,.4f,1f);
+            ApplyBody(1f-progress*.42f,.4f,1f);
             for(int i=0;i<shadows.Count;i++)
             {
                 var shadow=shadows[i];
@@ -372,7 +376,10 @@ namespace ReddeqsUtilitySorcery.Progression
                     Mathf.Sin(seed+motion*.65f)*spread*.38f);
                 shadow.Root.localRotation=Quaternion.Euler(
                     Mathf.Sin(seed+motion)*4f,side*(4f+i*2f)+jitter*9f,Mathf.Cos(seed+motion*.9f)*5f);
-                float alpha=ShadowOpacity(progress)*(.65f+.35f*Mathf.Sin(seed+motion*1.1f)*Mathf.Sin(seed+motion*1.1f));
+                // Fade the copies in quickly, then retain their density up to
+                // the impact. Stagger activation over the first fraction of the rise.
+                float reveal=Mathf.Clamp01((progress-i*.035f)/.14f);
+                float alpha=reveal*ShadowOpacity(progress)*(.65f+.35f*Mathf.Sin(seed+motion*1.1f)*Mathf.Sin(seed+motion*1.1f));
                 shadowBlock.SetColor("_Color",new Color(.38f,.58f,.72f,alpha));
                 shadowBlock.SetColor("_EmissionColor",new Color(.035f,.065f,.095f)*alpha);
                 foreach(var renderer in shadow.Renderers) renderer.SetPropertyBlock(shadowBlock);

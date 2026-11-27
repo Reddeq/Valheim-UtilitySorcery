@@ -90,11 +90,17 @@ internal static class OdinEncounterChecks
         check(OdinSpectralPresence.SlipAmplitude(.38f)>.15f
             && OdinSpectralPresence.SlipAmplitude(1f)>.3f,
             "spectral movement has pronounced displacement");
-        check(OdinRitual.DepartureProgress(0f,2.3f)==0f
-            && OdinRitual.DepartureProgress(1.15f,2.3f)==.5f
-            && OdinRitual.DepartureProgress(2.3f,2.3f)==1f
-            && OdinRitual.DepartureProgress(3f,4.46f)<1f,
-            "departure timing follows the actual clip duration");
+        float impact=OdinRitual.DepartureImpactTime(2.3f,1f);
+        check(impact==OdinRitual.DepartureImpactOffset && impact<.5f
+            && OdinRitual.DepartureProgress(0f,impact)==0f
+            && OdinRitual.DepartureProgress(impact*.5f,impact)==.5f
+            && OdinRitual.DepartureProgress(impact,impact)==1f
+            && OdinRitual.DepartureProgress(2.3f,impact)==1f,
+            "departure cuts on the internal impact cue, not the end of the reverb tail");
+        check(OdinRitual.DepartureImpactTime(4.46f,1f)==impact
+            && OdinRitual.DepartureImpactTime(2.3f,2f)==impact*.5f
+            && OdinRitual.DepartureImpactTime(.2f,1f)==.2f,
+            "impact cue is independent of tail length, respects pitch and clamps to short clips");
         check(OdinSpectralPresence.EchoEnvelope(0f)==1f
             && OdinSpectralPresence.EchoEnvelope(.1f)<1f
             && OdinSpectralPresence.EchoEnvelope(.5f)==0f, "spectral echoes fade rather than blink off");

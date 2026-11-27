@@ -28,14 +28,19 @@ namespace ReddeqsUtilitySorcery.Progression
         // Camera and runes ease out during the final part of the sound;
         // only Odin and his shadows disappear on the hard cut.
         private float PresentationRemaining => departed ? EffectiveDuration-elapsed
-            : departureSoundPlayed ? Mathf.Max(Duration-elapsed,departureLength-departureElapsed+.12f)
             : Mathf.Max(1.6f,Duration-elapsed);
         private float PresentationFade => running ? Mathf.Clamp01(PresentationRemaining/1.6f) : 1f;
         private float AtmosphereEnvelope => recovering ? AtmosphereReturnWeight(recoveryAge)
             : running && departed ? AtmosphereReturnWeight(elapsed-actualDepartureAt) : 1f;
         private float EffectiveDuration => departed?Mathf.Max(Duration,actualDepartureAt+.12f):Duration;
         internal const float DepartureSoundAt=4.65f;
-        internal static float DepartureProgress(float played,float length) => Mathf.Clamp01(played/Mathf.Max(.05f,length));
+        // Cue within the prepared AudioPapkin WAV (not the reverb tail).
+        // The onset of the main low-frequency impact is near 0.34–0.35 s.
+        internal const float DepartureImpactOffset=.345f;
+        internal static float DepartureImpactTime(float clipLength,float pitch)
+            => Mathf.Min(DepartureImpactOffset,Mathf.Max(.05f,clipLength))/Mathf.Max(.01f,Mathf.Abs(pitch));
+        internal static float DepartureProgress(float played,float impactTime)
+            => Mathf.Clamp01(played/Mathf.Max(.05f,impactTime));
         internal static float AtmosphereReturnWeight(float age)
         {
             float t=Mathf.Clamp01(age/AtmosphereReturnDuration);
@@ -91,7 +96,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private readonly Material runeMaterial;
         private readonly AudioSource drone, accent, riser, departureSound;
         private bool riserPlayed, departureSoundPlayed;
-        private float departureLength, departureElapsed, actualDepartureAt;
+        private float departureImpactTime, departureElapsed, actualDepartureAt, departureStartedAt;
         private double departureDspStart;
         private ParticleSystem mist, energy, smoke;
         private Player player;
@@ -343,7 +348,7 @@ namespace ReddeqsUtilitySorcery.Progression
             if(!present || running || !Valid()) return false;
             commit=grant; depart=removeActor; finish=completed; running=true;
             elapsed=0; granted=departed=damaged=false; riserPlayed=departureSoundPlayed=false;
-            departureLength=departureElapsed=actualDepartureAt=0f; departureDspStart=0;
+            departureImpactTime=departureElapsed=actualDepartureAt=departureStartedAt=0f; departureDspStart=0;
             startPosition=player.transform.position;
             log.LogInfo("[OdinRitual] Started seven-second ceremony.");
             player.GetComponent<Abilities.AbilityController>()?.ReleaseForTrance();
@@ -411,27 +416,39 @@ namespace ReddeqsUtilitySorcery.Progression
                 if(granted && !departureSoundPlayed && elapsed>=DepartureSoundAt)
                 {
                     departureSoundPlayed=true;
-                    departureLength=departureSound && departureSound.clip
-                        ? departureSound.clip.length/Mathf.Max(.01f,Mathf.Abs(departureSound.pitch)) : 1.15f;
+                    departureStartedAt=elapsed;
+                    bool hasSound=departureSound && departureSound.clip;
+                    departureImpactTime=hasSound
+                        ? DepartureImpactTime(departureSound.clip.length,departureSound.pitch)
+                        : DepartureImpactOffset;
                     departureDspStart=AudioSettings.dspTime;
-                    PlayOneShot(departureSound,.65f);
+                    if(hasSound)
+                    {
+                        Route(departureSound); departureSound.volume=.65f;
+                        // Schedule against the same DSP clock used by the visuals.
+                        departureDspStart+=.06;
+                        departureSound.PlayScheduled(departureDspStart);
+                    }
                 }
                 if(departureSoundPlayed && !departed)
                 {
-                    // Follow the actual audio clock, not the old fixed 5s
-                    // animation deadline. Fallback works without a WAV.
-                    departureElapsed=(float)Math.Max(0,AudioSettings.dspTime-departureDspStart);
-                    if(!departureSound || !departureSound.clip)
-                        departureElapsed=Mathf.Max(departureElapsed,elapsed-DepartureSoundAt);
-                    float progress=DepartureProgress(departureElapsed,departureLength);
-                    if(presence) presence.SetRitualPhase(true,elapsed,progress);
-                    bool ended=progress>=1f ||
-                        (departureElapsed>.12f && departureSound && departureSound.clip && !departureSound.isPlaying && !AudioListener.pause);
-                    if(ended)
+                    // Track the impact cue, not the clip end. Let the sound tail
+                    // continue after the local actor and all its shadows are gone.
+                    bool hasSound=departureSound && departureSound.clip;
+                    float played=hasSound
+                        ? (float)(AudioSettings.dspTime-departureDspStart)
+                        : elapsed-departureStartedAt;
+                    departureElapsed=Mathf.Max(0f,played);
+                    if(played>=0f)
+                    {
+                        float progress=DepartureProgress(departureElapsed,departureImpactTime);
+                        if(presence) presence.SetRitualPhase(true,elapsed,progress);
+                    }
+                    if(played>=departureImpactTime)
                     {
                         actualDepartureAt=elapsed;
                         departed=true; depart?.Invoke();
-                        log.LogInfo("[OdinRitual] Odin departed at end of departure sound.");
+                        log.LogInfo("[OdinRitual] Odin departed on sound impact at "+departureElapsed.ToString("F3")+"s; tail left playing.");
                     }
                 }
                 if(departed && elapsed>=EffectiveDuration)
@@ -663,7 +680,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 if(drone) drone.Stop();
                 particles.Release(mist); mist=null;
             }
-            if(accent) accent.Stop(); if(riser) riser.Stop(); if(departureSound) departureSound.Stop();
+            if(accent) accent.Stop(); if(riser) riser.Stop();
+            if(!preserveAtmosphere && departureSound) departureSound.Stop();
             particles.Release(energy); particles.Release(smoke); particles.Release(spectralAsh);
             energy=smoke=spectralAsh=null; presence=null;
             foreach(var rune in runes) if(rune.Root) { rune.Root.SetActive(false); UnityEngine.Object.Destroy(rune.Root); }
