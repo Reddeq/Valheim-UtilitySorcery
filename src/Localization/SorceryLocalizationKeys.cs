@@ -122,6 +122,17 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class UI
         {
+            public const string PerceptionFood = "$reddequs_ui_perception_food";
+            public const string PerceptionAlchemy = "$reddequs_ui_perception_alchemy";
+            public const string PerceptionCrops = "$reddequs_ui_perception_crops";
+            public const string PerceptionMaterials = "$reddequs_ui_perception_materials";
+            public const string PerceptionMinerals = "$reddequs_ui_perception_minerals";
+            public const string PerceptionSpecial = "$reddequs_ui_perception_special";
+            public const string PerceptionFriendly = "$reddequs_ui_perception_friendly";
+            public const string PerceptionHostile = "$reddequs_ui_perception_hostile";
+            public const string PerceptionHeading = "$reddequs_ui_perception_heading";
+            public const string PerceptionAll = "$reddequs_ui_perception_all";
+            public const string PerceptionNone = "$reddequs_ui_perception_none";
             public const string AnomalyDetectorBoth = "$reddequs_ui_anomaly_detector_both";
             public const string AnomalyDetectorVisual = "$reddequs_ui_anomaly_detector_visual";
             public const string AnomalyDetectorAudio = "$reddequs_ui_anomaly_detector_audio";

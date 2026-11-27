@@ -405,6 +405,28 @@ namespace ReddeqsUtilitySorcery.UI
                 else if (parameter == null && learnedAbility)
                     info.Action(SorceryLocalizationKeys.UI.TranceAssign,
                         () => BeginAbilityAssignment(abilityId), data.slots.Count > 0);
+                if (learnedAbility && parameter == null && abilityId == AbilityIds.Clairvoyance)
+                {
+                    info.Separator();
+                    info.Label(SorceryLocalizationKeys.UI.PerceptionHeading, 21);
+                    var mask = Effects.ClairvoyanceCategories.Mask(data.perceptionCategories);
+                    foreach (var category in Effects.ClairvoyanceCategories.Ordered)
+                    {
+                        var bit = (int)category;
+                        info.PerceptionToggle(Effects.ClairvoyanceCategories.Label(category),
+                            Effects.ClairvoyanceCategories.Includes(mask, category), Effects.ClairvoyanceCategories.Tint(category),
+                            selected => persistence.Update(owner, saved =>
+                            {
+                                int previous = Effects.ClairvoyanceCategories.Mask(saved.perceptionCategories);
+                                saved.perceptionCategories = selected ? previous | bit : previous & ~bit;
+                                return true;
+                            }));
+                    }
+                    info.DetailAction(SorceryLocalizationKeys.UI.PerceptionAll, () => persistence.Update(owner, saved =>
+                    { saved.perceptionCategories = Effects.ClairvoyanceCategories.All; return true; }));
+                    info.DetailAction(SorceryLocalizationKeys.UI.PerceptionNone, () => persistence.Update(owner, saved =>
+                    { saved.perceptionCategories = 0; return true; }));
+                }
                 if (CanManageProgression)
                 {
                     info.Separator(); info.Label(SorceryLocalizationKeys.UI.ProgressionDebugMode, 17);

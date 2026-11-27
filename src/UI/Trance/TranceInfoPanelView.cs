@@ -186,6 +186,26 @@ namespace ReddeqsUtilitySorcery.UI
             var rect = button.GetComponent<RectTransform>(); rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1);
             rect.anchoredPosition = new Vector2(0, -y); y += 56;
         }
+        internal void PerceptionToggle(string token, bool value, Color color, Action<bool> changed)
+        {
+            var row = TranceWidgets.Rect("PerceptionCategory", details, Vector2.zero, new Vector2(400, 40));
+            row.anchorMin = row.anchorMax = row.pivot = new Vector2(.5f, 1f);
+            row.anchoredPosition = new Vector2(0, -y); y += 46;
+            var hit = row.gameObject.AddComponent<Image>(); hit.color = Color.clear; hit.raycastTarget = true;
+            var box = TranceWidgets.Image("Checkbox", row, new Vector2(-180, -20), new Vector2(24, 24), null, new Color(.3f,.3f,.3f,.55f));
+            var check = TranceWidgets.Image("Checked", box.transform, Vector2.zero, new Vector2(14,14), null, color);
+            var label = TranceWidgets.Text(row, token, 19, TranceWidgets.Ink);
+            label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(.5f,.5f);
+            label.rectTransform.anchoredPosition = new Vector2(3,0);
+            label.rectTransform.sizeDelta = new Vector2(320,40);
+            label.alignment = TextAnchor.MiddleLeft; StyleText(label);
+            TranceWidgets.Image("CategoryColor", row, new Vector2(178,-20), new Vector2(16,16), null, color).raycastTarget = false;
+            var toggle = row.gameObject.AddComponent<Toggle>();
+            toggle.targetGraphic = hit; toggle.graphic = check;
+            toggle.navigation = new Navigation { mode = Navigation.Mode.None };
+            toggle.isOn = value; toggle.onValueChanged.AddListener(v => invoke(() => changed(v)));
+        }
+
         internal void VisibilityToggle(string token, bool value, Action<bool> changed, bool enabled)
         {
             var row = TranceWidgets.Rect("MarkVisibility", actions, Vector2.zero, new Vector2(400, 44));

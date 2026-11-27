@@ -212,7 +212,7 @@ namespace ReddeqsUtilitySorcery
                     clairvoyanceScreen = gameObject.AddComponent<Effects.ClairvoyanceScreenEffects>();
                     clairvoyanceScreen.Initialize(Config, Logger);
                     clairvoyancePerception = gameObject.AddComponent<Effects.ClairvoyancePerception>();
-                    clairvoyancePerception.Initialize(Config, Logger);
+                    clairvoyancePerception.Initialize(Config, Logger, progression);
                     input = gameObject.AddComponent<SorceryInput>();
                     input.Initialize(config, abilities, skills, awakening, progression, sorceryUI, Logger);
                     odinEncounter = gameObject.AddComponent<OdinAwakeningEncounter>();

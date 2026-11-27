@@ -137,5 +137,16 @@
   "reddequs_ui_anomaly_detector_both": "Anomaly detector: On",
   "reddequs_ui_anomaly_detector_visual": "Anomaly detector: Visual only",
   "reddequs_ui_anomaly_detector_audio": "Anomaly detector: Audio only",
-  "reddequs_ui_anomaly_detector_off": "Anomaly detector: Off"
+  "reddequs_ui_anomaly_detector_off": "Anomaly detector: Off",
+  "reddequs_ui_perception_food": "Food",
+  "reddequs_ui_perception_alchemy": "Alchemy ingredients",
+  "reddequs_ui_perception_crops": "Crops",
+  "reddequs_ui_perception_materials": "Basic materials",
+  "reddequs_ui_perception_minerals": "Ores and minerals",
+  "reddequs_ui_perception_special": "Special resources",
+  "reddequs_ui_perception_friendly": "Peaceful creatures",
+  "reddequs_ui_perception_hostile": "Hostile creatures",
+  "reddequs_ui_perception_heading": "Perception filters",
+  "reddequs_ui_perception_all": "Enable all",
+  "reddequs_ui_perception_none": "Disable all"
 }

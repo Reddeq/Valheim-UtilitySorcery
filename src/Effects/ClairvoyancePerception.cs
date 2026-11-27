@@ -5,6 +5,7 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Abilities.Clairvoyance;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Progression;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -16,22 +17,22 @@ namespace ReddeqsUtilitySorcery.Effects
     {
         internal const float ScanInterval = .25f, ResourceRefreshInterval = 1f, FadeSeconds = .4f;
         internal const int MaximumCreatures = 48, MaximumResources = 96;
-        private static readonly Color Gold = new Color(1f, 210f / 255f, 120f / 255f);
-        private static readonly Color Green = new Color(114f / 255f, 220f / 255f, 160f / 255f);
-        private static readonly Color Red = new Color(239f / 255f, 98f / 255f, 98f / 255f);
         private static readonly FieldInfo Picked = typeof(Pickable).GetField("m_picked",
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         private readonly List<Character> creatureCandidates = new List<Character>();
-        private readonly List<Pickable> resourceCandidates = new List<Pickable>();
-        private Pickable[] loadedResources = Array.Empty<Pickable>();
+        private readonly List<GameObject> resourceCandidates = new List<GameObject>();
+        private readonly List<GameObject> loadedResources = new List<GameObject>();
         private readonly Dictionary<Character, CreatureVisual> creatures = new Dictionary<Character, CreatureVisual>();
-        private readonly Dictionary<Pickable, ResourceVisual> resources = new Dictionary<Pickable, ResourceVisual>();
+        private readonly Dictionary<GameObject, ResourceVisual> resources = new Dictionary<GameObject, ResourceVisual>();
         private readonly HashSet<Character> seenCreatures = new HashSet<Character>();
-        private readonly HashSet<Pickable> seenResources = new HashSet<Pickable>();
+        private readonly HashSet<GameObject> seenResources = new HashSet<GameObject>();
         private readonly List<Character> removedCreatures = new List<Character>();
-        private readonly List<Pickable> removedResources = new List<Pickable>();
+        private readonly List<GameObject> removedResources = new List<GameObject>();
         private readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
         private ManualLogSource log;
+        private SorceryPersistence persistence;
+        private int categoryMask = ClairvoyanceCategories.Default;
+        private bool categoriesDirty = true;
         private ConfigEntry<bool> creatureEnabled, resourceEnabled;
         private ConfigEntry<float> creatureRadius, resourceRadius, creatureOpacity, resourceOpacity;
         private Camera camera;
@@ -60,13 +61,15 @@ namespace ReddeqsUtilitySorcery.Effects
         private sealed class ResourceVisual
         {
             internal Renderer[] Renderers;
-            internal ResourceVisual(Pickable resource)
-            { Renderers = CollectRenderers(resource.transform); }
+            internal readonly PerceptionCategory Category;
+            internal readonly Pickable Pickable;
+            internal ResourceVisual(GameObject resource)
+            { Category = ClairvoyanceCategories.Classify(resource.name); Pickable = resource.GetComponent<Pickable>(); Renderers = CollectRenderers(resource.transform); }
         }
 
-        internal void Initialize(ConfigFile config, ManualLogSource logger)
+        internal void Initialize(ConfigFile config, ManualLogSource logger, SorceryPersistence state)
         {
-            log = logger;
+            log = logger; persistence = state; persistence.Changed += OnProgressionChanged;
             var section = SorceryConfigSections.ClairvoyanceEffects;
             creatureEnabled = config.Bind(section, "CreatureHighlights", true, "Show local Clairvoyance creature silhouettes through obstacles.");
             resourceEnabled = config.Bind(section, "ResourceHighlights", true, "Show local Clairvoyance halos on unharvested gatherable resources.");
@@ -80,7 +83,8 @@ namespace ReddeqsUtilitySorcery.Effects
 
         private void OnEnable() => Camera.onPreCull += Render;
         private void OnDisable() { Camera.onPreCull -= Render; Reset(); }
-        private void OnDestroy() { Reset(); ReleaseAssets(); }
+        private void OnDestroy() { if (persistence != null) persistence.Changed -= OnProgressionChanged; Reset(); ReleaseAssets(); }
+        private void OnProgressionChanged(Player player) { if (player == owner) categoriesDirty = true; }
         private static bool Valid(Player player) => PlayerAuthority.IsWorldReady && PlayerAuthority.IsLocalOwner(player)
             && !player.IsDead() && !player.IsTeleporting() && !player.InCutscene() && ZNetScene.instance;
 
@@ -94,6 +98,12 @@ namespace ReddeqsUtilitySorcery.Effects
                 if (owner != player || scene != ZNetScene.instance)
                 { Reset(); owner = player; scene = ZNetScene.instance; }
 
+                if (categoriesDirty)
+                {
+                    categoryMask = ClairvoyanceCategories.Mask(persistence.Snapshot(player)?.perceptionCategories);
+                    categoriesDirty = false;
+                    nextScan = 0f;
+                }
                 bool active = ClairvoyanceSession.IsActive(player) && (creatureEnabled.Value || resourceEnabled.Value);
                 if (!active && blend <= 0f) return;
                 blend = Mathf.MoveTowards(blend, active ? 1f : 0f, Time.unscaledDeltaTime / FadeSeconds);
@@ -165,16 +175,17 @@ namespace ReddeqsUtilitySorcery.Effects
         private static bool InRange(Vector3 a, Vector3 b, float radius) => (a-b).sqrMagnitude <= radius * radius;
         private static bool CreatureEligible(Character character, Player player) =>
             character && character != player && !(character is Player) && character.gameObject.activeInHierarchy && !character.IsDead();
-        private bool ResourceEligible(Pickable resource)
+        private bool ResourceEligible(GameObject resource, Pickable pickable)
         {
-            if (!resource || !resource.gameObject.activeInHierarchy || resource.GetComponent<ItemDrop>()) return false;
+            if (!resource || !resource.activeInHierarchy) return false;
+            if (!pickable) return true; // explicit natural non-Pickable catalog only
             // Do not highlight the harvested bush/stump left by a Pickable.
             if (Picked == null || Picked.FieldType != typeof(bool))
             {
                 if (!warnedResources) { warnedResources = true; log.LogWarning("Clairvoyance: native Pickable.m_picked unavailable; gatherable highlights skipped."); }
                 return false;
             }
-            return !(bool)Picked.GetValue(resource);
+            return !(bool)Picked.GetValue(pickable);
         }
 
         private void Scan(Player player)
@@ -185,7 +196,10 @@ namespace ReddeqsUtilitySorcery.Effects
             {
                 foreach (var character in Character.GetAllCharacters())
                     if (CreatureEligible(character, player) && InRange(origin, character.transform.position, creatureRadius.Value))
-                        creatureCandidates.Add(character);
+                    {
+                        bool enemy = IsThreat(character.IsTamed(), character.GetBaseAI() is AnimalAI, BaseAI.IsEnemy(character, player));
+                        if (ClairvoyanceCategories.Includes(categoryMask, enemy ? PerceptionCategory.Hostile : PerceptionCategory.Friendly)) creatureCandidates.Add(character);
+                    }
                 creatureCandidates.Sort((a,b) => (a.transform.position-origin).sqrMagnitude.CompareTo((b.transform.position-origin).sqrMagnitude));
                 for (int i = 0; i < Math.Min(MaximumCreatures, creatureCandidates.Count); i++)
                 {
@@ -211,10 +225,22 @@ namespace ReddeqsUtilitySorcery.Effects
                 if (Time.unscaledTime >= nextResourceRefresh)
                 {
                     nextResourceRefresh = Time.unscaledTime + ResourceRefreshInterval;
-                    loadedResources = UnityEngine.Object.FindObjectsByType<Pickable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                    loadedResources.Clear();
+                    // Scan only loaded native resource objects, including wild
+                    // hives and mineral deposits without a Pickable component.
+                    foreach (var view in UnityEngine.Object.FindObjectsByType<ZNetView>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                    {
+                        if (!view || !view.IsValid()) continue;
+                        var obj = view.gameObject;
+                        if (ClairvoyanceCategories.Classify(obj.name) == PerceptionCategory.None
+                            || obj.GetComponent<ItemDrop>() || obj.GetComponent<Piece>()) continue;
+                        loadedResources.Add(obj);
+                    }
                 }
                 foreach (var resource in loadedResources)
-                    if (resource && InRange(origin, resource.transform.position, resourceRadius.Value) && ResourceEligible(resource))
+                    if (resource && InRange(origin, resource.transform.position, resourceRadius.Value)
+                        && ClairvoyanceCategories.Includes(categoryMask, ClairvoyanceCategories.Classify(resource.name))
+                        && ResourceEligible(resource, resource.GetComponent<Pickable>()))
                         resourceCandidates.Add(resource);
                 resourceCandidates.Sort((a,b) => (a.transform.position-origin).sqrMagnitude.CompareTo((b.transform.position-origin).sqrMagnitude));
                 for (int i = 0; i < Math.Min(MaximumResources, resourceCandidates.Count); i++)
@@ -224,7 +250,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     if (!resources.ContainsKey(resource)) resources.Add(resource, new ResourceVisual(resource));
                 }
             }
-            else { loadedResources = Array.Empty<Pickable>(); nextResourceRefresh = 0; }
+            else { loadedResources.Clear(); nextResourceRefresh = 0; }
             removedResources.Clear();
             foreach (var pair in resources) if (!seenResources.Contains(pair.Key)) removedResources.Add(pair.Key);
             foreach (var resource in removedResources) resources.Remove(resource);
@@ -279,8 +305,8 @@ namespace ReddeqsUtilitySorcery.Effects
             try
             {
                 var strength = Mathf.SmoothStep(0f, 1f, blend);
-                friendly.color = WithAlpha(Green, strength * creatureOpacity.Value);
-                hostile.color = WithAlpha(Red, strength * creatureOpacity.Value);
+                friendly.color = WithAlpha(ClairvoyanceCategories.Tint(PerceptionCategory.Friendly), strength * ClairvoyanceCategories.Opacity(creatureOpacity.Value, true));
+                hostile.color = WithAlpha(ClairvoyanceCategories.Tint(PerceptionCategory.Hostile), strength * ClairvoyanceCategories.Opacity(creatureOpacity.Value, true));
                 var playerPosition = owner.transform.position;
                 if (creatureEnabled.Value && creatureOpacity.Value > 0f)
                 {
@@ -291,6 +317,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     foreach (var pair in creatures)
                     {
                         if (!CreatureEligible(pair.Key, owner) || !InRange(playerPosition, pair.Key.transform.position, creatureRadius.Value)) continue;
+                        if (!ClairvoyanceCategories.Includes(categoryMask, pair.Value.Enemy ? PerceptionCategory.Hostile : PerceptionCategory.Friendly)) continue;
                         var material = pair.Value.Enemy ? hostile : friendly;
                         foreach (var renderer in pair.Value.Renderers)
                         {
@@ -305,7 +332,8 @@ namespace ReddeqsUtilitySorcery.Effects
                 if (!resourceEnabled.Value || resourceOpacity.Value <= 0f) return;
                 foreach (var pair in resources)
                 {
-                    if (!ResourceEligible(pair.Key) || !InRange(playerPosition, pair.Key.transform.position, resourceRadius.Value)) continue;
+                    if (!ClairvoyanceCategories.Includes(categoryMask, pair.Value.Category)
+                        || !ResourceEligible(pair.Key, pair.Value.Pickable) || !InRange(playerPosition, pair.Key.transform.position, resourceRadius.Value)) continue;
                     bool found = false;
                     Bounds bounds = default;
                     foreach (var renderer in pair.Value.Renderers)
@@ -318,9 +346,9 @@ namespace ReddeqsUtilitySorcery.Effects
                     // Soft camera-facing halo, depth-tested against the ordinary
                     // world. Keep it around the resource, not in front of walls.
                     float size = Mathf.Clamp(Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z) * 1.9f, .8f, 3f);
-                    properties.SetColor("_Color", WithAlpha(Gold, resourceOpacity.Value * strength));
+                    properties.SetColor("_Color", WithAlpha(ClairvoyanceCategories.Tint(pair.Value.Category), ClairvoyanceCategories.Opacity(resourceOpacity.Value, false) * strength));
                     var matrix = Matrix4x4.TRS(bounds.center, current.transform.rotation, new Vector3(size,size,1f));
-                    Graphics.DrawMesh(quad, matrix, halo, pair.Key.gameObject.layer, current, 0, properties,
+                    Graphics.DrawMesh(quad, matrix, halo, pair.Key.layer, current, 0, properties,
                         ShadowCastingMode.Off, false, null, LightProbeUsage.Off);
                 }
             }
@@ -331,8 +359,8 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             Detach(); creatures.Clear(); resources.Clear(); creatureCandidates.Clear(); resourceCandidates.Clear();
             seenCreatures.Clear(); seenResources.Clear(); removedCreatures.Clear(); removedResources.Clear();
-            loadedResources = Array.Empty<Pickable>(); owner = null; scene = null;
-            nextScan = nextResourceRefresh = blend = 0f;
+            loadedResources.Clear(); owner = null; scene = null;
+            nextScan = nextResourceRefresh = blend = 0f; categoriesDirty = true;
         }
         private void ReleaseAssets()
         {

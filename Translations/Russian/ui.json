@@ -137,5 +137,16 @@
   "reddequs_ui_anomaly_detector_both": "Детектор аномалий: Вкл",
   "reddequs_ui_anomaly_detector_visual": "Детектор аномалий: Только визуальный",
   "reddequs_ui_anomaly_detector_audio": "Детектор аномалий: Только звуковой",
-  "reddequs_ui_anomaly_detector_off": "Детектор аномалий: Выкл"
+  "reddequs_ui_anomaly_detector_off": "Детектор аномалий: Выкл",
+  "reddequs_ui_perception_food": "Пища",
+  "reddequs_ui_perception_alchemy": "Алхимические ингредиенты",
+  "reddequs_ui_perception_crops": "Земледелие",
+  "reddequs_ui_perception_materials": "Простые материалы",
+  "reddequs_ui_perception_minerals": "Руды и минералы",
+  "reddequs_ui_perception_special": "Особые ресурсы",
+  "reddequs_ui_perception_friendly": "Мирные существа",
+  "reddequs_ui_perception_hostile": "Враждебные существа",
+  "reddequs_ui_perception_heading": "Настройка восприятия",
+  "reddequs_ui_perception_all": "Включить всё",
+  "reddequs_ui_perception_none": "Отключить всё"
 }
