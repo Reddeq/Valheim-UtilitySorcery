@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Reflection;
 using BepInEx.Logging;
 using HarmonyLib;
@@ -29,8 +31,32 @@ namespace ReddeqsUtilitySorcery.Progression
         private readonly SorceryParticles particles;
         private readonly SorceryAudioRegistry audio;
         private readonly List<Vector3> stones = new List<Vector3>();
-        private readonly List<GameObject> runes = new List<GameObject>();
-        private readonly List<LineRenderer> runeRenderers = new List<LineRenderer>();
+        private sealed class StoneRune
+        {
+            internal GameObject Root;
+            internal MeshRenderer Renderer;
+            internal Vector3 Position, Normal;
+            internal float Delay;
+        }
+        private readonly List<StoneRune> runes = new List<StoneRune>();
+        private readonly Dictionary<string,Mesh> runeMeshes = new Dictionary<string,Mesh>();
+        private readonly MaterialPropertyBlock runeProperties = new MaterialPropertyBlock();
+        private float revealAge;
+        internal static string RuneResource(int index) => index == 0 ? SorceryAssets.Textures.ClairvoyanceRune
+            : index == 1 ? SorceryAssets.Textures.ShiftRune
+            : index == 2 ? SorceryAssets.Textures.TelekinesisRune : SorceryAssets.Textures.SorcerersMarkRune;
+        internal static float RuneReveal(float age, int index)
+        {
+            float t = Mathf.Clamp01((age - .1f - index*.14f)/1.35f);
+            return t*t*(3f-2f*t);
+        }
+        internal static float ShakeStrength(float time)
+        {
+            if(time<.8f || time>=GrantAt+.22f) return 0f;
+            float build=Mathf.Clamp01((time-.8f)/(GrantAt-.8f));
+            float release=1f-Mathf.Clamp01((time-GrantAt)/.22f);
+            return build*build*release;
+        }
         private readonly Material runeMaterial;
         private readonly AudioSource drone, accent, riser, departureSound;
         private bool riserPlayed, departureSoundPlayed;
@@ -45,6 +71,8 @@ namespace ReddeqsUtilitySorcery.Progression
         private Action depart, finish;
         private Camera modifiedCamera;
         private float originalFov, appliedFov;
+        private Vector3 originalCameraPosition, appliedCameraPosition;
+        private bool cameraShifted;
         private Camera fogCamera;
         private bool fogApplied, originalFog;
         private FogMode originalFogMode;
@@ -126,33 +154,80 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             return samples;
         }
-        private void DrawRune(Vector3 position, Vector3 normal, float size)
+        // Use the exact embedded ability rune artwork, converted once into opaque
+        // geometry. This keeps the successful world-space material and avoids the
+        // old invisible textured decal path. Horizontal runs bound mesh complexity.
+        private Mesh RuneMesh(string resource)
+        {
+            if(runeMeshes.TryGetValue(resource,out var cached)) return cached;
+            Texture2D texture=null;
+            Mesh result=null;
+            try
+            {
+                using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
+                {
+                    if(stream==null) throw new InvalidOperationException("Missing rune "+resource);
+                    using(var buffer=new MemoryStream())
+                    {
+                        stream.CopyTo(buffer);
+                        texture=new Texture2D(2,2,TextureFormat.RGBA32,false);
+                        if(!ImageConversion.LoadImage(texture,buffer.ToArray(),false))
+                            throw new InvalidOperationException("Invalid rune "+resource);
+                    }
+                }
+                const int n=96;
+                var vertices=new List<Vector3>(); var colors=new List<Color>();
+                var uv=new List<Vector2>(); var indices=new List<int>();
+                // The published rune PNGs carry their glyph in the alpha channel.
+                // Keep the solid core, not the low-alpha decorative halo.
+                for(int y=0;y<n;y++)
+                {
+                    int x=0;
+                    while(x<n)
+                    {
+                        if(texture.GetPixelBilinear((x+.5f)/n,(y+.5f)/n).a<.45f) { x++; continue; }
+                        int start=x++;
+                        while(x<n && texture.GetPixelBilinear((x+.5f)/n,(y+.5f)/n).a>=.45f) x++;
+                        float left=start/(float)n-.5f,right=x/(float)n-.5f;
+                        float bottom=y/(float)n-.5f,top=(y+1f)/n-.5f;
+                        int k=vertices.Count;
+                        vertices.Add(new Vector3(left,bottom,0)); vertices.Add(new Vector3(right,bottom,0));
+                        vertices.Add(new Vector3(right,top,0)); vertices.Add(new Vector3(left,top,0));
+                        for(int i=0;i<4;i++) { colors.Add(Color.white); uv.Add(new Vector2(.5f,.5f)); }
+                        indices.AddRange(new[]{k,k+2,k+1,k,k+3,k+2,k,k+1,k+2,k,k+2,k+3});
+                    }
+                }
+                if(vertices.Count==0 || vertices.Count>60000) throw new InvalidOperationException("Unexpected rune mask");
+                result=new Mesh { name="Private ritual glyph "+resource };
+                result.SetVertices(vertices); result.SetColors(colors); result.SetUVs(0,uv);
+                result.SetTriangles(indices,0); result.RecalculateBounds();
+            }
+            catch(Exception error)
+            {
+                if(result) UnityEngine.Object.Destroy(result);
+                result=null; log.LogWarning("[OdinRitual] Rune geometry unavailable: "+error.Message);
+            }
+            finally { if(texture) UnityEngine.Object.Destroy(texture); }
+            runeMeshes.Add(resource,result);
+            return result;
+        }
+        private void DrawRune(Vector3 position,Vector3 normal,float size,int index)
         {
             if(!runeMaterial) return;
-            var go=new GameObject("Private standing stone Berkano");
-            go.transform.SetParent(root,false);
-            // Local -Z faces the viewer, so Berkano reads in the correct direction.
-            go.transform.SetPositionAndRotation(position,Quaternion.LookRotation(-normal,Vector3.up));
-            runes.Add(go);
-            Vector3 a=new Vector3(-.25f,-.5f,0)*size;
-            Vector3 b=new Vector3(-.25f,.5f,0)*size;
-            Vector3 c=new Vector3(.3f,.25f,0)*size;
-            Vector3 d=new Vector3(-.25f,0,0)*size;
-            Vector3 e=new Vector3(.3f,-.25f,0)*size;
-            RuneStroke(go.transform,new[]{a,b},size);
-            RuneStroke(go.transform,new[]{b,c,d,e,a},size);
-        }
-        private void RuneStroke(Transform parent,Vector3[] points,float size)
-        {
-            var obj=new GameObject("Berkano stroke"); obj.transform.SetParent(parent,false);
-            var line=obj.AddComponent<LineRenderer>();
-            line.useWorldSpace=false; line.alignment=LineAlignment.View;
-            line.sharedMaterial=runeMaterial; line.positionCount=points.Length; line.SetPositions(points);
-            line.startWidth=line.endWidth=size*.065f;
-            line.numCornerVertices=3; line.numCapVertices=3;
-            line.shadowCastingMode=ShadowCastingMode.Off; line.receiveShadows=false;
-            line.startColor=line.endColor=new Color(.72f,.91f,1f,0f);
-            runeRenderers.Add(line);
+            var mesh=RuneMesh(RuneResource(index));
+            if(!mesh) mesh=RuneMesh(SorceryAssets.Textures.SorcerersMarkRune);
+            if(!mesh) return;
+            var go=new GameObject("Private standing stone rune "+index);
+            go.SetActive(false); go.transform.SetParent(root,false);
+            go.transform.SetPositionAndRotation(position-normal*.26f,Quaternion.LookRotation(-normal,Vector3.up));
+            go.transform.localScale=Vector3.one*size;
+            go.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var renderer=go.AddComponent<MeshRenderer>(); renderer.sharedMaterial=runeMaterial;
+            renderer.shadowCastingMode=ShadowCastingMode.Off; renderer.receiveShadows=false;
+            runeProperties.SetColor("_Color",new Color(.72f,.91f,1f,0f));
+            renderer.SetPropertyBlock(runeProperties);
+            runes.Add(new StoneRune { Root=go,Renderer=renderer,Position=position,Normal=normal,Delay=index });
+            go.SetActive(true);
         }
         private bool TryRuneFace(Collider pillar,Vector3 direction,out Vector3 position,out Vector3 normal)
         {
@@ -163,7 +238,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 var ray=new Ray(target+direction*(bounds.extents.magnitude+2f),-direction);
                 if(!pillar.Raycast(ray,out var hit,bounds.extents.magnitude*3f+4f)) continue;
                 normal=direction;
-                position=hit.point+direction*.38f;
+                position=hit.point+direction*.29f;
                 return true;
             }
             position=normal=default; return false;
@@ -201,22 +276,25 @@ namespace ReddeqsUtilitySorcery.Progression
             if(energy) { var main=energy.main; main.maxParticles=768; }
             smoke=particles.Create(root,"Odin departure");
             if(smoke) { var main=smoke.main; main.maxParticles=256; }
+            revealAge=0f;
             int pillarCount=0;
-            foreach(var pillar in pillars)
+            // Assign one glyph per stone, in a stable clockwise order. Both faces
+            // of each stone share the same glyph and reveal time.
+            foreach(var pillar in pillars.Where(p=>p).OrderBy(p=>Mathf.Atan2(p.bounds.center.z-center.z,p.bounds.center.x-center.x)))
             {
                 if(!pillar || pillarCount>=12) continue;
-                pillarCount++;
                 var bounds=pillar.bounds;
                 var inward=center-bounds.center; inward.y=0;
                 if(inward.sqrMagnitude<.01f) continue;
                 inward.Normalize();
                 float size=Mathf.Clamp(bounds.size.y*.32f,1.0f,1.6f);
-                if(TryRuneFace(pillar,inward,out var pos,out var normal))
-                {
-                    stones.Add(pos); DrawRune(pos,normal,size);
-                }
-                if(TryRuneFace(pillar,-inward,out var outside,out var outerNormal))
-                    DrawRune(outside,outerNormal,size);
+                bool inner=TryRuneFace(pillar,inward,out var pos,out var normal);
+                bool outer=TryRuneFace(pillar,-inward,out var outside,out var outerNormal);
+                if(!inner && !outer) continue;
+                if(inner) { stones.Add(pos); DrawRune(pos,normal,size,pillarCount); }
+                else stones.Add(outside);
+                if(outer) DrawRune(outside,outerNormal,size,pillarCount);
+                pillarCount++;
             }
             log.LogInfo("[OdinRitual] Prepared circle: " + stones.Count + " stone anchors, " + runes.Count + " rune decals.");
         }
@@ -286,12 +364,16 @@ namespace ReddeqsUtilitySorcery.Progression
             float proximity=1f-Mathf.Clamp01(OdinCircleSelection.Distance(player.transform.position,center)/36f);
             float strength=ambientStrength*PresentationFade;
             if(drone) { Route(drone); drone.volume=.35f*strength*(.45f+.55f*proximity)*(running?1.35f:1f); }
-            foreach(var renderer in runeRenderers)
+            if(present) revealAge+=dt;
+            foreach(var rune in runes)
             {
-                if(!renderer) continue;
-                float pulse=.9f+.1f*Mathf.Sin(Time.time*2.8f);
-                float alpha=strength*pulse*(running?Mathf.Lerp(.85f,1f,Mathf.Clamp01(elapsed/GrantAt)):.85f);
-                renderer.startColor=renderer.endColor=new Color(.72f,.91f,1f,alpha);
+                if(!rune.Root || !rune.Renderer) continue;
+                float reveal=RuneReveal(revealAge,(int)rune.Delay);
+                rune.Root.transform.position=rune.Position-rune.Normal*(.26f*(1f-reveal));
+                float pulse=.9f+.1f*Mathf.Sin(Time.time*2.8f+rune.Delay*.45f);
+                float alpha=reveal*strength*pulse*(running?Mathf.Lerp(.85f,1f,Mathf.Clamp01(elapsed/GrantAt)):.85f);
+                runeProperties.SetColor("_Color",new Color(.72f,.91f,1f,alpha));
+                rune.Renderer.SetPropertyBlock(runeProperties);
             }
             if(Time.time<nextEmit) return;
             nextEmit=Time.time+.075f;
@@ -400,6 +482,16 @@ namespace ReddeqsUtilitySorcery.Progression
             modifiedCamera=camera; originalFov=camera.fieldOfView;
             float weight=Mathf.SmoothStep(0,1,Mathf.Clamp01(elapsed/1.8f))*Mathf.SmoothStep(0,1,Mathf.Clamp01((Duration-elapsed)/1.6f));
             appliedFov=Mathf.Max(25f,originalFov-9f*weight); camera.fieldOfView=appliedFov;
+            float shake=ShakeStrength(elapsed);
+            if(shake>0f)
+            {
+                var t=camera.transform;
+                originalCameraPosition=t.position;
+                float x=(Mathf.PerlinNoise(elapsed*18f,13.7f)-.5f)*2f;
+                float y=(Mathf.PerlinNoise(27.1f,elapsed*21f)-.5f)*2f;
+                appliedCameraPosition=originalCameraPosition+(t.right*x+t.up*y)*(.055f*shake);
+                t.position=appliedCameraPosition; cameraShifted=true;
+            }
         }
         private void AfterCamera(Camera camera)
         {
@@ -416,8 +508,13 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         private void RestoreCamera()
         {
-            if(modifiedCamera && Mathf.Abs(modifiedCamera.fieldOfView-appliedFov)<.01f) modifiedCamera.fieldOfView=originalFov;
-            modifiedCamera=null;
+            if(modifiedCamera)
+            {
+                if(Mathf.Abs(modifiedCamera.fieldOfView-appliedFov)<.01f) modifiedCamera.fieldOfView=originalFov;
+                if(cameraShifted && (modifiedCamera.transform.position-appliedCameraPosition).sqrMagnitude<.000001f)
+                    modifiedCamera.transform.position=originalCameraPosition;
+            }
+            cameraShifted=false; modifiedCamera=null;
         }
         private void Interrupt(string reason)
         {
@@ -449,14 +546,16 @@ namespace ReddeqsUtilitySorcery.Progression
             ambientStrength=approachTarget=0f; commit=null; depart=null; finish=null;
             if(drone) drone.Stop(); if(accent) accent.Stop(); if(riser) riser.Stop(); if(departureSound) departureSound.Stop();
             particles.Release(mist); particles.Release(energy); particles.Release(smoke); mist=energy=smoke=null;
-            foreach(var rune in runes) if(rune) { rune.SetActive(false); UnityEngine.Object.Destroy(rune); }
-            runes.Clear(); runeRenderers.Clear(); stones.Clear(); odin=null; nextEmit=0;
+            foreach(var rune in runes) if(rune.Root) { rune.Root.SetActive(false); UnityEngine.Object.Destroy(rune.Root); }
+            runes.Clear(); stones.Clear(); odin=null; nextEmit=revealAge=0;
         }
         public void Dispose()
         {
             if(disposed) return; disposed=true; Cancel();
             Camera.onPreCull-=BeforeCamera; Camera.onPostRender-=AfterCamera;
             if(runeMaterial) UnityEngine.Object.Destroy(runeMaterial);
+            foreach(var mesh in runeMeshes.Values) if(mesh) UnityEngine.Object.Destroy(mesh);
+            runeMeshes.Clear();
             particles.Dispose(); audio.Dispose();
             if(root) UnityEngine.Object.Destroy(root.gameObject);
             if(Current==this) Current=null;

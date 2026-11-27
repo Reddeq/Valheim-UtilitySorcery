@@ -57,6 +57,16 @@ internal static class OdinEncounterChecks
             && OdinCircleSelection.ApproachStrength(12f) == 1f
             && OdinCircleSelection.ApproachStrength(3f) == 1f,
             "circle atmosphere begins before arrival, ramps smoothly and clamps at full strength");
+        check(OdinRitual.RuneResource(0) == ReddeqsUtilitySorcery.Core.SorceryAssets.Textures.ClairvoyanceRune
+            && OdinRitual.RuneResource(1) == ReddeqsUtilitySorcery.Core.SorceryAssets.Textures.ShiftRune
+            && OdinRitual.RuneResource(2) == ReddeqsUtilitySorcery.Core.SorceryAssets.Textures.TelekinesisRune
+            && OdinRitual.RuneResource(3) == ReddeqsUtilitySorcery.Core.SorceryAssets.Textures.SorcerersMarkRune,
+            "first three stones display existing ability runes and remaining stones use Berkano");
+        check(OdinRitual.RuneReveal(0f,0)==0f && OdinRitual.RuneReveal(.5f,0)>OdinRitual.RuneReveal(.5f,2)
+            && OdinRitual.RuneReveal(4f,11)==1f, "stone rune reveal is gradual and staggered");
+        check(OdinRitual.ShakeStrength(0f)==0f && OdinRitual.ShakeStrength(2f)>0f
+            && OdinRitual.ShakeStrength(3.6f)>OdinRitual.ShakeStrength(2f)
+            && OdinRitual.ShakeStrength(4f)==0f, "camera shake builds during transfer and ends after grant");
         int grants = 0;
         bool Grant() { grants++; return true; }
         check(OdinAwakeningEncounter.CompleteGrant(true, true, Grant) && grants == 0,
