@@ -26,10 +26,23 @@ namespace ReddeqsUtilitySorcery.Progression
         private Mesh contactMesh;
         private readonly List<Vector3> contactVertices=new List<Vector3>();
         private readonly float[] contactSamples=new float[3];
+        private readonly List<Vector3> worldVertices=new List<Vector3>();
+        private Transform[] feet=Array.Empty<Transform>();
         private int contactCount, contactAttempts;
-        private float contactAge, nextContact=.55f, targetRootY;
-        private bool grounded, contactFinished;
-        internal const float ContactClearance=.012f, MaxGroundCorrection=.85f;
+        private float contactAge, nextContact=.55f, targetRootY, initialRootY;
+        private bool grounded, contactFinished, reportedProbeFailure;
+        private int surfaceMask;
+        internal const float ContactClearance=.005f, MaxGroundCorrection=1.5f;
+        internal static bool IsFootBone(string name)
+        {
+            if(string.IsNullOrEmpty(name)) return false;
+            string n=name.ToLowerInvariant();
+            return n.Contains("toe") || n.Contains("claw") || n.Contains("talon")
+                || n.Contains("foot") || n.Contains("feet") || n.Contains("ankle");
+        }
+        internal static bool ValidContactBounds(float width,float height,float horizontalOffset,float verticalOffset)
+            => width>.005f && width<=8f && height>.005f && height<=6f
+                && horizontalOffset<=3f && Mathf.Abs(verticalOffset)<=MaxGroundCorrection;
 
         // Both normal terrain landings and the ceremonial stone perch supply
         // a real collider hit. Adjust the private model pivot, not the route.
@@ -45,8 +58,14 @@ namespace ReddeqsUtilitySorcery.Progression
         internal void CaptureAnchor(Vector3 surface)
         {
             landingSurface=surface;
-            targetRootY=transform.position.y;
+            initialRootY=targetRootY=transform.position.y;
+            surfaceMask=LayerMask.GetMask("terrain","static_solid");
             rig = GetComponentsInChildren<Transform>(true).Where(t => t != transform).ToArray();
+            feet=bodies.OfType<SkinnedMeshRenderer>().Where(b=>b)
+                .SelectMany(b=>b.bones).Where(b=>b && b.IsChildOf(transform) && IsFootBone(b.name))
+                .Distinct().ToArray();
+            Debug.Log("[AwakeningPath] Raven contact bones: "+
+                (feet.Length==0?"none; using mesh":string.Join(", ",feet.Select(b=>b.name))));
             positions = rig.Select(t => t.localPosition).ToArray();
             rotations = rig.Select(t => t.localRotation).ToArray();
             scales = rig.Select(t => t.localScale).ToArray();
@@ -147,55 +166,167 @@ namespace ReddeqsUtilitySorcery.Progression
             }
         }
 
-        // Skinned renderer bounds are authored for animation culling and
-        // often extend below the claws. Measure the actual current mesh.
-        private bool TryContactHeight(out float footY)
+        // CPU skinning in world coordinates avoids the renderer/root-bone
+        // scale ambiguity of BakeMesh. Use it when the imported mesh is readable.
+        private bool TrySkinVertices(SkinnedMeshRenderer skin)
         {
-            footY=float.PositiveInfinity;
-            bool found=false;
+            var mesh=skin.sharedMesh;
+            if(!mesh || !mesh.isReadable) return false;
+            var weights=mesh.boneWeights;
+            var bind=mesh.bindposes;
+            var bones=skin.bones;
+            mesh.GetVertices(contactVertices);
+            if(weights.Length!=contactVertices.Count || bind.Length!=bones.Length || bones.Length==0) return false;
+            var matrices=new Matrix4x4[bones.Length];
+            for(int i=0;i<bones.Length;i++)
+                matrices[i]=bones[i]?bones[i].localToWorldMatrix*bind[i]:skin.transform.localToWorldMatrix;
+            worldVertices.Clear();
+            for(int i=0;i<contactVertices.Count;i++)
+            {
+                var w=weights[i]; var v=contactVertices[i];
+                if(w.boneIndex0<0 || w.boneIndex0>=matrices.Length
+                    || w.boneIndex1<0 || w.boneIndex1>=matrices.Length
+                    || w.boneIndex2<0 || w.boneIndex2>=matrices.Length
+                    || w.boneIndex3<0 || w.boneIndex3>=matrices.Length) return false;
+                float sum=w.weight0+w.weight1+w.weight2+w.weight3;
+                worldVertices.Add(sum>.001f
+                    ? (matrices[w.boneIndex0].MultiplyPoint3x4(v)*w.weight0
+                        +matrices[w.boneIndex1].MultiplyPoint3x4(v)*w.weight1
+                        +matrices[w.boneIndex2].MultiplyPoint3x4(v)*w.weight2
+                        +matrices[w.boneIndex3].MultiplyPoint3x4(v)*w.weight3)/sum
+                    : skin.transform.TransformPoint(v));
+            }
+            return worldVertices.Count>0;
+        }
+
+        private bool TrySurface(Vector3 point,out float y)
+        {
+            y=landingSurface.y;
+            // Keep the original perch: never accidentally snap a bird on a
+            // standing stone down to the terrain several metres below it.
+            if(Physics.Raycast(new Vector3(point.x,landingSurface.y+1.25f,point.z),
+                Vector3.down,out var hit,2.1f,surfaceMask,QueryTriggerInteraction.Ignore)
+                && Mathf.Abs(hit.point.y-landingSurface.y)<.8f)
+            { y=hit.point.y; return true; }
+            return false;
+        }
+
+        private bool TryVertexContact(out float correction,out string detail)
+        {
+            correction=0f; detail="empty mesh";
+            if(worldVertices.Count==0) return false;
+            var min=new Vector3(float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity);
+            var max=new Vector3(float.NegativeInfinity,float.NegativeInfinity,float.NegativeInfinity);
+            foreach(var v in worldVertices)
+            {
+                if(float.IsNaN(v.x) || float.IsNaN(v.y) || float.IsNaN(v.z)
+                    || float.IsInfinity(v.x) || float.IsInfinity(v.y) || float.IsInfinity(v.z))
+                { detail="non-finite vertex"; return false; }
+                min=Vector3.Min(min,v); max=Vector3.Max(max,v);
+            }
+            var size=max-min;
+            var center=(min+max)*.5f;
+            float dx=center.x-landingSurface.x,dz=center.z-landingSurface.z;
+            detail="bounds="+size.ToString("F3")+"; low="+min.y.ToString("F3")+
+                "; surface="+landingSurface.y.ToString("F3");
+            if(!ValidContactBounds(Mathf.Max(size.x,size.z),size.y,Mathf.Sqrt(dx*dx+dz*dz),
+                min.y-landingSurface.y)) return false;
+            // The mesh's lowest vertices are a better contact reference than
+            // animation culling bounds. Prefer vertices near toe/foot bones,
+            // but retain the lowest actual geometry as a generic fallback.
+            float lowest=float.PositiveInfinity, nearestFoot=float.PositiveInfinity;
+            bool hasFoot=false;
+            foreach(var v in worldVertices)
+            {
+                if(v.y>min.y+Mathf.Max(.12f,size.y*.18f)) continue;
+                float surface=landingSurface.y;
+                TrySurface(v,out surface);
+                float gap=v.y-surface;
+                lowest=Mathf.Min(lowest,gap);
+                foreach(var foot in feet)
+                {
+                    if(!foot) continue;
+                    var d=v-foot.position;
+                    if(d.x*d.x+d.z*d.z>.18f*.18f || Mathf.Abs(d.y)>.35f) continue;
+                    nearestFoot=Mathf.Min(nearestFoot,gap); hasFoot=true; break;
+                }
+            }
+            float contact=hasFoot?nearestFoot:lowest;
+            if(float.IsInfinity(contact) || float.IsNaN(contact) || Mathf.Abs(contact)>MaxGroundCorrection) return false;
+            correction=GroundCorrection(0f,contact);
+            detail+="; gap="+contact.ToString("F3")+"; toeVertices="+hasFoot;
+            return true;
+        }
+
+        private void TransformVertices(Matrix4x4 matrix)
+        {
+            worldVertices.Clear();
+            foreach(var v in contactVertices) worldVertices.Add(matrix.MultiplyPoint3x4(v));
+        }
+
+        private bool TryContactHeight(out float correction)
+        {
+            correction=float.NegativeInfinity;
+            bool found=false; string diagnostic="no usable renderer";
             foreach(var renderer in bodies)
             {
                 if(!renderer || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
                 try
                 {
-                    Matrix4x4 matrix=renderer.localToWorldMatrix;
+                    float candidate; string detail;
                     if(renderer is SkinnedMeshRenderer skin && skin.sharedMesh)
                     {
+                        bool direct=false;
+                        try { direct=TrySkinVertices(skin); }
+                        catch(Exception error) { diagnostic="CPU skinning: "+error.Message; }
+                        if(direct && TryVertexContact(out candidate,out detail))
+                        { correction=Mathf.Max(correction,candidate); found=true; continue; }
+
                         if(!contactMesh) contactMesh=new Mesh { name="Private Hugin contact probe" };
+                        // Unity documents the bake as relative to the renderer
+                        // Transform. Explicitly apply that transform exactly once.
                         skin.BakeMesh(contactMesh,false);
                         contactMesh.GetVertices(contactVertices);
+                        TransformVertices(skin.transform.localToWorldMatrix);
+                        if(TryVertexContact(out candidate,out detail))
+                        { correction=Mathf.Max(correction,candidate); found=true; continue; }
+                        diagnostic="unscaled bake: "+detail;
+                        // Scale-inclusive fallback for imported scaled rigs.
+                        skin.BakeMesh(contactMesh,true);
+                        contactMesh.GetVertices(contactVertices);
+                        TransformVertices(Matrix4x4.TRS(skin.transform.position,skin.transform.rotation,Vector3.one));
+                        if(TryVertexContact(out candidate,out detail))
+                        { correction=Mathf.Max(correction,candidate); found=true; continue; }
+                        diagnostic+="; scaled bake: "+detail;
                     }
                     else if(renderer is MeshRenderer && renderer.GetComponent<MeshFilter>() is MeshFilter filter && filter.sharedMesh)
-                        filter.sharedMesh.GetVertices(contactVertices);
-                    else continue;
-                    if(contactVertices.Count==0) continue;
-                    float low=float.PositiveInfinity, high=float.NegativeInfinity;
-                    float minX=float.PositiveInfinity,maxX=float.NegativeInfinity;
-                    float minZ=float.PositiveInfinity,maxZ=float.NegativeInfinity;
-                    foreach(var vertex in contactVertices)
                     {
-                        var world=matrix.MultiplyPoint3x4(vertex);
-                        low=Mathf.Min(low,world.y); high=Mathf.Max(high,world.y);
-                        minX=Mathf.Min(minX,world.x); maxX=Mathf.Max(maxX,world.x);
-                        minZ=Mathf.Min(minZ,world.z); maxZ=Mathf.Max(maxZ,world.z);
+                        filter.sharedMesh.GetVertices(contactVertices);
+                        TransformVertices(renderer.transform.localToWorldMatrix);
+                        if(TryVertexContact(out candidate,out detail))
+                        { correction=Mathf.Max(correction,candidate); found=true; continue; }
+                        diagnostic=detail;
                     }
-                    // A hidden or displaced animation pose must not drag the
-                    // bird underground; wait for another settled sample.
-                    float width=Mathf.Max(maxX-minX,maxZ-minZ);
-                    float height=high-low;
-                    if(float.IsNaN(low) || float.IsInfinity(low) || height<.025f
-                        || height>2.5f || width>3f
-                        || Mathf.Abs((minX+maxX)*.5f-landingSurface.x)>1.5f
-                        || Mathf.Abs((minZ+maxZ)*.5f-landingSurface.z)>1.5f
-                        || Mathf.Abs(low-landingSurface.y)>MaxGroundCorrection) continue;
-                    footY=Mathf.Min(footY,low);
-                    found=true;
                 }
-                catch(Exception)
-                {
-                    // Optional local presentation; never invalidate the guide.
-                    // Another selected body/settled pose can supply contact.
-                }
+                catch(Exception error) { diagnostic=error.GetType().Name+": "+error.Message; }
+            }
+            if(found) return true;
+            // Toe/foot transforms remain valid even if the mesh cannot be read
+            // or baked. Do not silently leave a visibly floating guide.
+            foreach(var foot in feet)
+            {
+                if(!foot) continue;
+                var p=foot.position;
+                if((new Vector2(p.x-landingSurface.x,p.z-landingSurface.z)).sqrMagnitude>2.25f) continue;
+                TrySurface(p,out var y);
+                if(Mathf.Abs(p.y-y)>MaxGroundCorrection) continue;
+                correction=Mathf.Max(correction,GroundCorrection(y,p.y));
+                found=true;
+            }
+            if(!found && !reportedProbeFailure)
+            {
+                reportedProbeFailure=true;
+                Debug.LogWarning("[AwakeningPath] Raven contact probe rejected: "+diagnostic);
             }
             return found;
         }
@@ -210,23 +341,29 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 nextContact=contactAge+.16f;
                 contactAttempts++;
-                if(TryContactHeight(out var foot))
+                if(TryContactHeight(out var correction))
                 {
-                    float correction=GroundCorrection(landingSurface.y,foot);
-                    contactSamples[contactCount++]=transform.position.y+correction;
+                    contactSamples[contactCount++]=Mathf.Clamp(transform.position.y+correction,
+                        initialRootY-MaxGroundCorrection,initialRootY+MaxGroundCorrection);
                     if(contactCount==contactSamples.Length)
                     {
                         Array.Sort(contactSamples);
                         targetRootY=contactSamples[1];
                         grounded=true; contactFinished=true;
                         Debug.Log("[AwakeningPath] Raven ground contact: surface="+landingSurface.y.ToString("F3")
-                            +"; feet="+foot.ToString("F3")+"; correction="+(targetRootY-transform.position.y).ToString("F3"));
+                            +"; correction="+(targetRootY-transform.position.y).ToString("F3"));
                     }
                 }
-                if(contactAttempts>=10 && !contactFinished)
+                if(contactAttempts>=16 && !contactFinished)
                 {
                     contactFinished=true;
-                    Debug.LogWarning("[AwakeningPath] Raven ground contact could not be measured; retaining native placement.");
+                    if(contactCount>0)
+                    {
+                        Array.Sort(contactSamples,0,contactCount);
+                        targetRootY=contactSamples[contactCount/2]; grounded=true;
+                        Debug.Log("[AwakeningPath] Raven ground contact from partial samples: "+(targetRootY-initialRootY).ToString("F3"));
+                    }
+                    else Debug.LogWarning("[AwakeningPath] Raven ground contact unavailable after all mesh and bone probes.");
                 }
             }
             if(grounded)

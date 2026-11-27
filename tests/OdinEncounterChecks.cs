@@ -153,6 +153,14 @@ internal static class OdinEncounterChecks
             && OdinRavenPresentation.GroundCorrection(10f,10f+OdinRavenPresentation.ContactClearance)==0f
             && OdinRavenPresentation.GroundCorrection(10f,13f)==0f,
             "private raven grounds its claws to terrain or perch without accepting a displaced pose");
+        check(OdinRavenPresentation.ValidContactBounds(4.64f,3.01f,.4f,.2f)
+            && !OdinRavenPresentation.ValidContactBounds(40f,30f,0f,.2f)
+            && !OdinRavenPresentation.ValidContactBounds(1f,1f,10f,.2f),
+            "raven contact accepts logged rig dimensions but rejects unrelated geometry");
+        check(OdinRavenPresentation.IsFootBone("Bip01 L Toe0")
+            && OdinRavenPresentation.IsFootBone("foot.R")
+            && !OdinRavenPresentation.IsFootBone("wing_left"),
+            "raven contact recognizes foot and toe bones without confusing wings");
         int grants = 0;
         bool Grant() { grants++; return true; }
         check(OdinAwakeningEncounter.CompleteGrant(true, true, Grant) && grants == 0,
