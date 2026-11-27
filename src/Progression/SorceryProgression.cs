@@ -66,9 +66,19 @@ namespace ReddeqsUtilitySorcery.Progression
         internal static bool AwakenFromOdin(PlayerSorceryData data)
         {
             if (data == null || HasPermanentMark(data) || !FirstAwakening(data)) return false;
-            Learn(data, AbilityIds.Shift);
-            var first = data.slots.Find(s => s.id == 1);
-            if (first != null && first.abilityId == null) Assign(data, 1, AbilityIds.Shift);
+            GrantClairvoyance(data);
+            return true;
+        }
+
+        // Old awakened characters may receive the new gift on a debug replay
+        // without repeating the permanent Mark grant or overwriting equipment.
+        internal static bool GrantClairvoyance(PlayerSorceryData data)
+        {
+            if (!HasPermanentMark(data) || !Learn(data, AbilityIds.Clairvoyance)) return false;
+            AbilitySlotState free = null;
+            foreach (var slot in data.slots)
+                if (slot.abilityId == null && (free == null || slot.id < free.id)) free = slot;
+            if (free != null) Assign(data, free.id, AbilityIds.Clairvoyance);
             return true;
         }
 

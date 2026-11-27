@@ -25,6 +25,10 @@ namespace ReddeqsUtilitySorcery.Progression
             PlayerAuthority.IsLocalOwner(player) && PlayerAuthority.IsWorldReady
             && !player.IsDead() && !player.IsTeleporting() && !player.InCutscene()
             && persistence.Update(player, SorceryProgression.AwakenFromOdin);
+        internal bool GrantMissingClairvoyance(Player player) =>
+            PlayerAuthority.IsLocalOwner(player) && PlayerAuthority.IsWorldReady
+            && !player.IsDead() && !player.IsTeleporting() && !player.InCutscene()
+            && persistence.Update(player, SorceryProgression.GrantClairvoyance);
         internal bool IsMarkVisible(Player player) => persistence.IsMarkVisible(player);
         internal bool SetMarkVisible(Player player, bool visible) =>
             persistence.Update(player, data => SorceryProgression.SetMarkVisible(data, visible));

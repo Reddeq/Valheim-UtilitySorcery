@@ -3,7 +3,7 @@
   "reddequs_command_config_reload_failure": "Не удалось перезагрузить конфигурацию. Прежние настройки сохранены; подробности в журнале BepInEx.",
   "reddequs_command_config_reload_help": "sorcery config reload — перезагрузить настройки; клиент сохраняет серверный баланс. Подробности в журнале BepInEx.",
   "reddequs_command_config_reload_success": "Конфигурация перезагружена. Примененные настройки и предупреждения о перезапуске — в журнале BepInEx.",
-  "reddequs_command_debug_skill_help": "[ОТЛАДКА] rus_debug level <abilityId> | progress <abilityId> | progression | xp <abilityId> <положительное число> (abilityId: shift / telekinesis) | air on | air off | air status | learn telekinesis (администратор); вывод в журнал BepInEx. | fragments <1..1000000> (тестовая выдача; требует DebugMode и прав администратора).",
+  "reddequs_command_debug_skill_help": "[ОТЛАДКА] rus_debug level <abilityId> | progress <abilityId> | progression | xp <abilityId> <положительное число> (abilityId: clairvoyance / shift / telekinesis) | air on | air off | air status | learn telekinesis (администратор); вывод в журнал BepInEx. | fragments <1..1000000> (тестовая выдача; требует DebugMode и прав администратора).",
   "reddequs_command_runic_bear_denied": "Требуются DebugMode и права администратора сервера.",
   "reddequs_command_runic_bear_help": "sorcery bear spawn [1..10] | sorcery bear remove",
   "reddequs_command_runic_bear_result": "Рунных медведей обработано: {0}",
@@ -18,9 +18,11 @@
   "reddequs_skill_telekinesis_name": "Прикладное колдовство: Телекинез",
   "reddequs_progression_fragment_name": "Фрагмент тайного знания",
   "reddequs_message_odin_touch": "Прикоснуться",
-  "reddequs_message_odin_tutorial": "Всеотец даровал тебе свою силу. Сядь и нажми {0}, чтобы войти в Колдовской транс.",
+  "reddequs_message_odin_tutorial": "Всеотец даровал тебе Ясновидение. Нажми {0}, чтобы открыть или закрыть свой внутренний взор. Сядь и нажми {0}, чтобы войти в Колдовской транс. Остальные тайны тебе предстоит постичь самостоятельно.",
   "reddequs_command_awakening_path_help": "sorcery awakening path — перезапустить личный путь пробуждения (DebugMode, хост/администратор).",
   "reddequs_command_awakening_path_started": "Тестовый путь пробуждения запущен. Закройте консоль и следуйте за вороном.",
   "reddequs_command_awakening_path_denied": "Для тестового пути нужны DebugMode, права хоста/администратора и живой локальный персонаж.",
-  "reddequs_message_odin_tutorial_topic": "Метка колдуна"
+  "reddequs_message_odin_tutorial_topic": "Метка колдуна",
+  "reddequs_skill_clairvoyance_name": "Прикладное колдовство: Ясновидение",
+  "reddequs_skill_clairvoyance_description": "Мастерство восприятия сокрытого. Снижает расход Концентрации на Ясновидение."
 }

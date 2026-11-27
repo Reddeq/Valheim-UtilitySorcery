@@ -20,13 +20,14 @@ internal static class AbilitySkillChecks
         var registration = assembly.GetType("ReddeqsUtilitySorcery.Skills.AbilitySkills", true);
         var definitions = (IReadOnlyDictionary<string, SkillConfig>)registration.GetMethod("CreateConfigs",
             BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
-        check(definitions.Count == 2 && definitions.Keys.OrderBy(x => x).SequenceEqual(new[] { "shift", "telekinesis" }),
-            "registration catalog contains exactly the two production ability skills");
+        check(definitions.Count == 3 && definitions.Keys.OrderBy(x => x).SequenceEqual(new[] { "clairvoyance", "shift", "telekinesis" }),
+            "registration catalog contains exactly the three production ability skills");
         check(definitions[AbilityIds.Shift].Identifier == SkillIds.Shift
-            && definitions[AbilityIds.Telekinesis].Identifier == SkillIds.Telekinesis,
+            && definitions[AbilityIds.Telekinesis].Identifier == SkillIds.Telekinesis
+            && definitions[AbilityIds.Clairvoyance].Identifier == SkillIds.Clairvoyance,
             "each ability maps to its permanent skill identifier");
-        check(definitions.Values.Select(x => x.Identifier).Distinct().Count() == 2
-            && definitions.Values.Select(x => x.UID).Distinct().Count() == 2
+        check(definitions.Values.Select(x => x.Identifier).Distinct().Count() == 3
+            && definitions.Values.Select(x => x.UID).Distinct().Count() == 3
             && definitions.Values.All(x => x.UID != Skills.SkillType.None && x.IncreaseStep == 1),
             "real Jotunn configs produce distinct native SkillTypes and preserve XP coefficients");
         check(definitions.Values.All(x => x.Identifier != "reddeq.utilitysorcery.skill.utility_sorcery")
@@ -63,20 +64,20 @@ internal static class AbilitySkillChecks
 
         var native = definitions.ToDictionary(x => x.Key, x => new Skills.Skill(x.Value.ToSkillDef()));
         check(native.Values.All(x => x.m_level == 0 && x.m_accumulator == 0),
-            "both actual native Skill objects start with zero level and XP");
+            "all actual native Skill objects start with zero level and XP");
         foreach (var id in definitions.Keys)
         {
-            var other = id == AbilityIds.Shift ? AbilityIds.Telekinesis : AbilityIds.Shift;
-            var before = native[other].m_accumulator;
+            var before = native.Where(p => p.Key != id)
+                .ToDictionary(p => p.Key, p => (p.Value.m_level, p.Value.m_accumulator));
             var gainRate = Game.m_skillGainRate;
             try
             {
                 Game.m_skillGainRate = 1;
                 native[id].Raise(0.25f);
-                check(native[id].m_accumulator == 0.25f && native[other].m_accumulator == before,
+                check(native[id].m_accumulator == 0.25f && before.All(p => native[p.Key].m_accumulator == p.Value.m_accumulator && native[p.Key].m_level == p.Value.m_level),
                     "actual native fractional XP changes only the addressed skill: " + id);
                 native[id].Raise(1);
-                check(native[id].m_level == 1 && native[other].m_level == (id == AbilityIds.Shift ? 0 : 1),
+                check(native[id].m_level == 1 && before.All(p => native[p.Key].m_level == p.Value.m_level && native[p.Key].m_accumulator == p.Value.m_accumulator),
                     "actual native level-up remains independent: " + id);
             }
             finally { Game.m_skillGainRate = gainRate; }
@@ -94,6 +95,15 @@ internal static class AbilitySkillChecks
                 && Math.Abs(tele.Drain - (1 - 0.002f * teleLevel)) < 0.0001f,
                 "each native skill discounts only its own ability");
         }
+        foreach (var level in new[] { 0f, 50f, 100f })
+        {
+            var values = AbilityBalance.Calculate(AbilityIds.Clairvoyance, null, 0, level);
+            var discount = 1 - 0.002f * level;
+            check(Math.Abs(values.Cost - 2f * discount) < 0.0001f
+                && Math.Abs(values.Drain - 0.5f * discount) < 0.0001f
+                && values.Cooldown == 0 && !AbilityBalance.Supports(AbilityIds.Clairvoyance, ModifierIds.AirShift),
+                "Clairvoyance skill discounts cost and drain without modifiers or cooldown");
+        }
         var savedProgress = skills.GetTotalProgress(native[AbilityIds.Shift]);
         native[AbilityIds.Telekinesis].m_accumulator = 42;
         check(skills.GetTotalProgress(native[AbilityIds.Shift]) == savedProgress,
@@ -103,7 +113,7 @@ internal static class AbilitySkillChecks
         var repeated = (IReadOnlyDictionary<string, SkillConfig>)registration.GetMethod("CreateConfigs",
             BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
         check(repeated.Count == definitions.Count && repeated.All(pair => definitions[pair.Key].UID == pair.Value.UID),
-            "recreating skill definitions preserves the same two native identities");
+            "recreating skill definitions preserves the same three native identities");
         DebugCommands(check, assembly, skills);
         SourceContracts(check);
         TranslationContracts(check, definitions);
@@ -120,8 +130,8 @@ internal static class AbilitySkillChecks
         var writer = new ZPackage();
         component.Save(writer);
         var reader = new ZPackage(writer.GetArray());
-        check(reader.ReadInt() == 2 && reader.ReadInt() == 2, "real native Skills.Save writes both custom skill records");
-        for (var i = 0; i < 2; i++)
+        check(reader.ReadInt() == 2 && reader.ReadInt() == native.Count, "real native Skills.Save writes all custom skill records");
+        for (var i = 0; i < native.Count; i++)
         {
             var type = (Skills.SkillType)reader.ReadInt();
             var level = reader.ReadSingle();
@@ -148,7 +158,7 @@ internal static class AbilitySkillChecks
             var valid = (bool)parse.Invoke(null, parameters);
             return expected == null ? !valid : valid && (string)parameters[2] == expected && (float)parameters[3] == amount;
         }
-        foreach (var id in new[] { AbilityIds.Shift, AbilityIds.Telekinesis })
+        foreach (var id in new[] { AbilityIds.Clairvoyance, AbilityIds.Shift, AbilityIds.Telekinesis })
         {
             check(Parse(new[] { "level", id }, id) && Parse(new[] { "progress", id }, id)
                 && Parse(new[] { "xp", id, "0.25" }, id, 0.25f),

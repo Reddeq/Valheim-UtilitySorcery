@@ -397,10 +397,11 @@ namespace ReddeqsUtilitySorcery.Progression
 
         private bool Complete(Player player)
         {
-            // A replay for an awakened character is presentation only.
+            // A replay never grants another Mark or slot; old characters can receive the missing new gift.
             if (!journey.TryTouchOdin(() => CompleteGrant(testPath, awakening.IsAwakened(player),
                 () => awakening.CompleteOdinAwakening(player)))) return false;
             bool replay = testPath;
+            if (replay) awakening.GrantMissingClairvoyance(player);
             if (!testPath) SaveTime();
             testPath = false;
             ClearActor();

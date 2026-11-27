@@ -20,13 +20,24 @@ internal static class PermanentMarkChecks
         var chosen = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
         check(SorceryProgression.AwakenFromOdin(chosen)
             && SorceryProgression.HasPermanentMark(chosen) && chosen.TranceUnlocked
-            && chosen.slots.Count == 1 && SorceryProgression.Selected(chosen) == "shift"
+            && chosen.slots.Count == 1 && SorceryProgression.Selected(chosen) == "clairvoyance"
+            && SorceryProgression.FindAbility(chosen, "shift") == null
             && SorceryProgression.MaxConcentration(chosen) == 20,
-            "Odin independently grants permanent Mark, trance and initial Shift");
+            "Odin independently grants permanent Mark, trance and initial Clairvoyance");
         chosen = SorceryDataCodec.Copy(chosen);
         check(!SorceryProgression.AwakenFromOdin(chosen) && chosen.slots.Count == 1
             && chosen.learnedAbilities.Count == 1 && chosen.TranceUnlocked,
             "Odin grant survives serialization and cannot be repeated");
+        var legacyAwakened = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
+        SorceryProgression.FirstAwakening(legacyAwakened);
+        SorceryProgression.Learn(legacyAwakened, "shift");
+        SorceryProgression.Assign(legacyAwakened, 1, "shift");
+        check(SorceryProgression.GrantClairvoyance(legacyAwakened)
+            && !SorceryProgression.GrantClairvoyance(legacyAwakened)
+            && SorceryProgression.Selected(legacyAwakened) == "shift"
+            && legacyAwakened.slots.Count == 1
+            && SorceryProgression.FindAbility(legacyAwakened, "clairvoyance") != null,
+            "legacy debug replay grants Clairvoyance once without replacing learned abilities or assigned slot");
         var journey = new OdinAwakeningJourney();
         check(!journey.TryTouchOdin(() => true) && !journey.TryApproachRaven(),
             "awakening cannot complete before the guiding raven appears");
