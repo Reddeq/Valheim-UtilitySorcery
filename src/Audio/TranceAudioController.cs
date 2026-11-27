@@ -20,7 +20,7 @@ namespace ReddeqsUtilitySorcery.Audio
         private AudioSource source;
         private ConfigEntry<bool> ambientEnabled, clairvoyanceAudioEnabled;
         private ConfigEntry<float> clairvoyanceMusic, clairvoyanceWhisper, clairvoyanceTransition;
-        private float whisperGain;
+        private GainFade whisperFade = new GainFade(0f), musicFade = new GainFade(1f);
         private bool wasClairvoyance;
         private ConfigEntry<float> volume, transitionSeconds, worldVolume, musicVolume;
         private ManualLogSource log;
@@ -29,8 +29,7 @@ namespace ReddeqsUtilitySorcery.Audio
         private AudioMixerGroup guiGroup;
         private bool warnedRouting, reportPlayback;
         private float reportAt;
-        private float baselineDb, appliedDb, blend, worldBlend;
-        private float musicGain = 1f;
+        private float baselineDb, appliedDb, worldBlend;
         private bool active, ownsVolume, warnedMixer;
         private MusicMan musicOwner;
         private float musicBaseline, musicApplied;
@@ -39,7 +38,7 @@ namespace ReddeqsUtilitySorcery.Audio
         internal void Initialize(SorceryUI screen, ConfigFile config, ManualLogSource log)
         {
             this.screen = screen; this.log = log;
-            ambientEnabled = config.Bind(SorceryConfigSections.TranceAudio, "Enabled", true, "Enable client-local trance and awakening whispers and audio attenuation.");
+            ambientEnabled = config.Bind(SorceryConfigSections.TranceAudio, "Enabled", true, "Enable shared client-local trance, awakening and Clairvoyance whispers and audio attenuation.");
             volume = config.Bind(SorceryConfigSections.TranceAudio, "Volume", 0.12f,
                 new ConfigDescription("Quiet whisper volume relative to the native GUI sound channel.", new AcceptableValueRange<float>(0f, 1f)));
             transitionSeconds = config.Bind(SorceryConfigSections.TranceAudio, "TransitionSeconds", 1.5f,
@@ -91,37 +90,30 @@ namespace ReddeqsUtilitySorcery.Audio
             var whisperTarget = WhisperTarget(trance, awakening, sight, clairvoyanceWhisper.Value);
             var shouldPlay = whisperTarget > 0f;
             // All three states share a single source, not overlapping loops.
-            var duration = sight || wasClairvoyance && !trance && !awakening
+            var duration = !trance && !awakening && (sight || wasClairvoyance)
                 ? clairvoyanceTransition.Value : transitionSeconds.Value;
             if (!PlayerAuthority.IsWorldReady || !PlayerAuthority.IsLocalOwner(player))
             {
-                whisperGain = blend = worldBlend = 0f; musicGain = 1f; wasClairvoyance = false;
+                ResetGains();
                 source.Stop(); source.volume = 0f; RestoreWorld(); RestoreMusic();
                 return;
             }
             var audio = AudioMan.instance;
             var nativeGain = RouteMenuAudio(audio);
             if (shouldPlay && !source.isPlaying) { source.volume = 0; source.Play(); }
-            var step = Time.unscaledDeltaTime / duration;
-            blend = Mathf.MoveTowards(blend, shouldPlay ? 1 : 0, step);
-            // Envelope retains the quiet-mode amplitude even while fading out.
-            if (shouldPlay) whisperGain = Mathf.MoveTowards(whisperGain, whisperTarget, step);
-            source.volume = volume.Value * whisperGain
-                * Mathf.SmoothStep(0f, 1f, blend) * nativeGain;
+            var dt = Time.unscaledDeltaTime;
+            var whisperGain = whisperFade.Tick(whisperTarget, duration, dt);
+            source.volume = volume.Value * whisperGain * nativeGain;
             // The awakening is a world encounter: leave footsteps, combat,
             // caws and teleport effects alone. One loop and one music owner
             // serve both modes, so overlapping transitions cannot stack gains.
             worldBlend = Mathf.MoveTowards(worldBlend, trance ? 1f : 0f, Time.unscaledDeltaTime / transitionSeconds.Value);
             DuckWorld(audio ? audio.m_masterMixer : null, Mathf.SmoothStep(0f, 1f, worldBlend));
-            musicGain = Mathf.MoveTowards(musicGain, MusicTarget(trance, awakening, musicVolume.Value, sight, clairvoyanceMusic.Value), step);
+            var musicGain = musicFade.Tick(MusicTarget(trance, awakening, musicVolume.Value, sight, clairvoyanceMusic.Value), duration, dt);
             DuckMusic(musicGain);
-            if (blend == 0)
-            {
-                if (source.isPlaying) source.Stop();
-                whisperGain = 0f;
-            }
-            if (sight) wasClairvoyance = true;
-            else if (trance || awakening || blend <= 0f && musicGain >= 1f) wasClairvoyance = false;
+            if (whisperGain <= 0f && !shouldPlay && source.isPlaying) source.Stop();
+            if (sight && !trance && !awakening) wasClairvoyance = true;
+            else if (trance || awakening || whisperGain <= 0f && musicGain >= 1f) wasClairvoyance = false;
             if (reportPlayback && Time.unscaledTime >= reportAt)
             {
                 reportPlayback = false;
@@ -193,6 +185,33 @@ namespace ReddeqsUtilitySorcery.Audio
         internal static float WhisperTarget(bool trance, bool awakening, bool clairvoyance, float quietGain) =>
             trance || awakening ? 1f : clairvoyance ? quietGain : 0f;
 
+        // Transition from the actual current gain, including rapid toggles.
+        // Duration is independent of the size of the gain change.
+        internal struct GainFade
+        {
+            private float value, from, target, progress;
+            internal GainFade(float initial)
+            { value = from = target = initial; progress = 1f; }
+
+            internal float Tick(float desired, float seconds, float delta)
+            {
+                if (desired != target)
+                { from = value; target = desired; progress = 0f; }
+                progress = System.Math.Min(1f, progress + System.Math.Max(0f, delta) / System.Math.Max(.001f, seconds));
+                if (progress >= 1f) return value = target;
+                var eased = progress * progress * (3f - 2f * progress);
+                return value = from + (target - from) * eased;
+            }
+        }
+
+        private void ResetGains()
+        {
+            whisperFade = new GainFade(0f);
+            musicFade = new GainFade(1f);
+            worldBlend = 0f;
+            wasClairvoyance = false;
+        }
+
         private void DuckMusic(float gain)
         {
             var current = MusicMan.instance;
@@ -223,7 +242,7 @@ namespace ReddeqsUtilitySorcery.Audio
         }
         private void OnDisable()
         {
-            active = false; blend = worldBlend = whisperGain = 0; musicGain = 1f; wasClairvoyance = false;
+            active = false; ResetGains();
             if (source) { source.Stop(); source.volume = 0; }
             RestoreMusic();
             RestoreWorld();

@@ -26,6 +26,15 @@ internal static class TranceAudioChecks
             && ReddeqsUtilitySorcery.Effects.ClairvoyanceScreenEffects.Vignette(0f, .25f, 1f) == .25f
             && ReddeqsUtilitySorcery.Effects.ClairvoyanceScreenEffects.Vignette(.4f, .25f, 1f) == .4f,
             "Clairvoyance respects native saturation and stronger existing vignette");
+        var musicFade = new TranceAudioController.GainFade(1f);
+        check(Math.Abs(musicFade.Tick(.5f, 1.5f, .75f) - .75f) < .0001f
+            && musicFade.Tick(.5f, 1.5f, .75f) == .5f,
+            "quiet music reaches half-volume over the full configured fade duration");
+        var whisperFade = new TranceAudioController.GainFade(0f);
+        var midway = whisperFade.Tick(.25f, 1.5f, .75f);
+        check(Math.Abs(midway - .125f) < .0001f && whisperFade.Tick(0f, 1.5f, 0f) == midway
+            && whisperFade.Tick(0f, 1.5f, 1.5f) == 0f,
+            "rapid toggle reverses quiet whisper fade without a discontinuity");
         using (var stream = typeof(ModConstants).Assembly.GetManifestResourceStream(SorceryAssets.Audio.TranceAmbient))
         using (var memory = new MemoryStream())
         {
