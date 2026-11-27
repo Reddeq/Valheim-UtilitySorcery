@@ -17,6 +17,33 @@ internal static class PermanentMarkChecks
             foreach (var argument in attribute.ConstructorArguments)
                 if (argument.Value is string value && value == "Azumatt.AzuExtendedPlayerInventory") hasAzuDependency = true;
         check(!hasAzuDependency, "compiled plugin declares no AzuEPI dependency");
+        var chosen = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
+        check(SorceryProgression.AwakenFromOdin(chosen)
+            && SorceryProgression.HasPermanentMark(chosen) && chosen.TranceUnlocked
+            && chosen.slots.Count == 1 && SorceryProgression.Selected(chosen) == "shift"
+            && SorceryProgression.MaxConcentration(chosen) == 20
+            && !chosen.DreamAwakeningCompleted,
+            "Odin independently grants permanent Mark, trance and initial Shift");
+        chosen = SorceryDataCodec.Copy(chosen);
+        check(!SorceryProgression.AwakenFromOdin(chosen) && chosen.slots.Count == 1
+            && chosen.learnedAbilities.Count == 1 && chosen.TranceUnlocked,
+            "Odin grant survives serialization and cannot be repeated");
+        var journey = new OdinAwakeningJourney(3);
+        check(!journey.TryTouchOdin(() => true) && !journey.TryApproachRaven(),
+            "awakening cannot complete before the guiding raven appears");
+        check(journey.TryBegin() && !journey.TryBegin() && journey.TryApproachRaven()
+            && journey.TryApproachRaven() && journey.Phase == OdinAwakeningPhase.Raven
+            && journey.TryApproachRaven() && journey.Phase == OdinAwakeningPhase.Odin,
+            "three approaches lead to Odin once");
+        check(!journey.TryTouchOdin(() => false) && journey.Phase == OdinAwakeningPhase.Odin,
+            "failed save does not consume Odin encounter");
+        check(journey.TryTouchOdin(() => true) && !journey.TryTouchOdin(() => true)
+            && journey.Phase == OdinAwakeningPhase.Completed,
+            "successful touch completes the encounter exactly once");
+        var interrupted = new OdinAwakeningJourney(3);
+        interrupted.TryBegin(); interrupted.TryApproachRaven(); interrupted.Reset();
+        check(interrupted.Phase == OdinAwakeningPhase.Waiting && interrupted.Approaches == 0
+            && interrupted.TryBegin(), "interrupted encounters can restart");
         var data = new PlayerSorceryData { version = 3 };
         check(!SorceryProgression.HasPermanentMark(data) && !SorceryProgression.IsMarkVisible(data), "fresh character has no permanent Mark or bonus");
         check(!SorceryProgression.SetMarkVisible(data, true), "visibility cannot grant awakening");

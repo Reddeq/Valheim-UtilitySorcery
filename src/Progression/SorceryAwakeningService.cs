@@ -19,6 +19,12 @@ namespace ReddeqsUtilitySorcery.Progression
             persistence.Changed += Recalculate;
         }
         internal bool IsAwakened(Player player) => persistence.IsAwakened(player);
+        // Only the encounter controller may call this after its final interaction.
+        // No RPC or console command exposes the grant.
+        internal bool CompleteOdinAwakening(Player player) =>
+            PlayerAuthority.IsLocalOwner(player) && PlayerAuthority.IsWorldReady
+            && !player.IsDead() && !player.IsTeleporting() && !player.InCutscene()
+            && persistence.Update(player, SorceryProgression.AwakenFromOdin);
         internal bool IsMarkVisible(Player player) => persistence.IsMarkVisible(player);
         internal bool SetMarkVisible(Player player, bool visible) =>
             persistence.Update(player, data => SorceryProgression.SetMarkVisible(data, visible));

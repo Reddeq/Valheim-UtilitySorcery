@@ -66,6 +66,16 @@ namespace ReddeqsUtilitySorcery.Progression
             data.FirstAwakeningCompleted = true;
             return true;
         }
+        // The encounter is the caller; this transaction knows nothing about its presentation.
+        internal static bool AwakenFromOdin(PlayerSorceryData data)
+        {
+            if (data == null || HasPermanentMark(data) || !FirstAwakening(data)) return false;
+            Learn(data, AbilityIds.Shift);
+            var first = data.slots.Find(s => s.id == 1);
+            if (first != null && first.abilityId == null) Assign(data, 1, AbilityIds.Shift);
+            return true;
+        }
+
         // Called only after the server confirms physical entry. Existing characters
         // keep their slots, powers and assignments; the new grant is idempotent.
         internal static bool AwakenInDream(PlayerSorceryData data)
