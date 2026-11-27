@@ -108,6 +108,13 @@ internal static class OdinEncounterChecks
         check(boosted.Length==5 && boosted[0]==0f && boosted[1]>.2f && boosted[2]==-boosted[1]
             && boosted[3]>.72f && boosted[3]<.96f && boosted[4]==-boosted[3],
             "foreground ritual cues gain level without hard clipping or changing sample count");
+        check(OdinSpectralPresence.ValidPoseBounds(new UnityEngine.Vector3(1f,2f,1f),
+                UnityEngine.Vector3.zero,new UnityEngine.Vector3(1f,2f,1f))
+            && !OdinSpectralPresence.ValidPoseBounds(new UnityEngine.Vector3(100f,200f,100f),
+                UnityEngine.Vector3.zero,new UnityEngine.Vector3(1f,2f,1f))
+            && !OdinSpectralPresence.ValidPoseBounds(new UnityEngine.Vector3(1f,2f,1f),
+                new UnityEngine.Vector3(15f,0f,0f),new UnityEngine.Vector3(1f,2f,1f)),
+            "spectral proxy rejects giant or displaced baked geometry");
         int grants = 0;
         bool Grant() { grants++; return true; }
         check(OdinAwakeningEncounter.CompleteGrant(true, true, Grant) && grants == 0,

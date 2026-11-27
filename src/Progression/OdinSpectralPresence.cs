@@ -21,7 +21,10 @@ namespace ReddeqsUtilitySorcery.Progression
             internal Mesh Snapshot;
             internal ShadowCastingMode ShadowMode;
             internal MotionVectorGenerationMode MotionMode;
-            internal bool SkinnedMotion;
+            internal bool SkinnedMotion, OriginalForceOff, PoseValid;
+            internal MeshRenderer SlipRenderer;
+            internal Transform SlipTransform;
+            internal bool OriginalReceiveShadows;
         }
 
         private readonly List<Body> bodies = new List<Body>();
@@ -30,12 +33,23 @@ namespace ReddeqsUtilitySorcery.Progression
         private Light glow;
         private Vector3 glowAnchor;
         private readonly List<Light> suppressedLights=new List<Light>();
+        private readonly List<Light> originalEnabledLights=new List<Light>();
         private float lightIntensity, age, nextSlip, slipAge=1f, slipDuration, echoAge=1f;
         private float phaseTime;
         private bool ceremony, initialized, released, warned;
-        private Vector3 anchorPosition, slipDirection;
-        private Quaternion anchorRotation;
-        private Transform echoRoot;
+        private Vector3 slipDirection;
+        private Transform echoRoot, slipRoot;
+        private readonly Dictionary<Renderer,bool> suppressedRenderers=new Dictionary<Renderer,bool>();
+        private bool invalidPoseLogged;
+        // A phantom must remain within the size and position of the real actor.
+        // Fail closed rather than rendering a rig with an incorrect scale.
+        internal static bool ValidPoseBounds(Vector3 size,Vector3 centerDelta,Vector3 sourceSize)
+        {
+            float largest=Mathf.Max(size.x,Mathf.Max(size.y,size.z));
+            float sourceLargest=Mathf.Max(sourceSize.x,Mathf.Max(sourceSize.y,sourceSize.z));
+            return largest>.001f && largest<=Mathf.Min(6f,Mathf.Max(.25f,sourceLargest*1.6f))
+                && centerDelta.sqrMagnitude<=Mathf.Max(.25f,sourceLargest*.5f)*Mathf.Max(.25f,sourceLargest*.5f);
+        }
         private float slipYaw;
         private const float EchoLifetime=.30f;
         internal const int DepartureShadowCount=7;
@@ -94,12 +108,15 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             log=logger; glow=light;
             if(glow) { lightIntensity=glow.intensity; glowAnchor=glow.transform.position; }
-            anchorPosition=transform.position; anchorRotation=transform.rotation;
             // Native Odin can have its own moving lights. Keep only the stable
             // ceremonial light, and never couple its intensity to a glitch.
             foreach(var nativeLight in GetComponentsInChildren<Light>(true))
-                if(nativeLight && nativeLight!=glow && nativeLight.enabled)
-                { suppressedLights.Add(nativeLight); nativeLight.enabled=false; }
+                if(nativeLight && nativeLight!=glow)
+                {
+                    suppressedLights.Add(nativeLight);
+                    if(nativeLight.enabled) originalEnabledLights.Add(nativeLight);
+                    nativeLight.enabled=false;
+                }
             var shader=Shader.Find("Standard");
             bool standard=shader && shader.isSupported;
             if(!standard) shader=Shader.Find("Sprites/Default");
@@ -107,13 +124,24 @@ namespace ReddeqsUtilitySorcery.Progression
                 throw new InvalidOperationException("No supported transparent body shader.");
 
             // Collect the original renderers before constructing any echoes.
-            var originals=GetComponentsInChildren<Renderer>(false);
+            var originals=GetComponentsInChildren<Renderer>(true);
+            // The native actor and every bone remain stationary. Only dedicated
+            // mesh-only proxies are displaced, never the NPC root or its VFX.
+            foreach(var renderer in originals)
+                if(renderer && !(renderer is SkinnedMeshRenderer) && !(renderer is MeshRenderer))
+                {
+                    suppressedRenderers[renderer]=renderer.forceRenderingOff;
+                    renderer.forceRenderingOff=true;
+                }
+            slipRoot=new GameObject("Private Odin displaced body").transform;
+            slipRoot.SetParent(transform,false);
+            slipRoot.gameObject.SetActive(false);
             echoRoot=new GameObject("Private Odin afterimage").transform;
             echoRoot.SetParent(transform,false);
             echoRoot.gameObject.SetActive(false);
             foreach(var renderer in originals)
             {
-                if(!renderer || !renderer.enabled || renderer.forceRenderingOff) continue;
+                if(!renderer || !renderer.gameObject.activeInHierarchy || !renderer.enabled || renderer.forceRenderingOff) continue;
                 var skin=renderer as SkinnedMeshRenderer;
                 var filter=renderer.GetComponent<MeshFilter>();
                 var mesh=skin?skin.sharedMesh:renderer is MeshRenderer && filter?filter.sharedMesh:null;
@@ -125,7 +153,9 @@ namespace ReddeqsUtilitySorcery.Progression
                     OriginalColors=new Color[materials.Length], OriginalBlock=new MaterialPropertyBlock(),
                     ShadowMode=renderer.shadowCastingMode,
                     MotionMode=renderer.motionVectorGenerationMode,
-                    SkinnedMotion=skin && skin.skinnedMotionVectors };
+                    SkinnedMotion=skin && skin.skinnedMotionVectors,
+                    OriginalForceOff=renderer.forceRenderingOff,
+                    OriginalReceiveShadows=renderer.receiveShadows };
                 renderer.GetPropertyBlock(body.OriginalBlock);
                 bodies.Add(body);
                 for(int i=0;i<materials.Length;i++)
@@ -157,9 +187,24 @@ namespace ReddeqsUtilitySorcery.Progression
                 body.EchoRenderer.receiveShadows=false;
                 body.EchoRenderer.lightProbeUsage=LightProbeUsage.Off;
                 body.EchoRenderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
+
+                var displaced=new GameObject("Displaced body mesh");
+                displaced.layer=renderer.gameObject.layer;
+                displaced.transform.SetParent(slipRoot,false);
+                body.SlipTransform=displaced.transform;
+                displaced.AddComponent<MeshFilter>().sharedMesh=ghostFilter.sharedMesh;
+                body.SlipRenderer=displaced.AddComponent<MeshRenderer>();
+                body.SlipRenderer.sharedMaterials=body.Main;
+                body.SlipRenderer.shadowCastingMode=ShadowCastingMode.Off;
+                body.SlipRenderer.receiveShadows=false;
+                body.SlipRenderer.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
+                body.SlipRenderer.lightProbeUsage=LightProbeUsage.Off;
+                body.SlipRenderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
+
                 renderer.sharedMaterials=body.Main;
                 renderer.SetPropertyBlock(null);
                 renderer.shadowCastingMode=ShadowCastingMode.Off;
+                renderer.receiveShadows=false;
                 renderer.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
                 if(skin) skin.skinnedMotionVectors=false;
             }
@@ -213,6 +258,7 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 foreach(var shadow in shadows) if(shadow.Root) shadow.Root.gameObject.SetActive(false);
                 splitCaptured=false;
+                SetDisplacedBody(Vector3.zero,Quaternion.identity,false);
             }
         }
 
@@ -224,6 +270,12 @@ namespace ReddeqsUtilitySorcery.Progression
                 float dt=Mathf.Min(Time.deltaTime,.1f);
                 age+=dt; slipAge+=dt; echoAge+=dt;
                 float intensity=Instability;
+                // Animators may toggle native renderers/lights. Do not let
+                // those auxiliary effects leak into our spectral pass.
+                foreach(var pair in suppressedRenderers)
+                    if(pair.Key) pair.Key.forceRenderingOff=true;
+                foreach(var nativeLight in suppressedLights)
+                    if(nativeLight) nativeLight.enabled=false;
                 if(departureProgress>=0f)
                 {
                     UpdateSplit(departureProgress);
@@ -245,8 +297,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 float slip=slipAge<slipDuration?Mathf.Sin(Mathf.PI*slipAge/slipDuration):0f;
                 // A short sharp displacement with a second smaller recoil.
                 float snap=slipAge<slipDuration?Mathf.Sin(Mathf.PI*slipAge/slipDuration)+.32f*Mathf.Sin(3f*Mathf.PI*slipAge/slipDuration):0f;
-                transform.position=anchorPosition+anchorRotation*(slipDirection*SlipAmplitude(intensity)*snap);
-                transform.rotation=anchorRotation*Quaternion.Euler(0f,slipYaw*snap*(.65f+.35f*intensity),0f);
+                SetDisplacedBody(slipDirection*SlipAmplitude(intensity)*snap,
+                    Quaternion.Euler(0f,slipYaw*snap*(.65f+.35f*intensity),0f),slipAge<slipDuration);
 
                 float appear=Mathf.Clamp01(age/.85f);
                 appear=appear*appear*(3f-2f*appear);
@@ -277,26 +329,73 @@ namespace ReddeqsUtilitySorcery.Progression
                 }
         }
 
+        private void SetDisplacedBody(Vector3 offset,Quaternion rotation,bool active)
+        {
+            if(!slipRoot) return;
+            slipRoot.localPosition=offset; slipRoot.localRotation=rotation;
+            foreach(var body in bodies)
+            {
+                bool useProxy=active && body.PoseValid && body.Renderer
+                    && body.Renderer.enabled && body.Renderer.gameObject.activeInHierarchy;
+                if(body.Renderer) body.Renderer.forceRenderingOff=useProxy || body.OriginalForceOff;
+                if(body.SlipRenderer) body.SlipRenderer.enabled=useProxy;
+            }
+            slipRoot.gameObject.SetActive(active);
+        }
+
+        private static Bounds WorldBounds(Bounds local,Matrix4x4 matrix)
+        {
+            var c=matrix.MultiplyPoint3x4(local.center);
+            var e=local.extents;
+            var x=matrix.MultiplyVector(new Vector3(e.x,0f,0f));
+            var y=matrix.MultiplyVector(new Vector3(0f,e.y,0f));
+            var z=matrix.MultiplyVector(new Vector3(0f,0f,e.z));
+            var extent=new Vector3(Mathf.Abs(x.x)+Mathf.Abs(y.x)+Mathf.Abs(z.x),
+                Mathf.Abs(x.y)+Mathf.Abs(y.y)+Mathf.Abs(z.y),
+                Mathf.Abs(x.z)+Mathf.Abs(y.z)+Mathf.Abs(z.z));
+            return new Bounds(c,extent*2f);
+        }
+
         private void CaptureEcho(float intensity)
         {
+            SetDisplacedBody(Vector3.zero,Quaternion.identity,false);
             echoRoot.gameObject.SetActive(false);
             echoRoot.localPosition=Vector3.zero; echoRoot.localRotation=Quaternion.identity;
             foreach(var body in bodies)
             {
+                body.PoseValid=false;
+                body.EchoRenderer.enabled=false;
                 var renderer=body.Renderer;
-                if(!renderer || !renderer.gameObject.activeInHierarchy || !renderer.enabled)
-                { body.EchoRenderer.enabled=false; continue; }
+                if(!renderer || !renderer.gameObject.activeInHierarchy || !renderer.enabled || renderer.forceRenderingOff) continue;
+                // Explicitly exclude the source transform scale from the bake;
+                // it is applied exactly once by the proxy's transform.
                 if(renderer is SkinnedMeshRenderer skin && body.Snapshot)
-                    skin.BakeMesh(body.Snapshot);
+                    skin.BakeMesh(body.Snapshot,false);
                 var t=renderer.transform;
                 body.EchoTransform.SetPositionAndRotation(t.position,t.rotation);
-                // The echo root shares the actor's unit-scale transform; retain
-                // the body mesh's world scale, including nested rig transforms.
                 var scale=t.lossyScale; var parentScale=echoRoot.lossyScale;
                 body.EchoTransform.localScale=new Vector3(
                     scale.x/Mathf.Max(.0001f,Mathf.Abs(parentScale.x)),
                     scale.y/Mathf.Max(.0001f,Mathf.Abs(parentScale.y)),
                     scale.z/Mathf.Max(.0001f,Mathf.Abs(parentScale.z)));
+                var mesh=body.EchoTransform.GetComponent<MeshFilter>().sharedMesh;
+                if(!mesh) continue;
+                var actual=WorldBounds(mesh.bounds,body.EchoTransform.localToWorldMatrix);
+                var expected=renderer.bounds;
+                if(!ValidPoseBounds(actual.size,actual.center-expected.center,expected.size))
+                {
+                    if(!invalidPoseLogged)
+                    {
+                        invalidPoseLogged=true;
+                        log?.LogWarning("[OdinRitual] Skipping oversized/misaligned spectral pose: "+renderer.name+
+                            "; actual="+actual.size+"; original="+expected.size);
+                    }
+                    continue;
+                }
+                body.SlipTransform.localPosition=body.EchoTransform.localPosition;
+                body.SlipTransform.localRotation=body.EchoTransform.localRotation;
+                body.SlipTransform.localScale=body.EchoTransform.localScale;
+                body.PoseValid=true;
                 body.EchoRenderer.enabled=true;
             }
             echoRoot.localPosition=slipDirection*(.12f+.32f*intensity);
@@ -327,7 +426,7 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 // Capture one pose, then reuse the existing baked meshes for
                 // all seven shadows. No further skin baking during the split.
-                transform.SetPositionAndRotation(anchorPosition,anchorRotation);
+                SetDisplacedBody(Vector3.zero,Quaternion.identity,false);
                 slipDirection=Vector3.right; slipYaw=0f;
                 CaptureEcho(1f);
                 echoRoot.localPosition=Vector3.zero; echoRoot.localRotation=Quaternion.identity;
@@ -375,10 +474,10 @@ namespace ReddeqsUtilitySorcery.Progression
             float motion=age*38f;
             // Not a radial explosion: irregular staggered lateral/upward slips,
             // as if multiple unstable versions of the same being coexist.
-            transform.position=anchorPosition+anchorRotation*new Vector3(
+            SetDisplacedBody(new Vector3(
                 Mathf.Sin(motion*1.3f)*spread*.30f,Mathf.Sin(motion*.81f)*spread*.15f,
-                Mathf.Cos(motion*.71f)*spread*.14f);
-            transform.rotation=anchorRotation*Quaternion.Euler(0f,Mathf.Sin(motion)*12f*progress,0f);
+                Mathf.Cos(motion*.71f)*spread*.14f),
+                Quaternion.Euler(0f,Mathf.Sin(motion)*12f*progress,0f),true);
             ApplyBody(1f-progress*.42f,.4f,1f);
             for(int i=0;i<shadows.Count;i++)
             {
@@ -406,8 +505,8 @@ namespace ReddeqsUtilitySorcery.Progression
         private void KeepLightStable()
         {
             if(!glow) return;
-            // Compensate for the visual root's displacement and rotation.
-            // No fast changes in world lighting, even during the seven-shadow split.
+            // The actor root is stationary; retain the ceremonial light's
+            // original position even if a native animator touches its children.
             glow.transform.position=glowAnchor;
             float appear=Mathf.Clamp01(age/.85f);
             float exit=departureProgress>=0f?1f-Mathf.Clamp01(departureProgress):1f;
@@ -419,6 +518,7 @@ namespace ReddeqsUtilitySorcery.Progression
             if(released) return;
             released=true;
             if(echoRoot) { echoRoot.gameObject.SetActive(false); Destroy(echoRoot.gameObject); }
+            if(slipRoot) { slipRoot.gameObject.SetActive(false); Destroy(slipRoot.gameObject); }
             foreach(var shadow in shadows)
                 if(shadow.Root) { shadow.Root.gameObject.SetActive(false); Destroy(shadow.Root.gameObject); }
             shadows.Clear();
@@ -429,6 +529,8 @@ namespace ReddeqsUtilitySorcery.Progression
                     body.Renderer.sharedMaterials=body.Original;
                     body.Renderer.SetPropertyBlock(body.OriginalBlock);
                     body.Renderer.shadowCastingMode=body.ShadowMode;
+                    body.Renderer.receiveShadows=body.OriginalReceiveShadows;
+                    body.Renderer.forceRenderingOff=body.OriginalForceOff;
                     body.Renderer.motionVectorGenerationMode=body.MotionMode;
                     if(body.Renderer is SkinnedMeshRenderer skin) skin.skinnedMotionVectors=body.SkinnedMotion;
                 }
@@ -436,13 +538,11 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             foreach(var material in ownedMaterials) if(material) Destroy(material);
             bodies.Clear(); ownedMaterials.Clear();
-            foreach(var nativeLight in suppressedLights) if(nativeLight) nativeLight.enabled=true;
-            suppressedLights.Clear();
-            if(initialized)
-            {
-                transform.SetPositionAndRotation(anchorPosition,anchorRotation);
-                if(glow) { glow.transform.position=glowAnchor; glow.intensity=lightIntensity; }
-            }
+            foreach(var nativeLight in suppressedLights) if(nativeLight) nativeLight.enabled=originalEnabledLights.Contains(nativeLight);
+            suppressedLights.Clear(); originalEnabledLights.Clear();
+            foreach(var pair in suppressedRenderers) if(pair.Key) pair.Key.forceRenderingOff=pair.Value;
+            suppressedRenderers.Clear();
+            if(initialized && glow) { glow.transform.position=glowAnchor; glow.intensity=lightIntensity; }
         }
         private void OnDisable() => Release();
         private void OnDestroy() => Release();
