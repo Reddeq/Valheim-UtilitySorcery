@@ -161,12 +161,16 @@ namespace ReddeqsUtilitySorcery
                     Prerequisite = data => SorceryProgression.FindAbility(data, AbilityIds.Shift) != null
                 });
                 earlyItems = new EarlyProgressionItems(earlyConfig, Logger, effectRegistry);
-                runicDeer = new RunicDeerContent(deerConfig, Logger, shiftEffects);
-                runicBear = new RunicBearContent(bearConfig, Logger, effectRegistry, () => config.DebugMode.Value);
-                deerDebug = gameObject.AddComponent<RunicDeerDebug>();
-                deerDebug.Initialize(config, runicDeer);
-                bearDebug = gameObject.AddComponent<RunicBearDebug>();
-                bearDebug.Initialize(config, runicBear);
+                // Legacy creature code is retained for the future modifier system.
+                if (RunicCreatureFeature.Enabled)
+                {
+                    runicDeer = new RunicDeerContent(deerConfig, Logger, shiftEffects);
+                    runicBear = new RunicBearContent(bearConfig, Logger, effectRegistry, () => config.DebugMode.Value);
+                    deerDebug = gameObject.AddComponent<RunicDeerDebug>();
+                    deerDebug.Initialize(config, runicDeer);
+                    bearDebug = gameObject.AddComponent<RunicBearDebug>();
+                    bearDebug.Initialize(config, runicBear);
+                }
                 progressionDebug = gameObject.AddComponent<ProgressionDebugNetwork>();
                 progressionDebug.Initialize(config, progressionService, Logger);
                 CommandManager.Instance.AddConsoleCommand(new DebugSkillCommand(skills, Logger, progression, progressionService,
@@ -201,8 +205,8 @@ namespace ReddeqsUtilitySorcery
                     if (sorceryUI) sorceryUI.RefreshConfiguration();
                     if (changed.Any(key => key.Section == SorceryConfigSections.SorcerersMarkVisual)) markVisualAssets.ApplyConfiguration();
                     if (changed.Any(key => key.Section == SorceryConfigSections.Food)) earlyItems.ApplyConfiguration();
-                    if (changed.Any(key => key.Section == SorceryConfigSections.RunicDeer)) runicDeer.ApplyConfiguration();
-                    if (changed.Any(key => key.Section == SorceryConfigSections.RunicBear)) runicBear.ApplyConfiguration();
+                    if (changed.Any(key => key.Section == SorceryConfigSections.RunicDeer)) runicDeer?.ApplyConfiguration();
+                    if (changed.Any(key => key.Section == SorceryConfigSections.RunicBear)) runicBear?.ApplyConfiguration();
                 });
                 CommandManager.Instance.AddConsoleCommand(new ConfigReloadCommand(configReload, deerDebug, bearDebug));
                 Logger.LogInfo("Registered native skills " + SkillIds.Shift + ", " + SkillIds.Telekinesis + "; abilities=" + abilities.OrderedIds.Count);

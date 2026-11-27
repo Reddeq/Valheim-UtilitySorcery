@@ -132,6 +132,7 @@ internal static class Program
         ProgressionFoundationChecks.Run(Check);
         PermanentMarkChecks.Run(Check);
         EarlyProgressionChecks.Run(Check);
+        DormantCreatureChecks.Run(Check);
         RunicBearChecks.Run(Check);
         RunicBearSpawnAudioChecks.Run(Check);
         TelekineticBindingsChecks.Run(Check);

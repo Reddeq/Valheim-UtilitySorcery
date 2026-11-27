@@ -19,7 +19,11 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             awakening = service; assets = visuals; logger = log;
             harmony = new Harmony(ModConstants.PluginGuid);
-            harmony.PatchAll(typeof(SorceryPlayerHooks).Assembly);
+            // Match Harmony's assembly-wide patch discovery, but do not install
+            // any hooks belonging to the dormant legacy creature subsystem.
+            foreach (var type in AccessTools.GetTypesFromAssembly(typeof(SorceryPlayerHooks).Assembly))
+                if (Creatures.RunicCreatureFeature.ShouldPatch(type))
+                    harmony.CreateClassProcessor(type).Patch();
         }
         internal static void Uninstall()
         {

@@ -12,7 +12,7 @@
 
 ## English
 
-Utility Sorcery adds practical magic to exploration and combat in Valheim. Teleport, manipulate objects and encounter mysterious runic creatures.
+Utility Sorcery adds practical magic to exploration and combat in Valheim. Teleport and manipulate objects with your mind.
 
 Magic uses its own resource — **Concentration** — and doesn't require Eitr.
 
@@ -26,7 +26,6 @@ Feedback and bug reports are welcome on our [Discord](https://discord.gg/DUbQYMv
 - **Telekinesis:** Lift, move, suspend, and throw physical objects — from small items and logs to carts and ships.
 - **Ability modifiers:** Unlock aerial teleportation, automatic dodges, quick throws, returning weapons, and more.
 - **Sorcery progression:** Unlock fixed-strength abilities and modifiers, develop native Shift/Telekinesis skills to reduce Concentration costs, and improve your Sorcerer's Mark.
-- **Runic creatures:** Encounter mysterious deer and dangerous bears with unique magical abilities.
 
 ### Getting started
 
@@ -75,7 +74,6 @@ Found a bug or have an idea? Join our [Discord](https://discord.gg/DUbQYMvcnf).
 - **Телекинез:** Поднимайте, перемещайте, подвешивайте и бросайте предметы — от мелких вещей и брёвен до телег и кораблей.
 - **Модификаторы способностей:** Открывайте воздушную телепортацию, автоматические уклонения, быстрый бросок, возвращающееся оружие и многое другое.
 - **Развитие магии:** Улучшайте способности, развивайте Метку колдуна и выбирайте собственный стиль колдовства.
-- **Рунные существа:** Встречайте загадочных оленей и опасных медведей, обладающих магическими способностями.
 
 ### Как начать
 
