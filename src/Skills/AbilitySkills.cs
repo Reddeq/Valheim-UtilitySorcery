@@ -14,6 +14,13 @@ namespace ReddeqsUtilitySorcery.Skills
         internal static IReadOnlyDictionary<string, SkillConfig> CreateConfigs() =>
             new Dictionary<string, SkillConfig>(StringComparer.Ordinal)
             {
+                [AbilityIds.Clairvoyance] = new SkillConfig
+                {
+                    Identifier = SkillIds.Clairvoyance,
+                    Name = SorceryLocalizationKeys.Skills.ClairvoyanceName,
+                    Description = SorceryLocalizationKeys.Skills.ClairvoyanceDescription,
+                    IncreaseStep = 1f
+                },
                 [AbilityIds.Shift] = new SkillConfig
                 {
                     Identifier = SkillIds.Shift,

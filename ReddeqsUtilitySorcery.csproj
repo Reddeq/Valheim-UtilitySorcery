@@ -75,6 +75,7 @@
     </Reference>
     <EmbeddedResource Include="assets/textures/sorcerers_mark_t1.png" LogicalName="ReddeqsUtilitySorcery.Assets.sorcerers_mark_t1.png" Condition="Exists('assets/textures/sorcerers_mark_t1.png')" />
     <EmbeddedResource Include="assets/textures/telekinesis.png" LogicalName="ReddeqsUtilitySorcery.Assets.telekinesis.png" Condition="Exists('assets/textures/telekinesis.png')" />
+    <EmbeddedResource Include="assets/textures/clairvoyance.png" LogicalName="ReddeqsUtilitySorcery.Assets.clairvoyance.png" />
     <EmbeddedResource Include="assets/textures/shift.png" LogicalName="ReddeqsUtilitySorcery.Assets.shift.png" Condition="Exists('assets/textures/shift.png')" />
     <Reference Include="UnityEngine.ImageConversionModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.ImageConversionModule.dll</HintPath>

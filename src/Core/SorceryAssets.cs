@@ -47,6 +47,7 @@ namespace ReddeqsUtilitySorcery.Core
         public static class Textures
         {
             public const string TelekinesisRune = "ReddeqsUtilitySorcery.Assets.telekinesis.png";
+            public const string ClairvoyanceRune = "ReddeqsUtilitySorcery.Assets.clairvoyance.png";
             public const string ShiftRune = "ReddeqsUtilitySorcery.Assets.shift.png";
             public const string SorcerersMarkRune = "ReddeqsUtilitySorcery.Assets.sorcerers_mark_t1.png";
         }

@@ -70,6 +70,7 @@ namespace ReddeqsUtilitySorcery
                 AbilityEffectEvents.Log = Logger;
                 var effectSettings = new SorceryEffectConfig(Config);
                 var effectRegistry = new SorceryEffectRegistry();
+                effectRegistry.Register(AbilityIds.Clairvoyance, new AbilityEffectDefinition(new Color(1f,210f/255f,120f/255f), new Color(200f/255f,139f/255f,53f/255f), new Color(1f,241f/255f,201f/255f), SorceryAssets.Textures.ClairvoyanceRune));
                 effectRegistry.Register(AbilityIds.Shift, new AbilityEffectDefinition(new Color(164f/255f,117f/255f,1f), new Color(0.8f,0.65f,1f), new Color(0.9f,0.8f,1f), SorceryAssets.Textures.ShiftRune));
                 effectRegistry.Register(AbilityIds.Telekinesis, new AbilityEffectDefinition(new Color(85f/255f,207f/255f,1f), new Color(0.1f,0.35f,1f), new Color(0.8f,0.95f,1f), SorceryAssets.Textures.TelekinesisRune));
                 SorceryLocalization.Initialize(Logger);
@@ -92,6 +93,7 @@ namespace ReddeqsUtilitySorcery
                 var defenseConfig = new DefensiveShiftConfig(Config);
                 defensiveShifts = new DefensiveShiftService(defenseConfig, config, skills, awakening, progression, shiftEffects, Logger);
                 markVisualAssets = new SorcerersMarkVisualAssets(Logger, Config, progression, effectRegistry, effectSettings);
+                markVisualAssets.Runes.Register(AbilityIds.Clairvoyance, effectRegistry.Resolve(AbilityIds.Clairvoyance).RuneResource);
                 markVisualAssets.Runes.Register(AbilityIds.Shift, effectRegistry.Resolve(AbilityIds.Shift).RuneResource);
                 markVisualAssets.Runes.Register(AbilityIds.Telekinesis, effectRegistry.Resolve(AbilityIds.Telekinesis).RuneResource);
                 SorceryPlayerHooks.Install(awakening, markVisualAssets, Logger);
@@ -99,6 +101,7 @@ namespace ReddeqsUtilitySorcery
                 var offensiveConfig = new OffensiveShiftConfig(Config);
                 offensiveBuff = new OffensiveShiftBuffService(offensiveConfig,
                     () => skillIcons?.Modifier(AbilityIds.Shift, ModifierIds.OffensiveShift), Logger);
+                abilities.Register(new ReddeqsUtilitySorcery.Abilities.Clairvoyance.ClairvoyanceAbility());
                 abilities.Register(new ShiftAbility(config, progression, Logger, shiftEffects, offensiveConfig, offensiveBuff));
                 var telekinesisConfig = new TelekinesisConfig(Config);
                 var quickThrowConfig=new QuickThrowConfig(Config);
@@ -215,7 +218,7 @@ namespace ReddeqsUtilitySorcery
                     if (changed.Any(key => key.Section == SorceryConfigSections.RunicBear)) runicBear?.ApplyConfiguration();
                 });
                 CommandManager.Instance.AddConsoleCommand(new ConfigReloadCommand(configReload, deerDebug, bearDebug));
-                Logger.LogInfo("Registered native skills " + SkillIds.Shift + ", " + SkillIds.Telekinesis + "; abilities=" + abilities.OrderedIds.Count);
+                Logger.LogInfo("Registered native skills " + SkillIds.Clairvoyance + ", " + SkillIds.Shift + ", " + SkillIds.Telekinesis + "; abilities=" + abilities.OrderedIds.Count);
             }
             catch (Exception exception)
             {

@@ -219,6 +219,16 @@ namespace ReddeqsUtilitySorcery.Equipment
         {
             if (message.Player != player) return;
             if (message.Kind == AbilityEffectKind.Failed) MarkState.Error(Time.time);
+            if (message.AbilityId == AbilityIds.Clairvoyance)
+            {
+                if (message.Kind == AbilityEffectKind.Activated)
+                {
+                    MarkState.Hold(true, Time.time);
+                    MarkState.Flash(assets.Effects.Resolve(message.AbilityId)?.Flash ?? Color.white, Time.time, 0.3f);
+                }
+                else if (message.Kind == AbilityEffectKind.Deactivated)
+                    MarkState.Hold(false, Time.time, assets.EffectSettings.HoldBrightness.Value);
+            }
             if (message.Kind == AbilityEffectKind.Grabbed)
             {
                 MarkState.Hold(true, Time.time);

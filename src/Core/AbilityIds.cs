@@ -2,6 +2,7 @@ namespace ReddeqsUtilitySorcery.Core
 {
     public static class AbilityIds
     {
+        public const string Clairvoyance = "clairvoyance";
         public const string Shift = "shift";
         public const string Telekinesis = "telekinesis";
         // Debug-only abilities are registered only when explicitly enabled.
