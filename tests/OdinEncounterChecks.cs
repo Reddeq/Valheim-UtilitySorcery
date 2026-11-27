@@ -44,6 +44,15 @@ internal static class OdinEncounterChecks
             && OdinCircleNetwork.AllowsQuery(false, false, false),
             "circle query allows authorized replay only and preserves ordinary awakening eligibility");
         using var module = ModuleDefinition.ReadModule(typeof(OdinAwakeningJourney).Assembly.Location);
+        var networkCalls = module.GetTypes().Where(t => t.FullName.Contains("OdinCircleNetwork"))
+            .SelectMany(t => t.Methods).Where(m => m.HasBody)
+            .SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<MethodReference>().ToArray();
+        check(!networkCalls.Any(m => m.Name == "get_Name" && m.DeclaringType.FullName.Contains("SoftReference")),
+            "circle lookup does not depend on the missing SoftReference.Name getter");
+        var networkFields = module.GetTypes().Where(t => t.FullName.Contains("OdinCircleNetwork"))
+            .SelectMany(t => t.Methods).Where(m => m.HasBody)
+            .SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<FieldReference>();
+        check(networkFields.Any(f => f.Name == "m_locationsByHash"), "circle lookup uses native stable hash registry");
         var types = module.GetTypes().Where(t => t.Name == "OdinLocalVisual" || t.Name == "OdinAwakeningEncounter").ToArray();
         var calls = types.SelectMany(t => t.Methods).Where(m => m.HasBody)
             .SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<MethodReference>().ToArray();

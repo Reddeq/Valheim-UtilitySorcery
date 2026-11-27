@@ -112,8 +112,17 @@ namespace ReddeqsUtilitySorcery.Progression
             circle = default;
             var generator = WorldGenerator.instance;
             if (generator == null || !ZoneSystem.instance) return false;
+            // The registry already indexes location definitions by stable hash.
+            // Compare the actual registered definition; never invoke SoftReference.Name,
+            // whose getter is absent in the Valheim 1.0.31 runtime.
+            var hash = OdinCircleSelection.LocationName.GetStableHashCode();
+            if (!ZoneSystem.instance.m_locationsByHash.TryGetValue(hash, out var definition) || definition == null)
+            {
+                if (testPath) log?.LogWarning("[AwakeningPath] StoneCircle definition missing from location hash registry: " + hash);
+                return false;
+            }
             var positions = ZoneSystem.instance.GetLocationList()
-                .Where(l => l.m_location != null && l.m_location.m_prefab.Name == OdinCircleSelection.LocationName)
+                .Where(l => ReferenceEquals(l.m_location, definition))
                 .Select(l => l.m_position).ToArray();
             if (testPath) log?.LogInfo("[AwakeningPath] Registry contains " + positions.Length + " StoneCircle entries; " + positions.Count(p => OdinCircleSelection.Distance(origin, p) <= OdinCircleSelection.MaximumDistance) + " in search radius.");
             var found = OdinCircleSelection.Select(origin, positions, excluded,
