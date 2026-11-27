@@ -85,6 +85,9 @@ internal static class OdinEncounterChecks
             && !OdinLocalVisual.IsPresentation(typeof(ZSyncTransform))
             && !OdinLocalVisual.IsPresentation(typeof(UnityEngine.BoxCollider)),
             "private clones allow native presentation but no gameplay/network/collision components");
+        check(calls.Any(m => m.Name == "RevealBody") && calls.Any(m => m.Name == "RevealPath")
+            && calls.Any(m => m.Name == "set_forceRenderingOff"),
+            "private clone restores nested native body visibility before activation");
         var components = calls.OfType<GenericInstanceMethod>().Where(m => m.Name == "AddComponent")
             .SelectMany(m => m.GenericArguments).Select(t => t.Name).Distinct().ToArray();
         check(components.All(n => new[] { "Outline", "Light" }.Contains(n))
