@@ -33,7 +33,7 @@ internal static class ConcentrationPurchaseChecks
             && SorceryDataCodec.Serialize(data) == fixedSnapshot,
             "Ability and modifier power purchases are unavailable, with no currency mutation");
         rules.TestEconomyEnabled.Value = false;
-        check(rules.Quote(data, UpgradeKind.Capacity).CanPurchase, "Purchase: legacy test economy switch cannot disable dream progression");
+        check(rules.Quote(data, UpgradeKind.Capacity).CanPurchase, "Purchase: legacy test economy switch cannot disable sorcery progression");
         rules.TestEconomyEnabled.Value = true;
         data.capacityFragmentsSpent = long.MaxValue;
         original = SorceryDataCodec.Serialize(data);

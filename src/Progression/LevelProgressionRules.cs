@@ -23,11 +23,11 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             const string section = SorceryConfigSections.ProgressionTestEconomy;
             TestEconomyEnabled = ConfigBindings.Server(file, section, "Enabled", true,
-                "Legacy setting retained for config compatibility; dream progression ignores this switch.");
+                "Legacy setting retained for config compatibility; sorcery progression ignores this switch.");
             ConfigEntry<int> Number(string key, int value, int min, int max, string help) =>
                 ConfigBindings.Server(file, section, key, value, new ConfigDescription(help, new AcceptableValueRange<int>(min, max)));
-            TestBaseCost = Number("BaseUpgradeCost", 10, 1, 1000000, "Legacy setting, ignored. Dream upgrades cost their target level.");
-            TestCostStep = Number("UpgradeCostStep", 5, 0, 1000000, "Legacy setting, ignored. Dream upgrades cost their target level.");
+            TestBaseCost = Number("BaseUpgradeCost", 10, 1, 1000000, "Legacy setting, ignored. Mark upgrades cost their target level.");
+            TestCostStep = Number("UpgradeCostStep", 5, 0, 1000000, "Legacy setting, ignored. Mark upgrades cost their target level.");
         }
         // Ability and modifier power levels have been retired. Only the Mark is upgradeable.
         internal UpgradeQuote Quote(PlayerSorceryData data, UpgradeKind kind, string ability = null, string modifier = null)

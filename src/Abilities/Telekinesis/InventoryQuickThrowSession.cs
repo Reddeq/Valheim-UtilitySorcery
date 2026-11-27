@@ -135,8 +135,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 ItemDrop.LoadFromZDO(operation.Drop.m_itemData,zdo);
                 // Only the confirmed surviving native object can be recovered.
                 // Never reconstruct it from a remembered prefab or inventory clone.
-                if(Dreams.DreamItemBoundary.CanDrop(operation.Owner,operation.Drop.m_itemData)
-                    &&TelekinesisPermissions.Allowed(operation.Owner.GetPlayerID(),operation.Drop.transform.position,
+                if(TelekinesisPermissions.Allowed(operation.Owner.GetPlayerID(),operation.Drop.transform.position,
                         operation.Owner.transform.position,0.5f))
                     RecallTransfer.TryTransfer(operation.Owner,operation.Drop,operation.Slot,network.Log,true);
                 operation.Cancel();Destroy(this);return;

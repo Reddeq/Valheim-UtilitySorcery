@@ -6,7 +6,6 @@ using BepInEx.Configuration;
 using Mono.Cecil;
 using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using ReddeqsUtilitySorcery.Core;
-using ReddeqsUtilitySorcery.Dreams;
 
 internal static class InventoryQuickThrowChecks
 {
@@ -181,8 +180,8 @@ internal static class InventoryQuickThrowChecks
         check(Calls(Method("QuickThrowService","Begin"),"InventoryQuickThrowRules","SourceSlot")
             &&Calls(Method("InventoryQuickThrowExtraction","SourceAvailable"),"InventoryQuickThrowRules","SourceSlot"),
             "Inventory Quick Throw: selection and extraction validate the same ordinary-grid source");
-        check(Calls(Method("InventoryQuickThrowRules","SourceSlot"),"DreamInventoryPlacement","NormalRows")
-            &&Calls(Method("InventoryQuickThrowRules","InventoryRecoverySlot"),"DreamInventoryPlacement","NormalRows")
+        check(Calls(Method("InventoryQuickThrowRules","SourceSlot"),"InventoryLayout","NormalRows")
+            &&Calls(Method("InventoryQuickThrowRules","InventoryRecoverySlot"),"InventoryLayout","NormalRows")
             &&Calls(Method("RecallTransfer","TryTransfer"),"InventoryQuickThrowRules","InventoryRecoverySlot"),
             "Inventory Quick Throw: optional layout adapter excludes equipment backing rows at extraction and recovery");
         check(Calls(Method("QuickThrowService","Begin"),"QuickThrowDiagnostics","Inventory")
@@ -197,7 +196,7 @@ internal static class InventoryQuickThrowChecks
             "Inventory Quick Throw: actual ItemDrop.Awake prefix captures and zeroes the one factory shell");
         check(Calls(Method("InventoryQuickThrowExtraction","Extract"),"Inventory","RemoveItem")
             &&!Calls(Method("InventoryQuickThrowExtraction","Extract"),"Humanoid","DropItem")
-            &&Calls(Method("InventoryQuickThrowExtraction","SourceAvailable"),"DreamItemBoundary","CanDrop"),"Inventory Quick Throw: native removal respects item boundaries without unequipping");
+            &&Calls(Method("InventoryQuickThrowExtraction","SourceAvailable"),"InventoryQuickThrowExtraction","Eligible"),"Inventory Quick Throw: native removal preserves item eligibility without unequipping");
         check(Calls(Method("InventoryQuickThrowExtraction","SourceAvailable"),"InventoryQuickThrowExtraction","DropPolicyKnown")
             &&Calls(Method("InventoryQuickThrowExtraction","DropPolicyKnown"),"Harmony","GetPatchInfo"),
             "Inventory Quick Throw: unknown third-party native drop veto cannot be silently bypassed");
@@ -283,7 +282,7 @@ internal static class InventoryQuickThrowChecks
         // Simulate only the external plugin's NormalRows callback. Inventories,
         // items and both production source/recovery methods are the real code.
         var flags=BindingFlags.Static|BindingFlags.NonPublic;
-        var bridge=typeof(DreamInventoryPlacement);
+        var bridge=typeof(InventoryLayout);
         var initialized=bridge.GetField("initialized",flags);
         var rows=bridge.GetField("normalRows",flags);
         var oldInitialized=initialized.GetValue(null);var oldRows=rows.GetValue(null);

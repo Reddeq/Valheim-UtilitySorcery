@@ -67,8 +67,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // prefix by reflection could itself unequip/consume an item. Decline
             // extraction instead of bypassing an opaque drop protection.
             foreach(var prefix in patches.Prefixes)
-                if(prefix.PatchMethod.DeclaringType?.DeclaringType!=typeof(Dreams.DreamItemBoundary)
-                    &&!IsKnownDropObserver(prefix.PatchMethod))
+                if(!IsKnownDropObserver(prefix.PatchMethod))
                 {QuickThrowDiagnostics.Inventory("Rejected reason=DropPolicyUnavailable owner="+prefix.owner);return false;}
             return true;
         }
@@ -238,8 +237,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var last=InventoryQuickThrowRules.SourceSlot(inventory);
             return PlayerAuthority.IsLocalOwner(player) && !player.IsDead() && !player.IsTeleporting()
                 &&ReferenceEquals(player.GetInventory(),inventory) && last.x==slot.x && last.y==slot.y
-                &&inventory.GetItemAt(slot.x,slot.y)==source && Eligible(source) && Unequipped(player,source) &&DropPolicyKnown()
-                &&Dreams.DreamItemBoundary.CanDrop(player,source);
+                &&inventory.GetItemAt(slot.x,slot.y)==source && Eligible(source) && Unequipped(player,source) &&DropPolicyKnown();
         }
     }
 }

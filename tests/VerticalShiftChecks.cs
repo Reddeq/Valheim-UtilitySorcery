@@ -120,8 +120,8 @@ internal static class VerticalShiftChecks
             "Vertical Shift: full path uses real Unity capsule sweep");
         var validateCalls = validator.Methods.Single(m => m.Name == "Validate").Body.Instructions
             .Select(i => i.Operand).OfType<MethodReference>().ToArray();
-        check(new[] { "Inside", "IsAreaReady", "OverlapCapsule" }.All(name => validateCalls.Any(m => m.Name == name)),
-            "Vertical Shift: shared validation retains Dreams, loaded-area and final capsule checks");
+        check(new[] { "IsAreaReady", "OverlapCapsule" }.All(name => validateCalls.Any(m => m.Name == name)),
+            "Vertical Shift: shared validation retains loaded-area and final capsule checks");
         var teleport = types.Single(t => t.Name == "ShiftTeleport").Methods.Single(m => m.Name == "Execute");
         var teleportCalls = teleport.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().ToArray();
         check(!teleportCalls.Any(m => m.Name == "TeleportTo") && teleportCalls.Count(m => m.Name == "SyncNow") >= 2

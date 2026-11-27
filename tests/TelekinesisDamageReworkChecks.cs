@@ -126,10 +126,10 @@ internal static class TelekinesisDamageReworkChecks
         check(Calls(Method("QuickThrowWorldSplit","Execute"),"InventoryQuickThrowExtraction","WorldShell")
             &&Calls(Method("InventoryQuickThrowExtraction","WorldShell"),"ItemDrop","DropItem"),"World split: supported native zero-shell factory is reused");
         var recovery=Method("InventoryQuickThrowFlight","Tick");
-        check(Calls(recovery,"RecallTransfer","TryTransfer")&&Calls(recovery,"DreamItemBoundary","CanDrop")
+        check(Calls(recovery,"RecallTransfer","TryTransfer")
             &&Calls(recovery,"TelekinesisPermissions","Allowed")
             &&recovery.Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="ServerLaunched"),
-            "Preparation recovery: real-object transfer requires negative launch result and unchanged Dream/ward boundaries");
+            "Preparation recovery: real-object transfer requires negative launch result and unchanged ward boundaries");
         var cost=Method("TelekinesisNetworkManager","ChargeLaunch");
         check(cost.Body.Instructions.Any(i=>Equals(i.Operand,SorceryZdoKeys.Telekinesis.CommittedLease))
             &&Calls(cost,"TelekinesisLaunchCost","Save")&&Calls(Method("TelekinesisLaunchCost","Save"),"ItemDrop","SaveToZDO"),

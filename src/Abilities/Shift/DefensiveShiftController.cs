@@ -48,8 +48,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         private void RestoreCooldown()
         {
             if (!ZNet.instance || !view || !view.IsValid()) return;
-            if (Dreams.DreamCharacterContext.TryGetPassiveCooldown(player, out var temporary))
-            { SwitchCharacterContext(temporary); return; }
             var data = service.Progression.Snapshot(player);
             var saved = data != null && data.passiveDefensiveShiftCooldownWorld == ZNet.instance.GetWorldUID()
                 ? data.passiveDefensiveShiftCooldownUntil : 0;
@@ -146,7 +144,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             ready = Now + AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.PassiveDefensiveShift).Cooldown;
             view.GetZDO().Set(SorceryZdoKeys.DefensiveShift.Cooldown, (long)(ready * TimeSpan.TicksPerSecond));
             // Additive v3 save fields retain cooldown on reconnect in the same world.
-            if (!Dreams.DreamCharacterContext.TrySetPassiveCooldown(player, ready) && !service.Progression.Update(player, data =>
+            if (!service.Progression.Update(player, data =>
                 { data.passiveDefensiveShiftCooldownWorld = ZNet.instance.GetWorldUID(); data.passiveDefensiveShiftCooldownUntil = ready; return true; }))
                 service.Log.LogWarning("Passive Shift succeeded, but cooldown could not be saved; live ZDO cooldown retained.");
             AwardShiftExperience();
@@ -170,12 +168,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             service.Log.LogInfo("[Defensive Shift] Passive skipped: " + reason);
         }
         internal void Reload() { CancelDodge(); ready = 0; lastPassiveFrame = -1; RestoreCooldown(); }
-        internal void SwitchCharacterContext(double until)
-        {
-            CancelDodge(); ready = until; lastPassiveFrame = -1;
-            if (view && view.IsValid() && PlayerAuthority.IsLocalOwner(player))
-                view.GetZDO().Set(SorceryZdoKeys.DefensiveShift.Cooldown, (long)(until * TimeSpan.TicksPerSecond));
-        }
         private void Death() { CancelDodge(); ReserveAvailable = false; service.Recalculate(player); }
         internal void Shutdown()
         {

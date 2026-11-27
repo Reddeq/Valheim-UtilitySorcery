@@ -28,9 +28,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         // AzuEPI stores equipment/quick slots in additional rows of this SAME
         // Inventory. Reuse the verified optional layout adapter; raw GetHeight
         // includes backing cells that are not part of the main inventory grid.
-        internal static Vector2i SourceSlot(Inventory inventory) => LastSlot(inventory.GetWidth(),Dreams.DreamInventoryPlacement.NormalRows(inventory));
+        internal static Vector2i SourceSlot(Inventory inventory) => LastSlot(inventory.GetWidth(),InventoryLayout.NormalRows(inventory));
         internal static Vector2i InventoryRecoverySlot(Inventory inventory,Vector2i preferred) =>
-            RecoverySlot(inventory.GetWidth(),Dreams.DreamInventoryPlacement.NormalRows(inventory),preferred,
+            RecoverySlot(inventory.GetWidth(),InventoryLayout.NormalRows(inventory),preferred,
                 (x,y)=>inventory.GetItemAt(x,y)==null);
         internal static bool Eligible(int count, bool equipped, bool quest, bool supported, bool equipment) =>
             count > 0 && !equipped && !quest && supported && (!equipment || count == 1);

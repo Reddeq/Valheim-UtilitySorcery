@@ -9,12 +9,12 @@ Quick Throw 0.6.2 добавляет `reddequs_modifier_quick_throw_near_miss_de
 - `reddequs_modifier_air_shift_description`
 - `reddequs_item_runic_antler_name`
 - `reddequs_creature_runic_bear_description`
-- `reddequs_effect_dreaming_name`
+- `reddequs_progression_fragment_name`
 - `reddequs_ui_mark_restore_warning`
 
 Имя заканчивается на `_name`, описание — на `_description`; сокращение `_desc` не используется. У сообщений и элементов UI последний сегмент описывает их роль: `_help`, `_denied`, `_cost`, `_title`, `_assign` и т. п. Префикс не обозначает язык.
 
-Все 125 токенов определены по одному разу в `src/Localization/SorceryLocalizationKeys.cs`, по смысловым группам Skills, Abilities, Modifiers, Items, Creatures, Effects, Equipment, Commands, Messages, Dreams и UI. В JSON ключ пишется без `$`; C#-константа уже содержит `$`:
+Все токены определены по одному разу в `src/Localization/SorceryLocalizationKeys.cs`, по смысловым группам Skills, Abilities, Modifiers, Items, Creatures, Effects, Equipment, Commands, Messages, Progression и UI. В JSON ключ пишется без `$`; C#-константа уже содержит `$`:
 
 ```csharp
 SorceryLocalizationKeys.Items.RunicAntlerName
@@ -34,7 +34,8 @@ SorceryLocalizationKeys.UI.TranceTitle
 | `abilities.json` | ability, modifier |
 | `items.json` | item |
 | `creatures.json` | creature |
-| `dreams.json` | dream, effect |
+| `core.json` | progression (alongside the other core categories) |
+| `effects.json` | effect (if needed) |
 | `ui.json` | ui |
 
 English и Russian содержат одинаковые 125 ключей. Тексты, числовые форматы и аргументы сохранены при унификации. Новые ключи добавляются одновременно в каталог C# и соответствующие файлы обоих языков. Значения переводятся, ключи остаются одинаковыми.
@@ -80,7 +81,7 @@ CheckValidator.ps1 выполняет 20 изолированных сценар
 
 build.ps1 запускает валидатор до сборки; обычный dotnet build только компилирует и копирует переводы. В релиз включайте DLL и весь каталог Translations из одного результата сборки. После унификации надо заменить DLL и переводы вместе: прежние ключи rus_*/us_* удалены без алиасов. Пользовательские переводы на прежних ключах требуют обновления по [таблице переименований](docs/LOCALIZATION_KEY_UNIFICATION.md).
 
-Gameplay prefab ID, skill ID, ability/modifier ID, GUID, RPC, ZDO и сохранения этой задачей не менялись. Ключи `rus_dream_slot` и подобные — ZDO, а `rus_debug` — команда; это не ключи локализации.
+Gameplay prefab ID, skill ID, ability/modifier ID, GUID, RPC, ZDO и сохранения этой задачей не менялись. `rus_debug` — команда, а не ключ локализации.
 
 ## Ручная приёмка
 

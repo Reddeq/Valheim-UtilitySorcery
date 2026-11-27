@@ -23,8 +23,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             var safeHeight = VerticalShiftRules.SafeHeight(height, validator.UpwardObstruction(height), validator.Skin, validator.Radius);
             if (safeHeight <= 0) return ShiftTargetResult.Failed(ShiftFailure.BlockedPath);
             var destination = validator.Origin + Vector3.up * safeHeight;
-            // The loaded Dreams interiors are high above the world; allow the
-            // float rounding of their pivot coordinates in the range check.
+            // Allow float rounding of pivot coordinates in the range check.
             return validator.Validate(destination, height + validator.Skin, ShiftDestinationType.Air);
         }
 

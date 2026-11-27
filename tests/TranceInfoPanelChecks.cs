@@ -9,20 +9,6 @@ internal static class TranceInfoPanelChecks
 {
     internal static void Fragments(Action<bool, string> check)
     {
-        UnityEngine.Color32 Clean(byte alpha) => TranceAssetRegistry.FragmentPixel(new UnityEngine.Color32(134, 166, 226, alpha));
-        check(Clean(32).a == 0, "Trance fragments: icon background has an alpha-only cutout");
-        foreach (byte alpha in new byte[] { 0, 1, 18, 22, 32 })
-            check(Clean(alpha).a == 0, "Trance fragments: faint native background is transparent at alpha " + alpha);
-        check(Clean(255).a == 255, "Trance fragments: opaque crystal stays opaque");
-        var monotonic = true;
-        byte previous = 0;
-        for (var alpha = 0; alpha <= 255; alpha++)
-        {
-            var result = Clean((byte)alpha);
-            monotonic &= result.r == 134 && result.g == 166 && result.b == 226 && result.a <= alpha && result.a >= previous;
-            previous = result.a;
-        }
-        check(monotonic, "Trance fragments: alpha cleanup preserves RGB and smooth opacity ordering");
         using var module = ModuleDefinition.ReadModule(typeof(TranceLayout).Assembly.Location);
         var constructor = module.Types.Single(t => t.Name == "TranceInfoPanelView").Methods.Single(m => m.IsConstructor);
         bool Calls(string type, string name) => constructor.Body.Instructions

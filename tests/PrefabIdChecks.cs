@@ -14,10 +14,10 @@ internal static class PrefabIdChecks
         var ids = groups.SelectMany(t => t.GetFields(BindingFlags.Public | BindingFlags.Static))
             .Where(f => f.IsLiteral && f.FieldType == typeof(string))
             .Select(f => (string)f.GetRawConstantValue()).ToArray();
-        check(ids.Length == 17,
-            "content catalog covers eight items, three creatures, two status effects and four world/visual objects");
-        check(typeof(SorceryPrefabIds.Items).GetFields().Length == 8,
-            "exactly eight inventory item IDs");
+        check(ids.Length == 12,
+            "content catalog covers six items, three creatures, one status effect and two world/visual objects");
+        check(typeof(SorceryPrefabIds.Items).GetFields().Length == 6,
+            "exactly six inventory item IDs");
         check(ids.All(id => Regex.IsMatch(id, @"^ReddeqUS_(?:SE_)?[A-Z][A-Za-z0-9]*$")), "content IDs follow the approved naming convention");
         check(ids.Distinct(StringComparer.Ordinal).Count() == ids.Length, "content IDs are unique");
         check(ids.Select(id => id.GetStableHashCode()).Distinct().Count() == ids.Length, "content IDs have distinct real Valheim stable hashes");
@@ -25,6 +25,12 @@ internal static class PrefabIdChecks
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root != null && !File.Exists(Path.Combine(root.FullName, "ReddeqsUtilitySorcery.csproj"))) root = root.Parent;
         if (root == null) throw new InvalidOperationException("Run prefab source audit from the repository build output.");
+        check(!Directory.Exists(Path.Combine(root.FullName, "src", "Dreams"))
+            && !Directory.Exists(Path.Combine(root.FullName, "assets", "dreams")),
+            "standalone source and content trees contain no dungeon subsystem");
+        check(!typeof(SorceryPrefabIds).Assembly.GetManifestResourceNames().Any(name =>
+            name.IndexOf("Dream", StringComparison.OrdinalIgnoreCase) >= 0),
+            "standalone DLL embeds no dungeon resources");
         var sources = Directory.GetFiles(Path.Combine(root.FullName, "src"), "*.cs", SearchOption.AllDirectories);
         var catalog = Path.GetFullPath(Path.Combine(root.FullName, "src", "Core", "SorceryPrefabIds.cs"));
         foreach (var file in sources)

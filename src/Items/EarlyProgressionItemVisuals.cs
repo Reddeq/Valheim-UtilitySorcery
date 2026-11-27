@@ -16,7 +16,6 @@ namespace ReddeqsUtilitySorcery.Items
         private readonly ManualLogSource log;
         private readonly SorceryEffectRegistry effects;
         private readonly List<UnityEngine.Object> resources = new List<UnityEngine.Object>();
-        private readonly Dictionary<Texture, Texture2D> neutralTextures = new Dictionary<Texture, Texture2D>();
         private const string ClawModelPrefab = "WolfClaw";
 
         internal EarlyProgressionItemVisuals(ManualLogSource log, SorceryEffectRegistry effects)
@@ -27,8 +26,7 @@ namespace ReddeqsUtilitySorcery.Items
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null
                 || (ZNet.instance && ZNet.instance.IsDedicated())) return;
             var shift = itemId == SorceryPrefabIds.Items.RunicAntler
-                || itemId == SorceryPrefabIds.Items.TremblingNeckTail || itemId == SorceryPrefabIds.Items.DreamPotion;
-            bool potion = itemId == SorceryPrefabIds.Items.DreamPotion;
+                || itemId == SorceryPrefabIds.Items.TremblingNeckTail;
             if (!shift && itemId != SorceryPrefabIds.Items.RunicClaw) return;
             try
             {
@@ -48,14 +46,10 @@ namespace ReddeqsUtilitySorcery.Items
                         resources.Add(material);
                         material.EnableKeyword("_EMISSION");
                         // Keep the native surface texture; gentle emission provides self-illumination.
-                        // The potion shares a coloured vanilla atlas. Neutralize only
-                        // our copy so its red texels cannot cancel the violet tint.
-                        var surface = potion ? NeutralTexture(source.mainTexture) : Texture2D.whiteTexture;
-                        if (potion) material.mainTexture = surface;
-                        material.SetTexture("_EmissionMap", surface);
-                        material.SetColor("_EmissionColor", palette.Primary * (potion ? 0.18f : 0.22f));
+                        material.SetTexture("_EmissionMap", Texture2D.whiteTexture);
+                        material.SetColor("_EmissionColor", palette.Primary * 0.22f);
                         if (material.HasProperty("_Color"))
-                            material.SetColor("_Color", material.GetColor("_Color") * Color.Lerp(Color.white, palette.Primary, potion ? 1f : 0.12f));
+                            material.SetColor("_Color", material.GetColor("_Color") * Color.Lerp(Color.white, palette.Primary, 0.12f));
                         materials[i] = material;
                     }
                     renderer.sharedMaterials = materials;
@@ -64,33 +58,6 @@ namespace ReddeqsUtilitySorcery.Items
             }
             catch (Exception error)
             { log.LogWarning("World item visual could not be fully applied to " + itemId + "; gameplay is unaffected: " + error); }
-        }
-
-        internal static Color32 NeutralPixel(Color32 pixel)
-        {
-            byte light = (byte)((pixel.r * 77 + pixel.g * 150 + pixel.b * 29) >> 8);
-            return new Color32(light, light, light, pixel.a);
-        }
-        private Texture2D NeutralTexture(Texture source)
-        {
-            if (!source) throw new InvalidOperationException("Native potion surface texture is unavailable.");
-            if (neutralTextures.TryGetValue(source, out var cached)) return cached;
-            var previous = RenderTexture.active;
-            var temporary = RenderTexture.GetTemporary(source.width, source.height, 0, RenderTextureFormat.ARGB32);
-            var texture = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false)
-                { name = "DreamPotionNeutralSurface", filterMode = source.filterMode, wrapMode = source.wrapMode };
-            resources.Add(texture);
-            try
-            {
-                Graphics.Blit(source, temporary); RenderTexture.active = temporary;
-                texture.ReadPixels(new Rect(0, 0, source.width, source.height), 0, 0);
-                var pixels = texture.GetPixels32();
-                for (int i = 0; i < pixels.Length; i++) pixels[i] = NeutralPixel(pixels[i]);
-                texture.SetPixels32(pixels); texture.Apply(false, true);
-            }
-            finally { RenderTexture.active = previous; RenderTexture.ReleaseTemporary(temporary); }
-            neutralTextures.Add(source, texture);
-            return texture;
         }
 
         private static void ReplaceClawMesh(GameObject prefab)
@@ -134,7 +101,6 @@ namespace ReddeqsUtilitySorcery.Items
         {
             foreach (var resource in resources) if (resource) UnityEngine.Object.Destroy(resource);
             resources.Clear();
-            neutralTextures.Clear();
         }
     }
 }

@@ -12,12 +12,11 @@
 
 ## English
 
+Utility Sorcery adds practical magic to exploration and combat in Valheim. Teleport, manipulate objects and encounter mysterious runic creatures.
 
 Magic uses its own resource — **Concentration** — and doesn't require Eitr.
 
-### ⚠️ Early release — work in progress
-
-
+### ⚠️ Standalone development branch — work in progress
 
 Feedback and bug reports are welcome on our [Discord](https://discord.gg/DUbQYMvcnf).
 
@@ -31,8 +30,7 @@ Feedback and bug reports are welcome on our [Discord](https://discord.gg/DUbQYMv
 
 ### Getting started
 
-1. **Find a Runic Deer** in the Meadows or Black Forest. Sneak up and strike it with a melee weapon to obtain a Runic Antler.
-
+The new in-world awakening encounter is not available yet. Existing awakened characters retain their learned abilities and can sit down and press **G** to open Sorcery Trance. New characters cannot complete normal awakening or unlock Telekinesis and earn fragments through the new progression until that content is implemented.
 
 ### Controls
 
@@ -65,12 +63,9 @@ Found a bug or have an idea? Join our [Discord](https://discord.gg/DUbQYMvcnf).
 
 **Utility Sorcery** добавляет в Valheim магию, которая пригодится не только в бою, но и в исследовании мира.
 
-
 Магия использует собственный ресурс — **Концентрацию** — и не требует эйтра.
 
-### ⚠️ Ранняя версия — идёт тестирование
-
-
+### ⚠️ Ветка разработки — идёт переработка
 
 Будем рады вашим отзывам и сообщениям об ошибках в [Discord](https://discord.gg/DUbQYMvcnf).
 
@@ -84,9 +79,7 @@ Found a bug or have an idea? Join our [Discord](https://discord.gg/DUbQYMvcnf).
 
 ### Как начать
 
-1. **Найдите Рунного оленя** в Лугах или Чёрном лесу. Подкрадитесь незаметно и ударьте оружием ближнего боя, чтобы получить Рунный рог.
-5. **Развивайте способности.** В обычном мире сядьте и нажмите **G**, чтобы войти в Колдовской транс, улучшать магию и активировать модификаторы.
-
+Новая игровая встреча для пробуждения пока не реализована. Уже пробуждённые персонажи сохраняют изученные способности и могут сесть и нажать **G**, чтобы войти в Колдовской транс. Обычное пробуждение новых персонажей, открытие Телекинеза и получение фрагментов через новую прогрессию ещё предстоит реализовать.
 
 ### Управление
 
@@ -116,8 +109,5 @@ Found a bug or have an idea? Join our [Discord](https://discord.gg/DUbQYMvcnf).
 ---
 
 ### Credits / Благодарности
-
-
-[Original composition](https://creatorchords.com/music/the-northern-path/)
 
 Created by **Reddeq**.
