@@ -1,0 +1,321 @@
+using System;
+using System.Globalization;
+using BepInEx.Logging;
+using Jotunn.Managers;
+using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Localization;
+using ReddeqsUtilitySorcery.UI;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ReddeqsUtilitySorcery.Progression
+{
+    // One instance on the graphical client; not a network prefab, no RPC, no
+    // shared quest state. Only the local character's permanent Mark is published.
+    internal sealed class OdinAwakeningEncounter : MonoBehaviour
+    {
+        private const float RetrySeconds = 12f, Approach = 3.5f, TouchDistance = 3f, AbandonDistance = 65f;
+        private const float FlightSeconds = 2.4f, EncounterTimeout = 240f;
+        private static readonly int Ground = LayerMask.GetMask("terrain");
+        private static readonly int Obstacles = LayerMask.GetMask("terrain", "static_solid", "piece", "Default");
+        internal static OdinAwakeningEncounter Current { get; private set; }
+        private SorceryAwakeningService awakening;
+        private ModConfig config;
+        private ManualLogSource log;
+        private Player owner;
+        private long world;
+        private OdinAwakeningJourney journey;
+        private GameObject actor, overlay;
+        private Text hint;
+        private Image flash;
+        private GameObject ravenPrefab, odinPrefab;
+        private AnimationClip ravenIdle, ravenFlight, odinIdle;
+        private Vector3 landing, flightStart;
+        private float activeSeconds, lastSaved, retry, age, flight, animationTime, flashTime, tutorialTime;
+        private bool flying, tutorial, warned;
+
+        internal void Initialize(SorceryAwakeningService service, ModConfig settings, ManualLogSource logger)
+        { awakening = service; config = settings; log = logger; Current = this; }
+
+        private static bool Valid(Player player) => PlayerAuthority.IsLocalOwner(player)
+            && PlayerAuthority.IsWorldReady && ZNet.instance && ZNetScene.instance
+            && !player.IsDead() && !player.IsTeleporting() && !player.InCutscene();
+
+        private static bool Ready(Player player) => Valid(player) && !player.IsAttached()
+            && !player.IsSitting() && !player.InPlaceMode()
+            && Input.SorceryInput.AllowsGameplayInput && Application.isFocused;
+
+        private void Update()
+        {
+            if (awakening == null) return;
+            var player = Player.m_localPlayer;
+            if (!Valid(player))
+            {
+                ResetCharacter();
+                return;
+            }
+            var uid = ZNet.instance.GetWorldUID();
+            if (owner != player || world != uid)
+            {
+                ResetCharacter();
+                owner = player; world = uid; journey = new OdinAwakeningJourney(3);
+                if (player.m_customData.TryGetValue(SorcerySaveKeys.AwakeningTime, out var saved)
+                    && float.TryParse(saved, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
+                    && !float.IsNaN(seconds) && !float.IsInfinity(seconds) && seconds >= 0)
+                    activeSeconds = lastSaved = Mathf.Min(seconds, 86400f);
+            }
+
+            try
+            {
+                Tick(player);
+            }
+            catch (Exception error)
+            {
+                if (!warned) { warned = true; log.LogWarning("Private Odin encounter failed: " + error); }
+                CancelEncounter();
+                retry = RetrySeconds;
+            }
+        }
+
+        private void Tick(Player player)
+        {
+            float dt = Mathf.Min(Time.deltaTime, 0.25f);
+            flashTime = Mathf.Max(0, flashTime - Time.unscaledDeltaTime);
+            if (flash) flash.color = new Color(0.82f, 0.94f, 1f, 0.9f * Mathf.Clamp01(flashTime / 0.7f));
+            if (tutorial)
+            {
+                tutorialTime -= dt;
+                PoseActor(dt, ravenIdle);
+                if (tutorialTime <= 0 || !actor || Vector3.Distance(player.transform.position, actor.transform.position) > 18f)
+                { tutorial = false; ClearActor(); ClearHint(); }
+                else SetHint(SorceryLocalization.Format(SorceryLocalizationKeys.Messages.OdinTutorial, config.UseAbility.Value.ToString()));
+                return;
+            }
+            if (awakening.IsAwakened(player))
+            {
+                ClearActor(); ClearHint();
+                return;
+            }
+            if (!Ready(player)) { ClearHint(); return; }
+            if (!CanStartAt(player)) { ClearHint(); return; }
+            activeSeconds = Mathf.Min(86400f, activeSeconds + dt);
+            if (activeSeconds - lastSaved >= 5f) SaveTime();
+            retry = Mathf.Max(0, retry - dt);
+            if (journey.Phase == OdinAwakeningPhase.Waiting)
+            {
+                if (activeSeconds < config.AwakeningDelaySeconds.Value || retry > 0) return;
+                retry = RetrySeconds;
+                if (!PreparePrefabs() || !TryLanding(player, player.transform.forward, 10f, out var spot)) return;
+                actor = OdinLocalVisual.Create(ravenPrefab, "PrivateGuidingRaven", spot,
+                    Face(spot, player.transform.position));
+                if (!actor) return;
+                landing = spot;
+                if (!journey.TryBegin()) { ClearActor(); return; }
+                age = 0;
+                SetHint(SorceryLocalization.Translate(SorceryLocalizationKeys.Messages.OdinFollow));
+                return;
+            }
+            age += dt;
+            if (!actor || age > EncounterTimeout || Vector3.Distance(player.transform.position, landing) > AbandonDistance)
+            { CancelEncounter(); return; }
+
+            if (journey.Phase == OdinAwakeningPhase.Raven)
+            {
+                if (flying)
+                {
+                    flight += dt;
+                    var t = Mathf.Clamp01(flight / FlightSeconds);
+                    var p = Vector3.Lerp(flightStart, landing, t) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 2.5f);
+                    actor.transform.SetPositionAndRotation(p, Face(flightStart, landing));
+                    PoseActor(dt, ravenFlight ? ravenFlight : ravenIdle);
+                    if (t >= 1f)
+                    {
+                        flying = false;
+                        actor.transform.SetPositionAndRotation(landing, Face(landing, player.transform.position));
+                    }
+                    return;
+                }
+                PoseActor(dt, ravenIdle);
+                if (Vector3.Distance(player.transform.position, landing) > Approach) return;
+                var forward = landing - player.transform.position;
+                if (forward.sqrMagnitude < 0.1f) forward = player.transform.forward;
+                if (!TryLanding(player, forward, 13f, out var next))
+                { CancelEncounter(); return; }
+                if (!journey.TryApproachRaven()) return;
+                if (journey.Phase == OdinAwakeningPhase.Odin)
+                {
+                    ClearActor();
+                    actor = OdinLocalVisual.Create(odinPrefab, "PrivateOdin", next, Face(next, player.transform.position));
+                    if (!actor) { CancelEncounter(); return; }
+                    landing = next; animationTime = 0;
+                    ClearHint();
+                    return;
+                }
+                flightStart = actor.transform.position; landing = next; flight = 0; flying = true;
+                ClearHint();
+                return;
+            }
+            if (journey.Phase == OdinAwakeningPhase.Odin)
+            {
+                PoseActor(dt, odinIdle);
+                if (CanInteract(player))
+                    SetHint(SorceryLocalization.Translate(SorceryLocalizationKeys.Messages.OdinTouch));
+                else ClearHint();
+            }
+        }
+
+        private static bool CanStartAt(Player player)
+        {
+            // No encounters in water, on roofs or aboard moving vehicles.
+            var p = player.transform.position;
+            return ZNetScene.instance.IsAreaReady(p) && p.y >= Floating.GetLiquidLevel(p, 1) + 0.25f
+                && Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, 1.5f, Ground, QueryTriggerInteraction.Ignore);
+        }
+
+        private bool PreparePrefabs()
+        {
+            if (!ravenPrefab) ravenPrefab = OdinLocalVisual.RavenPrefab();
+            if (!odinPrefab) odinPrefab = OdinLocalVisual.OdinPrefab();
+            if (!ravenPrefab || !odinPrefab)
+            {
+                if (!warned) { warned = true; log.LogWarning("Private Odin encounter: native raven or Odin visual unavailable; will retry."); }
+                return false;
+            }
+            ravenIdle = OdinLocalVisual.FindClip(ravenPrefab, "idle");
+            ravenFlight = OdinLocalVisual.FindClip(ravenPrefab, "fly");
+            odinIdle = OdinLocalVisual.FindClip(odinPrefab, "idle");
+            return true;
+        }
+
+        private static Quaternion Face(Vector3 from, Vector3 to)
+        {
+            var direction = to - from; direction.y = 0;
+            return direction.sqrMagnitude > 0.001f ? Quaternion.LookRotation(direction) : Quaternion.identity;
+        }
+
+        private static bool TryLanding(Player player, Vector3 direction, float distance, out Vector3 position)
+        {
+            position = default;
+            var origin = player.transform.position;
+            direction.y = 0;
+            if (direction.sqrMagnitude < 0.001f) direction = Vector3.forward;
+            direction.Normalize();
+            foreach (var angle in new[] { 0f, 25f, -25f, 50f, -50f, 80f, -80f })
+            {
+                var candidate = origin + Quaternion.Euler(0, angle, 0) * direction * distance;
+                if (!Physics.Raycast(candidate + Vector3.up * 4f, Vector3.down, out var hit, 8f, Ground, QueryTriggerInteraction.Ignore)
+                    || hit.normal.y < 0.82f || Mathf.Abs(hit.point.y - origin.y) > 2.5f
+                    || hit.point.y < Floating.GetLiquidLevel(hit.point, 1) + 0.35f
+                    || !ZNetScene.instance.IsAreaReady(hit.point)) continue;
+                if (Physics.CheckCapsule(hit.point + Vector3.up * 0.45f, hit.point + Vector3.up * 1.8f,
+                    0.35f, Obstacles, QueryTriggerInteraction.Ignore)) continue;
+                if (Physics.Linecast(origin + Vector3.up, hit.point + Vector3.up, Obstacles, QueryTriggerInteraction.Ignore)) continue;
+                position = hit.point;
+                return true;
+            }
+            return false;
+        }
+
+        private bool CanInteract(Player player)
+        {
+            if (owner != player || !Ready(player) || journey?.Phase != OdinAwakeningPhase.Odin
+                || !actor || awakening.IsAwakened(player) || !GameCamera.instance) return false;
+            var target = actor.transform.position + Vector3.up * 1.1f;
+            var camera = GameCamera.instance.transform;
+            var delta = target - camera.position;
+            return Vector3.Distance(player.transform.position, actor.transform.position) <= TouchDistance
+                && Vector3.Dot(camera.forward, delta.normalized) >= 0.85f
+                && !Physics.Linecast(camera.position, target, Obstacles, QueryTriggerInteraction.Ignore);
+        }
+
+        internal static bool CapturesInteraction(Player player) => Current && Current.CanInteract(player);
+
+        internal static bool TryInteract(Player player)
+        {
+            var current = Current;
+            return current && current.CanInteract(player) && current.Complete(player);
+        }
+
+        private bool Complete(Player player)
+        {
+            if (!journey.TryTouchOdin(() => awakening.CompleteOdinAwakening(player))) return false;
+            SaveTime();
+            ClearActor();
+            flashTime = 0.7f;
+            EnsureOverlay();
+            flash.color = new Color(0.82f, 0.94f, 1f, 0.9f);
+            // The messenger and subtitle are also entirely local; no native
+            // tutorial spawning or chat broadcast is required.
+            if (TryLanding(player, player.transform.forward, 4f, out var spot))
+                actor = OdinLocalVisual.Create(ravenPrefab, "PrivateHugin", spot, Face(spot, player.transform.position));
+            if (!actor)
+            {
+                var spotFallback = player.transform.position + player.transform.forward * 2f + Vector3.up * 0.2f;
+                actor = OdinLocalVisual.Create(ravenPrefab, "PrivateHugin", spotFallback, Face(spotFallback, player.transform.position));
+            }
+            tutorial = true; tutorialTime = 24f; animationTime = 0;
+            SetHint(SorceryLocalization.Format(SorceryLocalizationKeys.Messages.OdinTutorial, config.UseAbility.Value.ToString()));
+            return true;
+        }
+
+        private void PoseActor(float dt, AnimationClip clip)
+        {
+            animationTime += dt;
+            OdinLocalVisual.Pose(actor, clip, animationTime);
+        }
+
+        private void EnsureOverlay()
+        {
+            if (overlay) return;
+            overlay = new GameObject("PrivateOdinOverlay", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            overlay.transform.SetParent(transform, false);
+            var canvas = overlay.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 160;
+            var scaler = overlay.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            flash = TranceWidgets.Image("Flash", overlay.transform, Vector2.zero, Vector2.zero, null, Color.clear);
+            TranceWidgets.Stretch(flash.rectTransform);
+            hint = TranceWidgets.Text(overlay.transform, "", 25, new Color(0.92f, 0.96f, 1f));
+            var rect = hint.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f); rect.anchoredPosition = new Vector2(0, -180);
+            rect.sizeDelta = new Vector2(1000, 180);
+            hint.alignment = TextAnchor.MiddleCenter; hint.raycastTarget = false;
+            var outline = hint.gameObject.AddComponent<Outline>(); outline.effectColor = Color.black;
+        }
+        private void SetHint(string text) { EnsureOverlay(); hint.text = text; }
+        private void ClearHint() { if (hint) hint.text = ""; }
+        private void ClearActor()
+        {
+            if (actor) { actor.SetActive(false); Destroy(actor); }
+            actor = null; flying = false;
+        }
+        private void SaveTime()
+        {
+            if (!PlayerAuthority.IsLocalOwner(owner)) return;
+            owner.m_customData[SorcerySaveKeys.AwakeningTime] = activeSeconds.ToString("R", CultureInfo.InvariantCulture);
+            lastSaved = activeSeconds;
+        }
+        private void CancelEncounter()
+        {
+            ClearActor(); ClearHint(); journey?.Reset(); age = 0; retry = RetrySeconds;
+        }
+        private void ResetCharacter()
+        {
+            if (owner) SaveTime();
+            ClearActor(); ClearHint();
+            if (flash) flash.color = Color.clear;
+            owner = null; world = 0; journey = null;
+            activeSeconds = lastSaved = retry = age = flight = animationTime = flashTime = tutorialTime = 0;
+            tutorial = false;
+        }
+        private void OnDisable() => ResetCharacter();
+        private void OnDestroy()
+        {
+            ResetCharacter();
+            if (overlay) Destroy(overlay);
+            if (Current == this) Current = null;
+        }
+    }
+}

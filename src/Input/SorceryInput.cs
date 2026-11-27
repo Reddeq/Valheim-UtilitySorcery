@@ -53,10 +53,11 @@ namespace ReddeqsUtilitySorcery.Input
             && !current.attachedPlayer.InPlaceMode() && !Hud.IsPieceSelectionVisible() && !Hud.InRadial()
             && TakeInput(InputManager.Instance, current.useButton);
         internal static bool CapturesScroll => AllowsGameplayInput && current.controller.CapturesScroll;
-        internal static bool CapturesInteraction => AllowsGameplayInput && current.controller.CapturesInteraction;
+        internal static bool CapturesInteraction => AllowsGameplayInput && (OdinAwakeningEncounter.CapturesInteraction(current.attachedPlayer) || current.controller.CapturesInteraction);
         internal static void UseInteraction()
         {
             if (!CapturesInteraction) return;
+            if (OdinAwakeningEncounter.TryInteract(current.attachedPlayer)) return;
             current.controller.Interact();
         }
 

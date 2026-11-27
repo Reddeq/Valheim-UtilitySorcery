@@ -6,6 +6,7 @@ namespace ReddeqsUtilitySorcery.Core
     public sealed class ModConfig
     {
         public ConfigEntry<bool> DebugMode { get; }
+        public ConfigEntry<float> AwakeningDelaySeconds { get; }
         public ConfigEntry<KeyboardShortcut> UseAbility { get; }
         public ConfigEntry<KeyboardShortcut> SwitchAbility { get; }
         public ConfigEntry<int> DebugAbilityCount { get; }
@@ -38,6 +39,9 @@ namespace ReddeqsUtilitySorcery.Core
             DebugMode = config.Bind(SorceryConfigSections.Progression, "DebugMode", false,
                 new ConfigDescription("Allow seated trance access for everyone and progression tools for administrators. Does not grant progress automatically.",
                     null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
+            AwakeningDelaySeconds = ConfigBindings.Server(config, SorceryConfigSections.Progression,
+                "AwakeningDelaySeconds", 300f, new ConfigDescription("Active play seconds before a private awakening encounter can begin.",
+                    new AcceptableValueRange<float>(0f, 3600f)));
             ShiftVfxEnabled = config.Bind(SorceryConfigSections.Vfx, "ShiftVfxEnabled", true, "Show Shift particles locally. Other clients retain their own preference.");
             ShiftVfxParticleCount = config.Bind(SorceryConfigSections.Vfx, "ShiftVfxParticleCount", 24,
                 new ConfigDescription("Particles per departure/arrival burst.", new AcceptableValueRange<int>(4, 80)));

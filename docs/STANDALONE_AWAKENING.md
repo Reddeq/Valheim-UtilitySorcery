@@ -1,17 +1,14 @@
-# Standalone sorcery: awakening encounter
+# Private Odin awakening encounter
 
-Status: progression transaction and encounter lifecycle foundation only. The world controller and presentation are not implemented yet.
+The graphical client owns its encounter. The native Odin and raven prefabs supply read-only transform, mesh, skin and material data. No native NPC is instantiated; no network view, collider, AI, RPC, ZDO or native NPC script is added to the encounter. Idle and flight animation clips are sampled when available. The permanent Mark uses the existing owner-character progression transaction and ordinary Mark visibility synchronization. The dedicated server creates no encounter controller.
 
-## Encounter contract
+Defaults: 300 seconds of active play (Progression.AwakeningDelaySeconds), 3 raven approaches, 10–13 m between stops, 3 m touch distance. Use the existing vanilla interaction input latch so touching Odin consumes the same E/controller press rather than also opening or picking up a world object. Local blue-white screen flash, then the private Hugin model with a localized tutorial subtitle. This is not a native Raven tutorial entry. No remote grant request is exposed.
 
-- Begin after a configurable amount of active play for an unawakened character. Do not start during combat, teleportation, death or other unsafe states.
-- A guiding raven appears within sight. As the player approaches, it flies to the next safe landing point. Three approaches are the provisional default; choose points with safe ground and an accessible path.
-- The last stop reveals Odin. Use a dedicated encounter-owned instance, not a patch that changes all vanilla Odin sightings.
-- A validated interaction with Odin commits the permanent Mark, trance access and starter Shift in a single owner-character progression transaction. Trigger the flash and Hugin tutorial only after successful commit.
-- If the encounter is interrupted before the grant, remove the encounter-owned actors and allow a fresh attempt. Once the Mark is saved, never repeat the grant.
-- Local player presentation must not grant rewards to another character or introduce a remote grant RPC. Test a dedicated server and two clients.
-- Tutorial: Odin has bestowed his power; sit down to enter trance. Read the actual configured controls when describing how to use it.
+The timer is stored in character custom data; interrupted meetings restart from the beginning. No unsafe landing is selected if ground, slope, water, clearance or line of sight checks fail. No attempt is made to modify vanilla Odin appearances or normal tutorial ravens.
 
-## Remaining work
+## Verification
 
-Implement the encounter presentation, replace the fragment source before release, and verify standalone builds and character saves.
+- Build the real game assemblies and run framework checks.
+- With two fresh characters on a dedicated server, set the delay to 0 for testing. Both may follow their own ravens at the same time and must never see the other's private actors or flash.
+- Only a character that touches its Odin gets the Mark; the normal Mark visual can be visible to others. Check reload, death, disconnect, terrain, water and UI input.
+- Verify native raven prefab discovery and visual pose in the installed game; the model and animation were not tested in Unity here.

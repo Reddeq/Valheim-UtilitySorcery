@@ -16,5 +16,8 @@
   "reddequs_skill_shift_name": "Прикладное колдовство: Сдвиг",
   "reddequs_skill_telekinesis_description": "Мастерство перемещения предметов и воздействия на материю силой мысли.",
   "reddequs_skill_telekinesis_name": "Прикладное колдовство: Телекинез",
-  "reddequs_progression_fragment_name": "Фрагмент тайного знания"
+  "reddequs_progression_fragment_name": "Фрагмент тайного знания",
+  "reddequs_message_odin_follow": "Ворон наблюдает за тобой.",
+  "reddequs_message_odin_touch": "Один — прикоснуться (клавиша взаимодействия)",
+  "reddequs_message_odin_tutorial": "Хугин: Всеотец даровал тебе свою силу. Сядь и нажми {0}, чтобы войти в Колдовской транс."
 }

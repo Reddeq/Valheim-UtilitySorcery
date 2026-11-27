@@ -40,6 +40,7 @@ namespace ReddeqsUtilitySorcery
         private DefensiveShiftService defensiveShifts;
         private OffensiveShiftBuffService offensiveBuff;
         private SorceryAwakeningService awakening;
+        private OdinAwakeningEncounter odinEncounter;
         private Concentration.ConcentrationService concentration;
         private SorceryDust sorceryDust;
         private SorceryUI sorceryUI;
@@ -198,6 +199,8 @@ namespace ReddeqsUtilitySorcery
                     tranceAudio.Initialize(sorceryUI, Config, Logger);
                     input = gameObject.AddComponent<SorceryInput>();
                     input.Initialize(config, abilities, skills, awakening, progression, sorceryUI, Logger);
+                    odinEncounter = gameObject.AddComponent<OdinAwakeningEncounter>();
+                    odinEncounter.Initialize(awakening, config, Logger);
                 }
                 sorceryDust = new SorceryDust(Logger);
                 configReload = new ConfigReloadService(Config, Logger, changed =>
@@ -230,6 +233,7 @@ namespace ReddeqsUtilitySorcery
         private void Shutdown()
         {
             configReload?.Dispose();
+            if (odinEncounter) { odinEncounter.enabled = false; Destroy(odinEncounter); odinEncounter = null; }
             if (input)
             {
                 input.enabled = false;

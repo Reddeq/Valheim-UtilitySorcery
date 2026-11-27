@@ -29,7 +29,7 @@ Feedback and bug reports are welcome on our [Discord](https://discord.gg/DUbQYMv
 
 ### Getting started
 
-The new in-world awakening encounter is not available yet. Existing awakened characters retain their learned abilities and can sit down and press **G** to open Sorcery Trance. New characters cannot complete normal awakening or unlock Telekinesis and earn fragments through the new progression until that content is implemented.
+After some active play, follow a mysterious raven to Odin and interact with him to awaken your Mark. Sit down and press **G** to enter Sorcery Trance. Unlocking Telekinesis and earning fragments through the new progression are still in development.
 
 ### Controls
 
@@ -77,7 +77,7 @@ Found a bug or have an idea? Join our [Discord](https://discord.gg/DUbQYMvcnf).
 
 ### Как начать
 
-Новая игровая встреча для пробуждения пока не реализована. Уже пробуждённые персонажи сохраняют изученные способности и могут сесть и нажать **G**, чтобы войти в Колдовской транс. Обычное пробуждение новых персонажей, открытие Телекинеза и получение фрагментов через новую прогрессию ещё предстоит реализовать.
+Спустя некоторое время следуйте за загадочным вороном до Одина и прикоснитесь к нему, чтобы пробудить Метку. Сядьте и нажмите **G**, чтобы войти в Колдовской транс. Открытие Телекинеза и получение фрагментов через новую прогрессию пока в разработке.
 
 ### Управление
 
