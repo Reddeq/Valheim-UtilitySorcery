@@ -116,6 +116,18 @@ namespace ReddeqsUtilitySorcery.Progression
                 }
                 foreach (var skin in clone.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                     skin.updateWhenOffscreen = true;
+                if (isRaven)
+                {
+                    // Vanilla tutorial presentation can use a special layer,
+                    // disabled LOD or per-renderer fade from its hidden state.
+                    foreach (var lod in clone.GetComponentsInChildren<LODGroup>(true)) lod.enabled = false;
+                    foreach (var renderer in clone.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (!IsBodyMesh(renderer) || IsMarker(renderer.transform, clone.transform, marker)) continue;
+                        renderer.gameObject.layer = 0;
+                        renderer.SetPropertyBlock(null);
+                    }
+                }
                 clone.transform.SetParent(null, false);
                 clone.transform.SetPositionAndRotation(position, rotation);
                 clone.SetActive(true);
@@ -126,6 +138,7 @@ namespace ReddeqsUtilitySorcery.Progression
                     RevealBody(clone.transform, visual, marker, isRaven);
                 if (!clone.GetComponentsInChildren<Renderer>(false).Any(r => r.enabled && !r.forceRenderingOff && IsBodyMesh(r)))
                     throw new InvalidOperationException("Native private actor has no active body renderer.");
+                if (isRaven) AnchorRavenBody(clone);
                 Debug.Log("[AwakeningPath] Native " + name + " body meshes revealed=" + revealed
                     + "; active=" + clone.GetComponentsInChildren<Renderer>(false).Count(r => r.enabled && IsBodyMesh(r)));
                 return clone;
@@ -198,6 +211,37 @@ namespace ReddeqsUtilitySorcery.Progression
             if (marker && marker != root && !meshes.Any(r => r.transform == marker || r.transform.IsChildOf(marker)))
                 marker.gameObject.SetActive(false);
             return meshes.Length;
+        }
+
+        // The native Raven may position its visual child independently of its
+        // root. Correct only a clearly displaced body on the private clone.
+        internal static void AnchorRavenBody(GameObject actor)
+        {
+            if (!actor) return;
+            var body = actor.GetComponentsInChildren<SkinnedMeshRenderer>(false)
+                .FirstOrDefault(r => r.enabled && r.sharedMesh);
+            if (!body) return;
+            var bounds = body.bounds;
+            var delta = bounds.center - actor.transform.position;
+            if (delta.sqrMagnitude > 9f)
+            {
+                var t = body.transform;
+                while (t.parent && t.parent != actor.transform) t = t.parent;
+                if (t != actor.transform)
+                    t.position -= delta - Vector3.up * Mathf.Max(0.2f, bounds.extents.y);
+            }
+        }
+
+        internal static string DescribeBody(GameObject actor)
+        {
+            if (!actor) return "no actor";
+            var body = actor.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(r => r.sharedMesh);
+            if (!body) return "no skinned body";
+            var camera = Camera.main;
+            return "root=" + actor.transform.position + "; body=" + body.bounds.center
+                + "; size=" + body.bounds.size + "; layer=" + body.gameObject.layer
+                + "; enabled=" + body.enabled + "; active=" + body.gameObject.activeInHierarchy
+                + "; viewport=" + (camera ? camera.WorldToViewportPoint(body.bounds.center).ToString() : "no camera");
         }
 
         // Only use parameters that exist on the original controller. Never

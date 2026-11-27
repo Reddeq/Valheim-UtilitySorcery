@@ -66,7 +66,7 @@ internal static class OdinEncounterChecks
             && OdinLocationIdentity.Name(new MissingLocation()) == null
             && !OdinLocationIdentity.IsStoneCircle("StoneCircle2"),
             "location identity handles runtime metadata layouts without loading prefabs");
-        var types = module.GetTypes().Where(t => t.Name == "OdinLocalVisual" || t.Name == "OdinAwakeningEncounter").ToArray();
+        var types = module.GetTypes().Where(t => t.Name == "OdinLocalVisual" || t.Name == "OdinAwakeningEncounter" || t.Name == "OdinRavenCall").ToArray();
         var calls = types.SelectMany(t => t.Methods).Where(m => m.HasBody)
             .SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<MethodReference>().ToArray();
         check(!calls.Any(m => m.Name == "InvokeRoutedRPC" || m.Name == "InvokeRPC"
@@ -88,9 +88,12 @@ internal static class OdinEncounterChecks
         check(calls.Any(m => m.Name == "RevealBody") && calls.Any(m => m.Name == "RevealPath")
             && calls.Any(m => m.Name == "set_forceRenderingOff"),
             "private clone restores nested native body visibility before activation");
+        check(calls.Any(m => m.Name == "Play" && m.DeclaringType.Name == "AudioSource")
+            && calls.Any(m => m.Name == "set_spatialBlend"),
+            "guide call plays from private spatial AudioSource without spawning SFX prefab");
         var components = calls.OfType<GenericInstanceMethod>().Where(m => m.Name == "AddComponent")
             .SelectMany(m => m.GenericArguments).Select(t => t.Name).Distinct().ToArray();
-        check(components.All(n => new[] { "Outline", "Light" }.Contains(n))
+        check(components.All(n => new[] { "Outline", "Light", "AudioSource" }.Contains(n))
             && components.Contains("Light"),
             "Odin encounter: generated visual and overlay components are allowlisted");
     }

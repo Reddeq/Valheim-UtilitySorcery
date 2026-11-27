@@ -35,6 +35,8 @@ namespace ReddeqsUtilitySorcery.Progression
         private Vector3 ceremonialCenter;
         private bool perching;
         private Text hint;
+        private AudioSource ravenCall;
+        private float callTimer;
         private Image flash;
         private GameObject ravenPrefab, odinPrefab;
         private Vector3 landing, flightStart;
@@ -158,7 +160,14 @@ namespace ReddeqsUtilitySorcery.Progression
                     return;
                 }
                 if (!PreparePrefabs()) return;
-                if (!TryRouteLanding(player, out var spot)) { Trace("No valid first landing toward " + circle); RejectCircle(); return; }
+                var forward = GameCamera.instance ? GameCamera.instance.transform.forward : player.transform.forward;
+                forward.y = 0;
+                if (forward.sqrMagnitude < 0.01f) forward = player.transform.forward;
+                // First introduce the guide within sight; subsequent hops lead
+                // toward the selected circle.
+                if (!TryLanding(player, forward, 6f, out var spot)
+                    && !TryRouteLanding(player, out spot))
+                { Trace("No valid first landing toward " + circle); RejectCircle(); return; }
                 actor = OdinLocalVisual.Create(ravenPrefab, "PrivateGuidingRaven", spot,
                     Face(spot, player.transform.position));
                 if (!actor) { Trace("Hugin visual copy has no visible mesh; retrying."); return; }
@@ -166,18 +175,26 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (!journey.TryBegin()) { ClearActor(); return; }
                 age = 0;
                 // Start in front of the player at eye height, not directly overhead.
-                var forward = GameCamera.instance.transform.forward; forward.y = 0;
-                if (forward.sqrMagnitude < 0.01f) forward = player.transform.forward;
-                flightStart = player.transform.position + forward.normalized * 3f + Vector3.up * 2.5f;
+                flightStart = player.transform.position + forward.normalized * 3f + Vector3.up * 1.8f;
                 actor.transform.position = flightStart;
                 flight = 0; flying = true;
                 OdinLocalVisual.SetFlying(actor, true);
+                ravenCall = OdinRavenCall.Create(actor);
+                OdinRavenCall.Play(ravenCall);
+                callTimer = 4f;
                 Trace("Raven created; first landing=" + spot + "; renderers=" + actor.GetComponentsInChildren<Renderer>(true).Length);
                 SetHint(SorceryLocalization.Translate(SorceryLocalizationKeys.Messages.OdinFollow));
                 return;
             }
             if (journey.Phase == OdinAwakeningPhase.Raven)
             {
+                callTimer -= dt;
+                if (callTimer <= 0f)
+                {
+                    OdinRavenCall.Play(ravenCall);
+                    callTimer = UnityEngine.Random.Range(5f, 8f);
+                    if (testPath) Trace("Raven waiting/flight: " + OdinLocalVisual.DescribeBody(actor));
+                }
                 if (flying)
                 {
                     flight += dt;
@@ -190,6 +207,10 @@ namespace ReddeqsUtilitySorcery.Progression
                         flying = false;
                         OdinLocalVisual.SetFlying(actor, false);
                         actor.transform.SetPositionAndRotation(landing, Face(landing, player.transform.position));
+                        OdinLocalVisual.AnchorRavenBody(actor);
+                        OdinRavenCall.Play(ravenCall);
+                        callTimer = 5f;
+                        Trace("Raven landed: " + OdinLocalVisual.DescribeBody(actor));
                         if (perching)
                         {
                             perching = false;
@@ -211,7 +232,12 @@ namespace ReddeqsUtilitySorcery.Progression
                     return;
                 }
                 OdinLocalVisual.SetFlying(actor, false);
-                if (Vector3.Distance(player.transform.position, landing) > Approach) return;
+                if (Vector3.Distance(player.transform.position, landing) > Approach)
+                {
+                    // Keep the first hint visible while the guide is waiting.
+                    SetHint(SorceryLocalization.Translate(SorceryLocalizationKeys.Messages.OdinFollow));
+                    return;
+                }
                 age = 0;
                 if (OdinCircleSelection.Arrived(player.transform.position, circle))
                 {
@@ -441,7 +467,7 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             if (actor) { actor.SetActive(false); Destroy(actor); }
             if (perchedRaven) { perchedRaven.SetActive(false); Destroy(perchedRaven); }
-            actor = perchedRaven = null; flying = perching = false;
+            actor = perchedRaven = null; ravenCall = null; callTimer = 0f; flying = perching = false;
         }
         private void SaveTime()
         {
