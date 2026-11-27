@@ -17,6 +17,7 @@ namespace ReddeqsUtilitySorcery.Core
         public const string MarkAbilityReaction = "MarkAbilityReaction";
         public const string PassiveIndicators = "PassiveIndicators";
         public const string TranceAudio = "TranceAudio";
+        public const string Anomalies = "Anomalies";
         public const string ClairvoyanceEffects = "ClairvoyanceEffects";
         public const string SorceryEffects = "SorceryEffects";
         public const string Progression = "Progression";

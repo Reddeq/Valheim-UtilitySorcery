@@ -59,7 +59,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 throw new FormatException("Unsupported progression version.");
             if (data.version >= 4)
             {
-                if (data.capacityUpgrades < 0 || data.regenUpgrades < 0
+                if (data.anomaliesCompleted < 0 || data.capacityUpgrades < 0 || data.regenUpgrades < 0
                     || data.fragments < 0 || data.capacityFragmentsSpent < 0 || data.regenFragmentsSpent < 0 || data.slotFragmentsSpent < 0)
                     throw new FormatException("Invalid Concentration progression.");
             }

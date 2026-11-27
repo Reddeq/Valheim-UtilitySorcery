@@ -8,6 +8,8 @@ namespace ReddeqsUtilitySorcery.Progression
     public sealed class PlayerSorceryData
     {
         public const int CurrentVersion = 6;
+        [DataMember] public long anomaliesCompleted;
+        [DataMember] public string lastAnomalyReceipt;
         [DataMember] public long slotFragmentsSpent;
         [DataMember] public int capacityUpgrades;
         [DataMember] public int regenUpgrades;
