@@ -20,12 +20,16 @@ namespace ReddeqsUtilitySorcery.Progression
             internal Transform EchoTransform;
             internal Mesh Snapshot;
             internal ShadowCastingMode ShadowMode;
+            internal MotionVectorGenerationMode MotionMode;
+            internal bool SkinnedMotion;
         }
 
         private readonly List<Body> bodies = new List<Body>();
         private readonly List<Material> ownedMaterials = new List<Material>();
         private ManualLogSource log;
         private Light glow;
+        private Vector3 glowAnchor;
+        private readonly List<Light> suppressedLights=new List<Light>();
         private float lightIntensity, age, nextSlip, slipAge=1f, slipDuration, echoAge=1f;
         private float phaseTime;
         private bool ceremony, initialized, released, warned;
@@ -89,8 +93,13 @@ namespace ReddeqsUtilitySorcery.Progression
         private void Initialize(Light light,ManualLogSource logger)
         {
             log=logger; glow=light;
-            if(glow) lightIntensity=glow.intensity;
+            if(glow) { lightIntensity=glow.intensity; glowAnchor=glow.transform.position; }
             anchorPosition=transform.position; anchorRotation=transform.rotation;
+            // Native Odin can have its own moving lights. Keep only the stable
+            // ceremonial light, and never couple its intensity to a glitch.
+            foreach(var nativeLight in GetComponentsInChildren<Light>(true))
+                if(nativeLight && nativeLight!=glow && nativeLight.enabled)
+                { suppressedLights.Add(nativeLight); nativeLight.enabled=false; }
             var shader=Shader.Find("Standard");
             bool standard=shader && shader.isSupported;
             if(!standard) shader=Shader.Find("Sprites/Default");
@@ -114,7 +123,9 @@ namespace ReddeqsUtilitySorcery.Progression
                 var body=new Body { Renderer=renderer, Original=materials,
                     Main=new Material[materials.Length], Echo=new Material[mesh.subMeshCount],
                     OriginalColors=new Color[materials.Length], OriginalBlock=new MaterialPropertyBlock(),
-                    ShadowMode=renderer.shadowCastingMode };
+                    ShadowMode=renderer.shadowCastingMode,
+                    MotionMode=renderer.motionVectorGenerationMode,
+                    SkinnedMotion=skin && skin.skinnedMotionVectors };
                 renderer.GetPropertyBlock(body.OriginalBlock);
                 bodies.Add(body);
                 for(int i=0;i<materials.Length;i++)
@@ -142,17 +153,21 @@ namespace ReddeqsUtilitySorcery.Progression
                 body.EchoRenderer=ghost.AddComponent<MeshRenderer>();
                 body.EchoRenderer.sharedMaterials=body.Echo;
                 body.EchoRenderer.shadowCastingMode=ShadowCastingMode.Off;
+                body.EchoRenderer.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
                 body.EchoRenderer.receiveShadows=false;
                 body.EchoRenderer.lightProbeUsage=LightProbeUsage.Off;
                 body.EchoRenderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
                 renderer.sharedMaterials=body.Main;
                 renderer.SetPropertyBlock(null);
                 renderer.shadowCastingMode=ShadowCastingMode.Off;
+                renderer.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
+                if(skin) skin.skinnedMotionVectors=false;
             }
             if(bodies.Count==0) throw new InvalidOperationException("No usable body renderers.");
             nextSlip=1.1f;
             initialized=true;
             ApplyBody(0f,0f,1f);
+            KeepLightStable();
             logger.LogInfo("[OdinRitual] Spectral Odin ready: "+bodies.Count+" body renderers; shader="+shader.name);
         }
 
@@ -237,7 +252,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 appear=appear*appear*(3f-2f*appear);
                 ApplyBody(appear*departure,slip,intensity);
                 ApplyEcho(appear*departure,intensity);
-                if(glow) glow.intensity=lightIntensity*appear*departure*(.85f+.15f*Mathf.Sin(age*2.7f)+slip*.18f);
+                KeepLightStable();
             }
             catch(Exception error)
             {
@@ -333,6 +348,7 @@ namespace ReddeqsUtilitySorcery.Progression
                             var renderer=part.AddComponent<MeshRenderer>();
                             renderer.sharedMaterials=body.Echo;
                             renderer.shadowCastingMode=ShadowCastingMode.Off; renderer.receiveShadows=false;
+                            renderer.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
                             renderer.lightProbeUsage=LightProbeUsage.Off; renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
                             shadow.Renderers.Add(renderer);
                         }
@@ -384,7 +400,18 @@ namespace ReddeqsUtilitySorcery.Progression
                 shadowBlock.SetColor("_EmissionColor",new Color(.035f,.065f,.095f)*alpha);
                 foreach(var renderer in shadow.Renderers) renderer.SetPropertyBlock(shadowBlock);
             }
-            if(glow) glow.intensity=lightIntensity*(.65f+.35f*Mathf.Sin(motion)*Mathf.Sin(motion));
+            KeepLightStable();
+        }
+
+        private void KeepLightStable()
+        {
+            if(!glow) return;
+            // Compensate for the visual root's displacement and rotation.
+            // No fast changes in world lighting, even during the seven-shadow split.
+            glow.transform.position=glowAnchor;
+            float appear=Mathf.Clamp01(age/.85f);
+            float exit=departureProgress>=0f?1f-Mathf.Clamp01(departureProgress):1f;
+            glow.intensity=lightIntensity*appear*appear*(3f-2f*appear)*exit;
         }
 
         private void Release()
@@ -402,15 +429,19 @@ namespace ReddeqsUtilitySorcery.Progression
                     body.Renderer.sharedMaterials=body.Original;
                     body.Renderer.SetPropertyBlock(body.OriginalBlock);
                     body.Renderer.shadowCastingMode=body.ShadowMode;
+                    body.Renderer.motionVectorGenerationMode=body.MotionMode;
+                    if(body.Renderer is SkinnedMeshRenderer skin) skin.skinnedMotionVectors=body.SkinnedMotion;
                 }
                 if(body.Snapshot) Destroy(body.Snapshot);
             }
             foreach(var material in ownedMaterials) if(material) Destroy(material);
             bodies.Clear(); ownedMaterials.Clear();
+            foreach(var nativeLight in suppressedLights) if(nativeLight) nativeLight.enabled=true;
+            suppressedLights.Clear();
             if(initialized)
             {
                 transform.SetPositionAndRotation(anchorPosition,anchorRotation);
-                if(glow) glow.intensity=lightIntensity;
+                if(glow) { glow.transform.position=glowAnchor; glow.intensity=lightIntensity; }
             }
         }
         private void OnDisable() => Release();

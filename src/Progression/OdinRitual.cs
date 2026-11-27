@@ -96,6 +96,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private readonly Material runeMaterial;
         private readonly AudioSource drone, accent, riser, departureSound;
         private bool riserPlayed, departureSoundPlayed;
+        private float cueDuck=1f;
         private float departureImpactTime, departureElapsed, actualDepartureAt, departureStartedAt;
         private double departureDspStart;
         private ParticleSystem mist, energy, smoke;
@@ -161,7 +162,28 @@ namespace ReddeqsUtilitySorcery.Progression
         private void RegisterOptional(string id)
         {
             string resource="ReddeqsUtilitySorcery.Assets."+id+".wav";
-            audio.Register(id, Assembly.GetExecutingAssembly().GetManifestResourceInfo(resource)!=null ? resource : null);
+            string embedded=Assembly.GetExecutingAssembly().GetManifestResourceInfo(resource)!=null ? resource : null;
+            if(id=="odin_riser") audio.Register(id,embedded,pcm=>BoostCue(pcm.Samples,1.35f));
+            else if(id=="odin_impact") audio.Register(id,embedded,pcm=>BoostCue(pcm.Samples,1.25f));
+            else audio.Register(id,embedded);
+        }
+        // Mild soft knee preserves the quiet part of the rise and its timing.
+        // Bound peaks below full scale instead of clipping the source samples.
+        internal static float[] BoostCue(float[] samples,float gain)
+        {
+            const float knee=.72f, ceiling=.96f;
+            var result=new float[samples.Length];
+            for(int i=0;i<samples.Length;i++)
+            {
+                float value=samples[i]*gain, magnitude=Math.Abs(value);
+                if(magnitude>knee)
+                {
+                    float excess=magnitude-knee;
+                    magnitude=knee+(ceiling-knee)*excess/(ceiling-knee+excess);
+                }
+                result[i]=value<0f?-magnitude:magnitude;
+            }
+            return result;
         }
         private AudioSource Source(string name, bool loop, string id)
         {
@@ -347,7 +369,7 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             if(!present || running || !Valid()) return false;
             commit=grant; depart=removeActor; finish=completed; running=true;
-            elapsed=0; granted=departed=damaged=false; riserPlayed=departureSoundPlayed=false;
+            elapsed=0; granted=departed=damaged=false; riserPlayed=departureSoundPlayed=false; cueDuck=1f;
             departureImpactTime=departureElapsed=actualDepartureAt=departureStartedAt=0f; departureDspStart=0;
             startPosition=player.transform.position;
             log.LogInfo("[OdinRitual] Started seven-second ceremony.");
@@ -404,13 +426,13 @@ namespace ReddeqsUtilitySorcery.Progression
                 { Interrupt(damaged ? "damage" : "displacement"); return; }
                 elapsed+=dt;
                 if(!riserPlayed && elapsed>=1.15f)
-                { riserPlayed=true; PlayOneShot(riser,.72f); }
+                { riserPlayed=true; PlayOneShot(riser,1f); }
                 if(!granted && elapsed>=GrantAt)
                 {
                     if(commit==null || !commit()) { Interrupt("grant rejected"); return; }
                     granted=true;
                     log.LogInfo("[OdinRitual] Awakening committed.");
-                    PlayOneShot(accent,.82f);
+                    PlayOneShot(accent,1f);
                     Burst();
                 }
                 if(granted && !departureSoundPlayed && elapsed>=DepartureSoundAt)
@@ -535,7 +557,11 @@ namespace ReddeqsUtilitySorcery.Progression
             float proximity=1f-Mathf.Clamp01(OdinCircleSelection.Distance(player.transform.position,center)/36f);
             // The ceremonial boost also eases out instead of changing at Finish().
             float boost=running || recovering ? 1f+.35f*AtmosphereEnvelope : 1f;
-            Route(drone); drone.volume=.35f*strength*(.45f+.55f*proximity)*boost;
+            // Leave extra mix headroom for the two foreground cues; ease the
+            // choir down and back up rather than changing its level abruptly.
+            bool foreground=(riser && riser.isPlaying) || (accent && accent.isPlaying);
+            cueDuck=Mathf.MoveTowards(cueDuck,foreground?.7f:1f,Time.unscaledDeltaTime*3f);
+            Route(drone); drone.volume=.35f*strength*(.45f+.55f*proximity)*boost*cueDuck;
         }
         private Vector3 Chest()
         {

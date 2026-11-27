@@ -104,6 +104,10 @@ internal static class OdinEncounterChecks
         check(OdinSpectralPresence.EchoEnvelope(0f)==1f
             && OdinSpectralPresence.EchoEnvelope(.1f)<1f
             && OdinSpectralPresence.EchoEnvelope(.5f)==0f, "spectral echoes fade rather than blink off");
+        var boosted=OdinRitual.BoostCue(new[]{0f,.2f,-.2f,1f,-1f},1.35f);
+        check(boosted.Length==5 && boosted[0]==0f && boosted[1]>.2f && boosted[2]==-boosted[1]
+            && boosted[3]>.72f && boosted[3]<.96f && boosted[4]==-boosted[3],
+            "foreground ritual cues gain level without hard clipping or changing sample count");
         int grants = 0;
         bool Grant() { grants++; return true; }
         check(OdinAwakeningEncounter.CompleteGrant(true, true, Grant) && grants == 0,

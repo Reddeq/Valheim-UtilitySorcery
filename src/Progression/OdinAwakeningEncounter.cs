@@ -267,7 +267,9 @@ namespace ReddeqsUtilitySorcery.Progression
                 Face(ceremonialCenter, player.transform.position));
             if (!actor) { RejectCircle(); return; }
             landing = ceremonialCenter; age = 0;
-            var glow = actor.AddComponent<Light>();
+            var glowObject = new GameObject("Private Odin stable ritual light");
+            glowObject.transform.SetParent(actor.transform,false);
+            var glow = glowObject.AddComponent<Light>();
             glow.type = LightType.Point; glow.color = new Color(0.65f, 0.85f, 1f);
             glow.range = 9f; glow.intensity = 0.65f; glow.shadows = LightShadows.None;
             OdinSpectralPresence.Install(actor, glow, log);
