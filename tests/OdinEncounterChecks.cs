@@ -66,15 +66,20 @@ internal static class OdinEncounterChecks
             && OdinLocationIdentity.Name(new MissingLocation()) == null
             && !OdinLocationIdentity.IsStoneCircle("StoneCircle2"),
             "location identity handles runtime metadata layouts without loading prefabs");
-        var types = module.GetTypes().Where(t => t.Name == "OdinLocalVisual" || t.Name == "OdinAwakeningEncounter").ToArray();
+        var types = module.GetTypes().Where(t => t.Name == "OdinLocalVisual" || t.Name == "OdinAwakeningEncounter" || t.Name == "OdinLocalAnimator").ToArray();
         var calls = types.SelectMany(t => t.Methods).Where(m => m.HasBody)
             .SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<MethodReference>().ToArray();
         check(!calls.Any(m => m.Name == "Instantiate" || m.Name == "InvokeRoutedRPC" || m.Name == "InvokeRPC"
             || m.DeclaringType.Name == "ZNetView" || m.DeclaringType.Name == "ZDO" || m.DeclaringType.Name == "ZRoutedRpc"),
             "Odin encounter: no network instantiation, ZDO manipulation or RPC in visual/controller code");
+        check(!calls.Any(m => m.Name == "SampleAnimation" || m.Name == "set_runtimeAnimatorController"),
+            "private animation does not sample non-legacy clips directly or attach native controllers");
+        check(calls.Any(m => m.Name == "Create" && m.DeclaringType.Name == "AnimationClipPlayable")
+            && calls.Any(m => m.Name == "Destroy" && m.DeclaringType.Name == "PlayableGraph"),
+            "private animation evaluates and disposes its own clip graph");
         var components = calls.OfType<GenericInstanceMethod>().Where(m => m.Name == "AddComponent")
             .SelectMany(m => m.GenericArguments).Select(t => t.Name).Distinct().ToArray();
-        check(components.All(n => new[] { "MeshFilter", "MeshRenderer", "SkinnedMeshRenderer", "Outline", "Light" }.Contains(n))
+        check(components.All(n => new[] { "MeshFilter", "MeshRenderer", "SkinnedMeshRenderer", "Outline", "Light", "Animator", "OdinLocalAnimator" }.Contains(n))
             && components.Contains("SkinnedMeshRenderer"),
             "Odin encounter: generated visual and overlay components are allowlisted");
     }

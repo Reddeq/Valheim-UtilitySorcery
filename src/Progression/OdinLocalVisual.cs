@@ -100,6 +100,19 @@ namespace ReddeqsUtilitySorcery.Progression
                     }
                 }
                 if (visible == 0) { UnityEngine.Object.Destroy(root); return null; }
+                // Bind to the exact copied transform of the original Animator.
+                // Do not guess its name or copy its runtime controller.
+                var sourceAnimator = source.GetComponentInChildren<Animator>(true);
+                if (sourceAnimator && map.TryGetValue(sourceAnimator.transform, out var animatorTransform))
+                {
+                    RevealPath(animatorTransform, root.transform);
+                    var animator = animatorTransform.gameObject.AddComponent<Animator>();
+                    animator.avatar = sourceAnimator.avatar;
+                    animator.applyRootMotion = false;
+                    animator.fireEvents = false;
+                    animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                    root.AddComponent<OdinLocalAnimator>().Initialize(animator);
+                }
                 root.transform.SetPositionAndRotation(position, rotation);
                 root.SetActive(true);
                 return root;
@@ -154,7 +167,7 @@ namespace ReddeqsUtilitySorcery.Progression
             target.SetPropertyBlock(properties);
         }
 
-        // Sample only the animation data on our inert render hierarchy.
+        // Select only animation data for our inert render hierarchy.
         // Never attach the native Animator controller or its state behaviours.
         internal static AnimationClip FindClip(GameObject prefab, string fragment)
         {
@@ -167,16 +180,9 @@ namespace ReddeqsUtilitySorcery.Progression
 
         internal static void Pose(GameObject visual, AnimationClip clip, float elapsed)
         {
-            if (!visual || !clip || clip.length <= 0) return;
-            var position = visual.transform.position;
-            var rotation = visual.transform.rotation;
-            // Animation clips may be bound to the native model child rather
-            // than the NPC root. Only sample at the matching animator path.
-            var sampleRoot = visual;
-            foreach (var t in visual.GetComponentsInChildren<Transform>(true))
-                if (t.name == "visual" || t.name == "Visual") { sampleRoot = t.gameObject; break; }
-            clip.SampleAnimation(sampleRoot, Mathf.Repeat(elapsed, clip.length));
-            visual.transform.SetPositionAndRotation(position, rotation);
+            if (!visual || !clip) return;
+            var animator = visual.GetComponent<OdinLocalAnimator>();
+            if (animator) animator.Pose(clip, elapsed);
         }
     }
 }

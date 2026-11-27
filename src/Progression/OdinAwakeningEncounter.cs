@@ -229,6 +229,7 @@ namespace ReddeqsUtilitySorcery.Progression
             if (journey.Phase == OdinAwakeningPhase.Odin)
             {
                 PoseActor(dt, odinIdle);
+                if (perchedRaven) OdinLocalVisual.Pose(perchedRaven, ravenIdle, animationTime);
                 if (CanInteract(player))
                     SetHint(SorceryLocalization.Translate(SorceryLocalizationKeys.Messages.OdinTouch));
                 else ClearHint();
