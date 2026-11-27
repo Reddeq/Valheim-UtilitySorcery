@@ -71,8 +71,8 @@ internal static class OdinEncounterChecks
             && OdinRitual.AtmosphereReturnWeight(OdinRitual.AtmosphereReturnDuration*.5f)==.5f
             && OdinRitual.AtmosphereReturnWeight(OdinRitual.AtmosphereReturnDuration)==0f
             && OdinRitual.AtmosphereReturnWeight(20f)==0f, "ritual atmosphere returns smoothly over its own six-and-a-half-second envelope");
-        float remainingAtFinish=OdinRitual.AtmosphereReturnWeight(OdinRitual.Duration-OdinRitual.DepartureAt);
-        check(remainingAtFinish>.7f && remainingAtFinish<1f, "atmosphere survives the end of the seven-second ceremony");
+        float remainingAtFinish=OdinRitual.AtmosphereReturnWeight(.12f);
+        check(remainingAtFinish>.7f && remainingAtFinish<1f, "atmosphere survives ceremony completion after sound-driven departure");
         check(OdinRitual.FogDistance(1000f,38f,0f)==1000f
             && OdinRitual.FogDistance(1000f,38f,1f)==38f
             && OdinRitual.FogDistance(1000f,38f,.5f)<100f
@@ -82,11 +82,19 @@ internal static class OdinEncounterChecks
         check(OdinSpectralPresence.PhaseIntensity(false,0f)<OdinSpectralPresence.PhaseIntensity(true,2.5f)
             && OdinSpectralPresence.PhaseIntensity(true,2.5f)<OdinSpectralPresence.PhaseIntensity(true,4.8f),
             "Odin spectral instability increases through transfer and departure");
-        check(OdinSpectralPresence.DepartureOpacity(false,5f)==1f
-            && OdinSpectralPresence.DepartureOpacity(true,3.6f)==1f
-            && OdinSpectralPresence.DepartureOpacity(true,4.6f)>0f
-            && OdinSpectralPresence.DepartureOpacity(true,5f)==0f,
-            "Odin dissolves only during the departure phase");
+        check(OdinSpectralPresence.DepartureShadowCount==7
+            && OdinSpectralPresence.ShadowSpread(.95f)>1f
+            && OdinSpectralPresence.ShadowOpacity(.99f)>.2f
+            && OdinSpectralPresence.ShadowOpacity(1f)==0f,
+            "departure has seven spreading shadows visible until the final hard cut");
+        check(OdinSpectralPresence.SlipAmplitude(.38f)>.15f
+            && OdinSpectralPresence.SlipAmplitude(1f)>.3f,
+            "spectral movement has pronounced displacement");
+        check(OdinRitual.DepartureProgress(0f,2.3f)==0f
+            && OdinRitual.DepartureProgress(1.15f,2.3f)==.5f
+            && OdinRitual.DepartureProgress(2.3f,2.3f)==1f
+            && OdinRitual.DepartureProgress(3f,4.46f)<1f,
+            "departure timing follows the actual clip duration");
         check(OdinSpectralPresence.EchoEnvelope(0f)==1f
             && OdinSpectralPresence.EchoEnvelope(.1f)<1f
             && OdinSpectralPresence.EchoEnvelope(.5f)==0f, "spectral echoes fade rather than blink off");

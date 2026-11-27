@@ -25,9 +25,12 @@ namespace ReddeqsUtilitySorcery.Progression
         internal static bool Atmosphere => AtmosphereStrength > .001f;
         internal static float AtmosphereStrength => Current != null && Current.player && Current.player == Player.m_localPlayer
             ? Current.ambientStrength * Current.AtmosphereEnvelope : 0f;
-        private float PresentationFade => running ? Mathf.Clamp01((Duration-elapsed)/1.6f) : 1f;
+        private float PresentationFade => running && departed ? Mathf.Clamp01((EffectiveDuration-elapsed)/1.6f) : 1f;
         private float AtmosphereEnvelope => recovering ? AtmosphereReturnWeight(recoveryAge)
-            : running && granted ? AtmosphereReturnWeight(elapsed-DepartureAt) : 1f;
+            : running && departed ? AtmosphereReturnWeight(elapsed-actualDepartureAt) : 1f;
+        private float EffectiveDuration => departed?Mathf.Max(Duration,actualDepartureAt+.12f):Duration;
+        internal const float DepartureSoundAt=4.65f;
+        internal static float DepartureProgress(float played,float length) => Mathf.Clamp01(played/Mathf.Max(.05f,length));
         internal static float AtmosphereReturnWeight(float age)
         {
             float t=Mathf.Clamp01(age/AtmosphereReturnDuration);
@@ -83,6 +86,8 @@ namespace ReddeqsUtilitySorcery.Progression
         private readonly Material runeMaterial;
         private readonly AudioSource drone, accent, riser, departureSound;
         private bool riserPlayed, departureSoundPlayed;
+        private float departureLength, departureElapsed, actualDepartureAt;
+        private double departureDspStart;
         private ParticleSystem mist, energy, smoke;
         private Player player;
         private GameObject odin;
@@ -332,7 +337,9 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             if(!present || running || !Valid()) return false;
             commit=grant; depart=removeActor; finish=completed; running=true;
-            elapsed=0; granted=departed=damaged=false; riserPlayed=departureSoundPlayed=false; startPosition=player.transform.position;
+            elapsed=0; granted=departed=damaged=false; riserPlayed=departureSoundPlayed=false;
+            departureLength=departureElapsed=actualDepartureAt=0f; departureDspStart=0;
+            startPosition=player.transform.position;
             log.LogInfo("[OdinRitual] Started seven-second ceremony.");
             player.GetComponent<Abilities.AbilityController>()?.ReleaseForTrance();
             return true;
@@ -396,17 +403,39 @@ namespace ReddeqsUtilitySorcery.Progression
                     PlayOneShot(accent,.82f);
                     Burst();
                 }
-                if(granted && !departureSoundPlayed && elapsed>=4.65f)
-                { departureSoundPlayed=true; PlayOneShot(departureSound,.65f); }
-                if(granted && !departed && elapsed>=DepartureAt)
-                { departed=true; depart?.Invoke(); log.LogInfo("[OdinRitual] Odin departed."); }
-                if(elapsed>=Duration)
+                if(granted && !departureSoundPlayed && elapsed>=DepartureSoundAt)
+                {
+                    departureSoundPlayed=true;
+                    departureLength=departureSound && departureSound.clip
+                        ? departureSound.clip.length/Mathf.Max(.01f,Mathf.Abs(departureSound.pitch)) : 1.15f;
+                    departureDspStart=AudioSettings.dspTime;
+                    PlayOneShot(departureSound,.65f);
+                }
+                if(departureSoundPlayed && !departed)
+                {
+                    // Follow the actual audio clock, not the old fixed 5s
+                    // animation deadline. Fallback works without a WAV.
+                    departureElapsed=(float)Math.Max(0,AudioSettings.dspTime-departureDspStart);
+                    if(!departureSound || !departureSound.clip)
+                        departureElapsed=Mathf.Max(departureElapsed,elapsed-DepartureSoundAt);
+                    float progress=DepartureProgress(departureElapsed,departureLength);
+                    if(presence) presence.SetRitualPhase(true,elapsed,progress);
+                    bool ended=progress>=1f ||
+                        (departureElapsed>.12f && departureSound && departureSound.clip && !departureSound.isPlaying && !AudioListener.pause);
+                    if(ended)
+                    {
+                        actualDepartureAt=elapsed;
+                        departed=true; depart?.Invoke();
+                        log.LogInfo("[OdinRitual] Odin departed at end of departure sound.");
+                    }
+                }
+                if(departed && elapsed>=EffectiveDuration)
                 {
                     Finish();
                     return;
                 }
             }
-            if(presence && !departed) presence.SetRitualPhase(running,elapsed);
+            if(presence && !departed && !departureSoundPlayed) presence.SetRitualPhase(running,elapsed);
             float strength=ambientStrength*PresentationFade;
             float atmosphere=ambientStrength*AtmosphereEnvelope;
             UpdateDrone(atmosphere);
@@ -467,7 +496,7 @@ namespace ReddeqsUtilitySorcery.Progression
                     for(int i=0;i<4;i++) Flow(stone,target,blue);
                 for(int i=0;i<8;i++) Flow(center+Vector3.up*1.35f,target,blue);
             }
-            if(running && granted && elapsed<5.3f)
+            if(running && granted && departureSoundPlayed && !departed)
             {
                 for(int i=0;i<5;i++)
                 {
@@ -550,7 +579,7 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             if(!running || modifiedCamera) return;
             modifiedCamera=camera; originalFov=camera.fieldOfView;
-            float weight=Mathf.SmoothStep(0,1,Mathf.Clamp01(elapsed/1.8f))*Mathf.SmoothStep(0,1,Mathf.Clamp01((Duration-elapsed)/1.6f));
+            float weight=Mathf.SmoothStep(0,1,Mathf.Clamp01(elapsed/1.8f))*Mathf.SmoothStep(0,1,departed?Mathf.Clamp01((EffectiveDuration-elapsed)/1.6f):1f);
             appliedFov=Mathf.Max(25f,originalFov-9f*weight); camera.fieldOfView=appliedFov;
             float shake=ShakeStrength(elapsed);
             if(shake>0f)
@@ -605,7 +634,7 @@ namespace ReddeqsUtilitySorcery.Progression
             if(success && !departed) depart?.Invoke();
             bool preserve=success && owner && ValidOwner(owner);
             float strength=ambientStrength;
-            float age=Mathf.Max(0f,elapsed-DepartureAt);
+            float age=departed?Mathf.Max(0f,elapsed-actualDepartureAt):0f;
             ClearPresentation(preserve);
             if(preserve)
             {

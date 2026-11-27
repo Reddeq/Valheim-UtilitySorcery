@@ -34,19 +34,31 @@ namespace ReddeqsUtilitySorcery.Progression
         private Transform echoRoot;
         private float slipYaw;
         private const float EchoLifetime=.30f;
+        internal const int DepartureShadowCount=7;
+        private sealed class Shadow
+        {
+            internal Transform Root;
+            internal readonly List<MeshRenderer> Renderers=new List<MeshRenderer>();
+        }
+        private readonly List<Shadow> shadows=new List<Shadow>();
+        private readonly MaterialPropertyBlock shadowBlock=new MaterialPropertyBlock();
+        private float departureProgress=-1f;
+        private bool splitCaptured;
+        internal static float SlipAmplitude(float intensity) => .09f+.25f*Mathf.Clamp01(intensity);
+        internal static float ShadowSpread(float progress) => .12f+1.15f*Mathf.Clamp01(progress);
+        internal static float ShadowOpacity(float progress)
+        {
+            if(progress>=1f) return 0f;
+            // Keep the shadows readable until the final hard cut.
+            return .22f+.12f*Mathf.Clamp01(progress);
+        }
 
         internal static float PhaseIntensity(bool active,float elapsed)
         {
-            if(!active) return .24f;
+            if(!active) return .38f;
             float transfer=Mathf.Clamp01((elapsed-.8f)/(OdinRitual.GrantAt-.8f));
             float departure=Mathf.Clamp01((elapsed-OdinRitual.GrantAt)/(OdinRitual.DepartureAt-OdinRitual.GrantAt));
-            return Mathf.Lerp(.24f,.67f,transfer)+.33f*departure;
-        }
-        internal static float DepartureOpacity(bool active,float elapsed)
-        {
-            if(!active) return 1f;
-            float t=Mathf.Clamp01((elapsed-3.85f)/(OdinRitual.DepartureAt-3.85f));
-            return 1f-t*t*(3f-2f*t);
+            return Mathf.Lerp(.38f,.76f,transfer)+.24f*departure;
         }
         internal static float EchoEnvelope(float elapsed)
         {
@@ -174,8 +186,16 @@ namespace ReddeqsUtilitySorcery.Progression
             return material;
         }
 
-        internal void SetRitualPhase(bool active,float elapsed)
-        { ceremony=active; phaseTime=active?elapsed:0f; }
+        internal void SetRitualPhase(bool active,float elapsed,float splitProgress=-1f)
+        {
+            ceremony=active; phaseTime=active?elapsed:0f;
+            departureProgress=active?splitProgress:-1f;
+            if(departureProgress<0f && splitCaptured)
+            {
+                foreach(var shadow in shadows) if(shadow.Root) shadow.Root.gameObject.SetActive(false);
+                splitCaptured=false;
+            }
+        }
 
         private void LateUpdate()
         {
@@ -184,22 +204,30 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 float dt=Mathf.Min(Time.deltaTime,.1f);
                 age+=dt; slipAge+=dt; echoAge+=dt;
-                float intensity=Instability, departure=DepartureOpacity(ceremony,phaseTime);
-                if(age>=nextSlip && departure>.04f)
+                float intensity=Instability;
+                if(departureProgress>=0f)
+                {
+                    UpdateSplit(departureProgress);
+                    return;
+                }
+                float departure=1f;
+                if(age>=nextSlip)
                 {
                     slipAge=echoAge=0f;
-                    slipDuration=UnityEngine.Random.Range(.10f,.18f);
+                    slipDuration=UnityEngine.Random.Range(.075f,.13f);
                     float sign=UnityEngine.Random.value<.5f?-1f:1f;
                     slipDirection=new Vector3(sign, UnityEngine.Random.Range(-.15f,.45f),
                         UnityEngine.Random.Range(-.28f,.28f)).normalized;
-                    slipYaw=sign*UnityEngine.Random.Range(1.2f,2.6f);
-                    nextSlip=age+Mathf.Lerp(UnityEngine.Random.Range(2.0f,3.8f),
-                        UnityEngine.Random.Range(.40f,.72f),intensity);
+                    slipYaw=sign*UnityEngine.Random.Range(5f,11f);
+                    nextSlip=age+Mathf.Lerp(UnityEngine.Random.Range(.95f,1.8f),
+                        UnityEngine.Random.Range(.19f,.35f),intensity);
                     CaptureEcho(intensity);
                 }
                 float slip=slipAge<slipDuration?Mathf.Sin(Mathf.PI*slipAge/slipDuration):0f;
-                transform.position=anchorPosition+anchorRotation*(slipDirection*(.018f+.065f*intensity)*slip);
-                transform.rotation=anchorRotation*Quaternion.Euler(0f,slipYaw*slip*intensity,0f);
+                // A short sharp displacement with a second smaller recoil.
+                float snap=slipAge<slipDuration?Mathf.Sin(Mathf.PI*slipAge/slipDuration)+.32f*Mathf.Sin(3f*Mathf.PI*slipAge/slipDuration):0f;
+                transform.position=anchorPosition+anchorRotation*(slipDirection*SlipAmplitude(intensity)*snap);
+                transform.rotation=anchorRotation*Quaternion.Euler(0f,slipYaw*snap*(.65f+.35f*intensity),0f);
 
                 float appear=Mathf.Clamp01(age/.85f);
                 appear=appear*appear*(3f-2f*appear);
@@ -252,7 +280,7 @@ namespace ReddeqsUtilitySorcery.Progression
                     scale.z/Mathf.Max(.0001f,Mathf.Abs(parentScale.z)));
                 body.EchoRenderer.enabled=true;
             }
-            echoRoot.localPosition=slipDirection*(.055f+.14f*intensity);
+            echoRoot.localPosition=slipDirection*(.12f+.32f*intensity);
             echoRoot.localRotation=Quaternion.Euler(0f,-slipYaw*intensity,0f);
             echoRoot.gameObject.SetActive(true);
         }
@@ -270,7 +298,86 @@ namespace ReddeqsUtilitySorcery.Progression
                     if(material.HasProperty("_EmissionColor"))
                         material.SetColor("_EmissionColor",new Color(.055f,.11f,.16f)*envelope);
                 }
-            echoRoot.localPosition=slipDirection*(.055f+.14f*intensity+.055f*echoAge/EchoLifetime);
+            echoRoot.localPosition=slipDirection*(.12f+.32f*intensity+.11f*echoAge/EchoLifetime);
+        }
+
+        private void UpdateSplit(float progress)
+        {
+            progress=Mathf.Clamp01(progress);
+            if(!splitCaptured)
+            {
+                // Capture one pose, then reuse the existing baked meshes for
+                // all seven shadows. No further skin baking during the split.
+                transform.SetPositionAndRotation(anchorPosition,anchorRotation);
+                slipDirection=Vector3.right; slipYaw=0f;
+                CaptureEcho(1f);
+                echoRoot.localPosition=Vector3.zero; echoRoot.localRotation=Quaternion.identity;
+                if(shadows.Count==0)
+                {
+                    for(int i=0;i<DepartureShadowCount;i++)
+                    {
+                        var shadow=new Shadow { Root=new GameObject("Private Odin departing shadow "+i).transform };
+                        shadow.Root.SetParent(transform,false);
+                        shadow.Root.gameObject.SetActive(false);
+                        shadows.Add(shadow);
+                        foreach(var body in bodies)
+                        {
+                            var part=new GameObject("Shadow mesh");
+                            part.layer=body.EchoRenderer.gameObject.layer;
+                            part.transform.SetParent(shadow.Root,false);
+                            part.AddComponent<MeshFilter>().sharedMesh=body.EchoTransform.GetComponent<MeshFilter>().sharedMesh;
+                            var renderer=part.AddComponent<MeshRenderer>();
+                            renderer.sharedMaterials=body.Echo;
+                            renderer.shadowCastingMode=ShadowCastingMode.Off; renderer.receiveShadows=false;
+                            renderer.lightProbeUsage=LightProbeUsage.Off; renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
+                            shadow.Renderers.Add(renderer);
+                        }
+                    }
+                }
+                foreach(var shadow in shadows)
+                {
+                    shadow.Root.localPosition=Vector3.zero; shadow.Root.localRotation=Quaternion.identity;
+                    for(int j=0;j<bodies.Count;j++)
+                    {
+                        var pose=bodies[j].EchoTransform;
+                        var renderer=shadow.Renderers[j];
+                        renderer.transform.localPosition=pose.localPosition;
+                        renderer.transform.localRotation=pose.localRotation;
+                        renderer.transform.localScale=pose.localScale;
+                        renderer.enabled=bodies[j].EchoRenderer.enabled;
+                    }
+                    shadow.Root.gameObject.SetActive(true);
+                }
+                echoRoot.gameObject.SetActive(false);
+                splitCaptured=true;
+            }
+            float spread=ShadowSpread(progress);
+            float motion=age*24f;
+            // Not a radial explosion: irregular staggered lateral/upward slips,
+            // as if multiple unstable versions of the same being coexist.
+            transform.position=anchorPosition+anchorRotation*new Vector3(
+                Mathf.Sin(motion*1.3f)*spread*.30f,Mathf.Sin(motion*.81f)*spread*.15f,
+                Mathf.Cos(motion*.71f)*spread*.14f);
+            transform.rotation=anchorRotation*Quaternion.Euler(0f,Mathf.Sin(motion)*12f*progress,0f);
+            ApplyBody(1f-progress*.65f,.4f,1f);
+            for(int i=0;i<shadows.Count;i++)
+            {
+                var shadow=shadows[i];
+                float seed=i*2.399963f;
+                float side=i%2==0?1f:-1f;
+                float jitter=Mathf.Sin(motion*(.85f+i*.075f)+seed);
+                shadow.Root.localPosition=new Vector3(
+                    side*spread*(.30f+i*.085f)+jitter*spread*.22f,
+                    spread*(.05f+i*.035f)+Mathf.Cos(motion*.9f+seed)*spread*.16f,
+                    Mathf.Sin(seed+motion*.65f)*spread*.38f);
+                shadow.Root.localRotation=Quaternion.Euler(
+                    Mathf.Sin(seed+motion)*4f,side*(4f+i*2f)+jitter*9f,Mathf.Cos(seed+motion*.9f)*5f);
+                float alpha=ShadowOpacity(progress)*(.65f+.35f*Mathf.Sin(seed+motion*1.1f)*Mathf.Sin(seed+motion*1.1f));
+                shadowBlock.SetColor("_Color",new Color(.38f,.58f,.72f,alpha));
+                shadowBlock.SetColor("_EmissionColor",new Color(.035f,.065f,.095f)*alpha);
+                foreach(var renderer in shadow.Renderers) renderer.SetPropertyBlock(shadowBlock);
+            }
+            if(glow) glow.intensity=lightIntensity*(.65f+.35f*Mathf.Sin(motion)*Mathf.Sin(motion));
         }
 
         private void Release()
@@ -278,6 +385,9 @@ namespace ReddeqsUtilitySorcery.Progression
             if(released) return;
             released=true;
             if(echoRoot) { echoRoot.gameObject.SetActive(false); Destroy(echoRoot.gameObject); }
+            foreach(var shadow in shadows)
+                if(shadow.Root) { shadow.Root.gameObject.SetActive(false); Destroy(shadow.Root.gameObject); }
+            shadows.Clear();
             foreach(var body in bodies)
             {
                 if(body.Renderer)
