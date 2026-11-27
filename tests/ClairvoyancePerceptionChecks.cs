@@ -40,6 +40,14 @@ internal static class ClairvoyancePerceptionChecks
             && ClairvoyanceCategories.Classify("MineRock_Tin") == PerceptionCategory.Minerals
             && ClairvoyanceCategories.Classify("MineRock_Stone") == PerceptionCategory.None,
             "resource registry separates natural hives, crops, ores and ordinary rocks");
+        check(ClairvoyancePerception.ResolveCategory("renamed_by_mod","RaspberryBush")==PerceptionCategory.Food
+            && ClairvoyancePerception.ResolveCategory("RaspberryBush(Clone)",null)==PerceptionCategory.Food
+            && ClairvoyancePerception.ResolveCategory("Beehive","piece_beehive")==PerceptionCategory.None,
+            "resource detection prefers canonical prefab identity and excludes constructed hives");
+        check(ClairvoyancePerception.HaloLayer(1,9)==0
+            && ClairvoyancePerception.HaloLayer(1<<9,9)==9
+            && ClairvoyancePerception.HaloLayer(1<<8,9)==-1,
+            "private resource halo uses an available camera layer without changing the source object");
         check(ClairvoyanceCategories.Mask(null) == 247 && ClairvoyanceCategories.Mask(0) == 0
             && ClairvoyanceCategories.Mask(255) == 255, "perception filter defaults, all and none");
         check(ClairvoyanceCategories.Opacity(.55f, true) < .25f && ClairvoyanceCategories.Opacity(.55f, false) < .3f,
