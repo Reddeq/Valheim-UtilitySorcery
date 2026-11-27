@@ -67,6 +67,18 @@ internal static class OdinEncounterChecks
         check(OdinRitual.ShakeStrength(0f)==0f && OdinRitual.ShakeStrength(2f)>0f
             && OdinRitual.ShakeStrength(3.6f)>OdinRitual.ShakeStrength(2f)
             && OdinRitual.ShakeStrength(4f)==0f, "camera shake builds during transfer and ends after grant");
+        check(OdinRitual.AtmosphereReturnWeight(-1f)==1f && OdinRitual.AtmosphereReturnWeight(0f)==1f
+            && OdinRitual.AtmosphereReturnWeight(OdinRitual.AtmosphereReturnDuration*.5f)==.5f
+            && OdinRitual.AtmosphereReturnWeight(OdinRitual.AtmosphereReturnDuration)==0f
+            && OdinRitual.AtmosphereReturnWeight(20f)==0f, "ritual atmosphere returns smoothly over its own six-and-a-half-second envelope");
+        float remainingAtFinish=OdinRitual.AtmosphereReturnWeight(OdinRitual.Duration-OdinRitual.DepartureAt);
+        check(remainingAtFinish>.7f && remainingAtFinish<1f, "atmosphere survives the end of the seven-second ceremony");
+        check(OdinRitual.FogDistance(1000f,38f,0f)==1000f
+            && OdinRitual.FogDistance(1000f,38f,1f)==38f
+            && OdinRitual.FogDistance(1000f,38f,.5f)<100f
+            && OdinRitual.FogDistance(20f,38f,.5f)==20f, "fog fades by optical density without weakening native dense fog");
+        check(OdinRitual.PreviewVisualWeight(10f)==1f && OdinRitual.PreviewVisualWeight(1.5f)==.5f
+            && OdinRitual.PreviewVisualWeight(0f)==0f, "free sight preview has its own soft visual exit");
         int grants = 0;
         bool Grant() { grants++; return true; }
         check(OdinAwakeningEncounter.CompleteGrant(true, true, Grant) && grants == 0,

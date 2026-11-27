@@ -51,7 +51,7 @@ namespace ReddeqsUtilitySorcery.Effects
             var camera = GameCamera.instance;
             // Do not carry a fading profile across worlds, character death or cameras.
             if (!PlayerAuthority.IsWorldReady || !PlayerAuthority.IsLocalOwner(player)
-                || player.IsDead() || player.IsTeleporting() || !camera)
+                || player.IsDead() || player.IsTeleporting() || player.InCutscene() || !camera)
             { ResetEffects(); return; }
             if (cameraOwner != camera)
             {
@@ -60,10 +60,13 @@ namespace ReddeqsUtilitySorcery.Effects
                 post = camera.GetComponent<PostProcessingBehaviour>();
                 if (!post) post = camera.GetComponentInChildren<PostProcessingBehaviour>();
             }
-            var sight = effectEnabled.Value && (ClairvoyanceSession.IsActive(player) || Progression.OdinRitual.Preview(player));
+            // The free sight preview has a softer visual exit, without reducing
+            // the ten-second perception grant or changing ordinary ability fades.
+            float sightTarget = effectEnabled.Value
+                ? (ClairvoyanceSession.IsActive(player) ? 1f : Progression.OdinRitual.PreviewVisualStrength(player)) : 0f;
             float ritualTarget = effectEnabled.Value ? Progression.OdinRitual.AtmosphereStrength : 0f;
-            var active = sight || ritualTarget > 0f;
-            blend = Mathf.MoveTowards(blend, sight ? 1f : 0f, Time.unscaledDeltaTime / transition.Value);
+            var active = sightTarget > 0f || ritualTarget > 0f;
+            blend = Mathf.MoveTowards(blend, sightTarget, Time.unscaledDeltaTime / transition.Value);
             ritualBlend = Mathf.MoveTowards(ritualBlend, ritualTarget, Time.unscaledDeltaTime / 0.65f);
             if (blend <= 0f && ritualBlend <= 0f) { Restore(); return; }
             if (!post || !post.isActiveAndEnabled || !post.profile)

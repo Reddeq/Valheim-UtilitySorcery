@@ -19,13 +19,36 @@ namespace ReddeqsUtilitySorcery.Progression
     internal sealed class OdinRitual : IDisposable
     {
         internal const float GrantAt = 3.6f, Duration = 7f, PreviewDuration = 10f;
+        internal const float DepartureAt = 5f, AtmosphereReturnDuration = 6.5f, PreviewVisualReturnDuration = 3f;
         internal static OdinRitual Current { get; private set; }
         internal static bool BlocksInput => Current != null && Current.running && Current.player == Player.m_localPlayer;
         internal static bool Atmosphere => AtmosphereStrength > .001f;
         internal static float AtmosphereStrength => Current != null && Current.player && Current.player == Player.m_localPlayer
-            ? Current.ambientStrength * Current.PresentationFade : 0f;
+            ? Current.ambientStrength * Current.AtmosphereEnvelope : 0f;
         private float PresentationFade => running ? Mathf.Clamp01((Duration-elapsed)/1.6f) : 1f;
+        private float AtmosphereEnvelope => recovering ? AtmosphereReturnWeight(recoveryAge)
+            : running && granted ? AtmosphereReturnWeight(elapsed-DepartureAt) : 1f;
+        internal static float AtmosphereReturnWeight(float age)
+        {
+            float t=Mathf.Clamp01(age/AtmosphereReturnDuration);
+            return 1f-t*t*(3f-2f*t);
+        }
+        // Interpolate optical density rather than linear visibility distance:
+        // a huge native far plane must not remove most of the fog at once.
+        internal static float FogDistance(float baseline,float dense,float weight)
+        {
+            if(baseline<=dense || weight<=0f) return baseline;
+            if(weight>=1f) return dense;
+            return 1f/Mathf.Lerp(1f/(baseline+1f),1f/(dense+1f),weight)-1f;
+        }
         internal static bool Preview(Player p) => Current != null && p && p == Current.player && Current.previewUntil > Time.unscaledTime;
+        internal static float PreviewVisualWeight(float remaining)
+        {
+            float t=Mathf.Clamp01(remaining/PreviewVisualReturnDuration);
+            return t*t*(3f-2f*t);
+        }
+        internal static float PreviewVisualStrength(Player p) => Preview(p)
+            ? PreviewVisualWeight(Current.previewUntil-Time.unscaledTime) : 0f;
         private readonly Transform root;
         private readonly ManualLogSource log;
         private readonly SorceryParticles particles;
@@ -67,6 +90,8 @@ namespace ReddeqsUtilitySorcery.Progression
         private float elapsed, nextEmit, previewUntil, ambientStrength, approachTarget;
         private bool damaged;
         private bool approaching, present, running, granted, departed, disposed;
+        private bool recovering;
+        private float recoveryAge;
         private Func<bool> commit;
         private Action depart, finish;
         private Camera modifiedCamera;
@@ -322,11 +347,26 @@ namespace ReddeqsUtilitySorcery.Progression
             ? 1f+2f*Mathf.Clamp01(1f-(Current.elapsed-GrantAt)/1.6f) : 1f;
         internal void Tick()
         {
-            if(!present && !approaching && previewUntil<=0) return;
+            if(!present && !approaching && !recovering && previewUntil<=0) return;
             if(!Valid()) { Cancel(); return; }
             if(!present && !approaching)
             {
-                if(Time.unscaledTime>=previewUntil) { previewUntil=0; player=null; }
+                if(recovering)
+                {
+                    recoveryAge=Mathf.Min(AtmosphereReturnDuration,recoveryAge+Time.unscaledDeltaTime);
+                    UpdateDrone(ambientStrength*AtmosphereEnvelope);
+                    if(recoveryAge>=AtmosphereReturnDuration)
+                    {
+                        recovering=false; ambientStrength=0f;
+                        if(drone) drone.Stop();
+                        particles.Release(mist); mist=null;
+                    }
+                }
+                if(Time.unscaledTime>=previewUntil)
+                {
+                    previewUntil=0;
+                    if(!recovering) player=null;
+                }
                 return;
             }
             float dt=Mathf.Min(Time.deltaTime,.1f);
@@ -353,7 +393,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 }
                 if(granted && !departureSoundPlayed && elapsed>=4.65f)
                 { departureSoundPlayed=true; PlayOneShot(departureSound,.65f); }
-                if(granted && !departed && elapsed>=5f)
+                if(granted && !departed && elapsed>=DepartureAt)
                 { departed=true; depart?.Invoke(); log.LogInfo("[OdinRitual] Odin departed."); }
                 if(elapsed>=Duration)
                 {
@@ -361,9 +401,9 @@ namespace ReddeqsUtilitySorcery.Progression
                     return;
                 }
             }
-            float proximity=1f-Mathf.Clamp01(OdinCircleSelection.Distance(player.transform.position,center)/36f);
             float strength=ambientStrength*PresentationFade;
-            if(drone) { Route(drone); drone.volume=.35f*strength*(.45f+.55f*proximity)*(running?1.35f:1f); }
+            float atmosphere=ambientStrength*AtmosphereEnvelope;
+            UpdateDrone(atmosphere);
             if(present) revealAge+=dt;
             foreach(var rune in runes)
             {
@@ -377,11 +417,11 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             if(Time.time<nextEmit) return;
             nextEmit=Time.time+.075f;
-            if(strength<=.005f) return;
+            if(strength<=.005f && atmosphere<=.005f) return;
             var blue=new Color(.58f,.81f,1f,.75f*strength);
             // Overlapping soft, low clouds, also on the near side of the circle
             // before arrival. Keep the emission budget bounded.
-            for(int i=0;i<6;i++)
+            for(int i=0;i<6 && atmosphere>.005f;i++)
             {
                 float angle=particles.RandomFloat(0,Mathf.PI*2), radius=particles.RandomFloat(2,14);
                 var offset=new Vector3(Mathf.Cos(angle)*radius,0,Mathf.Sin(angle)*radius);
@@ -389,7 +429,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 var spot=origin+offset;
                 if(Physics.Raycast(spot+Vector3.up*5,Vector3.down,out var hit,12,LayerMask.GetMask("terrain"),QueryTriggerInteraction.Ignore))
                     SorceryParticles.Emit(mist,hit.point+Vector3.up*.22f,offset.normalized*.22f+Vector3.up*.035f,
-                        new Color(.49f,.59f,.69f,.20f*strength),4.3f,particles.RandomFloat(4.5f,7f));
+                        new Color(.49f,.59f,.69f,.20f*atmosphere),4.3f,particles.RandomFloat(4.5f,7f));
             }
             if(odin && !departed)
                 for(int i=0;i<5;i++)
@@ -415,6 +455,14 @@ namespace ReddeqsUtilitySorcery.Progression
                         particles.RandomFloat(.5f,1.15f));
                 }
             }
+        }
+        private void UpdateDrone(float strength)
+        {
+            if(!drone || !player) return;
+            float proximity=1f-Mathf.Clamp01(OdinCircleSelection.Distance(player.transform.position,center)/36f);
+            // The ceremonial boost also eases out instead of changing at Finish().
+            float boost=running || recovering ? 1f+.35f*AtmosphereEnvelope : 1f;
+            Route(drone); drone.volume=.35f*strength*(.45f+.55f*proximity)*boost;
         }
         private Vector3 Chest()
         {
@@ -468,8 +516,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 RenderSettings.fogColor=Color.Lerp(originalFogColor,new Color(luma*.76f,luma*.9f,luma,originalFogColor.a),strength*.65f);
                 if(originalFog && originalFogMode==FogMode.Linear)
                 {
-                    RenderSettings.fogStartDistance=Mathf.Lerp(originalFogStart,Mathf.Min(originalFogStart,2f),strength);
-                    RenderSettings.fogEndDistance=Mathf.Lerp(originalFogEnd,Mathf.Min(originalFogEnd,38f),strength);
+                    RenderSettings.fogStartDistance=FogDistance(originalFogStart,2f,strength);
+                    RenderSettings.fogEndDistance=FogDistance(originalFogEnd,38f,strength);
                 }
                 else
                 {
@@ -532,20 +580,34 @@ namespace ReddeqsUtilitySorcery.Progression
             log.LogInfo("[OdinRitual] Ceremony finished; starting free sight preview.");
             var callback=finish; bool success=granted; var owner=player;
             if(success && !departed) depart?.Invoke();
-            ClearPresentation();
-            if(success && owner && ValidOwner(owner))
-            { player=owner; previewUntil=Time.unscaledTime+PreviewDuration; callback?.Invoke(); }
+            bool preserve=success && owner && ValidOwner(owner);
+            float strength=ambientStrength;
+            float age=Mathf.Max(0f,elapsed-DepartureAt);
+            ClearPresentation(preserve);
+            if(preserve)
+            {
+                player=owner; ambientStrength=strength; recoveryAge=age; recovering=true;
+                previewUntil=Time.unscaledTime+PreviewDuration;
+                // Input is already free. Existing ground particles expire naturally.
+                // Keep the same atmosphere envelope across the ceremony boundary.
+                callback?.Invoke();
+            }
             else player=null;
         }
         private static bool ValidOwner(Player p) => PlayerAuthority.IsLocalOwner(p) && PlayerAuthority.IsWorldReady && !p.IsDead();
         internal void Cancel()
         { ClearPresentation(); previewUntil=0; player=null; }
-        private void ClearPresentation()
+        private void ClearPresentation(bool preserveAtmosphere=false)
         {
-            RestoreCamera(); RestoreFog(); approaching=present=running=granted=departed=false;
-            ambientStrength=approachTarget=0f; commit=null; depart=null; finish=null;
-            if(drone) drone.Stop(); if(accent) accent.Stop(); if(riser) riser.Stop(); if(departureSound) departureSound.Stop();
-            particles.Release(mist); particles.Release(energy); particles.Release(smoke); mist=energy=smoke=null;
+            RestoreCamera(); RestoreFog(); approaching=present=running=granted=departed=recovering=false;
+            ambientStrength=approachTarget=recoveryAge=0f; commit=null; depart=null; finish=null;
+            if(!preserveAtmosphere)
+            {
+                if(drone) drone.Stop();
+                particles.Release(mist); mist=null;
+            }
+            if(accent) accent.Stop(); if(riser) riser.Stop(); if(departureSound) departureSound.Stop();
+            particles.Release(energy); particles.Release(smoke); energy=smoke=null;
             foreach(var rune in runes) if(rune.Root) { rune.Root.SetActive(false); UnityEngine.Object.Destroy(rune.Root); }
             runes.Clear(); stones.Clear(); odin=null; nextEmit=revealAge=0;
         }
