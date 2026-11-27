@@ -22,6 +22,14 @@ internal static class AbilityStatsChecks
             tele, new QuickThrowConfig(file), new ImpulseConfig(file), new RecallConfig(file), new SuspensionConfig(file));
         float Value(AbilityStats stats, string key) => stats.Rows.Single(row => row.Label == key).Value;
         bool Near(float a, float b) => Math.Abs(a - b) < 0.0001f;
+        foreach (var skill in new[] { 0f, 50f, 100f })
+        {
+            var sight = provider.Calculate(AbilityIds.Clairvoyance, null, skill);
+            var expected = AbilityBalance.Calculate(AbilityIds.Clairvoyance, null, 0, skill);
+            check(sight.Rows.Count == 2 && Near(Value(sight, K.StatsCost), expected.Cost)
+                && Near(Value(sight, K.StatsDrain), expected.Drain),
+                "Clairvoyance trance card shows live activation cost and drain only");
+        }
         foreach (var skill in new[] { 0f, 50, 100 })
         foreach (var power in new[] { 0, 1, 9, 10, 11, 19, 20, 50, 99, 100 })
         foreach (var ability in new[] { AbilityIds.Shift, AbilityIds.Telekinesis })

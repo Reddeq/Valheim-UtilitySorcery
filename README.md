@@ -22,14 +22,15 @@ Feedback and bug reports are welcome on our [Discord](https://discord.gg/DUbQYMv
 
 ### Features
 
+- **Clairvoyance:** Odin's initial gift; open or close your inner eye, consuming Concentration.
 - **Shift:** Teleport wherever you look, reach inaccessible places, evade attacks, or appear behind your enemies.
 - **Telekinesis:** Lift, move, suspend, and throw physical objects — from small items and logs to carts and ships.
 - **Ability modifiers:** Unlock aerial teleportation, automatic dodges, quick throws, returning weapons, and more.
-- **Sorcery progression:** Unlock fixed-strength abilities and modifiers, develop native Shift/Telekinesis skills to reduce Concentration costs, and improve your Sorcerer's Mark.
+- **Sorcery progression:** Unlock fixed-strength abilities and modifiers, develop native Clairvoyance/Shift/Telekinesis skills to reduce Concentration costs, and improve your Sorcerer's Mark.
 
 ### Getting started
 
-After some active play, follow a mysterious raven to Odin and interact with him to awaken your Mark. Sit down and press **G** to enter Sorcery Trance. Unlocking Telekinesis and earning fragments through the new progression are still in development.
+After some active play, follow a mysterious raven to Odin and interact with him to awaken your Mark and learn Clairvoyance. Press **G** to toggle it, or sit and press **G** to enter Sorcery Trance. Discovering Shift, Telekinesis, anomalies and fragments through the new progression is still in development.
 
 ### Controls
 
@@ -70,6 +71,7 @@ Found a bug or have an idea? Join our [Discord](https://discord.gg/DUbQYMvcnf).
 
 ### Основные особенности
 
+- **Ясновидение:** Первый дар Одина; открывайте и закрывайте внутренний взор, расходуя Концентрацию.
 - **Сдвиг:** Мгновенно перемещайтесь в направлении взгляда, преодолевайте препятствия, уклоняйтесь от ударов и заходите противникам за спину.
 - **Телекинез:** Поднимайте, перемещайте, подвешивайте и бросайте предметы — от мелких вещей и брёвен до телег и кораблей.
 - **Модификаторы способностей:** Открывайте воздушную телепортацию, автоматические уклонения, быстрый бросок, возвращающееся оружие и многое другое.
@@ -77,7 +79,7 @@ Found a bug or have an idea? Join our [Discord](https://discord.gg/DUbQYMvcnf).
 
 ### Как начать
 
-Спустя некоторое время следуйте за загадочным вороном до Одина и прикоснитесь к нему, чтобы пробудить Метку. Сядьте и нажмите **G**, чтобы войти в Колдовской транс. Открытие Телекинеза и получение фрагментов через новую прогрессию пока в разработке.
+Спустя некоторое время следуйте за загадочным вороном до Одина и прикоснитесь к нему, чтобы пробудить Метку и постичь Ясновидение. Нажмите **G**, чтобы включить или выключить его; сидя нажмите **G**, чтобы войти в Колдовской транс. Открытие Сдвига, Телекинеза, аномалий и получение фрагментов через новую прогрессию пока в разработке.
 
 ### Управление
 

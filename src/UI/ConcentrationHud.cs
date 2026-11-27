@@ -17,6 +17,7 @@ namespace ReddeqsUtilitySorcery.UI
         private CanvasGroup visibility;
         private Action<string> setNumber;
         private long lastNumber = -1;
+        private bool clairvoyanceTint;
         private float idleTime, lastReserved = -1, lastAvailable = -1;
 
         // Follow the native stamina layout after Hud.Update, including building/sailing.
@@ -56,6 +57,12 @@ namespace ReddeqsUtilitySorcery.UI
                 bar.SetWidth(width);
                 bar.SetValue(pool.Maximum > 0 ? pool.Current / pool.Maximum : 0);
             }
+            var clairvoyance = Abilities.Clairvoyance.ClairvoyanceSession.IsActive(player);
+            if (clairvoyanceTint != clairvoyance)
+            {
+                clairvoyanceTint = clairvoyance;
+                SetBarTint(clairvoyance);
+            }
             var nativeFill = bars[0].m_bar;
             reserve.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
                 pool.Maximum > 0 ? width * pool.Reserved / pool.Maximum : 0);
@@ -72,6 +79,14 @@ namespace ReddeqsUtilitySorcery.UI
         }
         internal static long DisplayedNumber(float current) => current >= int.MaxValue
             ? (long)Math.Floor(current) : Mathf.FloorToInt(current);
+        private void SetBarTint(bool clairvoyance)
+        {
+            foreach (var bar in bars)
+                bar.SetColor(clairvoyance
+                    ? bar.m_smoothDrain ? new Color(200f/255f, 139f/255f, 53f/255f) : new Color(1f, 210f/255f, 120f/255f)
+                    : bar.m_smoothDrain ? new Color(0.12f, 0.43f, 0.49f) : new Color(0.2f, 0.78f, 0.86f));
+        }
+
         private bool Create(Hud hud)
         {
             if (root) Destroy(root.gameObject);
@@ -97,8 +112,8 @@ namespace ReddeqsUtilitySorcery.UI
                 if (graphic is Text || graphic.GetType().FullName == "TMPro.TextMeshProUGUI") text = graphic;
             }
             if (!text) { root.gameObject.SetActive(false); return false; }
-            foreach (var bar in bars)
-                bar.SetColor(bar.m_smoothDrain ? new Color(0.12f, 0.43f, 0.49f) : new Color(0.2f, 0.78f, 0.86f));
+            clairvoyanceTint = false;
+            SetBarTint(false);
             var nativeFill = bars[0].m_bar;
             reserve = Instantiate(nativeFill, nativeFill.parent, false);
             reserve.name = "ReservedConcentration";

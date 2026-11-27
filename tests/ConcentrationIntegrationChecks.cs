@@ -46,6 +46,24 @@ internal static class ConcentrationIntegrationChecks
                 for (var i = 0; i < (int)Math.Round(2 / dt); i++) { pool.Tick(dt, true, true); pool.TrySpend(dt); }
             check(Math.Abs(pool.Current - 18) < 0.0002f, "Integration: continuous cost uses elapsed time without compensating regen " + dt);
         }
+        var sight = types.Single(t => t.Name == "ClairvoyanceSession");
+        var sightCalls = sight.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
+            .Select(i => i.Operand).OfType<MethodReference>().ToArray();
+        check(sightCalls.Any(m => m.Name == "TrySpend") && sightCalls.Any(m => m.Name == "Dispose"),
+            "Clairvoyance session pays ongoing concentration and releases continuous lease");
+        var sightAbility = types.Single(t => t.Name == "ClairvoyanceAbility");
+        check(sightAbility.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
+            .Any(i => i.Operand is MethodReference m && m.Name == "BeginContinuous"),
+            "Clairvoyance starts continuous resource lease");
+        var sightPool = new ConcentrationPool(20); sightPool.Configure(20, 1, 0);
+        var sightValues = AbilityBalance.Calculate("clairvoyance", null, 0, 0);
+        check(sightPool.TrySpend(sightValues.Cost), "Clairvoyance activation costs 2");
+        using (sightPool.BeginContinuous())
+            for (int i = 0; i < 10; i++)
+            { sightPool.Tick(1f, true, true); sightPool.TrySpend(sightValues.Drain); }
+        check(Math.Abs(sightPool.Current - 13f) < 0.0001f, "Clairvoyance holds ten seconds without regeneration");
+        sightPool.Tick(1f, false, false);
+        check(Math.Abs(sightPool.Current - 14f) < 0.0001f, "Clairvoyance release restores regeneration");
         var transaction = new ConcentrationPool(20); transaction.Configure(20, 1, 0);
         var payment = new ImpulsePayment(); var applied = 0;
         bool Pay() => payment.TryApply(5, () => transaction.Current, amount => transaction.TrySpend(amount), transaction.Refund,
