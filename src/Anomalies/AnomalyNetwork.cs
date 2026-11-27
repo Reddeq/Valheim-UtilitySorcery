@@ -1,0 +1,213 @@
+using System;
+using System.Collections.Generic;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Progression;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Anomalies
+{
+    internal sealed class AnomalyNetwork : MonoBehaviour
+    {
+        private const int Sample = 0, Claim = 1, Reject = 2, Spawn = 3, Clear = 4, Reward = 5;
+        private sealed class State
+        {
+            internal ZDOID Character;
+            internal readonly ExplorationTracker Travel = new ExplorationTracker();
+            internal float LastSample, NextAttempt, LastSeen;
+            internal bool HasSample;
+            internal string Ticket, Receipt;
+            internal Vector3 Position;
+            internal int Seed;
+            internal float ReceiptUntil;
+        }
+        private readonly Dictionary<long, State> peers = new Dictionary<long, State>();
+        private readonly Dictionary<long, float> nextPacket = new Dictionary<long, float>();
+        private readonly List<long> stale = new List<long>();
+        private ZRoutedRpc router;
+        private ManualLogSource log;
+        private AnomalySpawnService sites;
+        private ConfigEntry<bool> enabledConfig;
+        private ConfigEntry<float> minimum, maximum, separation;
+        private float pruneAt;
+        private long world;
+        internal event Action<string, Vector3> Spawned;
+        internal event Action<string> Cleared;
+        internal event Action<string, int> Rewarded;
+        internal bool Ready => router != null && ZNet.instance && Server != 0;
+        private long Server => ZNet.instance && ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance?.GetServerPeer()?.m_uid ?? 0;
+        internal void Initialize(ConfigFile config, ManualLogSource logger)
+        {
+            log = logger; sites = new AnomalySpawnService(log);
+            var section = SorceryConfigSections.Anomalies;
+            enabledConfig = ConfigBindings.Server(config, section, "Enabled", true, new ConfigDescription("Enable exploration anomalies."));
+            minimum = ConfigBindings.Server(config, section, "TravelMin", 400f, new ConfigDescription("Minimum credited travel before an anomaly.", new AcceptableValueRange<float>(20f, 3000f)));
+            maximum = ConfigBindings.Server(config, section, "TravelMax", 800f, new ConfigDescription("Maximum credited travel before an anomaly.", new AcceptableValueRange<float>(20f, 3000f)));
+            separation = ConfigBindings.Server(config, section, "MinimumDisplacement", 200f, new ConfigDescription("Minimum distance from the exploration cycle origin.", new AcceptableValueRange<float>(0f, 1000f)));
+        }
+        private void Update()
+        {
+            if (sites == null) return;
+            if (!ZNet.instance || !ZNetScene.instance || ZRoutedRpc.instance == null)
+            { router = null; peers.Clear(); nextPacket.Clear(); return; }
+            var uid = ZNet.instance.GetWorldUID();
+            if (router != ZRoutedRpc.instance)
+            {
+                peers.Clear(); nextPacket.Clear(); router = ZRoutedRpc.instance;
+                router.Register<ZPackage>(SorceryRpcIds.Anomaly.Request, Receive);
+                router.Register<ZPackage>(SorceryRpcIds.Anomaly.Reply, ReceiveReply);
+            }
+            if (world != uid) { world = uid; peers.Clear(); nextPacket.Clear(); }
+            if (!ZNet.instance.IsServer() || Time.realtimeSinceStartup < pruneAt) return;
+            pruneAt = Time.realtimeSinceStartup + 5f;
+            stale.Clear();
+            foreach (var pair in peers)
+                if (Time.realtimeSinceStartup - pair.Value.LastSeen > 20f
+                    || pair.Key != ZNet.GetUID() && ZNet.instance.GetPeer(pair.Key) == null) stale.Add(pair.Key);
+            foreach (var id in stale) { peers.Remove(id); nextPacket.Remove(id); }
+        }
+        private float Required() => UnityEngine.Random.Range(Mathf.Min(minimum.Value, maximum.Value), Mathf.Max(minimum.Value, maximum.Value));
+        internal void Heartbeat(Player player, int learned, bool travel, bool sight, bool eligible)
+        {
+            var p = Packet(player, Sample);
+            p.Write(learned); p.Write(travel); p.Write(sight); p.Write(eligible);
+            Send(p);
+        }
+        internal void RequestClaim(Player player, string ticket)
+        {
+            var p = Packet(player, Claim); p.Write(ticket); Send(p);
+        }
+        internal void RejectSite(Player player, string ticket)
+        {
+            var p = Packet(player, Reject); p.Write(ticket); Send(p);
+        }
+        private static ZPackage Packet(Player player, int operation)
+        {
+            var p = new ZPackage(); p.Write(operation); p.Write(player.GetZDOID()); return p;
+        }
+        private void Send(ZPackage packet)
+        {
+            if (!Ready) return;
+            if (ZNet.instance.IsServer()) { packet.SetPos(0); Receive(ZNet.GetUID(), packet); }
+            else router.InvokeRoutedRPC(Server, SorceryRpcIds.Anomaly.Request, packet);
+        }
+        private void Reply(long peer, ZDOID character, int kind, string ticket, Vector3 point = default, int seed = 0)
+        {
+            var p = new ZPackage(); p.Write(kind); p.Write(character); p.Write(ticket);
+            if (kind == Spawn) p.Write(point);
+            if (kind == Reward) p.Write(seed);
+            if (peer == ZNet.GetUID() && !ZNet.instance.IsDedicated()) { p.SetPos(0); ReceiveReply(peer, p); }
+            else router.InvokeRoutedRPC(peer, SorceryRpcIds.Anomaly.Reply, p);
+        }
+        private void Receive(long sender, ZPackage p)
+        {
+            if (!this || !isActiveAndEnabled || !ZNet.instance || !ZNet.instance.IsServer()) return;
+            var now = Time.realtimeSinceStartup;
+            try
+            {
+                if (p.Size() > 256) return;
+                int operation = p.ReadInt();
+                if (operation < Sample || operation > Reject) return;
+                // Separate sample rate from claim/rejection: host callbacks may be synchronous.
+                if (operation == Sample)
+                {
+                    if (nextPacket.TryGetValue(sender, out var next) && now < next) return;
+                    nextPacket[sender] = now + .45f;
+                }
+                var character = p.ReadZDOID();
+                bool host = sender == ZNet.GetUID() && !ZNet.instance.IsDedicated();
+                var peer = ZNet.instance.GetPeer(sender);
+                if (!host && (peer == null || peer.m_server)) return;
+                if (character != (host ? ZNet.instance.LocalPlayerCharacterID : peer.m_characterID)) return;
+                var zdo = ZDOMan.instance?.GetZDO(character);
+                if (zdo == null || zdo.GetOwner() != sender) return;
+                var point = zdo.GetPosition();
+                if (!OdinCircleSelection.Finite(point)) return;
+                if (!peers.TryGetValue(sender, out var state) || state.Character != character)
+                {
+                    if (operation != Sample) return;
+                    state = new State { Character = character, LastSample = now };
+                    state.Travel.Reset(point, Required()); peers[sender] = state;
+                }
+                state.LastSeen = now;
+                bool valid = enabledConfig.Value && !zdo.GetBool(ZDOVars.s_dead, false)
+                    && SorceryAwakeningService.IsPublishedAwakened(zdo);
+                if (operation == Sample)
+                {
+                    int learned = p.ReadInt();
+                    bool travel = p.ReadBool(), sight = p.ReadBool(), eligible = p.ReadBool();
+                    valid &= AnomalyRegistry.Supports(AnomalyKind.Hidden, learned) && eligible;
+                    if (!valid)
+                    {
+                        if (state.Ticket != null) Cancel(sender, state, point);
+                        else state.Travel.Reset(point, Required());
+                        state.HasSample = false; state.LastSample = now;
+                        return;
+                    }
+                    if (state.Ticket != null)
+                    {
+                        if (OdinCircleSelection.Distance(point, state.Position) > 200f) Cancel(sender, state, point);
+                        // Keep the existing private ticket, never roll while one is live.
+                        state.LastSample = now; state.HasSample = false;
+                        return;
+                    }
+                    if (state.HasSample) state.Travel.Sample(point, now - state.LastSample, travel);
+                    else state.Travel.Sample(point, 0f, false);
+                    state.HasSample = true; state.LastSample = now;
+                    if (!state.Travel.Ready(point, separation.Value) || now < state.NextAttempt) return;
+                    state.NextAttempt = now + 8f;
+                    if (!sites.TryFind(point, out var location)) return;
+                    state.Ticket = Guid.NewGuid().ToString("N"); state.Position = location;
+                    state.Travel.Reset(point, Required());
+                    Reply(sender, character, Spawn, state.Ticket, location);
+                    return;
+                }
+                var ticket = p.ReadString();
+                if (ticket.Length != 32 || !valid) return;
+                if (operation == Claim && ticket == state.Receipt && now <= state.ReceiptUntil)
+                { Reply(sender, character, Reward, ticket, seed: state.Seed); return; }
+                if (ticket != state.Ticket) return;
+                if (operation == Reject) { Cancel(sender, state, point); return; }
+                // Owner reports session activation through its character ZDO;
+                // distance, live ticket, ownership and building exclusion are server-checked.
+                if (!zdo.GetBool(SorceryZdoKeys.Anomaly.ClairvoyanceActive, false)
+                    || Vector3.Distance(point + Vector3.up, state.Position) > 4.5f
+                    || !sites.StillClear(state.Position)) return;
+                state.Ticket = null; state.Receipt = ticket;
+                state.Seed = UnityEngine.Random.Range(0, int.MaxValue);
+                state.ReceiptUntil = now + 20f;
+                state.Travel.Reset(point, Required()); state.HasSample = false;
+                Reply(sender, character, Reward, ticket, seed: state.Seed);
+            }
+            catch (Exception e) { log?.LogWarning("Anomaly request failed: " + e.Message); }
+        }
+        private void Cancel(long sender, State state, Vector3 point)
+        {
+            var ticket = state.Ticket; state.Ticket = null;
+            state.Travel.Reset(point, Required()); state.HasSample = false;
+            if (ticket != null) Reply(sender, state.Character, Clear, ticket);
+        }
+        private void ReceiveReply(long sender, ZPackage p)
+        {
+            if (!this || !isActiveAndEnabled || sender != Server) return;
+            try
+            {
+                var player = Player.m_localPlayer;
+                if (!PlayerAuthority.IsLocalOwner(player) || p.Size() > 128) return;
+                int kind = p.ReadInt(); var character = p.ReadZDOID(); var ticket = p.ReadString();
+                if (character != player.GetZDOID() || ticket.Length != 32) return;
+                if (kind == Spawn)
+                {
+                    var point = p.ReadVector3();
+                    if (OdinCircleSelection.Finite(point) && OdinCircleSelection.Distance(player.transform.position, point) <= 100f)
+                        Spawned?.Invoke(ticket, point);
+                }
+                else if (kind == Clear) Cleared?.Invoke(ticket);
+                else if (kind == Reward) Rewarded?.Invoke(ticket, p.ReadInt());
+            }
+            catch (Exception e) { log?.LogWarning("Anomaly reply failed: " + e.Message); }
+        }
+        private void OnDisable() { peers.Clear(); nextPacket.Clear(); }
+    }
+}

@@ -65,6 +65,10 @@ namespace ReddeqsUtilitySorcery.Core
             public const string Cooldown = "reddeq.utilitysorcery.zdo.defensive_shift.cooldown";
             public const string ImmunityUntil = "reddeq.utilitysorcery.zdo.defensive_shift.immunity_until";
         }
+        public static class Anomaly
+        {
+            public const string ClairvoyanceActive = "reddeq.utilitysorcery.zdo.anomaly.clairvoyance_active";
+        }
         public static class SorcerersMark
         {
             public const string SelectedVisual = "reddeq.utilitysorcery.zdo.sorcerers_mark.selected_visual";
