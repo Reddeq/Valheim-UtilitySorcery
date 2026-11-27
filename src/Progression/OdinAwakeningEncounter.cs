@@ -40,8 +40,8 @@ namespace ReddeqsUtilitySorcery.Progression
         private Image flash;
         private GameObject ravenPrefab, odinPrefab;
         private Vector3 landing;
-        private float activeSeconds, lastSaved, retry, age, flashTime, tutorialTime;
-        private bool tutorial, warned, testPath;
+        private float activeSeconds, lastSaved, retry, age, flashTime;
+        private bool warned, testPath;
         private string lastDiagnostic;
 
         internal void Initialize(SorceryAwakeningService service, ModConfig settings, OdinCircleNetwork locator, ManualLogSource logger)
@@ -62,7 +62,8 @@ namespace ReddeqsUtilitySorcery.Progression
             CancelEncounter();
             journey = new OdinAwakeningJourney();
             excluded.Clear(); exclusionUntil = 0;
-            tutorial = false; tutorialTime = flashTime = 0;
+            OdinNativeTutorial.ClearPending();
+            flashTime = 0;
             if (flash) flash.color = Color.clear;
             testPath = true; retry = 0; lastDiagnostic = null;
             log.LogInfo("Private Odin test path requested; close the console to begin.");
@@ -112,14 +113,6 @@ namespace ReddeqsUtilitySorcery.Progression
             float dt = Mathf.Min(Time.deltaTime, 0.25f);
             flashTime = Mathf.Max(0, flashTime - Time.unscaledDeltaTime);
             if (flash) flash.color = new Color(0.82f, 0.94f, 1f, 0.9f * Mathf.Clamp01(flashTime / 0.7f));
-            if (tutorial)
-            {
-                tutorialTime -= dt;
-                if (tutorialTime <= 0 || (actor && Vector3.Distance(player.transform.position, actor.transform.position) > 18f))
-                { tutorial = false; ClearActor(); ClearHint(); }
-                else SetHint(SorceryLocalization.Format(SorceryLocalizationKeys.Messages.OdinTutorial, config.UseAbility.Value.ToString()));
-                return;
-            }
             if (testPath && !TestAllowed())
             { testPath = false; CancelEncounter(); }
             if (!testPath && awakening.IsAwakened(player))
@@ -215,11 +208,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 return;
             }
             if (journey.Phase == OdinAwakeningPhase.Odin)
-            {
-                if (CanInteract(player))
-                    SetHint(SorceryLocalization.Translate(SorceryLocalizationKeys.Messages.OdinTouch));
-                else ClearHint();
-            }
+                ClearHint(); // OdinNativeInteraction renders the ordinary HUD prompt.
         }
 
         private Transform EffectsRoot()
@@ -411,21 +400,16 @@ namespace ReddeqsUtilitySorcery.Progression
             // A replay for an awakened character is presentation only.
             if (!journey.TryTouchOdin(() => CompleteGrant(testPath, awakening.IsAwakened(player),
                 () => awakening.CompleteOdinAwakening(player)))) return false;
+            bool replay = testPath;
             if (!testPath) SaveTime();
             testPath = false;
             ClearActor();
+            ClearHint();
             flashTime = 0.7f;
             EnsureOverlay();
             flash.color = new Color(0.82f, 0.94f, 1f, 0.9f);
-            // The messenger and subtitle are also entirely local; no native
-            // tutorial spawning or chat broadcast is required.
-            if (TryLanding(player, player.transform.forward, 4f, out var spot))
-                TeleportRaven(player, spot, false);
-            // If no safe landing exists, the local tutorial subtitle still works.
-            // Do not place the messenger inside geometry as a fallback.
-            tutorial = true; tutorialTime = 24f;
-            OdinLocalVisual.Talk(actor);
-            SetHint(SorceryLocalization.Format(SorceryLocalizationKeys.Messages.OdinTutorial, config.UseAbility.Value.ToString()));
+            if (!OdinNativeTutorial.Show(player, config.UseAbility.Value.ToString(), replay))
+                log.LogWarning("Native awakening tutorial unavailable.");
             return true;
         }
 
@@ -475,12 +459,13 @@ namespace ReddeqsUtilitySorcery.Progression
         private void ResetCharacter()
         {
             if (owner && !testPath && !awakening.IsAwakened(owner)) SaveTime();
+            if (owner) OdinNativeTutorial.ClearPending();
             circles?.Cancel(); hasCircle = false; excluded.Clear(); exclusionUntil = 0;
             ClearActor(); ClearHint();
             if (flash) flash.color = Color.clear;
             owner = null; world = 0; journey = null;
-            activeSeconds = lastSaved = retry = age = flashTime = tutorialTime = 0;
-            tutorial = testPath = false;
+            activeSeconds = lastSaved = retry = age = flashTime = 0;
+            testPath = false;
         }
         private void OnDisable() => ResetCharacter();
         private void OnDestroy()

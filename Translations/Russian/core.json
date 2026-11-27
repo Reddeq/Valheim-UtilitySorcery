@@ -18,9 +18,10 @@
   "reddequs_skill_telekinesis_name": "Прикладное колдовство: Телекинез",
   "reddequs_progression_fragment_name": "Фрагмент тайного знания",
   "reddequs_message_odin_follow": "Ворон наблюдает за тобой.",
-  "reddequs_message_odin_touch": "Один — прикоснуться (клавиша взаимодействия)",
-  "reddequs_message_odin_tutorial": "Хугин: Всеотец даровал тебе свою силу. Сядь и нажми {0}, чтобы войти в Колдовской транс.",
+  "reddequs_message_odin_touch": "Прикоснуться",
+  "reddequs_message_odin_tutorial": "Всеотец даровал тебе свою силу. Сядь и нажми {0}, чтобы войти в Колдовской транс.",
   "reddequs_command_awakening_path_help": "sorcery awakening path — перезапустить личный путь пробуждения (DebugMode, хост/администратор).",
   "reddequs_command_awakening_path_started": "Тестовый путь пробуждения запущен. Закройте консоль и следуйте за вороном.",
-  "reddequs_command_awakening_path_denied": "Для тестового пути нужны DebugMode, права хоста/администратора и живой локальный персонаж."
+  "reddequs_command_awakening_path_denied": "Для тестового пути нужны DebugMode, права хоста/администратора и живой локальный персонаж.",
+  "reddequs_message_odin_tutorial_topic": "Метка колдуна"
 }

@@ -105,6 +105,19 @@ internal static class OdinEncounterChecks
         check(calls.Any(m => m.Name == "CaptureAnchor") && calls.Any(m => m.Name == "KeepBodyAtActor")
             && calls.Any(m => m.Name == "RestoreRig"),
             "private raven captures placed rig and corrects post-animation displacement with stationary fallback");
+        var interaction = module.GetTypes().Single(t => t.Name == "OdinNativeInteraction");
+        var tutorial = module.GetTypes().Single(t => t.Name == "OdinNativeTutorial");
+        var interactionCalls = interaction.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
+            .Select(i => i.Operand).OfType<MethodReference>().ToArray();
+        var tutorialCalls = tutorial.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
+            .Select(i => i.Operand).OfType<MethodReference>().ToArray();
+        check(interactionCalls.Any(m => m.Name == "CapturesInteraction")
+            && interaction.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
+                .Any(i => i.Operand is string value && value.Contains("$KEY_Use")),
+            "Odin touch uses native HUD and same input targeting with localized Use key");
+        check(tutorialCalls.Any(m => m.DeclaringType.Name == "Tutorial" && m.Name == "ShowText")
+            && calls.Any(m => m.DeclaringType.Name == "OdinNativeTutorial" && m.Name == "Show"),
+            "awakening submits native Hugin tutorial rather than custom subtitle");
         var components = calls.OfType<GenericInstanceMethod>().Where(m => m.Name == "AddComponent")
             .SelectMany(m => m.GenericArguments).Select(t => t.Name).Distinct().ToArray();
         check(components.All(n => new[] { "Outline", "Light", "AudioSource", "OdinRavenPresentation" }.Contains(n))
