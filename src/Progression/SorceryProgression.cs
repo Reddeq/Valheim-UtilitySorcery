@@ -52,6 +52,26 @@ namespace ReddeqsUtilitySorcery.Progression
             data.MarkVisible = visible;
             return true;
         }
+        // Explicit debug reset, not a migration or a normal gameplay operation.
+        // Cosmetic preferences survive; all earned progression is discarded.
+        internal static bool ResetAwakening(PlayerSorceryData data)
+        {
+            if (data == null || data.version != PlayerSorceryData.CurrentVersion) return false;
+            data.initiated = data.FirstAwakeningCompleted = data.TranceUnlocked = false;
+            data.highestUnlockedMarkTier = data.capacityUpgrades = data.regenUpgrades = 0;
+            data.fragments = data.capacityFragmentsSpent = data.regenFragmentsSpent = data.slotFragmentsSpent = 0;
+            data.anomaliesCompleted = 0;
+            data.lastAnomalyReceipt = null;
+            data.passiveDefensiveShiftCooldownUntil = 0;
+            data.passiveDefensiveShiftCooldownWorld = 0;
+            data.activeSlot = 1;
+            data.slots.Clear();
+            data.learnedAbilities.Clear();
+            data.learnedModifiers.Clear();
+            data.abilities = new AbilityModifiers();
+            return true;
+        }
+
         public static bool FirstAwakening(PlayerSorceryData data)
         {
             if (data.FirstAwakeningCompleted) return false;

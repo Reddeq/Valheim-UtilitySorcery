@@ -104,6 +104,16 @@ namespace ReddeqsUtilitySorcery.Anomalies
             return network.RequestDebug(player, action, known, eligible);
         }
 
+        internal void ResetProgression(Player player)
+        {
+            if (!PlayerAuthority.IsLocalOwner(player) || owner != player) return;
+            Reset();
+            PublishSight(player, false);
+            learned = 0; dirty = true; nextSample = 0f;
+            // Uses the same server-authorized debug path, even after awakening is revoked.
+            if (network != null && network.Ready) network.RequestDebug(player, "clear", 0, false);
+        }
+
         private void PublishSight(Player player, bool sight)
         {
             if (!PlayerAuthority.IsLocalOwner(player)) return;

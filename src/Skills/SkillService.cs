@@ -59,6 +59,18 @@ namespace ReddeqsUtilitySorcery.Skills
             }
         }
 
+        internal void ResetSorcerySkills(Player player)
+        {
+            if (!PlayerAuthority.IsLocalOwner(player) || player.GetSkills() == null) return;
+            foreach (var type in skillTypes.Values)
+            {
+                var native = NativeSkill(player.GetSkills(), type);
+                if (native == null) continue;
+                native.m_level = 0f;
+                native.m_accumulator = 0f;
+            }
+        }
+
         public float GetLevel(Player player, string abilityId)
         {
             var type = GetSkillType(abilityId);

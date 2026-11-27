@@ -71,6 +71,17 @@ namespace ReddeqsUtilitySorcery.Progression
             return true;
         }
 
+        internal void ResetProgression(Player player)
+        {
+            if (!PlayerAuthority.IsLocalOwner(player)) return;
+            // Do not call ResetCharacter with the old elapsed time: it saves that time.
+            if (owner == player) activeSeconds = lastSaved = 0f;
+            ResetCharacter();
+            player.m_customData.Remove(SorcerySaveKeys.AwakeningTime);
+            OdinNativeTutorial.ClearPending();
+            OdinNativeTutorial.ResetSeen(player);
+        }
+
         private bool TestAllowed() => config != null && config.DebugMode.Value && ZNet.instance
             && (ZNet.instance.IsServer() || SynchronizationManager.Instance.PlayerIsAdmin);
 

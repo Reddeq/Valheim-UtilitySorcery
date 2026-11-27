@@ -135,7 +135,7 @@ namespace ReddeqsUtilitySorcery
                 if (config.DebugAbilityCount.Value > 0) abilities.Register(new DebugAbility(false, Logger));
                 if (config.DebugAbilityCount.Value > 1) abilities.Register(new DebugAbility(true, Logger));
                 var access = new TranceAccessService(progression, config);
-                var progressionService = new ProgressionService(progression, abilities, config);
+                var progressionService = new ProgressionService(progression, abilities, config, skills);
                 var upgrades = new LevelProgressionService(levelRules, progression, access, progressionService, abilities);
                 var resources = new ResourceProgressionService(progression, access);
                 resources.Register(new ResourceProgressionService.Requirement
@@ -229,7 +229,7 @@ namespace ReddeqsUtilitySorcery
                     if (changed.Any(key => key.Section == SorceryConfigSections.RunicDeer)) runicDeer?.ApplyConfiguration();
                     if (changed.Any(key => key.Section == SorceryConfigSections.RunicBear)) runicBear?.ApplyConfiguration();
                 });
-                CommandManager.Instance.AddConsoleCommand(new ConfigReloadCommand(configReload, deerDebug, bearDebug));
+                CommandManager.Instance.AddConsoleCommand(new ConfigReloadCommand(configReload, deerDebug, bearDebug, progressionService));
                 Logger.LogInfo("Registered native skills " + SkillIds.Clairvoyance + ", " + SkillIds.Shift + ", " + SkillIds.Telekinesis + "; abilities=" + abilities.OrderedIds.Count);
             }
             catch (Exception exception)

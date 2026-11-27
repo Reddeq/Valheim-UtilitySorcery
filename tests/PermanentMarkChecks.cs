@@ -17,6 +17,30 @@ internal static class PermanentMarkChecks
             foreach (var argument in attribute.ConstructorArguments)
                 if (argument.Value is string value && value == "Azumatt.AzuExtendedPlayerInventory") hasAzuDependency = true;
         check(!hasAzuDependency, "compiled plugin declares no AzuEPI dependency");
+        var reset = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
+        SorceryProgression.AwakenFromOdin(reset);
+        SorceryProgression.Learn(reset, "shift");
+        SorceryProgression.LearnModifier(reset, "shift", "airShift");
+        SorceryProgression.AddSlot(reset);
+        reset.fragments = 200; reset.capacityUpgrades = 5; reset.regenUpgrades = 3;
+        reset.capacityFragmentsSpent = 50; reset.regenFragmentsSpent = 60; reset.slotFragmentsSpent = 50;
+        reset.anomaliesCompleted = 4; reset.lastAnomalyReceipt = "old";
+        reset.passiveDefensiveShiftCooldownUntil = 100;
+        reset.MarkVisible = false; reset.anomalyDetectorMode = 2;
+        check(SorceryProgression.ResetAwakening(reset), "debug reset accepts a current character save");
+        reset = SorceryDataCodec.Copy(reset);
+        SorceryPersistence.Validate(reset);
+        check(!reset.initiated && !reset.FirstAwakeningCompleted && !reset.TranceUnlocked
+            && reset.highestUnlockedMarkTier == 0 && reset.learnedAbilities.Count == 0
+            && reset.learnedModifiers.Count == 0 && reset.slots.Count == 0
+            && reset.fragments == 0 && reset.capacityUpgrades == 0 && reset.regenUpgrades == 0
+            && reset.capacityFragmentsSpent == 0 && reset.regenFragmentsSpent == 0 && reset.slotFragmentsSpent == 0
+            && reset.anomaliesCompleted == 0 && reset.lastAnomalyReceipt == null
+            && reset.passiveDefensiveShiftCooldownUntil == 0 && reset.MarkVisible == false
+            && reset.anomalyDetectorMode == 2, "reset clears all earned progression and preserves presentation preferences");
+        check(SorceryProgression.AwakenFromOdin(reset) && reset.slots.Count == 1
+            && reset.learnedAbilities.Count == 1 && SorceryProgression.Selected(reset) == "clairvoyance",
+            "reset character can awaken again with only the initial gift");
         var chosen = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
         check(SorceryProgression.AwakenFromOdin(chosen)
             && SorceryProgression.HasPermanentMark(chosen) && chosen.TranceUnlocked

@@ -18,7 +18,7 @@ namespace ReddeqsUtilitySorcery.Progression
         // Some Valheim reference assemblies omit non-public game fields.
         // Resolve these optional debug replay helpers at runtime; the normal
         // native Tutorial.ShowText path does not depend on either field.
-        private static void ResetSeen(Player player)
+        internal static void ResetSeen(Player player)
         {
             try
             {

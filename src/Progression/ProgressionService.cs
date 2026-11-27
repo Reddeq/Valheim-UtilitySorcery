@@ -5,24 +5,25 @@ using ReddeqsUtilitySorcery.Core;
 
 namespace ReddeqsUtilitySorcery.Progression
 {
-    internal enum DebugProgressionOperation { UnlockAbility, RevokeAbility, UnlockModifier, RevokeModifier, AddSlot, RemoveSlot }
+    internal enum DebugProgressionOperation { UnlockAbility, RevokeAbility, UnlockModifier, RevokeModifier, AddSlot, RemoveSlot, ResetAwakening }
 
     internal sealed class ProgressionService
     {
         private readonly SorceryPersistence persistence;
         private readonly AbilityRegistry registry;
         private readonly ModConfig config;
+        private readonly ReddeqsUtilitySorcery.Skills.SkillService resetSkills;
         internal ProgressionDebugNetwork DebugNetwork;
         internal event Action<Player, bool> DebugCompleted;
-        internal ProgressionService(SorceryPersistence persistence, AbilityRegistry registry, ModConfig config)
-        { this.persistence = persistence; this.registry = registry; this.config = config; }
+        internal ProgressionService(SorceryPersistence persistence, AbilityRegistry registry, ModConfig config, ReddeqsUtilitySorcery.Skills.SkillService resetSkills = null)
+        { this.persistence = persistence; this.registry = registry; this.config = config; this.resetSkills = resetSkills; }
         internal bool CanDebug(Player player) => config.DebugMode.Value && PlayerAuthority.IsLocalOwner(player)
             && PlayerAuthority.IsWorldReady && ZNet.instance
             && (ZNet.instance.IsServer() || SynchronizationManager.Instance.PlayerIsAdmin)
             && persistence.CanWrite(player);
         internal bool ValidOperation(DebugProgressionOperation operation, string abilityId, string modifierId)
         {
-            if (operation == DebugProgressionOperation.AddSlot || operation == DebugProgressionOperation.RemoveSlot)
+            if (operation == DebugProgressionOperation.AddSlot || operation == DebugProgressionOperation.RemoveSlot || operation == DebugProgressionOperation.ResetAwakening)
                 return string.IsNullOrEmpty(abilityId) && string.IsNullOrEmpty(modifierId);
             if (!registry.TryGet(abilityId, out var ability)) return false;
             if (operation == DebugProgressionOperation.UnlockAbility || operation == DebugProgressionOperation.RevokeAbility)
@@ -37,6 +38,21 @@ namespace ReddeqsUtilitySorcery.Progression
         internal void CompleteDebug(Player player, DebugProgressionOperation operation, string abilityId, string modifierId, bool authorized)
         {
             var success = authorized && CanDebug(player) && Apply(player, operation, abilityId, modifierId);
+            if (operation == DebugProgressionOperation.ResetAwakening)
+            {
+                if (success)
+                {
+                    player.GetComponent<AbilityController>()?.ReleaseForTrance();
+                    resetSkills?.ResetSorcerySkills(player);
+                    OdinAwakeningEncounter.Current?.ResetProgression(player);
+                    Anomalies.AnomalyManager.Current?.ResetProgression(player);
+                    Concentration.ConcentrationService.Current?.Recalculate(player);
+                    Concentration.ConcentrationService.Current?.Save(player);
+                }
+                if (Console.instance) Console.instance.Print(Localization.SorceryLocalization.Translate(success
+                    ? Localization.SorceryLocalizationKeys.Commands.AwakeningResetSuccess
+                    : Localization.SorceryLocalizationKeys.Commands.AwakeningResetDenied));
+            }
             DebugCompleted?.Invoke(player, success);
         }
         private bool Apply(Player player, DebugProgressionOperation operation, string abilityId, string modifierId)
@@ -46,6 +62,7 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 switch (operation)
                 {
+                    case DebugProgressionOperation.ResetAwakening: return SorceryProgression.ResetAwakening(data);
                     case DebugProgressionOperation.UnlockAbility:
                         if (SorceryProgression.FindAbility(data, abilityId) != null) return false;
                         // Learning no longer manufactures slots. Initiation metadata is independent.

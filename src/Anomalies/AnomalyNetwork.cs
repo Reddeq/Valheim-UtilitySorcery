@@ -179,12 +179,9 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     }
                     else if (operation == DebugClear)
                     {
-                        if (state.Ticket == null) ReportDebug(sender, character, "No active anomaly.");
-                        else
-                        {
-                            Cancel(sender, state, point);
-                            ReportDebug(sender, character, "Anomaly cleared; exploration reset.");
-                        }
+                        Cancel(sender, state, point);
+                        state.Receipt = null; state.ReceiptUntil = 0;
+                        ReportDebug(sender, character, "Anomaly cleared; exploration reset.");
                     }
                     else
                     {

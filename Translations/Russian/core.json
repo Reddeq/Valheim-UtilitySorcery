@@ -28,5 +28,8 @@
   "reddequs_message_anomaly_knowledge": "Тайное знание: +{0}",
   "reddequs_message_anomaly_discovery": "Постигнуто: {0}",
   "reddequs_command_anomaly_debug_help": "[ОТЛАДКА] sorcery anomaly spawn hidden | clear | status (DebugMode и права администратора).",
-  "reddequs_command_anomaly_debug_denied": "Команда недоступна: требуется активный персонаж, DebugMode и права администратора."
+  "reddequs_command_anomaly_debug_denied": "Команда недоступна: требуется активный персонаж, DebugMode и права администратора.",
+  "reddequs_command_awakening_reset_help": "[ОТЛАДКА] sorcery awakening reset — полностью сбросить колдовскую прогрессию своего персонажа.",
+  "reddequs_command_awakening_reset_success": "Колдовская прогрессия сброшена. Персонаж снова не пробуждён.",
+  "reddequs_command_awakening_reset_denied": "Сброс не выполнен: требуется DebugMode, права администратора и активный персонаж."
 }
