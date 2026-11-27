@@ -30,6 +30,19 @@ internal static class OdinEncounterChecks
             "circle selection rejects a sampled water crossing");
         check(OdinCircleSelection.Advances(origin, close, far) && !OdinCircleSelection.Advances(close, origin, far)
             && !OdinCircleSelection.Arrived(origin, close), "route stops progress toward the actual destination");
+        int grants = 0;
+        bool Grant() { grants++; return true; }
+        check(OdinAwakeningEncounter.CompleteGrant(true, true, Grant) && grants == 0,
+            "awakened test replay never calls the permanent grant");
+        check(!OdinAwakeningEncounter.CompleteGrant(false, true, Grant) && grants == 0,
+            "normal encounter cannot repeat awakening");
+        check(OdinAwakeningEncounter.CompleteGrant(true, false, Grant) && grants == 1,
+            "fresh character test uses the real grant");
+        check(OdinCircleNetwork.AllowsQuery(true, true, true)
+            && !OdinCircleNetwork.AllowsQuery(true, false, true)
+            && !OdinCircleNetwork.AllowsQuery(false, true, false)
+            && OdinCircleNetwork.AllowsQuery(false, false, false),
+            "circle query allows authorized replay only and preserves ordinary awakening eligibility");
         using var module = ModuleDefinition.ReadModule(typeof(OdinAwakeningJourney).Assembly.Location);
         var types = module.GetTypes().Where(t => t.Name == "OdinLocalVisual" || t.Name == "OdinAwakeningEncounter").ToArray();
         var calls = types.SelectMany(t => t.Methods).Where(m => m.HasBody)

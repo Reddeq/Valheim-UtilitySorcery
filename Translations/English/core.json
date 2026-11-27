@@ -19,5 +19,8 @@
   "reddequs_progression_fragment_name": "Fragment of Arcane Knowledge",
   "reddequs_message_odin_follow": "A raven is watching you.",
   "reddequs_message_odin_touch": "Odin — interact to touch",
-  "reddequs_message_odin_tutorial": "Hugin: The Allfather has bestowed his power upon you. Sit down and press {0} to enter Sorcery Trance."
+  "reddequs_message_odin_tutorial": "Hugin: The Allfather has bestowed his power upon you. Sit down and press {0} to enter Sorcery Trance.",
+  "reddequs_command_awakening_path_help": "sorcery awakening path — restart your private awakening route (DebugMode, host/admin).",
+  "reddequs_command_awakening_path_started": "Awakening test path queued. Close the console and follow the raven.",
+  "reddequs_command_awakening_path_denied": "Awakening test requires DebugMode, host/admin privileges and a living local character."
 }

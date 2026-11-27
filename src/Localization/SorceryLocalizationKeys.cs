@@ -79,6 +79,9 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Commands
         {
+            public const string AwakeningPathHelp = "$reddequs_command_awakening_path_help";
+            public const string AwakeningPathStarted = "$reddequs_command_awakening_path_started";
+            public const string AwakeningPathDenied = "$reddequs_command_awakening_path_denied";
             public const string ConfigReloadFailure = "$reddequs_command_config_reload_failure";
             public const string ConfigReloadHelp = "$reddequs_command_config_reload_help";
             public const string ConfigReloadSuccess = "$reddequs_command_config_reload_success";

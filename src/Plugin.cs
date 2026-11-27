@@ -174,7 +174,7 @@ namespace ReddeqsUtilitySorcery
                     bearDebug.Initialize(config, runicBear);
                 }
                 odinCircles = gameObject.AddComponent<OdinCircleNetwork>();
-                odinCircles.Initialize(Logger);
+                odinCircles.Initialize(config, Logger);
                 progressionDebug = gameObject.AddComponent<ProgressionDebugNetwork>();
                 progressionDebug.Initialize(config, progressionService, Logger);
                 CommandManager.Instance.AddConsoleCommand(new DebugSkillCommand(skills, Logger, progression, progressionService,

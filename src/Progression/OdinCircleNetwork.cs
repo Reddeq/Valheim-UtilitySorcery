@@ -12,6 +12,7 @@ namespace ReddeqsUtilitySorcery.Progression
     {
         private ZRoutedRpc router;
         private ManualLogSource log;
+        private ModConfig config;
         private readonly Dictionary<long, float> next = new Dictionary<long, float>();
         private string pendingId;
         private Player pendingPlayer;
@@ -20,7 +21,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private float deadline;
         private bool resultReady, resultFound;
         private Vector3 result;
-        internal void Initialize(ManualLogSource logger) => log = logger;
+        internal void Initialize(ModConfig settings, ManualLogSource logger) { config = settings; log = logger; }
         private long Server => ZNet.instance && ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance?.GetServerPeer()?.m_uid ?? 0;
         private void Update()
         {
@@ -38,7 +39,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private bool ValidPending() => PlayerAuthority.IsLocalOwner(pendingPlayer) && PlayerAuthority.IsWorldReady
             && ZNet.instance && pendingWorld == ZNet.instance.GetWorldUID() && Server == pendingServer
             && pendingPlayer.GetZDOID() == pendingCharacter && !pendingPlayer.IsDead();
-        internal bool Request(Player player, IReadOnlyList<Vector3> excluded)
+        internal bool Request(Player player, IReadOnlyList<Vector3> excluded, bool testPath = false)
         {
             if (router == null || pendingId != null || resultReady || !PlayerAuthority.IsLocalOwner(player)
                 || !PlayerAuthority.IsWorldReady || Server == 0 || !ZoneSystem.instance) return false;
@@ -46,7 +47,7 @@ namespace ReddeqsUtilitySorcery.Progression
             pendingWorld = ZNet.instance.GetWorldUID(); pendingServer = Server;
             pendingId = Guid.NewGuid().ToString("N"); deadline = Time.realtimeSinceStartup + 10f;
             var packet = new ZPackage();
-            packet.Write(pendingId); packet.Write(pendingCharacter);
+            packet.Write(pendingId); packet.Write(pendingCharacter); packet.Write(testPath);
             int count = Math.Min(excluded.Count, OdinCircleSelection.MaximumExcluded);
             packet.Write(count);
             for (int i = 0; i < count; i++) packet.Write(excluded[i]);
@@ -77,12 +78,15 @@ namespace ReddeqsUtilitySorcery.Progression
             try
             {
                 if (packet.Size() > 256) return;
-                var id = packet.ReadString(); var character = packet.ReadZDOID(); var count = packet.ReadInt();
+                var id = packet.ReadString(); var character = packet.ReadZDOID(); var testPath = packet.ReadBool(); var count = packet.ReadInt();
                 if (id.Length != 32 || character != (host ? ZNet.instance.LocalPlayerCharacterID : peer.m_characterID)
                     || count < 0 || count > OdinCircleSelection.MaximumExcluded) return;
                 var zdo = ZDOMan.instance?.GetZDO(character);
                 if (zdo == null || zdo.GetOwner() != sender || zdo.GetBool(ZDOVars.s_dead, false)
-                    || SorceryAwakeningService.IsPublishedAwakened(zdo)) return;
+                    ) return;
+                bool authorizedTest = testPath && config != null && config.DebugMode.Value
+                    && (host || Jotunn.ZNetExtension.IsAdmin(ZNet.instance, sender));
+                if (!AllowsQuery(SorceryAwakeningService.IsPublishedAwakened(zdo), testPath, authorizedTest)) return;
                 var excluded = new List<Vector3>();
                 for (int i = 0; i < count; i++)
                 { var p = packet.ReadVector3(); if (!OdinCircleSelection.Finite(p)) return; excluded.Add(p); }
@@ -94,6 +98,9 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             catch (Exception e) { log?.LogWarning("Private Odin circle query failed: " + e.Message); }
         }
+        internal static bool AllowsQuery(bool awakened, bool testPath, bool authorizedTest) =>
+            testPath ? authorizedTest : !awakened;
+
         private static bool FindCircle(Vector3 origin, IReadOnlyList<Vector3> excluded, out Vector3 circle)
         {
             circle = default;

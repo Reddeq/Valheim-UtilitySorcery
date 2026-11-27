@@ -40,7 +40,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private AnimationClip ravenIdle, ravenFlight, odinIdle;
         private Vector3 landing, flightStart;
         private float activeSeconds, lastSaved, retry, age, flight, animationTime, flashTime, tutorialTime;
-        private bool flying, tutorial, warned;
+        private bool flying, tutorial, warned, testPath;
 
         internal void Initialize(SorceryAwakeningService service, ModConfig settings, OdinCircleNetwork locator, ManualLogSource logger)
         { awakening = service; config = settings; circles = locator; log = logger; Current = this; }
@@ -53,6 +53,33 @@ namespace ReddeqsUtilitySorcery.Progression
             && !player.IsSitting() && !player.InPlaceMode()
             && Input.SorceryInput.AllowsGameplayInput && Application.isFocused;
 
+        internal bool StartTestPath(Player player)
+        {
+            if (awakening == null || !Valid(player) || !TestAllowed()) return false;
+            if (owner != player || world != ZNet.instance.GetWorldUID()) BindCharacter(player);
+            CancelEncounter();
+            journey = new OdinAwakeningJourney();
+            excluded.Clear(); exclusionUntil = 0;
+            tutorial = false; tutorialTime = flashTime = 0;
+            if (flash) flash.color = Color.clear;
+            testPath = true; retry = 0;
+            log.LogInfo("Private Odin test path requested; close the console to begin.");
+            return true;
+        }
+
+        private bool TestAllowed() => config != null && config.DebugMode.Value && ZNet.instance
+            && (ZNet.instance.IsServer() || SynchronizationManager.Instance.PlayerIsAdmin);
+
+        private void BindCharacter(Player player)
+        {
+            ResetCharacter();
+            owner = player; world = ZNet.instance.GetWorldUID(); journey = new OdinAwakeningJourney();
+            if (player.m_customData.TryGetValue(SorcerySaveKeys.AwakeningTime, out var saved)
+                && float.TryParse(saved, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
+                && !float.IsNaN(seconds) && !float.IsInfinity(seconds) && seconds >= 0)
+                activeSeconds = lastSaved = Mathf.Min(seconds, 86400f);
+        }
+
         private void Update()
         {
             if (awakening == null) return;
@@ -63,15 +90,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 return;
             }
             var uid = ZNet.instance.GetWorldUID();
-            if (owner != player || world != uid)
-            {
-                ResetCharacter();
-                owner = player; world = uid; journey = new OdinAwakeningJourney();
-                if (player.m_customData.TryGetValue(SorcerySaveKeys.AwakeningTime, out var saved)
-                    && float.TryParse(saved, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
-                    && !float.IsNaN(seconds) && !float.IsInfinity(seconds) && seconds >= 0)
-                    activeSeconds = lastSaved = Mathf.Min(seconds, 86400f);
-            }
+            if (owner != player || world != uid) BindCharacter(player);
 
             try
             {
@@ -99,7 +118,9 @@ namespace ReddeqsUtilitySorcery.Progression
                 else SetHint(SorceryLocalization.Format(SorceryLocalizationKeys.Messages.OdinTutorial, config.UseAbility.Value.ToString()));
                 return;
             }
-            if (awakening.IsAwakened(player))
+            if (testPath && !TestAllowed())
+            { testPath = false; CancelEncounter(); }
+            if (!testPath && awakening.IsAwakened(player))
             {
                 ClearActor(); ClearHint();
                 return;
@@ -112,15 +133,18 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             if (!Ready(player)) { ClearHint(); return; }
             if (!CanStartAt(player)) { ClearHint(); return; }
-            activeSeconds = Mathf.Min(86400f, activeSeconds + dt);
-            if (activeSeconds - lastSaved >= 5f) SaveTime();
+            if (!testPath)
+            {
+                activeSeconds = Mathf.Min(86400f, activeSeconds + dt);
+                if (activeSeconds - lastSaved >= 5f) SaveTime();
+            }
             retry = Mathf.Max(0, retry - dt);
             if (journey.Phase == OdinAwakeningPhase.Waiting)
             {
-                if (activeSeconds < config.AwakeningDelaySeconds.Value) return;
+                if (!testPath && activeSeconds < config.AwakeningDelaySeconds.Value) return;
                 if (!hasCircle && circles.TryTake(player, out var found, out var destination))
                 {
-                    if (!found) { retry = 30f; return; }
+                    if (!found) { if (testPath) log.LogInfo("Private Odin test: no eligible StoneCircle found; retrying."); retry = 30f; return; }
                     circle = destination; hasCircle = true; retry = 0;
                 }
                 if (retry > 0) return;
@@ -129,7 +153,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (!hasCircle)
                 {
                     if (Time.realtimeSinceStartup >= exclusionUntil) excluded.Clear();
-                    circles.Request(player, excluded); return;
+                    circles.Request(player, excluded, testPath); return;
                 }
                 if (!TryRouteLanding(player, out var spot)) { RejectCircle(); return; }
                 actor = OdinLocalVisual.Create(ravenPrefab, "PrivateGuidingRaven", spot,
@@ -322,7 +346,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private bool CanInteract(Player player)
         {
             if (owner != player || !Ready(player) || journey?.Phase != OdinAwakeningPhase.Odin
-                || !actor || awakening.IsAwakened(player) || !GameCamera.instance) return false;
+                || !actor || (!testPath && awakening.IsAwakened(player)) || (testPath && !TestAllowed()) || !GameCamera.instance) return false;
             var target = actor.transform.position + Vector3.up * 1.1f;
             var camera = GameCamera.instance.transform;
             var delta = target - camera.position;
@@ -349,8 +373,11 @@ namespace ReddeqsUtilitySorcery.Progression
 
         private bool Complete(Player player)
         {
-            if (!journey.TryTouchOdin(() => awakening.CompleteOdinAwakening(player))) return false;
-            SaveTime();
+            // A replay for an awakened character is presentation only.
+            if (!journey.TryTouchOdin(() => CompleteGrant(testPath, awakening.IsAwakened(player),
+                () => awakening.CompleteOdinAwakening(player)))) return false;
+            if (!testPath) SaveTime();
+            testPath = false;
             ClearActor();
             flashTime = 0.7f;
             EnsureOverlay();
@@ -365,6 +392,9 @@ namespace ReddeqsUtilitySorcery.Progression
             SetHint(SorceryLocalization.Format(SorceryLocalizationKeys.Messages.OdinTutorial, config.UseAbility.Value.ToString()));
             return true;
         }
+
+        internal static bool CompleteGrant(bool replay, bool awakened, Func<bool> grant) =>
+            awakened ? replay : grant != null && grant();
 
         private void PoseActor(float dt, AnimationClip clip)
         {
@@ -420,13 +450,13 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         private void ResetCharacter()
         {
-            if (owner) SaveTime();
+            if (owner && !testPath && !awakening.IsAwakened(owner)) SaveTime();
             circles?.Cancel(); hasCircle = false; excluded.Clear(); exclusionUntil = 0;
             ClearActor(); ClearHint();
             if (flash) flash.color = Color.clear;
             owner = null; world = 0; journey = null;
             activeSeconds = lastSaved = retry = age = flight = animationTime = flashTime = tutorialTime = 0;
-            tutorial = false;
+            tutorial = testPath = false;
         }
         private void OnDisable() => ResetCharacter();
         private void OnDestroy()

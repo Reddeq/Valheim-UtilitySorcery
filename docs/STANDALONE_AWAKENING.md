@@ -12,3 +12,7 @@ The timer is stored in character custom data; interrupted meetings restart from 
 - With two fresh characters on a dedicated server, set the delay to 0 for testing. Both may follow their own ravens (even to the same circle) at the same time and must never see the other's private actors or flash.
 - Only a character that touches its Odin gets the Mark; the normal Mark visual can be visible to others. Check reload, death, disconnect, terrain, water and UI input.
 - Verify native raven prefab discovery and visual pose in the installed game; the model and animation were not tested in Unity here.
+
+## Repeatable test command
+
+Enable Progression.DebugMode and run `sorcery awakening path` as host/admin with a living local character. Close the console. The command discards any current private encounter and starts the same circle search without the time gate, even if the character is awakened. Awakened characters replay the effects and tutorial without calling the permanent grant; fresh characters use the normal grant upon touch. No progression reset. Server validates the debug request separately, and test mode is session-local.
