@@ -11,28 +11,42 @@ namespace ReddeqsUtilitySorcery.Progression
     // transform/render hierarchies. No gameplay component can run Awake or create a ZDO.
     internal static class OdinLocalVisual
     {
-        internal static GameObject OdinPrefab() => PrefabManager.Instance.GetPrefab("odin")
-            ?? PrefabManager.Cache.GetPrefab<GameObject>("odin");
+        internal static GameObject OdinPrefab()
+        {
+            var prefab = PrefabManager.Instance.GetPrefab("odin");
+            if (prefab) return prefab;
+            return PrefabManager.Cache.GetPrefab<GameObject>("odin");
+        }
+
+        // Ravens contains both Hugin and Munin. Never use that entire container
+        // as a model; pick the actual Hugin, including inactive scene instances.
+        private static GameObject Hugin(GameObject source)
+        {
+            if (!source) return null;
+            var raven = source.GetComponentsInChildren<Raven>(true)
+                .FirstOrDefault(r => r && r.gameObject.name.StartsWith("Hugin", StringComparison.OrdinalIgnoreCase));
+            if (!raven) raven = source.GetComponent<Raven>();
+            return raven ? raven.gameObject : null;
+        }
 
         internal static GameObject RavenPrefab()
         {
+            foreach (var raven in Resources.FindObjectsOfTypeAll<Raven>())
+                if (raven && raven.gameObject.name.StartsWith("Hugin", StringComparison.OrdinalIgnoreCase))
+                    return raven.gameObject;
+            foreach (var name in new[] { "Hugin", "Ravens", "Raven" })
+            {
+                var hugin = Hugin(PrefabManager.Cache.GetPrefab<GameObject>(name));
+                if (hugin) return hugin;
+            }
             var workbench = PrefabManager.Instance.GetPrefab("piece_workbench");
             if (workbench)
                 foreach (var guide in workbench.GetComponentsInChildren<GuidePoint>(true))
                 {
-                    var field = AccessTools.Field(guide.GetType(), "m_ravenPrefab");
-                    var value = field?.GetValue(guide);
-                    if (value is GameObject prefab && prefab) return prefab;
-                    if (value is Component component && component) return component.gameObject;
+                    var value = AccessTools.Field(guide.GetType(), "m_ravenPrefab")?.GetValue(guide);
+                    var hugin = Hugin(value is GameObject go ? go : (value as Component)?.gameObject);
+                    if (hugin) return hugin;
                 }
-            foreach (var name in new[] { "Raven", "Ravens", "Hugin" })
-            {
-                var prefab = PrefabManager.Cache.GetPrefab<GameObject>(name);
-                if (prefab && prefab.GetComponentInChildren<Raven>(true)) return prefab;
-            }
-            // Read only: a loaded native tutorial prefab/model may not be in ZNetScene.
-            foreach (var raven in Resources.FindObjectsOfTypeAll<Raven>())
-                if (raven && !raven.gameObject.scene.IsValid()) return raven.gameObject;
             return null;
         }
 
@@ -46,6 +60,13 @@ namespace ReddeqsUtilitySorcery.Progression
                 var map = new Dictionary<Transform, Transform>();
                 CopyHierarchy(source.transform, root.transform, map);
                 int visible = 0;
+                // The native Raven hides its model until it receives a tutorial.
+                // Reveal only the model hierarchy; never copy its scripts or markers.
+                var raven = source.GetComponent<Raven>();
+                var nativeVisual = raven ? AccessTools.Field(raven.GetType(), "m_visual")?.GetValue(raven) : null;
+                var visualTransform = nativeVisual is GameObject go ? go.transform : (nativeVisual as Component)?.transform;
+                if (visualTransform && map.TryGetValue(visualTransform, out var model))
+                    for (var t = model; t && t != root.transform; t = t.parent) t.gameObject.SetActive(true);
                 foreach (var entry in map)
                 {
                     var original = entry.Key;
@@ -57,7 +78,9 @@ namespace ReddeqsUtilitySorcery.Progression
                         target.AddComponent<MeshFilter>().sharedMesh = mesh.sharedMesh;
                         var copy = target.AddComponent<MeshRenderer>();
                         CopyRenderer(renderer, copy);
-                        if (renderer.enabled && VisibleUnder(source.transform, original)) visible++;
+                        if (renderer.enabled && (VisibleUnder(source.transform, original)
+                            || visualTransform && (original == visualTransform || original.IsChildOf(visualTransform))))
+                        { RevealPath(target.transform, root.transform); visible++; }
                     }
                     var skin = original.GetComponent<SkinnedMeshRenderer>();
                     if (skin && skin.sharedMesh)
@@ -71,7 +94,9 @@ namespace ReddeqsUtilitySorcery.Progression
                         copy.localBounds = skin.localBounds;
                         copy.updateWhenOffscreen = true;
                         CopyRenderer(skin, copy);
-                        if (skin.enabled && VisibleUnder(source.transform, original)) visible++;
+                        if (skin.enabled && (VisibleUnder(source.transform, original)
+                            || visualTransform && (original == visualTransform || original.IsChildOf(visualTransform))))
+                        { RevealPath(target.transform, root.transform); visible++; }
                     }
                 }
                 if (visible == 0) { UnityEngine.Object.Destroy(root); return null; }
@@ -84,6 +109,11 @@ namespace ReddeqsUtilitySorcery.Progression
                 UnityEngine.Object.Destroy(root);
                 throw;
             }
+        }
+
+        private static void RevealPath(Transform child, Transform root)
+        {
+            for (var t = child; t && t != root; t = t.parent) t.gameObject.SetActive(true);
         }
 
         private static bool VisibleUnder(Transform root, Transform t)
@@ -130,7 +160,7 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             if (!prefab) return null;
             var animator = prefab.GetComponentInChildren<Animator>(true);
-            if (!animator || !animator.runtimeAnimatorController || animator.transform != prefab.transform) return null;
+            if (!animator || !animator.runtimeAnimatorController) return null;
             return animator.runtimeAnimatorController.animationClips.FirstOrDefault(c =>
                 c && c.name.IndexOf(fragment, StringComparison.OrdinalIgnoreCase) >= 0);
         }
@@ -140,7 +170,12 @@ namespace ReddeqsUtilitySorcery.Progression
             if (!visual || !clip || clip.length <= 0) return;
             var position = visual.transform.position;
             var rotation = visual.transform.rotation;
-            clip.SampleAnimation(visual, Mathf.Repeat(elapsed, clip.length));
+            // Animation clips may be bound to the native model child rather
+            // than the NPC root. Only sample at the matching animator path.
+            var sampleRoot = visual;
+            foreach (var t in visual.GetComponentsInChildren<Transform>(true))
+                if (t.name == "visual" || t.name == "Visual") { sampleRoot = t.gameObject; break; }
+            clip.SampleAnimation(sampleRoot, Mathf.Repeat(elapsed, clip.length));
             visual.transform.SetPositionAndRotation(position, rotation);
         }
     }

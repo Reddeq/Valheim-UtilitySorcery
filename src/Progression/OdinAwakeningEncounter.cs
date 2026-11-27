@@ -41,6 +41,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private Vector3 landing, flightStart;
         private float activeSeconds, lastSaved, retry, age, flight, animationTime, flashTime, tutorialTime;
         private bool flying, tutorial, warned, testPath;
+        private string lastDiagnostic;
 
         internal void Initialize(SorceryAwakeningService service, ModConfig settings, OdinCircleNetwork locator, ManualLogSource logger)
         { awakening = service; config = settings; circles = locator; log = logger; Current = this; }
@@ -62,7 +63,7 @@ namespace ReddeqsUtilitySorcery.Progression
             excluded.Clear(); exclusionUntil = 0;
             tutorial = false; tutorialTime = flashTime = 0;
             if (flash) flash.color = Color.clear;
-            testPath = true; retry = 0;
+            testPath = true; retry = 0; lastDiagnostic = null;
             log.LogInfo("Private Odin test path requested; close the console to begin.");
             return true;
         }
@@ -86,6 +87,7 @@ namespace ReddeqsUtilitySorcery.Progression
             var player = Player.m_localPlayer;
             if (!Valid(player))
             {
+                if (testPath) Trace("Local player or world became unavailable; test canceled.");
                 ResetCharacter();
                 return;
             }
@@ -131,8 +133,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (!actor || age > EncounterTimeout || Vector3.Distance(player.transform.position, landing) > AbandonDistance)
                 { RejectCircle(); return; }
             }
-            if (!Ready(player)) { ClearHint(); return; }
-            if (!CanStartAt(player)) { ClearHint(); return; }
+            if (!Ready(player)) { Trace("Waiting for gameplay input (close console/menu, stand up, leave build mode)."); ClearHint(); return; }
+            if (!CanStartAt(player)) { Trace("Waiting for loaded dry terrain beneath player."); ClearHint(); return; }
             if (!testPath)
             {
                 activeSeconds = Mathf.Min(86400f, activeSeconds + dt);
@@ -146,25 +148,31 @@ namespace ReddeqsUtilitySorcery.Progression
                 {
                     if (!found) { if (testPath) log.LogInfo("Private Odin test: no eligible StoneCircle found; retrying."); retry = 30f; return; }
                     circle = destination; hasCircle = true; retry = 0;
+                    Trace("Circle found: " + circle + "; distance=" + OdinCircleSelection.Distance(player.transform.position, circle).ToString("F0") + " m");
                 }
                 if (retry > 0) return;
                 retry = RetrySeconds;
-                if (!PreparePrefabs()) return;
                 if (!hasCircle)
                 {
                     if (Time.realtimeSinceStartup >= exclusionUntil) excluded.Clear();
-                    circles.Request(player, excluded, testPath); return;
+                    Trace(circles.Request(player, excluded, testPath) ? "Circle query submitted." : "Circle query not ready; will retry.");
+                    return;
                 }
-                if (!TryRouteLanding(player, out var spot)) { RejectCircle(); return; }
+                if (!PreparePrefabs()) return;
+                if (!TryRouteLanding(player, out var spot)) { Trace("No valid first landing toward " + circle); RejectCircle(); return; }
                 actor = OdinLocalVisual.Create(ravenPrefab, "PrivateGuidingRaven", spot,
                     Face(spot, player.transform.position));
-                if (!actor) { RejectCircle(); return; }
+                if (!actor) { Trace("Hugin visual copy has no visible mesh; retrying."); return; }
                 landing = spot;
                 if (!journey.TryBegin()) { ClearActor(); return; }
                 age = 0;
-                flightStart = player.transform.position + Vector3.up * 5f;
+                // Start in front of the player at eye height, not directly overhead.
+                var forward = GameCamera.instance.transform.forward; forward.y = 0;
+                if (forward.sqrMagnitude < 0.01f) forward = player.transform.forward;
+                flightStart = player.transform.position + forward.normalized * 3f + Vector3.up * 2.5f;
                 actor.transform.position = flightStart;
                 flight = 0; flying = true;
+                Trace("Raven created; first landing=" + spot + "; renderers=" + actor.GetComponentsInChildren<Renderer>(true).Length);
                 SetHint(SorceryLocalization.Translate(SorceryLocalizationKeys.Messages.OdinFollow));
                 return;
             }
@@ -187,6 +195,8 @@ namespace ReddeqsUtilitySorcery.Progression
                             if (!TryCircleCenter(player, out var center, out _)) { RejectCircle(); return; }
                             ceremonialCenter = center;
                             if (!journey.TryApproachRaven(true)) { RejectCircle(); return; }
+                            if (!odinPrefab) odinPrefab = OdinLocalVisual.OdinPrefab();
+                            if (!odinPrefab) { Trace("Odin prefab unavailable at circle."); RejectCircle(); return; }
                             perchedRaven = actor;
                             actor = OdinLocalVisual.Create(odinPrefab, "PrivateOdin", ceremonialCenter,
                                 Face(ceremonialCenter, player.transform.position));
@@ -283,12 +293,20 @@ namespace ReddeqsUtilitySorcery.Progression
 
         private void RejectCircle()
         {
+            Trace("Rejected circle/route; choosing another destination.");
             if (hasCircle)
             {
                 if (excluded.Count >= OdinCircleSelection.MaximumExcluded) excluded.RemoveAt(0);
                 excluded.Add(circle); exclusionUntil = Time.realtimeSinceStartup + 300f;
             }
             CancelEncounter();
+        }
+
+        private void Trace(string message)
+        {
+            if (!testPath || message == lastDiagnostic) return;
+            lastDiagnostic = message;
+            log.LogInfo("[AwakeningPath] " + message);
         }
 
         private static bool CanStartAt(Player player)
@@ -303,11 +321,13 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             if (!ravenPrefab) ravenPrefab = OdinLocalVisual.RavenPrefab();
             if (!odinPrefab) odinPrefab = OdinLocalVisual.OdinPrefab();
-            if (!ravenPrefab || !odinPrefab)
+            if (!ravenPrefab)
             {
-                if (!warned) { warned = true; log.LogWarning("Private Odin encounter: native raven or Odin visual unavailable; will retry."); }
+                Trace("Hugin prefab not found among loaded Ravens/tutorial objects.");
+                if (!warned) { warned = true; log.LogWarning("Private Odin encounter: native Hugin visual unavailable; will retry."); }
                 return false;
             }
+            Trace("Hugin source=" + ravenPrefab.name + "; Odin source=" + (odinPrefab ? odinPrefab.name : "not loaded yet"));
             ravenIdle = OdinLocalVisual.FindClip(ravenPrefab, "idle");
             ravenFlight = OdinLocalVisual.FindClip(ravenPrefab, "fly");
             odinIdle = OdinLocalVisual.FindClip(odinPrefab, "idle");

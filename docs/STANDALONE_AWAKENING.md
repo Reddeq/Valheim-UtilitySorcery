@@ -16,3 +16,5 @@ The timer is stored in character custom data; interrupted meetings restart from 
 ## Repeatable test command
 
 Enable Progression.DebugMode and run `sorcery awakening path` as host/admin with a living local character. Close the console. The command discards any current private encounter and starts the same circle search without the time gate, even if the character is awakened. Awakened characters replay the effects and tutorial without calling the permanent grant; fresh characters use the normal grant upon touch. No progression reset. Server validates the debug request separately, and test mode is session-local.
+
+Troubleshooting: the test command emits `[AwakeningPath]` messages in BepInEx LogOutput.log, covering gameplay/terrain gates, registry search, selected circle, Hugin source and visible-renderer creation. Hugin is selected from the actual native Raven component, including inactive objects, and its visual subtree is revealed without running NPC scripts.

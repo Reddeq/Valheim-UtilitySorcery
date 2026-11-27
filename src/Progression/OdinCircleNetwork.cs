@@ -19,7 +19,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private ZDOID pendingCharacter;
         private long pendingWorld, pendingServer;
         private float deadline;
-        private bool resultReady, resultFound;
+        private bool resultReady, resultFound, pendingTest;
         private Vector3 result;
         internal void Initialize(ModConfig settings, ManualLogSource logger) { config = settings; log = logger; }
         private long Server => ZNet.instance && ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance?.GetServerPeer()?.m_uid ?? 0;
@@ -34,7 +34,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 router.Register<ZPackage>(SorceryRpcIds.OdinCircle.Reply, ReceiveReply);
             }
             if ((pendingId != null || resultReady) && (!ValidPending() || Time.realtimeSinceStartup >= deadline))
-            { Cancel(); }
+            { if (pendingTest) log?.LogInfo("[AwakeningPath] Circle request expired or player/world changed."); Cancel(); }
         }
         private bool ValidPending() => PlayerAuthority.IsLocalOwner(pendingPlayer) && PlayerAuthority.IsWorldReady
             && ZNet.instance && pendingWorld == ZNet.instance.GetWorldUID() && Server == pendingServer
@@ -43,6 +43,7 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             if (router == null || pendingId != null || resultReady || !PlayerAuthority.IsLocalOwner(player)
                 || !PlayerAuthority.IsWorldReady || Server == 0 || !ZoneSystem.instance) return false;
+            pendingTest = testPath;
             pendingPlayer = player; pendingCharacter = player.GetZDOID();
             pendingWorld = ZNet.instance.GetWorldUID(); pendingServer = Server;
             pendingId = Guid.NewGuid().ToString("N"); deadline = Time.realtimeSinceStartup + 10f;
@@ -53,7 +54,12 @@ namespace ReddeqsUtilitySorcery.Progression
             for (int i = 0; i < count; i++) packet.Write(excluded[i]);
             if (ZNet.instance.IsServer())
             {
-                packet.SetPos(0); ReceiveRequest(ZNet.GetUID(), packet);
+                // Host already owns the actual character and registry. Avoid
+                // depending on a self-peer/character ZDO routing entry.
+                if (testPath && !config.DebugMode.Value || !testPath && SorceryAwakeningService.Current.IsAwakened(player))
+                { Cancel(); return false; }
+                resultFound = FindCircle(player.transform.position, excluded, out result, testPath);
+                resultReady = true; pendingId = null; deadline = Time.realtimeSinceStartup + 30f;
             }
             else router.InvokeRoutedRPC(pendingServer, SorceryRpcIds.OdinCircle.Request, packet);
             return true;
@@ -90,7 +96,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 var excluded = new List<Vector3>();
                 for (int i = 0; i < count; i++)
                 { var p = packet.ReadVector3(); if (!OdinCircleSelection.Finite(p)) return; excluded.Add(p); }
-                var found = FindCircle(zdo.GetPosition(), excluded, out var circle);
+                var found = FindCircle(zdo.GetPosition(), excluded, out var circle, testPath);
                 var reply = new ZPackage(); reply.Write(id); reply.Write(found);
                 if (found) reply.Write(circle);
                 if (host) { reply.SetPos(0); ReceiveReply(sender, reply); }
@@ -101,18 +107,21 @@ namespace ReddeqsUtilitySorcery.Progression
         internal static bool AllowsQuery(bool awakened, bool testPath, bool authorizedTest) =>
             testPath ? authorizedTest : !awakened;
 
-        private static bool FindCircle(Vector3 origin, IReadOnlyList<Vector3> excluded, out Vector3 circle)
+        private bool FindCircle(Vector3 origin, IReadOnlyList<Vector3> excluded, out Vector3 circle, bool testPath)
         {
             circle = default;
             var generator = WorldGenerator.instance;
             if (generator == null || !ZoneSystem.instance) return false;
             var positions = ZoneSystem.instance.GetLocationList()
                 .Where(l => l.m_location != null && l.m_location.m_prefab.Name == OdinCircleSelection.LocationName)
-                .Select(l => l.m_position);
-            return OdinCircleSelection.Select(origin, positions, excluded,
+                .Select(l => l.m_position).ToArray();
+            if (testPath) log?.LogInfo("[AwakeningPath] Registry contains " + positions.Length + " StoneCircle entries; " + positions.Count(p => OdinCircleSelection.Distance(origin, p) <= OdinCircleSelection.MaximumDistance) + " in search radius.");
+            var found = OdinCircleSelection.Select(origin, positions, excluded,
                 p => generator.GetBiome(p) == Heightmap.Biome.Meadows
                     && OdinCircleSelection.DryRoute(origin, p, ZoneSystem.instance.m_waterLevel, q => generator.GetHeight(q.x, q.z)),
                 out circle);
+            if (testPath) log?.LogInfo("[AwakeningPath] Circle selection: " + (found ? circle.ToString() : "no eligible dry route"));
+            return found;
         }
         private void ReceiveReply(long sender, ZPackage packet)
         {
