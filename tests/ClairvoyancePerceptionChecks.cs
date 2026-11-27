@@ -15,6 +15,14 @@ internal static class ClairvoyancePerceptionChecks
             && ClairvoyanceEyesFx.Target(true,false,0f)==0f
             && ClairvoyanceEyesFx.Target(false,true,1f)==0f,
             "eye glow follows active sight and ritual preview, not mere selection");
+        check(ClairvoyanceEyesFx.TriangleDepth(
+            new UnityEngine.Vector3(-1f,-1f,.1f),new UnityEngine.Vector3(1f,-1f,.2f),
+            new UnityEngine.Vector3(0f,1f,.3f),0f,0f,out var depth)
+            && Math.Abs(depth-.225f)<.001f
+            && !ClairvoyanceEyesFx.TriangleDepth(
+                new UnityEngine.Vector3(-1f,-1f,.1f),new UnityEngine.Vector3(1f,-1f,.2f),
+                new UnityEngine.Vector3(0f,1f,.3f),2f,0f,out _),
+            "eye surface probe intersects the actual face triangle and rejects misses");
         check(ClairvoyanceEyesFx.EyeSide("Eye_L")==-1
             && ClairvoyanceEyesFx.EyeSide("RightEye")==1
             && ClairvoyanceEyesFx.EyeSide("eyebrow.L")==0

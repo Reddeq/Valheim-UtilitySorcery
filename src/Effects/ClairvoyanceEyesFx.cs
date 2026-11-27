@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Abilities.Clairvoyance;
@@ -26,9 +27,17 @@ namespace ReddeqsUtilitySorcery.Effects
         private Material material;
         private Texture2D texture;
         private Mesh mesh;
-        private MaterialPropertyBlock block;
+        private Mesh faceProbe;
+        private readonly List<Vector3> probeVertices=new List<Vector3>();
+        private readonly List<int> probeTriangles=new List<int>();
+        private readonly Vector3[] surfaceAnchors=new Vector3[2];
+        private readonly bool[] surfaceValid=new bool[2];
+        private Mesh resolvedMesh;
+        private float calibratedHeight, calibratedSpacing, calibratedForward;
+        private bool calibrated, reportedVisible;
+        private const float FaceClearance=.012f;
         private float blend, nextResolve;
-        private bool warned, unavailable;
+        private bool warned, unavailable, reportedFacing;
 
         internal void Initialize(ConfigFile config,ManualLogSource logger)
         {
@@ -103,24 +112,46 @@ namespace ReddeqsUtilitySorcery.Effects
                 // Face-local glow, not a billboard visible from behind the head.
                 float facing=Vector3.Dot(forward,toCamera/distance);
                 float visibility=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.08f,.50f,facing));
-                if(visibility<=.001f) { Hide(); return; }
+                if(visibility<=.001f)
+                {
+                    if(!reportedFacing)
+                    {
+                        reportedFacing=true;
+                        log?.LogInfo("[ClairvoyanceEyes] Face away from camera: dot="+facing.ToString("F3")+
+                            "; forward="+forward+"; playerForward="+player.transform.forward);
+                    }
+                    Hide(); return;
+                }
                 float eased=blend*blend*(3f-2f*blend);
                 float pulse=.93f+.07f*Mathf.Sin(Time.unscaledTime*5.2f);
-                var center=head.position+up*eyeHeight.Value+forward*eyeForward.Value;
+                if(!calibrated || calibratedHeight!=eyeHeight.Value || calibratedSpacing!=eyeSpacing.Value
+                    || calibratedForward!=eyeForward.Value)
+                    CalibrateFace(forward,up,right);
+                var center=head.position+up*eyeHeight.Value+forward*Mathf.Max(.17f,eyeForward.Value);
                 var rotation=Quaternion.LookRotation(forward,up);
+                material.color=new Color(1f,1f,1f,eased*pulse*visibility);
                 for(int i=0;i<2;i++)
                 {
                     var eye=i==0?leftEye:rightEye;
                     float sign=i==0?-1f:1f;
-                    var point=eye?eye.position+forward*.018f:center+right*(eyeSpacing.Value*sign);
+                    var point=surfaceValid[i]?head.TransformPoint(surfaceAnchors[i])
+                        :eye?eye.position+forward*.028f:center+right*(eyeSpacing.Value*sign);
                     var renderer=renderers[i];
-                    renderer.gameObject.layer=body.gameObject.layer;
+                    int layer=body.gameObject.layer;
+                    renderer.gameObject.layer=(camera.cullingMask & (1<<layer))!=0?layer:0;
                     renderer.transform.SetPositionAndRotation(point,rotation);
-                    renderer.transform.localScale=new Vector3(eyeSize.Value,eyeSize.Value*.66f,1f);
-                    block.SetColor("_Color",new Color(1f,1f,1f,eased*pulse*visibility));
-                    renderer.SetPropertyBlock(block);
+                    renderer.transform.localScale=new Vector3(eyeSize.Value*1.25f,eyeSize.Value*.85f,1f);
                 }
                 root.SetActive(true);
+                if(!reportedVisible)
+                {
+                    reportedVisible=true;
+                    log?.LogInfo("[ClairvoyanceEyes] Rendering: shader="+material.shader.name+
+                        "; facing="+facing.ToString("F2")+"; head="+head.position+
+                        "; left="+renderers[0].transform.position+"; right="+renderers[1].transform.position+
+                        "; surface="+surfaceValid[0]+"/"+surfaceValid[1]+
+                        "; layer="+renderers[0].gameObject.layer);
+                }
             }
             catch(Exception error)
             {
@@ -133,8 +164,10 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             if(!equipment) equipment=player.GetComponentInChildren<VisEquipment>(true);
             var model=equipment?equipment.m_bodyModel:null;
-            if(model==body && head) return;
-            body=model; head=leftEye=rightEye=null;
+            if(model==body && head && model.sharedMesh==resolvedMesh) return;
+            calibrated=false; reportedVisible=false;
+            Array.Clear(surfaceValid,0,surfaceValid.Length);
+            body=model; resolvedMesh=model?model.sharedMesh:null; head=leftEye=rightEye=null;
             if(!model) return;
             var bones=model.bones;
             int headIndex=-1;
@@ -166,12 +199,85 @@ namespace ReddeqsUtilitySorcery.Effects
                 "; forward="+localForward+"; up="+localUp);
         }
 
+        // Intersect a ray in the actual face plane with a baked triangle.
+        // Projected x/y are face-right/up, z is forward depth. Taking the
+        // frontmost hit avoids burying the glow inside the opaque head.
+        internal static bool TriangleDepth(Vector3 a,Vector3 b,Vector3 c,float x,float y,out float depth)
+        {
+            depth=0f;
+            float ax=b.x-a.x, ay=b.y-a.y, bx=c.x-a.x, by=c.y-a.y;
+            float det=ax*by-ay*bx;
+            if(Math.Abs(det)<.00000001f) return false;
+            float dx=x-a.x,dy=y-a.y;
+            float u=(dx*by-dy*bx)/det,v=(ax*dy-ay*dx)/det;
+            if(u<-.0001f || v<-.0001f || u+v>1.0001f) return false;
+            depth=a.z+u*(b.z-a.z)+v*(c.z-a.z);
+            return !float.IsNaN(depth) && !float.IsInfinity(depth);
+        }
+
+        private void CalibrateFace(Vector3 forward,Vector3 up,Vector3 right)
+        {
+            calibrated=true; calibratedHeight=eyeHeight.Value; calibratedSpacing=eyeSpacing.Value;
+            calibratedForward=eyeForward.Value;
+            Array.Clear(surfaceValid,0,surfaceValid.Length);
+            try
+            {
+                if(!faceProbe) faceProbe=new Mesh {name="Private eye surface probe"};
+                // Unity's imported scaled rig can represent a bake in either
+                // scale convention. Try the documented unscaled bake first.
+                for(int pass=0;pass<2 && (!surfaceValid[0] || !surfaceValid[1]);pass++)
+                {
+                    body.BakeMesh(faceProbe,pass==1);
+                    faceProbe.GetVertices(probeVertices);
+                    probeTriangles.Clear();
+                    for(int sub=0;sub<faceProbe.subMeshCount;sub++)
+                    {
+                        if(faceProbe.GetTopology(sub)!=MeshTopology.Triangles) continue;
+                        probeTriangles.AddRange(faceProbe.GetTriangles(sub));
+                    }
+                    var t=body.transform;
+                    var matrix=pass==0?t.localToWorldMatrix:Matrix4x4.TRS(t.position,t.rotation,Vector3.one);
+                    for(int j=0;j<probeVertices.Count;j++)
+                    {
+                        var world=matrix.MultiplyPoint3x4(probeVertices[j])-head.position;
+                        probeVertices[j]=new Vector3(Vector3.Dot(world,right),Vector3.Dot(world,up),Vector3.Dot(world,forward));
+                    }
+                    for(int i=0;i<2;i++)
+                    {
+                        if(surfaceValid[i]) continue;
+                        var eye=i==0?leftEye:rightEye;
+                        var offset=eye?eye.position-head.position:Vector3.zero;
+                        float x=eye?Vector3.Dot(offset,right):eyeSpacing.Value*(i==0?-1f:1f);
+                        float y=eye?Vector3.Dot(offset,up):eyeHeight.Value;
+                        float front=float.NegativeInfinity;
+                        for(int j=0;j+2<probeTriangles.Count;j+=3)
+                        {
+                            if(!TriangleDepth(probeVertices[probeTriangles[j]],probeVertices[probeTriangles[j+1]],
+                                probeVertices[probeTriangles[j+2]],x,y,out var z)) continue;
+                            // Reject distant equipment or invalid world-space bakes.
+                            if(z<-.12f || z>.32f) continue;
+                            front=Mathf.Max(front,z);
+                        }
+                        if(float.IsNegativeInfinity(front)) continue;
+                        var point=head.position+right*x+up*y+forward*(front+FaceClearance);
+                        surfaceAnchors[i]=head.InverseTransformPoint(point);
+                        surfaceValid[i]=true;
+                    }
+                }
+            }
+            catch(Exception error)
+            { log?.LogWarning("[ClairvoyanceEyes] Surface probe: "+error.Message); }
+            log?.LogInfo("[ClairvoyanceEyes] Surface anchors: "+surfaceValid[0]+"/"+surfaceValid[1]+
+                "; fallback forward="+Mathf.Max(.17f,eyeForward.Value).ToString("F3"));
+        }
+
         private void Build()
         {
-            var shader=Shader.Find("Sprites/Default");
+            // The very same depth-tested native unlit material as the Mark
+            // and ritual particles; no SpriteRenderer-only shader assumptions.
             var native=Canvas.GetDefaultCanvasMaterial();
-            if(shader && shader.isSupported) material=new Material(shader);
-            else if(native && native.shader && native.shader.isSupported) material=new Material(native);
+            if(native && native.shader && native.shader.isSupported && native.HasProperty("_MainTex") && native.HasProperty("_Color"))
+                material=new Material(native);
             else { unavailable=true; log?.LogWarning("Clairvoyance eye glow: no supported transparent shader."); return; }
 
             const int size=64;
@@ -184,8 +290,8 @@ namespace ReddeqsUtilitySorcery.Effects
             {
                 float u=(x+.5f)/size*2f-1f,v=(y+.5f)/size*2f-1f;
                 float r=Mathf.Sqrt(u*u+v*v);
-                float core=Mathf.Exp(-18f*(u*u+v*v*2.7f));
-                float halo=.48f*Mathf.Exp(-4.4f*r*r)*(1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.72f,1f,r)));
+                float core=Mathf.Exp(-9f*(u*u+v*v*2.1f));
+                float halo=.65f*Mathf.Exp(-3.2f*r*r)*(1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.72f,1f,r)));
                 float alpha=Mathf.Clamp01(core+halo);
                 var c=Color.Lerp(new Color(.28f,.68f,1f,1f),new Color(.97f,.99f,1f,1f),Mathf.Clamp01(core*1.6f));
                 c.a=alpha; pixels[y*size+x]=c;
@@ -201,7 +307,7 @@ namespace ReddeqsUtilitySorcery.Effects
             mesh.colors=new[]{Color.white,Color.white,Color.white,Color.white};
             mesh.triangles=new[]{0,1,2,0,2,3};
             mesh.RecalculateBounds();
-            block=new MaterialPropertyBlock();
+            // UI/Default uses the vertex color multiplied by material tint.
             root=new GameObject("Private Clairvoyance glowing eyes");
             root.SetActive(false);
             // Unparented unit-scale world root; updated from the animated head
@@ -230,7 +336,9 @@ namespace ReddeqsUtilitySorcery.Effects
             if(material) Destroy(material); material=null;
             if(texture) Destroy(texture); texture=null;
             Array.Clear(renderers,0,renderers.Length);
-            block=null;
+            if(faceProbe) Destroy(faceProbe); faceProbe=null;
+            resolvedMesh=null; calibrated=false; reportedVisible=false;
+            Array.Clear(surfaceValid,0,surfaceValid.Length);
         }
         private void OnDisable()=>ResetPlayer();
         private void OnDestroy()=>ResetPlayer();
