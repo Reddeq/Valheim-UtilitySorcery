@@ -66,21 +66,29 @@ internal static class OdinEncounterChecks
             && OdinLocationIdentity.Name(new MissingLocation()) == null
             && !OdinLocationIdentity.IsStoneCircle("StoneCircle2"),
             "location identity handles runtime metadata layouts without loading prefabs");
-        var types = module.GetTypes().Where(t => t.Name == "OdinLocalVisual" || t.Name == "OdinAwakeningEncounter" || t.Name == "OdinLocalAnimator").ToArray();
+        var types = module.GetTypes().Where(t => t.Name == "OdinLocalVisual" || t.Name == "OdinAwakeningEncounter").ToArray();
         var calls = types.SelectMany(t => t.Methods).Where(m => m.HasBody)
             .SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<MethodReference>().ToArray();
-        check(!calls.Any(m => m.Name == "Instantiate" || m.Name == "InvokeRoutedRPC" || m.Name == "InvokeRPC"
+        check(!calls.Any(m => m.Name == "InvokeRoutedRPC" || m.Name == "InvokeRPC"
             || m.DeclaringType.Name == "ZNetView" || m.DeclaringType.Name == "ZDO" || m.DeclaringType.Name == "ZRoutedRpc"),
             "Odin encounter: no network instantiation, ZDO manipulation or RPC in visual/controller code");
-        check(!calls.Any(m => m.Name == "SampleAnimation" || m.Name == "set_runtimeAnimatorController"),
-            "private animation does not sample non-legacy clips directly or attach native controllers");
-        check(calls.Any(m => m.Name == "Create" && m.DeclaringType.Name == "AnimationClipPlayable")
-            && calls.Any(m => m.Name == "Destroy" && m.DeclaringType.Name == "PlayableGraph"),
-            "private animation evaluates and disposes its own clip graph");
+        check(!calls.Any(m => m.Name == "SampleAnimation" || m.DeclaringType.Name == "AnimationClipPlayable"),
+            "private NPCs use native controller instead of custom animation playback");
+        check(calls.Any(m => m.Name == "Instantiate") && calls.Any(m => m.Name == "DestroyImmediate"),
+            "private NPCs are cloned and stripped before activation");
+        check(OdinLocalVisual.IsPresentation(typeof(UnityEngine.Animator))
+            && OdinLocalVisual.IsPresentation(typeof(UnityEngine.AudioSource))
+            && OdinLocalVisual.IsPresentation(typeof(UnityEngine.ParticleSystem))
+            && !OdinLocalVisual.IsPresentation(typeof(Raven))
+            && !OdinLocalVisual.IsPresentation(typeof(Odin))
+            && !OdinLocalVisual.IsPresentation(typeof(ZNetView))
+            && !OdinLocalVisual.IsPresentation(typeof(ZSyncTransform))
+            && !OdinLocalVisual.IsPresentation(typeof(UnityEngine.BoxCollider)),
+            "private clones allow native presentation but no gameplay/network/collision components");
         var components = calls.OfType<GenericInstanceMethod>().Where(m => m.Name == "AddComponent")
             .SelectMany(m => m.GenericArguments).Select(t => t.Name).Distinct().ToArray();
-        check(components.All(n => new[] { "MeshFilter", "MeshRenderer", "SkinnedMeshRenderer", "Outline", "Light", "Animator", "OdinLocalAnimator" }.Contains(n))
-            && components.Contains("SkinnedMeshRenderer"),
+        check(components.All(n => new[] { "Outline", "Light" }.Contains(n))
+            && components.Contains("Light"),
             "Odin encounter: generated visual and overlay components are allowlisted");
     }
 }

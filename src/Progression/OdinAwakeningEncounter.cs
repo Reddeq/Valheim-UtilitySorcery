@@ -37,9 +37,8 @@ namespace ReddeqsUtilitySorcery.Progression
         private Text hint;
         private Image flash;
         private GameObject ravenPrefab, odinPrefab;
-        private AnimationClip ravenIdle, ravenFlight, odinIdle;
         private Vector3 landing, flightStart;
-        private float activeSeconds, lastSaved, retry, age, flight, animationTime, flashTime, tutorialTime;
+        private float activeSeconds, lastSaved, retry, age, flight, flashTime, tutorialTime;
         private bool flying, tutorial, warned, testPath;
         private string lastDiagnostic;
 
@@ -114,7 +113,7 @@ namespace ReddeqsUtilitySorcery.Progression
             if (tutorial)
             {
                 tutorialTime -= dt;
-                PoseActor(dt, ravenIdle);
+                OdinLocalVisual.SetFlying(actor, false);
                 if (tutorialTime <= 0 || (actor && Vector3.Distance(player.transform.position, actor.transform.position) > 18f))
                 { tutorial = false; ClearActor(); ClearHint(); }
                 else SetHint(SorceryLocalization.Format(SorceryLocalizationKeys.Messages.OdinTutorial, config.UseAbility.Value.ToString()));
@@ -172,6 +171,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 flightStart = player.transform.position + forward.normalized * 3f + Vector3.up * 2.5f;
                 actor.transform.position = flightStart;
                 flight = 0; flying = true;
+                OdinLocalVisual.SetFlying(actor, true);
                 Trace("Raven created; first landing=" + spot + "; renderers=" + actor.GetComponentsInChildren<Renderer>(true).Length);
                 SetHint(SorceryLocalization.Translate(SorceryLocalizationKeys.Messages.OdinFollow));
                 return;
@@ -184,10 +184,11 @@ namespace ReddeqsUtilitySorcery.Progression
                     var t = Mathf.Clamp01(flight / FlightSeconds);
                     var p = Vector3.Lerp(flightStart, landing, t) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 2.5f);
                     actor.transform.SetPositionAndRotation(p, Face(flightStart, landing));
-                    PoseActor(dt, ravenFlight ? ravenFlight : ravenIdle);
+                    OdinLocalVisual.SetFlying(actor, true);
                     if (t >= 1f)
                     {
                         flying = false;
+                        OdinLocalVisual.SetFlying(actor, false);
                         actor.transform.SetPositionAndRotation(landing, Face(landing, player.transform.position));
                         if (perching)
                         {
@@ -201,7 +202,7 @@ namespace ReddeqsUtilitySorcery.Progression
                             actor = OdinLocalVisual.Create(odinPrefab, "PrivateOdin", ceremonialCenter,
                                 Face(ceremonialCenter, player.transform.position));
                             if (!actor) { RejectCircle(); return; }
-                            landing = ceremonialCenter; animationTime = 0;
+                            landing = ceremonialCenter;
                             var glow = actor.AddComponent<Light>();
                             glow.type = LightType.Point; glow.color = new Color(0.65f, 0.85f, 1f);
                             glow.range = 7f; glow.intensity = 0.55f; glow.shadows = LightShadows.None;
@@ -209,7 +210,7 @@ namespace ReddeqsUtilitySorcery.Progression
                     }
                     return;
                 }
-                PoseActor(dt, ravenIdle);
+                OdinLocalVisual.SetFlying(actor, false);
                 if (Vector3.Distance(player.transform.position, landing) > Approach) return;
                 age = 0;
                 if (OdinCircleSelection.Arrived(player.transform.position, circle))
@@ -228,8 +229,7 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             if (journey.Phase == OdinAwakeningPhase.Odin)
             {
-                PoseActor(dt, odinIdle);
-                if (perchedRaven) OdinLocalVisual.Pose(perchedRaven, ravenIdle, animationTime);
+                OdinLocalVisual.SetFlying(perchedRaven, false);
                 if (CanInteract(player))
                     SetHint(SorceryLocalization.Translate(SorceryLocalizationKeys.Messages.OdinTouch));
                 else ClearHint();
@@ -329,9 +329,6 @@ namespace ReddeqsUtilitySorcery.Progression
                 return false;
             }
             Trace("Hugin source=" + ravenPrefab.name + "; Odin source=" + (odinPrefab ? odinPrefab.name : "not loaded yet"));
-            ravenIdle = OdinLocalVisual.FindClip(ravenPrefab, "idle");
-            ravenFlight = OdinLocalVisual.FindClip(ravenPrefab, "fly");
-            odinIdle = OdinLocalVisual.FindClip(odinPrefab, "idle");
             return true;
         }
 
@@ -409,26 +406,14 @@ namespace ReddeqsUtilitySorcery.Progression
                 actor = OdinLocalVisual.Create(ravenPrefab, "PrivateHugin", spot, Face(spot, player.transform.position));
             // If no safe landing exists, the local tutorial subtitle still works.
             // Do not place the messenger inside geometry as a fallback.
-            tutorial = true; tutorialTime = 24f; animationTime = 0;
+            tutorial = true; tutorialTime = 24f;
+            OdinLocalVisual.Talk(actor);
             SetHint(SorceryLocalization.Format(SorceryLocalizationKeys.Messages.OdinTutorial, config.UseAbility.Value.ToString()));
             return true;
         }
 
         internal static bool CompleteGrant(bool replay, bool awakened, Func<bool> grant) =>
             awakened ? replay : grant != null && grant();
-
-        private void PoseActor(float dt, AnimationClip clip)
-        {
-            animationTime += dt;
-            try { OdinLocalVisual.Pose(actor, clip, animationTime); }
-            catch (Exception error)
-            {
-                if (!warned) { warned = true; log.LogWarning("Private encounter animation unavailable: " + error.Message); }
-                if (clip == ravenIdle) ravenIdle = null;
-                if (clip == ravenFlight) ravenFlight = null;
-                if (clip == odinIdle) odinIdle = null;
-            }
-        }
 
         private void EnsureOverlay()
         {
@@ -476,7 +461,7 @@ namespace ReddeqsUtilitySorcery.Progression
             ClearActor(); ClearHint();
             if (flash) flash.color = Color.clear;
             owner = null; world = 0; journey = null;
-            activeSeconds = lastSaved = retry = age = flight = animationTime = flashTime = tutorialTime = 0;
+            activeSeconds = lastSaved = retry = age = flight = flashTime = tutorialTime = 0;
             tutorial = testPath = false;
         }
         private void OnDisable() => ResetCharacter();

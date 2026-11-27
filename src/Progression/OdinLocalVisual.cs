@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using Jotunn.Managers;
@@ -7,8 +6,8 @@ using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Progression
 {
-    // Never instantiate the native NPC prefab (not even inactive). Rebuild only
-    // transform/render hierarchies. No gameplay component can run Awake or create a ZDO.
+    // Clone native presentation under an inactive parent. Remove all gameplay
+    // components before activation; no native NPC Awake or ZDO registration.
     internal static class OdinLocalVisual
     {
         internal static GameObject OdinPrefab()
@@ -50,139 +49,107 @@ namespace ReddeqsUtilitySorcery.Progression
             return null;
         }
 
+        internal static bool IsPresentation(Type type) =>
+            type == typeof(Transform) || type == typeof(MeshFilter)
+            || type == typeof(MeshRenderer) || type == typeof(SkinnedMeshRenderer)
+            || type == typeof(Animator) || type == typeof(AudioSource)
+            || type == typeof(ParticleSystem) || type == typeof(ParticleSystemRenderer)
+            || type == typeof(Light) || type == typeof(LODGroup)
+            || type == typeof(BillboardRenderer) || type == typeof(TrailRenderer)
+            || type == typeof(LineRenderer);
+
         internal static GameObject Create(GameObject source, string name, Vector3 position, Quaternion rotation)
         {
             if (!source) return null;
-            var root = new GameObject(name);
-            root.SetActive(false);
+            var stage = new GameObject("PrivateAwakeningInactive");
+            stage.SetActive(false);
+            GameObject clone = null;
             try
             {
-                var map = new Dictionary<Transform, Transform>();
-                CopyHierarchy(source.transform, root.transform, map);
-                int visible = 0;
-                // The native Raven hides its model until it receives a tutorial.
-                // Reveal only the model hierarchy; never copy its scripts or markers.
-                var raven = source.GetComponent<Raven>();
-                var nativeVisual = raven ? AccessTools.Field(raven.GetType(), "m_visual")?.GetValue(raven) : null;
-                var visualTransform = nativeVisual is GameObject go ? go.transform : (nativeVisual as Component)?.transform;
-                if (visualTransform && map.TryGetValue(visualTransform, out var model))
-                    for (var t = model; t && t != root.transform; t = t.parent) t.gameObject.SetActive(true);
-                foreach (var entry in map)
+                clone = UnityEngine.Object.Instantiate(source, stage.transform, false);
+                clone.SetActive(false);
+                clone.name = name;
+                // Resolve native presentation references on the clone, never on
+                // the live Hugin. Unity remaps references into the cloned tree.
+                var raven = clone.GetComponent<Raven>();
+                var visual = raven ? AccessTools.Field(raven.GetType(), "m_visual")?.GetValue(raven) as GameObject : null;
+                var marker = raven ? AccessTools.Field(raven.GetType(), "m_exclamation")?.GetValue(raven) as GameObject : null;
+                if (visual && visual.transform.IsChildOf(clone.transform)) visual.SetActive(true);
+                if (marker && marker.transform.IsChildOf(clone.transform) && marker != visual) marker.SetActive(false);
+
+                // DestroyImmediate is intentional on the isolated, inactive clone:
+                // deferred destruction would let stripped components run Awake.
+                // Repeat for RequireComponent dependencies, and fail closed.
+                for (int pass = 0; pass < 4; pass++)
                 {
-                    var original = entry.Key;
-                    var target = entry.Value.gameObject;
-                    var mesh = original.GetComponent<MeshFilter>();
-                    var renderer = original.GetComponent<MeshRenderer>();
-                    if (mesh && mesh.sharedMesh && renderer)
-                    {
-                        target.AddComponent<MeshFilter>().sharedMesh = mesh.sharedMesh;
-                        var copy = target.AddComponent<MeshRenderer>();
-                        CopyRenderer(renderer, copy);
-                        if (renderer.enabled && (VisibleUnder(source.transform, original)
-                            || visualTransform && (original == visualTransform || original.IsChildOf(visualTransform))))
-                        { RevealPath(target.transform, root.transform); visible++; }
-                    }
-                    var skin = original.GetComponent<SkinnedMeshRenderer>();
-                    if (skin && skin.sharedMesh)
-                    {
-                        var bones = skin.bones;
-                        if (bones.Any(b => b && !map.ContainsKey(b))) continue;
-                        var copy = target.AddComponent<SkinnedMeshRenderer>();
-                        copy.sharedMesh = skin.sharedMesh;
-                        copy.bones = bones.Select(b => b ? map[b] : null).ToArray();
-                        if (skin.rootBone && map.TryGetValue(skin.rootBone, out var bone)) copy.rootBone = bone;
-                        copy.localBounds = skin.localBounds;
-                        copy.updateWhenOffscreen = true;
-                        CopyRenderer(skin, copy);
-                        if (skin.enabled && (VisibleUnder(source.transform, original)
-                            || visualTransform && (original == visualTransform || original.IsChildOf(visualTransform))))
-                        { RevealPath(target.transform, root.transform); visible++; }
-                    }
+                    var unwanted = clone.GetComponentsInChildren<Component>(true)
+                        .Where(c => c && !IsPresentation(c.GetType())).ToArray();
+                    if (unwanted.Length == 0) break;
+                    foreach (var component in unwanted)
+                        if (component) UnityEngine.Object.DestroyImmediate(component);
                 }
-                if (visible == 0) { UnityEngine.Object.Destroy(root); return null; }
-                // Bind to the exact copied transform of the original Animator.
-                // Do not guess its name or copy its runtime controller.
-                var sourceAnimator = source.GetComponentInChildren<Animator>(true);
-                if (sourceAnimator && map.TryGetValue(sourceAnimator.transform, out var animatorTransform))
+                if (clone.GetComponentsInChildren<Component>(true).Any(c => !c || !IsPresentation(c.GetType())))
+                    throw new InvalidOperationException("Private actor still contains non-presentation components.");
+
+                foreach (var animator in clone.GetComponentsInChildren<Animator>(true))
                 {
-                    RevealPath(animatorTransform, root.transform);
-                    var animator = animatorTransform.gameObject.AddComponent<Animator>();
-                    animator.avatar = sourceAnimator.avatar;
+                    // Native controllers may contain executable behaviours. Fail
+                    // closed instead of running game logic on a presentation copy.
+                    if (animator.GetBehaviours<StateMachineBehaviour>().Length != 0)
+                    {
+                        animator.runtimeAnimatorController = null;
+                        continue;
+                    }
                     animator.applyRootMotion = false;
                     animator.fireEvents = false;
                     animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-                    root.AddComponent<OdinLocalAnimator>().Initialize(animator);
+                    animator.enabled = true;
                 }
-                root.transform.SetPositionAndRotation(position, rotation);
-                root.SetActive(true);
-                return root;
+                foreach (var skin in clone.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    skin.updateWhenOffscreen = true;
+                clone.transform.SetParent(null, false);
+                clone.transform.SetPositionAndRotation(position, rotation);
+                clone.SetActive(true);
+                if (!clone.GetComponentsInChildren<Renderer>(false).Any(r => r.enabled))
+                    throw new InvalidOperationException("Native private actor has no active renderer.");
+                return clone;
             }
             catch
             {
-                UnityEngine.Object.Destroy(root);
+                if (clone) { clone.SetActive(false); UnityEngine.Object.Destroy(clone); }
                 throw;
             }
+            finally { UnityEngine.Object.Destroy(stage); }
         }
 
-        private static void RevealPath(Transform child, Transform root)
+        // Only use parameters that exist on the original controller. Never
+        // change its shared asset. Drive native states through the local Animator.
+        internal static void SetFlying(GameObject visual, bool flying)
         {
-            for (var t = child; t && t != root; t = t.parent) t.gameObject.SetActive(true);
-        }
-
-        private static bool VisibleUnder(Transform root, Transform t)
-        {
-            while (t != root)
+            if (!visual) return;
+            foreach (var animator in visual.GetComponentsInChildren<Animator>(false))
             {
-                if (!t.gameObject.activeSelf) return false;
-                t = t.parent;
-            }
-            return true;
-        }
-
-        private static void CopyHierarchy(Transform source, Transform target, Dictionary<Transform, Transform> map)
-        {
-            map.Add(source, target);
-            target.localScale = source.localScale;
-            target.gameObject.layer = source.gameObject.layer;
-            for (int i = 0; i < source.childCount; i++)
-            {
-                var child = source.GetChild(i);
-                var copy = new GameObject(child.name);
-                copy.SetActive(child.gameObject.activeSelf);
-                copy.transform.SetParent(target, false);
-                copy.transform.localPosition = child.localPosition;
-                copy.transform.localRotation = child.localRotation;
-                CopyHierarchy(child, copy.transform, map);
+                if (!animator.runtimeAnimatorController) continue;
+                foreach (var parameter in animator.parameters)
+                {
+                    if (parameter.type != AnimatorControllerParameterType.Bool) continue;
+                    if (parameter.name.Equals("flying", StringComparison.OrdinalIgnoreCase)
+                        || parameter.name.Equals("fly", StringComparison.OrdinalIgnoreCase))
+                        animator.SetBool(parameter.nameHash, flying);
+                    else if (parameter.name.Equals("away", StringComparison.OrdinalIgnoreCase))
+                        animator.SetBool(parameter.nameHash, false);
+                }
             }
         }
 
-        private static void CopyRenderer(Renderer source, Renderer target)
+        internal static void Talk(GameObject visual)
         {
-            target.sharedMaterials = source.sharedMaterials;
-            target.enabled = source.enabled;
-            target.shadowCastingMode = source.shadowCastingMode;
-            target.receiveShadows = source.receiveShadows;
-            var properties = new MaterialPropertyBlock();
-            source.GetPropertyBlock(properties);
-            target.SetPropertyBlock(properties);
-        }
-
-        // Select only animation data for our inert render hierarchy.
-        // Never attach the native Animator controller or its state behaviours.
-        internal static AnimationClip FindClip(GameObject prefab, string fragment)
-        {
-            if (!prefab) return null;
-            var animator = prefab.GetComponentInChildren<Animator>(true);
-            if (!animator || !animator.runtimeAnimatorController) return null;
-            return animator.runtimeAnimatorController.animationClips.FirstOrDefault(c =>
-                c && c.name.IndexOf(fragment, StringComparison.OrdinalIgnoreCase) >= 0);
-        }
-
-        internal static void Pose(GameObject visual, AnimationClip clip, float elapsed)
-        {
-            if (!visual || !clip) return;
-            var animator = visual.GetComponent<OdinLocalAnimator>();
-            if (animator) animator.Pose(clip, elapsed);
+            if (!visual) return;
+            foreach (var animator in visual.GetComponentsInChildren<Animator>(false))
+                if (animator.runtimeAnimatorController)
+                    foreach (var parameter in animator.parameters)
+                        if (parameter.type == AnimatorControllerParameterType.Trigger && parameter.name == "talk")
+                            animator.SetTrigger(parameter.nameHash);
         }
     }
 }
