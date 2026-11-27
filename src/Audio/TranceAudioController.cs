@@ -86,7 +86,7 @@ namespace ReddeqsUtilitySorcery.Audio
             worldBlend = Mathf.MoveTowards(worldBlend, trance ? 1f : 0f, step);
             DuckWorld(audio ? audio.m_masterMixer : null, Mathf.SmoothStep(0f, 1f, worldBlend));
             musicGain = Mathf.MoveTowards(musicGain, MusicTarget(trance, awakening, musicVolume.Value), step);
-            DuckMusic(Mathf.SmoothStep(0f, 1f, musicGain));
+            DuckMusic(musicGain);
             if (blend == 0 && source.isPlaying) source.Stop();
             if (reportPlayback && Time.unscaledTime >= reportAt)
             {
