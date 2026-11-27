@@ -115,6 +115,16 @@ internal static class OdinEncounterChecks
             && !OdinSpectralPresence.ValidPoseBounds(new UnityEngine.Vector3(1f,2f,1f),
                 new UnityEngine.Vector3(15f,0f,0f),new UnityEngine.Vector3(1f,2f,1f)),
             "spectral proxy rejects giant or displaced baked geometry");
+        var skinBounds=new UnityEngine.Bounds(new UnityEngine.Vector3(0f,1f,0f),
+            new UnityEngine.Vector3(1f,2f,1f));
+        check(OdinSpectralPresence.PoseScore(skinBounds,skinBounds,skinBounds.center)==0f
+            && float.IsPositiveInfinity(OdinSpectralPresence.PoseScore(
+                new UnityEngine.Bounds(skinBounds.center,new UnityEngine.Vector3(100f,200f,100f)),skinBounds,skinBounds.center)),
+            "skinned proxy matrix selection accepts actor-sized poses and rejects giant geometry");
+        check(OdinSpectralPresence.CompletePose(true,2,2,1,1)
+            && !OdinSpectralPresence.CompletePose(true,2,1,1,0)
+            && !OdinSpectralPresence.CompletePose(true,1,1,0,0),
+            "spectral glitches never animate a staff without the skinned body");
         int grants = 0;
         bool Grant() { grants++; return true; }
         check(OdinAwakeningEncounter.CompleteGrant(true, true, Grant) && grants == 0,

@@ -40,7 +40,11 @@ namespace ReddeqsUtilitySorcery.Progression
         private Vector3 slipDirection;
         private Transform echoRoot, slipRoot;
         private readonly Dictionary<Renderer,bool> suppressedRenderers=new Dictionary<Renderer,bool>();
-        private bool invalidPoseLogged;
+        private bool invalidPoseLogged, validSkinLogged;
+        private bool completePose;
+        private readonly List<Vector3> poseVertices=new List<Vector3>();
+        private readonly List<Vector3> poseNormals=new List<Vector3>();
+        private readonly List<Vector4> poseTangents=new List<Vector4>();
         // A phantom must remain within the size and position of the real actor.
         // Fail closed rather than rendering a rig with an incorrect scale.
         internal static bool ValidPoseBounds(Vector3 size,Vector3 centerDelta,Vector3 sourceSize)
@@ -50,6 +54,24 @@ namespace ReddeqsUtilitySorcery.Progression
             return largest>.001f && largest<=Mathf.Min(6f,Mathf.Max(.25f,sourceLargest*1.6f))
                 && centerDelta.sqrMagnitude<=Mathf.Max(.25f,sourceLargest*.5f)*Mathf.Max(.25f,sourceLargest*.5f);
         }
+        // The native renderer bounds can include generous animation padding.
+        // Match the actual baked pose against the actor as well as the renderer.
+        internal static float PoseScore(Bounds actual,Bounds expected,Vector3 actorCenter)
+        {
+            float largest=Mathf.Max(actual.size.x,Mathf.Max(actual.size.y,actual.size.z));
+            if(float.IsNaN(largest) || float.IsInfinity(largest) || largest<.001f || largest>6f
+                || (actual.center-actorCenter).sqrMagnitude>9f) return float.PositiveInfinity;
+            float reference=Mathf.Max(expected.size.x,Mathf.Max(expected.size.y,expected.size.z));
+            if(reference>.001f && reference<=6f && (expected.center-actorCenter).sqrMagnitude<=9f)
+                return (actual.center-expected.center).magnitude/Mathf.Max(.25f,reference)
+                    + Mathf.Abs(Mathf.Log(largest/reference));
+            // If authored bounds are invalid, prefer a humanoid-sized pose.
+            return (actual.center-actorCenter).magnitude+Mathf.Abs(Mathf.Log(largest/1.8f));
+        }
+
+        internal static bool CompletePose(bool hasSkin,int visible,int valid,int visibleSkins,int validSkins)
+            => visible>0 && visible==valid && (!hasSkin || (visibleSkins>0 && visibleSkins==validSkins));
+
         private float slipYaw;
         private const float EchoLifetime=.30f;
         internal const int DepartureShadowCount=7;
@@ -332,6 +354,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private void SetDisplacedBody(Vector3 offset,Quaternion rotation,bool active)
         {
             if(!slipRoot) return;
+            active=active && completePose;
             slipRoot.localPosition=offset; slipRoot.localRotation=rotation;
             foreach(var body in bodies)
             {
@@ -356,39 +379,123 @@ namespace ReddeqsUtilitySorcery.Progression
             return new Bounds(c,extent*2f);
         }
 
+        private bool BakeSkinInActorSpace(SkinnedMeshRenderer skin,Body body)
+        {
+            var mesh=body.Snapshot;
+            var expected=skin.bounds;
+            var actorCenter=transform.position+Vector3.up;
+            // BakeMesh differs in how the renderer/rig scale is represented.
+            // Compare explicit scale-free and scale-inclusive bakes in world
+            // space, then put the chosen vertices directly in actor space.
+            // No lossyScale decomposition on the resulting skinned proxy.
+            var t=skin.transform;
+            var noScale=Matrix4x4.TRS(t.position,t.rotation,Vector3.one);
+            var candidates=new List<Matrix4x4>
+            {
+                skin.localToWorldMatrix,t.localToWorldMatrix,noScale,
+                transform.localToWorldMatrix
+            };
+            if(skin.rootBone)
+            {
+                var bone=skin.rootBone;
+                candidates.Add(bone.localToWorldMatrix);
+                candidates.Add(Matrix4x4.TRS(bone.position,bone.rotation,Vector3.one));
+            }
+            float best=float.PositiveInfinity;
+            Matrix4x4 bestWorld=Matrix4x4.identity;
+            bool bestUseScale=false;
+            for(int pass=0;pass<2;pass++)
+            {
+                bool useScale=pass==1;
+                skin.BakeMesh(mesh,useScale);
+                mesh.RecalculateBounds();
+                foreach(var world in candidates)
+                {
+                    float score=PoseScore(WorldBounds(mesh.bounds,world),expected,actorCenter);
+                    if(score<best)
+                    { best=score; bestWorld=world; bestUseScale=useScale; }
+                }
+            }
+            if(float.IsInfinity(best) || float.IsNaN(best)) return false;
+            skin.BakeMesh(mesh,bestUseScale);
+            var matrix=transform.worldToLocalMatrix*bestWorld;
+            var normalMatrix=matrix.inverse.transpose;
+            mesh.GetVertices(poseVertices);
+            mesh.GetNormals(poseNormals);
+            mesh.GetTangents(poseTangents);
+            for(int i=0;i<poseVertices.Count;i++)
+                poseVertices[i]=matrix.MultiplyPoint3x4(poseVertices[i]);
+            for(int i=0;i<poseNormals.Count;i++)
+                poseNormals[i]=normalMatrix.MultiplyVector(poseNormals[i]).normalized;
+            for(int i=0;i<poseTangents.Count;i++)
+            {
+                var tangent=poseTangents[i];
+                var v=matrix.MultiplyVector(new Vector3(tangent.x,tangent.y,tangent.z)).normalized;
+                poseTangents[i]=new Vector4(v.x,v.y,v.z,tangent.w*(matrix.determinant<0f?-1f:1f));
+            }
+            mesh.SetVertices(poseVertices);
+            if(poseNormals.Count==poseVertices.Count) mesh.SetNormals(poseNormals);
+            if(poseTangents.Count==poseVertices.Count) mesh.SetTangents(poseTangents);
+            mesh.RecalculateBounds();
+            body.EchoTransform.localPosition=Vector3.zero;
+            body.EchoTransform.localRotation=Quaternion.identity;
+            body.EchoTransform.localScale=Vector3.one;
+            var actual=WorldBounds(mesh.bounds,transform.localToWorldMatrix);
+            if(float.IsInfinity(PoseScore(actual,expected,actorCenter))) return false;
+            if(!validSkinLogged)
+            {
+                validSkinLogged=true;
+                log?.LogInfo("[OdinRitual] Skinned spectral pose accepted: "+skin.name+
+                    "; bakeScale="+bestUseScale+"; bounds="+actual.size+
+                    "; original="+expected.size+"; score="+best.ToString("F3"));
+            }
+            return true;
+        }
+
         private void CaptureEcho(float intensity)
         {
             SetDisplacedBody(Vector3.zero,Quaternion.identity,false);
+            completePose=false;
             echoRoot.gameObject.SetActive(false);
             echoRoot.localPosition=Vector3.zero; echoRoot.localRotation=Quaternion.identity;
+            bool hasSkin=false;
+            int visible=0,valid=0,visibleSkins=0,validSkins=0;
             foreach(var body in bodies)
             {
                 body.PoseValid=false;
                 body.EchoRenderer.enabled=false;
                 var renderer=body.Renderer;
+                if(renderer is SkinnedMeshRenderer) hasSkin=true;
                 if(!renderer || !renderer.gameObject.activeInHierarchy || !renderer.enabled || renderer.forceRenderingOff) continue;
-                // Explicitly exclude the source transform scale from the bake;
-                // it is applied exactly once by the proxy's transform.
+                visible++;
+                bool accepted;
                 if(renderer is SkinnedMeshRenderer skin && body.Snapshot)
-                    skin.BakeMesh(body.Snapshot,false);
-                var t=renderer.transform;
-                body.EchoTransform.SetPositionAndRotation(t.position,t.rotation);
-                var scale=t.lossyScale; var parentScale=echoRoot.lossyScale;
-                body.EchoTransform.localScale=new Vector3(
-                    scale.x/Mathf.Max(.0001f,Mathf.Abs(parentScale.x)),
-                    scale.y/Mathf.Max(.0001f,Mathf.Abs(parentScale.y)),
-                    scale.z/Mathf.Max(.0001f,Mathf.Abs(parentScale.z)));
-                var mesh=body.EchoTransform.GetComponent<MeshFilter>().sharedMesh;
-                if(!mesh) continue;
-                var actual=WorldBounds(mesh.bounds,body.EchoTransform.localToWorldMatrix);
-                var expected=renderer.bounds;
-                if(!ValidPoseBounds(actual.size,actual.center-expected.center,expected.size))
+                {
+                    visibleSkins++;
+                    accepted=BakeSkinInActorSpace(skin,body);
+                    if(accepted) validSkins++;
+                }
+                else
+                {
+                    var t=renderer.transform;
+                    body.EchoTransform.SetPositionAndRotation(t.position,t.rotation);
+                    var scale=t.lossyScale; var parentScale=echoRoot.lossyScale;
+                    body.EchoTransform.localScale=new Vector3(
+                        scale.x/Mathf.Max(.0001f,Mathf.Abs(parentScale.x)),
+                        scale.y/Mathf.Max(.0001f,Mathf.Abs(parentScale.y)),
+                        scale.z/Mathf.Max(.0001f,Mathf.Abs(parentScale.z)));
+                    var mesh=body.EchoTransform.GetComponent<MeshFilter>().sharedMesh;
+                    var expected=renderer.bounds;
+                    accepted=mesh && ValidPoseBounds(WorldBounds(mesh.bounds,body.EchoTransform.localToWorldMatrix).size,
+                        WorldBounds(mesh.bounds,body.EchoTransform.localToWorldMatrix).center-expected.center,expected.size);
+                }
+                if(!accepted)
                 {
                     if(!invalidPoseLogged)
                     {
                         invalidPoseLogged=true;
-                        log?.LogWarning("[OdinRitual] Skipping oversized/misaligned spectral pose: "+renderer.name+
-                            "; actual="+actual.size+"; original="+expected.size);
+                        log?.LogWarning("[OdinRitual] Rejecting incomplete spectral pose: "+renderer.name+
+                            "; skin="+(renderer is SkinnedMeshRenderer)+"; original="+renderer.bounds.size);
                     }
                     continue;
                 }
@@ -397,6 +504,15 @@ namespace ReddeqsUtilitySorcery.Progression
                 body.SlipTransform.localScale=body.EchoTransform.localScale;
                 body.PoseValid=true;
                 body.EchoRenderer.enabled=true;
+                valid++;
+            }
+            completePose=CompletePose(hasSkin,visible,valid,visibleSkins,validSkins);
+            if(!completePose)
+            {
+                // An incomplete snapshot must not produce an animated staff
+                // alongside an unmoving body.
+                foreach(var body in bodies) body.EchoRenderer.enabled=false;
+                return;
             }
             echoRoot.localPosition=slipDirection*(.12f+.32f*intensity);
             echoRoot.localRotation=Quaternion.Euler(0f,-slipYaw*intensity,0f);
@@ -463,7 +579,7 @@ namespace ReddeqsUtilitySorcery.Progression
                         renderer.transform.localPosition=pose.localPosition;
                         renderer.transform.localRotation=pose.localRotation;
                         renderer.transform.localScale=pose.localScale;
-                        renderer.enabled=bodies[j].EchoRenderer.enabled;
+                        renderer.enabled=completePose && bodies[j].EchoRenderer.enabled;
                     }
                     shadow.Root.gameObject.SetActive(true);
                 }
