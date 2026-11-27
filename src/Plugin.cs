@@ -41,6 +41,7 @@ namespace ReddeqsUtilitySorcery
         private OffensiveShiftBuffService offensiveBuff;
         private SorceryAwakeningService awakening;
         private OdinAwakeningEncounter odinEncounter;
+        private OdinCircleNetwork odinCircles;
         private Concentration.ConcentrationService concentration;
         private SorceryDust sorceryDust;
         private SorceryUI sorceryUI;
@@ -172,6 +173,8 @@ namespace ReddeqsUtilitySorcery
                     bearDebug = gameObject.AddComponent<RunicBearDebug>();
                     bearDebug.Initialize(config, runicBear);
                 }
+                odinCircles = gameObject.AddComponent<OdinCircleNetwork>();
+                odinCircles.Initialize(Logger);
                 progressionDebug = gameObject.AddComponent<ProgressionDebugNetwork>();
                 progressionDebug.Initialize(config, progressionService, Logger);
                 CommandManager.Instance.AddConsoleCommand(new DebugSkillCommand(skills, Logger, progression, progressionService,
@@ -200,7 +203,7 @@ namespace ReddeqsUtilitySorcery
                     input = gameObject.AddComponent<SorceryInput>();
                     input.Initialize(config, abilities, skills, awakening, progression, sorceryUI, Logger);
                     odinEncounter = gameObject.AddComponent<OdinAwakeningEncounter>();
-                    odinEncounter.Initialize(awakening, config, Logger);
+                    odinEncounter.Initialize(awakening, config, odinCircles, Logger);
                 }
                 sorceryDust = new SorceryDust(Logger);
                 configReload = new ConfigReloadService(Config, Logger, changed =>
@@ -234,6 +237,7 @@ namespace ReddeqsUtilitySorcery
         {
             configReload?.Dispose();
             if (odinEncounter) { odinEncounter.enabled = false; Destroy(odinEncounter); odinEncounter = null; }
+            if (odinCircles) { odinCircles.enabled = false; Destroy(odinCircles); odinCircles = null; }
             if (input)
             {
                 input.enabled = false;

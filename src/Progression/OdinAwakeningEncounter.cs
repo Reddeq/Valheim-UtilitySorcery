@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Collections.Generic;
 using BepInEx.Logging;
 using Jotunn.Managers;
 using ReddeqsUtilitySorcery.Core;
@@ -10,17 +11,22 @@ using UnityEngine.UI;
 
 namespace ReddeqsUtilitySorcery.Progression
 {
-    // One instance on the graphical client; not a network prefab, no RPC, no
+    // One instance on the graphical client; not a network prefab, no actor RPC, no
     // shared quest state. Only the local character's permanent Mark is published.
     internal sealed class OdinAwakeningEncounter : MonoBehaviour
     {
         private const float RetrySeconds = 12f, Approach = 3.5f, TouchDistance = 3f, AbandonDistance = 65f;
-        private const float FlightSeconds = 2.4f, EncounterTimeout = 240f;
+        private const float FlightSeconds = 2.4f, EncounterTimeout = 120f;
         private static readonly int Ground = LayerMask.GetMask("terrain");
         private static readonly int Obstacles = LayerMask.GetMask("terrain", "static_solid", "piece", "Default");
         internal static OdinAwakeningEncounter Current { get; private set; }
         private SorceryAwakeningService awakening;
         private ModConfig config;
+        private OdinCircleNetwork circles;
+        private readonly List<Vector3> excluded = new List<Vector3>();
+        private Vector3 circle;
+        private bool hasCircle;
+        private float exclusionUntil;
         private ManualLogSource log;
         private Player owner;
         private long world;
@@ -34,8 +40,8 @@ namespace ReddeqsUtilitySorcery.Progression
         private float activeSeconds, lastSaved, retry, age, flight, animationTime, flashTime, tutorialTime;
         private bool flying, tutorial, warned;
 
-        internal void Initialize(SorceryAwakeningService service, ModConfig settings, ManualLogSource logger)
-        { awakening = service; config = settings; log = logger; Current = this; }
+        internal void Initialize(SorceryAwakeningService service, ModConfig settings, OdinCircleNetwork locator, ManualLogSource logger)
+        { awakening = service; config = settings; circles = locator; log = logger; Current = this; }
 
         private static bool Valid(Player player) => PlayerAuthority.IsLocalOwner(player)
             && PlayerAuthority.IsWorldReady && ZNet.instance && ZNetScene.instance
@@ -58,7 +64,7 @@ namespace ReddeqsUtilitySorcery.Progression
             if (owner != player || world != uid)
             {
                 ResetCharacter();
-                owner = player; world = uid; journey = new OdinAwakeningJourney(3);
+                owner = player; world = uid; journey = new OdinAwakeningJourney();
                 if (player.m_customData.TryGetValue(SorcerySaveKeys.AwakeningTime, out var saved)
                     && float.TryParse(saved, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
                     && !float.IsNaN(seconds) && !float.IsInfinity(seconds) && seconds >= 0)
@@ -100,7 +106,7 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 age += dt;
                 if (!actor || age > EncounterTimeout || Vector3.Distance(player.transform.position, landing) > AbandonDistance)
-                { CancelEncounter(); return; }
+                { RejectCircle(); return; }
             }
             if (!Ready(player)) { ClearHint(); return; }
             if (!CanStartAt(player)) { ClearHint(); return; }
@@ -109,16 +115,28 @@ namespace ReddeqsUtilitySorcery.Progression
             retry = Mathf.Max(0, retry - dt);
             if (journey.Phase == OdinAwakeningPhase.Waiting)
             {
-                if (activeSeconds < config.AwakeningDelaySeconds.Value || retry > 0) return;
+                if (activeSeconds < config.AwakeningDelaySeconds.Value) return;
+                if (!hasCircle && circles.TryTake(player, out var found, out var destination))
+                {
+                    if (!found) { retry = 30f; return; }
+                    circle = destination; hasCircle = true; retry = 0;
+                }
+                if (retry > 0) return;
                 retry = RetrySeconds;
-                if (!PreparePrefabs() || !TryLanding(player, player.transform.forward, 10f, out var spot)) return;
+                if (!PreparePrefabs()) return;
+                if (!hasCircle)
+                {
+                    if (Time.realtimeSinceStartup >= exclusionUntil) excluded.Clear();
+                    circles.Request(player, excluded); return;
+                }
+                if (!TryRouteLanding(player, out var spot)) { RejectCircle(); return; }
                 actor = OdinLocalVisual.Create(ravenPrefab, "PrivateGuidingRaven", spot,
                     Face(spot, player.transform.position));
                 if (!actor) return;
                 landing = spot;
                 if (!journey.TryBegin()) { ClearActor(); return; }
                 age = 0;
-                flightStart = spot + Vector3.up * 5f - player.transform.forward * 3f;
+                flightStart = player.transform.position + Vector3.up * 5f;
                 actor.transform.position = flightStart;
                 flight = 0; flying = true;
                 SetHint(SorceryLocalization.Translate(SorceryLocalizationKeys.Messages.OdinFollow));
@@ -142,20 +160,20 @@ namespace ReddeqsUtilitySorcery.Progression
                 }
                 PoseActor(dt, ravenIdle);
                 if (Vector3.Distance(player.transform.position, landing) > Approach) return;
-                var forward = landing - player.transform.position;
-                if (forward.sqrMagnitude < 0.1f) forward = player.transform.forward;
-                if (!TryLanding(player, forward, 13f, out var next))
-                { CancelEncounter(); return; }
-                if (!journey.TryApproachRaven()) return;
-                if (journey.Phase == OdinAwakeningPhase.Odin)
+                age = 0;
+                if (OdinCircleSelection.Arrived(player.transform.position, circle))
                 {
+                    if (!TryCircleCenter(player, out var center)) { RejectCircle(); return; }
+                    if (!journey.TryApproachRaven(true)) return;
                     ClearActor();
-                    actor = OdinLocalVisual.Create(odinPrefab, "PrivateOdin", next, Face(next, player.transform.position));
-                    if (!actor) { CancelEncounter(); return; }
-                    landing = next; animationTime = 0;
+                    actor = OdinLocalVisual.Create(odinPrefab, "PrivateOdin", center, Face(center, player.transform.position));
+                    if (!actor) { RejectCircle(); return; }
+                    landing = center; animationTime = 0;
                     ClearHint();
                     return;
                 }
+                if (!TryRouteLanding(player, out var next)) { RejectCircle(); return; }
+                if (!journey.TryApproachRaven()) return;
                 flightStart = actor.transform.position; landing = next; flight = 0; flying = true;
                 ClearHint();
                 return;
@@ -167,6 +185,66 @@ namespace ReddeqsUtilitySorcery.Progression
                     SetHint(SorceryLocalization.Translate(SorceryLocalizationKeys.Messages.OdinTouch));
                 else ClearHint();
             }
+        }
+
+        private bool TryRouteLanding(Player player, out Vector3 next)
+        {
+            next = default;
+            var origin = player.transform.position;
+            var distance = OdinCircleSelection.Distance(origin, circle);
+            if (distance <= OdinCircleSelection.ArrivalDistance)
+                return TryLanding(player, circle - origin, 3f, out next);
+            // Long journeys use any number of short, forward-progressing stops.
+            var direction = circle - origin;
+            foreach (var step in new[] { Mathf.Min(16f, distance - 5f), Mathf.Min(9f, distance - 4f), 5f })
+                if (TryLanding(player, direction, step, out var candidate)
+                    && OdinCircleSelection.Advances(origin, candidate, circle))
+                { next = candidate; return true; }
+            return false;
+        }
+
+        private bool TryCircleCenter(Player player, out Vector3 center)
+        {
+            center = default;
+            if (!hasCircle || !OdinCircleSelection.Arrived(player.transform.position, circle)
+                || !ZNetScene.instance.IsAreaReady(circle)) return false;
+            // Keep Odin at the actual location center, not a random point near it.
+            var probe = new Vector3(circle.x, player.transform.position.y + 8f, circle.z);
+            if (!Physics.Raycast(probe, Vector3.down, out var hit, 18f, Ground, QueryTriggerInteraction.Ignore)
+                || hit.normal.y < 0.82f || hit.point.y < Floating.GetLiquidLevel(hit.point, 1) + 0.35f
+                || Physics.CheckCapsule(hit.point + Vector3.up * 0.5f, hit.point + Vector3.up * 1.8f,
+                    0.4f, Obstacles, QueryTriggerInteraction.Ignore)
+                || Physics.CheckSphere(hit.point + Vector3.up, 5f, LayerMask.GetMask("piece"), QueryTriggerInteraction.Ignore)
+                || Physics.Linecast(player.transform.position + Vector3.up, hit.point + Vector3.up, Obstacles, QueryTriggerInteraction.Ignore))
+                return false;
+            // Require surviving natural upright stones around the location. A cleared
+            // or entirely built-over circle is not a suitable ceremonial site.
+            var pillars = new HashSet<Collider>();
+            for (int i = 0; i < 32; i++)
+            {
+                var offset = Quaternion.Euler(0, i * 11.25f, 0) * Vector3.forward;
+                foreach (var radius in new[] { 4f, 6f, 8f, 10f, 12f, 14f })
+                {
+                    var p = hit.point + offset * radius;
+                    if (Physics.Raycast(p + Vector3.up * 9f, Vector3.down, out var top, 7f,
+                        LayerMask.GetMask("static_solid"), QueryTriggerInteraction.Ignore)
+                        && top.point.y > hit.point.y + 2f && top.normal.y > 0.2f
+                        && !top.collider.GetComponentInParent<Piece>())
+                        pillars.Add(top.collider);
+                }
+            }
+            if (pillars.Count < 3) return false;
+            center = hit.point; return true;
+        }
+
+        private void RejectCircle()
+        {
+            if (hasCircle)
+            {
+                if (excluded.Count >= OdinCircleSelection.MaximumExcluded) excluded.RemoveAt(0);
+                excluded.Add(circle); exclusionUntil = Time.realtimeSinceStartup + 300f;
+            }
+            CancelEncounter();
         }
 
         private static bool CanStartAt(Player player)
@@ -316,11 +394,13 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         private void CancelEncounter()
         {
+            circles?.Cancel(); hasCircle = false;
             ClearActor(); ClearHint(); journey?.Reset(); age = 0; retry = RetrySeconds;
         }
         private void ResetCharacter()
         {
             if (owner) SaveTime();
+            circles?.Cancel(); hasCircle = false; excluded.Clear(); exclusionUntil = 0;
             ClearActor(); ClearHint();
             if (flash) flash.color = Color.clear;
             owner = null; world = 0; journey = null;

@@ -35,6 +35,11 @@ namespace ReddeqsUtilitySorcery.Core
             public const string Request = "reddeq.utilitysorcery.rpc.telekinesis.request.v1";
             public const string Reply = "reddeq.utilitysorcery.rpc.telekinesis.reply.v1";
         }
+        public static class OdinCircle
+        {
+            public const string Request = "reddeq.utilitysorcery.rpc.odin_circle.request.v1";
+            public const string Reply = "reddeq.utilitysorcery.rpc.odin_circle.reply.v1";
+        }
         public static class ProgressionDebug
         {
             public const string Request = "reddeq.utilitysorcery.rpc.progression_debug.request.v1";

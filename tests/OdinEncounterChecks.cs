@@ -7,10 +7,10 @@ internal static class OdinEncounterChecks
 {
     internal static void Run(Action<bool, string> check)
     {
-        var a = new OdinAwakeningJourney(3);
-        var b = new OdinAwakeningJourney(3);
+        var a = new OdinAwakeningJourney();
+        var b = new OdinAwakeningJourney();
         a.TryBegin(); b.TryBegin();
-        a.TryApproachRaven(); a.TryApproachRaven(); a.TryApproachRaven();
+        a.TryApproachRaven(); a.TryApproachRaven(); a.TryApproachRaven(true);
         check(a.Phase == OdinAwakeningPhase.Odin && b.Phase == OdinAwakeningPhase.Raven && b.Approaches == 0,
             "Odin encounter: local player journeys have independent state");
         var first = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
@@ -19,6 +19,17 @@ internal static class OdinEncounterChecks
             && first.FirstAwakeningCompleted && !second.FirstAwakeningCompleted
             && !b.TryTouchOdin(() => SorceryProgression.AwakenFromOdin(second)),
             "Odin encounter: one journey cannot grant another player's Mark");
+        var origin = UnityEngine.Vector3.zero;
+        var close = new UnityEngine.Vector3(50, 30, 0);
+        var far = new UnityEngine.Vector3(120, 30, 0);
+        check(OdinCircleSelection.Select(origin, new[] { far, close }, Array.Empty<UnityEngine.Vector3>(),
+            _ => true, out var selected) && selected == close, "circle selection prefers nearest eligible location");
+        check(OdinCircleSelection.Select(origin, new[] { close, far }, new[] { close },
+            _ => true, out selected) && selected == far, "blocked circle is excluded from subsequent selection");
+        check(!OdinCircleSelection.DryRoute(origin, far, 20, p => p.x > 45 && p.x < 75 ? 10 : 30),
+            "circle selection rejects a sampled water crossing");
+        check(OdinCircleSelection.Advances(origin, close, far) && !OdinCircleSelection.Advances(close, origin, far)
+            && !OdinCircleSelection.Arrived(origin, close), "route stops progress toward the actual destination");
         using var module = ModuleDefinition.ReadModule(typeof(OdinAwakeningJourney).Assembly.Location);
         var types = module.GetTypes().Where(t => t.Name == "OdinLocalVisual" || t.Name == "OdinAwakeningEncounter").ToArray();
         var calls = types.SelectMany(t => t.Methods).Where(m => m.HasBody)

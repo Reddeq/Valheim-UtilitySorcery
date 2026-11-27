@@ -27,19 +27,20 @@ internal static class PermanentMarkChecks
         check(!SorceryProgression.AwakenFromOdin(chosen) && chosen.slots.Count == 1
             && chosen.learnedAbilities.Count == 1 && chosen.TranceUnlocked,
             "Odin grant survives serialization and cannot be repeated");
-        var journey = new OdinAwakeningJourney(3);
+        var journey = new OdinAwakeningJourney();
         check(!journey.TryTouchOdin(() => true) && !journey.TryApproachRaven(),
             "awakening cannot complete before the guiding raven appears");
         check(journey.TryBegin() && !journey.TryBegin() && journey.TryApproachRaven()
             && journey.TryApproachRaven() && journey.Phase == OdinAwakeningPhase.Raven
-            && journey.TryApproachRaven() && journey.Phase == OdinAwakeningPhase.Odin,
-            "three approaches lead to Odin once");
+            && journey.TryApproachRaven() && journey.Phase == OdinAwakeningPhase.Raven
+            && journey.TryApproachRaven(true) && journey.Phase == OdinAwakeningPhase.Odin,
+            "ordinary approaches never reveal Odin until the circle is reached");
         check(!journey.TryTouchOdin(() => false) && journey.Phase == OdinAwakeningPhase.Odin,
             "failed save does not consume Odin encounter");
         check(journey.TryTouchOdin(() => true) && !journey.TryTouchOdin(() => true)
             && journey.Phase == OdinAwakeningPhase.Completed,
             "successful touch completes the encounter exactly once");
-        var interrupted = new OdinAwakeningJourney(3);
+        var interrupted = new OdinAwakeningJourney();
         interrupted.TryBegin(); interrupted.TryApproachRaven(); interrupted.Reset();
         check(interrupted.Phase == OdinAwakeningPhase.Waiting && interrupted.Approaches == 0
             && interrupted.TryBegin(), "interrupted encounters can restart");

@@ -8,15 +8,9 @@ namespace ReddeqsUtilitySorcery.Progression
     // positions, proximity, player ownership and safety before advancing each stage.
     internal sealed class OdinAwakeningJourney
     {
-        private readonly int requiredApproaches;
         internal OdinAwakeningPhase Phase { get; private set; }
         internal int Approaches { get; private set; }
 
-        internal OdinAwakeningJourney(int requiredApproaches)
-        {
-            if (requiredApproaches < 1) throw new ArgumentOutOfRangeException(nameof(requiredApproaches));
-            this.requiredApproaches = requiredApproaches;
-        }
 
         internal bool TryBegin()
         {
@@ -25,11 +19,11 @@ namespace ReddeqsUtilitySorcery.Progression
             return true;
         }
 
-        internal bool TryApproachRaven()
+        internal bool TryApproachRaven(bool reachedCircle = false)
         {
             if (Phase != OdinAwakeningPhase.Raven) return false;
             Approaches++;
-            if (Approaches >= requiredApproaches) Phase = OdinAwakeningPhase.Odin;
+            if (reachedCircle) Phase = OdinAwakeningPhase.Odin;
             return true;
         }
 
