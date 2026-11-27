@@ -35,7 +35,10 @@ namespace ReddeqsUtilitySorcery.Effects
         private Mesh resolvedMesh;
         private float calibratedHeight, calibratedSpacing, calibratedForward;
         private bool calibrated, reportedVisible;
-        private const float FaceClearance=.012f;
+        // Keep the glow just outside the eyelid surface, not floating
+        // in front of it. All distances are in world metres.
+        internal const float FaceClearance=.003f, EyeBoneClearance=.012f;
+        internal static float FallbackDepth(float configuredDepth) => Math.Max(.145f,configuredDepth);
         private float blend, nextResolve;
         private bool warned, unavailable, reportedFacing;
 
@@ -127,7 +130,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 if(!calibrated || calibratedHeight!=eyeHeight.Value || calibratedSpacing!=eyeSpacing.Value
                     || calibratedForward!=eyeForward.Value)
                     CalibrateFace(forward,up,right);
-                var center=head.position+up*eyeHeight.Value+forward*Mathf.Max(.17f,eyeForward.Value);
+                var center=head.position+up*eyeHeight.Value+forward*FallbackDepth(eyeForward.Value);
                 var rotation=Quaternion.LookRotation(forward,up);
                 material.color=new Color(1f,1f,1f,eased*pulse*visibility);
                 for(int i=0;i<2;i++)
@@ -135,7 +138,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     var eye=i==0?leftEye:rightEye;
                     float sign=i==0?-1f:1f;
                     var point=surfaceValid[i]?head.TransformPoint(surfaceAnchors[i])
-                        :eye?eye.position+forward*.028f:center+right*(eyeSpacing.Value*sign);
+                        :eye?eye.position+forward*EyeBoneClearance:center+right*(eyeSpacing.Value*sign);
                     var renderer=renderers[i];
                     int layer=body.gameObject.layer;
                     renderer.gameObject.layer=(camera.cullingMask & (1<<layer))!=0?layer:0;
@@ -268,7 +271,8 @@ namespace ReddeqsUtilitySorcery.Effects
             catch(Exception error)
             { log?.LogWarning("[ClairvoyanceEyes] Surface probe: "+error.Message); }
             log?.LogInfo("[ClairvoyanceEyes] Surface anchors: "+surfaceValid[0]+"/"+surfaceValid[1]+
-                "; fallback forward="+Mathf.Max(.17f,eyeForward.Value).ToString("F3"));
+                "; fallback forward="+FallbackDepth(eyeForward.Value).ToString("F3")+
+                "; clearance="+FaceClearance.ToString("F3"));
         }
 
         private void Build()

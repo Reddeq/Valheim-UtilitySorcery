@@ -23,6 +23,11 @@ internal static class ClairvoyancePerceptionChecks
                 new UnityEngine.Vector3(-1f,-1f,.1f),new UnityEngine.Vector3(1f,-1f,.2f),
                 new UnityEngine.Vector3(0f,1f,.3f),2f,0f,out _),
             "eye surface probe intersects the actual face triangle and rejects misses");
+        check(ClairvoyanceEyesFx.FaceClearance==.003f
+            && ClairvoyanceEyesFx.EyeBoneClearance==.012f
+            && ClairvoyanceEyesFx.FallbackDepth(.115f)==.145f
+            && ClairvoyanceEyesFx.FallbackDepth(.18f)==.18f,
+            "eye glow hugs face geometry and respects larger explicit fallback offsets");
         check(ClairvoyanceEyesFx.EyeSide("Eye_L")==-1
             && ClairvoyanceEyesFx.EyeSide("RightEye")==1
             && ClairvoyanceEyesFx.EyeSide("eyebrow.L")==0
