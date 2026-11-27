@@ -148,6 +148,11 @@ internal static class OdinEncounterChecks
             && OdinRitual.ImpactKick(OdinRitual.GrantAt+.055f)>.5f
             && OdinRitual.ImpactKick(OdinRitual.GrantAt+.4f)==0f,
             "camera impact kick is brief and only follows the grant");
+        check(OdinRavenPresentation.GroundCorrection(10f,10.2f)<-.18f
+            && OdinRavenPresentation.GroundCorrection(10f,9.9f)>.1f
+            && OdinRavenPresentation.GroundCorrection(10f,10f+OdinRavenPresentation.ContactClearance)==0f
+            && OdinRavenPresentation.GroundCorrection(10f,13f)==0f,
+            "private raven grounds its claws to terrain or perch without accepting a displaced pose");
         int grants = 0;
         bool Grant() { grants++; return true; }
         check(OdinAwakeningEncounter.CompleteGrant(true, true, Grant) && grants == 0,

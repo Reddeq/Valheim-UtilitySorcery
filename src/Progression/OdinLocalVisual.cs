@@ -142,7 +142,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (isRaven)
                 {
                     AnchorRavenBody(clone);
-                    clone.GetComponent<OdinRavenPresentation>().CaptureAnchor();
+                    clone.GetComponent<OdinRavenPresentation>().CaptureAnchor(position);
                 }
                 Debug.Log("[AwakeningPath] Native " + name + " body meshes revealed=" + bodyMeshes.Length
                     + "; active=" + clone.GetComponentsInChildren<Renderer>(false).Count(r => r.enabled && IsBodyMesh(r)));

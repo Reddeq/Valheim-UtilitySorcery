@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Progression
@@ -21,11 +22,30 @@ namespace ReddeqsUtilitySorcery.Progression
         private Vector3 bodyCenter;
         private bool captured;
         private int badFrames;
+        private Vector3 landingSurface;
+        private Mesh contactMesh;
+        private readonly List<Vector3> contactVertices=new List<Vector3>();
+        private readonly float[] contactSamples=new float[3];
+        private int contactCount, contactAttempts;
+        private float contactAge, nextContact=.55f, targetRootY;
+        private bool grounded, contactFinished;
+        internal const float ContactClearance=.012f, MaxGroundCorrection=.85f;
+
+        // Both normal terrain landings and the ceremonial stone perch supply
+        // a real collider hit. Adjust the private model pivot, not the route.
+        internal static float GroundCorrection(float surfaceY,float footY)
+        {
+            float delta=surfaceY+ContactClearance-footY;
+            if(float.IsNaN(delta) || float.IsInfinity(delta) || Mathf.Abs(delta)>MaxGroundCorrection) return 0f;
+            return Mathf.Abs(delta)<.008f?0f:delta;
+        }
 
         // Capture the working local rig pose AFTER the actor has been placed
         // at its destination, before the next Animator evaluation.
-        internal void CaptureAnchor()
+        internal void CaptureAnchor(Vector3 surface)
         {
+            landingSurface=surface;
+            targetRootY=transform.position.y;
             rig = GetComponentsInChildren<Transform>(true).Where(t => t != transform).ToArray();
             positions = rig.Select(t => t.localPosition).ToArray();
             rotations = rig.Select(t => t.localRotation).ToArray();
@@ -127,6 +147,101 @@ namespace ReddeqsUtilitySorcery.Progression
             }
         }
 
+        // Skinned renderer bounds are authored for animation culling and
+        // often extend below the claws. Measure the actual current mesh.
+        private bool TryContactHeight(out float footY)
+        {
+            footY=float.PositiveInfinity;
+            bool found=false;
+            foreach(var renderer in bodies)
+            {
+                if(!renderer || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
+                try
+                {
+                    Matrix4x4 matrix=renderer.localToWorldMatrix;
+                    if(renderer is SkinnedMeshRenderer skin && skin.sharedMesh)
+                    {
+                        if(!contactMesh) contactMesh=new Mesh { name="Private Hugin contact probe" };
+                        skin.BakeMesh(contactMesh,false);
+                        contactMesh.GetVertices(contactVertices);
+                    }
+                    else if(renderer is MeshRenderer && renderer.GetComponent<MeshFilter>() is MeshFilter filter && filter.sharedMesh)
+                        filter.sharedMesh.GetVertices(contactVertices);
+                    else continue;
+                    if(contactVertices.Count==0) continue;
+                    float low=float.PositiveInfinity, high=float.NegativeInfinity;
+                    float minX=float.PositiveInfinity,maxX=float.NegativeInfinity;
+                    float minZ=float.PositiveInfinity,maxZ=float.NegativeInfinity;
+                    foreach(var vertex in contactVertices)
+                    {
+                        var world=matrix.MultiplyPoint3x4(vertex);
+                        low=Mathf.Min(low,world.y); high=Mathf.Max(high,world.y);
+                        minX=Mathf.Min(minX,world.x); maxX=Mathf.Max(maxX,world.x);
+                        minZ=Mathf.Min(minZ,world.z); maxZ=Mathf.Max(maxZ,world.z);
+                    }
+                    // A hidden or displaced animation pose must not drag the
+                    // bird underground; wait for another settled sample.
+                    float width=Mathf.Max(maxX-minX,maxZ-minZ);
+                    float height=high-low;
+                    if(float.IsNaN(low) || float.IsInfinity(low) || height<.025f
+                        || height>2.5f || width>3f
+                        || Mathf.Abs((minX+maxX)*.5f-landingSurface.x)>1.5f
+                        || Mathf.Abs((minZ+maxZ)*.5f-landingSurface.z)>1.5f
+                        || Mathf.Abs(low-landingSurface.y)>MaxGroundCorrection) continue;
+                    footY=Mathf.Min(footY,low);
+                    found=true;
+                }
+                catch(Exception)
+                {
+                    // Optional local presentation; never invalidate the guide.
+                    // Another selected body/settled pose can supply contact.
+                }
+            }
+            return found;
+        }
+
+        private void UpdateGroundContact()
+        {
+            if(!captured) return;
+            contactAge+=Mathf.Min(Time.deltaTime,.1f);
+            // Give the native teleport-in animation time to place its rig.
+            // Sample only a few times per landing, not a mesh bake every frame.
+            if(!contactFinished && contactAge>=nextContact)
+            {
+                nextContact=contactAge+.16f;
+                contactAttempts++;
+                if(TryContactHeight(out var foot))
+                {
+                    float correction=GroundCorrection(landingSurface.y,foot);
+                    contactSamples[contactCount++]=transform.position.y+correction;
+                    if(contactCount==contactSamples.Length)
+                    {
+                        Array.Sort(contactSamples);
+                        targetRootY=contactSamples[1];
+                        grounded=true; contactFinished=true;
+                        Debug.Log("[AwakeningPath] Raven ground contact: surface="+landingSurface.y.ToString("F3")
+                            +"; feet="+foot.ToString("F3")+"; correction="+(targetRootY-transform.position.y).ToString("F3"));
+                    }
+                }
+                if(contactAttempts>=10 && !contactFinished)
+                {
+                    contactFinished=true;
+                    Debug.LogWarning("[AwakeningPath] Raven ground contact could not be measured; retaining native placement.");
+                }
+            }
+            if(grounded)
+            {
+                var point=transform.position;
+                point.y=Mathf.MoveTowards(point.y,targetRootY,1.2f*Mathf.Min(Time.deltaTime,.1f));
+                transform.position=point;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if(contactMesh) Destroy(contactMesh);
+        }
+
         private void LateUpdate()
         {
             // Animation curves can deactivate a nested mesh even when the
@@ -148,6 +263,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 }
             }
             KeepBodyAtActor();
+            UpdateGroundContact();
         }
     }
 }

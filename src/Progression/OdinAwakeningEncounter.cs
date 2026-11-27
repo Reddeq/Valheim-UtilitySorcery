@@ -307,7 +307,7 @@ namespace ReddeqsUtilitySorcery.Progression
             if (!next) throw new InvalidOperationException("Private raven could not appear at destination.");
             if (departing && previous)
             {
-                OdinRavenTeleportFx.Play(ravenPrefab, previous.transform.position, false, EffectsRoot());
+                OdinRavenTeleportFx.Play(ravenPrefab, landing, false, EffectsRoot());
                 previous.SetActive(false);
                 Destroy(previous);
             }
@@ -367,7 +367,7 @@ namespace ReddeqsUtilitySorcery.Progression
                         pillars.Add(top.collider);
                         float distance = Vector3.Distance(top.point, player.transform.position);
                         if (distance < bestPerchDistance)
-                        { bestPerchDistance = distance; perch = top.point + Vector3.up * 0.05f; }
+                        { bestPerchDistance = distance; perch = top.point; }
                     }
                 }
             }
