@@ -22,8 +22,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private long world;
         private string ticket;
         private Vector3 position;
-        private bool confirmed, announced, claiming;
-        private float nextSample, nextClaim, claimUntil, spawnDeadline, suppressTravelUntil;
+        private bool confirmed, announced, claiming, requestedClaim;
+        private float nextSample, nextClaim, claimUntil, spawnDeadline, suppressTravelUntil, flashAt;
         private int learned;
         private bool dirty = true;
         private SorceryParticles particles;
@@ -112,7 +112,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             {
                 nextSample = now + 1f;
                 network.Heartbeat(player, learned, now >= suppressTravelUntil && !player.IsTeleporting()
-                    && !player.InCutscene() && Input.SorceryInput.AllowsGameplayInput, sight, eligible);
+                    && !player.InCutscene() && Input.SorceryInput.AllowsGameplayInput, sight, eligible, ticket ?? "");
             }
             if (ticket == null) return;
             if (!eligible || OdinCircleSelection.Distance(player.transform.position, position) > 200f)
@@ -128,11 +128,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
             }
             if (confirmed && !announced)
             {
-                announced = true;
+                announced = true; flashAt = now;
                 Play("anomaly_discovered");
                 log.LogInfo("Private hidden anomaly spawned at " + position);
             }
-            visual.Tick(position, confirmed && sight && !claiming);
+            visual.Tick(position, confirmed && sight && !claiming && Vector3.Distance(player.transform.position, position) <= 30f);
             if (claiming)
             {
                 if (now >= claimUntil) claiming = false;
@@ -151,7 +151,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             if (!Valid(owner) || ticket != null) return;
             ticket = id; position = point; spawnDeadline = Time.realtimeSinceStartup + 12f;
-            confirmed = announced = claiming = false;
+            confirmed = announced = claiming = requestedClaim = false;
         }
         private void OnClear(string id) { if (ticket == id) Reset(); }
         private void Reject()
@@ -163,7 +163,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private void Reset()
         {
             visual?.Hide();
-            ticket = null; confirmed = announced = claiming = false;
+            ticket = null; confirmed = announced = claiming = requestedClaim = false;
         }
 
         internal static float Resonance(Player player, float now)
@@ -176,7 +176,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             // Smooth pulse, independent of the selected rune/ability.
             float hz = Mathf.Lerp(.55f, 2.2f, proximity);
             float pulse = .5f + .5f * Mathf.Sin(now * hz * Mathf.PI * 2f);
-            return 1f + pulse * Mathf.Lerp(.4f, .9f, proximity);
+            float flash = Mathf.Clamp01(1f - (Time.realtimeSinceStartup - c.flashAt) / .7f);
+            return 1f + pulse * Mathf.Lerp(.4f, .9f, proximity) + 2.5f * flash * flash;
         }
         internal static bool CapturesInteraction(Player player) => Current && Current.CanInteract(player);
         private bool CanReach(Player player)
@@ -194,7 +195,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             var c = Current;
             if (!c || !c.CanInteract(player)) return false;
-            c.claiming = true; c.claimUntil = Time.realtimeSinceStartup + 6f;
+            c.claiming = c.requestedClaim = true; c.claimUntil = Time.realtimeSinceStartup + 6f;
             c.nextClaim = Time.realtimeSinceStartup + 1f;
             c.PublishSight(player, true);
             c.network.RequestClaim(player, c.ticket);
@@ -202,7 +203,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         }
         private void OnReward(string id, int seed)
         {
-            if (ticket != id || !claiming || !Valid(owner)) return;
+            if (ticket != id || !requestedClaim || !Valid(owner)) return;
             var reward = default(AnomalyReward);
             bool granted = persistence.Update(owner, data => AnomalyRewardService.Apply(data, id, seed, out reward));
             if (granted)

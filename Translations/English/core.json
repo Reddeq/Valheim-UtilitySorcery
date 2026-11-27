@@ -16,7 +16,7 @@
   "reddequs_skill_shift_name": "Utility Sorcery: Shift",
   "reddequs_skill_telekinesis_description": "Mastery of moving objects and manipulating matter through force of will.",
   "reddequs_skill_telekinesis_name": "Utility Sorcery: Telekinesis",
-  "reddequs_progression_fragment_name": "Fragment of Arcane Knowledge",
+  "reddequs_progression_fragment_name": "Arcane Knowledge",
   "reddequs_message_odin_touch": "Touch",
   "reddequs_message_odin_tutorial": "The Allfather has bestowed Clairvoyance upon you. Press {0} to open or close your inner eye. Sit and press {0} to enter Sorcery Trance. The remaining mysteries are yours to discover.",
   "reddequs_command_awakening_path_help": "sorcery awakening path — restart your private awakening route (DebugMode, host/admin).",
@@ -24,5 +24,7 @@
   "reddequs_command_awakening_path_denied": "Awakening test requires DebugMode, host/admin privileges and a living local character.",
   "reddequs_message_odin_tutorial_topic": "Sorcerer's Mark",
   "reddequs_skill_clairvoyance_name": "Utility Sorcery: Clairvoyance",
-  "reddequs_skill_clairvoyance_description": "Mastery of perceiving the unseen. Reduces Clairvoyance Concentration costs."
+  "reddequs_skill_clairvoyance_description": "Mastery of perceiving the unseen. Reduces Clairvoyance Concentration costs.",
+  "reddequs_message_anomaly_knowledge": "Arcane Knowledge: +{0}",
+  "reddequs_message_anomaly_discovery": "Discovered: {0}"
 }

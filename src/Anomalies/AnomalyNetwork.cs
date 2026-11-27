@@ -68,10 +68,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
             foreach (var id in stale) { peers.Remove(id); nextPacket.Remove(id); }
         }
         private float Required() => UnityEngine.Random.Range(Mathf.Min(minimum.Value, maximum.Value), Mathf.Max(minimum.Value, maximum.Value));
-        internal void Heartbeat(Player player, int learned, bool travel, bool sight, bool eligible)
+        internal void Heartbeat(Player player, int learned, bool travel, bool sight, bool eligible, string clientTicket)
         {
             var p = Packet(player, Sample);
-            p.Write(learned); p.Write(travel); p.Write(sight); p.Write(eligible);
+            p.Write(learned); p.Write(travel); p.Write(sight); p.Write(eligible); p.Write(clientTicket);
             Send(p);
         }
         internal void RequestClaim(Player player, string ticket)
@@ -137,6 +137,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 {
                     int learned = p.ReadInt();
                     bool travel = p.ReadBool(), sight = p.ReadBool(), eligible = p.ReadBool();
+                    var clientTicket = p.ReadString();
+                    if (clientTicket.Length != 0 && clientTicket.Length != 32) return;
                     valid &= AnomalyRegistry.Supports(AnomalyKind.Hidden, learned) && eligible;
                     if (!valid)
                     {
@@ -145,17 +147,21 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         state.HasSample = false; state.LastSample = now;
                         return;
                     }
+                    if (clientTicket.Length == 32 && clientTicket == state.Receipt && now <= state.ReceiptUntil)
+                    { Reply(sender, character, Reward, clientTicket, seed: state.Seed); return; }
                     if (state.Ticket != null)
                     {
                         if (OdinCircleSelection.Distance(point, state.Position) > 200f) Cancel(sender, state, point);
+                        else if (clientTicket != state.Ticket) Reply(sender, character, Spawn, state.Ticket, state.Position);
                         // Keep the existing private ticket, never roll while one is live.
                         state.LastSample = now; state.HasSample = false;
                         return;
                     }
+                    float before = state.Travel.Distance;
                     if (state.HasSample) state.Travel.Sample(point, now - state.LastSample, travel);
                     else state.Travel.Sample(point, 0f, false);
                     state.HasSample = true; state.LastSample = now;
-                    if (!state.Travel.Ready(point, separation.Value) || now < state.NextAttempt) return;
+                    if (state.Travel.Distance <= before || !state.Travel.Ready(point, separation.Value) || now < state.NextAttempt) return;
                     state.NextAttempt = now + 8f;
                     if (!sites.TryFind(point, out var location)) return;
                     state.Ticket = Guid.NewGuid().ToString("N"); state.Position = location;
@@ -200,7 +206,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if (kind == Spawn)
                 {
                     var point = p.ReadVector3();
-                    if (OdinCircleSelection.Finite(point) && OdinCircleSelection.Distance(player.transform.position, point) <= 100f)
+                    if (OdinCircleSelection.Finite(point) && OdinCircleSelection.Distance(player.transform.position, point) <= 200f)
                         Spawned?.Invoke(ticket, point);
                 }
                 else if (kind == Clear) Cleared?.Invoke(ticket);
