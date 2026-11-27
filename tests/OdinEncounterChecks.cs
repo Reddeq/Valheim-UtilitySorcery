@@ -10,6 +10,11 @@ internal static class OdinEncounterChecks
     private sealed class LegacyPrefab { public string m_name = "StoneCircle"; }
     private sealed class PropertyLocation { public string m_prefabName => "StoneCircle"; }
     private sealed class MissingLocation { }
+    private sealed class PendingTutorial
+    {
+        private readonly string m_key;
+        internal PendingTutorial(string key) { m_key = key; }
+    }
 
     internal static void Run(Action<bool, string> check)
     {
@@ -118,6 +123,19 @@ internal static class OdinEncounterChecks
         check(tutorialCalls.Any(m => m.DeclaringType.Name == "Tutorial" && m.Name == "ShowText")
             && calls.Any(m => m.DeclaringType.Name == "OdinNativeTutorial" && m.Name == "Show"),
             "awakening submits native Hugin tutorial rather than custom subtitle");
+        var tutorialFields = tutorial.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
+            .Select(i => i.Operand).OfType<FieldReference>();
+        check(!tutorialFields.Any(f => f.Name == "m_shownTutorials" || f.Name == "m_tempTexts"),
+            "native tutorial does not directly reference unavailable Valheim fields");
+        var pending = new System.Collections.ArrayList
+        {
+            new PendingTutorial("unrelated"), new PendingTutorial(OdinNativeTutorial.Key),
+            null, new PendingTutorial(OdinNativeTutorial.Key)
+        };
+        var unrelated = pending[0];
+        OdinNativeTutorial.RemoveMatchingPending(pending);
+        check(pending.Count == 2 && ReferenceEquals(pending[0], unrelated) && pending[1] == null,
+            "tutorial replay cleanup removes only this mod's pending entries");
         var components = calls.OfType<GenericInstanceMethod>().Where(m => m.Name == "AddComponent")
             .SelectMany(m => m.GenericArguments).Select(t => t.Name).Distinct().ToArray();
         check(components.All(n => new[] { "Outline", "Light", "AudioSource", "OdinRavenPresentation" }.Contains(n))

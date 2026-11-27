@@ -18,7 +18,7 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             if (!OdinAwakeningEncounter.CapturesInteraction(Player.m_localPlayer)) return;
             var hover = HoverName?.GetValue(__instance) as Component;
-            if (!hover || !hover.gameObject.activeInHierarchy || !global::Localization.instance) return;
+            if (!hover || !hover.gameObject.activeInHierarchy || global::Localization.instance == null) return;
             // Keep compatibility with the game's actual text component type
             // (including TMP), without adding a separate text widget.
             if (textProperty == null || !textProperty.DeclaringType.IsInstanceOfType(hover))
