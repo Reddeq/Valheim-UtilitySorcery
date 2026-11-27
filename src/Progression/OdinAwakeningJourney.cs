@@ -10,6 +10,7 @@ namespace ReddeqsUtilitySorcery.Progression
     {
         internal OdinAwakeningPhase Phase { get; private set; }
         internal int Approaches { get; private set; }
+        internal bool IsActive => Phase == OdinAwakeningPhase.Raven || Phase == OdinAwakeningPhase.Odin;
 
 
         internal bool TryBegin()

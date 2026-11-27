@@ -20,6 +20,9 @@ namespace ReddeqsUtilitySorcery.Progression
         private static readonly int Ground = LayerMask.GetMask("terrain");
         private static readonly int Obstacles = LayerMask.GetMask("terrain", "static_solid", "piece", "Default");
         internal static OdinAwakeningEncounter Current { get; private set; }
+        internal static bool IsEncounterActive => Current && Current.isActiveAndEnabled
+            && Current.owner && Current.owner == Player.m_localPlayer
+            && Current.actor && Current.journey != null && Current.journey.IsActive;
         private SorceryAwakeningService awakening;
         private ModConfig config;
         private OdinCircleNetwork circles;
@@ -162,6 +165,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 { Trace("No valid first landing toward " + circle); RejectCircle(); return; }
                 if (!journey.TryBegin()) return;
                 TeleportRaven(player, spot, false);
+                OdinTutorialSuspension.DismissExisting();
                 age = 0;
                 SetHint(SorceryLocalization.Translate(SorceryLocalizationKeys.Messages.OdinFollow));
                 return;

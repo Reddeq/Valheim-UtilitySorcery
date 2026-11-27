@@ -20,7 +20,9 @@ internal static class OdinEncounterChecks
     {
         var a = new OdinAwakeningJourney();
         var b = new OdinAwakeningJourney();
+        check(!a.IsActive, "waiting for a circle does not suspend tutorials or music");
         a.TryBegin(); b.TryBegin();
+        check(a.IsActive && b.IsActive, "guide phase activates local atmosphere");
         a.TryApproachRaven(); a.TryApproachRaven(); a.TryApproachRaven(true);
         check(a.Phase == OdinAwakeningPhase.Odin && b.Phase == OdinAwakeningPhase.Raven && b.Approaches == 0,
             "Odin encounter: local player journeys have independent state");
@@ -30,6 +32,9 @@ internal static class OdinEncounterChecks
             && first.FirstAwakeningCompleted && !second.FirstAwakeningCompleted
             && !b.TryTouchOdin(() => SorceryProgression.AwakenFromOdin(second)),
             "Odin encounter: one journey cannot grant another player's Mark");
+        check(!a.IsActive && b.IsActive, "completed awakening releases suppression independently of other journeys");
+        b.Reset();
+        check(!b.IsActive, "canceling the route releases suppression");
         var origin = UnityEngine.Vector3.zero;
         var close = new UnityEngine.Vector3(50, 30, 0);
         var far = new UnityEngine.Vector3(120, 30, 0);
@@ -136,6 +141,13 @@ internal static class OdinEncounterChecks
         OdinNativeTutorial.RemoveMatchingPending(pending);
         check(pending.Count == 2 && ReferenceEquals(pending[0], unrelated) && pending[1] == null,
             "tutorial replay cleanup removes only this mod's pending entries");
+        var suspension = module.GetTypes().Single(t => t.Name == "OdinTutorialSuspension");
+        var suspensionCalls = suspension.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
+            .Select(i => i.Operand).OfType<MethodReference>().ToArray();
+        check(suspensionCalls.Any(m => m.Name == "get_IsEncounterActive")
+            && calls.Any(m => m.Name == "DismissExisting")
+            && !suspensionCalls.Any(m => m.Name == "Clear" || m.Name == "RemoveAll"),
+            "ordinary tutorial spawns are suspended only during local encounter without clearing pending entries");
         var components = calls.OfType<GenericInstanceMethod>().Where(m => m.Name == "AddComponent")
             .SelectMany(m => m.GenericArguments).Select(t => t.Name).Distinct().ToArray();
         check(components.All(n => new[] { "Outline", "Light", "AudioSource", "OdinRavenPresentation" }.Contains(n))

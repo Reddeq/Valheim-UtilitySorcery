@@ -8,6 +8,11 @@ internal static class TranceAudioChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        check(TranceAudioController.MusicTarget(false, true, 0.2f) == 0f
+            && TranceAudioController.MusicTarget(true, true, 0.2f) == 0f
+            && TranceAudioController.MusicTarget(true, false, 0.2f) == 0.2f
+            && TranceAudioController.MusicTarget(false, false, 0.2f) == 1f,
+            "awakening mutes music, trance retains configured gain, inactive restores native gain");
         using (var stream = typeof(ModConstants).Assembly.GetManifestResourceStream(SorceryAssets.Audio.TranceAmbient))
         using (var memory = new MemoryStream())
         {

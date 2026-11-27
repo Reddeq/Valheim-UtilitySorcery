@@ -2,6 +2,7 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.UI;
+using ReddeqsUtilitySorcery.Progression;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -24,7 +25,8 @@ namespace ReddeqsUtilitySorcery.Audio
         private AudioMixerGroup guiGroup;
         private bool warnedRouting, reportPlayback;
         private float reportAt;
-        private float baselineDb, appliedDb, blend;
+        private float baselineDb, appliedDb, blend, worldBlend;
+        private float musicGain = 1f;
         private bool active, ownsVolume, warnedMixer;
         private MusicMan musicOwner;
         private float musicBaseline, musicApplied;
@@ -33,7 +35,7 @@ namespace ReddeqsUtilitySorcery.Audio
         internal void Initialize(SorceryUI screen, ConfigFile config, ManualLogSource log)
         {
             this.screen = screen; this.log = log;
-            ambientEnabled = config.Bind(SorceryConfigSections.TranceAudio, "Enabled", true, "Enable client-local trance ambience and world/music attenuation.");
+            ambientEnabled = config.Bind(SorceryConfigSections.TranceAudio, "Enabled", true, "Enable client-local trance and awakening whispers and audio attenuation.");
             volume = config.Bind(SorceryConfigSections.TranceAudio, "Volume", 0.12f,
                 new ConfigDescription("Quiet whisper volume relative to the native GUI sound channel.", new AcceptableValueRange<float>(0f, 1f)));
             transitionSeconds = config.Bind(SorceryConfigSections.TranceAudio, "TransitionSeconds", 1.5f,
@@ -68,15 +70,23 @@ namespace ReddeqsUtilitySorcery.Audio
         {
             if (!source) { RestoreWorld(); RestoreMusic(); return; }
             if (!screen) active = false;
-            var shouldPlay = active && screen && screen.IsOpen && ambientEnabled.Value;
+            var trance = active && screen && screen.IsOpen && ambientEnabled.Value;
+            var awakening = OdinAwakeningEncounter.IsEncounterActive && ambientEnabled.Value;
+            var shouldPlay = trance || awakening;
             var audio = AudioMan.instance;
             var nativeGain = RouteMenuAudio(audio);
             if (shouldPlay && !source.isPlaying) { source.volume = 0; source.Play(); }
             blend = Mathf.MoveTowards(blend, shouldPlay ? 1 : 0, Time.unscaledDeltaTime / transitionSeconds.Value);
             var strength = Mathf.SmoothStep(0, 1, blend);
             source.volume = volume.Value * strength * nativeGain;
-            DuckWorld(audio ? audio.m_masterMixer : null, strength);
-            DuckMusic(strength);
+            // The awakening is a world encounter: leave footsteps, combat,
+            // caws and teleport effects alone. One loop and one music owner
+            // serve both modes, so overlapping transitions cannot stack gains.
+            var step = Time.unscaledDeltaTime / transitionSeconds.Value;
+            worldBlend = Mathf.MoveTowards(worldBlend, trance ? 1f : 0f, step);
+            DuckWorld(audio ? audio.m_masterMixer : null, Mathf.SmoothStep(0f, 1f, worldBlend));
+            musicGain = Mathf.MoveTowards(musicGain, MusicTarget(trance, awakening, musicVolume.Value), step);
+            DuckMusic(Mathf.SmoothStep(0f, 1f, musicGain));
             if (blend == 0 && source.isPlaying) source.Stop();
             if (reportPlayback && Time.unscaledTime >= reportAt)
             {
@@ -142,11 +152,14 @@ namespace ReddeqsUtilitySorcery.Audio
                 && Mathf.Abs(current - appliedDb) <= 0.01f) mixer.SetFloat(WorldVolumeParameter, baselineDb);
             ownsVolume = false; mixer = null;
         }
-        private void DuckMusic(float strength)
+        internal static float MusicTarget(bool trance, bool awakening, float tranceGain) =>
+            awakening ? 0f : trance ? tranceGain : 1f;
+
+        private void DuckMusic(float gain)
         {
             var current = MusicMan.instance;
             if (musicOwner != current) RestoreMusic();
-            if (strength <= 0) { RestoreMusic(); return; }
+            if (gain >= 1f) { RestoreMusic(); return; }
             if (!current) return;
             if (!ownsMusic)
             {
@@ -159,7 +172,7 @@ namespace ReddeqsUtilitySorcery.Audio
             // or save an attenuated value to the user's settings.
             var observed = MusicMan.m_masterMusicVolume;
             if (Mathf.Abs(observed - musicApplied) > 0.000001f) musicBaseline = observed;
-            musicApplied = musicBaseline * Mathf.Lerp(1, musicVolume.Value, strength);
+            musicApplied = musicBaseline * gain;
             MusicMan.m_masterMusicVolume = musicApplied;
         }
         private void RestoreMusic()
@@ -172,7 +185,7 @@ namespace ReddeqsUtilitySorcery.Audio
         }
         private void OnDisable()
         {
-            active = false; blend = 0;
+            active = false; blend = worldBlend = 0; musicGain = 1f;
             if (source) { source.Stop(); source.volume = 0; }
             RestoreMusic();
             RestoreWorld();
