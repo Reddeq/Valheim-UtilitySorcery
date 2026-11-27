@@ -215,7 +215,7 @@ namespace ReddeqsUtilitySorcery
                     odinEncounter = gameObject.AddComponent<OdinAwakeningEncounter>();
                     odinEncounter.Initialize(awakening, config, odinCircles, Logger);
                     anomalyManager = gameObject.AddComponent<Anomalies.AnomalyManager>();
-                    anomalyManager.Initialize(anomalyNetwork, progression, Config, Logger);
+                    anomalyManager.Initialize(anomalyNetwork, progression, abilities, Config, Logger);
                 }
                 sorceryDust = new SorceryDust(Logger);
                 configReload = new ConfigReloadService(Config, Logger, changed =>

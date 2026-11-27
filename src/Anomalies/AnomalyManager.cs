@@ -1,6 +1,7 @@
 using System;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using ReddeqsUtilitySorcery.Abilities;
 using ReddeqsUtilitySorcery.Abilities.Clairvoyance;
 using ReddeqsUtilitySorcery.Audio;
 using ReddeqsUtilitySorcery.Core;
@@ -17,6 +18,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         internal static AnomalyManager Current { get; private set; }
         private AnomalyNetwork network;
         private SorceryPersistence persistence;
+        private AbilityRegistry abilities;
         private ManualLogSource log;
         private Player owner;
         private long world;
@@ -34,9 +36,9 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private static readonly int Ground = LayerMask.GetMask("terrain");
         private static readonly int Obstacles = LayerMask.GetMask("terrain", "static_solid", "piece", "Default");
 
-        internal void Initialize(AnomalyNetwork transport, SorceryPersistence state, ConfigFile config, ManualLogSource logger)
+        internal void Initialize(AnomalyNetwork transport, SorceryPersistence state, AbilityRegistry registry, ConfigFile config, ManualLogSource logger)
         {
-            network = transport; persistence = state; log = logger; Current = this;
+            network = transport; persistence = state; abilities = registry; log = logger; Current = this;
             network.Spawned += OnSpawn; network.Cleared += OnClear; network.Rewarded += OnReward;
             persistence.Changed += Changed;
             soundVolume = config.Bind(SorceryConfigSections.Anomalies, "ResonanceVolume", .6f,
@@ -227,9 +229,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     text = SorceryLocalization.Format(SorceryLocalizationKeys.Messages.AnomalyKnowledge, reward.Amount);
                 else
                 {
-                    var token = reward.Kind == AnomalyRewardKind.Ability
-                        ? "$reddequs_ability_" + reward.Ability + "_name"
-                        : ModifierToken(reward.Modifier);
+                    var token = RewardName(abilities, reward);
                     text = SorceryLocalization.Format(SorceryLocalizationKeys.Messages.AnomalyDiscovery, SorceryLocalization.Translate(token));
                 }
                 owner.Message(MessageHud.MessageType.TopLeft, text);
@@ -237,10 +237,15 @@ namespace ReddeqsUtilitySorcery.Anomalies
             }
             else { log.LogWarning("Anomaly reward could not be committed to character progression."); Reset(); }
         }
-        private static string ModifierToken(string id)
+        internal static string RewardName(AbilityRegistry registry, AnomalyReward reward)
         {
-            var name = System.Text.RegularExpressions.Regex.Replace(id, "[A-Z]", m => "_" + m.Value.ToLowerInvariant());
-            return "$reddequs_modifier_" + name + "_name";
+            if (registry != null && registry.TryGet(reward.Ability, out var ability))
+            {
+                if (reward.Kind == AnomalyRewardKind.Ability) return ability.Definition.NameToken;
+                foreach (var parameter in ability.Definition.Parameters)
+                    if (parameter.Id == reward.Modifier) return parameter.NameToken;
+            }
+            return reward.Kind == AnomalyRewardKind.Modifier ? reward.Modifier : reward.Ability;
         }
         private void OnDisable()
         {
