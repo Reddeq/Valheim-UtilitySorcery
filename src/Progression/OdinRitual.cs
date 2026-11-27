@@ -37,7 +37,8 @@ namespace ReddeqsUtilitySorcery.Progression
         private Player player;
         private GameObject odin;
         private Vector3 center, startPosition;
-        private float startHealth, elapsed, nextEmit, previewUntil, ambientAge;
+        private float elapsed, nextEmit, previewUntil, ambientAge;
+        private bool damaged;
         private bool present, running, granted, departed, disposed;
         private Func<bool> commit;
         private Action depart, finish;
@@ -118,8 +119,8 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 var p = new Vector2((x+.5f)/n,(y+.5f)/n);
                 float distance = Mathf.Min(Segment(p,a,b), Segment(p,b,c), Segment(p,c,d), Segment(p,d,e), Segment(p,e,a));
-                float core = 1f-Mathf.SmoothStep(.018f,.035f,distance);
-                float haze = .24f*(1f-Mathf.SmoothStep(.03f,.12f,distance));
+                float core = 1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.018f,.035f,distance));
+                float haze = .24f*(1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.03f,.12f,distance)));
                 pixels[y*n+x] = new Color(1f,1f,1f,Mathf.Clamp01(core+haze));
             }
             texture.SetPixels(pixels); texture.Apply(false,true); return texture;
@@ -146,30 +147,39 @@ namespace ReddeqsUtilitySorcery.Progression
                 var target=bounds.center; target.y=bounds.min.y+Mathf.Min(bounds.size.y*.55f,2.1f);
                 var ray=new Ray(target+inward*(bounds.extents.magnitude+2f),-inward);
                 if(!pillar.Raycast(ray,out var hit,bounds.extents.magnitude*3f+4f)) continue;
-                var pos=hit.point+hit.normal*.035f;
+                var pos=hit.point+hit.normal*.14f;
                 stones.Add(pos);
                 if(!runeMaterial || !runeMesh) continue;
                 var go=new GameObject("Private standing stone rune"); go.transform.SetParent(root,false);
                 go.transform.SetPositionAndRotation(pos,Quaternion.LookRotation(-hit.normal,Vector3.up));
-                go.transform.localScale=Vector3.one*Mathf.Clamp(bounds.size.y*.30f,.65f,1.35f);
+                go.transform.localScale=Vector3.one*Mathf.Clamp(bounds.size.y*.23f,.55f,.9f);
                 go.AddComponent<MeshFilter>().sharedMesh=runeMesh;
                 var renderer=go.AddComponent<MeshRenderer>(); renderer.sharedMaterial=runeMaterial;
                 renderer.shadowCastingMode=ShadowCastingMode.Off; renderer.receiveShadows=false;
                 runeRenderers.Add(renderer); runes.Add(go);
             }
+            log.LogInfo("[OdinRitual] Prepared circle: " + stones.Count + " stone anchors, " + runes.Count + " rune decals.");
             if(drone && drone.clip) { Route(drone); drone.volume=0; drone.Play(); }
         }
         internal bool Begin(Func<bool> grant, Action removeActor, Action completed)
         {
             if(!present || running || !Valid()) return false;
             commit=grant; depart=removeActor; finish=completed; running=true;
-            elapsed=0; granted=departed=false; startPosition=player.transform.position; startHealth=player.GetHealth();
+            elapsed=0; granted=departed=damaged=false; startPosition=player.transform.position;
+            log.LogInfo("[OdinRitual] Started seven-second ceremony.");
             player.GetComponent<Abilities.AbilityController>()?.ReleaseForTrance();
             return true;
         }
         private bool Valid() => player && PlayerAuthority.IsLocalOwner(player) && PlayerAuthority.IsWorldReady
             && !player.IsDead() && !player.IsTeleporting() && !player.InCutscene();
         internal bool Running => running;
+        internal bool Present => present;
+        internal static void RecordDamage(Character character, float before)
+        {
+            var ritual = Current;
+            if (ritual != null && ritual.running && character == ritual.player && character.GetHealth() < before - .01f)
+                ritual.damaged = true;
+        }
         internal float Flash => running && granted ? Mathf.Clamp01(1f-(elapsed-GrantAt)/.65f)*.65f : 0f;
         internal static float MarkGlow(Player p) => Current != null && Current.running && Current.granted && p==Current.player
             ? 1f+2f*Mathf.Clamp01(1f-(Current.elapsed-GrantAt)/1.6f) : 1f;
@@ -188,18 +198,21 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 // No invulnerability or forced teleport. Damage/displacement
                 // cancels before the grant, or finishes safely after it.
-                if(player.GetHealth()+.01f<startHealth || Vector3.Distance(startPosition,player.transform.position)>2f)
-                { Interrupt(); return; }
+                // Food decay can reduce current/max health without damage. Only
+                // a native hit (or displacement) can interrupt this sequence.
+                if(damaged || Vector3.Distance(startPosition,player.transform.position)>2f)
+                { Interrupt(damaged ? "damage" : "displacement"); return; }
                 elapsed+=dt;
                 if(!granted && elapsed>=GrantAt)
                 {
-                    if(commit==null || !commit()) { Cancel(); return; }
+                    if(commit==null || !commit()) { Interrupt("grant rejected"); return; }
                     granted=true;
+                    log.LogInfo("[OdinRitual] Awakening committed.");
                     if(accent && accent.clip) { Route(accent); accent.volume=.55f; accent.Play(); }
                     Burst();
                 }
                 if(granted && !departed && elapsed>=5f)
-                { departed=true; depart?.Invoke(); }
+                { departed=true; depart?.Invoke(); log.LogInfo("[OdinRitual] Odin departed."); }
                 if(elapsed>=Duration)
                 {
                     Finish();
@@ -213,21 +226,21 @@ namespace ReddeqsUtilitySorcery.Progression
             foreach(var renderer in runeRenderers)
             {
                 if(!renderer) continue;
-                runeProperties.SetColor("_Color",new Color(.60f,.84f,1f,strength*(running?Mathf.Lerp(.30f,.85f,Mathf.Clamp01(elapsed/GrantAt)):.28f)));
+                runeProperties.SetColor("_Color",new Color(.60f,.84f,1f,strength*(running?Mathf.Lerp(.55f,.95f,Mathf.Clamp01(elapsed/GrantAt)):.48f)));
                 renderer.SetPropertyBlock(runeProperties);
             }
             if(Time.time<nextEmit) return;
             nextEmit=Time.time+.075f;
             var blue=new Color(.58f,.81f,1f,.42f*strength);
             // Low, slowly moving clouds; each emission is bounded.
-            for(int i=0;i<5;i++)
+            for(int i=0;i<3;i++)
             {
                 float angle=particles.RandomFloat(0,Mathf.PI*2), radius=particles.RandomFloat(1,9);
                 var offset=new Vector3(Mathf.Cos(angle)*radius,0,Mathf.Sin(angle)*radius);
                 var spot=center+offset;
                 if(Physics.Raycast(spot+Vector3.up*4,Vector3.down,out var hit,8,LayerMask.GetMask("terrain"),QueryTriggerInteraction.Ignore))
                     SorceryParticles.Emit(mist,hit.point+Vector3.up*.27f,offset.normalized*.24f+Vector3.up*.045f,
-                        new Color(.57f,.66f,.78f,.24f*strength),2.2f,particles.RandomFloat(1.3f,2.6f));
+                        new Color(.57f,.66f,.78f,.13f*strength),3.1f,particles.RandomFloat(2.1f,3.8f));
             }
             if(odin && !departed)
                 for(int i=0;i<3;i++)
@@ -240,8 +253,8 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 var target=Chest();
                 foreach(var stone in stones)
-                    Flow(stone,target,blue);
-                Flow(center+Vector3.up*1.35f,target,blue);
+                    for(int i=0;i<2;i++) Flow(stone,target,blue);
+                for(int i=0;i<4;i++) Flow(center+Vector3.up*1.35f,target,blue);
             }
             if(running && granted && elapsed<5.3f)
             {
@@ -264,7 +277,7 @@ namespace ReddeqsUtilitySorcery.Progression
             float t=particles.RandomFloat();
             var pos=Vector3.Lerp(from,to,t)+Vector3.up*Mathf.Sin(t*Mathf.PI)*.7f;
             var velocity=(to-pos)/.65f;
-            SorceryParticles.Emit(energy,pos,velocity,new Color(color.r,color.g,color.b,.78f),.65f,.095f);
+            SorceryParticles.Emit(energy,pos,velocity,new Color(color.r,color.g,color.b,.9f),.65f,.16f);
         }
         private void Burst()
         {
@@ -290,12 +303,20 @@ namespace ReddeqsUtilitySorcery.Progression
             if(modifiedCamera && Mathf.Abs(modifiedCamera.fieldOfView-appliedFov)<.01f) modifiedCamera.fieldOfView=originalFov;
             modifiedCamera=null;
         }
-        private void Interrupt()
+        private void Interrupt(string reason)
         {
-            if(granted) Finish(); else Cancel();
+            log.LogInfo("[OdinRitual] Interrupted at " + elapsed.ToString("F2") + "s: " + reason + "; granted=" + granted);
+            if(granted) { Finish(); return; }
+            // Return to the same circle with its ambient presentation intact.
+            // A second interaction must replay the ceremony, not grant instantly.
+            RestoreCamera(); running=false; granted=departed=damaged=false;
+            elapsed=0; commit=null; depart=null; finish=null;
+            if(accent) accent.Stop();
+            if(energy) energy.Clear();
         }
         private void Finish()
         {
+            log.LogInfo("[OdinRitual] Ceremony finished; starting free sight preview.");
             var callback=finish; bool success=granted; var owner=player;
             if(success && !departed) depart?.Invoke();
             ClearPresentation();
@@ -325,6 +346,19 @@ namespace ReddeqsUtilitySorcery.Progression
             if(root) UnityEngine.Object.Destroy(root.gameObject);
             if(Current==this) Current=null;
         }
+    }
+
+    // Native damage processing, rather than a comparison across unrelated frames.
+    // Optional reflection guard for versions with different damage signatures.
+    [HarmonyPatch]
+    internal static class OdinRitualDamage
+    {
+        private static MethodBase TargetMethod() => AccessTools.Method(typeof(Character), "RPC_Damage", new[] { typeof(long), typeof(HitData) });
+        private static bool Prepare() => TargetMethod() != null;
+        private static void Prefix(Character __instance, out float __state) =>
+            __state = OdinRitual.BlocksInput && __instance == Player.m_localPlayer ? __instance.GetHealth() : -1f;
+        private static void Postfix(Character __instance, float __state)
+        { if (__state >= 0f) OdinRitual.RecordDamage(__instance, __state); }
     }
 
     // Optional native gameplay gate. Missing private method must not prevent

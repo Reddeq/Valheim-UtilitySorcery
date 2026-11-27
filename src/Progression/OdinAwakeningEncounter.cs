@@ -114,7 +114,9 @@ namespace ReddeqsUtilitySorcery.Progression
 
             try
             {
+                bool wasRunning = ritual?.Running == true;
                 ritual?.Tick();
+                if (wasRunning && ritual?.Running != true && flash) flash.color = Color.clear;
                 if (ritual?.Running == true)
                 {
                     EnsureOverlay(); flash.color = new Color(.82f,.94f,1f,ritual.Flash); return;
@@ -426,9 +428,14 @@ namespace ReddeqsUtilitySorcery.Progression
         private void BeginRitual(Player player)
         {
             bool replay = testPath;
-            if (ritual != null && ritual.Begin(() => CommitAwakening(player), ClearActor,
-                () => { pendingTutorial = true; tutorialReplay = replay; tutorialAt = Time.unscaledTime + OdinRitual.PreviewDuration; }))
+            if (ritual != null)
+            {
+                if (!ritual.Present) ritual.Arrive(player, actor, ceremonialCenter, ritualPillars);
+                if (!ritual.Begin(() => CommitAwakening(player), ClearActor,
+                    () => { pendingTutorial = true; tutorialReplay = replay; tutorialAt = Time.unscaledTime + OdinRitual.PreviewDuration; }))
+                    log.LogInfo("[OdinRitual] Start rejected; no awakening granted.");
                 return;
+            }
             // Presentation may be unavailable, but the original safe grant remains.
             if (CommitAwakening(player))
             {
