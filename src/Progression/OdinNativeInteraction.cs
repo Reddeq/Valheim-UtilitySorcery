@@ -16,10 +16,12 @@ namespace ReddeqsUtilitySorcery.Progression
 
         private static void Postfix(Hud __instance)
         {
-            if (!OdinAwakeningEncounter.CapturesInteraction(Player.m_localPlayer)
-                && !Anomalies.AnomalyManager.CapturesInteraction(Player.m_localPlayer)) return;
+            bool anomaly = Anomalies.AnomalyManager.CapturesInteraction(Player.m_localPlayer);
+            if (!anomaly && !OdinAwakeningEncounter.CapturesInteraction(Player.m_localPlayer)) return;
             var hover = HoverName?.GetValue(__instance) as Component;
-            if (!hover || !hover.gameObject.activeInHierarchy || global::Localization.instance == null) return;
+            if (!hover || global::Localization.instance == null) return;
+            if (anomaly && !hover.gameObject.activeSelf) hover.gameObject.SetActive(true);
+            if (!hover.gameObject.activeInHierarchy) return;
             // Keep compatibility with the game's actual text component type
             // (including TMP), without adding a separate text widget.
             if (textProperty == null || !textProperty.DeclaringType.IsInstanceOfType(hover))

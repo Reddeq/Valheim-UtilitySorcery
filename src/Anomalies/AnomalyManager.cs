@@ -121,10 +121,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
             {
                 if (ZNetScene.instance && ZNetScene.instance.IsAreaReady(position))
                 {
-                    if (!CheckSite(position)) { Reject(); return; }
+                    if (!CheckSite(position)) { log.LogDebug("Anomaly site failed loaded terrain/clearance probe: " + position); Reject(true); return; }
                     confirmed = true;
                 }
-                else if (now >= spawnDeadline) { Reject(); return; }
+                else if (now >= spawnDeadline) { log.LogDebug("Anomaly site not loaded: " + position); Reject(true); return; }
             }
             if (confirmed && !announced)
             {
@@ -154,11 +154,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
             confirmed = announced = claiming = requestedClaim = false;
         }
         private void OnClear(string id) { if (ticket == id) Reset(); }
-        private void Reject()
+        private void Reject(bool invalidSite = false)
         {
             var id = ticket;
             Reset();
-            if (id != null && Valid(owner) && network.Ready) network.RejectSite(owner, id);
+            if (id != null && Valid(owner) && network.Ready) network.RejectSite(owner, id, invalidSite);
         }
         private void Reset()
         {

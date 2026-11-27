@@ -15,7 +15,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             internal ZDOID Character;
             internal readonly ExplorationTracker Travel = new ExplorationTracker();
-            internal float LastSample, NextAttempt, LastSeen;
+            internal float LastSample, NextAttempt, LastSeen, NextClaim;
             internal bool HasSample;
             internal string Ticket, Receipt;
             internal Vector3 Position;
@@ -64,7 +64,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             stale.Clear();
             foreach (var pair in peers)
                 if (Time.realtimeSinceStartup - pair.Value.LastSeen > 20f
-                    || pair.Key != ZNet.GetUID() && ZNet.instance.GetPeer(pair.Key) == null) stale.Add(pair.Key);
+                    || pair.Key != ZNet.GetUID() && ZNet.instance.GetPeer(pair.Key) == null
+                    || ZDOMan.instance?.GetZDO(pair.Value.Character)?.GetBool(ZDOVars.s_dead, false) == true) stale.Add(pair.Key);
             foreach (var id in stale) { peers.Remove(id); nextPacket.Remove(id); }
         }
         private float Required() => UnityEngine.Random.Range(Mathf.Min(minimum.Value, maximum.Value), Mathf.Max(minimum.Value, maximum.Value));
@@ -78,9 +79,9 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             var p = Packet(player, Claim); p.Write(ticket); Send(p);
         }
-        internal void RejectSite(Player player, string ticket)
+        internal void RejectSite(Player player, string ticket, bool invalidSite)
         {
-            var p = Packet(player, Reject); p.Write(ticket); Send(p);
+            var p = Packet(player, Reject); p.Write(ticket); p.Write(invalidSite); Send(p);
         }
         private static ZPackage Packet(Player player, int operation)
         {
@@ -152,11 +153,16 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     if (state.Ticket != null)
                     {
                         if (OdinCircleSelection.Distance(point, state.Position) > 200f) Cancel(sender, state, point);
-                        else if (clientTicket != state.Ticket) Reply(sender, character, Spawn, state.Ticket, state.Position);
+                        else if (clientTicket != state.Ticket)
+                        {
+                            if (clientTicket.Length != 0) Reply(sender, character, Clear, clientTicket);
+                            Reply(sender, character, Spawn, state.Ticket, state.Position);
+                        }
                         // Keep the existing private ticket, never roll while one is live.
                         state.LastSample = now; state.HasSample = false;
                         return;
                     }
+                    if (clientTicket.Length != 0) Reply(sender, character, Clear, clientTicket);
                     float before = state.Travel.Distance;
                     if (state.HasSample) state.Travel.Sample(point, now - state.LastSample, travel);
                     else state.Travel.Sample(point, 0f, false);
@@ -165,7 +171,6 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     state.NextAttempt = now + 8f;
                     if (!sites.TryFind(point, out var location)) return;
                     state.Ticket = Guid.NewGuid().ToString("N"); state.Position = location;
-                    state.Travel.Reset(point, Required());
                     Reply(sender, character, Spawn, state.Ticket, location);
                     return;
                 }
@@ -174,12 +179,19 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if (operation == Claim && ticket == state.Receipt && now <= state.ReceiptUntil)
                 { Reply(sender, character, Reward, ticket, seed: state.Seed); return; }
                 if (ticket != state.Ticket) return;
-                if (operation == Reject) { Cancel(sender, state, point); return; }
+                if (operation == Reject)
+                {
+                    bool invalidSite = p.ReadBool();
+                    Cancel(sender, state, point, invalidSite);
+                    return;
+                }
+                if (now < state.NextClaim) return;
+                state.NextClaim = now + .75f;
                 // Owner reports session activation through its character ZDO;
                 // distance, live ticket, ownership and building exclusion are server-checked.
                 if (!zdo.GetBool(SorceryZdoKeys.Anomaly.ClairvoyanceActive, false)
-                    || Vector3.Distance(point + Vector3.up, state.Position) > 4.5f
-                    || !sites.StillClear(state.Position)) return;
+                    || Vector3.Distance(point + Vector3.up, state.Position) > 4.5f) return;
+                if (!sites.StillClear(state.Position)) { Cancel(sender, state, point); return; }
                 state.Ticket = null; state.Receipt = ticket;
                 state.Seed = UnityEngine.Random.Range(0, int.MaxValue);
                 state.ReceiptUntil = now + 20f;
@@ -188,10 +200,14 @@ namespace ReddeqsUtilitySorcery.Anomalies
             }
             catch (Exception e) { log?.LogWarning("Anomaly request failed: " + e.Message); }
         }
-        private void Cancel(long sender, State state, Vector3 point)
+        private void Cancel(long sender, State state, Vector3 point, bool invalidSite = false)
         {
             var ticket = state.Ticket; state.Ticket = null;
-            state.Travel.Reset(point, Required()); state.HasSample = false;
+            // A failed terrain probe is not a player's fault. Retry after more
+            // eligible exploration without discarding the earned distance.
+            if (!invalidSite) state.Travel.Reset(point, Required());
+            state.NextAttempt = Time.realtimeSinceStartup + 8f;
+            state.HasSample = false;
             if (ticket != null) Reply(sender, state.Character, Clear, ticket);
         }
         private void ReceiveReply(long sender, ZPackage p)
