@@ -49,14 +49,19 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             internal Renderer[] Renderers;
             internal bool Enemy;
-            internal CreatureVisual(Character character)
-            { Renderers = character.GetComponentsInChildren<Renderer>(true); }
+            internal float RefreshAt;
+            internal CreatureVisual(Character character) { Refresh(character); }
+            internal void Refresh(Character character)
+            {
+                Renderers = CollectRenderers(character.transform);
+                RefreshAt = Time.unscaledTime + 1f;
+            }
         }
         private sealed class ResourceVisual
         {
             internal Renderer[] Renderers;
             internal ResourceVisual(Pickable resource)
-            { Renderers = resource.GetComponentsInChildren<Renderer>(true); }
+            { Renderers = CollectRenderers(resource.transform); }
         }
 
         internal void Initialize(ConfigFile config, ManualLogSource logger)
@@ -123,7 +128,7 @@ namespace ReddeqsUtilitySorcery.Effects
             {
                 float dx = (x - 31.5f) / 31.5f, dy = (y - 31.5f) / 31.5f;
                 float r = Mathf.Sqrt(dx * dx + dy * dy);
-                pixels[y * 64 + x] = new Color(1f, 1f, 1f, Mathf.Pow(Mathf.Clamp01(1f - r), 2f));
+                pixels[y * 64 + x] = new Color(1f, 1f, 1f, Mathf.Pow(Mathf.Clamp01(1f - r), 1.2f));
             }
             texture.SetPixels(pixels); texture.Apply(false, true); halo.mainTexture = texture;
             quad = new Mesh { name = "Clairvoyance halo quad" };
@@ -187,8 +192,11 @@ namespace ReddeqsUtilitySorcery.Effects
                     var character = creatureCandidates[i];
                     seenCreatures.Add(character);
                     if (!creatures.TryGetValue(character, out var item)) creatures.Add(character, item = new CreatureVisual(character));
-                    // Native relationship accounts for faction and taming; no prefab name list.
-                    item.Enemy = !character.IsTamed() && BaseAI.IsEnemy(character, player);
+                    else if (Time.unscaledTime >= item.RefreshAt) item.Refresh(character);
+                    // Passive AnimalAI flees rather than attacking. Its native
+                    // enemy relationship alone does not mean a threat to the viewer.
+                    item.Enemy = IsThreat(character.IsTamed(), character.GetBaseAI() is AnimalAI,
+                        BaseAI.IsEnemy(character, player));
                 }
             }
             removedCreatures.Clear();
@@ -220,6 +228,31 @@ namespace ReddeqsUtilitySorcery.Effects
             removedResources.Clear();
             foreach (var pair in resources) if (!seenResources.Contains(pair.Key)) removedResources.Add(pair.Key);
             foreach (var resource in removedResources) resources.Remove(resource);
+        }
+
+        internal static bool IsThreat(bool tamed, bool passiveAnimal, bool nativeEnemy) =>
+            !tamed && !passiveAnimal && nativeEnemy;
+
+        private static Renderer[] CollectRenderers(Transform root)
+        {
+            // Different levels of one LODGroup can all be enabled in the hierarchy.
+            // Draw one detailed silhouette, not every copy of the same creature.
+            var lower = new HashSet<Renderer>();
+            foreach (var group in root.GetComponentsInChildren<LODGroup>(true))
+            {
+                var lods = group.GetLODs();
+                if (lods.Length == 0) continue;
+                var first = new HashSet<Renderer>(lods[0].renderers);
+                for (int i = 1; i < lods.Length; i++)
+                    foreach (var renderer in lods[i].renderers)
+                        if (renderer && !first.Contains(renderer)) lower.Add(renderer);
+            }
+            var result = new List<Renderer>();
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+                if ((renderer is MeshRenderer || renderer is SkinnedMeshRenderer)
+                    && !lower.Contains(renderer) && OwnsRenderer(root, renderer.transform))
+                    result.Add(renderer);
+            return result.ToArray();
         }
 
         private static bool Renderable(Renderer renderer) => renderer && renderer.enabled
@@ -261,7 +294,8 @@ namespace ReddeqsUtilitySorcery.Effects
                         var material = pair.Value.Enemy ? hostile : friendly;
                         foreach (var renderer in pair.Value.Renderers)
                         {
-                            if (!Renderable(renderer) || !OwnsRenderer(pair.Key.transform, renderer.transform)) continue;
+                            if (!Renderable(renderer) || (current.cullingMask & (1 << renderer.gameObject.layer)) == 0
+                                || !OwnsRenderer(pair.Key.transform, renderer.transform)) continue;
                             var mesh = SourceMesh(renderer);
                             if (!mesh) continue;
                             for (int i = 0; i < mesh.subMeshCount; i++) silhouettes.DrawRenderer(renderer, material, i, 0);
@@ -283,7 +317,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     if (!found) continue;
                     // Soft camera-facing halo, depth-tested against the ordinary
                     // world. Keep it around the resource, not in front of walls.
-                    float size = Mathf.Clamp(Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z) * 1.65f, .65f, 3f);
+                    float size = Mathf.Clamp(Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z) * 1.9f, .8f, 3f);
                     properties.SetColor("_Color", WithAlpha(Gold, resourceOpacity.Value * strength));
                     var matrix = Matrix4x4.TRS(bounds.center, current.transform.rotation, new Vector3(size,size,1f));
                     Graphics.DrawMesh(quad, matrix, halo, pair.Key.gameObject.layer, current, 0, properties,

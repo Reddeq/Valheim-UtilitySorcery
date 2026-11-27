@@ -142,6 +142,7 @@ internal static class Program
         PassiveIndicatorChecks.Run(Check);
         OffensiveShiftChecks.Run(Check);
         TranceAudioChecks.Run(Check);
+        ClairvoyancePerceptionChecks.Run(Check);
         AudioChecks.Run(Check);
         TelekinesisSfxChecks.Run(Check);
         EffectsChecks.Run(Check);
