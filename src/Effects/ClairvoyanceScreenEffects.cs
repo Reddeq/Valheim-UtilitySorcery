@@ -17,7 +17,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private GameCamera cameraOwner;
         private PostProcessingBehaviour post;
         private PostProcessingProfile profile;
-        private float blend;
+        private float blend, ritualBlend;
         private float baseSaturation, appliedSaturation, baseIntensity, appliedIntensity,
             baseSmoothness, appliedSmoothness;
         private bool baseColorOn, appliedColorOn, baseVignetteOn, appliedVignetteOn;
@@ -60,9 +60,12 @@ namespace ReddeqsUtilitySorcery.Effects
                 post = camera.GetComponent<PostProcessingBehaviour>();
                 if (!post) post = camera.GetComponentInChildren<PostProcessingBehaviour>();
             }
-            var active = effectEnabled.Value && (ClairvoyanceSession.IsActive(player) || Progression.OdinRitual.Atmosphere || Progression.OdinRitual.Preview(player));
-            blend = Mathf.MoveTowards(blend, active ? 1f : 0f, Time.unscaledDeltaTime / transition.Value);
-            if (blend <= 0f) { Restore(); return; }
+            var sight = effectEnabled.Value && (ClairvoyanceSession.IsActive(player) || Progression.OdinRitual.Preview(player));
+            float ritualTarget = effectEnabled.Value ? Progression.OdinRitual.AtmosphereStrength : 0f;
+            var active = sight || ritualTarget > 0f;
+            blend = Mathf.MoveTowards(blend, sight ? 1f : 0f, Time.unscaledDeltaTime / transition.Value);
+            ritualBlend = Mathf.MoveTowards(ritualBlend, ritualTarget, Time.unscaledDeltaTime / 0.65f);
+            if (blend <= 0f && ritualBlend <= 0f) { Restore(); return; }
             if (!post || !post.isActiveAndEnabled || !post.profile)
             {
                 Restore();
@@ -77,8 +80,8 @@ namespace ReddeqsUtilitySorcery.Effects
             var strength = Mathf.SmoothStep(0f, 1f, blend);
             try
             {
-                ApplyColor(strength);
-                ApplyVignette(strength);
+                ApplyColor(strength, ritualBlend);
+                ApplyVignette(strength, ritualBlend);
             }
             catch (System.Exception error)
             {
@@ -87,7 +90,7 @@ namespace ReddeqsUtilitySorcery.Effects
             }
         }
 
-        private void ApplyColor(float strength)
+        private void ApplyColor(float strength, float ritualStrength)
         {
             var model = profile.colorGrading;
             if (model == null) return;
@@ -102,19 +105,21 @@ namespace ReddeqsUtilitySorcery.Effects
             // attenuated value or restoring stale snapshots over unrelated edits.
             if (settings.basic.saturation != appliedSaturation) baseSaturation = settings.basic.saturation;
             if (model.enabled != appliedColorOn) baseColorOn = model.enabled;
-            var value = Saturation(baseColorOn ? baseSaturation : 1f, saturation.Value, strength);
-            if (saturation.Value >= 1f) value = baseSaturation;
+            // Ritual color grading is intentionally much stronger than normal sight.
+            float retained = Mathf.Min(Mathf.Lerp(1f, saturation.Value, strength), Mathf.Lerp(1f, .18f, ritualStrength));
+            var value = (baseColorOn ? baseSaturation : 1f) * retained;
+            if (retained >= 1f) value = baseSaturation;
             if (settings.basic.saturation != value)
             {
                 settings.basic.saturation = value;
                 model.settings = settings;
             }
             appliedSaturation = value;
-            appliedColorOn = baseColorOn || saturation.Value < 1f;
+            appliedColorOn = baseColorOn || retained < 1f;
             if (model.enabled != appliedColorOn) model.enabled = appliedColorOn;
         }
 
-        private void ApplyVignette(float strength)
+        private void ApplyVignette(float strength, float ritualStrength)
         {
             var model = profile.vignette;
             if (model == null) return;
@@ -133,21 +138,26 @@ namespace ReddeqsUtilitySorcery.Effects
             // Do not replace another mod's custom masked vignette.
             if (baseVignetteOn && settings.mode != VignetteModel.Mode.Classic) return;
             var desired = settings;
-            if (!baseVignetteOn && vignette.Value > 0f)
+            float target = Mathf.Max(vignette.Value * strength, .48f * ritualStrength);
+            float weight = Mathf.Max(strength, ritualStrength);
+            bool enabled = target > 0f;
+            if (!baseVignetteOn && enabled)
             {
                 desired.mode = VignetteModel.Mode.Classic;
                 desired.color = Color.black;
                 desired.center = new Vector2(.5f, .5f);
             }
-            desired.intensity = vignette.Value > 0f
-                ? Vignette(baseVignetteOn ? baseIntensity : 0f, vignette.Value, strength) : baseIntensity;
-            desired.smoothness = vignette.Value > 0f
-                ? Mathf.Lerp(baseSmoothness, Mathf.Max(baseSmoothness, .65f), strength) : baseSmoothness;
+            float baseline = baseVignetteOn ? baseIntensity : 0f;
+            // Blend each effect independently, retaining the native vignette.
+            desired.intensity = enabled ? Mathf.Max(Vignette(baseline, vignette.Value, strength),
+                Vignette(baseline, .48f, ritualStrength)) : baseIntensity;
+            desired.smoothness = enabled
+                ? Mathf.Lerp(baseSmoothness, Mathf.Max(baseSmoothness, .65f), weight) : baseSmoothness;
             if (!desired.Equals(settings)) model.settings = desired;
             lastVignette = desired;
             appliedIntensity = desired.intensity;
             appliedSmoothness = desired.smoothness;
-            appliedVignetteOn = baseVignetteOn || vignette.Value > 0f;
+            appliedVignetteOn = baseVignetteOn || enabled;
             if (model.enabled != appliedVignetteOn) model.enabled = appliedVignetteOn;
         }
 
@@ -179,7 +189,7 @@ namespace ReddeqsUtilitySorcery.Effects
             ownsColor = ownsVignette = false;
             profile = null;
         }
-        private void ResetEffects() { Restore(); blend = 0f; cameraOwner = null; post = null; }
+        private void ResetEffects() { Restore(); blend = ritualBlend = 0f; cameraOwner = null; post = null; }
         private void OnDisable() => ResetEffects();
         private void OnDestroy() => ResetEffects();
     }

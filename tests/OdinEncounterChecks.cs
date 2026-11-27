@@ -46,6 +46,12 @@ internal static class OdinEncounterChecks
             "circle selection rejects a sampled water crossing");
         check(OdinCircleSelection.Advances(origin, close, far) && !OdinCircleSelection.Advances(close, origin, far)
             && !OdinCircleSelection.Arrived(origin, close), "route stops progress toward the actual destination");
+        check(OdinCircleSelection.ApproachStrength(50f) == 0f
+            && OdinCircleSelection.ApproachStrength(36f) == 0f
+            && OdinCircleSelection.ApproachStrength(24f) == .5f
+            && OdinCircleSelection.ApproachStrength(12f) == 1f
+            && OdinCircleSelection.ApproachStrength(3f) == 1f,
+            "circle atmosphere begins before arrival, ramps smoothly and clamps at full strength");
         int grants = 0;
         bool Grant() { grants++; return true; }
         check(OdinAwakeningEncounter.CompleteGrant(true, true, Grant) && grants == 0,

@@ -145,6 +145,7 @@ namespace ReddeqsUtilitySorcery.Progression
             { testPath = false; CancelEncounter(); }
             if (!testPath && awakening.IsAwakened(player))
             {
+                if (ritual?.Approaching == true) ritual.Cancel();
                 ClearActor();
                 return;
             }
@@ -153,6 +154,25 @@ namespace ReddeqsUtilitySorcery.Progression
                 age += dt;
                 if (!actor || age > EncounterTimeout || Vector3.Distance(player.transform.position, landing) > AbandonDistance)
                 { RejectCircle(); return; }
+            }
+            // Build anticipation on the final approach, even before the raven reaches
+            // its perch. The distance is to the selected circle, not the current hop.
+            if (hasCircle && journey.Phase == OdinAwakeningPhase.Raven)
+            {
+                float distance = OdinCircleSelection.Distance(player.transform.position, circle);
+                if (ritual != null || distance < OdinCircleSelection.AtmosphereDistance)
+                {
+                    try
+                    {
+                        if (ritual == null) ritual = new OdinRitual(transform, log);
+                        ritual.Approach(player, circle, distance);
+                    }
+                    catch (Exception error)
+                    {
+                        log.LogWarning("Optional approach presentation unavailable: " + error);
+                        ritual?.Dispose(); ritual = null;
+                    }
+                }
             }
             if (!Ready(player)) { Trace("Waiting for gameplay input (close console/menu, stand up, leave build mode)."); return; }
             if (!CanStartAt(player)) { Trace("Waiting for loaded dry terrain beneath player."); return; }
@@ -226,7 +246,7 @@ namespace ReddeqsUtilitySorcery.Progression
                     landing = ceremonialCenter;
                     var glow = actor.AddComponent<Light>();
                     glow.type = LightType.Point; glow.color = new Color(0.65f, 0.85f, 1f);
-                    glow.range = 7f; glow.intensity = 0.32f; glow.shadows = LightShadows.None;
+                    glow.range = 9f; glow.intensity = 0.65f; glow.shadows = LightShadows.None;
                     try { if (ritual == null) ritual = new OdinRitual(transform, log); ritual.Arrive(player, actor, ceremonialCenter, ritualPillars); }
                     catch (Exception error) { log.LogWarning("Optional ritual presentation unavailable: " + error); ritual?.Dispose(); ritual = null; }
                    

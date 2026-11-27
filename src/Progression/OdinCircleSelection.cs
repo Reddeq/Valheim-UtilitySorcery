@@ -10,6 +10,13 @@ namespace ReddeqsUtilitySorcery.Progression
         internal const string LocationName = "StoneCircle";
         internal const float MaximumDistance = 1800f, ArrivalDistance = 12f;
         internal const int MaximumExcluded = 4;
+        internal const float AtmosphereDistance = 36f;
+        // Smooth, horizontal approach envelope; full strength before Odin appears.
+        internal static float ApproachStrength(float distance)
+        {
+            float t = Mathf.Clamp01((AtmosphereDistance - distance) / (AtmosphereDistance - ArrivalDistance));
+            return t * t * (3f - 2f * t);
+        }
         internal static float Distance(Vector3 a, Vector3 b)
         {
             float x = a.x - b.x, z = a.z - b.z;

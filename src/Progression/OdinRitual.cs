@@ -19,7 +19,10 @@ namespace ReddeqsUtilitySorcery.Progression
         internal const float GrantAt = 3.6f, Duration = 7f, PreviewDuration = 10f;
         internal static OdinRitual Current { get; private set; }
         internal static bool BlocksInput => Current != null && Current.running && Current.player == Player.m_localPlayer;
-        internal static bool Atmosphere => Current != null && Current.player == Player.m_localPlayer && Current.present;
+        internal static bool Atmosphere => AtmosphereStrength > .001f;
+        internal static float AtmosphereStrength => Current != null && Current.player && Current.player == Player.m_localPlayer
+            ? Current.ambientStrength * Current.PresentationFade : 0f;
+        private float PresentationFade => running ? Mathf.Clamp01((Duration-elapsed)/1.6f) : 1f;
         internal static bool Preview(Player p) => Current != null && p && p == Current.player && Current.previewUntil > Time.unscaledTime;
         private readonly Transform root;
         private readonly ManualLogSource log;
@@ -37,13 +40,18 @@ namespace ReddeqsUtilitySorcery.Progression
         private Player player;
         private GameObject odin;
         private Vector3 center, startPosition;
-        private float elapsed, nextEmit, previewUntil, ambientAge;
+        private float elapsed, nextEmit, previewUntil, ambientStrength, approachTarget;
         private bool damaged;
-        private bool present, running, granted, departed, disposed;
+        private bool approaching, present, running, granted, departed, disposed;
         private Func<bool> commit;
         private Action depart, finish;
         private Camera modifiedCamera;
         private float originalFov, appliedFov;
+        private Camera fogCamera;
+        private bool fogApplied, originalFog;
+        private FogMode originalFogMode;
+        private Color originalFogColor;
+        private float originalFogDensity, originalFogStart, originalFogEnd;
 
         internal OdinRitual(Transform parent, ManualLogSource logger)
         {
@@ -129,13 +137,39 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             var ab=b-a; return (p-a-ab*Mathf.Clamp01(Vector2.Dot(p-a,ab)/ab.sqrMagnitude)).magnitude;
         }
+        private void StartAtmosphere(Player owner, Vector3 circle)
+        {
+            player=owner; center=circle;
+            mist=particles.Create(root,"Odin ground mist");
+            if(mist) { var main=mist.main; main.maxParticles=384; }
+            if(drone && drone.clip) { Route(drone); drone.volume=0; drone.Play(); }
+        }
+        internal bool Approaching => approaching;
+        internal void Approach(Player owner, Vector3 circle, float distance)
+        {
+            if(present || running) return;
+            float target=OdinCircleSelection.ApproachStrength(distance);
+            if(!approaching && target<=0f) return;
+            if(!approaching || player!=owner)
+            {
+                Cancel();
+                StartAtmosphere(owner,new Vector3(circle.x,owner.transform.position.y,circle.z));
+                approaching=true;
+                log.LogInfo("[OdinRitual] Circle approach atmosphere started.");
+            }
+            center=new Vector3(circle.x,owner.transform.position.y,circle.z);
+            approachTarget=target;
+        }
         internal void Arrive(Player owner, GameObject actor, Vector3 circle, IEnumerable<Collider> pillars)
         {
-            Cancel();
-            player=owner; odin=actor; center=circle; present=true; ambientAge=0;
-            mist=particles.Create(root,"Odin ground mist");
+            // Carry the mist, audio and color envelope into the scene without a reset.
+            if(!approaching || player!=owner) { Cancel(); StartAtmosphere(owner,circle); }
+            approaching=false; approachTarget=1f;
+            player=owner; odin=actor; center=circle; present=true;
             energy=particles.Create(root,"Odin energy");
+            if(energy) { var main=energy.main; main.maxParticles=768; }
             smoke=particles.Create(root,"Odin departure");
+            if(smoke) { var main=smoke.main; main.maxParticles=256; }
             foreach(var pillar in pillars)
             {
                 if(!pillar || stones.Count>=12) continue;
@@ -152,14 +186,13 @@ namespace ReddeqsUtilitySorcery.Progression
                 if(!runeMaterial || !runeMesh) continue;
                 var go=new GameObject("Private standing stone rune"); go.transform.SetParent(root,false);
                 go.transform.SetPositionAndRotation(pos,Quaternion.LookRotation(-hit.normal,Vector3.up));
-                go.transform.localScale=Vector3.one*Mathf.Clamp(bounds.size.y*.23f,.55f,.9f);
+                go.transform.localScale=Vector3.one*Mathf.Clamp(bounds.size.y*.31f,.8f,1.35f);
                 go.AddComponent<MeshFilter>().sharedMesh=runeMesh;
                 var renderer=go.AddComponent<MeshRenderer>(); renderer.sharedMaterial=runeMaterial;
                 renderer.shadowCastingMode=ShadowCastingMode.Off; renderer.receiveShadows=false;
                 runeRenderers.Add(renderer); runes.Add(go);
             }
             log.LogInfo("[OdinRitual] Prepared circle: " + stones.Count + " stone anchors, " + runes.Count + " rune decals.");
-            if(drone && drone.clip) { Route(drone); drone.volume=0; drone.Play(); }
         }
         internal bool Begin(Func<bool> grant, Action removeActor, Action completed)
         {
@@ -180,20 +213,21 @@ namespace ReddeqsUtilitySorcery.Progression
             if (ritual != null && ritual.running && character == ritual.player && character.GetHealth() < before - .01f)
                 ritual.damaged = true;
         }
-        internal float Flash => running && granted ? Mathf.Clamp01(1f-(elapsed-GrantAt)/.65f)*.65f : 0f;
+        internal float Flash => running && granted ? Mathf.Clamp01(1f-(elapsed-GrantAt)/.38f)*.24f : 0f;
         internal static float MarkGlow(Player p) => Current != null && Current.running && Current.granted && p==Current.player
             ? 1f+2f*Mathf.Clamp01(1f-(Current.elapsed-GrantAt)/1.6f) : 1f;
         internal void Tick()
         {
-            if(!present && previewUntil<=0) return;
+            if(!present && !approaching && previewUntil<=0) return;
             if(!Valid()) { Cancel(); return; }
-            if(!present)
+            if(!present && !approaching)
             {
                 if(Time.unscaledTime>=previewUntil) { previewUntil=0; player=null; }
                 return;
             }
             float dt=Mathf.Min(Time.deltaTime,.1f);
-            ambientAge+=dt;
+            ambientStrength=Mathf.MoveTowards(ambientStrength,present?1f:approachTarget,dt/1.5f);
+            if(approaching && approachTarget<=0f && ambientStrength<=0f) { Cancel(); return; }
             if(running)
             {
                 // No invulnerability or forced teleport. Damage/displacement
@@ -219,42 +253,44 @@ namespace ReddeqsUtilitySorcery.Progression
                     return;
                 }
             }
-            float fade=running?Mathf.Clamp01((Duration-elapsed)/1.6f):1f;
-            float proximity=1f-Mathf.Clamp01(Vector3.Distance(player.transform.position,center)/18f);
-            float strength=Mathf.SmoothStep(0f,1f,Mathf.Clamp01(ambientAge/2f))*fade;
-            if(drone) { Route(drone); drone.volume=.24f*strength*(.25f+.75f*proximity)*(running?1.5f:1f); }
+            float proximity=1f-Mathf.Clamp01(OdinCircleSelection.Distance(player.transform.position,center)/36f);
+            float strength=ambientStrength*PresentationFade;
+            if(drone) { Route(drone); drone.volume=.35f*strength*(.45f+.55f*proximity)*(running?1.35f:1f); }
             foreach(var renderer in runeRenderers)
             {
                 if(!renderer) continue;
-                runeProperties.SetColor("_Color",new Color(.60f,.84f,1f,strength*(running?Mathf.Lerp(.55f,.95f,Mathf.Clamp01(elapsed/GrantAt)):.48f)));
+                runeProperties.SetColor("_Color",new Color(.60f,.84f,1f,strength*(running?Mathf.Lerp(.82f,1f,Mathf.Clamp01(elapsed/GrantAt)):.76f)));
                 renderer.SetPropertyBlock(runeProperties);
             }
             if(Time.time<nextEmit) return;
             nextEmit=Time.time+.075f;
-            var blue=new Color(.58f,.81f,1f,.42f*strength);
-            // Low, slowly moving clouds; each emission is bounded.
-            for(int i=0;i<3;i++)
+            if(strength<=.005f) return;
+            var blue=new Color(.58f,.81f,1f,.75f*strength);
+            // Overlapping soft, low clouds, also on the near side of the circle
+            // before arrival. Keep the emission budget bounded.
+            for(int i=0;i<6;i++)
             {
-                float angle=particles.RandomFloat(0,Mathf.PI*2), radius=particles.RandomFloat(1,9);
+                float angle=particles.RandomFloat(0,Mathf.PI*2), radius=particles.RandomFloat(2,14);
                 var offset=new Vector3(Mathf.Cos(angle)*radius,0,Mathf.Sin(angle)*radius);
-                var spot=center+offset;
-                if(Physics.Raycast(spot+Vector3.up*4,Vector3.down,out var hit,8,LayerMask.GetMask("terrain"),QueryTriggerInteraction.Ignore))
-                    SorceryParticles.Emit(mist,hit.point+Vector3.up*.27f,offset.normalized*.24f+Vector3.up*.045f,
-                        new Color(.57f,.66f,.78f,.13f*strength),3.1f,particles.RandomFloat(2.1f,3.8f));
+                var origin=approaching && i%2==0?player.transform.position:center;
+                var spot=origin+offset;
+                if(Physics.Raycast(spot+Vector3.up*5,Vector3.down,out var hit,12,LayerMask.GetMask("terrain"),QueryTriggerInteraction.Ignore))
+                    SorceryParticles.Emit(mist,hit.point+Vector3.up*.22f,offset.normalized*.22f+Vector3.up*.035f,
+                        new Color(.49f,.59f,.69f,.20f*strength),4.3f,particles.RandomFloat(4.5f,7f));
             }
             if(odin && !departed)
-                for(int i=0;i<3;i++)
+                for(int i=0;i<5;i++)
                 {
                     var offset=particles.RandomDirection(); offset.y=0;
                     SorceryParticles.Emit(energy,center+offset*particles.RandomFloat(.4f,1.2f)+Vector3.up*particles.RandomFloat(.1f,1.8f),
-                        Vector3.up*.45f+Vector3.Cross(Vector3.up,offset)*.35f,blue,1f,.10f);
+                        Vector3.up*.60f+Vector3.Cross(Vector3.up,offset)*.5f,blue,1.2f,.17f);
                 }
             if(running && !granted && elapsed>=.8f)
             {
                 var target=Chest();
                 foreach(var stone in stones)
-                    for(int i=0;i<2;i++) Flow(stone,target,blue);
-                for(int i=0;i<4;i++) Flow(center+Vector3.up*1.35f,target,blue);
+                    for(int i=0;i<4;i++) Flow(stone,target,blue);
+                for(int i=0;i<8;i++) Flow(center+Vector3.up*1.35f,target,blue);
             }
             if(running && granted && elapsed<5.3f)
             {
@@ -277,27 +313,71 @@ namespace ReddeqsUtilitySorcery.Progression
             float t=particles.RandomFloat();
             var pos=Vector3.Lerp(from,to,t)+Vector3.up*Mathf.Sin(t*Mathf.PI)*.7f;
             var velocity=(to-pos)/.65f;
-            SorceryParticles.Emit(energy,pos,velocity,new Color(color.r,color.g,color.b,.9f),.65f,.16f);
+            SorceryParticles.Emit(energy,pos,velocity,new Color(color.r,color.g,color.b,color.a),.65f,.25f);
         }
         private void Burst()
         {
             var target=Chest();
-            for(int i=0;i<64;i++)
+            for(int i=0;i<96;i++)
             {
                 var direction=particles.RandomDirection();
-                SorceryParticles.Emit(energy,target,direction*particles.RandomFloat(2f,5f),new Color(.78f,.92f,1f,.85f),.85f,.14f);
+                SorceryParticles.Emit(energy,target,direction*particles.RandomFloat(2f,6f),new Color(.78f,.92f,1f,.9f),1.0f,.24f);
+            }
+            // Readable expanding wave instead of hiding the scene behind a white overlay.
+            for(int i=0;i<96;i++)
+            {
+                float angle=i*Mathf.PI*2f/96f;
+                var direction=new Vector3(Mathf.Cos(angle),0f,Mathf.Sin(angle));
+                SorceryParticles.Emit(energy,player.transform.position+Vector3.up*.55f+direction*.6f,
+                    direction*8f,new Color(.65f,.86f,1f,.9f),1.15f,.38f);
             }
         }
         private static void Route(AudioSource source)
         { if(AudioMan.instance) source.outputAudioMixerGroup=AudioMan.instance.m_guiMixer; }
         private void BeforeCamera(Camera camera)
         {
-            if(!running || camera!=Utils.GetMainCamera() || modifiedCamera) return;
+            if(camera!=Utils.GetMainCamera()) return;
+            // Fog is a rendering-only override for the local main camera, not an
+            // EnvMan weather change. Restore it after this camera and on cleanup.
+            float strength=AtmosphereStrength;
+            if(strength>.005f && !fogApplied)
+            {
+                fogCamera=camera; fogApplied=true;
+                originalFog=RenderSettings.fog; originalFogMode=RenderSettings.fogMode;
+                originalFogColor=RenderSettings.fogColor; originalFogDensity=RenderSettings.fogDensity;
+                originalFogStart=RenderSettings.fogStartDistance; originalFogEnd=RenderSettings.fogEndDistance;
+                float luma=Mathf.Max(.035f,originalFogColor.grayscale);
+                RenderSettings.fogColor=Color.Lerp(originalFogColor,new Color(luma*.76f,luma*.9f,luma,originalFogColor.a),strength*.65f);
+                if(originalFog && originalFogMode==FogMode.Linear)
+                {
+                    RenderSettings.fogStartDistance=Mathf.Lerp(originalFogStart,Mathf.Min(originalFogStart,2f),strength);
+                    RenderSettings.fogEndDistance=Mathf.Lerp(originalFogEnd,Mathf.Min(originalFogEnd,38f),strength);
+                }
+                else
+                {
+                    if(!originalFog) RenderSettings.fogMode=FogMode.Exponential;
+                    RenderSettings.fogDensity=(originalFog?originalFogDensity:0f)+.035f*strength;
+                }
+                RenderSettings.fog=true;
+            }
+            if(!running || modifiedCamera) return;
             modifiedCamera=camera; originalFov=camera.fieldOfView;
             float weight=Mathf.SmoothStep(0,1,Mathf.Clamp01(elapsed/1.8f))*Mathf.SmoothStep(0,1,Mathf.Clamp01((Duration-elapsed)/1.6f));
             appliedFov=Mathf.Max(25f,originalFov-9f*weight); camera.fieldOfView=appliedFov;
         }
-        private void AfterCamera(Camera camera) { if(camera==modifiedCamera) RestoreCamera(); }
+        private void AfterCamera(Camera camera)
+        {
+            if(camera==modifiedCamera) RestoreCamera();
+            if(camera==fogCamera) RestoreFog();
+        }
+        private void RestoreFog()
+        {
+            if(!fogApplied) return;
+            RenderSettings.fog=originalFog; RenderSettings.fogMode=originalFogMode;
+            RenderSettings.fogColor=originalFogColor; RenderSettings.fogDensity=originalFogDensity;
+            RenderSettings.fogStartDistance=originalFogStart; RenderSettings.fogEndDistance=originalFogEnd;
+            fogApplied=false; fogCamera=null;
+        }
         private void RestoreCamera()
         {
             if(modifiedCamera && Mathf.Abs(modifiedCamera.fieldOfView-appliedFov)<.01f) modifiedCamera.fieldOfView=originalFov;
@@ -329,7 +409,8 @@ namespace ReddeqsUtilitySorcery.Progression
         { ClearPresentation(); previewUntil=0; player=null; }
         private void ClearPresentation()
         {
-            RestoreCamera(); present=running=granted=departed=false; commit=null; depart=null; finish=null;
+            RestoreCamera(); RestoreFog(); approaching=present=running=granted=departed=false;
+            ambientStrength=approachTarget=0f; commit=null; depart=null; finish=null;
             if(drone) drone.Stop(); if(accent) accent.Stop();
             particles.Release(mist); particles.Release(energy); particles.Release(smoke); mist=energy=smoke=null;
             foreach(var rune in runes) if(rune) { rune.SetActive(false); UnityEngine.Object.Destroy(rune); }
