@@ -131,7 +131,8 @@ namespace ReddeqsUtilitySorcery.Progression
             if(!runeMaterial) return;
             var go=new GameObject("Private standing stone Berkano");
             go.transform.SetParent(root,false);
-            go.transform.SetPositionAndRotation(position,Quaternion.LookRotation(normal,Vector3.up));
+            // Local -Z faces the viewer, so Berkano reads in the correct direction.
+            go.transform.SetPositionAndRotation(position,Quaternion.LookRotation(-normal,Vector3.up));
             runes.Add(go);
             Vector3 a=new Vector3(-.25f,-.5f,0)*size;
             Vector3 b=new Vector3(-.25f,.5f,0)*size;
@@ -200,9 +201,11 @@ namespace ReddeqsUtilitySorcery.Progression
             if(energy) { var main=energy.main; main.maxParticles=768; }
             smoke=particles.Create(root,"Odin departure");
             if(smoke) { var main=smoke.main; main.maxParticles=256; }
+            int pillarCount=0;
             foreach(var pillar in pillars)
             {
-                if(!pillar || stones.Count>=12) continue;
+                if(!pillar || pillarCount>=12) continue;
+                pillarCount++;
                 var bounds=pillar.bounds;
                 var inward=center-bounds.center; inward.y=0;
                 if(inward.sqrMagnitude<.01f) continue;

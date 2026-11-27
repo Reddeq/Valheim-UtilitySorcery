@@ -216,7 +216,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (!TryLanding(player, forward, 6f, out var spot)
                     && !TryRouteLanding(player, out spot))
                 { Trace("No valid first landing toward " + circle + "; keeping selected circle."); return; }
-                TeleportRaven(player, spot, false);
+                TryTeleportGuide(player, spot, false);
                 age = 0; retry = 0;
 
                 return;
@@ -244,7 +244,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (!PreparePrefabs() || !TryRouteLanding(player, out var next))
                 { Trace("Guide cannot find a landing; keeping the selected circle."); return; }
                 if (closeToGuide) journey.TryApproachRaven();
-                TeleportRaven(player, next, actor != null);
+                TryTeleportGuide(player, next, actor != null);
                 age = 0;
             }
         }
@@ -258,11 +258,8 @@ namespace ReddeqsUtilitySorcery.Progression
             if (!odinPrefab) odinPrefab = OdinLocalVisual.OdinPrefab();
             if (!odinPrefab) { Trace("Odin prefab unavailable at circle."); RejectCircle(); return; }
             if (!ravenPrefab) ravenPrefab = OdinLocalVisual.RavenPrefab();
-            if (ravenPrefab)
-            {
-                TeleportRaven(player, perch, actor != null);
+            if (ravenPrefab && TryTeleportGuide(player, perch, actor != null))
                 perchedRaven = actor;
-            }
             else if (actor) { actor.SetActive(false); Destroy(actor); }
             actor = null;
             if (!journey.TryArriveAtCircle()) { RejectCircle(); return; }
@@ -286,6 +283,17 @@ namespace ReddeqsUtilitySorcery.Progression
                 teleportEffects.SetParent(transform, false);
             }
             return teleportEffects;
+        }
+
+        private bool TryTeleportGuide(Player player, Vector3 destination, bool departing)
+        {
+            try { TeleportRaven(player, destination, departing); return true; }
+            catch (Exception error)
+            {
+                // A failed optional visual cannot invalidate the selected circle.
+                log.LogWarning("Private guiding raven unavailable: " + error.Message);
+                ClearActor(); return false;
+            }
         }
 
         private void TeleportRaven(Player player, Vector3 destination, bool departing)
