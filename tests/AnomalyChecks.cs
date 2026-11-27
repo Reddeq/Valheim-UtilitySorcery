@@ -8,6 +8,9 @@ internal static class AnomalyChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        check(AnomalyNetwork.DebugAllowed(true, true) && !AnomalyNetwork.DebugAllowed(false, true)
+            && !AnomalyNetwork.DebugAllowed(true, false) && !AnomalyNetwork.DebugAllowed(false, false),
+            "anomaly debug commands require both debug mode and administrator permission");
         var tracker = new ExplorationTracker();
         tracker.Reset(Vector3.zero, 400f);
         for (int i = 0; i < 200; i++) tracker.Sample(Vector3.zero, 1f, true);

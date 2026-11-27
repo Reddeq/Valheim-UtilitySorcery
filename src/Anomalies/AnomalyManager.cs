@@ -82,6 +82,15 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if (Current && player == Player.m_localPlayer)
                 Current.suppressTravelUntil = Time.realtimeSinceStartup + 2.2f;
         }
+        internal bool DebugCommand(Player player, string action)
+        {
+            if (!Valid(player) || owner != player || network == null) return false;
+            int known = AnomalyRegistry.Learned(persistence.Snapshot(player));
+            bool eligible = persistence.IsAwakened(player) && !OdinAwakeningEncounter.IsEncounterActive
+                && !player.IsTeleporting() && !player.InCutscene();
+            return network.RequestDebug(player, action, known, eligible);
+        }
+
         private void PublishSight(Player player, bool sight)
         {
             if (!PlayerAuthority.IsLocalOwner(player)) return;

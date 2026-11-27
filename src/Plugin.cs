@@ -182,7 +182,7 @@ namespace ReddeqsUtilitySorcery
                 odinCircles = gameObject.AddComponent<OdinCircleNetwork>();
                 odinCircles.Initialize(config, Logger);
                 anomalyNetwork = gameObject.AddComponent<Anomalies.AnomalyNetwork>();
-                anomalyNetwork.Initialize(Config, Logger);
+                anomalyNetwork.Initialize(Config, config, Logger);
                 progressionDebug = gameObject.AddComponent<ProgressionDebugNetwork>();
                 progressionDebug.Initialize(config, progressionService, Logger);
                 CommandManager.Instance.AddConsoleCommand(new DebugSkillCommand(skills, Logger, progression, progressionService,

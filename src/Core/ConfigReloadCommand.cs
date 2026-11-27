@@ -11,6 +11,7 @@ namespace ReddeqsUtilitySorcery.Core
         public override string Name => ModConstants.ConfigCommand;
         public override string Help => SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.ConfigReloadHelp)
             + "\n" + SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.AwakeningPathHelp)
+            + "\n" + SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.AnomalyDebugHelp)
             + (deer && bear ? "\n" + SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.RunicDeerHelp)
                 + "\n" + SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.RunicBearHelp) : string.Empty);
         internal ConfigReloadCommand(ConfigReloadService service, Creatures.RunicDeerDebug deer, Creatures.RunicBearDebug bear)
@@ -24,6 +25,20 @@ namespace ReddeqsUtilitySorcery.Core
                 if (Console.instance) Console.instance.Print(SorceryLocalization.Translate(started
                     ? SorceryLocalizationKeys.Commands.AwakeningPathStarted
                     : SorceryLocalizationKeys.Commands.AwakeningPathDenied));
+                return;
+            }
+            if (args.Length > 0 && args[0] == "anomaly")
+            {
+                string action = args.Length == 3 && args[1] == "spawn" && args[2] == "hidden" ? "spawn"
+                    : args.Length == 2 && (args[1] == "clear" || args[1] == "status") ? args[1] : null;
+                if (action == null)
+                {
+                    if (Console.instance) Console.instance.Print(SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.AnomalyDebugHelp));
+                    return;
+                }
+                var manager = Anomalies.AnomalyManager.Current;
+                if (!manager || !manager.DebugCommand(Player.m_localPlayer, action))
+                    if (Console.instance) Console.instance.Print(SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.AnomalyDebugDenied));
                 return;
             }
             if (deer && args.Length > 0 && args[0] == "deer") { deer.Run(args); return; }

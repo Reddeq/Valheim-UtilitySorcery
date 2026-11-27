@@ -83,6 +83,8 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Commands
         {
+            public const string AnomalyDebugHelp = "$reddequs_command_anomaly_debug_help";
+            public const string AnomalyDebugDenied = "$reddequs_command_anomaly_debug_denied";
             public const string AwakeningPathHelp = "$reddequs_command_awakening_path_help";
             public const string AwakeningPathStarted = "$reddequs_command_awakening_path_started";
             public const string AwakeningPathDenied = "$reddequs_command_awakening_path_denied";

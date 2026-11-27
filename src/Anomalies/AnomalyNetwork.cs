@@ -11,11 +11,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
     internal sealed class AnomalyNetwork : MonoBehaviour
     {
         private const int Sample = 0, Claim = 1, Reject = 2, Spawn = 3, Clear = 4, Reward = 5;
+        private const int DebugSpawn = 6, DebugClear = 7, DebugStatus = 8, DebugReply = 9;
         private sealed class State
         {
             internal ZDOID Character;
             internal readonly ExplorationTracker Travel = new ExplorationTracker();
-            internal float LastSample, NextAttempt, LastSeen, NextClaim;
+            internal float LastSample, NextAttempt, LastSeen, NextClaim, NextDebug;
             internal bool HasSample;
             internal string Ticket, Receipt;
             internal Vector3 Position;
@@ -29,6 +30,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private ManualLogSource log;
         private AnomalySpawnService sites;
         private ConfigEntry<bool> enabledConfig;
+        private ModConfig modConfig;
         private ConfigEntry<float> minimum, maximum, separation;
         private float pruneAt;
         private long world;
@@ -37,9 +39,9 @@ namespace ReddeqsUtilitySorcery.Anomalies
         internal event Action<string, int> Rewarded;
         internal bool Ready => router != null && ZNet.instance && Server != 0;
         private long Server => ZNet.instance && ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance?.GetServerPeer()?.m_uid ?? 0;
-        internal void Initialize(ConfigFile config, ManualLogSource logger)
+        internal void Initialize(ConfigFile config, ModConfig settings, ManualLogSource logger)
         {
-            log = logger; sites = new AnomalySpawnService(log);
+            modConfig = settings; log = logger; sites = new AnomalySpawnService(log);
             var section = SorceryConfigSections.Anomalies;
             enabledConfig = ConfigBindings.Server(config, section, "Enabled", true, new ConfigDescription("Enable exploration anomalies."));
             minimum = ConfigBindings.Server(config, section, "TravelMin", 400f, new ConfigDescription("Minimum credited travel before an anomaly.", new AcceptableValueRange<float>(20f, 3000f)));
@@ -83,6 +85,30 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             var p = Packet(player, Reject); p.Write(ticket); p.Write(invalidSite); Send(p);
         }
+        internal static bool DebugAllowed(bool debugMode, bool administrator) => debugMode && administrator;
+
+        internal bool RequestDebug(Player player, string action, int learned, bool eligible)
+        {
+            if (!Ready || !PlayerAuthority.IsLocalOwner(player) || !PlayerAuthority.IsWorldReady
+                || !DebugAllowed(modConfig.DebugMode.Value, ZNet.instance.IsServer()
+                    || Jotunn.Managers.SynchronizationManager.Instance.PlayerIsAdmin)) return false;
+            int operation = action == "spawn" ? DebugSpawn : action == "clear" ? DebugClear
+                : action == "status" ? DebugStatus : -1;
+            if (operation < 0) return false;
+            var p = Packet(player, operation);
+            if (operation == DebugSpawn) { p.Write(learned); p.Write(eligible); }
+            Send(p);
+            return true;
+        }
+
+        private void ReportDebug(long peer, ZDOID character, string message)
+        {
+            var p = new ZPackage(); p.Write(DebugReply); p.Write(character); p.Write(message);
+            if (peer == ZNet.GetUID() && !ZNet.instance.IsDedicated())
+            { p.SetPos(0); ReceiveReply(peer, p); }
+            else router.InvokeRoutedRPC(peer, SorceryRpcIds.Anomaly.Reply, p);
+        }
+
         private static ZPackage Packet(Player player, int operation)
         {
             var p = new ZPackage(); p.Write(operation); p.Write(player.GetZDOID()); return p;
@@ -109,7 +135,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             {
                 if (p.Size() > 256) return;
                 int operation = p.ReadInt();
-                if (operation < Sample || operation > Reject) return;
+                bool debug = operation >= DebugSpawn && operation <= DebugStatus;
+                if (!debug && (operation < Sample || operation > Reject)) return;
                 // Separate sample rate from claim/rejection: host callbacks may be synchronous.
                 if (operation == Sample)
                 {
@@ -125,15 +152,58 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if (zdo == null || zdo.GetOwner() != sender) return;
                 var point = zdo.GetPosition();
                 if (!OdinCircleSelection.Finite(point)) return;
+                if (debug && !DebugAllowed(modConfig.DebugMode.Value, host || Jotunn.ZNetExtension.IsAdmin(ZNet.instance, sender)))
+                { ReportDebug(sender, character, "Denied: server DebugMode and administrator rights required."); return; }
                 if (!peers.TryGetValue(sender, out var state) || state.Character != character)
                 {
-                    if (operation != Sample) return;
+                    if (operation != Sample && !debug) return;
                     state = new State { Character = character, LastSample = now };
                     state.Travel.Reset(point, Required()); peers[sender] = state;
                 }
                 state.LastSeen = now;
                 bool valid = enabledConfig.Value && !zdo.GetBool(ZDOVars.s_dead, false)
                     && SorceryAwakeningService.IsPublishedAwakened(zdo);
+                if (debug)
+                {
+                    if (now < state.NextDebug) return;
+                    state.NextDebug = now + .5f;
+                    if (operation == DebugStatus)
+                    {
+                        string active = state.Ticket == null ? "none" :
+                            "hidden " + state.Position.ToString("F1") + "; distance="
+                            + OdinCircleSelection.Distance(point, state.Position).ToString("F1") + " m";
+                        ReportDebug(sender, character, "Travel=" + state.Travel.Distance.ToString("F1")
+                            + "/" + state.Travel.Required.ToString("F1") + " m; anomaly=" + active
+                            + "; enabled=" + enabledConfig.Value + "; awakened="
+                            + SorceryAwakeningService.IsPublishedAwakened(zdo));
+                    }
+                    else if (operation == DebugClear)
+                    {
+                        if (state.Ticket == null) ReportDebug(sender, character, "No active anomaly.");
+                        else
+                        {
+                            Cancel(sender, state, point);
+                            ReportDebug(sender, character, "Anomaly cleared; exploration reset.");
+                        }
+                    }
+                    else
+                    {
+                        int learned = p.ReadInt();
+                        bool eligible = p.ReadBool();
+                        if (!valid || !eligible || !AnomalyRegistry.Supports(AnomalyKind.Hidden, learned))
+                        { ReportDebug(sender, character, "Spawn denied: enable anomalies, awaken and learn Clairvoyance first."); return; }
+                        if (state.Ticket != null)
+                        { ReportDebug(sender, character, "Already has an active anomaly; clear it first."); return; }
+                        if (!sites.TryFind(point, out var location))
+                        { ReportDebug(sender, character, "No safe site found 40-70 m away (80 m building exclusion)."); return; }
+                        state.Ticket = Guid.NewGuid().ToString("N"); state.Position = location;
+                        state.HasSample = false;
+                        Reply(sender, character, Spawn, state.Ticket, location);
+                        ReportDebug(sender, character, "Hidden anomaly candidate: " + location.ToString("F1")
+                            + "; awaiting local terrain validation. Close console to search.");
+                    }
+                    return;
+                }
                 if (operation == Sample)
                 {
                     int learned = p.ReadInt();
@@ -216,9 +286,17 @@ namespace ReddeqsUtilitySorcery.Anomalies
             try
             {
                 var player = Player.m_localPlayer;
-                if (!PlayerAuthority.IsLocalOwner(player) || p.Size() > 128) return;
+                if (!PlayerAuthority.IsLocalOwner(player) || p.Size() > 512) return;
                 int kind = p.ReadInt(); var character = p.ReadZDOID(); var ticket = p.ReadString();
-                if (character != player.GetZDOID() || ticket.Length != 32) return;
+                if (character != player.GetZDOID()) return;
+                if (kind == DebugReply)
+                {
+                    if (ticket.Length > 400) return;
+                    log.LogInfo("[AnomalyDebug] " + ticket);
+                    if (Console.instance) Console.instance.Print("[AnomalyDebug] " + ticket);
+                    return;
+                }
+                if (p.Size() > 128 || ticket.Length != 32) return;
                 if (kind == Spawn)
                 {
                     var point = p.ReadVector3();
