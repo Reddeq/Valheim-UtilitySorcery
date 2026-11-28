@@ -196,6 +196,25 @@ namespace ReddeqsUtilitySorcery.Anomalies
             // copies if a modded rig cannot be safely baked.
             return OdinSpectralPresence.CompletePose(true,parts.Count,accepted,skins,acceptedSkins);
         }
+        // Allocate and bake once while still hidden. The very short audible
+        // glitch must not spend its first visible frame constructing proxies.
+        internal void Prepare(Player player)
+        {
+            if(unavailable || !player || owner==player && holder)return;
+            try
+            {
+                Reset();owner=player;
+                if(!holder)Build();
+                holder.SetActive(false);
+                valid=Capture(player);
+                nextCapture=Time.unscaledTime+.10f;
+            }
+            catch(Exception e)
+            {
+                log.LogWarning("[AnomalyEchoes] Optional player echo preparation failed: "+e.Message);
+                Reset();unavailable=true;
+            }
+        }
         internal void Tick(Player player,float strength,float split)
         {
             if(unavailable || !player || strength<=.04f){Hide();return;}
@@ -222,15 +241,16 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 {
                     float seed=i*2.399963f;
                     float side=i%2==0?1f:-1f;
-                    float jitter=Mathf.Sin(now*(30f+i*3f)+seed);
-                    float reveal=i<2?strength:Mathf.SmoothStep(0f,1f,Mathf.Clamp01((split-(i-2)*.12f)/.3f))*strength;
+                    float jitter=.66f*Mathf.Sin(now*(67f+i*7f)+seed)
+                        +.34f*Mathf.Sin(now*(113f+i*9f)-seed);
+                    float reveal=strength;
                     roots[i].localPosition=new Vector3(
                         spread*(side*(.35f+i*.12f)+jitter*.23f),
                         spread*(.08f+i*.045f+Mathf.Sin(now*26f+seed)*.14f),
                         spread*Mathf.Sin(seed+now*21f)*.38f);
                     roots[i].localRotation=Quaternion.Euler(jitter*4f*strength,
                         side*(3f+i*2f)*strength+jitter*8f*split,Mathf.Cos(now*31f+seed)*5f*strength);
-                    float alpha=reveal*(.19f+.15f*split)*(.65f+.35f*Mathf.Abs(jitter));
+                    float alpha=reveal*(.30f+.14f*split)*(.72f+.28f*Mathf.Abs(jitter));
                     // Alternate dark amber shadows and luminous spectral
                     // silhouettes. The true player is never hidden.
                     materials[i].color=i%2==0?new Color(1f,.80f,.42f,alpha)

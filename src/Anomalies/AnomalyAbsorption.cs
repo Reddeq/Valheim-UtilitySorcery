@@ -20,7 +20,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private readonly AnomalyRiftVisual rift;
         private readonly AnomalyPlayerEchoes echoes;
         private OdinAwakeningShockwave shockwave;
-        private float waveTick, shockUntil, departedAt, echoStrength, echoSplit;
+        private float waveTick, shockUntil, echoStrength, echoSplit;
         private readonly SorceryAudioRegistry audio;
         private readonly AudioSource riser, impact, departure;
         private ParticleSystem energy, debris;
@@ -34,7 +34,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             get
             {
-                if(!Running) return 1f;
+                if(!Running || departed) return 1f;
                 float age=Time.unscaledTime-start;
                 float flash=age>=ImpactAt?Mathf.Clamp01(1f-(age-ImpactAt)/1.1f):0f;
                 return 1f+1.7f*FlowStrength(age)+2.6f*flash*flash;
@@ -47,11 +47,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
             return rise*fade;
         }
         internal static float Drain(float age) => Mathf.SmoothStep(0f,1f,Mathf.Clamp01(age/DepartureAt));
-        internal const float EchoRecovery=.85f;
-        internal static float EchoCharge(float age) =>
-            Mathf.SmoothStep(0f,1f,Mathf.Clamp01((age-.45f)/(DepartureAt-.45f)));
-        internal static float EchoReturn(float age) =>
-            1f-Mathf.SmoothStep(0f,1f,Mathf.Clamp01(age/EchoRecovery));
+        // The entire glitch is confined to the actual audible pre-impact
+        // portion of departure, excluding the DSP scheduling lead and tail.
+        internal static bool GlitchActive(bool leaving,bool departed,float played,float hit)
+            => leaving && !departed && played>=0f && played<hit;
+        internal static float GlitchSplit(float played,float hit)
+            => Mathf.Lerp(.68f,1f,OdinRitual.DepartureProgress(played,hit));
         internal AnomalyAbsorption(Transform parent,ManualLogSource logger)
         {
             log=logger;
@@ -120,10 +121,6 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if(!struck && age>=ImpactAt)
                 {
                     struck=true;Play(impact,1.5f);
-                    // The same terrain-following dust front as the awakening,
-                    // centered on the recipient, not the consumed anomaly.
-                    shockwave=new OdinAwakeningShockwave(particles,root,player.transform.position);
-                    shockwave.Start(null);waveTick=now;shockUntil=now+3.1f;
                     var chest=Chest();
                     for(int i=0;i<48;i++)
                     {
@@ -154,34 +151,27 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     ?(float)(AudioSettings.dspTime-departureDsp):now-departureStarted):0f;
                 if(leaving && !departed && (played>=impactTime || now-departureStarted>1.5f))
                 {
-                    departed=true;departedAt=now;rift.Hide();
-                    // A final shower of tearing fragments converges on the
-                    // Mark as the entire spatial tear disappears on the hit.
-                    var chest=Chest();
-                    for(int i=0;i<108;i++)
-                    {
-                        var offset=particles.RandomDirection()*particles.RandomFloat(.12f,.8f);
-                        offset.y*=1.35f;
-                        float life=particles.RandomFloat(.35f,.7f);
-                        SorceryParticles.Emit(debris,center+offset,(chest-center-offset)/life,
-                            i%3==0?new Color(.97f,.97f,.84f,1f):new Color(1f,.67f,.24f,.9f),
-                            life,particles.RandomFloat(.10f,.25f));
-                    }
-                    // Keep the reverberation tail after the hard visual cut.
-                    endAt=Mathf.Max(shockUntil,now+Mathf.Max(EchoRecovery+.15f,departure && departure.clip
+                    departed=true;rift.Hide();
+                    echoStrength=echoSplit=0f;
+                    echoes.Hide();
+                    // No spectral recovery or final inward particle shower:
+                    // the hard cut, disappearance and pressure front share
+                    // the same impact frame. Only dust and audio tail remain.
+                    if(energy)energy.Clear();
+                    if(debris)debris.Clear();
+                    shockwave=new OdinAwakeningShockwave(particles,root,player.transform.position);
+                    shockwave.Start(null);waveTick=now;shockUntil=now+3.1f;
+                    endAt=Mathf.Max(shockUntil,now+Mathf.Max(.1f,departure && departure.clip
                         ?departure.clip.length/Mathf.Max(.01f,Mathf.Abs(departure.pitch))-Mathf.Max(0f,played):0f));
                 }
                 if(departed)
                 {
-                    echoStrength=EchoReturn(now-departedAt);
-                    echoSplit=echoStrength;
                     if(now>=endAt)Cancel();
                     return;
                 }
-                // Instability moves to the recipient. The rift merely drains
-                // until the departure hit; its ordinary motion stays intact.
-                echoStrength=EchoCharge(age);
-                echoSplit=leaving?OdinRitual.DepartureProgress(played,impactTime):0f;
+                bool glitch=GlitchActive(leaving,departed,played,impactTime);
+                echoStrength=glitch?1f:0f;
+                echoSplit=glitch?GlitchSplit(played,impactTime):0f;
                 rift.Tick(center,Vector3.Distance(player.transform.position,center),0f,Drain(age));
                 if(now<nextEmit)return;
                 nextEmit=now+.045f;
@@ -199,24 +189,22 @@ namespace ReddeqsUtilitySorcery.Anomalies
                             new Color(1f,.84f,.47f,.55f+.4f*strength),.55f,.20f+.15f*strength);
                     }
                 }
-                if(echoStrength>.2f)
-                    for(int i=0;i<4;i++)
-                    {
-                        var dir=particles.RandomDirection();
-                        var p=player.transform.position+Vector3.up*particles.RandomFloat(.25f,1.8f)
-                            +new Vector3(dir.x,0f,dir.z)*particles.RandomFloat(.15f,.5f);
-                        SorceryParticles.Emit(debris,p,dir*particles.RandomFloat(.12f,.65f)+Vector3.up*.35f,
-                            i%2==0?new Color(.16f,.12f,.09f,.65f):new Color(1f,.78f,.36f,.75f),
-                            .55f,particles.RandomFloat(.08f,.18f));
-                    }
+
             }
             catch(Exception e){log.LogWarning("[AnomalyAbsorption] Presentation failed: "+e.Message);Cancel();}
         }
         // Capture the animated pose after the normal animation update.
         internal void LateTick(Player player)
         {
-            if(Running && player && player==owner && !player.IsDead() && !player.IsTeleporting())
-                echoes.Tick(player,echoStrength,echoSplit);
+            if(Running && !departed && player && player==owner && !player.IsDead() && !player.IsTeleporting())
+            {
+                if(echoStrength>0f) echoes.Tick(player,echoStrength,echoSplit);
+                else
+                {
+                    echoes.Hide();
+                    if(Time.unscaledTime-start>=DepartureAt-.25f) echoes.Prepare(player);
+                }
+            }
             else echoes.Hide();
         }
         internal void Cancel()

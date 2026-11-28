@@ -52,12 +52,17 @@ internal static class AnomalyChecks
         check(AnomalyAbsorption.Drain(0f)==0f && AnomalyAbsorption.Drain(AnomalyAbsorption.ImpactAt)>.7f
             && AnomalyAbsorption.Drain(AnomalyAbsorption.DepartureAt)==1f,
             "anomaly drains progressively while awaiting synchronized departure");
-        check(AnomalyAbsorption.EchoCharge(0f)==0f
-            && AnomalyAbsorption.EchoCharge(AnomalyAbsorption.ImpactAt)>.6f
-            && AnomalyAbsorption.EchoCharge(AnomalyAbsorption.DepartureAt)==1f
-            && AnomalyAbsorption.EchoReturn(0f)==1f
-            && AnomalyAbsorption.EchoReturn(AnomalyAbsorption.EchoRecovery)==0f,
-            "player spectral instability rises with the transfer and returns to normal after departure");
+        float hit=OdinRitual.DepartureImpactOffset;
+        check(!AnomalyAbsorption.GlitchActive(false,false,0f,hit)
+            && !AnomalyAbsorption.GlitchActive(true,false,-.06f,hit)
+            && AnomalyAbsorption.GlitchActive(true,false,0f,hit)
+            && AnomalyAbsorption.GlitchActive(true,false,hit-.001f,hit)
+            && !AnomalyAbsorption.GlitchActive(true,false,hit,hit)
+            && !AnomalyAbsorption.GlitchActive(true,true,.1f,hit),
+            "player glitch is confined to the audible pre-impact departure cue");
+        check(AnomalyAbsorption.GlitchSplit(0f,hit)>=.68f
+            && AnomalyAbsorption.GlitchSplit(hit,hit)==1f,
+            "spectral split starts abruptly at high intensity without a slow charge");
         check(AnomalyPlayerEchoes.Spread(0f,0f)==0f
             && AnomalyPlayerEchoes.Spread(1f,1f)>.7f
             && AnomalyPlayerEchoes.Spread(1f,1f)<=1.2f,
