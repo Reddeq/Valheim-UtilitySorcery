@@ -25,9 +25,17 @@ internal static class PrefabIdChecks
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root != null && !File.Exists(Path.Combine(root.FullName, "ReddeqsUtilitySorcery.csproj"))) root = root.Parent;
         if (root == null) throw new InvalidOperationException("Run prefab source audit from the repository build output.");
-        check(!Directory.Exists(Path.Combine(root.FullName, "src", "Dreams"))
-            && !Directory.Exists(Path.Combine(root.FullName, "assets", "dreams")),
-            "standalone source and content trees contain no dungeon subsystem");
+        // Git does not track empty directories. A reused checkout may retain
+        // directory shells after the dungeon files have been removed.
+        var dungeonFiles = new[] { Path.Combine(root.FullName, "src", "Dreams"),
+                Path.Combine(root.FullName, "assets", "dreams") }
+            .Where(Directory.Exists)
+            .SelectMany(folder => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            .Select(file => Path.GetRelativePath(root.FullName, file))
+            .OrderBy(file => file, StringComparer.Ordinal).ToArray();
+        check(dungeonFiles.Length == 0,
+            "standalone source and content trees contain no dungeon subsystem"
+            + (dungeonFiles.Length == 0 ? "" : ": " + string.Join(", ", dungeonFiles)));
         check(!typeof(SorceryPrefabIds).Assembly.GetManifestResourceNames().Any(name =>
             name.IndexOf("Dream", StringComparison.OrdinalIgnoreCase) >= 0),
             "standalone DLL embeds no dungeon resources");
