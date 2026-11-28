@@ -33,6 +33,19 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private double departureDsp;
         private bool struck, leaving, departed;
         internal bool Running {get;private set;}
+        internal bool Spatial => spatial;
+        internal bool PressureEnded => departed;
+        // The same departed flag is set at the actual second audible impact,
+        // not at the first impact or when the longer reverb/dust tail ends.
+        internal float ScreenPressure => Running
+            ? PressureAt(Time.unscaledTime-start,departed) : 0f;
+        internal static float PressureAt(float age,bool departed)
+        {
+            if(departed)return 0f;
+            float build=Mathf.SmoothStep(0f,1f,Mathf.Clamp01(age/DepartureAt));
+            float kick=age>=ImpactAt?Mathf.Clamp01(1f-(age-ImpactAt)/.35f):0f;
+            return 1f+.48f*build+.16f*kick;
+        }
         internal float MarkGlow
         {
             get

@@ -8,6 +8,17 @@ internal static class AnomalyChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        check(AnomalyAbsorption.PressureAt(0f,false)==1f
+            && AnomalyAbsorption.PressureAt(1.5f,false)>1f
+            && AnomalyAbsorption.PressureAt(AnomalyAbsorption.ImpactAt,false)>1f
+            && AnomalyAbsorption.PressureAt(AnomalyAbsorption.DepartureAt,false)>1.4f
+            && AnomalyAbsorption.PressureAt(AnomalyAbsorption.DepartureAt+.345f,true)==0f
+            && AnomalyAbsorption.PressureAt(10f,true)==0f,
+            "screen pressure builds through first impact and cuts only on synchronized departure");
+        check(ReddeqsUtilitySorcery.Effects.AnomalyScreenEffects.NextPressure(1.48f,0f,true,false,0f)==0f
+            && ReddeqsUtilitySorcery.Effects.AnomalyScreenEffects.NextPressure(.5f,1.3f,false,true,0f)==1.3f
+            && ReddeqsUtilitySorcery.Effects.AnomalyScreenEffects.NextPressure(1f,0f,false,false,.1f)>.5f,
+            "departure cut and ceremony handover are immediate; ordinary retreat eases");
         var link=new SpatialAnomalyLink();
         var playerOrigin=Vector3.zero;
         var spatialOrigin=new Vector3(0f,1f,8f);

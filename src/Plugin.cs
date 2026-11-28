@@ -44,6 +44,7 @@ namespace ReddeqsUtilitySorcery
         private OdinCircleNetwork odinCircles;
         private Anomalies.AnomalyNetwork anomalyNetwork;
         private Anomalies.AnomalyManager anomalyManager;
+        private Effects.AnomalyScreenEffects anomalyScreen;
         private Concentration.ConcentrationService concentration;
         private SorceryDust sorceryDust;
         private SorceryUI sorceryUI;
@@ -222,6 +223,8 @@ namespace ReddeqsUtilitySorcery
                     odinEncounter.Initialize(awakening, config, odinCircles, Logger);
                     anomalyManager = gameObject.AddComponent<Anomalies.AnomalyManager>();
                     anomalyManager.Initialize(anomalyNetwork, progression, abilities, Config, Logger);
+                    anomalyScreen=gameObject.AddComponent<Effects.AnomalyScreenEffects>();
+                    anomalyScreen.Initialize(Config,Logger);
                 }
                 sorceryDust = new SorceryDust(Logger);
                 configReload = new ConfigReloadService(Config, Logger, changed =>
@@ -254,6 +257,7 @@ namespace ReddeqsUtilitySorcery
         private void Shutdown()
         {
             configReload?.Dispose();
+            if (anomalyScreen) { anomalyScreen.enabled=false; Destroy(anomalyScreen); anomalyScreen=null; }
             if (anomalyManager) { anomalyManager.enabled = false; Destroy(anomalyManager); anomalyManager = null; }
             if (anomalyNetwork) { anomalyNetwork.enabled = false; Destroy(anomalyNetwork); anomalyNetwork = null; }
             if (odinEncounter) { odinEncounter.enabled = false; Destroy(odinEncounter); odinEncounter = null; }

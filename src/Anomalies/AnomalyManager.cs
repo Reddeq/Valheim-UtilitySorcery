@@ -247,6 +247,26 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             absorption?.LateTick(owner);
         }
+        internal static float ScreenPressure(Player player,float radius,out bool spatial,out bool hardCut,out bool ceremony)
+        {
+            spatial=ceremony=false;hardCut=false;
+            var c=Current;
+            if(!c || player!=c.owner || !Valid(player) || player.IsTeleporting()
+                || player.InCutscene() || OdinAwakeningEncounter.IsEncounterActive)
+            {hardCut=true;return 0f;}
+            if(c.absorption?.Running==true)
+            {
+                spatial=c.absorption.Spatial;hardCut=c.absorption.PressureEnded;
+                ceremony=!hardCut;
+                return c.absorption.ScreenPressure;
+            }
+            if(!c.confirmed || c.ticket==null)return 0f;
+            spatial=c.kind==AnomalyKind.Spatial;
+            if(spatial && c.link.Expired(Time.realtimeSinceStartup))return 0f;
+            var center=spatial && c.link.Bound?c.link.Position(player.transform.position):c.position;
+            return AnomalyAudioMix.Proximity(Vector3.Distance(player.transform.position+Vector3.up,center),radius);
+        }
+
         internal static float AudioProximity(Player player,float radius,out bool absorbing)
         {
             absorbing=false;
