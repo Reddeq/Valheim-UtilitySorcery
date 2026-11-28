@@ -125,8 +125,18 @@ internal static class QuickThrowChecks
         }
         check(file["QuickThrow","UnlockCost"].DefaultValue.Equals(5),"Quick Throw: five rune hides default learning cost");
         Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisConfig",true),BindingFlags.Instance|BindingFlags.NonPublic,null,new object[]{file},null);
-        check(file["Telekinesis","BaseThrowPower"].DefaultValue.Equals(18f)
-            &&file["Telekinesis","ThrowVelocityLimit"].DefaultValue.Equals(30f),"Quick Throw: ordinary level-zero throw defaults are preserved");
+        var ordinaryPower = file["Telekinesis","BaseThrowPower"].DefaultValue;
+        var ordinaryLimit = file["Telekinesis","ThrowVelocityLimit"].DefaultValue;
+        check(ordinaryPower.Equals(25f) && ordinaryLimit.Equals(40f),
+            "Quick Throw: ordinary throw retains the fixed balance (power 25, limit 40); actual "
+            + ordinaryPower + "/" + ordinaryLimit);
+        foreach (var power in new[] { 0, 25, 50, 75, 100 })
+        {
+            var ordinary = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate(AbilityIds.Telekinesis, null, power, 0, (float)ordinaryPower);
+            var quick = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.QuickThrow, power, 0);
+            check(ordinary.ThrowPower == 25f && quick.ThrowSpeed == 45f && quick.ThrowSpeed > (float)ordinaryLimit,
+                "Quick Throw: fixed launch speed remains separate from ordinary throw balance at legacy power " + power);
+        }
         var loader=assembly.GetType("ReddeqsUtilitySorcery.UI.TranceAssetRegistry",true).GetMethod("ReadAssetBytes",BindingFlags.Static|BindingFlags.NonPublic);
         var png=File.ReadAllBytes(Path.Combine(root.FullName,"assets/ui/trance/modifiers/telekinesis/quick_throw.png"));
         foreach(var folder in new[]{"assets/ui/trance",".tools/missing-quick-assets"})
