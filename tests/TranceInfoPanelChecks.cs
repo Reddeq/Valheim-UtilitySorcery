@@ -13,7 +13,14 @@ internal static class TranceInfoPanelChecks
         var constructor = module.Types.Single(t => t.Name == "TranceInfoPanelView").Methods.Single(m => m.IsConstructor);
         bool Calls(string type, string name) => constructor.Body.Instructions
             .Any(i => i.Operand is MethodReference call && call.DeclaringType.Name == type && call.Name == name);
-        check(Calls("TranceAssetRegistry", "Get"), "Trance fragments: header uses its own transparent icon, not a modified native item");
+        const string iconPath = "effects/glow.png";
+        check(constructor.Body.Instructions.Any(i => Equals(i.Operand, iconPath)
+                && i.Next?.Operand is MethodReference call
+                && call.DeclaringType.Name == "TranceAssetRegistry" && call.Name == "Get")
+            && !Calls("ObjectDB", "GetItemPrefab") && !Calls("ItemData", "GetIcon"),
+            "Trance fragments: fixed header uses its own transparent icon, independent of native item registration");
+        using var icon = typeof(TranceLayout).Assembly.GetManifestResourceStream("ReddeqsUtilitySorcery.Trance.effects.glow.png");
+        check(icon != null && icon.Length > 0, "Trance fragments: header icon is embedded in the compiled mod");
         check(TranceLayout.InfoFragmentGap >= 8
             && TranceLayout.InfoFragmentTextWidth + TranceLayout.InfoFragmentGap + TranceLayout.InfoFragmentIconSize <= TranceLayout.InfoFragmentHeaderWidth,
             "Trance fragments: count and right-edge icon occupy separate non-overlapping rectangles");
@@ -54,9 +61,6 @@ internal static class TranceInfoPanelChecks
             "Trance: Mark visibility is fixed and the details viewport reserves enough footer space");
         check(!Calls(Method("TranceInfoPanelView", "End"), "Transform", "GetChild"),
             "Trance: footer layout never enumerates Unity children pending deferred destruction");
-        check(Calls(Method("TranceInfoPanelView", ".ctor"), "ObjectDB", "GetItemPrefab")
-            && Calls(Method("TranceInfoPanelView", ".ctor"), "ItemData", "GetIcon"),
-            "Trance: fixed header uses the registered knowledge-fragment item icon");
         check(!mod.Types.Single(t => t.Name == "SorceryUI").Methods.Where(m => m.HasBody)
             .SelectMany(m => m.Body.Instructions).Any(i => Equals(i.Operand, SorceryLocalizationKeys.UI.TranceUnassign))
             && !Calls(Method("SorceryUI", "BeginAbilityAssignment"), "ProgressionService", "AssignSlot"),
