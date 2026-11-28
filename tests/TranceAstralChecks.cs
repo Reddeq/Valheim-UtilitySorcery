@@ -142,12 +142,12 @@ internal static class TranceAstralChecks
             TranceAstralLayout.RuneArrival(4f, 20) == 1f &&
             TranceAstralBackdrop.Opacity(TranceAstralBackdrop.OpaqueAfterSeconds) == 1f,
             "runes emerge after the world is concealed");
-        var large = TrancePlayerFocus.TextureSize(3840, 2160);
-        var ultra = TrancePlayerFocus.TextureSize(3440, 1440);
-        check(large.x == 1920 && large.y == 1080 &&
-            ultra.x <= 1920 && ultra.y <= 1080 &&
-            Mathf.Abs((float)ultra.x / ultra.y - 3440f / 1440f) < .01f &&
-            TrancePlayerFocus.TextureSize(0, 0) == Vector2Int.zero,
-            "temporary camera textures stay bounded at all resolutions");
+        check(TrancePlayerFocus.EntryFogOpacity(0f)==0f
+            && TrancePlayerFocus.EntryFogOpacity(.9f)==1f
+            && TrancePlayerFocus.ExitFogOpacity(.9f,0f)==1f
+            && TrancePlayerFocus.ExitFogOpacity(.9f,.9f)==0f
+            && Mathf.Abs(TrancePlayerFocus.EntryFogOpacity(.4f)
+                -TrancePlayerFocus.ExitFogOpacity(.4f,0f))<.001f,
+            "screen-space fog fades over the native camera with continuous partial-entry reversal");
     }
 }

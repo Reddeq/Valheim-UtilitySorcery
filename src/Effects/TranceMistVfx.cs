@@ -19,7 +19,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private RectTransform clearingArea;
         private float clearStrength;
         private float elapsed;
-        private float fadeOutElapsed;
+        private float fadeOutElapsed, fadeOutStart;
         private CanvasGroup closingOverlay;
         private static bool warnedUnavailable;
         private bool dense;
@@ -95,8 +95,8 @@ namespace ReddeqsUtilitySorcery.Effects
                 // Fade from the current visible opacity, including closing during fade-in.
                 // Keep the cloud group frozen and fade its parent with the dark backdrop.
                 fadeOutElapsed += Time.unscaledDeltaTime;
-                closingOverlay.alpha = 1f - Mathf.SmoothStep(0f, 1f,
-                    Mathf.Clamp01(fadeOutElapsed / FadeInSeconds));
+                closingOverlay.alpha = fadeOutStart * (1f - Mathf.SmoothStep(0f, 1f,
+                    Mathf.Clamp01(fadeOutElapsed / FadeInSeconds)));
                 if (fadeOutElapsed >= FadeInSeconds)
                 {
                     closingOverlay.gameObject.SetActive(false);
@@ -168,7 +168,8 @@ namespace ReddeqsUtilitySorcery.Effects
         internal void FadeOut(GameObject overlay)
         {
             if (closingOverlay) return;
-            closingOverlay = overlay.AddComponent<CanvasGroup>();
+            closingOverlay = overlay.GetComponent<CanvasGroup>() ?? overlay.AddComponent<CanvasGroup>();
+            fadeOutStart = closingOverlay.alpha;
             closingOverlay.interactable = false;
             closingOverlay.blocksRaycasts = false;
             fadeOutElapsed = 0f;

@@ -615,7 +615,7 @@ namespace ReddeqsUtilitySorcery.UI
                         else
                         {
                             var fade = overlay.AddComponent<TranceAnimation>();
-                            fade.Initialize(overlay.AddComponent<CanvasGroup>()); fade.Close();
+                            fade.Initialize(overlay.GetComponent<CanvasGroup>() ?? overlay.AddComponent<CanvasGroup>()); fade.Close();
                         }
                     }
                     fadingOverlay = overlay;
