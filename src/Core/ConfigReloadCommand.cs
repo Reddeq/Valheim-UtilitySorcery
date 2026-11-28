@@ -39,6 +39,7 @@ namespace ReddeqsUtilitySorcery.Core
             if (args.Length > 0 && args[0] == "anomaly")
             {
                 string action = args.Length == 3 && args[1] == "spawn" && args[2] == "hidden" ? "spawn"
+                    : args.Length == 3 && args[1] == "spawn" && args[2] == "spatial" ? "spatial"
                     : args.Length == 2 && (args[1] == "clear" || args[1] == "status") ? args[1] : null;
                 if (action == null)
                 {

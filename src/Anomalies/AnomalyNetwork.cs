@@ -295,8 +295,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     // and apply each bounded displacement exactly once, never an
                     // arbitrary anomaly position supplied by the client.
                     if(!SpatialAnomalyLink.NearReportedPoint(point,origin) &&
-                        !SpatialAnomalyLink.NearReportedPoint(point,destination))return;
-                    state.Link.TryShift(origin,destination,ordinal,now);
+                        !SpatialAnomalyLink.NearReportedPoint(point,destination) &&
+                        !state.Link.NearLastShift(origin))
+                    { log.LogDebug("[AnomalySpatial] Shift rejected: replicated position."); return; }
+                    if(!state.Link.TryShift(origin,destination,ordinal,now))
+                        log.LogDebug("[AnomalySpatial] Shift rejected: sequence, range or deadline.");
                     return;
                 }
                 if (now < state.NextClaim) return;

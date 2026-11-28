@@ -12,7 +12,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         // Generous replication tolerance; the actual cast is validated and
         // paid for by ShiftTeleport before the owning client reports it.
         internal const float ReplicationTolerance=8f, MaximumShift=13f;
-        private Vector3 offset;
+        private Vector3 offset,lastShiftDestination;
         private float expires;
         internal bool Bound {get;private set;}
         internal int Shifts {get;private set;}
@@ -28,16 +28,20 @@ namespace ReddeqsUtilitySorcery.Anomalies
         internal float Remaining(float now)=>Bound?Mathf.Max(0f,expires-now):Lifetime;
         internal static bool NearReportedPoint(Vector3 replicated,Vector3 reported)=>
             OdinCircleSelection.Finite(reported) && Vector3.Distance(replicated,reported)<=ReplicationTolerance;
+        // Back-to-back casts may arrive before the character's next ZDO
+        // position update. Use the last accepted destination as an additional
+        // bounded reference, never a client-supplied anomaly position.
+        internal bool NearLastShift(Vector3 origin)=>Bound && Shifts>0 && NearReportedPoint(lastShiftDestination,origin);
         internal bool TryShift(Vector3 origin,Vector3 destination,int ordinal,float now)
         {
             if(!Bound || Expired(now) || ordinal!=Shifts+1 || !OdinCircleSelection.Finite(origin)
                 || !OdinCircleSelection.Finite(destination))return false;
             var delta=destination-origin;
             if(delta.sqrMagnitude<=.000001f || delta.sqrMagnitude>MaximumShift*MaximumShift)return false;
-            offset-=delta;Shifts=ordinal;return true;
+            offset-=delta;Shifts=ordinal;lastShiftDestination=destination;return true;
         }
         internal bool CanCapture(float now,float reach)=>
             Bound && !Expired(now) && Shifts>0 && (offset-Vector3.up).sqrMagnitude<=reach*reach;
-        internal void Reset(){Bound=false;Shifts=0;offset=Vector3.zero;expires=0f;}
+        internal void Reset(){Bound=false;Shifts=0;offset=lastShiftDestination=Vector3.zero;expires=0f;}
     }
 }

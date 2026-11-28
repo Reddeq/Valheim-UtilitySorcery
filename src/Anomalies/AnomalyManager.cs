@@ -107,11 +107,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             NoteDisplacement(player);
             var c=Current;
-            if(!c || player!=c.owner || !c.confirmed || c.ticket==null || c.kind!=AnomalyKind.Spatial || c.claiming)return;
+            if(!c || player!=c.owner || !c.confirmed || c.ticket==null || c.kind!=AnomalyKind.Spatial || !c.link.Bound)return;
             try
             {
                 float now=Time.realtimeSinceStartup;
-                if(!c.link.Bound)c.TryBindSpatial(player,origin,now);
                 if(c.link.TryShift(origin,destination,c.link.Shifts+1,now))
                 {
                     c.position=c.link.Position(destination);
@@ -213,17 +212,17 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if(kind==AnomalyKind.Spatial)
             {
                 visual.Hide();
-                if(confirmed && !claiming)
+                if(confirmed)
                 {
-                    if(!link.Bound)TryBindSpatial(player,player.transform.position,now);
+                    if(!link.Bound && !claiming)TryBindSpatial(player,player.transform.position,now);
                     if(link.Bound)position=link.Position(player.transform.position);
                 }
                 if(confirmed && absorption?.Running!=true)
                 {
                     float remaining=link.Remaining(now);
-                    float instability=link.Bound?.22f+.78f*Mathf.Clamp01((10f-remaining)/10f):.08f;
+                    float instability=link.Bound ? .22f+.78f*Mathf.Clamp01((10f-remaining)/10f) : .08f;
                     spatialVisual.Tick(position,Vector3.Distance(player.transform.position,position),
-                        instability,link.Bound?Mathf.Clamp01((.55f-remaining)/.55f):0f);
+                        instability,link.Bound ? Mathf.Clamp01((.55f-remaining)/.55f) : 0f);
                 }
                 else spatialVisual.Hide();
             }

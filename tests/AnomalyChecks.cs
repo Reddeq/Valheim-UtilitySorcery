@@ -23,6 +23,13 @@ internal static class AnomalyChecks
         check(link.TryShift(from,to,1,11f) && (link.Position(to)-beforeShift).sqrMagnitude<.0001f
             && link.CanCapture(11f,3f) && !link.TryShift(from,to,1,11f),
             "only a committed Shift changes relative offset; duplicate Shift reports are rejected");
+        var secondTo=to+Vector3.right*4f;
+        var beforeSecond=link.Position(to);
+        check(link.NearLastShift(to) && link.TryShift(to,secondTo,2,12f)
+            && (link.Position(secondTo)-beforeSecond).sqrMagnitude<.0001f
+            && !link.CanCapture(12f,3f)
+            && !link.TryShift(secondTo,secondTo+Vector3.forward*14f,3,12f),
+            "successive Shifts preserve the world-space anomaly and reject out-of-range reports");
         check(!link.Expired(69.99f) && link.Expired(70f) && !link.CanCapture(70f,3f),
             "spatial bond expires after exactly sixty seconds, without reward");
         link.Reset();

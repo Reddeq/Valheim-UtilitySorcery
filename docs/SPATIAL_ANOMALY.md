@@ -1,0 +1,21 @@
+# Spatial resonance anomaly
+
+- The second private exploration anomaly, enabled once the owner knows Shift.
+- It is violet, visible without Clairvoyance, and has two offset, moving afterimages. Normal scene geometry may occlude it.
+- Both types share the existing exploration budget and the initial safe-site search (40–70 m from the player, outside player building exclusion). With both abilities learned, the server selects the types with equal probability.
+- At 8 m from the player's interaction height, the spatial anomaly binds to the player's full three-dimensional movement vector. It has no collider and no terrain/obstacle avoidance.
+- The invariant is `anomalyPosition = playerPosition + offset`. Every successful Shift subtracts the exact committed displacement from the offset, so Shift does not carry the anomaly.
+- Capture requires at least one successful Shift, proximity within 3 m, aim and normal unobstructed interaction. It does not require Clairvoyance. A 60-second deadline starts when the bond forms and cannot be renewed by shifting or leaving range. A native portal/cutscene cancels the private encounter; a failed/expired encounter gives no reward.
+- Existing reward catalog, receipt deduplication and absorption ceremony are reused, with violet energy and afterimages for spatial anomalies.
+- Network protocol v2: update the server and participating clients together. The server owns the ticket, binding deadline and relative offset; Shift is owner-executed and reported with bounded origin/destination and an ordinal, subject to position checks. This is validation of normal mod gameplay, not an anti-cheat guarantee against a modified client.
+- Debug commands (DebugMode and administrator rights): `sorcery anomaly spawn spatial`, `sorcery anomaly spawn hidden`, `sorcery anomaly status`, `sorcery anomaly clear`.
+
+## Manual verification
+
+1. Spawn the spatial type; approach with Clairvoyance disabled. Before 8 m it remains stationary.
+2. Walk/run in any direction, retreat, turn, jump, and pass an obstacle: once linked, the relative vector remains constant (not rotation-relative).
+3. Confirm no Shift = no capture; Shift toward the rift, verify the rift stays at its pre-cast world position. Walk normally again: the new offset is preserved. If the first Shift overshoots, correct with another.
+4. Interact at close range. Confirm the usual absorption ceremony, violet palette, and a single reward.
+5. Let a linked anomaly expire after 60 seconds; confirm it disperses without reward or renewed deadline.
+6. On a dedicated server, repeat with multiple players, back-to-back Shifts, lag, and reconnect. Verify the other player does not receive or claim the owner's private ticket.
+7. Spawn hidden type again; verify its original detection, visibility, interaction and gold ceremony.
