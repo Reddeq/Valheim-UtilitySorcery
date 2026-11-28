@@ -2,7 +2,7 @@
   "name": "Utility_Sorcery",
   "version_number": "0.13.4",
   "website_url": "https://github.com/Reddeq/Valheim-UtilitySorcery",
-  "description": "Utility magic, runes, telekinesis, spatial movement and sorcery progression for Valheim.",
+  "description": "A gift from the Allfather. A world of hidden mysteries. A power waiting to be mastered.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2351",
     "ValheimModding-Jotunn-2.30.2"

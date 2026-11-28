@@ -2,7 +2,7 @@
 
 **Magic is more than just combat. Bend the world to your will.**
 
-[![Utility Sorcery — gameplay showcase / демонстрация способностей](https://img.youtube.com/vi/hF8Fx3GL0lE/hqdefault.jpg)](https://youtu.be/hF8Fx3GL0lE)
+[![Utility Sorcery — gameplay showcase / демонстрация способностей](https://img.youtube.com/vi/WoK_j4uWgH0/hqdefault.jpg)](https://youtu.be/WoK_j4uWgH0)
 
 [![Discord](https://discord.com/api/guilds/1527331110999294033/widget.png?style=banner2)](https://discord.gg/DUbQYMvcnf)
 
@@ -12,50 +12,35 @@
 
 ## English
 
-Utility Sorcery adds practical magic to exploration and combat in Valheim. Teleport and manipulate objects with your mind.
+**Utility Sorcery** adds magic to Valheim that is useful not only in combat, but also when exploring the world.
 
-Magic uses its own resource — **Concentration** — and doesn't require Eitr.
+Magic uses its own resource — **Concentration**.
 
-### ⚠️ Standalone development branch — work in progress
+### ⚠️ Early release
 
-Feedback and bug reports are welcome on our [Discord](https://discord.gg/DUbQYMvcnf).
-
-### Features
-
-- **Clairvoyance:** Odin's initial gift; open or close your inner eye, consuming Concentration.
-- **Shift:** Teleport wherever you look, reach inaccessible places, evade attacks, or appear behind your enemies.
-- **Telekinesis:** Lift, move, suspend, and throw physical objects — from small items and logs to carts and ships.
-- **Ability modifiers:** Unlock aerial teleportation, automatic dodges, quick throws, returning weapons, and more.
-- **Sorcery progression:** Unlock fixed-strength abilities and modifiers, develop native Clairvoyance/Shift/Telekinesis skills to reduce Concentration costs, and improve your Sorcerer's Mark.
+I'd love to hear your feedback and bug reports on [Discord](https://discord.gg/DUbQYMvcnf).
 
 ### Getting started
 
-After some active play, follow a mysterious raven to Odin and interact with him to awaken your Mark and learn Clairvoyance. Press **G** to toggle it, or sit and press **G** to enter Sorcery Trance. Discovering Shift, Telekinesis, anomalies and fragments through the new progression is still in development.
+Explore the Meadows. Follow the raven when it appears.
 
-### Controls
+### Features
 
-| Action | Default key |
-| --- | --- |
-| Use selected ability | **G** |
-| Open Sorcery Trance | **G** while sitting |
-| Switch ability slots | **H** |
-| Grab / release with Telekinesis | Tap **G** |
-| Move held object closer / farther | Mouse wheel |
-| Throw held object | **E** |
-| Quick Throw / Suspension | Hold **G** (modifier required) |
-| Vertical Air Shift | **Sneak + G** (modifier required) |
+**3 unique abilities** — Clairvoyance, Shift and Telekinesis. Each ability has a set of modifiers that expand its uses, such as replacing dodge rolls with teleportation for Shift or automatically recalling thrown weapons with Telekinesis.
 
-Keys can be customized in the mod configuration.
+**Dedicated Sorcery Trance interface** — ability descriptions and slot assignments, sorcery progression, and mod settings.
+
+**Sorcery anomalies** — explore the world, discover and absorb anomalies to grow stronger. Your Sorcerer's Mark will let you know when something interesting is nearby.
 
 ### Installation
 
 Requires [BepInExPack Valheim](https://thunderstore.io/c/valheim/p/denikson/BepInExPack_Valheim/) and [Jötunn](https://thunderstore.io/c/valheim/p/ValheimModding/Jotunn/).
 
-Install through a mod manager or manually extract the mod's `BepInEx` contents into your Valheim directory.
+Install through a mod manager or manually extract the contents of the archive's `BepInEx` folder into your Valheim directory.
 
 **Multiplayer:** The mod must be installed on both the server and all clients.
 
-Found a bug or have an idea? Join our [Discord](https://discord.gg/DUbQYMvcnf).
+Found a bug or have an idea? Join the [Discord](https://discord.gg/DUbQYMvcnf).
 
 ---
 
@@ -63,38 +48,21 @@ Found a bug or have an idea? Join our [Discord](https://discord.gg/DUbQYMvcnf).
 
 **Utility Sorcery** добавляет в Valheim магию, которая пригодится не только в бою, но и в исследовании мира.
 
-Магия использует собственный ресурс — **Концентрацию** — и не требует эйтра.
+Магия использует собственный ресурс — **Концентрацию**.
 
-### ⚠️ Ветка разработки — идёт переработка
+### ⚠️ Ранний релиз
 
-Будем рады вашим отзывам и сообщениям об ошибках в [Discord](https://discord.gg/DUbQYMvcnf).
-
-### Основные особенности
-
-- **Ясновидение:** Первый дар Одина; открывайте и закрывайте внутренний взор, расходуя Концентрацию.
-- **Сдвиг:** Мгновенно перемещайтесь в направлении взгляда, преодолевайте препятствия, уклоняйтесь от ударов и заходите противникам за спину.
-- **Телекинез:** Поднимайте, перемещайте, подвешивайте и бросайте предметы — от мелких вещей и брёвен до телег и кораблей.
-- **Модификаторы способностей:** Открывайте воздушную телепортацию, автоматические уклонения, быстрый бросок, возвращающееся оружие и многое другое.
-- **Развитие магии:** Улучшайте способности, развивайте Метку колдуна и выбирайте собственный стиль колдовства.
+Буду рад вашим отзывам и сообщениям об ошибках в [Discord](https://discord.gg/DUbQYMvcnf).
 
 ### Как начать
 
-Спустя некоторое время следуйте за загадочным вороном до Одина и прикоснитесь к нему, чтобы пробудить Метку и постичь Ясновидение. Нажмите **G**, чтобы включить или выключить его; сидя нажмите **G**, чтобы войти в Колдовской транс. Открытие Сдвига, Телекинеза, аномалий и получение фрагментов через новую прогрессию пока в разработке.
+Погуляйте по лугам. Следуйте за вороном, когда он появится.
 
-### Управление
+### Особенности
 
-| Действие | Клавиша |
-| --- | --- |
-| Использовать способность | **G** |
-| Открыть Колдовской транс | **G** сидя |
-| Переключить способность | **H** |
-| Захватить / отпустить предмет | Короткое **G** |
-| Приблизить / отдалить предмет | Колесо мыши |
-| Бросить удерживаемый предмет | **E** |
-| Быстрый бросок / Подвешивание | Удерживать **G** (нужен модификатор) |
-| Вертикальный Воздушный сдвиг | **Подкрадывание + G** (нужен модификатор) |
-
-Клавиши можно изменить в настройках мода.
+**3 уникальные способности** - Ясновидение, Сдвиг, Телекинез. Каждая способность обладает набором модификаторов, расширяющих спектр применения (например, замена уворота телепортацией у Сдвига или автоматический возврат метательного оружия у Телекинеза).
+**Отдельный интерфейс колдовского транса** - описание и назначение способностей, прокачка колдовства, настройки мода.
+**Колдовские аномалии** - исследуйте мир, находите и поглощайте аномалии, чтобы стать сильнее. Метка подскажет, когда рядом будет что-то интересное. 
 
 ### Установка
 
@@ -104,10 +72,8 @@ Found a bug or have an idea? Join our [Discord](https://discord.gg/DUbQYMvcnf).
 
 **Мультиплеер:** Мод должен быть установлен на сервере и у всех игроков.
 
-Нашли ошибку или хотите предложить идею? Присоединяйтесь к нашему [Discord](https://discord.gg/DUbQYMvcnf).
+Нашли ошибку или хотите предложить идею? Присоединяйтесь к [Discord](https://discord.gg/DUbQYMvcnf).
 
 ---
-
-### Credits / Благодарности
 
 Created by **Reddeq**.
