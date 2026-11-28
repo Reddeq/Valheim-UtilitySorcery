@@ -15,6 +15,7 @@ namespace ReddeqsUtilitySorcery.UI
         private CanvasGroup backgroundFade;
         private RawImage preview;
         private Camera worldCamera, nativeCamera;
+        private TranceDivePostProcessing postProcessing;
         private RenderTexture target;
         private GameObject cameraRoot;
         private Vector3 eyePosition, worldPosition;
@@ -44,7 +45,7 @@ namespace ReddeqsUtilitySorcery.UI
                 rect.offsetMin = rect.offsetMax = Vector2.zero;
 
                 var exit = objectRoot.AddComponent<TranceExitDive>();
-                exit.Initialize(overlay, entrance, nativeCamera);
+                exit.Initialize(overlay, entrance, nativeCamera, logger);
                 return true;
             }
             catch (Exception exception)
@@ -60,7 +61,7 @@ namespace ReddeqsUtilitySorcery.UI
             }
         }
 
-        private void Initialize(GameObject menu, TrancePlayerFocus entrance, Camera original)
+        private void Initialize(GameObject menu, TrancePlayerFocus entrance, Camera original, ManualLogSource logger)
         {
             overlay = menu;
             backgroundFade = menu.GetComponent<CanvasGroup>()
@@ -100,9 +101,10 @@ namespace ReddeqsUtilitySorcery.UI
                 ~(1 << TrancePlayerFocus.VisualLayer);
             worldCamera.useOcclusionCulling = false;
             worldCamera.allowMSAA = false;
-            worldCamera.depthTextureMode = DepthTextureMode.None;
+            worldCamera.depthTextureMode = original.depthTextureMode;
             worldCamera.nearClipPlane = .03f;
             worldCamera.orthographic = false;
+            postProcessing = new TranceDivePostProcessing(original, worldCamera, logger);
             ResizeTexture();
             if (!target)
                 throw new InvalidOperationException(
@@ -163,6 +165,7 @@ namespace ReddeqsUtilitySorcery.UI
                 Quaternion.Slerp(worldRotation, eyeRotation, depth));
             worldCamera.fieldOfView = Mathf.Lerp(
                 worldFov, TrancePlayerFocus.AstralFov, depth);
+            postProcessing?.Synchronize();
             worldCamera.Render();
             preview.enabled = true;
             preview.color = new Color(1f, 1f, 1f,
@@ -220,6 +223,7 @@ namespace ReddeqsUtilitySorcery.UI
 
         private void Cleanup()
         {
+            postProcessing?.Dispose(); postProcessing = null;
             ReleaseTexture();
             worldCamera = null;
             nativeCamera = null;

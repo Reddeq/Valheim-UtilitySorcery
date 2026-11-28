@@ -24,6 +24,7 @@ namespace ReddeqsUtilitySorcery.UI
         private float originalYaw, initialFov, enteredAt;
         private RawImage image;
         private Camera previewCamera;
+        private TranceDivePostProcessing postProcessing;
         private GameObject cameraRoot;
         private RenderTexture previewTexture;
         private int width, height;
@@ -94,9 +95,10 @@ namespace ReddeqsUtilitySorcery.UI
             previewCamera.cullingMask = originalCamera.cullingMask & ~(1 << VisualLayer);
             previewCamera.useOcclusionCulling = false;
             previewCamera.allowMSAA = false;
-            previewCamera.depthTextureMode = DepthTextureMode.None;
+            previewCamera.depthTextureMode = originalCamera.depthTextureMode;
             previewCamera.nearClipPlane = .03f;
             previewCamera.orthographic = false;
+            postProcessing = new TranceDivePostProcessing(originalCamera, previewCamera, logger);
         }
 
         private Vector3 FindEyePosition()
@@ -152,6 +154,7 @@ namespace ReddeqsUtilitySorcery.UI
                     Quaternion.Slerp(initialRotation,
                         Quaternion.Euler(0f, originalYaw, 0f), t));
                 previewCamera.fieldOfView = Mathf.Lerp(initialFov, AstralFov, t);
+                postProcessing?.Synchronize();
                 previewCamera.Render();
                 image.color = new Color(1f, 1f, 1f, opacity);
                 image.enabled = true;
@@ -208,6 +211,7 @@ namespace ReddeqsUtilitySorcery.UI
 
         private void Cleanup()
         {
+            postProcessing?.Dispose(); postProcessing = null;
             ReleaseTexture();
             if (cameraRoot) { Destroy(cameraRoot); cameraRoot = null; }
             previewCamera = null;
