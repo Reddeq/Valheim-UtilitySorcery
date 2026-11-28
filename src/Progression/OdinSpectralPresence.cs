@@ -366,7 +366,7 @@ namespace ReddeqsUtilitySorcery.Progression
             slipRoot.gameObject.SetActive(active);
         }
 
-        private static Bounds WorldBounds(Bounds local,Matrix4x4 matrix)
+        internal static Bounds WorldBounds(Bounds local,Matrix4x4 matrix)
         {
             var c=matrix.MultiplyPoint3x4(local.center);
             var e=local.extents;
@@ -384,6 +384,30 @@ namespace ReddeqsUtilitySorcery.Progression
             var mesh=body.Snapshot;
             var expected=skin.bounds;
             var actorCenter=transform.position+Vector3.up;
+            if(!BakeSkinPose(skin,mesh,transform,poseVertices,poseNormals,poseTangents,
+                out var bestUseScale,out var best)) return false;
+            body.EchoTransform.localPosition=Vector3.zero;
+            body.EchoTransform.localRotation=Quaternion.identity;
+            body.EchoTransform.localScale=Vector3.one;
+            var actual=WorldBounds(mesh.bounds,transform.localToWorldMatrix);
+            if(!validSkinLogged)
+            {
+                validSkinLogged=true;
+                log?.LogInfo("[OdinRitual] Skinned spectral pose accepted: "+skin.name+
+                    "; bakeScale="+bestUseScale+"; bounds="+actual.size+
+                    "; original="+expected.size+"; score="+best.ToString("F3"));
+            }
+            return true;
+        }
+
+        // Shared by the player's local afterimages. Never modifies the source
+        // skin, its material, its rig or the actor transform.
+        internal static bool BakeSkinPose(SkinnedMeshRenderer skin,Mesh mesh,Transform actor,
+            List<Vector3> poseVertices,List<Vector3> poseNormals,List<Vector4> poseTangents,
+            out bool bestUseScale,out float best)
+        {
+            var expected=skin.bounds;
+            var actorCenter=actor.position+Vector3.up;
             // BakeMesh differs in how the renderer/rig scale is represented.
             // Compare explicit scale-free and scale-inclusive bakes in world
             // space, then put the chosen vertices directly in actor space.
@@ -393,7 +417,7 @@ namespace ReddeqsUtilitySorcery.Progression
             var candidates=new List<Matrix4x4>
             {
                 skin.localToWorldMatrix,t.localToWorldMatrix,noScale,
-                transform.localToWorldMatrix
+                actor.localToWorldMatrix
             };
             if(skin.rootBone)
             {
@@ -401,9 +425,9 @@ namespace ReddeqsUtilitySorcery.Progression
                 candidates.Add(bone.localToWorldMatrix);
                 candidates.Add(Matrix4x4.TRS(bone.position,bone.rotation,Vector3.one));
             }
-            float best=float.PositiveInfinity;
+            best=float.PositiveInfinity;
             Matrix4x4 bestWorld=Matrix4x4.identity;
-            bool bestUseScale=false;
+            bestUseScale=false;
             for(int pass=0;pass<2;pass++)
             {
                 bool useScale=pass==1;
@@ -418,7 +442,7 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             if(float.IsInfinity(best) || float.IsNaN(best)) return false;
             skin.BakeMesh(mesh,bestUseScale);
-            var matrix=transform.worldToLocalMatrix*bestWorld;
+            var matrix=actor.worldToLocalMatrix*bestWorld;
             var normalMatrix=matrix.inverse.transpose;
             mesh.GetVertices(poseVertices);
             mesh.GetNormals(poseNormals);
@@ -437,19 +461,8 @@ namespace ReddeqsUtilitySorcery.Progression
             if(poseNormals.Count==poseVertices.Count) mesh.SetNormals(poseNormals);
             if(poseTangents.Count==poseVertices.Count) mesh.SetTangents(poseTangents);
             mesh.RecalculateBounds();
-            body.EchoTransform.localPosition=Vector3.zero;
-            body.EchoTransform.localRotation=Quaternion.identity;
-            body.EchoTransform.localScale=Vector3.one;
-            var actual=WorldBounds(mesh.bounds,transform.localToWorldMatrix);
-            if(float.IsInfinity(PoseScore(actual,expected,actorCenter))) return false;
-            if(!validSkinLogged)
-            {
-                validSkinLogged=true;
-                log?.LogInfo("[OdinRitual] Skinned spectral pose accepted: "+skin.name+
-                    "; bakeScale="+bestUseScale+"; bounds="+actual.size+
-                    "; original="+expected.size+"; score="+best.ToString("F3"));
-            }
-            return true;
+            var actual=WorldBounds(mesh.bounds,actor.localToWorldMatrix);
+            return !float.IsInfinity(PoseScore(actual,expected,actorCenter));
         }
 
         private void CaptureEcho(float intensity)

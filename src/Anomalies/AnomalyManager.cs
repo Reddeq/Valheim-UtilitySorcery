@@ -182,6 +182,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 { nextClaim = now + 1f; network.RequestClaim(player, ticket); }
             }
         }
+        private void LateUpdate()
+        {
+            absorption?.LateTick(owner);
+        }
         private void TickDetector(Player player)
         {
             float distance = Vector3.Distance(player.transform.position, position);

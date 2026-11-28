@@ -52,6 +52,16 @@ internal static class AnomalyChecks
         check(AnomalyAbsorption.Drain(0f)==0f && AnomalyAbsorption.Drain(AnomalyAbsorption.ImpactAt)>.7f
             && AnomalyAbsorption.Drain(AnomalyAbsorption.DepartureAt)==1f,
             "anomaly drains progressively while awaiting synchronized departure");
+        check(AnomalyAbsorption.EchoCharge(0f)==0f
+            && AnomalyAbsorption.EchoCharge(AnomalyAbsorption.ImpactAt)>.6f
+            && AnomalyAbsorption.EchoCharge(AnomalyAbsorption.DepartureAt)==1f
+            && AnomalyAbsorption.EchoReturn(0f)==1f
+            && AnomalyAbsorption.EchoReturn(AnomalyAbsorption.EchoRecovery)==0f,
+            "player spectral instability rises with the transfer and returns to normal after departure");
+        check(AnomalyPlayerEchoes.Spread(0f,0f)==0f
+            && AnomalyPlayerEchoes.Spread(1f,1f)>.7f
+            && AnomalyPlayerEchoes.Spread(1f,1f)<=1.2f,
+            "player shadows expand within a bounded local radius without moving the real character");
         var mode = AnomalyDetector.Mode(0);
         check(AnomalyDetector.Visual(mode) && AnomalyDetector.Audio(mode), "detector defaults to both channels");
         mode = AnomalyDetector.Next(mode);

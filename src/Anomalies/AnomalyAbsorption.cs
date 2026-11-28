@@ -18,6 +18,9 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private readonly ManualLogSource log;
         private readonly SorceryParticles particles;
         private readonly AnomalyRiftVisual rift;
+        private readonly AnomalyPlayerEchoes echoes;
+        private OdinAwakeningShockwave shockwave;
+        private float waveTick, shockUntil, departedAt, echoStrength, echoSplit;
         private readonly SorceryAudioRegistry audio;
         private readonly AudioSource riser, impact, departure;
         private ParticleSystem energy, debris;
@@ -44,6 +47,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
             return rise*fade;
         }
         internal static float Drain(float age) => Mathf.SmoothStep(0f,1f,Mathf.Clamp01(age/DepartureAt));
+        internal const float EchoRecovery=.85f;
+        internal static float EchoCharge(float age) =>
+            Mathf.SmoothStep(0f,1f,Mathf.Clamp01((age-.45f)/(DepartureAt-.45f)));
+        internal static float EchoReturn(float age) =>
+            1f-Mathf.SmoothStep(0f,1f,Mathf.Clamp01(age/EchoRecovery));
         internal AnomalyAbsorption(Transform parent,ManualLogSource logger)
         {
             log=logger;
@@ -51,6 +59,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             root.SetParent(parent,false);
             particles=new SorceryParticles(log);
             rift=new AnomalyRiftVisual(root,log);
+            echoes=new AnomalyPlayerEchoes(root,log);
             audio=new SorceryAudioRegistry(log);
             OdinRitual.RegisterCue(audio,"odin_riser");
             OdinRitual.RegisterCue(audio,"odin_impact");
@@ -83,6 +92,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 owner=player;center=point;volume=soundVolume;
                 start=Time.unscaledTime;nextEmit=0f;
                 struck=leaving=departed=false;Running=true;
+                echoStrength=echoSplit=0f;shockUntil=0f;
                 energy=particles.Create(root,"Anomaly energy to Mark");
                 debris=particles.Create(root,"Anomaly departure fragments");
                 if(energy){var main=energy.main;main.maxParticles=512;}
@@ -110,6 +120,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if(!struck && age>=ImpactAt)
                 {
                     struck=true;Play(impact,1.5f);
+                    // The same terrain-following dust front as the awakening,
+                    // centered on the recipient, not the consumed anomaly.
+                    shockwave=new OdinAwakeningShockwave(particles,root,player.transform.position);
+                    shockwave.Start(null);waveTick=now;shockUntil=now+3.1f;
                     var chest=Chest();
                     for(int i=0;i<48;i++)
                     {
@@ -117,6 +131,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         SorceryParticles.Emit(energy,chest,dir*particles.RandomFloat(.7f,2.4f),
                             new Color(1f,.92f,.68f,.9f),particles.RandomFloat(.3f,.6f),particles.RandomFloat(.12f,.25f));
                     }
+                }
+                if(shockwave!=null)
+                {
+                    shockwave.Tick(Mathf.Max(0f,now-waveTick),null);waveTick=now;
+                    if(now>=shockUntil){shockwave.Dispose();shockwave=null;}
                 }
                 if(!leaving && age>=DepartureAt)
                 {
@@ -135,7 +154,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     ?(float)(AudioSettings.dspTime-departureDsp):now-departureStarted):0f;
                 if(leaving && !departed && (played>=impactTime || now-departureStarted>1.5f))
                 {
-                    departed=true;rift.Hide();
+                    departed=true;departedAt=now;rift.Hide();
                     // A final shower of tearing fragments converges on the
                     // Mark as the entire spatial tear disappears on the hit.
                     var chest=Chest();
@@ -149,14 +168,21 @@ namespace ReddeqsUtilitySorcery.Anomalies
                             life,particles.RandomFloat(.10f,.25f));
                     }
                     // Keep the reverberation tail after the hard visual cut.
-                    endAt=now+Mathf.Max(.85f,departure && departure.clip
-                        ?departure.clip.length/Mathf.Max(.01f,Mathf.Abs(departure.pitch))-Mathf.Max(0f,played):0f);
+                    endAt=Mathf.Max(shockUntil,now+Mathf.Max(EchoRecovery+.15f,departure && departure.clip
+                        ?departure.clip.length/Mathf.Max(.01f,Mathf.Abs(departure.pitch))-Mathf.Max(0f,played):0f));
                 }
                 if(departed)
-                {if(now>=endAt)Cancel();return;}
-                float instability=leaving?Mathf.Lerp(.48f,1f,OdinRitual.DepartureProgress(played,impactTime))
-                    :Mathf.SmoothStep(0f,.48f,Mathf.Clamp01((age-1.6f)/(DepartureAt-1.6f)));
-                rift.Tick(center,Vector3.Distance(player.transform.position,center),instability,Drain(age));
+                {
+                    echoStrength=EchoReturn(now-departedAt);
+                    echoSplit=echoStrength;
+                    if(now>=endAt)Cancel();
+                    return;
+                }
+                // Instability moves to the recipient. The rift merely drains
+                // until the departure hit; its ordinary motion stays intact.
+                echoStrength=EchoCharge(age);
+                echoSplit=leaving?OdinRitual.DepartureProgress(played,impactTime):0f;
+                rift.Tick(center,Vector3.Distance(player.transform.position,center),0f,Drain(age));
                 if(now<nextEmit)return;
                 nextEmit=now+.045f;
                 float strength=FlowStrength(age);
@@ -173,24 +199,34 @@ namespace ReddeqsUtilitySorcery.Anomalies
                             new Color(1f,.84f,.47f,.55f+.4f*strength),.55f,.20f+.15f*strength);
                     }
                 }
-                if(instability>.1f)
+                if(echoStrength>.2f)
                     for(int i=0;i<4;i++)
                     {
                         var dir=particles.RandomDirection();
-                        SorceryParticles.Emit(debris,center+dir*particles.RandomFloat(.25f,.85f),
-                            dir*particles.RandomFloat(.3f,1.1f)+Vector3.up*.25f,
-                            i%2==0?new Color(.19f,.14f,.10f,.8f):new Color(1f,.78f,.36f,.85f),
-                            .55f,particles.RandomFloat(.10f,.23f));
+                        var p=player.transform.position+Vector3.up*particles.RandomFloat(.25f,1.8f)
+                            +new Vector3(dir.x,0f,dir.z)*particles.RandomFloat(.15f,.5f);
+                        SorceryParticles.Emit(debris,p,dir*particles.RandomFloat(.12f,.65f)+Vector3.up*.35f,
+                            i%2==0?new Color(.16f,.12f,.09f,.65f):new Color(1f,.78f,.36f,.75f),
+                            .55f,particles.RandomFloat(.08f,.18f));
                     }
             }
             catch(Exception e){log.LogWarning("[AnomalyAbsorption] Presentation failed: "+e.Message);Cancel();}
         }
+        // Capture the animated pose after the normal animation update.
+        internal void LateTick(Player player)
+        {
+            if(Running && player && player==owner && !player.IsDead() && !player.IsTeleporting())
+                echoes.Tick(player,echoStrength,echoSplit);
+            else echoes.Hide();
+        }
         internal void Cancel()
         {
-            Running=false;owner=null;rift.Hide();
+            Running=false;owner=null;rift.Hide();echoes.Reset();
+            shockwave?.Dispose();shockwave=null;
+            echoStrength=echoSplit=0f;
             particles.Release(energy);particles.Release(debris);energy=debris=null;
             if(riser)riser.Stop();if(impact)impact.Stop();if(departure)departure.Stop();
         }
-        public void Dispose(){Cancel();rift.Dispose();particles.Dispose();audio.Dispose();if(root)Object.Destroy(root.gameObject);}
+        public void Dispose(){Cancel();echoes.Dispose();rift.Dispose();particles.Dispose();audio.Dispose();if(root)Object.Destroy(root.gameObject);}
     }
 }
