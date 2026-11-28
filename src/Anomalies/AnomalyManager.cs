@@ -24,7 +24,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private long world;
         private string ticket;
         private Vector3 position;
-        private bool confirmed, announced, claiming, requestedClaim;
+        private bool confirmed, announced, claiming;
         private float nextSample, nextClaim, claimUntil, spawnDeadline, suppressTravelUntil, flashAt;
         private int learned;
         private AnomalyDetectorMode detectorMode;
@@ -359,7 +359,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             if (!Valid(owner) || ticket != null) return;
             ticket = id; position = point; kind=anomalyKind;link.Reset();spawnDeadline = Time.realtimeSinceStartup + 12f;
-            confirmed = announced = claiming = requestedClaim = false;
+            confirmed = announced = claiming = false;
         }
         private void OnClear(string id)
         {
@@ -379,7 +379,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             visual?.Hide();spatialVisual?.Hide();link.Reset();spatialSync.Reset();
             pulsePhase = 0f;
             if (detectorSound) detectorSound.Stop();
-            ticket = null; confirmed = announced = claiming = requestedClaim = false;
+            ticket = null; confirmed = announced = claiming = false;
         }
 
         internal static float Resonance(Player player, float now)
@@ -418,7 +418,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             var c = Current;
             if (!c || !c.CanInteract(player)) return false;
             float now=Time.realtimeSinceStartup;
-            c.claiming = c.requestedClaim = true; c.claimUntil = now + 6f;
+            c.claiming = true; c.claimUntil = now + 6f;
             c.pendingReward=c.ticket;c.pendingCharacter=player.GetPlayerID();c.pendingWorld=c.world;
             c.pendingUntil=now+AnomalyNetwork.ReceiptLifetime+10f;
             c.pendingPoint=c.position;c.pendingSpatial=c.kind==AnomalyKind.Spatial;
@@ -435,7 +435,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             // An acknowledgement may itself have been lost. Replay the ACK,
             // never the grant or presentation, for an already saved receipt.
             if(snapshot.lastAnomalyReceipt==id)
-            {if(pendingReward==id)ClearPendingReward();network.AcknowledgeReward(owner,id);return;}
+            {if(ticket==id)Reset();if(pendingReward==id)ClearPendingReward();network.AcknowledgeReward(owner,id);return;}
             if(pendingReward!=id || pendingCharacter!=owner.GetPlayerID() || pendingWorld!=world)return;
             var reward = default(AnomalyReward);
             bool granted = persistence.Update(owner, data => AnomalyRewardService.Apply(data, id, seed, out reward));

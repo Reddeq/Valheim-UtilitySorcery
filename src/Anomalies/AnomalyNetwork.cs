@@ -20,6 +20,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             internal readonly ExplorationTracker Travel = new ExplorationTracker();
             internal float LastSample, NextAttempt, LastSeen, NextClaim, NextDebug;
             internal bool HasSample;
+            internal Vector3 RecentSamplePoint;
+            internal float RecentSampleAt=-100f;
             internal string Ticket, Receipt;
             internal Vector3 Position;
             internal AnomalyKind Kind;
@@ -232,6 +234,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     bool travel = p.ReadBool(), sight = p.ReadBool(), eligible = p.ReadBool();
                     var clientTicket = p.ReadString();
                     if (clientTicket.Length != 0 && clientTicket.Length != 32) return;
+                    state.RecentSamplePoint=point;state.RecentSampleAt=now;
                     valid &= AnomalyRegistry.SupportsAny(learned) && eligible
                         && (state.Ticket==null || AnomalyRegistry.Supports(state.Kind,learned));
                     // An accepted claim is immutable until the owner's save
@@ -304,7 +307,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     if(state.Link.Bound)
                     {Reply(sender,character,SpatialAck,ticket,seed:state.Link.Shifts);return;}
                     var origin=p.ReadVector3();
-                    if(!SpatialAnomalyLink.NearReportedPoint(point,origin) ||
+                    if((!SpatialAnomalyLink.NearReportedPoint(point,origin) &&
+                        !SpatialAnomalyLink.NearRecentPoint(state.RecentSamplePoint,state.RecentSampleAt,origin,now)) ||
                         !state.Link.TryBind(state.Position,origin,now))
                     { log.LogDebug("[AnomalySpatial] Binding rejected: replicated position or radius."); return; }
                     Reply(sender,character,SpatialAck,ticket,seed:0);
@@ -322,6 +326,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     // arbitrary anomaly position supplied by the client.
                     if(!SpatialAnomalyLink.NearReportedPoint(point,origin) &&
                         !SpatialAnomalyLink.NearReportedPoint(point,destination) &&
+                        !SpatialAnomalyLink.NearRecentPoint(state.RecentSamplePoint,state.RecentSampleAt,origin,now) &&
+                        !state.Link.NearRecentPoint(state.RecentSamplePoint,state.RecentSampleAt,destination,now) &&
                         !state.Link.NearLastShift(origin))
                     { log.LogDebug("[AnomalySpatial] Shift rejected: replicated position."); return; }
                     if(!state.Link.TryShift(origin,destination,ordinal,now))

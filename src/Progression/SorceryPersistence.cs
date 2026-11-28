@@ -149,10 +149,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 // Keep the exact pre-migration payload for recovery. Never overwrite a backup.
                 if (player.m_customData.TryGetValue(SorcerySaveKeys.Progression, out var original))
                 {
-                    var originalVersion = SorceryDataCodec.Deserialize(original, out _).version;
-                    var backup = MigrationBackupKey(originalVersion);
-                    if (originalVersion < PlayerSorceryData.CurrentVersion && !player.m_customData.ContainsKey(backup))
-                        player.m_customData[backup] = original;
+                    PreserveMigrationBackup(player.m_customData, original);
                 }
                 player.m_customData[SorcerySaveKeys.Progression] = json;
                 cache.Remove(player);
@@ -167,6 +164,13 @@ namespace ReddeqsUtilitySorcery.Progression
                 logger.LogError("Cannot save Utility Sorcery progression: " + exception);
                 return false;
             }
+        }
+        internal static void PreserveMigrationBackup(IDictionary<string,string> customData,string original)
+        {
+            int version=SorceryDataCodec.Deserialize(original,out _).version;
+            var backup=MigrationBackupKey(version);
+            if(version<PlayerSorceryData.CurrentVersion && !customData.ContainsKey(backup))
+                customData[backup]=original;
         }
         internal static string MigrationBackupKey(int originalVersion) =>
             originalVersion == 6 ? SorcerySaveKeys.ProgressionV6Backup :

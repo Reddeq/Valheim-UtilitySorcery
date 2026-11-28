@@ -45,6 +45,10 @@ internal static class AnomalyChecks
             "unconfirmed spatial links fail closed after bounded retries");
         sync.Reset();check(!sync.Pending,"ticket reset discards old queued operations");
         check(AnomalyNetwork.ReceiptLifetime==120f,"accepted reward retry window is two minutes");
+        check(SpatialAnomalyLink.NearRecentPoint(Vector3.zero,10f,Vector3.forward*8f,12.5f)
+            && !SpatialAnomalyLink.NearRecentPoint(Vector3.zero,10f,Vector3.forward*8.01f,12f)
+            && !SpatialAnomalyLink.NearRecentPoint(Vector3.zero,10f,Vector3.zero,12.51f),
+            "replication tolerance accepts recent server samples only, with unchanged distance bounds");
         var link=new SpatialAnomalyLink();
         var playerOrigin=Vector3.zero;
         var spatialOrigin=new Vector3(0f,1f,8f);

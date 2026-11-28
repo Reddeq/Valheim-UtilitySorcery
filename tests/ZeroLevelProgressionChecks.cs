@@ -73,6 +73,14 @@ internal static class ZeroLevelProgressionChecks
             && SorceryProgression.Parameter(converted, AbilityIds.Shift, ModifierIds.AirShift)
             && converted.MarkVisible == false && SorceryProgression.NeedsOdinEncounter(converted),
             "public v6 preserves common progression and receives one new Odin encounter");
+        var backups=new System.Collections.Generic.Dictionary<string,string>();
+        SorceryPersistence.PreserveMigrationBackup(backups,originalV6);
+        check(backups.TryGetValue(SorcerySaveKeys.ProgressionV6Backup,out var exact) && exact==originalV6,
+            "migration keeps exact old JSON, including retired Dream data");
+        SorceryPersistence.PreserveMigrationBackup(backups,SorceryDataCodec.Serialize(old));
+        SorceryPersistence.PreserveMigrationBackup(backups,SorceryDataCodec.Serialize(converted));
+        check(backups.Count==1 && backups[SorcerySaveKeys.ProgressionV6Backup]==originalV6,
+            "repeat writes cannot overwrite original migration backup or back up current schema");
         var migratedJson = SorceryDataCodec.Serialize(converted);
         SorceryProgression.MigrateVersionSix(converted);
         check(SorceryDataCodec.Serialize(converted) == migratedJson

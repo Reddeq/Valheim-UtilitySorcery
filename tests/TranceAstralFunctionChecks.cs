@@ -66,16 +66,24 @@ internal static class TranceAstralFunctionChecks
             Calls(Method("SorceryUI", "ShowInfo"), "TranceInfoPanelView",
                 "End"),
             "rune picking does not pass through the text panel");
+        // Unity reference versions may expose camera callbacks as delegate
+        // fields rather than C# events. Accept either IL representation,
+        // but require actual stores or event add/remove calls.
+        bool WritesCallback(MethodDefinition method,string name,bool add) =>
+            Calls(method,"Camera",(add?"add_":"remove_")+name) ||
+            method.Body.Instructions.Any(i => i.OpCode.Code==Mono.Cecil.Cil.Code.Stsfld
+                && i.Operand is FieldReference field && field.DeclaringType.Name=="Camera" && field.Name==name)
+            && Calls(method,"Delegate",add?"Combine":"Remove");
         var nativeDive = Type("TranceNativeCameraDive");
         check(Calls(CloseWithFade(), "TranceExitDive", "Begin") &&
             Calls(Method("TranceExitDive", "Initialize"), "TranceNativeCameraDive", ".ctor") &&
             Calls(Method("TrancePlayerFocus", "Initialize"), "TranceNativeCameraDive", ".ctor") &&
             Calls(Method("TranceExitDive", "Update"), "TranceNativeCameraDive", "Restore") &&
             Calls(Method("TrancePlayerFocus", "Update"), "TranceNativeCameraDive", "Restore") &&
-            Calls(nativeDive.Methods.Single(m => m.IsConstructor), "Camera", "add_onPreCull") &&
-            Calls(nativeDive.Methods.Single(m => m.IsConstructor), "Camera", "add_onPostRender") &&
-            Calls(Method("TranceNativeCameraDive", "Dispose"), "Camera", "remove_onPreCull") &&
-            Calls(Method("TranceNativeCameraDive", "Dispose"), "Camera", "remove_onPostRender") &&
+            WritesCallback(nativeDive.Methods.Single(m => m.IsConstructor),"onPreCull",true) &&
+            WritesCallback(nativeDive.Methods.Single(m => m.IsConstructor),"onPostRender",true) &&
+            WritesCallback(Method("TranceNativeCameraDive", "Dispose"),"onPreCull",false) &&
+            WritesCallback(Method("TranceNativeCameraDive", "Dispose"),"onPostRender",false) &&
             Calls(Method("TranceNativeCameraDive", "AfterRender"), "TranceNativeCameraDive", "Restore") &&
             !new[] { Type("TranceExitDive"), Type("TrancePlayerFocus"), nativeDive }
                 .SelectMany(t => t.Methods).Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)

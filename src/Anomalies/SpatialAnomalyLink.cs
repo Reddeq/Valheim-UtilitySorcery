@@ -28,6 +28,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
         internal float Remaining(float now)=>Bound?Mathf.Max(0f,expires-now):Lifetime;
         internal static bool NearReportedPoint(Vector3 replicated,Vector3 reported)=>
             OdinCircleSelection.Finite(reported) && Vector3.Distance(replicated,reported)<=ReplicationTolerance;
+        // Allow the server's own recent heartbeat position, not arbitrary
+        // client history, when the current transform has already advanced.
+        internal static bool NearRecentPoint(Vector3 observed,float observedAt,Vector3 reported,float now)=>
+            now>=observedAt && now-observedAt<=2.5f && NearReportedPoint(observed,reported);
         // Back-to-back casts may arrive before the character's next ZDO
         // position update. Use the last accepted destination as an additional
         // bounded reference, never a client-supplied anomaly position.
