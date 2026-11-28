@@ -327,7 +327,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     if(!SpatialAnomalyLink.NearReportedPoint(point,origin) &&
                         !SpatialAnomalyLink.NearReportedPoint(point,destination) &&
                         !SpatialAnomalyLink.NearRecentPoint(state.RecentSamplePoint,state.RecentSampleAt,origin,now) &&
-                        !state.Link.NearRecentPoint(state.RecentSamplePoint,state.RecentSampleAt,destination,now) &&
+                        !SpatialAnomalyLink.NearRecentPoint(state.RecentSamplePoint,state.RecentSampleAt,destination,now) &&
                         !state.Link.NearLastShift(origin))
                     { log.LogDebug("[AnomalySpatial] Shift rejected: replicated position."); return; }
                     if(!state.Link.TryShift(origin,destination,ordinal,now))
