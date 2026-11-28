@@ -27,6 +27,7 @@
   "reddequs_skill_clairvoyance_description": "Мастерство восприятия сокрытого. Снижает расход Концентрации на Ясновидение.",
   "reddequs_message_anomaly_knowledge": "Тайное знание: +{0}",
   "reddequs_message_anomaly_discovery": "Постигнуто: {0}",
+  "reddequs_message_anomaly_slot": "Открыт новый слот способностей ({0}/3)",
   "reddequs_command_anomaly_debug_help": "[ОТЛАДКА] sorcery anomaly spawn hidden | spawn spatial | clear | status (DebugMode и права администратора).",
   "reddequs_command_anomaly_debug_denied": "Команда недоступна: требуется активный персонаж, DebugMode и права администратора.",
   "reddequs_command_awakening_reset_help": "[ОТЛАДКА] sorcery awakening reset — полностью сбросить колдовскую прогрессию своего персонажа.",

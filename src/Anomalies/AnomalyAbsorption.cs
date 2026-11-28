@@ -28,6 +28,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private readonly AudioSource riser, impact, departure;
         private ParticleSystem energy, debris;
         private Player owner;
+        private string pendingRewardNotice;
         private Vector3 center;
         private float start, nextEmit, volume, impactTime, departureStarted, endAt;
         private double departureDsp;
@@ -105,12 +106,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if(!source || !source.clip || volume<=0f) return;
             AnomalyDryAudio.Play(source,AnomalyDryAudio.CueVolume(volume,gain,AnomalyDryAudio.UserGain()),log);
         }
-        internal void Begin(Player player,Vector3 point,float soundVolume,bool spatial=false)
+        internal void Begin(Player player,Vector3 point,float soundVolume,bool spatial=false,string rewardNotice=null)
         {
             Cancel();
             try
             {
-                owner=player;center=point;volume=soundVolume;this.spatial=spatial;
+                owner=player;pendingRewardNotice=rewardNotice;center=point;volume=soundVolume;this.spatial=spatial;
                 start=Time.unscaledTime;nextEmit=0f;
                 struck=leaving=departed=false;Running=true;
                 echoStrength=echoSplit=0f;shockUntil=0f;
@@ -193,6 +194,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if(leaving && !departed && (played>=impactTime || now-departureStarted>1.5f))
                 {
                     departed=true;ActiveRift.Hide();
+                    ShowRewardNotice();
                     echoStrength=echoSplit=0f;
                     echoes.Hide();
                     // No spectral recovery or final inward particle shower.
@@ -247,8 +249,17 @@ namespace ReddeqsUtilitySorcery.Anomalies
             }
             else echoes.Hide();
         }
+        private void ShowRewardNotice()
+        {
+            // The grant is already saved. Consume only its presentation,
+            // including when the visual sequence is interrupted.
+            string message=pendingRewardNotice;pendingRewardNotice=null;
+            if(!string.IsNullOrEmpty(message) && owner && owner==Player.m_localPlayer && MessageHud.instance)
+                owner.Message(MessageHud.MessageType.Center,message);
+        }
         internal void Cancel()
         {
+            ShowRewardNotice();
             Running=false;owner=null;rift.Hide();spatialRift.Hide();echoes.Reset();
             shockwave?.Dispose();shockwave=null;
             echoStrength=echoSplit=0f;

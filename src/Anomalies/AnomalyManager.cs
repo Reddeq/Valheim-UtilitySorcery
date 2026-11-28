@@ -397,16 +397,17 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 Reset();
                 // Reward is already persisted. The local ceremony is purely
                 // cosmetic and cannot duplicate or roll back the receipt.
-                absorption.Begin(owner, point, soundVolume.Value,spatial);
                 string text;
                 if (reward.Kind == AnomalyRewardKind.Knowledge)
                     text = SorceryLocalization.Format(SorceryLocalizationKeys.Messages.AnomalyKnowledge, reward.Amount);
+                else if(reward.Kind==AnomalyRewardKind.Slot)
+                    text=SorceryLocalization.Format(SorceryLocalizationKeys.Messages.AnomalySlot,reward.Amount);
                 else
                 {
                     var token = RewardName(abilities, reward);
                     text = SorceryLocalization.Format(SorceryLocalizationKeys.Messages.AnomalyDiscovery, SorceryLocalization.Translate(token));
                 }
-                owner.Message(MessageHud.MessageType.TopLeft, text);
+                absorption.Begin(owner, point, soundVolume.Value,spatial,text);
                 log.LogInfo("Private anomaly resolved: " + reward.Kind + " " + reward.Ability + " " + reward.Modifier + " " + reward.Amount);
             }
             else { log.LogWarning("Anomaly reward could not be committed to character progression."); Reset(); }

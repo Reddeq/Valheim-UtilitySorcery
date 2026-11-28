@@ -142,11 +142,32 @@ internal static class AnomalyChecks
         tracker.Reset(Vector3.zero, 400f);
         for (int i = 1; i <= 85; i++) tracker.Sample(new Vector3(i * 5f, 0f, 0f), 1f, true);
         check(tracker.Ready(new Vector3(425f, 0f, 0f), 200f), "exploration of new territory earns ticket eligibility");
+        var counts=new int[4];
+        for(int roll=0;roll<100;roll++)
+            counts[(int)AnomalyRewardService.RollKind(roll,true,true,true)]++;
+        check(counts[(int)AnomalyRewardKind.Ability]==10 && counts[(int)AnomalyRewardKind.Slot]==5
+            && counts[(int)AnomalyRewardKind.Modifier]==10 && counts[(int)AnomalyRewardKind.Knowledge]==75,
+            "exact fixed 10/5/10/75 reward percentile bands");
+        for(int roll=0;roll<100;roll++)
+            check(AnomalyRewardService.RollKind(roll,false,false,false)==AnomalyRewardKind.Knowledge,
+                "exhausted reward categories fall back to knowledge without reroll "+roll);
         var data = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
         SorceryProgression.AwakenFromOdin(data);
         check(AnomalyRegistry.Supports(AnomalyKind.Hidden, AnomalyRegistry.Learned(data)), "Odin's gift enables hidden anomaly independent of slots");
         check(AnomalyRewardService.Apply(data, "first", 123, out var reward) && reward.Kind == AnomalyRewardKind.Ability
             && data.anomaliesCompleted == 1, "first anomaly grants a missing ability");
+        var slotData=SorceryDataCodec.Copy(data);
+        int slotSeed=0;
+        while(slotSeed<10000 && AnomalyRewardService.Choose(slotData,slotSeed).Kind!=AnomalyRewardKind.Slot)slotSeed++;
+        long oldKnowledge=slotData.fragments,oldSpent=slotData.slotFragmentsSpent;
+        check(slotSeed<10000 && AnomalyRewardService.Apply(slotData,"slot",slotSeed,out var slotReward)
+            && slotReward.Kind==AnomalyRewardKind.Slot && slotReward.Amount==2 && slotData.slots.Count==2
+            && slotData.fragments==oldKnowledge && slotData.slotFragmentsSpent==oldSpent,
+            "slot reward opens one empty slot without spending knowledge");
+        check(!AnomalyRewardService.Apply(slotData,"slot",slotSeed,out _),"slot receipt cannot grant twice");
+        check(AnomalyRewardService.Apply(slotData,"slot2",slotSeed,out _) && slotData.slots.Count==3
+            && AnomalyRewardService.Choose(slotData,slotSeed).Kind==AnomalyRewardKind.Knowledge,
+            "third slot is the limit and exhausted slot band becomes knowledge");
         data.anomalyDetectorMode = (int)AnomalyDetectorMode.Audio;
         data = SorceryDataCodec.Copy(data);
         check(data.anomalyDetectorMode == (int)AnomalyDetectorMode.Audio, "detector preference persists in character save");

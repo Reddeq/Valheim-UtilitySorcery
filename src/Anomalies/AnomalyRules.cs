@@ -59,7 +59,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         }
     }
 
-    internal enum AnomalyRewardKind { Ability, Modifier, Knowledge }
+    internal enum AnomalyRewardKind { Ability, Modifier, Knowledge, Slot }
     internal readonly struct AnomalyReward
     {
         internal readonly AnomalyRewardKind Kind;
@@ -79,6 +79,15 @@ namespace ReddeqsUtilitySorcery.Anomalies
             (AbilityIds.Telekinesis, ModifierIds.QuickThrow), (AbilityIds.Telekinesis, ModifierIds.Suspension),
             (AbilityIds.Telekinesis, ModifierIds.Push), (AbilityIds.Telekinesis, ModifierIds.Pull)
         };
+        // A fixed percentile table. Unavailable categories become knowledge
+        // rather than inflating the remaining rare unlock probabilities.
+        internal static AnomalyRewardKind RollKind(int roll,bool ability,bool slot,bool modifier)
+        {
+            if(roll<10)return ability?AnomalyRewardKind.Ability:AnomalyRewardKind.Knowledge;
+            if(roll<15)return slot?AnomalyRewardKind.Slot:AnomalyRewardKind.Knowledge;
+            if(roll<25)return modifier?AnomalyRewardKind.Modifier:AnomalyRewardKind.Knowledge;
+            return AnomalyRewardKind.Knowledge;
+        }
         internal static AnomalyReward Choose(PlayerSorceryData data, int seed)
         {
             var random = new System.Random(seed);
@@ -91,14 +100,16 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     && !SorceryProgression.ModifierLearned(data, entry.Ability, entry.Modifier)) modifiers.Add(entry);
             if (data.anomaliesCompleted == 0 && abilities.Count > 0)
                 return new AnomalyReward(AnomalyRewardKind.Ability, abilities[random.Next(abilities.Count)]);
-            int abilityWeight = abilities.Count > 0 ? 20 : 0;
-            int modifierWeight = modifiers.Count > 0 ? 30 : 0;
-            int roll = random.Next(abilityWeight + modifierWeight + 50);
-            if (roll < abilityWeight) return new AnomalyReward(AnomalyRewardKind.Ability, abilities[random.Next(abilities.Count)]);
-            if (roll < abilityWeight + modifierWeight)
+            switch(RollKind(random.Next(100),abilities.Count>0,
+                data.slots.Count<SorceryProgression.MaximumSlots,modifiers.Count>0))
             {
-                var entry = modifiers[random.Next(modifiers.Count)];
-                return new AnomalyReward(AnomalyRewardKind.Modifier, entry.Ability, entry.Modifier);
+                case AnomalyRewardKind.Ability:
+                    return new AnomalyReward(AnomalyRewardKind.Ability,abilities[random.Next(abilities.Count)]);
+                case AnomalyRewardKind.Slot:
+                    return new AnomalyReward(AnomalyRewardKind.Slot,amount:data.slots.Count+1);
+                case AnomalyRewardKind.Modifier:
+                    var entry=modifiers[random.Next(modifiers.Count)];
+                    return new AnomalyReward(AnomalyRewardKind.Modifier,entry.Ability,entry.Modifier);
             }
             return new AnomalyReward(AnomalyRewardKind.Knowledge, amount: random.Next(5, 11));
         }
@@ -113,6 +124,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             {
                 case AnomalyRewardKind.Ability: success = SorceryProgression.Learn(data, reward.Ability); break;
                 case AnomalyRewardKind.Modifier: success = SorceryProgression.LearnModifier(data, reward.Ability, reward.Modifier); break;
+                case AnomalyRewardKind.Slot: success = SorceryProgression.AddSlot(data); break;
                 default:
                     success = data.fragments <= long.MaxValue - reward.Amount;
                     if (success) data.fragments += reward.Amount;

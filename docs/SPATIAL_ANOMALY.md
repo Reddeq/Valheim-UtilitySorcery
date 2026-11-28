@@ -20,3 +20,7 @@
 5. Let a linked anomaly expire after 60 seconds; confirm it disperses without reward or renewed deadline.
 6. On a dedicated server, repeat with multiple players, back-to-back Shifts, lag, and reconnect. Verify the other player does not receive or claim the owner's private ticket.
 7. Spawn hidden type again; verify its original detection, visibility, interaction and gold ceremony.
+
+## Reward distribution
+
+The first successful anomaly still guarantees an unlearned ability if one is available, preserving the introductory progression. Subsequent fixed percentile bands are 10% missing ability, 5% free next slot (maximum three), 10% unlearned eligible modifier and 75% Arcane Knowledge (5–10). An unavailable category becomes knowledge rather than increasing other rare probabilities. The reward and receipt are persisted once on server confirmation; the native centered reward notification is deferred to the second impact, or shown on interrupted presentation if the original local player and HUD are still available.
