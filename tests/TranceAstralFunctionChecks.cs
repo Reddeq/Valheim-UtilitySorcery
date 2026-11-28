@@ -46,8 +46,7 @@ internal static class TranceAstralFunctionChecks
             !Calls(Method("SorceryUI", "SelectAstralNode"), "SorceryUI", "ToggleModifier") &&
             Calls(Method("SorceryUI", "ActivateAstralNode"), "SorceryUI", "ToggleModifier") &&
             Calls(Method("SorceryUI", "ActivateAstralNode"), "SorceryUI", "BeginAbilityAssignment") &&
-            Calls(Method("SorceryUI", "ToggleModifier"), "ProgressionService", "SetModifier") &&
-            Calls(Method("SorceryUI", "Purchase"), "ResourceProgressionService", "Purchase"),
+            Calls(Method("SorceryUI", "ToggleModifier"), "ProgressionService", "SetModifier"),
             "single click navigates, double click uses existing validated modifier/slot actions");
         check(Calls(Method("TranceInfoPanelView", "Begin"), "TranceFogWriting",
                 "CaptureOutgoing") &&
@@ -73,6 +72,10 @@ internal static class TranceAstralFunctionChecks
             Calls(Method("TrancePlayerFocus", "LateUpdate"), "Camera",
                 "Render"),
             "transient world cameras enter and leave trance without a rune scene");
+        check(!assembly.Types.Any(t => t.Name == "ResourceProgressionService") &&
+            !ui.Methods.Any(m => m.Name == "Purchase") &&
+            !Type("SorceryProgressionEconomy").Methods.Any(m => m.Name == "BuyModifier" || m.Name == "ModifierCost"),
+            "ordinary modifier purchases are removed from both UI and economy");
         check(!ui.Methods.Any(m => m.Name == "RenderLevels") &&
             Calls(Method("SorceryUI", "RenderMarkUpgrade"),
                 "TranceInfoPanelView", "Action") &&

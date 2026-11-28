@@ -139,38 +139,6 @@ namespace ReddeqsUtilitySorcery
                 var access = new TranceAccessService(progression, config);
                 var progressionService = new ProgressionService(progression, abilities, config, skills);
                 var upgrades = new LevelProgressionService(levelRules, progression, access, progressionService, abilities);
-                var resources = new ResourceProgressionService(progression, access);
-                resources.Register(new ResourceProgressionService.Requirement
-                {
-                    Ability = AbilityIds.Telekinesis, Modifier = ModifierIds.Suspension,
-                    Prerequisite = data => data.FirstAwakeningCompleted && SorceryProgression.FindAbility(data, AbilityIds.Telekinesis) != null
-                });
-                resources.Register(new ResourceProgressionService.Requirement
-                {
-                    Ability=AbilityIds.Telekinesis,Modifier=ModifierIds.QuickThrow,
-                    Prerequisite=data=>data.FirstAwakeningCompleted&&SorceryProgression.FindAbility(data,AbilityIds.Telekinesis)!=null
-                });
-                resources.Register(new ResourceProgressionService.Requirement
-                {
-                    Ability = AbilityIds.Telekinesis, Modifier = ModifierIds.Recall,
-                    Prerequisite = data => data.FirstAwakeningCompleted && SorceryProgression.FindAbility(data, AbilityIds.Telekinesis) != null
-                });
-                resources.Register(new ResourceProgressionService.Requirement
-                {
-                    Ability = AbilityIds.Telekinesis, Modifier = ModifierIds.Impulse,
-                    Prerequisite = data => data.FirstAwakeningCompleted && SorceryProgression.FindAbility(data, AbilityIds.Telekinesis) != null
-                });
-                foreach (var id in new[] { ModifierIds.ActiveDefensiveShift, ModifierIds.PassiveDefensiveShift })
-                    resources.Register(new ResourceProgressionService.Requirement
-                    {
-                        Ability = AbilityIds.Shift, Modifier = id,
-                        Prerequisite = data => SorceryProgression.FindAbility(data, AbilityIds.Shift) != null
-                    });
-                resources.Register(new ResourceProgressionService.Requirement
-                {
-                    Ability = AbilityIds.Shift, Modifier = ModifierIds.OffensiveShift,
-                    Prerequisite = data => SorceryProgression.FindAbility(data, AbilityIds.Shift) != null
-                });
                 earlyItems = new EarlyProgressionItems(earlyConfig, Logger, effectRegistry);
                 // Legacy creature code is retained for the future modifier system.
                 if (RunicCreatureFeature.Enabled)
@@ -206,7 +174,7 @@ namespace ReddeqsUtilitySorcery
                     concentrationHud = gameObject.AddComponent<ConcentrationHud>();
                     quickThrowInventoryIndicator = gameObject.AddComponent<QuickThrowInventoryIndicator>();
                     quickThrowInventoryIndicator.Initialize(effectRegistry,Logger);
-                    sorceryUI.Initialize(progression, abilities, awakening, access, progressionService, resources, Logger, effectRegistry,
+                    sorceryUI.Initialize(progression, abilities, awakening, access, progressionService, Logger, effectRegistry,
                         new AbilityStatsProvider(skills, config, defenseConfig, offensiveConfig, telekinesisConfig,
                             quickThrowConfig, impulseConfig, recallConfig, suspensionConfig), upgrades, config);
                     tranceAudio = gameObject.AddComponent<Audio.TranceAudioController>();

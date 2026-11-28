@@ -46,7 +46,6 @@
   "reddequs_ui_trance_inactive": "Неактивно",
   "reddequs_ui_trance_introduction": "Исследуйте руны слева. Наведите курсор для просмотра, нажмите для выбора. Изучение и активация — отдельные действия. Светлое внешнее кольцо обозначает выбор, ромб — текущий игровой слот. Большую схему можно перемещать перетаскиванием.",
   "reddequs_ui_trance_learn": "Изучить",
-  "reddequs_ui_trance_learn_price": "Изучить ({0})",
   "reddequs_ui_trance_learn_success": "Изучение завершено.",
   "reddequs_ui_trance_locked": "Колдовской транс ещё не разблокирован.",
   "reddequs_ui_trance_modifiers": "МОДИФИКАТОРЫ",

@@ -19,7 +19,6 @@ namespace ReddeqsUtilitySorcery.UI
         private SorceryAwakeningService awakening;
         private TranceAccessService access;
         private ProgressionService progression;
-        private ResourceProgressionService resources;
         private ModConfig inputConfig;
         private LevelProgressionService upgrades;
         private bool lastDebugPermission;
@@ -45,7 +44,7 @@ namespace ReddeqsUtilitySorcery.UI
         private bool astralHasSelection;
         private Vector2 previousSize;
         private float inventoryRefreshAt;
-        private long displayedOwned = -1;
+        private long displayedKnowledge = -1;
         private string displayedAbility, displayedModifier;
         private int? displayedSlot;
         private int lastActionFrame = -1;
@@ -59,7 +58,7 @@ namespace ReddeqsUtilitySorcery.UI
         internal event Action<Player> TranceStarted;
         internal event Action TranceEnded;
         internal void Initialize(SorceryPersistence persistence, AbilityRegistry registry,
-            SorceryAwakeningService awakening, TranceAccessService access, ProgressionService progression, ResourceProgressionService resources, ManualLogSource logger, Effects.SorceryEffectRegistry effects, AbilityStatsProvider statsProvider, LevelProgressionService upgrades, ModConfig inputConfig)
+            SorceryAwakeningService awakening, TranceAccessService access, ProgressionService progression, ManualLogSource logger, Effects.SorceryEffectRegistry effects, AbilityStatsProvider statsProvider, LevelProgressionService upgrades, ModConfig inputConfig)
         {
             this.statsProvider = statsProvider;
             this.inputConfig = inputConfig;
@@ -68,7 +67,6 @@ namespace ReddeqsUtilitySorcery.UI
             this.awakening = awakening;
             this.access = access;
             this.progression = progression;
-            this.resources = resources;
             this.upgrades = upgrades;
             persistence.Changed += OnProgressionChanged;
             progression.DebugCompleted += OnDebugCompleted;
@@ -303,14 +301,14 @@ namespace ReddeqsUtilitySorcery.UI
             inventoryRefreshAt = Time.unscaledTime + .5f;
             if (!astralHasSelection &&
                 assigningAbility == null && !assigningSlot.HasValue) return;
-            resources.Inspect(owner, displayedAbility, displayedModifier, out _,
-                out var owned, out _);
+            var data = persistence.Snapshot(owner);
+            if (data == null) return;
             var stats = assigningAbility == null && !assigningSlot.HasValue &&
                 !displayedSlot.HasValue
                 ? statsProvider?.Get(owner, displayedAbility, displayedModifier) ??
                     AbilityStats.Empty
                 : AbilityStats.Empty;
-            if (configurationChanged || owned != displayedOwned ||
+            if (configurationChanged || data.fragments != displayedKnowledge ||
                 !stats.SameAs(displayedStats))
                 ShowInfo(displayedAbility, displayedModifier, displayedSlot);
         }
@@ -340,7 +338,7 @@ namespace ReddeqsUtilitySorcery.UI
                 displayedSlot = null;
                 displayedStats = AbilityStats.Empty;
                 configurationChanged = false;
-                displayedOwned = -1;
+                displayedKnowledge = data.fragments;
                 info.SetFragments(data.fragments);
                 info.Begin("astral/idle", null);
                 info.End();
@@ -352,7 +350,7 @@ namespace ReddeqsUtilitySorcery.UI
             displayedStats = assigningAbility == null && !assigningSlot.HasValue && !slotId.HasValue
                 ? statsProvider?.Get(owner, abilityId, modifierId) ?? AbilityStats.Empty : AbilityStats.Empty;
             configurationChanged = false;
-            resources.Inspect(owner, abilityId, modifierId, out _, out displayedOwned, out _);
+            displayedKnowledge = data.fragments;
             var overview = abilityId == null && !slotId.HasValue;
             info.Begin(abilityId + "/" + modifierId + "/" + slotId + "/" +
                 assigningSlot + "/" + assigningAbility,
@@ -384,27 +382,13 @@ namespace ReddeqsUtilitySorcery.UI
                     description = SorceryLocalization.Format(description, inputConfig.UseAbility.Value.ToString());
                 info.Label(description, 21);
                 info.Statistics(displayedStats);
-                if (!learned)
-                {
-                    // Anomalies grant most unlocks. Only show an actual purchase
-                    // action where a legacy purchase rule exists, never a generic
-                    // learning-requirements block or unmet-prerequisite notice.
-                    var hasRule = resources.Inspect(owner, abilityId, modifierId, out var required, out var owned, out var prerequisites);
-                    displayedOwned = owned;
-                    if (hasRule && !CanManageProgression)
-                    {
-                        info.Separator();
-                        info.Action(SorceryLocalization.Format(SorceryLocalizationKeys.UI.TranceLearnPrice, required),
-                            () => Purchase(abilityId, modifierId), prerequisites && owned >= required);
-                    }
-                }
-                else if (parameter != null && learnedAbility)
+                if (learned && parameter != null && learnedAbility)
                 {
                     info.Separator();
                     info.Action(active ? SorceryLocalizationKeys.UI.TranceDisable : SorceryLocalizationKeys.UI.TranceEnable, () =>
                         ToggleModifier(abilityId, modifierId));
                 }
-                else if (parameter == null && learnedAbility)
+                else if (learned && parameter == null && learnedAbility)
                 {
                     info.Separator();
                     info.Action(SorceryLocalizationKeys.UI.TranceAssign,
@@ -529,15 +513,6 @@ namespace ReddeqsUtilitySorcery.UI
             info.Separator(); info.Label(SorceryLocalizationKeys.UI.ProgressionDebugMode, 17);
             info.DetailAction(SorceryLocalizationKeys.UI.ProgressionAddSlot, () => DebugOperation(DebugProgressionOperation.AddSlot), data.slots.Count < SorceryProgression.MaximumSlots);
             info.DetailAction(SorceryLocalizationKeys.UI.ProgressionRemoveSlot, () => DebugOperation(DebugProgressionOperation.RemoveSlot), data.slots.Count > 0);
-        }
-        private void Purchase(string abilityId, string modifierId)
-        {
-            if (!resources.Inspect(owner, abilityId, modifierId, out var required, out var owned, out var prerequisites))
-            { status = SorceryLocalizationKeys.UI.TranceNoUnlock; return; }
-            if (!prerequisites) { status = SorceryLocalizationKeys.UI.TranceRequirementsMissing; return; }
-            if (owned < required) { status = SorceryLocalizationKeys.Messages.ProgressionResourcesMissing; return; }
-            var success = resources.Purchase(owner, abilityId, modifierId);
-            status = success ? SorceryLocalizationKeys.UI.TranceLearnSuccess : SorceryLocalizationKeys.UI.ProgressionUnavailable;
         }
         private void DebugOperation(DebugProgressionOperation operation, string abilityId = "", string modifierId = "")
         {

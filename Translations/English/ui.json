@@ -46,7 +46,6 @@
   "reddequs_ui_trance_inactive": "Inactive",
   "reddequs_ui_trance_introduction": "Explore the runes to the left. Hover to inspect; click to select. Learning and activation are separate actions. The outer pale ring marks selection; a diamond marks your current gameplay slot. Drag the diagram when it exceeds this window.",
   "reddequs_ui_trance_learn": "Learn",
-  "reddequs_ui_trance_learn_price": "Learn ({0})",
   "reddequs_ui_trance_learn_success": "Learned successfully.",
   "reddequs_ui_trance_locked": "Sorcery trance is locked.",
   "reddequs_ui_trance_modifiers": "MODIFIERS",

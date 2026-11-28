@@ -28,3 +28,5 @@ The first successful anomaly still guarantees an unlearned ability if one is ava
 ## Mark economy
 
 Capacity starts at 20, regeneration at 1 per second. A capacity purchase adds 1; a regeneration purchase adds 0.05 per second. Each characteristic has its own price ladder: 5 + 2 × previous purchases of that characteristic (5, 7, 9, ...). Total Mark level remains 1 + capacity purchases + regeneration purchases. Existing purchase counters, unlocked slots, knowledge balance and actual historical spending are retained without refunds or retroactive charges. Ability/modifier reward odds are unchanged.
+
+Ordinary modifiers are unlocked exclusively through anomaly rewards; the retired resource purchase service and trance learning buttons are removed. Existing learned modifiers and historical spending remain intact. Authorized debug grants are still available for testing. Arcane Knowledge buys only Mark upgrades and additional slots.

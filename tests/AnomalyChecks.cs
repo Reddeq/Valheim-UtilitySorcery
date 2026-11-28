@@ -169,7 +169,10 @@ internal static class AnomalyChecks
         long slotSpend=data.slotFragmentsSpent;
         for (int i = 0; i < 500; i++)
             check(AnomalyRewardService.Apply(data, "receipt" + i, i, out _), "eligible reward or knowledge fallback " + i);
-        check(data.learnedAbilities.Count == 3 && data.fragments > 0, "progression exhausts unique ability rewards and continues with knowledge");
+        check(data.learnedAbilities.Count == 3 && data.learnedModifiers.Count == 10 && data.fragments > 0,
+            "anomalies unlock all three abilities and ten modifiers and continue with knowledge");
+        check(data.learnedModifiers.TrueForAll(m => m.fragmentsSpent == 0),
+            "anomaly modifier discoveries never spend Arcane Knowledge");
         check(data.slots.Count==purchasedSlots && data.slotFragmentsSpent==slotSpend,
             "anomaly rewards never unlock or charge ability slots");
         check(SorceryProgressionEconomy.SlotCost(1)==50 && SorceryProgressionEconomy.SlotCost(2)==250,

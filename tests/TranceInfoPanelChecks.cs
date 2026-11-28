@@ -98,17 +98,17 @@ internal static class TranceInfoPanelChecks
         var data = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
         SorceryProgression.FirstAwakening(data);
         SorceryProgression.Learn(data, "shift");
-        data.fragments = 1050;
+        data.fragments = 300;
         var before = SorceryDataCodec.Serialize(data);
         check(SorceryProgressionEconomy.SlotCost(1) == 50 &&
-            SorceryProgressionEconomy.SlotCost(2) == 1000 &&
+            SorceryProgressionEconomy.SlotCost(2) == 250 &&
             SorceryProgressionEconomy.SlotCost(3) == 0 &&
             !SorceryProgressionEconomy.BuySlot(data, 2) &&
             SorceryDataCodec.Serialize(data) == before,
-            "Trance slots: 50/1000 displayed costs preserve sequential buying without charging the third slot early");
-        check(SorceryProgressionEconomy.BuySlot(data, 1) && data.fragments == 1000
+            "Trance slots: 50/250 displayed costs preserve sequential buying without charging the third slot early");
+        check(SorceryProgressionEconomy.BuySlot(data, 1) && data.fragments == 250
             && SorceryProgressionEconomy.BuySlot(data, 2) && data.fragments == 0
-            && data.slotFragmentsSpent == 1050,
+            && data.slotFragmentsSpent == 300,
             "Trance slots: normal purchases open one slot each and charge the current fixed prices");
         before = SorceryDataCodec.Serialize(data);
         check(!SorceryProgressionEconomy.BuySlot(data, 2) && SorceryDataCodec.Serialize(data) == before,

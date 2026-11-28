@@ -252,7 +252,6 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string TranceInSlot = "$reddequs_ui_trance_in_slot";
             public const string TranceIntroduction = "$reddequs_ui_trance_introduction";
             public const string TranceLearn = "$reddequs_ui_trance_learn";
-            public const string TranceLearnPrice = "$reddequs_ui_trance_learn_price";
             public const string TranceLearnSuccess = "$reddequs_ui_trance_learn_success";
             public const string TranceLocked = "$reddequs_ui_trance_locked";
             public const string TranceModifiers = "$reddequs_ui_trance_modifiers";
