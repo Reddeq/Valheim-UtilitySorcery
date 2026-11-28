@@ -258,10 +258,25 @@ internal static class OdinEncounterChecks
             && calls.Any(m => m.Name == "set_spatialBlend"),
             "guide call plays from private spatial AudioSource without spawning SFX prefab");
         var presentation = types.Single(t => t.Name == "OdinRavenPresentation");
-        check(presentation.Methods.Any(m => m.Name == "LateUpdate")
-            && presentation.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
-                .Any(i => i.Operand is string value && value == "teleportin"),
-            "private raven activates native appearance state and repairs body visibility after animation");
+        // Roslyn emits the FirstOrDefault predicate containing the native
+        // trigger name in a compiler-generated nested type (<>c).
+        var presentationMethods = module.GetTypes().Where(t => t == presentation
+                || t.FullName.StartsWith(presentation.FullName + "/", StringComparison.Ordinal))
+            .SelectMany(t => t.Methods).Where(m => m.HasBody).ToArray();
+        var update = presentation.Methods.Single(m => m.Name == "Update");
+        var lateUpdate = presentation.Methods.Single(m => m.Name == "LateUpdate");
+        bool PresentationCalls(MethodDefinition method, string type, string name) =>
+            method.Body.Instructions.Any(i => i.Operand is MethodReference call
+                && call.DeclaringType.Name == type && call.Name == name);
+        check(presentationMethods.SelectMany(m => m.Body.Instructions)
+                .Any(i => i.Operand is string value && value == "teleportin")
+            && PresentationCalls(update, "Animator", "SetTrigger"),
+            "private raven activates native appearance trigger including compiled predicates");
+        check(PresentationCalls(lateUpdate, "GameObject", "SetActive")
+            && PresentationCalls(lateUpdate, "Renderer", "set_enabled")
+            && PresentationCalls(lateUpdate, "Renderer", "set_forceRenderingOff")
+            && PresentationCalls(lateUpdate, "OdinRavenPresentation", "UpdateGroundContact"),
+            "private raven repairs body visibility after animation and preserves landing reveal gate");
         check(calls.Any(m => m.Name == "CaptureAnchor") && calls.Any(m => m.Name == "KeepBodyAtActor")
             && calls.Any(m => m.Name == "RestoreRig"),
             "private raven captures placed rig and corrects post-animation displacement with stationary fallback");
