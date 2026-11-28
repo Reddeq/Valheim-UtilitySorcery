@@ -18,7 +18,7 @@
   "reddequs_skill_telekinesis_name": "Прикладное колдовство: Телекинез",
   "reddequs_progression_fragment_name": "Тайное знание",
   "reddequs_message_odin_touch": "Прикоснуться",
-  "reddequs_message_odin_tutorial": "Всеотец даровал тебе Ясновидение. Нажми {0}, чтобы открыть или закрыть свой внутренний взор. Сядь и нажми {0}, чтобы войти в Колдовской транс. Остальные тайны тебе предстоит постичь самостоятельно.",
+  "reddequs_message_odin_tutorial": "Всеотец даровал тебе частицу своей силы. Сядь и нажми {0}, чтобы погрузиться в транс и узнать больше.",
   "reddequs_command_awakening_path_help": "sorcery awakening path — перезапустить личный путь пробуждения (DebugMode, хост/администратор).",
   "reddequs_command_awakening_path_started": "Тестовый путь пробуждения запущен. Закройте консоль и следуйте за вороном.",
   "reddequs_command_awakening_path_denied": "Для тестового пути нужны DebugMode, права хоста/администратора и живой локальный персонаж.",

@@ -97,8 +97,26 @@ internal static class TranceAstralChecks
             TranceAstral2DLayout.Scale(new Vector2(1280f, 720f)) <
                 TranceAstral2DLayout.Scale(screen),
             "the rune field reserves right-hand writing space and scales down");
+        foreach (var viewport in new[] { screen, new Vector2(1280f, 720f), new Vector2(3440f, 1440f) })
+        {
+            var first = TranceAstralLayout.AbilityLocation(0, 3);
+            var middle = TranceAstralLayout.AbilityLocation(1, 3);
+            var last = TranceAstralLayout.AbilityLocation(2, 3);
+            check(first.x == -32f && middle.x == 0f && last.x == 32f,
+                "three ability roots use the compact symmetric arc");
+            var l = TranceAstral2DLayout.RootHome(new TranceAstralNode(TranceAstralKind.Ability,
+                "left", null, null, 0, "left", first.x, first.y, 112f, true, false), viewport);
+            var m = TranceAstral2DLayout.RootHome(new TranceAstralNode(TranceAstralKind.Ability,
+                "middle", null, null, 0, "middle", middle.x, middle.y, 112f, true, false), viewport);
+            var r = TranceAstral2DLayout.RootHome(new TranceAstralNode(TranceAstralKind.Ability,
+                "right", null, null, 0, "right", last.x, last.y, 112f, true, false), viewport);
+            check(m.x-l.x > 112f * 1.12f * TranceAstral2DLayout.Scale(viewport) &&
+                r.x-m.x > 112f * 1.12f * TranceAstral2DLayout.Scale(viewport) &&
+                Mathf.Abs((m.x-l.x)-(r.x-m.x)) < 1f,
+                "compact roots remain distinct and symmetric at common viewport sizes");
+        }
         var rightmost = new TranceAstralNode(TranceAstralKind.Ability,
-            "fourth", null, null, 0, "fourth", 56f, 4f, 112f, false, false);
+            "fourth", null, null, 0, "fourth", TranceAstralLayout.AbilityLocation(3, 4).x, 4f, 112f, false, false);
         float field = screen.x - 470f * TranceAstral2DLayout.DockScale(screen) - 26f;
         check(TranceAstral2DLayout.RootHome(rightmost, screen).x <
             TranceAstral2DLayout.FieldCenter(screen) + field * .5f,

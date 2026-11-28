@@ -208,7 +208,7 @@ namespace ReddeqsUtilitySorcery
                     quickThrowInventoryIndicator.Initialize(effectRegistry,Logger);
                     sorceryUI.Initialize(progression, abilities, awakening, access, progressionService, resources, Logger, effectRegistry,
                         new AbilityStatsProvider(skills, config, defenseConfig, offensiveConfig, telekinesisConfig,
-                            quickThrowConfig, impulseConfig, recallConfig, suspensionConfig), upgrades);
+                            quickThrowConfig, impulseConfig, recallConfig, suspensionConfig), upgrades, config);
                     tranceAudio = gameObject.AddComponent<Audio.TranceAudioController>();
                     tranceAudio.Initialize(sorceryUI, Config, Logger);
                     clairvoyanceScreen = gameObject.AddComponent<Effects.ClairvoyanceScreenEffects>();

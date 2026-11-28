@@ -20,6 +20,7 @@ namespace ReddeqsUtilitySorcery.UI
         private TranceAccessService access;
         private ProgressionService progression;
         private ResourceProgressionService resources;
+        private ModConfig inputConfig;
         private LevelProgressionService upgrades;
         private bool lastDebugPermission;
         internal bool CanManageProgression => progression != null && progression.CanDebug(owner);
@@ -58,9 +59,10 @@ namespace ReddeqsUtilitySorcery.UI
         internal event Action<Player> TranceStarted;
         internal event Action TranceEnded;
         internal void Initialize(SorceryPersistence persistence, AbilityRegistry registry,
-            SorceryAwakeningService awakening, TranceAccessService access, ProgressionService progression, ResourceProgressionService resources, ManualLogSource logger, Effects.SorceryEffectRegistry effects, AbilityStatsProvider statsProvider, LevelProgressionService upgrades)
+            SorceryAwakeningService awakening, TranceAccessService access, ProgressionService progression, ResourceProgressionService resources, ManualLogSource logger, Effects.SorceryEffectRegistry effects, AbilityStatsProvider statsProvider, LevelProgressionService upgrades, ModConfig inputConfig)
         {
             this.statsProvider = statsProvider;
+            this.inputConfig = inputConfig;
             this.persistence = persistence;
             this.registry = registry;
             this.awakening = awakening;
@@ -376,35 +378,38 @@ namespace ReddeqsUtilitySorcery.UI
                 var learned = parameter == null ? learnedAbility : SorceryProgression.ModifierLearned(data, abilityId, modifierId);
                 var active = parameter == null ? data.slots.Exists(s => s.abilityId == abilityId) : learnedAbility && SorceryProgression.Parameter(data, abilityId, modifierId);
                 info.Label(parameter?.NameToken ?? definition.NameToken, 30);
-                if (parameter != null && !learnedAbility) info.Label(SorceryLocalizationKeys.UI.TranceRequiresAbility, 19, new Color(0.77f, 0.53f, 0.4f));
                 info.Separator();
-                info.Label(parameter?.DescriptionToken ?? definition.DescriptionToken, 21);
+                string description = parameter?.DescriptionToken ?? definition.DescriptionToken;
+                if (abilityId == AbilityIds.Telekinesis && parameter?.Id == ModifierIds.Pull)
+                    description = SorceryLocalization.Format(description, inputConfig.UseAbility.Value.ToString());
+                info.Label(description, 21);
                 info.Statistics(displayedStats);
-                info.Separator();
                 if (!learned)
                 {
+                    // Anomalies grant most unlocks. Only show an actual purchase
+                    // action where a legacy purchase rule exists, never a generic
+                    // learning-requirements block or unmet-prerequisite notice.
                     var hasRule = resources.Inspect(owner, abilityId, modifierId, out var required, out var owned, out var prerequisites);
                     displayedOwned = owned;
-                    info.Label(SorceryLocalizationKeys.UI.TranceUnlockCost, 19);
-                    if (hasRule)
+                    if (hasRule && !CanManageProgression)
                     {
-                        info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.TranceResourceCount, Localize(resources.ItemName(abilityId, modifierId)), owned, required), 21,
-                            owned >= required ? new Color(0.56f, 0.73f, 0.6f) : new Color(0.84f, 0.54f, 0.4f));
-                        var canLearn = prerequisites && owned >= required;
-                        info.Label(canLearn ? SorceryLocalizationKeys.UI.TranceRequirementsMet : SorceryLocalizationKeys.UI.TranceRequirementsMissing, 18);
-                        if (!CanManageProgression) info.Action(SorceryLocalizationKeys.UI.TranceLearn, () =>
-                        {
-                            Purchase(abilityId, modifierId);
-                        }, canLearn);
+                        info.Separator();
+                        info.Action(SorceryLocalization.Format(SorceryLocalizationKeys.UI.TranceLearnPrice, required),
+                            () => Purchase(abilityId, modifierId), prerequisites && owned >= required);
                     }
-                    else info.Label(SorceryLocalizationKeys.UI.TranceNoUnlock, 19);
                 }
                 else if (parameter != null && learnedAbility)
+                {
+                    info.Separator();
                     info.Action(active ? SorceryLocalizationKeys.UI.TranceDisable : SorceryLocalizationKeys.UI.TranceEnable, () =>
                         ToggleModifier(abilityId, modifierId));
+                }
                 else if (parameter == null && learnedAbility)
+                {
+                    info.Separator();
                     info.Action(SorceryLocalizationKeys.UI.TranceAssign,
                         () => BeginAbilityAssignment(abilityId), data.slots.Count > 0);
+                }
                 if (learnedAbility && parameter == null && abilityId == AbilityIds.Clairvoyance)
                 {
                     info.Separator();

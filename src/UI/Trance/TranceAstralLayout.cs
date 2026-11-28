@@ -113,10 +113,12 @@ namespace ReddeqsUtilitySorcery.UI
             int first = row * perRow;
             int countInRow = Mathf.Min(perRow, total - first);
             int column = index - first;
-            if (total == 1) return new Vector2(-20f, 4f);
+            if (total == 1) return new Vector2(-16f, 4f);
             if (countInRow == 1) return new Vector2(0f, 4f - 17f * row);
-            float spread = countInRow == 2 ? 25f :
-                countInRow == 3 ? 42f : 56f;
+            // Keep the root constellation compact while retaining a separate
+            // dock, readable gaps and the existing expanded child orbits.
+            float spread = countInRow == 2 ? 20f :
+                countInRow == 3 ? 32f : 44f;
             return new Vector2(Mathf.Lerp(-spread, spread,
                 (float)column / (countInRow - 1)), 4f - 17f * row);
         }
