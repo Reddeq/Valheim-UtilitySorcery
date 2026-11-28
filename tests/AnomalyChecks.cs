@@ -31,6 +31,19 @@ internal static class AnomalyChecks
             && AnomalyRiftVisual.DistanceWeight(17.5f) > .4f
             && AnomalyRiftVisual.DistanceWeight(17.5f) < .6f,
             "rift has a readable human-scale silhouette with bounded distance compensation");
+        // Noise is bounded and deterministic; animation never depends on frame RNG.
+        for(int i=0;i<32;i++)
+        {
+            float t=i*.37f, y=-1f+2f*i/31f;
+            float fracture=AnomalyRiftVisual.Fracture(y,t,2.1f);
+            float surge=AnomalyRiftVisual.Surge(t);
+            check(Math.Abs(fracture)<=1.0001f && surge>=0f && surge<=1f
+                && fracture==AnomalyRiftVisual.Fracture(y,t,2.1f),
+                "rift distortion and transient pulses remain bounded "+i);
+        }
+        check(Math.Abs(AnomalyRiftVisual.Fracture(.3f,1f,2.1f)
+            -AnomalyRiftVisual.Fracture(.3f,2f,2.1f))>.001f,
+            "rift contour changes over time rather than merely rotating");
         var mode = AnomalyDetector.Mode(0);
         check(AnomalyDetector.Visual(mode) && AnomalyDetector.Audio(mode), "detector defaults to both channels");
         mode = AnomalyDetector.Next(mode);

@@ -12,12 +12,17 @@ namespace ReddeqsUtilitySorcery.Anomalies
     internal sealed class AnomalyRiftVisual : IDisposable
     {
         internal const float Height = 2.7f, Width = 1.8f;
-        private const int Threads = 4, Segments = 40, Columns = 4;
+        private const int Threads = 5, Segments = 64, Columns = 4, TearRows = 48;
+        private readonly Vector3[] tearVertices = new Vector3[(TearRows+1)*2];
+        private static readonly float[] ThreadStarts = {0f,.08f,.23f,.04f,.46f};
+        private static readonly float[] ThreadEnds = {1f,.79f,.96f,.63f,.99f};
+        private static readonly float[] ThreadTurns = {2.15f,-3.45f,4.1f,-1.7f,3.2f};
+        private static readonly float[] ThreadPhases = {.4f,2.1f,4.8f,1.3f,5.7f};
         private readonly Transform parent;
         private readonly ManualLogSource log;
         private GameObject actor;
         private Transform core, aura, groundA, groundB;
-        private Mesh quad, ribbons, glyphMesh;
+        private Mesh quad, tear, ribbons, glyphMesh;
         private Material coreMat, auraMat, fogMat, threadMat, glyphMatA, glyphMatB;
         private Texture2D coreTex, auraTex, fogTex;
         private Transform glyphA, glyphB;
@@ -45,7 +50,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if (!actor) return false;
                 float t = Time.unscaledTime;
                 float far = DistanceWeight(distance);
-                float breath = .98f+.035f*Mathf.Sin(t*1.65f);
+                float breath = .98f+.04f*Mathf.Sin(t*1.65f)+.024f*Mathf.Sin(t*3.17f+.8f);
+                float surge = Surge(t);
                 // Keep the pivot at the authoritative interaction point.
                 // Upright billboard: no horizontal portal or camera-facing tilt.
                 Vector3 facing = camera.transform.position-center;
@@ -57,12 +63,13 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 float scale = 1f+.10f*far;
                 actor.transform.localScale = Vector3.one*scale;
                 core.localPosition = Vector3.up*.12f;
-                core.localRotation = Quaternion.Euler(0,0,3.8f*Mathf.Sin(t*.73f));
+                core.localRotation = Quaternion.Euler(0,0,5.4f*Mathf.Sin(t*.73f)+2.1f*Mathf.Sin(t*2.13f));
                 core.localScale = new Vector3(Width*breath,Height*breath,1f);
                 coreMat.color = new Color(1f,1f,1f,.94f+.06f*far);
+                UpdateTear(t,surge);
                 aura.localPosition = new Vector3(0,.12f,-.09f);
-                aura.localRotation = Quaternion.Euler(0,0,9f*Mathf.Sin(t*.45f));
-                aura.localScale = new Vector3(Width*1.20f*breath,Height*1.06f,1f);
+                aura.localRotation = Quaternion.Euler(0,0,11f*Mathf.Sin(t*.45f)+5f*Mathf.Sin(t*1.13f));
+                aura.localScale = new Vector3(Width*(1.20f*breath+.08f*surge),Height*1.06f,1f);
                 auraMat.color = new Color(.86f,.69f,.44f,.53f+.17f*far);
                 // Low drifting wisps deliberately use upright quads so uneven
                 // terrain does not bury a single horizontal ground decal.
@@ -74,7 +81,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 groundB.localRotation = Quaternion.Euler(0,0,-6f*Mathf.Sin(t*.37f));
                 fogMat.color = new Color(.62f,.57f,.44f,.38f+.10f*far);
 
-                UpdateThreads(t,far,actor.transform.InverseTransformPoint(camera.transform.position));
+                UpdateThreads(t,far,surge,actor.transform.InverseTransformPoint(camera.transform.position));
                 UpdateGlyph(glyphA,glyphMatA,t,0f);
                 UpdateGlyph(glyphB,glyphMatB,t,Mathf.PI);
                 int layer=VisibleLayer(camera.cullingMask);
@@ -135,7 +142,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             quad.uv=new[]{Vector2.zero,Vector2.right,Vector2.one,Vector2.up};
             quad.colors=new[]{Color.white,Color.white,Color.white,Color.white};
             quad.triangles=new[]{0,1,2,0,2,3}; quad.RecalculateBounds();
-            aura=Part("Disturbed air",quad,auraMat); core=Part("Dark spatial tear",quad,coreMat);
+            tear=BuildTear();
+            aura=Part("Disturbed air",quad,auraMat); core=Part("Dark spatial tear",tear,coreMat);
             groundA=Part("Low mist A",quad,fogMat); groundB=Part("Low mist B",quad,fogMat);
             ribbons=new Mesh {name="Anomaly continuous ribbon mesh"};
             ribbons.MarkDynamic();
@@ -153,7 +161,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             }
             ribbons.vertices=vertices;ribbons.colors=colors;ribbons.uv=uv;ribbons.triangles=triangles;
             ribbons.bounds=new Bounds(Vector3.zero,new Vector3(4f,4f,4f));
-            Part("Four intertwined energy filaments",ribbons,threadMat);
+            Part("Uneven fractured energy streams",ribbons,threadMat);
             glyphMesh=BuildGlyph();
             glyphA=Part("Fleeting rune A",glyphMesh,glyphMatA);
             glyphB=Part("Fleeting rune B",glyphMesh,glyphMatB);
@@ -183,34 +191,90 @@ namespace ReddeqsUtilitySorcery.Anomalies
             float t=Mathf.Clamp01((x-a)/(b-a));
             return t*t*(3f-2f*t);
         }
+        // Deterministic pulses: no frame-by-frame random jumps or shared RNG.
+        internal static float Surge(float t)
+        {
+            float wave=.52f*Mathf.Sin(t*1.37f)+.31f*Mathf.Sin(t*2.71f+1.6f)
+                +.17f*Mathf.Sin(t*4.83f+.4f);
+            return Smooth(.37f,.91f,wave);
+        }
+        internal static float Fracture(float y,float t,float seed)
+        {
+            return .52f*Mathf.Sin(y*9.3f+t*1.27f+seed)
+                +.29f*Mathf.Sin(y*23.7f-t*2.14f+seed*1.7f)
+                +.19f*Mathf.Sin(y*52.1f+t*3.11f-seed*.6f);
+        }
+        private Mesh BuildTear()
+        {
+            var mesh=new Mesh {name="Anomaly deforming tear"};
+            mesh.MarkDynamic();
+            var uv=new Vector2[tearVertices.Length];
+            var colors=new Color[tearVertices.Length];
+            var tri=new int[TearRows*6];
+            for(int j=0;j<=TearRows;j++)
+            {
+                float u=j/(float)TearRows;
+                int k=j*2;
+                tearVertices[k]=new Vector3(-.5f,u-.5f,0);
+                tearVertices[k+1]=new Vector3(.5f,u-.5f,0);
+                uv[k]=new Vector2(0,u);uv[k+1]=new Vector2(1,u);
+                colors[k]=colors[k+1]=Color.white;
+                if(j==TearRows) continue;
+                int i=j*6;
+                tri[i]=k;tri[i+1]=k+1;tri[i+2]=k+3;
+                tri[i+3]=k;tri[i+4]=k+3;tri[i+5]=k+2;
+            }
+            mesh.vertices=tearVertices;mesh.colors=colors;mesh.uv=uv;mesh.triangles=tri;
+            mesh.bounds=new Bounds(Vector3.zero,new Vector3(2f,2f,1f));
+            return mesh;
+        }
+        private void UpdateTear(float t,float surge)
+        {
+            for(int j=0;j<=TearRows;j++)
+            {
+                float y=2f*j/TearRows-1f;
+                float shift=(.085f+.065f*surge)*Fracture(y,t,2.4f);
+                float width=1f+.26f*Fracture(y,t*.72f,5.3f);
+                float z=.095f*Fracture(y,t*.81f,8.2f);
+                int k=j*2;
+                tearVertices[k]=new Vector3(shift-.5f*width,y*.5f,z);
+                tearVertices[k+1]=new Vector3(shift+.5f*width,y*.5f,z*.6f);
+            }
+            tear.vertices=tearVertices;
+        }
         private static Color CorePixel(float x,float y)
         {
             // Irregular taper with a continuous high-contrast bright rim.
             // Dark center is intentionally broad enough to read in daylight,
             // not a transparent cluster of isolated pinpricks.
             float envelope=Mathf.Pow(Mathf.Max(0f,1f-Mathf.Abs(y)/.94f),.52f);
-            float axis=.09f*Mathf.Sin(y*8.6f)+.037f*Mathf.Sin(y*21f);
-            float edgeWidth=(.27f+.055f*Mathf.Sin(y*19f)+.025f*Mathf.Sin(y*41f))*envelope;
+            float axis=.13f*Fracture(y,0f,2.1f)+.06f*Mathf.Sin(y*4.8f);
+            // The two edges are independently torn, rather than mirror images.
+            float seed=x>axis?4.7f:9.1f;
+            float edgeWidth=(.31f+.10f*Fracture(y,0f,seed)+.034f*Mathf.Sin(y*71f+seed))*envelope;
             float d=Mathf.Abs(x-axis)-edgeWidth;
             float tip=1f-Smooth(.83f,.96f,Mathf.Abs(y));
             float interior=(1f-Smooth(-.025f,.012f,d))*tip;
-            float edge=Mathf.Exp(-Mathf.Pow(d/.038f,2f))*tip;
-            float glow=Mathf.Exp(-Mathf.Pow(d/.15f,2f))*tip;
+            float rimWidth=.029f+.018f*(.5f+.5f*Fracture(y,0f,seed+3f));
+            float edge=Mathf.Exp(-Mathf.Pow(d/rimWidth,2f))*tip;
+            float glow=Mathf.Exp(-Mathf.Pow(d/.13f,2f))*tip;
             float alpha=Mathf.Clamp01(interior*.91f+edge*.99f+glow*.42f);
             var dark=new Color(.025f,.018f,.026f,1f);
             var gold=new Color(1f,.56f,.13f,1f);
             var white=new Color(1f,.97f,.79f,1f);
             float exterior=Smooth(-.035f,.055f,d);
             var c=Color.Lerp(dark,gold,exterior);
-            c=Color.Lerp(c,white,edge);
+            float hot=.69f+.31f*Smooth(-.6f,.7f,Fracture(y,0f,seed+7f));
+            c=Color.Lerp(c,white,edge*hot);
             c.a=alpha*(1f-Smooth(.85f,1f,Mathf.Abs(x)));
             return c;
         }
         private static Color AuraPixel(float x,float y)
         {
             float r=Mathf.Sqrt(x*x+y*y);
-            float n=.66f+.18f*Mathf.Sin(x*14f+y*5f)+.14f*Mathf.Sin(y*17f-x*8f);
-            float shell=Mathf.Exp(-Mathf.Pow((r-.55f)/.31f,2f));
+            float n=.55f+.25f*Mathf.Sin(x*14f+y*5f)+.16f*Mathf.Sin(y*17f-x*8f)
+                +.08f*Mathf.Sin(x*31f+y*27f);
+            float shell=Mathf.Exp(-Mathf.Pow((r-.48f-.13f*Fracture(y,x,6.1f))/.33f,2f));
             float a=shell*(1f-Smooth(.72f,1f,r))*n;
             return new Color(.57f,.48f,.39f,a*.66f);
         }
@@ -220,39 +284,50 @@ namespace ReddeqsUtilitySorcery.Anomalies
             float n=.68f+.19f*Mathf.Sin(x*16f+y*4f)+.12f*Mathf.Sin(x*28f-y*9f);
             return new Color(1f,1f,1f,(1f-Smooth(.1f,1f,r))*n*.8f);
         }
-        private void UpdateThreads(float t,float far,Vector3 camera)
+        private void UpdateThreads(float t,float far,float surge,Vector3 camera)
         {
             for(int f=0;f<Threads;f++)
             {
-                float phase=f*Mathf.PI*.5f;
+                float phase=ThreadPhases[f];
                 for(int j=0;j<=Segments;j++)
                 {
-                    float u=j/(float)Segments,y=2f*u-1f;
-                    float a=phase+t*(f%2==0?.62f:-.48f)+y*(4.6f+f*.23f);
-                    float r=(.24f+.61f*Mathf.Pow(Mathf.Max(0f,1f-y*y),.6f))*
-                        (.94f+.08f*Mathf.Sin(a*2f+t*.8f));
-                    points[j]=new Vector3(Mathf.Cos(a)*r+.05f*Mathf.Sin(y*11f+t),
-                        y*1.30f+.12f,Mathf.Sin(a)*r*.60f);
+                    float u=j/(float)Segments,y=2f*Mathf.Lerp(ThreadStarts[f],ThreadEnds[f],u)-1f;
+                    // Unequal, partial arcs; some curl backwards and some
+                    // run nearly vertically. Never form evenly spaced coils.
+                    float a=phase+t*(f%2==0?.31f:-.39f)+y*ThreadTurns[f]
+                        +.78f*Fracture(y,t*.58f,phase)+.25f*surge*Mathf.Sin(y*18f+phase);
+                    float r=(.18f+.62f*Mathf.Pow(Mathf.Max(0f,1f-y*y),.6f))
+                        *(.83f+.25f*Fracture(y,t*.66f,phase+3f));
+                    float kink=(.075f+.10f*surge)*Fracture(y,t,phase+5f);
+                    points[j]=new Vector3(Mathf.Cos(a)*r+kink,
+                        y*1.30f+.12f+.042f*Fracture(y,t*.8f,phase+1f),
+                        Mathf.Sin(a)*r*.60f+.045f*Fracture(y,t,phase+8f));
                 }
                 for(int j=0;j<=Segments;j++)
                 {
-                    float u=j/(float)Segments;
+                    float u=j/(float)Segments,y=2f*u-1f;
                     var p=points[j];
                     var tangent=points[Math.Min(Segments,j+1)]-points[Math.Max(0,j-1)];
                     var side=Vector3.Cross(tangent,camera-p).normalized;
                     if(side.sqrMagnitude<.01f) side=Vector3.right;
-                    float ends=Smooth(0f,.10f,u)*(1f-Smooth(.90f,1f,u));
-                    float pulse=.80f+.20f*Mathf.Sin(t*2.7f-u*12f+phase);
-                    // Backward-facing threads are subdued; the silhouette
-                    // remains readable and front threads feel like a vortex.
-                    float depth=.54f+.46f*Smooth(-.3f,.3f,p.z);
-                    float alpha=ends*pulse*depth*(.84f+.16f*far);
-                    float width=(.080f+.045f*far)*(.7f+.3f*ends);
+                    float ends=Smooth(0f,.13f,u)*(1f-Smooth(.87f,1f,u));
+                    float rough=Fracture(y,t*.85f,phase+11f);
+                    // Short moving gaps interrupt secondary arcs without
+                    // blanking the entire primary silhouette at long range.
+                    float gap=Smooth(-.65f,-.19f,rough);
+                    if(f==0) gap=.65f+.35f*gap;
+                    float depth=.32f+.68f*Smooth(-.25f,.35f,p.z);
+                    float alpha=ends*gap*depth*(.64f+.31f*far)*(.75f+.25f*surge);
+                    float width=(.043f+.048f*far)*(.64f+.36f*ends)
+                        *(.72f+.47f*Smooth(-.8f,.8f,rough));
                     int k=(f*(Segments+1)+j)*Columns;
-                    vertices[k]=p-side*width;vertices[k+1]=p-side*width*.31f;
-                    vertices[k+2]=p+side*width*.31f;vertices[k+3]=p+side*width;
-                    colors[k]=colors[k+3]=new Color(1f,.54f,.12f,0f);
-                    colors[k+1]=colors[k+2]=new Color(1f,.91f,.56f,alpha);
+                    vertices[k]=p-side*width;vertices[k+1]=p-side*width*.24f;
+                    vertices[k+2]=p+side*width*.24f;vertices[k+3]=p+side*width;
+                    colors[k]=colors[k+3]=new Color(1f,.49f,.12f,0f);
+                    float hot=Smooth(-.25f,.8f,rough);
+                    var gold=Color.Lerp(new Color(1f,.62f,.22f),new Color(1f,.96f,.73f),hot);
+                    gold.a=alpha;
+                    colors[k+1]=colors[k+2]=gold;
                 }
             }
             ribbons.vertices=vertices;ribbons.colors=colors;
@@ -294,11 +369,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             Hide();
             if(actor) Object.Destroy(actor);
-            if(quad) Object.Destroy(quad);if(ribbons) Object.Destroy(ribbons);if(glyphMesh) Object.Destroy(glyphMesh);
+            if(quad) Object.Destroy(quad);if(tear) Object.Destroy(tear);
+            if(ribbons) Object.Destroy(ribbons);if(glyphMesh) Object.Destroy(glyphMesh);
             if(coreMat) Object.Destroy(coreMat);if(auraMat) Object.Destroy(auraMat);if(fogMat) Object.Destroy(fogMat);
             if(threadMat) Object.Destroy(threadMat);if(glyphMatA) Object.Destroy(glyphMatA);if(glyphMatB) Object.Destroy(glyphMatB);
             if(coreTex) Object.Destroy(coreTex);if(auraTex) Object.Destroy(auraTex);if(fogTex) Object.Destroy(fogTex);
-            actor=null;quad=ribbons=glyphMesh=null;
+            actor=null;quad=tear=ribbons=glyphMesh=null;
             coreMat=auraMat=fogMat=threadMat=glyphMatA=glyphMatB=null;coreTex=auraTex=fogTex=null;
         }
     }
