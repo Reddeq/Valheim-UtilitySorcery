@@ -20,7 +20,7 @@ namespace ReddeqsUtilitySorcery.Progression
             return true;
         }
         internal static int SlotCost(PlayerSorceryData data) => SlotCost(data.slots.Count);
-        internal static int SlotCost(int openedSlots) => openedSlots == 1 ? 50 : openedSlots == 2 ? 1000 : 0;
+        internal static int SlotCost(int openedSlots) => openedSlots == 1 ? 50 : openedSlots == 2 ? 250 : 0;
         internal static bool BuySlot(PlayerSorceryData data, int expectedCount)
         {
             int cost = SlotCost(data);

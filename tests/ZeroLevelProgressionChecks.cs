@@ -25,10 +25,10 @@ internal static class ZeroLevelProgressionChecks
                 && before==SorceryDataCodec.Serialize(data),
                 "Retired ability/modifier power is neither purchasable nor selectable");
         }
-        check(rules.Purchase(data,UpgradeKind.Capacity,null,null,1) && data.fragments==998 && data.capacityUpgrades==1,
+        check(rules.Purchase(data,UpgradeKind.Capacity,null,null,1) && data.fragments==995 && data.capacityUpgrades==1,
             "Mark capacity remains upgradeable");
-        check(rules.Purchase(data,UpgradeKind.Regeneration,null,null,2) && data.fragments==995 && data.regenUpgrades==1,
-            "Mark regeneration shares the existing price ladder");
+        check(rules.Purchase(data,UpgradeKind.Regeneration,null,null,2) && data.fragments==990 && data.regenUpgrades==1,
+            "Mark regeneration has its own price ladder");
         var saved=SorceryDataCodec.Copy(data);
         SorceryPersistence.Validate(saved);
         check(SorceryProgression.FindAbility(saved,AbilityIds.Shift)!=null

@@ -172,7 +172,7 @@ internal static class AnomalyChecks
         check(data.learnedAbilities.Count == 3 && data.fragments > 0, "progression exhausts unique ability rewards and continues with knowledge");
         check(data.slots.Count==purchasedSlots && data.slotFragmentsSpent==slotSpend,
             "anomaly rewards never unlock or charge ability slots");
-        check(SorceryProgressionEconomy.SlotCost(1)==50 && SorceryProgressionEconomy.SlotCost(2)==1000,
-            "slots retain the existing purchase prices");
+        check(SorceryProgressionEconomy.SlotCost(1)==50 && SorceryProgressionEconomy.SlotCost(2)==250,
+            "slots retain purchase-only progression at updated prices");
     }
 }

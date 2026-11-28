@@ -23,4 +23,8 @@
 
 ## Reward distribution
 
-The first successful anomaly still guarantees an unlearned ability if one is available, preserving the introductory progression. Subsequent fixed percentile bands are 10% missing ability, 10% unlearned eligible modifier and 80% Arcane Knowledge (5–10). Slots are purchase-only (50 and 1000 knowledge); already unlocked slots are preserved. An unavailable category becomes knowledge rather than increasing other rare probabilities. The reward and receipt are persisted once on server confirmation; the native centered reward notification is deferred to the second impact, or shown on interrupted presentation if the original local player and HUD are still available.
+The first successful anomaly still guarantees an unlearned ability if one is available, preserving the introductory progression. Subsequent fixed percentile bands are 10% missing ability, 10% unlearned eligible modifier and 80% Arcane Knowledge (5–10). Slots are purchase-only (50 and 250 knowledge); already unlocked slots are preserved. An unavailable category becomes knowledge rather than increasing other rare probabilities. The reward and receipt are persisted once on server confirmation; the native centered reward notification is deferred to the second impact, or shown on interrupted presentation if the original local player and HUD are still available.
+
+## Mark economy
+
+Capacity starts at 20, regeneration at 1 per second. A capacity purchase adds 1; a regeneration purchase adds 0.05 per second. Each characteristic has its own price ladder: 5 + 2 × previous purchases of that characteristic (5, 7, 9, ...). Total Mark level remains 1 + capacity purchases + regeneration purchases. Existing purchase counters, unlocked slots, knowledge balance and actual historical spending are retained without refunds or retroactive charges. Ability/modifier reward odds are unchanged.
