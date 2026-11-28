@@ -8,6 +8,19 @@ internal static class TranceAudioChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        check(AnomalyAudioMix.Proximity(18f,18f)==0f
+            && AnomalyAudioMix.Proximity(30f,18f)==0f
+            && AnomalyAudioMix.Proximity(2f,18f)==1f
+            && AnomalyAudioMix.Proximity(8f,18f)>AnomalyAudioMix.Proximity(12f,18f),
+            "anomaly resonance strengthens smoothly to full gain within two metres");
+        check(Math.Abs(AnomalyAudioMix.Combined(1f,.025f,1f)-.025f)<.00001f
+            && Math.Abs(AnomalyAudioMix.Combined(.2f,.01f,0f)-.2f)<.00001f
+            && AnomalyAudioMix.Combined(0f,.01f,1f)==0f,
+            "shared mixer chooses the stronger attenuation and preserves other active modes");
+        check(AnomalyAudioMix.Follow(0f,1f,.55f,2.5f,.55f)==1f
+            && AnomalyAudioMix.Follow(1f,0f,.55f,2.5f,2.5f)==0f
+            && Math.Abs(AnomalyAudioMix.Follow(1f,0f,.55f,2.5f,1.25f)-.5f)<.00001f,
+            "distance changes and post-departure recovery use bounded continuous gains");
         check(TranceAudioController.MusicTarget(false, true, 0.2f) == 0f
             && TranceAudioController.MusicTarget(true, true, 0.2f) == 0f
             && TranceAudioController.MusicTarget(true, false, 0.2f) == 0.2f

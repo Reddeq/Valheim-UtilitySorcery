@@ -4,6 +4,7 @@ using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.UI;
 using ReddeqsUtilitySorcery.Progression;
 using ReddeqsUtilitySorcery.Abilities.Clairvoyance;
+using ReddeqsUtilitySorcery.Anomalies;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -17,7 +18,10 @@ namespace ReddeqsUtilitySorcery.Audio
         private const string WorldVolumeParameter = "SfxVol";
         private SorceryUI screen;
         private SorceryAudioRegistry registry;
-        private AudioSource source;
+        private AudioSource source, anomalyHum;
+        private ConfigEntry<bool> humEnabled;
+        private ConfigEntry<float> humVolume, humRadius, humWorldGain, humMusicGain;
+        private float anomalyBlend, humBlend;
         private ConfigEntry<bool> ambientEnabled, clairvoyanceAudioEnabled;
         private ConfigEntry<float> clairvoyanceMusic, clairvoyanceWhisper, clairvoyanceTransition;
         private GainFade whisperFade = new GainFade(0f), musicFade = new GainFade(1f);
@@ -55,11 +59,30 @@ namespace ReddeqsUtilitySorcery.Audio
                 new ConfigDescription("Clairvoyance whisper volume relative to the trance whisper setting.", new AcceptableValueRange<float>(0f, 1f)));
             clairvoyanceTransition = config.Bind(sightSection, "TransitionSeconds", 1.5f,
                 new ConfigDescription("Clairvoyance visual and audio transition duration in seconds.", new AcceptableValueRange<float>(.1f, 5f)));
+            var anomalySection = SorceryConfigSections.Anomalies;
+            humEnabled = config.Bind(anomalySection, "HumEnabled", true,
+                "Enable local anomaly resonance and distance-based world/music attenuation.");
+            humVolume = config.Bind(anomalySection, "HumVolume", .75f,
+                new ConfigDescription("Maximum anomaly hum volume, routed through the GUI mixer.", new AcceptableValueRange<float>(0f,1f)));
+            humRadius = config.Bind(anomalySection, "HumRadius", 18f,
+                new ConfigDescription("Distance at which the continuous anomaly hum begins.", new AcceptableValueRange<float>(4f,50f)));
+            humWorldGain = config.Bind(anomalySection, "HumWorldGain", .025f,
+                new ConfigDescription("World SFX fraction retained next to an anomaly.", new AcceptableValueRange<float>(.001f,1f)));
+            humMusicGain = config.Bind(anomalySection, "HumMusicGain", .01f,
+                new ConfigDescription("Music fraction retained next to an anomaly.", new AcceptableValueRange<float>(0f,1f)));
             registry = new SorceryAudioRegistry(log);
             registry.Register(SorceryAudioIds.TranceAmbient, SorceryAssets.Audio.TranceAmbient,
                 pcm => TranceAudioLoop.Normalize(TranceAudioLoop.Prepare(pcm.Samples, pcm.Channels, pcm.SampleRate, TranceAudioLoop.CrossfadeSeconds)));
+            const string humId = "anomaly_hum";
+            // The prepared WAV is already crossfaded and peak-normalized.
+            // Do not crossfade it again or synthesize a replacement.
+            var humResource = "ReddeqsUtilitySorcery.Assets.anomaly_hum.wav";
+            if (typeof(TranceAudioController).Assembly.GetManifestResourceInfo(humResource)!=null)
+                registry.Register(humId,humResource);
+            else log.LogWarning("[AnomalyAudio] Optional anomaly_hum.wav missing; hum and its attenuation disabled.");
             var clip = registry.Resolve(SorceryAudioIds.TranceAmbient);
-            if (!clip) { enabled = false; return; }
+            var humClip = registry.Resolve(humId);
+            if (!clip && !humClip) { enabled = false; return; }
             var root = new GameObject("SorceryTranceMenuAudio");
             root.transform.SetParent(transform, false);
             source = root.AddComponent<AudioSource>();
@@ -68,6 +91,16 @@ namespace ReddeqsUtilitySorcery.Audio
             source.ignoreListenerPause = true; source.priority = 32;
             source.bypassEffects = true; source.bypassListenerEffects = true;
             source.bypassReverbZones = true; source.reverbZoneMix = 0;
+            if (humClip)
+            {
+                var humRoot = new GameObject("SorceryAnomalyHum");
+                humRoot.transform.SetParent(transform,false);
+                anomalyHum = humRoot.AddComponent<AudioSource>();
+                anomalyHum.clip=humClip;anomalyHum.loop=true;anomalyHum.playOnAwake=false;
+                anomalyHum.spatialBlend=0f;anomalyHum.dopplerLevel=0f;anomalyHum.volume=0f;
+                anomalyHum.priority=24;anomalyHum.bypassEffects=true;anomalyHum.bypassListenerEffects=true;
+                anomalyHum.bypassReverbZones=true;anomalyHum.reverbZoneMix=0f;
+            }
             screen.TranceStarted += Enter;
             screen.TranceEnded += Exit;
         }
@@ -87,15 +120,15 @@ namespace ReddeqsUtilitySorcery.Audio
             var sight = ambientEnabled.Value && clairvoyanceAudioEnabled.Value
                 && PlayerAuthority.IsWorldReady && PlayerAuthority.IsLocalOwner(player)
                 && !player.IsDead() && !player.IsTeleporting() && (ClairvoyanceSession.IsActive(player) || OdinRitual.Preview(player));
-            var whisperTarget = WhisperTarget(trance, awakening, sight, clairvoyanceWhisper.Value);
+            var whisperTarget = source.clip ? WhisperTarget(trance, awakening, sight, clairvoyanceWhisper.Value) : 0f;
             var shouldPlay = whisperTarget > 0f;
             // All three states share a single source, not overlapping loops.
             var duration = !trance && !awakening && (sight || wasClairvoyance)
                 ? clairvoyanceTransition.Value : transitionSeconds.Value;
-            if (!PlayerAuthority.IsWorldReady || !PlayerAuthority.IsLocalOwner(player))
+            if (!PlayerAuthority.IsWorldReady || !PlayerAuthority.IsLocalOwner(player) || player.IsDead())
             {
                 ResetGains();
-                source.Stop(); source.volume = 0f; RestoreWorld(); RestoreMusic();
+                source.Stop(); source.volume = 0f; StopHum(); RestoreWorld(); RestoreMusic();
                 return;
             }
             var audio = AudioMan.instance;
@@ -103,14 +136,39 @@ namespace ReddeqsUtilitySorcery.Audio
             if (shouldPlay && !source.isPlaying) { source.volume = 0; source.Play(); }
             var dt = Time.unscaledDeltaTime;
             var whisperGain = whisperFade.Tick(whisperTarget, duration, dt);
-            source.volume = volume.Value * whisperGain * nativeGain;
-            // The awakening is a world encounter: leave footsteps, combat,
-            // caws and teleport effects alone. One loop and one music owner
-            // serve both modes, so overlapping transitions cannot stack gains.
+            bool absorbing=false;
+            bool canHum=anomalyHum && anomalyHum.clip && humEnabled.Value && humVolume.Value>0f
+                && nativeGain>0f && !player.IsTeleporting() && !player.InCutscene()
+                && !trance && !OdinAwakeningEncounter.IsEncounterActive;
+            // Even if the GUI group is assigned, respect the user's GUI mute;
+            // never silence the world in exchange for an inaudible hum.
+            if(canHum && audio && audio.m_masterMixer && audio.m_masterMixer.GetFloat("GuiVol",out var guiDb)
+                && guiDb<=-80f)canHum=false;
+            float proximity=canHum?AnomalyManager.AudioProximity(player,humRadius.Value,out absorbing):0f;
+            if(canHum)
+            {
+                anomalyBlend=AnomalyAudioMix.Follow(anomalyBlend,proximity,.55f,2.5f,dt);
+                humBlend=AnomalyAudioMix.Follow(humBlend,absorbing?0f:proximity,.55f,absorbing ? .4f : 1.25f,dt);
+            }
+            else
+            {
+                anomalyBlend=AnomalyAudioMix.Follow(anomalyBlend,0f,.55f,2.5f,dt);
+                humBlend=AnomalyAudioMix.Follow(humBlend,0f,.55f,.4f,dt);
+            }
+            if(anomalyHum)
+            {
+                if(humBlend>0f && !anomalyHum.isPlaying){anomalyHum.volume=0f;anomalyHum.Play();}
+                anomalyHum.volume=humVolume.Value*humBlend*nativeGain;
+                if(humBlend<=0f && anomalyHum.isPlaying)anomalyHum.Stop();
+            }
+            source.volume = volume.Value * whisperGain * nativeGain * (1f-anomalyBlend);
+            // One owner for both mixer gains. Never stack independent gain
+            // writers: choose the stronger attenuation while modes overlap.
             worldBlend = Mathf.MoveTowards(worldBlend, trance || OdinRitual.Atmosphere ? 1f : 0f, Time.unscaledDeltaTime / transitionSeconds.Value);
-            DuckWorld(audio ? audio.m_masterMixer : null, Mathf.SmoothStep(0f, 1f, worldBlend));
+            float tranceWorld=Mathf.Lerp(1f,worldVolume.Value,Mathf.SmoothStep(0f,1f,worldBlend));
+            DuckWorld(audio ? audio.m_masterMixer : null, AnomalyAudioMix.Combined(tranceWorld,humWorldGain.Value,anomalyBlend));
             var musicGain = musicFade.Tick(MusicTarget(trance, awakening, musicVolume.Value, sight, clairvoyanceMusic.Value), duration, dt);
-            DuckMusic(musicGain);
+            DuckMusic(AnomalyAudioMix.Combined(musicGain,humMusicGain.Value,anomalyBlend));
             if (whisperGain <= 0f && !shouldPlay && source.isPlaying) source.Stop();
             if (sight && !trance && !awakening) wasClairvoyance = true;
             else if (trance || awakening || whisperGain <= 0f && musicGain >= 1f) wasClairvoyance = false;
@@ -138,6 +196,7 @@ namespace ReddeqsUtilitySorcery.Audio
                 }
             }
             if (source.outputAudioMixerGroup != guiGroup) source.outputAudioMixerGroup = guiGroup;
+            if (anomalyHum && anomalyHum.outputAudioMixerGroup != guiGroup) anomalyHum.outputAudioMixerGroup=guiGroup;
             if (guiGroup) return 1;
             if (!warnedRouting)
             {
@@ -149,10 +208,10 @@ namespace ReddeqsUtilitySorcery.Audio
             if (!audio.m_masterMixer || !audio.m_masterMixer.GetFloat("GuiVol", out var db)) return 0;
             return db <= -80 ? 0 : Mathf.Clamp01(Mathf.Pow(10, db / 20));
         }
-        private void DuckWorld(AudioMixer current, float strength)
+        private void DuckWorld(AudioMixer current, float gain)
         {
             if (mixer != current) RestoreWorld();
-            if (strength <= 0) { RestoreWorld(); return; }
+            if (gain >= 1f) { RestoreWorld(); return; }
             if (!current) return;
             if (!ownsVolume)
             {
@@ -167,7 +226,7 @@ namespace ReddeqsUtilitySorcery.Audio
             // Respect another mod or the game changing volume during the transition.
             // Never repeatedly multiply an already attenuated value or save PlayerPrefs.
             if (Mathf.Abs(observed - appliedDb) > 0.01f) baselineDb = observed;
-            var desired = Mathf.Max(-80, baselineDb + 20 * Mathf.Log10(Mathf.Lerp(1, worldVolume.Value, strength)));
+            var desired = Mathf.Max(-80, baselineDb + 20 * Mathf.Log10(Mathf.Max(.001f,gain)));
             if (Mathf.Abs(desired - observed) > 0.001f && !mixer.SetFloat(WorldVolumeParameter, desired))
             { RestoreWorld(); return; }
             appliedDb = desired;
@@ -209,6 +268,7 @@ namespace ReddeqsUtilitySorcery.Audio
             whisperFade = new GainFade(0f);
             musicFade = new GainFade(1f);
             worldBlend = 0f;
+            anomalyBlend=humBlend=0f;
             wasClairvoyance = false;
         }
 
@@ -240,10 +300,15 @@ namespace ReddeqsUtilitySorcery.Audio
                 MusicMan.m_masterMusicVolume = musicBaseline;
             ownsMusic = false; musicOwner = null;
         }
+        private void StopHum()
+        {
+            if(anomalyHum){anomalyHum.Stop();anomalyHum.volume=0f;}
+        }
         private void OnDisable()
         {
             active = false; ResetGains();
             if (source) { source.Stop(); source.volume = 0; }
+            StopHum();
             RestoreMusic();
             RestoreWorld();
         }
@@ -252,6 +317,7 @@ namespace ReddeqsUtilitySorcery.Audio
             if (screen != null) { screen.TranceStarted -= Enter; screen.TranceEnded -= Exit; }
             OnDisable();
             if (source) Destroy(source.gameObject);
+            if (anomalyHum) Destroy(anomalyHum.gameObject);
             registry?.Dispose();
         }
     }
