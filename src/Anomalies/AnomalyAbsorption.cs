@@ -35,6 +35,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
         internal bool Running {get;private set;}
         internal bool Spatial => spatial;
         internal bool PressureEnded => departed;
+        private float RiserDuration => riser && riser.clip && volume>0f
+            ? Mathf.Clamp(riser.clip.length/Mathf.Max(.01f,Mathf.Abs(riser.pitch)),.01f,ImpactAt)
+            : ImpactAt;
+        internal float RiserProgress => Running
+            ? Mathf.Clamp01((Time.unscaledTime-start)/RiserDuration) : 1f;
         // The same departed flag is set at the actual second audible impact,
         // not at the first impact or when the longer reverb/dust tail ends.
         internal float ScreenPressure => Running
@@ -114,7 +119,15 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 debris=particles.Create(root,"Anomaly departure fragments");
                 if(energy){var main=energy.main;main.maxParticles=512;}
                 if(debris){var main=debris.main;main.maxParticles=256;}
-                Play(riser,1.35f);
+                // Fade the continuous hum against this same playback envelope.
+                // Keep the original cue and final gain; begin quietly rather
+                // than playing a full-gain riser over the still-audible hum.
+                if(riser && riser.clip && volume>0f)
+                {
+                    if(AudioMan.instance)riser.outputAudioMixerGroup=AudioMan.instance.m_guiMixer;
+                    riser.volume=Mathf.Clamp01(volume*1.35f)*AnomalyAudioMix.RiserGain(0f);
+                    riser.Play();
+                }
                 Tick(player);
             }
             catch(Exception e){log.LogWarning("[AnomalyAbsorption] Presentation start failed: "+e.Message);Cancel();}
@@ -134,6 +147,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             try
             {
                 float now=Time.unscaledTime,age=now-start;
+                if(riser && riser.isPlaying)
+                    riser.volume=Mathf.Clamp01(volume*1.35f)*AnomalyAudioMix.RiserGain(RiserProgress);
                 if(!struck && age>=ImpactAt)
                 {
                     struck=true;Play(impact,1.5f);

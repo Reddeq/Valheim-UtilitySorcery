@@ -267,19 +267,22 @@ namespace ReddeqsUtilitySorcery.Anomalies
             return AnomalyAudioMix.Proximity(Vector3.Distance(player.transform.position+Vector3.up,center),radius);
         }
 
-        internal static float AudioProximity(Player player,float radius,out bool absorbing)
+        internal static float AudioProximity(Player player,float radius,out AnomalyAudioPhase phase,out float riserProgress)
         {
-            absorbing=false;
+            phase=AnomalyAudioPhase.Approach;riserProgress=0f;
             var c=Current;
             if(!c || player!=c.owner || !Valid(player) || player.IsTeleporting()
                 || player.InCutscene() || OdinAwakeningEncounter.IsEncounterActive)return 0f;
-            // Interaction (including a pending server receipt) immediately
-            // hands over the soundscape to the absorption sequence.
-            if(c.claiming || c.absorption?.Running==true)
+            // Hold the actually applied ducking during the claim and ritual.
+            // Only the hum changes during the riser; release at the same
+            // departure impact as the visual pressure and spectral copies.
+            if(c.absorption?.Running==true)
             {
-                absorbing=true;
+                phase=c.absorption.PressureEnded?AnomalyAudioPhase.Departed:AnomalyAudioPhase.Absorbing;
+                riserProgress=c.absorption.RiserProgress;
                 return 0f;
             }
+            if(c.claiming){phase=AnomalyAudioPhase.Pending;return 0f;}
             if(!c.confirmed || c.ticket==null || (c.kind==AnomalyKind.Spatial
                 && c.link.Expired(Time.realtimeSinceStartup)))return 0f;
             var center=c.kind==AnomalyKind.Spatial && c.link.Bound
@@ -378,16 +381,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
             var c = Current;
             if (!c || !c.CanInteract(player)) return false;
             c.claiming = c.requestedClaim = true; c.claimUntil = Time.realtimeSinceStartup + 6f;
-            c.ReleaseAnomalyAudio();
             c.nextClaim = Time.realtimeSinceStartup + 1f;
             if(c.kind==AnomalyKind.Hidden)c.PublishSight(player, true);
             c.network.RequestClaim(player, c.ticket);
             return true;
-        }
-        private void ReleaseAnomalyAudio()
-        {
-            try { GetComponent<TranceAudioController>()?.ReleaseAnomalyFocus(); }
-            catch(Exception e){log?.LogWarning("[AnomalyAudio] Immediate release failed: "+e.Message);}
         }
         private void OnReward(string id, int seed)
         {
@@ -400,7 +397,6 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 Reset();
                 // Reward is already persisted. The local ceremony is purely
                 // cosmetic and cannot duplicate or roll back the receipt.
-                ReleaseAnomalyAudio();
                 absorption.Begin(owner, point, soundVolume.Value,spatial);
                 string text;
                 if (reward.Kind == AnomalyRewardKind.Knowledge)

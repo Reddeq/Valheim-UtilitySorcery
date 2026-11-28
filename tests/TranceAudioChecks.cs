@@ -21,11 +21,32 @@ internal static class TranceAudioChecks
             && AnomalyAudioMix.Follow(1f,0f,.55f,2.5f,2.5f)==0f
             && Math.Abs(AnomalyAudioMix.Follow(1f,0f,.55f,2.5f,1.25f)-.5f)<.00001f,
             "ordinary distance changes use bounded continuous gains");
-        check(AnomalyAudioMix.FocusBlend(1f,0f,true,0f,2.5f)==0f
-            && AnomalyAudioMix.FocusBlend(.8f,1f,true,0f,1.25f)==0f
-            && AnomalyAudioMix.Combined(1f,.025f,AnomalyAudioMix.FocusBlend(1f,0f,true,0f,2.5f))==1f
-            && AnomalyAudioMix.FocusBlend(1f,0f,false,.5f,2.5f)>.7f,
-            "interaction clears hum and anomaly ducking immediately even with zero frame time; ordinary retreat still fades");
+        var sequence=new AnomalyAudioMix.Sequence();
+        sequence.Tick(.7f,AnomalyAudioPhase.Approach,0f,true,.55f);
+        float heldDuck=sequence.Duck,heldHum=sequence.Hum;
+        sequence.Tick(0f,AnomalyAudioPhase.Pending,0f,true,2f);
+        check(sequence.Duck==heldDuck && sequence.Hum==heldHum,
+            "pending claim holds the actual pre-interaction levels rather than forcing maximum attenuation");
+        sequence.Tick(0f,AnomalyAudioPhase.Absorbing,.5f,true,.5f);
+        check(sequence.Duck==heldDuck && sequence.Hum>0f && sequence.Hum<heldHum
+            && AnomalyAudioMix.RiserGain(.5f)>AnomalyAudioMix.RiserGain(0f),
+            "riser grows while hum fades and both world/music gains stay fixed");
+        sequence.Tick(0f,AnomalyAudioPhase.Absorbing,1f,true,1f);
+        check(sequence.Duck==heldDuck && sequence.Hum==0f && Math.Abs(AnomalyAudioMix.RiserGain(1f)-1f)<.00001f,
+            "hum is silent by the end of the riser but ducking persists through first impact and departure windup");
+        sequence.Tick(0f,AnomalyAudioPhase.Departed,1f,true,1.25f);
+        check(sequence.Duck==heldDuck && sequence.Hum==0f,"second impact starts recovery without a gain jump");
+        sequence.Tick(0f,AnomalyAudioPhase.Departed,1f,true,1.25f);
+        check(Math.Abs(sequence.Duck-heldDuck*.5f)<.00001f,"world and music recover smoothly together");
+        sequence.Tick(0f,AnomalyAudioPhase.Approach,0f,true,0f);
+        check(sequence.Duck==0f && sequence.Hum==0f,"recovery completes even after the ceremony tail ends");
+        sequence.Tick(1f,AnomalyAudioPhase.Approach,0f,true,.55f);
+        sequence.Tick(0f,AnomalyAudioPhase.Pending,0f,true,0f);
+        sequence.Tick(0f,AnomalyAudioPhase.Approach,0f,true,2.5f);
+        check(sequence.Duck==0f && sequence.Hum==0f,"cancelled claim cannot leave attenuation stuck");
+        sequence.Tick(1f,AnomalyAudioPhase.Approach,0f,true,.55f);
+        sequence.Tick(0f,AnomalyAudioPhase.Absorbing,.5f,false,0f);
+        check(sequence.Duck==0f && sequence.Hum==0f,"disabled or muted hum never leaves world attenuated");
         check(TranceAudioController.MusicTarget(false, true, 0.2f) == 0f
             && TranceAudioController.MusicTarget(true, true, 0.2f) == 0f
             && TranceAudioController.MusicTarget(true, false, 0.2f) == 0.2f

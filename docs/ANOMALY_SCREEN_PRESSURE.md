@@ -2,7 +2,7 @@
 
 Client-only effect for both anomaly types; does not require Clairvoyance, detector audio, or the anomaly hum. It uses the same smooth distance response as the hum (18 m by default, full at 2 m), with low-frequency coherent camera tremor for hidden anomalies and faster irregular motion for spatial anomalies.
 
-During absorption, pressure starts at full strength and grows to 1.48 times normal intensity. The first impact adds a short kick. Pressure is cleared on the exact update where the second departure cue removes the rift and spectral copies, even if dust and reverb remain. No fade after that hit. Ordinary retreat/dispersal eases out. Audio remains independent: anomaly hum and ducking still stop immediately on interaction.
+During absorption, pressure starts at full strength and grows to 1.48 times normal intensity. The first impact adds a short kick. Pressure is cleared on the exact update where the second departure cue removes the rift and spectral copies, even if dust and reverb remain. No fade after that hit. Ordinary retreat/dispersal eases out. Audio remains independent: the hum crossfades against the riser, while world/music attenuation holds until the second impact and then recovers smoothly over 2.5 s.
 
 ## Shader build
 
