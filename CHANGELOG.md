@@ -1,5 +1,23 @@
 # Changelog / Изменения
 
+## 0.14.0 — Awakening
+
+A major rework of Utility Sorcery. Magic is discovered through exploration rather than dreams.
+
+- Replaced dream-based progression with a mysterious raven encounter and a new awakening ritual.
+- Added Clairvoyance, the inner eye that reveals hidden aspects of the world.
+- Added two types of sorcery anomalies, with distinct discovery mechanics, atmospheric effects and an absorption ritual. Explore the world to discover abilities, modifiers and Arcane Knowledge.
+- Added Push and Pull modifiers for Telekinesis.
+- Abilities and modifiers are discovered rather than purchased. The Sorcerer's Mark now has independent capacity and regeneration upgrade prices; additional ability slots cost 50 and 250 Arcane Knowledge.
+- Reworked Sorcery Trance with a more compact rune constellation, native-camera transitions, revised descriptions and simplified ability management.
+- Added new soundscapes, screen distortions, rune icons and visual effects.
+- Improved multiplayer synchronization of spatial anomalies and retry handling for reward delivery.
+- Added save migration to schema v7, preserving permanent sorcery progression and the original v6 progression payload.
+
+**Updating from 0.13.4:** Back up your character and world, and finish any active dream before updating. Existing permanent unlocks, slots, Mark upgrades and accumulated currency are retained; unfinished dream runs and their temporary loot are not transferred. Previously awakened characters can experience the new awakening encounter once.
+
+**Multiplayer:** Update the server and all clients together.
+
 ## 0.13.4 — Valheim 1.0.30 compatibility
 
 - Fixed dream room catalog initialization and dream entry after Valheim renamed SoftReference.Name to name. Both getter spellings are supported without an external compatibility patcher for Utility Sorcery's own room lookup.
