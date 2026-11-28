@@ -63,7 +63,7 @@ namespace ReddeqsUtilitySorcery.Audio
             humEnabled = config.Bind(anomalySection, "HumEnabled", true,
                 "Enable local anomaly resonance and distance-based world/music attenuation.");
             humVolume = config.Bind(anomalySection, "HumVolume", .75f,
-                new ConfigDescription("Maximum anomaly hum volume, routed through the GUI mixer.", new AcceptableValueRange<float>(0f,1f)));
+                new ConfigDescription("Maximum anomaly hum volume, independent of world and music attenuation.", new AcceptableValueRange<float>(0f,1f)));
             humRadius = config.Bind(anomalySection, "HumRadius", 18f,
                 new ConfigDescription("Distance at which the continuous anomaly hum begins.", new AcceptableValueRange<float>(4f,50f)));
             humWorldGain = config.Bind(anomalySection, "HumWorldGain", .025f,
@@ -98,8 +98,7 @@ namespace ReddeqsUtilitySorcery.Audio
                 anomalyHum = humRoot.AddComponent<AudioSource>();
                 anomalyHum.clip=humClip;anomalyHum.loop=true;anomalyHum.playOnAwake=false;
                 anomalyHum.spatialBlend=0f;anomalyHum.dopplerLevel=0f;anomalyHum.volume=0f;
-                anomalyHum.priority=24;anomalyHum.bypassEffects=true;anomalyHum.bypassListenerEffects=true;
-                anomalyHum.bypassReverbZones=true;anomalyHum.reverbZoneMix=0f;
+                AnomalyDryAudio.Configure(anomalyHum);
             }
             screen.TranceStarted += Enter;
             screen.TranceEnded += Exit;
@@ -137,20 +136,17 @@ namespace ReddeqsUtilitySorcery.Audio
             var dt = Time.unscaledDeltaTime;
             var whisperGain = whisperFade.Tick(whisperTarget, duration, dt);
             float proximity=AnomalyManager.AudioProximity(player,humRadius.Value,out var phase,out float riserProgress);
+            float anomalyUserGain=AnomalyDryAudio.UserGain();
             bool canHum=anomalyHum && anomalyHum.clip && humEnabled.Value && humVolume.Value>0f
-                && nativeGain>0f && !player.IsTeleporting() && !player.InCutscene()
+                && anomalyUserGain>0f && !player.IsTeleporting() && !player.InCutscene()
                 && !trance && !OdinAwakeningEncounter.IsEncounterActive;
-            // Even if the GUI group is assigned, respect the user's GUI mute;
-            // never silence the world in exchange for an inaudible hum.
-            if(canHum && audio && audio.m_masterMixer && audio.m_masterMixer.GetFloat("GuiVol",out var guiDb)
-                && guiDb<=-80f)canHum=false;
             anomalySequence.Tick(proximity,phase,riserProgress,canHum,dt);
             float anomalyBlend=anomalySequence.Duck;
             float humBlend=anomalySequence.Hum;
             if(anomalyHum)
             {
                 if(humBlend>0f && !anomalyHum.isPlaying){anomalyHum.volume=0f;anomalyHum.Play();}
-                anomalyHum.volume=humVolume.Value*humBlend*nativeGain;
+                anomalyHum.volume=AnomalyDryAudio.CueVolume(humVolume.Value,humBlend,anomalyUserGain);
                 if(humBlend<=0f && anomalyHum.isPlaying)anomalyHum.Stop();
             }
             source.volume = volume.Value * whisperGain * nativeGain * (1f-anomalyBlend);
@@ -188,7 +184,6 @@ namespace ReddeqsUtilitySorcery.Audio
                 }
             }
             if (source.outputAudioMixerGroup != guiGroup) source.outputAudioMixerGroup = guiGroup;
-            if (anomalyHum && anomalyHum.outputAudioMixerGroup != guiGroup) anomalyHum.outputAudioMixerGroup=guiGroup;
             if (guiGroup) return 1;
             if (!warnedRouting)
             {

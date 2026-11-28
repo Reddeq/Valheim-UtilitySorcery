@@ -21,6 +21,11 @@ internal static class TranceAudioChecks
             && AnomalyAudioMix.Follow(1f,0f,.55f,2.5f,2.5f)==0f
             && Math.Abs(AnomalyAudioMix.Follow(1f,0f,.55f,2.5f,1.25f)-.5f)<.00001f,
             "ordinary distance changes use bounded continuous gains");
+        check(AnomalyDryAudio.DbGain(0f)==1f && AnomalyDryAudio.DbGain(-80f)==0f
+            && Math.Abs(AnomalyDryAudio.DbGain(-20f)-.1f)<.00001f
+            && Math.Abs(AnomalyDryAudio.CueVolume(.6f,1.5f,.5f)-.45f)<.00001f
+            && AnomalyDryAudio.CueVolume(.6f,1.5f,0f)==0f,
+            "independent anomaly cues respect the user's GUI gain and mute without applying world/music ducking");
         var sequence=new AnomalyAudioMix.Sequence();
         sequence.Tick(.7f,AnomalyAudioPhase.Approach,0f,true,.55f);
         float heldDuck=sequence.Duck,heldHum=sequence.Hum;

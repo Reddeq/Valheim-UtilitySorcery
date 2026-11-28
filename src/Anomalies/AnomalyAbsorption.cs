@@ -96,15 +96,15 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             var obj=new GameObject(name);obj.transform.SetParent(root,false);
             var source=obj.AddComponent<AudioSource>();source.playOnAwake=false;
-            source.loop=false;source.spatialBlend=0f;source.bypassReverbZones=true;
-            source.dopplerLevel=0f;source.clip=audio.Resolve(id);
+            source.loop=false;source.clip=audio.Resolve(id);
+            AnomalyDryAudio.Configure(source);
             return source;
         }
         private void Play(AudioSource source,float gain)
         {
             if(!source || !source.clip || volume<=0f) return;
-            if(AudioMan.instance) source.outputAudioMixerGroup=AudioMan.instance.m_guiMixer;
-            source.volume=Mathf.Clamp01(volume*gain);source.Play();
+            source.volume=AnomalyDryAudio.CueVolume(volume,gain,AnomalyDryAudio.UserGain());
+            source.Play();
         }
         internal void Begin(Player player,Vector3 point,float soundVolume,bool spatial=false)
         {
@@ -124,8 +124,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 // than playing a full-gain riser over the still-audible hum.
                 if(riser && riser.clip && volume>0f)
                 {
-                    if(AudioMan.instance)riser.outputAudioMixerGroup=AudioMan.instance.m_guiMixer;
-                    riser.volume=Mathf.Clamp01(volume*1.35f)*AnomalyAudioMix.RiserGain(0f);
+                    riser.volume=AnomalyDryAudio.CueVolume(volume,1.35f,AnomalyDryAudio.UserGain())*AnomalyAudioMix.RiserGain(0f);
                     riser.Play();
                 }
                 Tick(player);
@@ -147,8 +146,13 @@ namespace ReddeqsUtilitySorcery.Anomalies
             try
             {
                 float now=Time.unscaledTime,age=now-start;
+                float userGain=AnomalyDryAudio.UserGain();
                 if(riser && riser.isPlaying)
-                    riser.volume=Mathf.Clamp01(volume*1.35f)*AnomalyAudioMix.RiserGain(RiserProgress);
+                    riser.volume=AnomalyDryAudio.CueVolume(volume,1.35f,userGain)*AnomalyAudioMix.RiserGain(RiserProgress);
+                if(impact && impact.isPlaying)
+                    impact.volume=AnomalyDryAudio.CueVolume(volume,1.5f,userGain);
+                if(leaving && departure)
+                    departure.volume=AnomalyDryAudio.CueVolume(volume,1.15f,userGain);
                 if(!struck && age>=ImpactAt)
                 {
                     struck=true;Play(impact,1.5f);
@@ -177,8 +181,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     departureDsp=AudioSettings.dspTime;
                     if(departure && departure.clip && volume>0f)
                     {
-                        if(AudioMan.instance) departure.outputAudioMixerGroup=AudioMan.instance.m_guiMixer;
-                        departure.volume=Mathf.Clamp01(volume*1.15f);
+                        departure.volume=AnomalyDryAudio.CueVolume(volume,1.15f,userGain);
                         departureDsp+=.06;departure.PlayScheduled(departureDsp);
                     }
                 }
