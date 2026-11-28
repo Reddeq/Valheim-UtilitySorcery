@@ -121,6 +121,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if(!struck && age>=ImpactAt)
                 {
                     struck=true;Play(impact,1.5f);
+                    // The first audible impact releases the pressure front.
+                    // Departure only ends the spectral glitch and the rift.
+                    shockwave=new OdinAwakeningShockwave(particles,root,player.transform.position);
+                    shockwave.Start(null);waveTick=now;shockUntil=now+3.1f;
                     var chest=Chest();
                     for(int i=0;i<48;i++)
                     {
@@ -154,13 +158,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     departed=true;rift.Hide();
                     echoStrength=echoSplit=0f;
                     echoes.Hide();
-                    // No spectral recovery or final inward particle shower:
-                    // the hard cut, disappearance and pressure front share
-                    // the same impact frame. Only dust and audio tail remain.
+                    // No spectral recovery or final inward particle shower.
+                    // The departure hit cuts the rift and echoes, without
+                    // restarting the pressure front from the first impact.
+                    // Let its remaining dust and the audio tail finish.
                     if(energy)energy.Clear();
                     if(debris)debris.Clear();
-                    shockwave=new OdinAwakeningShockwave(particles,root,player.transform.position);
-                    shockwave.Start(null);waveTick=now;shockUntil=now+3.1f;
                     endAt=Mathf.Max(shockUntil,now+Mathf.Max(.1f,departure && departure.clip
                         ?departure.clip.length/Mathf.Max(.01f,Mathf.Abs(departure.pitch))-Mathf.Max(0f,played):0f));
                 }
