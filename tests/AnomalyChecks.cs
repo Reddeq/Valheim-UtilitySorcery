@@ -44,6 +44,14 @@ internal static class AnomalyChecks
         check(Math.Abs(AnomalyRiftVisual.Fracture(.3f,1f,2.1f)
             -AnomalyRiftVisual.Fracture(.3f,2f,2.1f))>.001f,
             "rift contour changes over time rather than merely rotating");
+        check(AnomalyAbsorption.FlowStrength(0f)==0f
+            && AnomalyAbsorption.FlowStrength(1.7f)>.7f
+            && AnomalyAbsorption.FlowStrength(AnomalyAbsorption.ImpactAt)==0f
+            && AnomalyAbsorption.ImpactAt<AnomalyAbsorption.DepartureAt,
+            "absorption energy rises before impact and stops before departure");
+        check(AnomalyAbsorption.Drain(0f)==0f && AnomalyAbsorption.Drain(AnomalyAbsorption.ImpactAt)>.7f
+            && AnomalyAbsorption.Drain(AnomalyAbsorption.DepartureAt)==1f,
+            "anomaly drains progressively while awaiting synchronized departure");
         var mode = AnomalyDetector.Mode(0);
         check(AnomalyDetector.Visual(mode) && AnomalyDetector.Audio(mode), "detector defaults to both channels");
         mode = AnomalyDetector.Next(mode);

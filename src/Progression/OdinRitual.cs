@@ -160,7 +160,8 @@ namespace ReddeqsUtilitySorcery.Progression
             Camera.onPostRender += AfterCamera;
             Current = this;
         }
-        private void RegisterOptional(string id)
+        private void RegisterOptional(string id) => RegisterCue(audio,id);
+        internal static void RegisterCue(SorceryAudioRegistry audio,string id)
         {
             string resource="ReddeqsUtilitySorcery.Assets."+id+".wav";
             string embedded=Assembly.GetExecutingAssembly().GetManifestResourceInfo(resource)!=null ? resource : null;
@@ -206,7 +207,7 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             return samples;
         }
-        private static float[] AccentSamples()
+        internal static float[] AccentSamples()
         {
             const int rate = 24000; var samples = new float[rate * 3];
             for (int i = 0; i < samples.Length; i++)
@@ -578,12 +579,15 @@ namespace ReddeqsUtilitySorcery.Progression
             var mark=player.GetComponent<SorcerersMarkVisualController>()?.EffectAnchor;
             return mark?mark.position:player.transform.position+Vector3.up*1.25f+player.transform.forward*.2f;
         }
-        private void Flow(Vector3 from,Vector3 to,Color color)
+        private void Flow(Vector3 from,Vector3 to,Color color) =>
+            EmitFlow(particles,energy,from,to,color,.65f,.25f);
+        internal static void EmitFlow(SorceryParticles particles,ParticleSystem system,Vector3 from,Vector3 to,
+            Color color,float lifetime,float size)
         {
             float t=particles.RandomFloat();
             var pos=Vector3.Lerp(from,to,t)+Vector3.up*Mathf.Sin(t*Mathf.PI)*.7f;
-            var velocity=(to-pos)/.65f;
-            SorceryParticles.Emit(energy,pos,velocity,new Color(color.r,color.g,color.b,color.a),.65f,.25f);
+            var velocity=(to-pos)/lifetime;
+            SorceryParticles.Emit(system,pos,velocity,color,lifetime,size);
         }
         private void Burst()
         {

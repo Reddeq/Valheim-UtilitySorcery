@@ -14,7 +14,6 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private readonly AnomalyRiftVisual rift;
         private ParticleSystem system;
         private float nextEmit;
-        private static readonly Color Gold = new Color(1f, .82f, .47f, 1f);
         internal HiddenAnomaly(SorceryParticles particles, Transform root, ManualLogSource log)
         { this.particles = particles; this.root = root; rift = new AnomalyRiftVisual(root,log); }
 
@@ -52,20 +51,6 @@ namespace ReddeqsUtilitySorcery.Anomalies
             rift.Hide();
             if (system) particles.Release(system);
             system = null; nextEmit = 0f;
-        }
-        internal void Collapse(Vector3 center, Vector3 target)
-        {
-            Hide();
-            var burst = particles.Create(root, "PrivateAnomalyCollapse");
-            if (!burst) return;
-            for (int i = 0; i < 80; i++)
-            {
-                var offset = particles.RandomDirection() * particles.RandomFloat(.1f,.85f);
-                offset.y *= 1.35f;
-                SorceryParticles.Emit(burst,center+offset,(target-center-offset)/.55f,
-                    Gold,.6f,particles.RandomFloat(.07f,.18f));
-            }
-            UnityEngine.Object.Destroy(burst.gameObject,1f);
         }
         public void Dispose() { Hide(); rift.Dispose(); }
     }

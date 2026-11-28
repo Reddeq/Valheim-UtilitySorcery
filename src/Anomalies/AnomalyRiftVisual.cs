@@ -39,7 +39,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             return t*t*(3f-2f*t);
         }
 
-        internal bool Tick(Vector3 center,float distance)
+        internal bool Tick(Vector3 center,float distance,float instability=0f,float drain=0f)
         {
             if (unavailable) return false;
             var camera = Utils.GetMainCamera();
@@ -51,7 +51,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 float t = Time.unscaledTime;
                 float far = DistanceWeight(distance);
                 float breath = .98f+.04f*Mathf.Sin(t*1.65f)+.024f*Mathf.Sin(t*3.17f+.8f);
-                float surge = Surge(t);
+                float surge = Mathf.Max(Surge(t), instability);
+                instability=Mathf.Clamp01(instability); drain=Mathf.Clamp01(drain);
                 // Keep the pivot at the authoritative interaction point.
                 // Upright billboard: no horizontal portal or camera-facing tilt.
                 Vector3 facing = camera.transform.position-center;
@@ -61,12 +62,19 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if (facing.sqrMagnitude < .0001f) facing = Vector3.forward;
                 actor.transform.SetPositionAndRotation(center,Quaternion.LookRotation(facing.normalized,Vector3.up));
                 float scale = 1f+.10f*far;
-                actor.transform.localScale = Vector3.one*scale;
+                // The ordinary idle appearance is unchanged; only the claimed
+                // anomaly is drained, displaced and torn by the departure cue.
+                var jitter=new Vector3(Fracture(0f,t*7f,1f),Fracture(.3f,t*6f,4f),
+                    Fracture(-.3f,t*8f,8f))*(.24f*instability);
+                actor.transform.position=center+jitter;
+                actor.transform.localScale = new Vector3(scale*(1f-.42f*drain),
+                    scale*(1f-.22f*drain),scale*(1f-.42f*drain));
                 core.localPosition = Vector3.up*.12f;
-                core.localRotation = Quaternion.Euler(0,0,5.4f*Mathf.Sin(t*.73f)+2.1f*Mathf.Sin(t*2.13f));
+                core.localRotation = Quaternion.Euler(0,0,5.4f*Mathf.Sin(t*.73f)+2.1f*Mathf.Sin(t*2.13f)
+                    +14f*instability*Fracture(.5f,t*8f,3f));
                 core.localScale = new Vector3(Width*breath,Height*breath,1f);
                 coreMat.color = new Color(1f,1f,1f,.94f+.06f*far);
-                UpdateTear(t,surge);
+                UpdateTear(t+instability*Fracture(.1f,t*5f,9f)*.16f,surge);
                 aura.localPosition = new Vector3(0,.12f,-.09f);
                 aura.localRotation = Quaternion.Euler(0,0,11f*Mathf.Sin(t*.45f)+5f*Mathf.Sin(t*1.13f));
                 aura.localScale = new Vector3(Width*(1.20f*breath+.08f*surge),Height*1.06f,1f);
@@ -81,7 +89,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 groundB.localRotation = Quaternion.Euler(0,0,-6f*Mathf.Sin(t*.37f));
                 fogMat.color = new Color(.62f,.57f,.44f,.38f+.10f*far);
 
-                UpdateThreads(t,far,surge,actor.transform.InverseTransformPoint(camera.transform.position));
+                UpdateThreads(t+instability*Fracture(.4f,t*6f,2f)*.22f,far,surge,actor.transform.InverseTransformPoint(camera.transform.position));
+                if(drain>0f)
+                {
+                    coreMat.color=new Color(1f,.92f,.74f,1f-.22f*drain);
+                    auraMat.color=new Color(.86f,.69f,.44f,(.53f+.17f*far)*(1f-.58f*drain));
+                }
                 UpdateGlyph(glyphA,glyphMatA,t,0f);
                 UpdateGlyph(glyphB,glyphMatB,t,Mathf.PI);
                 int layer=VisibleLayer(camera.cullingMask);
