@@ -19,6 +19,32 @@ internal static class AnomalyChecks
             && ReddeqsUtilitySorcery.Effects.AnomalyScreenEffects.NextPressure(.5f,1.3f,false,true,0f)==1.3f
             && ReddeqsUtilitySorcery.Effects.AnomalyScreenEffects.NextPressure(1f,0f,false,false,.1f)>.5f,
             "departure cut and ceremony handover are immediate; ordinary retreat eases");
+        var sync=new SpatialSyncQueue();
+        sync.Begin(Vector3.zero,0f);
+        sync.Enqueue(1,Vector3.zero,Vector3.forward*8f,.1f);
+        sync.Enqueue(2,Vector3.forward*8f,Vector3.forward*8f+Vector3.right,.2f);
+        check(sync.Pending && sync.TryNext(0f,out var bind) && bind.Ordinal==0
+            && !sync.TryNext(.2f,out _) && sync.TryNext(.5f,out bind) && bind.Ordinal==0,
+            "spatial bind retries with a bounded rate before sending any Shift");
+        sync.Acknowledge(2,.6f);
+        check(sync.Pending && sync.TryNext(1f,out bind) && bind.Ordinal==0,
+            "unsent ordinal cannot acknowledge predicted shifts");
+        sync.Acknowledge(0,1.1f);
+        check(sync.TryNext(1.1f,out var firstShift) && firstShift.Ordinal==1
+            && firstShift.Destination==Vector3.forward*8f,
+            "binding ACK releases the first queued Shift only");
+        sync.Acknowledge(1,1.2f);
+        sync.Acknowledge(0,1.3f);
+        check(sync.TryNext(1.3f,out var secondShift) && secondShift.Ordinal==2
+            && sync.TryNext(2f,out secondShift) && secondShift.Ordinal==2,
+            "duplicate ACK does not remove a later Shift and lost ACK triggers retry");
+        sync.Acknowledge(2,2.1f);
+        check(!sync.Pending && !sync.TryNext(3f,out _),"all spatial operations acknowledged");
+        sync.Begin(Vector3.zero,10f);
+        check(!sync.Expired(17.9f) && sync.Expired(18f) && !sync.TryNext(18f,out _),
+            "unconfirmed spatial links fail closed after bounded retries");
+        sync.Reset();check(!sync.Pending,"ticket reset discards old queued operations");
+        check(AnomalyNetwork.ReceiptLifetime==120f,"accepted reward retry window is two minutes");
         var link=new SpatialAnomalyLink();
         var playerOrigin=Vector3.zero;
         var spatialOrigin=new Vector3(0f,1f,8f);

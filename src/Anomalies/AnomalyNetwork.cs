@@ -12,7 +12,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
     {
         private const int Sample = 0, Claim = 1, Reject = 2, Spawn = 3, Clear = 4, Reward = 5;
         private const int DebugSpawn = 6, DebugClear = 7, DebugStatus = 8, DebugReply = 9;
-        private const int BindSpatial = 10, ShiftSpatial = 11, DebugSpatial = 12;
+        private const int BindSpatial = 10, ShiftSpatial = 11, DebugSpatial = 12, SpatialAck = 13, RewardAck = 14;
+        internal const float ReceiptLifetime = 120f;
         private sealed class State
         {
             internal ZDOID Character;
@@ -41,6 +42,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         internal event Action<string, Vector3, AnomalyKind> Spawned;
         internal event Action<string> Cleared;
         internal event Action<string, int> Rewarded;
+        internal event Action<string, int> SpatialAcknowledged;
         internal bool Ready => router != null && ZNet.instance && Server != 0;
         private long Server => ZNet.instance && ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance?.GetServerPeer()?.m_uid ?? 0;
         internal void Initialize(ConfigFile config, ModConfig settings, ManualLogSource logger)
@@ -69,9 +71,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
             pruneAt = Time.realtimeSinceStartup + 5f;
             stale.Clear();
             foreach (var pair in peers)
-                if (Time.realtimeSinceStartup - pair.Value.LastSeen > 20f
+                if ((pair.Value.Receipt == null || Time.realtimeSinceStartup > pair.Value.ReceiptUntil)
+                    && (Time.realtimeSinceStartup - pair.Value.LastSeen > 20f
                     || pair.Key != ZNet.GetUID() && ZNet.instance.GetPeer(pair.Key) == null
-                    || ZDOMan.instance?.GetZDO(pair.Value.Character)?.GetBool(ZDOVars.s_dead, false) == true) stale.Add(pair.Key);
+                    || ZDOMan.instance?.GetZDO(pair.Value.Character)?.GetBool(ZDOVars.s_dead, false) == true)) stale.Add(pair.Key);
             foreach (var id in stale) { peers.Remove(id); nextPacket.Remove(id); }
         }
         private float Required() => UnityEngine.Random.Range(Mathf.Min(minimum.Value, maximum.Value), Mathf.Max(minimum.Value, maximum.Value));
@@ -84,6 +87,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
         internal void RequestClaim(Player player, string ticket)
         {
             var p = Packet(player, Claim); p.Write(ticket); Send(p);
+        }
+        internal void AcknowledgeReward(Player player,string ticket)
+        {
+            var p=Packet(player,RewardAck);p.Write(ticket);Send(p);
         }
         internal void RequestBind(Player player,string ticket,Vector3 position)
         {
@@ -136,7 +143,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             var p = new ZPackage(); p.Write(kind); p.Write(character); p.Write(ticket);
             if (kind == Spawn) { p.Write(point); p.Write((int)anomalyKind); }
-            if (kind == Reward) p.Write(seed);
+            if (kind == Reward || kind == SpatialAck) p.Write(seed);
             if (peer == ZNet.GetUID() && !ZNet.instance.IsDedicated()) { p.SetPos(0); ReceiveReply(peer, p); }
             else router.InvokeRoutedRPC(peer, SorceryRpcIds.Anomaly.Reply, p);
         }
@@ -149,7 +156,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if (p.Size() > 256) return;
                 int operation = p.ReadInt();
                 bool debug = operation >= DebugSpawn && operation <= DebugStatus || operation == DebugSpatial;
-                if (!debug && (operation < Sample || operation > Reject) && operation != BindSpatial && operation != ShiftSpatial) return;
+                if (!debug && (operation < Sample || operation > Reject) && operation != BindSpatial && operation != ShiftSpatial && operation != RewardAck) return;
                 // Separate sample rate from claim/rejection: host callbacks may be synchronous.
                 if (operation == Sample)
                 {
@@ -174,6 +181,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     state.Travel.Reset(point, Required()); peers[sender] = state;
                 }
                 state.LastSeen = now;
+                if(state.Receipt != null && now > state.ReceiptUntil)
+                { state.Receipt=null;state.ReceiptUntil=0f; }
                 bool valid = enabledConfig.Value && !zdo.GetBool(ZDOVars.s_dead, false)
                     && SorceryAwakeningService.IsPublishedAwakened(zdo);
                 if (debug)
@@ -194,7 +203,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     else if (operation == DebugClear)
                     {
                         Cancel(sender, state, point);
-                        state.Receipt = null; state.ReceiptUntil = 0;
+                        var receipt=state.Receipt;state.Receipt = null; state.ReceiptUntil = 0;
+                        if(receipt!=null)Reply(sender,character,Clear,receipt);
                         ReportDebug(sender, character, "Anomaly cleared; exploration reset.");
                     }
                     else
@@ -204,8 +214,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         var kind=operation==DebugSpatial?AnomalyKind.Spatial:AnomalyKind.Hidden;
                         if (!valid || !eligible || !AnomalyRegistry.Supports(kind, learned))
                         { ReportDebug(sender, character, "Spawn denied: enable anomalies, awaken and learn "+kind+"'s required ability first."); return; }
-                        if (state.Ticket != null)
-                        { ReportDebug(sender, character, "Already has an active anomaly; clear it first."); return; }
+                        if (state.Ticket != null || state.Receipt != null)
+                        { ReportDebug(sender, character, "Already has an active anomaly or unacknowledged reward; clear it first."); return; }
                         if (!sites.TryFind(point, out var location))
                         { ReportDebug(sender, character, "No safe site 40-70 m away: " + sites.LastSearchReport); return; }
                         state.Ticket = Guid.NewGuid().ToString("N"); state.Position = location; state.Kind=kind; state.Link.Reset();
@@ -224,6 +234,13 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     if (clientTicket.Length != 0 && clientTicket.Length != 32) return;
                     valid &= AnomalyRegistry.SupportsAny(learned) && eligible
                         && (state.Ticket==null || AnomalyRegistry.Supports(state.Kind,learned));
+                    // An accepted claim is immutable until the owner's save
+                    // acknowledges it. Never spawn another while it is outstanding.
+                    if(state.Receipt!=null)
+                    {
+                        Reply(sender,character,Reward,state.Receipt,seed:state.Seed);
+                        state.HasSample=false;state.LastSample=now;return;
+                    }
                     if (!valid)
                     {
                         if (state.Ticket != null) Cancel(sender, state, point);
@@ -231,8 +248,6 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         state.HasSample = false; state.LastSample = now;
                         return;
                     }
-                    if (clientTicket.Length == 32 && clientTicket == state.Receipt && now <= state.ReceiptUntil)
-                    { Reply(sender, character, Reward, clientTicket, seed: state.Seed); return; }
                     if (state.Ticket != null)
                     {
                         if (state.Link.Expired(now) || (!state.Link.Bound && OdinCircleSelection.Distance(point, state.Position) > 200f))
@@ -266,9 +281,15 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     return;
                 }
                 var ticket = p.ReadString();
-                if (ticket.Length != 32 || !valid) return;
+                if (ticket.Length != 32) return;
+                if(operation==RewardAck)
+                {
+                    if(ticket==state.Receipt){state.Receipt=null;state.ReceiptUntil=0f;}
+                    return;
+                }
                 if (operation == Claim && ticket == state.Receipt && now <= state.ReceiptUntil)
                 { Reply(sender, character, Reward, ticket, seed: state.Seed); return; }
+                if(!valid)return;
                 if (ticket != state.Ticket) return;
                 if (operation == Reject)
                 {
@@ -279,17 +300,22 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if(state.Link.Expired(now)){Cancel(sender,state,point);return;}
                 if(operation==BindSpatial)
                 {
-                    if(state.Kind!=AnomalyKind.Spatial || state.Link.Bound)return;
+                    if(state.Kind!=AnomalyKind.Spatial)return;
+                    if(state.Link.Bound)
+                    {Reply(sender,character,SpatialAck,ticket,seed:state.Link.Shifts);return;}
                     var origin=p.ReadVector3();
                     if(!SpatialAnomalyLink.NearReportedPoint(point,origin) ||
                         !state.Link.TryBind(state.Position,origin,now))
                     { log.LogDebug("[AnomalySpatial] Binding rejected: replicated position or radius."); return; }
+                    Reply(sender,character,SpatialAck,ticket,seed:0);
                     return;
                 }
                 if(operation==ShiftSpatial)
                 {
                     if(state.Kind!=AnomalyKind.Spatial || !state.Link.Bound)return;
                     int ordinal=p.ReadInt();var origin=p.ReadVector3();var destination=p.ReadVector3();
+                    if(ordinal>0 && ordinal<=state.Link.Shifts)
+                    {Reply(sender,character,SpatialAck,ticket,seed:state.Link.Shifts);return;}
                     // The owner executes Shift locally and replicates via ZSyncTransform.
                     // Accept either end of the cast near the current ZDO (network lag),
                     // and apply each bounded displacement exactly once, never an
@@ -300,6 +326,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     { log.LogDebug("[AnomalySpatial] Shift rejected: replicated position."); return; }
                     if(!state.Link.TryShift(origin,destination,ordinal,now))
                         log.LogDebug("[AnomalySpatial] Shift rejected: sequence, range or deadline.");
+                    else Reply(sender,character,SpatialAck,ticket,seed:state.Link.Shifts);
                     return;
                 }
                 if (now < state.NextClaim) return;
@@ -318,7 +345,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 }
                 state.Ticket = null; state.Link.Reset(); state.Receipt = ticket;
                 state.Seed = UnityEngine.Random.Range(0, int.MaxValue);
-                state.ReceiptUntil = now + 20f;
+                state.ReceiptUntil = now + ReceiptLifetime;
                 state.Travel.Reset(point, Required()); state.HasSample = false;
                 Reply(sender, character, Reward, ticket, seed: state.Seed);
             }
@@ -360,6 +387,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 }
                 else if (kind == Clear) Cleared?.Invoke(ticket);
                 else if (kind == Reward) Rewarded?.Invoke(ticket, p.ReadInt());
+                else if (kind == SpatialAck)
+                {
+                    int ordinal=p.ReadInt();
+                    if(ordinal>=0)SpatialAcknowledged?.Invoke(ticket,ordinal);
+                }
             }
             catch (Exception e) { log?.LogWarning("Anomaly reply failed: " + e.Message); }
         }

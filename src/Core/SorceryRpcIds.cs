@@ -37,8 +37,8 @@ namespace ReddeqsUtilitySorcery.Core
         }
         public static class Anomaly
         {
-            public const string Request = "reddeq.utilitysorcery.rpc.anomaly.request.v2";
-            public const string Reply = "reddeq.utilitysorcery.rpc.anomaly.reply.v2";
+            public const string Request = "reddeq.utilitysorcery.rpc.anomaly.request.v3";
+            public const string Reply = "reddeq.utilitysorcery.rpc.anomaly.reply.v3";
         }
         public static class OdinCircle
         {

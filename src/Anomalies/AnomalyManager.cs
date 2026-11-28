@@ -37,6 +37,14 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private AnomalyRiftVisual spatialVisual;
         private AnomalyKind kind;
         private readonly SpatialAnomalyLink link=new SpatialAnomalyLink();
+        private readonly SpatialSyncQueue spatialSync=new SpatialSyncQueue();
+        // Keep the claim identity separate from presentation so a late receipt
+        // is not discarded when its rift expires, moves away or is hidden.
+        private string pendingReward;
+        private long pendingCharacter,pendingWorld;
+        private float pendingUntil;
+        private Vector3 pendingPoint;
+        private bool pendingSpatial;
         private AnomalyAbsorption absorption;
         private SorceryAudioRegistry audio;
         private AudioSource sound;
@@ -47,7 +55,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         internal void Initialize(AnomalyNetwork transport, SorceryPersistence state, AbilityRegistry registry, ConfigFile config, ManualLogSource logger)
         {
             network = transport; persistence = state; abilities = registry; log = logger; Current = this;
-            network.Spawned += OnSpawn; network.Cleared += OnClear; network.Rewarded += OnReward;
+            network.Spawned += OnSpawn; network.Cleared += OnClear; network.Rewarded += OnReward; network.SpatialAcknowledged += OnSpatialAck;
             persistence.Changed += Changed;
             soundVolume = config.Bind(SorceryConfigSections.Anomalies, "ResonanceVolume", .6f,
                 new ConfigDescription("Local anomaly discovery and completion sound volume.", new AcceptableValueRange<float>(0f, 1f)));
@@ -114,7 +122,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if(c.link.TryShift(origin,destination,c.link.Shifts+1,now))
                 {
                     c.position=c.link.Position(destination);
-                    c.network.RequestSpatialShift(player,c.ticket,c.link.Shifts,origin,destination);
+                    c.spatialSync.Enqueue(c.link.Shifts,origin,destination,now);
                 }
             }
             catch(Exception e){c.log.LogWarning("[AnomalySpatial] Shift observation failed: "+e.Message);}
@@ -124,9 +132,24 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if(!link.TryBind(position,origin,now))return;
             flashAt=now;
             if(AnomalyDetector.Audio(detectorMode))Play("anomaly_discovered");
-            network.RequestBind(player,ticket,origin);
+            spatialSync.Begin(origin,now);
             log.LogInfo("[AnomalySpatial] Linked for 60 seconds.");
         }
+        private void OnSpatialAck(string id,int ordinal)
+        {
+            if(ticket==id && kind==AnomalyKind.Spatial)
+                spatialSync.Acknowledge(ordinal,Time.realtimeSinceStartup);
+        }
+        private void FlushSpatial(Player player,float now)
+        {
+            if(spatialSync.TryNext(now,out var report))
+            {
+                if(report.Ordinal==0)network.RequestBind(player,ticket,report.Origin);
+                else network.RequestSpatialShift(player,ticket,report.Ordinal,report.Origin,report.Destination);
+            }
+        }
+        private void ClearPendingReward()
+        {pendingReward=null;pendingUntil=0f;}
         internal bool DebugCommand(Player player, string action)
         {
             if (!Valid(player) || owner != player || network == null) return false;
@@ -139,7 +162,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         internal void ResetProgression(Player player)
         {
             if (!PlayerAuthority.IsLocalOwner(player) || owner != player) return;
-            Reset();
+            Reset();ClearPendingReward();
             absorption?.Cancel();
             PublishSight(player, false);
             learned = 0; dirty = true; nextSample = 0f;
@@ -177,15 +200,22 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 && !player.IsTeleporting() && ClairvoyanceSession.IsActive(player);
             PublishSight(player, sight);
             float now = Time.realtimeSinceStartup;
+            if(pendingReward!=null && (pendingCharacter!=player.GetPlayerID() || pendingWorld!=world || now>=pendingUntil))
+                ClearPendingReward();
             if (player.IsTeleporting()) suppressTravelUntil = now + 2.2f;
             if (network.Ready && now >= nextSample)
             {
                 nextSample = now + 1f;
                 network.Heartbeat(player, learned, now >= suppressTravelUntil && !player.IsTeleporting()
                     && !player.InCutscene() && Input.SorceryInput.AllowsGameplayInput
-                    && absorption?.Running != true, sight, eligible, ticket ?? "");
+                    && absorption?.Running != true && pendingReward==null, sight, eligible, ticket ?? pendingReward ?? "");
             }
             if (ticket == null) return;
+            if(kind==AnomalyKind.Spatial && spatialSync.Expired(now))
+            {
+                log.LogWarning("[AnomalySpatial] Server did not confirm the bond/Shift; dispersing instead of leaving an unusable rift.");
+                Reject();return;
+            }
             if (!eligible || !AnomalyRegistry.Supports(kind,learned)
                 || (kind==AnomalyKind.Spatial && (player.IsTeleporting() || player.InCutscene() || link.Expired(now)))
                 || (!link.Bound && OdinCircleSelection.Distance(player.transform.position, position) > 200f))
@@ -217,6 +247,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 {
                     if(!link.Bound && !claiming)TryBindSpatial(player,player.transform.position,now);
                     if(link.Bound)position=link.Position(player.transform.position);
+                    if(network.Ready)FlushSpatial(player,now);
                 }
                 if(confirmed && absorption?.Running!=true)
                 {
@@ -330,16 +361,22 @@ namespace ReddeqsUtilitySorcery.Anomalies
             ticket = id; position = point; kind=anomalyKind;link.Reset();spawnDeadline = Time.realtimeSinceStartup + 12f;
             confirmed = announced = claiming = requestedClaim = false;
         }
-        private void OnClear(string id) { if (ticket == id) Reset(); }
+        private void OnClear(string id)
+        {
+            if (ticket == id) Reset();
+            if (pendingReward == id) ClearPendingReward();
+        }
         private void Reject(bool invalidSite = false)
         {
             var id = ticket;
             Reset();
-            if (id != null && Valid(owner) && network.Ready) network.RejectSite(owner, id, invalidSite);
+            // A claim might already be accepted on the server. Keep its
+            // independent pending ID and let the server resolve/expire it.
+            if (id != null && id!=pendingReward && Valid(owner) && network.Ready) network.RejectSite(owner, id, invalidSite);
         }
         private void Reset()
         {
-            visual?.Hide();spatialVisual?.Hide();link.Reset();
+            visual?.Hide();spatialVisual?.Hide();link.Reset();spatialSync.Reset();
             pulsePhase = 0f;
             if (detectorSound) detectorSound.Stop();
             ticket = null; confirmed = announced = claiming = requestedClaim = false;
@@ -366,7 +403,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 || !GameCamera.instance || player.IsTeleporting()) return false;
             if(kind==AnomalyKind.Spatial)
             {
-                if(!link.CanCapture(Time.realtimeSinceStartup,SpatialAnomalyLink.ClientReach))return false;
+                if(spatialSync.Pending || !link.CanCapture(Time.realtimeSinceStartup,SpatialAnomalyLink.ClientReach))return false;
                 position=link.Position(player.transform.position);
             }
             var camera = GameCamera.instance.transform;
@@ -374,27 +411,40 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 && Vector3.Dot(camera.forward, (position - camera.position).normalized) >= .9f
                 && !Physics.Linecast(camera.position, position, Obstacles, QueryTriggerInteraction.Ignore);
         }
-        private bool CanInteract(Player player) => !claiming && absorption?.Running != true && CanReach(player) && Input.SorceryInput.AllowsGameplayInput
+        private bool CanInteract(Player player) => !claiming && (pendingReward==null || pendingReward==ticket) && absorption?.Running != true && CanReach(player) && Input.SorceryInput.AllowsGameplayInput
             && (kind==AnomalyKind.Spatial || ClairvoyanceSession.IsActive(player));
         internal static bool TryInteract(Player player)
         {
             var c = Current;
             if (!c || !c.CanInteract(player)) return false;
-            c.claiming = c.requestedClaim = true; c.claimUntil = Time.realtimeSinceStartup + 6f;
-            c.nextClaim = Time.realtimeSinceStartup + 1f;
+            float now=Time.realtimeSinceStartup;
+            c.claiming = c.requestedClaim = true; c.claimUntil = now + 6f;
+            c.pendingReward=c.ticket;c.pendingCharacter=player.GetPlayerID();c.pendingWorld=c.world;
+            c.pendingUntil=now+AnomalyNetwork.ReceiptLifetime+10f;
+            c.pendingPoint=c.position;c.pendingSpatial=c.kind==AnomalyKind.Spatial;
+            c.nextClaim = now + 1f;
             if(c.kind==AnomalyKind.Hidden)c.PublishSight(player, true);
             c.network.RequestClaim(player, c.ticket);
             return true;
         }
         private void OnReward(string id, int seed)
         {
-            if (ticket != id || !requestedClaim || !Valid(owner)) return;
+            if(!Valid(owner))return;
+            var snapshot=persistence.Snapshot(owner);
+            if(snapshot==null)return;
+            // An acknowledgement may itself have been lost. Replay the ACK,
+            // never the grant or presentation, for an already saved receipt.
+            if(snapshot.lastAnomalyReceipt==id)
+            {if(pendingReward==id)ClearPendingReward();network.AcknowledgeReward(owner,id);return;}
+            if(pendingReward!=id || pendingCharacter!=owner.GetPlayerID() || pendingWorld!=world)return;
             var reward = default(AnomalyReward);
             bool granted = persistence.Update(owner, data => AnomalyRewardService.Apply(data, id, seed, out reward));
             if (granted)
             {
-                var point = position;bool spatial=kind==AnomalyKind.Spatial;
-                Reset();
+                var point = ticket==id?position:pendingPoint;bool spatial=pendingSpatial;
+                if(ticket==id)Reset();
+                ClearPendingReward();
+                network.AcknowledgeReward(owner,id);
                 // Reward is already persisted. The local ceremony is purely
                 // cosmetic and cannot duplicate or roll back the receipt.
                 string text;
@@ -408,7 +458,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 absorption.Begin(owner, point, soundVolume.Value,spatial,text);
                 log.LogInfo("Private anomaly resolved: " + reward.Kind + " " + reward.Ability + " " + reward.Modifier + " " + reward.Amount);
             }
-            else { log.LogWarning("Anomaly reward could not be committed to character progression."); Reset(); }
+            else { log.LogWarning("Anomaly reward could not be committed; awaiting server retry."); }
         }
         internal static string RewardName(AbilityRegistry registry, AnomalyReward reward)
         {
@@ -427,7 +477,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         }
         private void OnDestroy()
         {
-            if (network) { network.Spawned -= OnSpawn; network.Cleared -= OnClear; network.Rewarded -= OnReward; }
+            if (network) { network.Spawned -= OnSpawn; network.Cleared -= OnClear; network.Rewarded -= OnReward; network.SpatialAcknowledged -= OnSpatialAck; }
             if (persistence != null) persistence.Changed -= Changed;
             OnDisable(); absorption?.Dispose(); visual?.Dispose(); spatialVisual?.Dispose(); particles?.Dispose(); audio?.Dispose();
             if (sound) Destroy(sound);
