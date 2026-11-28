@@ -17,10 +17,10 @@ internal static class VerticalShiftChecks
         foreach (var held in new[] { false, true })
             check(VerticalShiftRules.Enabled(enabled, held) == (enabled && held),
                 "Vertical Shift: requires enabled Air Shift and held Sneak " + (enabled, held));
-        foreach (var sample in new[] { (0, 3f), (25, 6f), (50, 9f), (75, 12f), (100, 15f) })
+        foreach (var power in new[] { 0, 25, 50, 75, 100 })
         foreach (var skill in new[] { 0f, 50, 100 })
-            check(Near(AbilityBalance.Calculate(AbilityIds.Shift, ModifierIds.AirShift, sample.Item1, skill).VerticalHeight, sample.Item2),
-                "Vertical Shift: requested height is independent of Sorcery skill " + (sample, skill));
+            check(Near(AbilityBalance.Calculate(AbilityIds.Shift, ModifierIds.AirShift, power, skill).VerticalHeight, 6f),
+                "Vertical Shift: fixed six-metre height is independent of legacy power and native skill " + (power, skill));
         foreach (var power in new[] { -1, 101 })
         {
             var rejected = false;
@@ -72,32 +72,37 @@ internal static class VerticalShiftChecks
         var mod = data.learnedModifiers.Single();
         check(mod.level == 0 && mod.power == 0 && SorceryProgression.Parameter(data, AbilityIds.Shift, ModifierIds.AirShift),
             "Vertical Shift: old owned-zero save loads enabled without migration or free levels");
-        var balance = data.fragments;
-        for (var level = 0; level < 100; level++)
+        void CheckRetiredPower(PlayerSorceryData saved, string description)
         {
-            var quote = rules.Quote(data, UpgradeKind.Modifier, AbilityIds.Shift, ModifierIds.AirShift);
-            check(quote.Level == level && quote.Limit == 100 && quote.CanPurchase && quote.Cost == level + 1
-                && rules.Purchase(data, UpgradeKind.Modifier, AbilityIds.Shift, ModifierIds.AirShift, level)
-                && mod.level == level + 1 && mod.power == (level == 0 ? 1 : 0) && data.fragments == balance - quote.Cost,
-                "Vertical Shift: target-level price and selected-power policy preserved at level " + level);
-            if (level == 0)
-                check(rules.SelectPower(data, AbilityIds.Shift, ModifierIds.AirShift, 0),
-                    "Vertical Shift: maximum power follows the first upgrade; a deliberately lower choice stays selected thereafter");
-            balance = data.fragments;
+            var before = SorceryDataCodec.Serialize(saved);
+            check(!rules.Quote(saved, UpgradeKind.Modifier, AbilityIds.Shift, ModifierIds.AirShift).CanPurchase,
+                "Vertical Shift: learned modifier has no power upgrades " + description);
+            foreach (var power in new[] { -1, 0, 1, 25, 50, 100, 101 })
+            {
+                check(!rules.Purchase(saved, UpgradeKind.Modifier, AbilityIds.Shift, ModifierIds.AirShift, power)
+                    && !rules.SelectPower(saved, AbilityIds.Shift, ModifierIds.AirShift, power)
+                    && SorceryDataCodec.Serialize(saved) == before,
+                    "Vertical Shift: retired purchase and selection reject without changing progression " + (description, power));
+            }
         }
-        check(mod.fragmentsSpent == Enumerable.Range(1, 100).Sum() && rules.SelectPower(data, AbilityIds.Shift, ModifierIds.AirShift, 100),
-            "Vertical Shift: same fragment economy and full purchased power available");
+        CheckRetiredPower(data, "newly learned");
+
+        // Historical saved levels remain valid compatibility data, not gameplay strength.
+        mod.level = 100;
+        mod.power = 75;
+        mod.fragmentsSpent = 5050;
         data = SorceryDataCodec.Copy(data); SorceryPersistence.Validate(data);
-        check(SorceryProgression.Power(data, AbilityIds.Shift, ModifierIds.AirShift) == 100
+        mod = data.learnedModifiers.Single();
+        check(mod.level == 100 && mod.power == 75 && mod.fragmentsSpent == 5050
+            && SorceryProgression.Parameter(data, AbilityIds.Shift, ModifierIds.AirShift)
+            && Near(AbilityBalance.Calculate(AbilityIds.Shift, ModifierIds.AirShift, mod.power, 0).VerticalHeight, 6f),
+            "Vertical Shift: legacy upgraded save retains ownership and activation without scaling height");
+        CheckRetiredPower(data, "legacy upgraded save");
+        check(SorceryProgression.SetParameter(data, AbilityIds.Shift, ModifierIds.AirShift, false)
+            && !SorceryProgression.Parameter(data, AbilityIds.Shift, ModifierIds.AirShift)
+            && SorceryProgression.SetParameter(data, AbilityIds.Shift, ModifierIds.AirShift, true)
             && SorceryProgression.Parameter(data, AbilityIds.Shift, ModifierIds.AirShift),
-            "Vertical Shift: upgraded power and activation survive native save codec");
-        var before = SorceryDataCodec.Serialize(data);
-        check(rules.Quote(data, UpgradeKind.Modifier, AbilityIds.Shift, ModifierIds.AirShift).AtLimit
-            && !rules.Purchase(data, UpgradeKind.Modifier, AbilityIds.Shift, ModifierIds.AirShift, 100)
-            && !rules.SelectPower(data, AbilityIds.Shift, ModifierIds.AirShift, 101)
-            && SorceryDataCodec.Serialize(data) == before, "Vertical Shift: level and power 101 reject without spending");
-        check(rules.SelectPower(data, AbilityIds.Shift, ModifierIds.AirShift, 0),
-            "Vertical Shift: selected power can return to zero while keeping purchased levels");
+            "Vertical Shift: learned modifier can still be disabled and enabled");
 
         // Check integration with real game/mod assemblies without pretending to run Unity physics.
         using var game = AssemblyDefinition.ReadAssembly(typeof(Player).Assembly.Location);
