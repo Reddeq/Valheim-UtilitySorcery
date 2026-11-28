@@ -400,8 +400,6 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 string text;
                 if (reward.Kind == AnomalyRewardKind.Knowledge)
                     text = SorceryLocalization.Format(SorceryLocalizationKeys.Messages.AnomalyKnowledge, reward.Amount);
-                else if(reward.Kind==AnomalyRewardKind.Slot)
-                    text=SorceryLocalization.Format(SorceryLocalizationKeys.Messages.AnomalySlot,reward.Amount);
                 else
                 {
                     var token = RewardName(abilities, reward);

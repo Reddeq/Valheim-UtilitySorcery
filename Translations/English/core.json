@@ -27,7 +27,6 @@
   "reddequs_skill_clairvoyance_description": "Mastery of perceiving the unseen. Reduces Clairvoyance Concentration costs.",
   "reddequs_message_anomaly_knowledge": "Arcane Knowledge: +{0}",
   "reddequs_message_anomaly_discovery": "Discovered: {0}",
-  "reddequs_message_anomaly_slot": "New ability slot unlocked ({0}/3)",
   "reddequs_command_anomaly_debug_help": "[DEBUG] sorcery anomaly spawn hidden | spawn spatial | clear | status (DebugMode and administrator rights).",
   "reddequs_command_anomaly_debug_denied": "Command unavailable: active character, DebugMode and administrator rights required.",
   "reddequs_command_awakening_reset_help": "[DEBUG] sorcery awakening reset — reset all sorcery progression for your character.",
