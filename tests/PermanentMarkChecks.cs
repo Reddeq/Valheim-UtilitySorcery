@@ -63,12 +63,13 @@ internal static class PermanentMarkChecks
             && SorceryProgression.FindAbility(legacyAwakened, "clairvoyance") != null,
             "legacy debug replay grants Clairvoyance once without replacing learned abilities or assigned slot");
         var journey = new OdinAwakeningJourney();
-        check(!journey.TryTouchOdin(() => true) && !journey.TryApproachRaven(),
+        check(!journey.TryTouchOdin(() => true) && !journey.TryApproachRaven() && !journey.TryArriveAtCircle(),
             "awakening cannot complete before the guiding raven appears");
         check(journey.TryBegin() && !journey.TryBegin() && journey.TryApproachRaven()
             && journey.TryApproachRaven() && journey.Phase == OdinAwakeningPhase.Raven
             && journey.TryApproachRaven() && journey.Phase == OdinAwakeningPhase.Raven
-            && journey.TryApproachRaven(true) && journey.Phase == OdinAwakeningPhase.Odin,
+            && journey.TryArriveAtCircle() && journey.Phase == OdinAwakeningPhase.Odin
+            && !journey.TryArriveAtCircle() && !journey.TryApproachRaven(),
             "ordinary approaches never reveal Odin until the circle is reached");
         check(!journey.TryTouchOdin(() => false) && journey.Phase == OdinAwakeningPhase.Odin,
             "failed save does not consume Odin encounter");

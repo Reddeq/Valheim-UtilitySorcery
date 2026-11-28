@@ -39,6 +39,9 @@
     <Reference Include="UnityEngine.AudioModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.AudioModule.dll</HintPath>
     </Reference>
+    <Reference Include="UnityEngine.AnimationModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.AnimationModule.dll</HintPath>
+    </Reference>
     <EmbeddedResource Include="Fixtures/TelekinesisThrowItems.json" LogicalName="TelekinesisThrowItems.json" />
     <ProjectReference Include="../ReddeqsUtilitySorcery.csproj" />
     <!-- Friend access runs pure internal logic from the shipped DLL, without compiling copies. -->
