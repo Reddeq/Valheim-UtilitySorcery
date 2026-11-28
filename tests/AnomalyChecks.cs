@@ -8,6 +8,30 @@ internal static class AnomalyChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        var link=new SpatialAnomalyLink();
+        var playerOrigin=Vector3.zero;
+        var spatialOrigin=new Vector3(0f,1f,8f);
+        check(!link.TryBind(spatialOrigin+Vector3.forward*.01f,playerOrigin,10f)
+            && link.TryBind(spatialOrigin,playerOrigin,10f)
+            && !link.TryBind(spatialOrigin,playerOrigin,11f),
+            "spatial bond begins exactly within eight metres and cannot reset its timer");
+        var movement=new Vector3(-4f,2f,-6f);
+        check((link.Position(movement)-(spatialOrigin+movement)).sqrMagnitude<.0001f
+            && !link.CanCapture(11f,3f),"ordinary movement carries the anomaly in the same vector, including retreat and height");
+        var from=movement;var to=from+Vector3.forward*8f;
+        var beforeShift=link.Position(from);
+        check(link.TryShift(from,to,1,11f) && (link.Position(to)-beforeShift).sqrMagnitude<.0001f
+            && link.CanCapture(11f,3f) && !link.TryShift(from,to,1,11f),
+            "only a committed Shift changes relative offset; duplicate Shift reports are rejected");
+        check(!link.Expired(69.99f) && link.Expired(70f) && !link.CanCapture(70f,3f),
+            "spatial bond expires after exactly sixty seconds, without reward");
+        link.Reset();
+        check(!link.Bound && !link.CanCapture(71f,3f)
+            && AnomalyRegistry.Supports(AnomalyKind.Spatial,AnomalyRegistry.Shift)
+            && !AnomalyRegistry.Supports(AnomalyKind.Spatial,AnomalyRegistry.Clairvoyance)
+            && AnomalyRegistry.Select(AnomalyRegistry.Shift|AnomalyRegistry.Clairvoyance,true)==AnomalyKind.Spatial
+            && AnomalyRegistry.Select(AnomalyRegistry.Clairvoyance,true)==AnomalyKind.Hidden,
+            "spatial anomaly requires learned Shift but never active clairvoyance");
         check(AnomalyNetwork.DebugAllowed(true, true) && !AnomalyNetwork.DebugAllowed(false, true)
             && !AnomalyNetwork.DebugAllowed(true, false) && !AnomalyNetwork.DebugAllowed(false, false),
             "anomaly debug commands require both debug mode and administrator permission");

@@ -20,6 +20,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private static readonly float[] ThreadPhases = {.4f,2.1f,4.8f,1.3f,5.7f};
         private readonly Transform parent;
         private readonly ManualLogSource log;
+        private readonly bool spatial;
+        private Transform echoA,echoB;
+        private Material echoMatA,echoMatB;
+        private Vector3 previousCenter,trail;
+        private bool hasCenter;
         private GameObject actor;
         private Transform core, aura, groundA, groundB;
         private Mesh quad, tear, ribbons, glyphMesh;
@@ -30,8 +35,16 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private readonly Vector3[] vertices = new Vector3[Threads*(Segments+1)*Columns];
         private readonly Color[] colors = new Color[Threads*(Segments+1)*Columns];
         private readonly Vector3[] points = new Vector3[Segments+1];
-        internal AnomalyRiftVisual(Transform parent, ManualLogSource log)
-        { this.parent = parent; this.log = log; }
+        internal AnomalyRiftVisual(Transform parent, ManualLogSource log,bool spatial=false)
+        { this.parent = parent; this.log = log; this.spatial=spatial; }
+        internal static Color Palette(Color gold,bool spatial)
+        {
+            if(!spatial)return gold;
+            // Shift's violet rim, with pale lavender-white hot highlights.
+            return new Color(gold.r*.64f+gold.b*.30f,
+                gold.g*.39f+gold.b*.55f,Mathf.Max(gold.r*.91f,gold.b),gold.a);
+        }
+        private Color Tint(Color gold)=>Palette(gold,spatial);
 
         internal static float DistanceWeight(float distance)
         {
@@ -73,12 +86,32 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 core.localRotation = Quaternion.Euler(0,0,5.4f*Mathf.Sin(t*.73f)+2.1f*Mathf.Sin(t*2.13f)
                     +14f*instability*Fracture(.5f,t*8f,3f));
                 core.localScale = new Vector3(Width*breath,Height*breath,1f);
+                if(spatial)
+                {
+                    if(hasCenter)
+                    {
+                        var delta=center-previousCenter;
+                        var desired=Vector3.ClampMagnitude(delta/Mathf.Max(.001f,Time.unscaledDeltaTime)*.095f,1.1f);
+                        trail=Vector3.Lerp(trail,desired,1f-Mathf.Exp(-Time.unscaledDeltaTime*12f));
+                    }
+                    else trail=Vector3.zero;
+                    hasCenter=true;previousCenter=center;
+                    var local=actor.transform.InverseTransformVector(trail);
+                    echoA.localPosition=new Vector3(-.32f,.11f,-.08f)-local*.65f;
+                    echoB.localPosition=new Vector3(.35f,.16f,-.12f)-local*1.25f;
+                    echoA.localScale=new Vector3(Width*.94f,Height*.96f,1f);
+                    echoB.localScale=new Vector3(Width*.82f,Height*.88f,1f);
+                    echoA.localRotation=Quaternion.Euler(0,0,-6f+6f*Fracture(.3f,t*2f,2f));
+                    echoB.localRotation=Quaternion.Euler(0,0,9f+6f*Fracture(-.3f,t*2f,5f));
+                    echoMatA.color=new Color(.9f,.83f,1f,(.23f+.16f*instability)*(1f-drain*.55f));
+                    echoMatB.color=new Color(.78f,.68f,1f,(.16f+.15f*instability)*(1f-drain*.55f));
+                }
                 coreMat.color = new Color(1f,1f,1f,.94f+.06f*far);
                 UpdateTear(t+instability*Fracture(.1f,t*5f,9f)*.16f,surge);
                 aura.localPosition = new Vector3(0,.12f,-.09f);
                 aura.localRotation = Quaternion.Euler(0,0,11f*Mathf.Sin(t*.45f)+5f*Mathf.Sin(t*1.13f));
                 aura.localScale = new Vector3(Width*(1.20f*breath+.08f*surge),Height*1.06f,1f);
-                auraMat.color = new Color(.86f,.69f,.44f,.53f+.17f*far);
+                auraMat.color = Tint(new Color(.86f,.69f,.44f,.53f+.17f*far));
                 // Low drifting wisps deliberately use upright quads so uneven
                 // terrain does not bury a single horizontal ground decal.
                 groundA.localPosition = new Vector3(Mathf.Sin(t*.46f)*.24f,-.91f,-.12f);
@@ -87,13 +120,13 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 groundB.localScale = new Vector3(1.7f,.45f,1f);
                 groundA.localRotation = Quaternion.Euler(0,0,4f*Mathf.Sin(t*.5f));
                 groundB.localRotation = Quaternion.Euler(0,0,-6f*Mathf.Sin(t*.37f));
-                fogMat.color = new Color(.62f,.57f,.44f,.38f+.10f*far);
+                fogMat.color = Tint(new Color(.62f,.57f,.44f,.38f+.10f*far));
 
                 UpdateThreads(t+instability*Fracture(.4f,t*6f,2f)*.22f,far,surge,actor.transform.InverseTransformPoint(camera.transform.position));
                 if(drain>0f)
                 {
-                    coreMat.color=new Color(1f,.92f,.74f,1f-.22f*drain);
-                    auraMat.color=new Color(.86f,.69f,.44f,(.53f+.17f*far)*(1f-.58f*drain));
+                    coreMat.color=spatial?new Color(1f,.95f,1f,1f-.22f*drain):new Color(1f,.92f,.74f,1f-.22f*drain);
+                    auraMat.color=Tint(new Color(.86f,.69f,.44f,(.53f+.17f*far)*(1f-.58f*drain)));
                 }
                 UpdateGlyph(glyphA,glyphMatA,t,0f);
                 UpdateGlyph(glyphB,glyphMatB,t,Mathf.PI);
@@ -134,10 +167,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
             var native = Canvas.GetDefaultCanvasMaterial();
             if (!native || !native.shader || !native.shader.isSupported)
                 throw new InvalidOperationException("native unlit shader unavailable");
-            actor=new GameObject("Private golden anomaly rift");
+            actor=new GameObject(spatial?"Private violet spatial anomaly":"Private golden anomaly rift");
             actor.SetActive(false);
             actor.transform.SetParent(parent,false);
-            coreTex=MakeTexture("Anomaly jagged dark tear",192,256,CorePixel);
+            coreTex=MakeTexture("Anomaly jagged dark tear",192,256,(x,y)=>Tint(CorePixel(x,y)));
             auraTex=MakeTexture("Anomaly atmospheric envelope",96,128,AuraPixel);
             fogTex=MakeTexture("Anomaly low mist",96,48,FogPixel);
             // Queues preserve the dark core against the mist, and the bright
@@ -157,6 +190,13 @@ namespace ReddeqsUtilitySorcery.Anomalies
             quad.triangles=new[]{0,1,2,0,2,3}; quad.RecalculateBounds();
             tear=BuildTear();
             aura=Part("Disturbed air",quad,auraMat); core=Part("Dark spatial tear",tear,coreMat);
+            if(spatial)
+            {
+                echoMatA=MaterialFor(native,coreTex,3000,"Violet rift afterimage A");
+                echoMatB=MaterialFor(native,coreTex,3000,"Violet rift afterimage B");
+                echoA=Part("Offset spatial silhouette A",tear,echoMatA);
+                echoB=Part("Offset spatial silhouette B",tear,echoMatB);
+            }
             groundA=Part("Low mist A",quad,fogMat); groundB=Part("Low mist B",quad,fogMat);
             ribbons=new Mesh {name="Anomaly continuous ribbon mesh"};
             ribbons.MarkDynamic();
@@ -336,11 +376,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     int k=(f*(Segments+1)+j)*Columns;
                     vertices[k]=p-side*width;vertices[k+1]=p-side*width*.24f;
                     vertices[k+2]=p+side*width*.24f;vertices[k+3]=p+side*width;
-                    colors[k]=colors[k+3]=new Color(1f,.49f,.12f,0f);
+                    colors[k]=colors[k+3]=Tint(new Color(1f,.49f,.12f,0f));
                     float hot=Smooth(-.25f,.8f,rough);
                     var gold=Color.Lerp(new Color(1f,.62f,.22f),new Color(1f,.96f,.73f),hot);
                     gold.a=alpha;
-                    colors[k+1]=colors[k+2]=gold;
+                    colors[k+1]=colors[k+2]=Tint(gold);
                 }
             }
             ribbons.vertices=vertices;ribbons.colors=colors;
@@ -368,16 +408,16 @@ namespace ReddeqsUtilitySorcery.Anomalies
             var mesh=new Mesh {name="Anomaly fleeting rune strokes",vertices=v,colors=c,uv=uv,triangles=tri};
             mesh.RecalculateBounds();return mesh;
         }
-        private static void UpdateGlyph(Transform glyph,Material material,float t,float phase)
+        private void UpdateGlyph(Transform glyph,Material material,float t,float phase)
         {
             float a=t*.66f+phase;
             float reveal=Mathf.Pow(Mathf.Max(0f,Mathf.Sin(t*.91f+phase)),2f);
             glyph.localPosition=new Vector3(Mathf.Cos(a)*.58f,Mathf.Sin(a*1.1f)*.56f+.12f,.25f+Mathf.Sin(a)*.16f);
             glyph.localRotation=Quaternion.Euler(0,Mathf.Sin(a)*42f,Mathf.Cos(a)*13f);
             glyph.localScale=Vector3.one*.36f;
-            material.color=new Color(1f,.86f,.51f,reveal*.73f);
+            material.color=Tint(new Color(1f,.86f,.51f,reveal*.73f));
         }
-        internal void Hide() { if(actor && actor.activeSelf) actor.SetActive(false); }
+        internal void Hide() { if(actor && actor.activeSelf) actor.SetActive(false);hasCenter=false;trail=Vector3.zero; }
         public void Dispose()
         {
             Hide();
@@ -386,6 +426,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if(ribbons) Object.Destroy(ribbons);if(glyphMesh) Object.Destroy(glyphMesh);
             if(coreMat) Object.Destroy(coreMat);if(auraMat) Object.Destroy(auraMat);if(fogMat) Object.Destroy(fogMat);
             if(threadMat) Object.Destroy(threadMat);if(glyphMatA) Object.Destroy(glyphMatA);if(glyphMatB) Object.Destroy(glyphMatB);
+            if(echoMatA) Object.Destroy(echoMatA);if(echoMatB) Object.Destroy(echoMatB);
+            echoMatA=echoMatB=null;echoA=echoB=null;
             if(coreTex) Object.Destroy(coreTex);if(auraTex) Object.Destroy(auraTex);if(fogTex) Object.Destroy(fogTex);
             actor=null;quad=tear=ribbons=glyphMesh=null;
             coreMat=auraMat=fogMat=threadMat=glyphMatA=glyphMatB=null;coreTex=auraTex=fogTex=null;

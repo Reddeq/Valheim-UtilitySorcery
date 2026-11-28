@@ -12,6 +12,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
     {
         private const int Sample = 0, Claim = 1, Reject = 2, Spawn = 3, Clear = 4, Reward = 5;
         private const int DebugSpawn = 6, DebugClear = 7, DebugStatus = 8, DebugReply = 9;
+        private const int BindSpatial = 10, ShiftSpatial = 11, DebugSpatial = 12;
         private sealed class State
         {
             internal ZDOID Character;
@@ -20,6 +21,9 @@ namespace ReddeqsUtilitySorcery.Anomalies
             internal bool HasSample;
             internal string Ticket, Receipt;
             internal Vector3 Position;
+            internal AnomalyKind Kind;
+            internal readonly SpatialAnomalyLink Link = new SpatialAnomalyLink();
+            internal Vector3 CurrentPosition(Vector3 player) => Link.Bound ? Link.Position(player) : Position;
             internal int Seed;
             internal float ReceiptUntil;
         }
@@ -34,7 +38,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private ConfigEntry<float> minimum, maximum, separation;
         private float pruneAt;
         private long world;
-        internal event Action<string, Vector3> Spawned;
+        internal event Action<string, Vector3, AnomalyKind> Spawned;
         internal event Action<string> Cleared;
         internal event Action<string, int> Rewarded;
         internal bool Ready => router != null && ZNet.instance && Server != 0;
@@ -81,6 +85,14 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             var p = Packet(player, Claim); p.Write(ticket); Send(p);
         }
+        internal void RequestBind(Player player,string ticket,Vector3 position)
+        {
+            var p=Packet(player,BindSpatial);p.Write(ticket);p.Write(position);Send(p);
+        }
+        internal void RequestSpatialShift(Player player,string ticket,int ordinal,Vector3 origin,Vector3 destination)
+        {
+            var p=Packet(player,ShiftSpatial);p.Write(ticket);p.Write(ordinal);p.Write(origin);p.Write(destination);Send(p);
+        }
         internal void RejectSite(Player player, string ticket, bool invalidSite)
         {
             var p = Packet(player, Reject); p.Write(ticket); p.Write(invalidSite); Send(p);
@@ -93,10 +105,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 || !DebugAllowed(modConfig.DebugMode.Value, ZNet.instance.IsServer()
                     || Jotunn.Managers.SynchronizationManager.Instance.PlayerIsAdmin)) return false;
             int operation = action == "spawn" ? DebugSpawn : action == "clear" ? DebugClear
-                : action == "status" ? DebugStatus : -1;
+                : action == "status" ? DebugStatus : action == "spatial" ? DebugSpatial : -1;
             if (operation < 0) return false;
             var p = Packet(player, operation);
-            if (operation == DebugSpawn) { p.Write(learned); p.Write(eligible); }
+            if (operation == DebugSpawn || operation == DebugSpatial) { p.Write(learned); p.Write(eligible); }
             Send(p);
             return true;
         }
@@ -119,10 +131,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if (ZNet.instance.IsServer()) { packet.SetPos(0); Receive(ZNet.GetUID(), packet); }
             else router.InvokeRoutedRPC(Server, SorceryRpcIds.Anomaly.Request, packet);
         }
-        private void Reply(long peer, ZDOID character, int kind, string ticket, Vector3 point = default, int seed = 0)
+        private void Reply(long peer, ZDOID character, int kind, string ticket, Vector3 point = default, int seed = 0,
+            AnomalyKind anomalyKind = AnomalyKind.Hidden)
         {
             var p = new ZPackage(); p.Write(kind); p.Write(character); p.Write(ticket);
-            if (kind == Spawn) p.Write(point);
+            if (kind == Spawn) { p.Write(point); p.Write((int)anomalyKind); }
             if (kind == Reward) p.Write(seed);
             if (peer == ZNet.GetUID() && !ZNet.instance.IsDedicated()) { p.SetPos(0); ReceiveReply(peer, p); }
             else router.InvokeRoutedRPC(peer, SorceryRpcIds.Anomaly.Reply, p);
@@ -135,8 +148,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             {
                 if (p.Size() > 256) return;
                 int operation = p.ReadInt();
-                bool debug = operation >= DebugSpawn && operation <= DebugStatus;
-                if (!debug && (operation < Sample || operation > Reject)) return;
+                bool debug = operation >= DebugSpawn && operation <= DebugStatus || operation == DebugSpatial;
+                if (!debug && (operation < Sample || operation > Reject) && operation != BindSpatial && operation != ShiftSpatial) return;
                 // Separate sample rate from claim/rejection: host callbacks may be synchronous.
                 if (operation == Sample)
                 {
@@ -170,8 +183,9 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     if (operation == DebugStatus)
                     {
                         string active = state.Ticket == null ? "none" :
-                            "hidden " + state.Position.ToString("F1") + "; distance="
-                            + OdinCircleSelection.Distance(point, state.Position).ToString("F1") + " m";
+                            state.Kind + " " + state.CurrentPosition(point).ToString("F1") + "; distance="
+                            + OdinCircleSelection.Distance(point, state.CurrentPosition(point)).ToString("F1") + " m"
+                            + (state.Link.Bound ? "; linked; remaining=" + state.Link.Remaining(now).ToString("F1") + " s; shifts=" + state.Link.Shifts : "");
                         ReportDebug(sender, character, "Travel=" + state.Travel.Distance.ToString("F1")
                             + "/" + state.Travel.Required.ToString("F1") + " m; anomaly=" + active
                             + "; enabled=" + enabledConfig.Value + "; awakened="
@@ -187,16 +201,17 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     {
                         int learned = p.ReadInt();
                         bool eligible = p.ReadBool();
-                        if (!valid || !eligible || !AnomalyRegistry.Supports(AnomalyKind.Hidden, learned))
-                        { ReportDebug(sender, character, "Spawn denied: enable anomalies, awaken and learn Clairvoyance first."); return; }
+                        var kind=operation==DebugSpatial?AnomalyKind.Spatial:AnomalyKind.Hidden;
+                        if (!valid || !eligible || !AnomalyRegistry.Supports(kind, learned))
+                        { ReportDebug(sender, character, "Spawn denied: enable anomalies, awaken and learn "+kind+"'s required ability first."); return; }
                         if (state.Ticket != null)
                         { ReportDebug(sender, character, "Already has an active anomaly; clear it first."); return; }
                         if (!sites.TryFind(point, out var location))
                         { ReportDebug(sender, character, "No safe site 40-70 m away: " + sites.LastSearchReport); return; }
-                        state.Ticket = Guid.NewGuid().ToString("N"); state.Position = location;
+                        state.Ticket = Guid.NewGuid().ToString("N"); state.Position = location; state.Kind=kind; state.Link.Reset();
                         state.HasSample = false;
-                        Reply(sender, character, Spawn, state.Ticket, location);
-                        ReportDebug(sender, character, "Hidden anomaly candidate: " + location.ToString("F1")
+                        Reply(sender, character, Spawn, state.Ticket, location, anomalyKind:kind);
+                        ReportDebug(sender, character, kind+" anomaly candidate: " + location.ToString("F1")
                             + "; awaiting local terrain validation. " + sites.LastSearchReport);
                     }
                     return;
@@ -207,7 +222,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     bool travel = p.ReadBool(), sight = p.ReadBool(), eligible = p.ReadBool();
                     var clientTicket = p.ReadString();
                     if (clientTicket.Length != 0 && clientTicket.Length != 32) return;
-                    valid &= AnomalyRegistry.Supports(AnomalyKind.Hidden, learned) && eligible;
+                    valid &= AnomalyRegistry.SupportsAny(learned) && eligible
+                        && (state.Ticket==null || AnomalyRegistry.Supports(state.Kind,learned));
                     if (!valid)
                     {
                         if (state.Ticket != null) Cancel(sender, state, point);
@@ -219,11 +235,18 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     { Reply(sender, character, Reward, clientTicket, seed: state.Seed); return; }
                     if (state.Ticket != null)
                     {
-                        if (OdinCircleSelection.Distance(point, state.Position) > 200f) Cancel(sender, state, point);
+                        if (state.Link.Expired(now) || (!state.Link.Bound && OdinCircleSelection.Distance(point, state.Position) > 200f))
+                            Cancel(sender,state,point);
                         else if (clientTicket != state.Ticket)
                         {
-                            if (clientTicket.Length != 0) Reply(sender, character, Clear, clientTicket);
-                            Reply(sender, character, Spawn, state.Ticket, state.Position);
+                            // A bound encounter cannot restart its timer or offset
+                            // by reloading the client. Unbound tickets can be resent.
+                            if(state.Link.Bound) Cancel(sender,state,point);
+                            else
+                            {
+                                if (clientTicket.Length != 0) Reply(sender, character, Clear, clientTicket);
+                                Reply(sender, character, Spawn, state.Ticket, state.Position, anomalyKind:state.Kind);
+                            }
                         }
                         // Keep the existing private ticket, never roll while one is live.
                         state.LastSample = now; state.HasSample = false;
@@ -238,7 +261,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     state.NextAttempt = now + 8f;
                     if (!sites.TryFind(point, out var location)) return;
                     state.Ticket = Guid.NewGuid().ToString("N"); state.Position = location;
-                    Reply(sender, character, Spawn, state.Ticket, location);
+                    state.Kind=AnomalyRegistry.Select(learned,UnityEngine.Random.value<.5f);state.Link.Reset();
+                    Reply(sender, character, Spawn, state.Ticket, location, anomalyKind:state.Kind);
                     return;
                 }
                 var ticket = p.ReadString();
@@ -252,14 +276,44 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     Cancel(sender, state, point, invalidSite);
                     return;
                 }
+                if(state.Link.Expired(now)){Cancel(sender,state,point);return;}
+                if(operation==BindSpatial)
+                {
+                    if(state.Kind!=AnomalyKind.Spatial || state.Link.Bound)return;
+                    var origin=p.ReadVector3();
+                    if(!SpatialAnomalyLink.NearReportedPoint(point,origin) ||
+                        !state.Link.TryBind(state.Position,origin,now))
+                    { log.LogDebug("[AnomalySpatial] Binding rejected: replicated position or radius."); return; }
+                    return;
+                }
+                if(operation==ShiftSpatial)
+                {
+                    if(state.Kind!=AnomalyKind.Spatial || !state.Link.Bound)return;
+                    int ordinal=p.ReadInt();var origin=p.ReadVector3();var destination=p.ReadVector3();
+                    // The owner executes Shift locally and replicates via ZSyncTransform.
+                    // Accept either end of the cast near the current ZDO (network lag),
+                    // and apply each bounded displacement exactly once, never an
+                    // arbitrary anomaly position supplied by the client.
+                    if(!SpatialAnomalyLink.NearReportedPoint(point,origin) &&
+                        !SpatialAnomalyLink.NearReportedPoint(point,destination))return;
+                    state.Link.TryShift(origin,destination,ordinal,now);
+                    return;
+                }
                 if (now < state.NextClaim) return;
                 state.NextClaim = now + .75f;
-                // Owner reports session activation through its character ZDO;
-                // distance, live ticket, ownership and building exclusion are server-checked.
-                if (!zdo.GetBool(SorceryZdoKeys.Anomaly.ClairvoyanceActive, false)
-                    || Vector3.Distance(point + Vector3.up, state.Position) > 4.5f) return;
-                if (!sites.StillClear(state.Position)) { Cancel(sender, state, point); return; }
-                state.Ticket = null; state.Receipt = ticket;
+                if(state.Kind==AnomalyKind.Spatial)
+                {
+                    if(!state.Link.CanCapture(now,SpatialAnomalyLink.ServerReach))return;
+                    // A spatial anomaly is not a solid object and can cross
+                    // player buildings after spawning; do not re-run site checks.
+                }
+                else
+                {
+                    if (!zdo.GetBool(SorceryZdoKeys.Anomaly.ClairvoyanceActive, false)
+                        || Vector3.Distance(point + Vector3.up, state.Position) > 4.5f) return;
+                    if (!sites.StillClear(state.Position)) { Cancel(sender, state, point); return; }
+                }
+                state.Ticket = null; state.Link.Reset(); state.Receipt = ticket;
                 state.Seed = UnityEngine.Random.Range(0, int.MaxValue);
                 state.ReceiptUntil = now + 20f;
                 state.Travel.Reset(point, Required()); state.HasSample = false;
@@ -269,7 +323,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         }
         private void Cancel(long sender, State state, Vector3 point, bool invalidSite = false)
         {
-            var ticket = state.Ticket; state.Ticket = null;
+            var ticket = state.Ticket; state.Ticket = null; state.Link.Reset();
             // A failed terrain probe is not a player's fault. Retry after more
             // eligible exploration without discarding the earned distance.
             if (!invalidSite) state.Travel.Reset(point, Required());
@@ -296,9 +350,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if (p.Size() > 128 || ticket.Length != 32) return;
                 if (kind == Spawn)
                 {
-                    var point = p.ReadVector3();
-                    if (OdinCircleSelection.Finite(point) && OdinCircleSelection.Distance(player.transform.position, point) <= 200f)
-                        Spawned?.Invoke(ticket, point);
+                    var point = p.ReadVector3();var anomalyKind=(AnomalyKind)p.ReadInt();
+                    if ((anomalyKind==AnomalyKind.Hidden || anomalyKind==AnomalyKind.Spatial)
+                        && OdinCircleSelection.Finite(point) && OdinCircleSelection.Distance(player.transform.position, point) <= 200f)
+                        Spawned?.Invoke(ticket, point, anomalyKind);
                 }
                 else if (kind == Clear) Cleared?.Invoke(ticket);
                 else if (kind == Reward) Rewarded?.Invoke(ticket, p.ReadInt());

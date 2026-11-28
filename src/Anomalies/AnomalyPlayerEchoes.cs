@@ -215,7 +215,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 Reset();unavailable=true;
             }
         }
-        internal void Tick(Player player,float strength,float split)
+        internal void Tick(Player player,float strength,float split,bool spatial=false)
         {
             if(unavailable || !player || strength<=.04f){Hide();return;}
             try
@@ -253,8 +253,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     float alpha=reveal*(.30f+.14f*split)*(.72f+.28f*Mathf.Abs(jitter));
                     // Alternate dark amber shadows and luminous spectral
                     // silhouettes. The true player is never hidden.
-                    materials[i].color=i%2==0?new Color(1f,.80f,.42f,alpha)
-                        :new Color(.26f,.16f,.10f,alpha*1.35f);
+                    materials[i].color=AnomalyRiftVisual.Palette(i%2==0?new Color(1f,.80f,.42f,alpha)
+                        :new Color(.26f,.16f,.10f,alpha*1.35f),spatial);
                     foreach(var part in parts)
                     {
                         int layer=part.Source.gameObject.layer;

@@ -36,13 +36,18 @@ namespace ReddeqsUtilitySorcery.Anomalies
             && OdinCircleSelection.Distance(origin, position) >= displacement;
     }
 
-    internal enum AnomalyKind { Hidden = 1 }
+    internal enum AnomalyKind { Hidden = 1, Spatial = 2 }
     internal static class AnomalyRegistry
     {
         // Learned abilities, not equipped slots, determine the eligible type.
         internal const int Clairvoyance = 1, Shift = 2, Telekinesis = 4;
         internal static bool Supports(AnomalyKind kind, int learned) =>
-            kind == AnomalyKind.Hidden && (learned & Clairvoyance) != 0;
+            kind == AnomalyKind.Hidden ? (learned & Clairvoyance) != 0
+            : kind == AnomalyKind.Spatial && (learned & Shift) != 0;
+        internal static bool SupportsAny(int learned) => Supports(AnomalyKind.Hidden,learned) || Supports(AnomalyKind.Spatial,learned);
+        internal static AnomalyKind Select(int learned,bool spatialRoll) =>
+            Supports(AnomalyKind.Spatial,learned) && (spatialRoll || !Supports(AnomalyKind.Hidden,learned))
+                ? AnomalyKind.Spatial : AnomalyKind.Hidden;
         internal static int Learned(PlayerSorceryData data)
         {
             if (data == null) return 0;

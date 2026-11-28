@@ -17,7 +17,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private readonly Transform root;
         private readonly ManualLogSource log;
         private readonly SorceryParticles particles;
-        private readonly AnomalyRiftVisual rift;
+        private readonly AnomalyRiftVisual rift,spatialRift;
+        private bool spatial;
+        private AnomalyRiftVisual ActiveRift=>spatial?spatialRift:rift;
+        private Color Tint(Color gold)=>AnomalyRiftVisual.Palette(gold,spatial);
         private readonly AnomalyPlayerEchoes echoes;
         private OdinAwakeningShockwave shockwave;
         private float waveTick, shockUntil, echoStrength, echoSplit;
@@ -59,7 +62,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             root=new GameObject("Private anomaly absorption").transform;
             root.SetParent(parent,false);
             particles=new SorceryParticles(log);
-            rift=new AnomalyRiftVisual(root,log);
+            rift=new AnomalyRiftVisual(root,log);spatialRift=new AnomalyRiftVisual(root,log,true);
             echoes=new AnomalyPlayerEchoes(root,log);
             audio=new SorceryAudioRegistry(log);
             OdinRitual.RegisterCue(audio,"odin_riser");
@@ -85,12 +88,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if(AudioMan.instance) source.outputAudioMixerGroup=AudioMan.instance.m_guiMixer;
             source.volume=Mathf.Clamp01(volume*gain);source.Play();
         }
-        internal void Begin(Player player,Vector3 point,float soundVolume)
+        internal void Begin(Player player,Vector3 point,float soundVolume,bool spatial=false)
         {
             Cancel();
             try
             {
-                owner=player;center=point;volume=soundVolume;
+                owner=player;center=point;volume=soundVolume;this.spatial=spatial;
                 start=Time.unscaledTime;nextEmit=0f;
                 struck=leaving=departed=false;Running=true;
                 echoStrength=echoSplit=0f;shockUntil=0f;
@@ -130,7 +133,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     {
                         var dir=particles.RandomDirection();
                         SorceryParticles.Emit(energy,chest,dir*particles.RandomFloat(.7f,2.4f),
-                            new Color(1f,.92f,.68f,.9f),particles.RandomFloat(.3f,.6f),particles.RandomFloat(.12f,.25f));
+                            Tint(new Color(1f,.92f,.68f,.9f)),particles.RandomFloat(.3f,.6f),particles.RandomFloat(.12f,.25f));
                     }
                 }
                 if(shockwave!=null)
@@ -155,7 +158,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     ?(float)(AudioSettings.dspTime-departureDsp):now-departureStarted):0f;
                 if(leaving && !departed && (played>=impactTime || now-departureStarted>1.5f))
                 {
-                    departed=true;rift.Hide();
+                    departed=true;ActiveRift.Hide();
                     echoStrength=echoSplit=0f;
                     echoes.Hide();
                     // No spectral recovery or final inward particle shower.
@@ -175,7 +178,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 bool glitch=GlitchActive(leaving,departed,played,impactTime);
                 echoStrength=glitch?1f:0f;
                 echoSplit=glitch?GlitchSplit(played,impactTime):0f;
-                rift.Tick(center,Vector3.Distance(player.transform.position,center),0f,Drain(age));
+                ActiveRift.Tick(center,Vector3.Distance(player.transform.position,center),0f,Drain(age));
                 if(now<nextEmit)return;
                 nextEmit=now+.045f;
                 float strength=FlowStrength(age);
@@ -189,7 +192,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         offset.y*=1.45f;
                         // Reuse Odin's arcing particle transfer, in anomaly gold.
                         OdinRitual.EmitFlow(particles,energy,center+offset,chest,
-                            new Color(1f,.84f,.47f,.55f+.4f*strength),.55f,.20f+.15f*strength);
+                            Tint(new Color(1f,.84f,.47f,.55f+.4f*strength)),.55f,.20f+.15f*strength);
                     }
                 }
 
@@ -201,7 +204,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             if(Running && !departed && player && player==owner && !player.IsDead() && !player.IsTeleporting())
             {
-                if(echoStrength>0f) echoes.Tick(player,echoStrength,echoSplit);
+                if(echoStrength>0f) echoes.Tick(player,echoStrength,echoSplit,spatial);
                 else
                 {
                     echoes.Hide();
@@ -212,12 +215,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
         }
         internal void Cancel()
         {
-            Running=false;owner=null;rift.Hide();echoes.Reset();
+            Running=false;owner=null;rift.Hide();spatialRift.Hide();echoes.Reset();
             shockwave?.Dispose();shockwave=null;
             echoStrength=echoSplit=0f;
             particles.Release(energy);particles.Release(debris);energy=debris=null;
             if(riser)riser.Stop();if(impact)impact.Stop();if(departure)departure.Stop();
         }
-        public void Dispose(){Cancel();echoes.Dispose();rift.Dispose();particles.Dispose();audio.Dispose();if(root)Object.Destroy(root.gameObject);}
+        public void Dispose(){Cancel();echoes.Dispose();rift.Dispose();spatialRift.Dispose();particles.Dispose();audio.Dispose();if(root)Object.Destroy(root.gameObject);}
     }
 }
