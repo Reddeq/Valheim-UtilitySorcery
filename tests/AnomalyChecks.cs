@@ -23,6 +23,14 @@ internal static class AnomalyChecks
             && AnomalySpawnService.BlocksSite(true,987L)
             && AnomalySpawnService.PlayerBuildingExclusion == 80f,
             "restoring an abandoned village with player-placed pieces protects it without excluding untouched ruins");
+        check(HiddenAnomaly.VisibleAt(true,30f) && !HiddenAnomaly.VisibleAt(true,30.01f)
+            && !HiddenAnomaly.VisibleAt(false,5f), "rift remains strictly local sight-only within the original radius");
+        check(AnomalyRiftVisual.Height == 2.7f && AnomalyRiftVisual.Width == 1.8f
+            && AnomalyRiftVisual.DistanceWeight(5f) == 0f
+            && AnomalyRiftVisual.DistanceWeight(30f) == 1f
+            && AnomalyRiftVisual.DistanceWeight(17.5f) > .4f
+            && AnomalyRiftVisual.DistanceWeight(17.5f) < .6f,
+            "rift has a readable human-scale silhouette with bounded distance compensation");
         var mode = AnomalyDetector.Mode(0);
         check(AnomalyDetector.Visual(mode) && AnomalyDetector.Audio(mode), "detector defaults to both channels");
         mode = AnomalyDetector.Next(mode);

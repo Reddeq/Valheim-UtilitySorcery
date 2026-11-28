@@ -50,7 +50,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             detectorVolume = config.Bind(SorceryConfigSections.Anomalies, "DetectorVolume", .45f,
                 new ConfigDescription("Local repeated anomaly detector ping volume.", new AcceptableValueRange<float>(0f, 1f)));
             particles = new SorceryParticles(log);
-            visual = new HiddenAnomaly(particles, transform);
+            visual = new HiddenAnomaly(particles, transform, log);
             audio = new SorceryAudioRegistry(log);
             audio.RegisterGenerated("anomaly_discovered", Tone(false), 24000);
             audio.RegisterGenerated("anomaly_resolved", Tone(true), 24000);
@@ -169,7 +169,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 log.LogInfo("Private hidden anomaly spawned at " + position);
             }
             TickDetector(player);
-            visual.Tick(position, confirmed && sight && !claiming && Vector3.Distance(player.transform.position, position) <= 30f);
+            visual.Tick(position, confirmed && sight && !claiming,
+                Vector3.Distance(player.transform.position, position));
             if (claiming)
             {
                 if (now >= claimUntil) claiming = false;
