@@ -17,7 +17,9 @@ internal static class InternalIdentifierChecks
     private static void Convention(Action<bool, string> check, IEnumerable<string> values, string pattern, string category)
     {
         var ids = values.ToArray();
-        check(ids.All(id => Regex.IsMatch(id, pattern)), category + " follow their naming convention");
+        var invalid = ids.Where(id => !Regex.IsMatch(id, pattern)).ToArray();
+        check(invalid.Length == 0, category + " follow their naming convention"
+            + (invalid.Length == 0 ? "" : ": " + string.Join(", ", invalid)));
         check(ids.Distinct(StringComparer.Ordinal).Count() == ids.Length, category + " are unique");
         check(ids.Select(id => id.GetStableHashCode()).Distinct().Count() == ids.Length, category + " have distinct real Valheim stable hashes");
     }
@@ -25,7 +27,7 @@ internal static class InternalIdentifierChecks
     {
         Convention(check, Constants(typeof(AbilityIds)), "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$", "ability IDs");
         Convention(check, Constants(typeof(ModifierIds)), "^[a-z][A-Za-z0-9]*$", "modifier IDs");
-        Convention(check, GroupedConstants(typeof(SorceryRpcIds)), @"^reddeq\.utilitysorcery\.rpc\.[a-z_]+\.[a-z_]+\.v1$", "RPC IDs");
+        Convention(check, GroupedConstants(typeof(SorceryRpcIds)), @"^reddeq\.utilitysorcery\.rpc\.[a-z_]+\.[a-z_]+\.v[1-9][0-9]*$", "RPC IDs");
         Convention(check, GroupedConstants(typeof(SorceryZdoKeys)), @"^reddeq\.utilitysorcery\.zdo\.[a-z_]+\.[a-z_]+(?:\.v1)?$", "ZDO keys");
         Convention(check, Constants(typeof(SorcerySaveKeys)), @"^reddeq\.utilitysorcery\.save\.[a-z_]+$", "player save keys");
         Convention(check, Constants(typeof(SorceryAudioIds)), "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$", "audio registry IDs");

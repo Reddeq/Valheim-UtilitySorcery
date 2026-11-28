@@ -10,7 +10,7 @@
 | StatusEffect ID | `ReddeqUS_SE_PascalCase` | `ReddeqUS_SE_OffensiveShift` |
 | Ability ID | `lowercase_snake_case` | `telekinesis` |
 | Modifier ID | `lowerCamelCase` | `airShift` |
-| RPC | `reddeq.utilitysorcery.rpc.<feature>.<action>.v1` | `reddeq.utilitysorcery.rpc.shift.effects.v1` |
+| RPC | `reddeq.utilitysorcery.rpc.<feature>.<action>.v<N>` | `reddeq.utilitysorcery.rpc.shift.effects.v1` |
 | ZDO | `reddeq.utilitysorcery.zdo.<feature>.<field>` | `reddeq.utilitysorcery.zdo.runic_bear.cooldown` |
 | Player custom data | `reddeq.utilitysorcery.save.<domain>` | `reddeq.utilitysorcery.save.progression` |
 | Skill ID | `reddeq.utilitysorcery.skill.<skill>` | `reddeq.utilitysorcery.skill.shift` |
@@ -19,7 +19,7 @@
 | Audio registry ID | `lowercase_snake_case` | `telekinesis_loop` |
 | Asset filename | `lowercase_snake_case.ext` | `active_defensive_shift.png` |
 
-У RPC версия обозначает схему сообщения: при несовместимом изменении менять её осознанно. Для простых ZDO-полей версия не нужна; бинарное состояние каменного кольца — `ring_state.v1`. Версии Player JSON хранятся внутри документов: прогрессия v6; ключ сохранения не содержит версию.
+У RPC версия обозначает схему сообщения: N — положительное целое число без ведущих нулей (v1, v2, v3 и далее); при несовместимом изменении менять её осознанно. Версии запроса и ответа могут отличаться. Для простых ZDO-полей версия не нужна; бинарное состояние каменного кольца — `ring_state.v1`. Версии Player JSON хранятся внутри документов: прогрессия v6; ключ сохранения не содержит версию.
 
 ## Авторитетные определения
 
