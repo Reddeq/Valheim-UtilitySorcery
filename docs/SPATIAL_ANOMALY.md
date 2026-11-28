@@ -7,6 +7,7 @@
 - The invariant is `anomalyPosition = playerPosition + offset`. Every successful Shift subtracts the exact committed displacement from the offset, so Shift does not carry the anomaly.
 - Capture requires at least one successful Shift, proximity within 3 m, aim and normal unobstructed interaction. It does not require Clairvoyance. A 60-second deadline starts when the bond forms and cannot be renewed by shifting or leaving range. A native portal/cutscene cancels the private encounter; a failed/expired encounter gives no reward.
 - Existing reward catalog, receipt deduplication and absorption ceremony are reused, with violet energy and afterimages for spatial anomalies.
+- Both anomaly types use the existing 100 m detector radius, distance-driven audio ping and Mark pulse, with the shared Both/Visual/Audio/Off preference. Spatial detection does not require Clairvoyance, and uses the current linked position after each Shift.
 - Network protocol v2: update the server and participating clients together. The server owns the ticket, binding deadline and relative offset; Shift is owner-executed and reported with bounded origin/destination and an ordinal, subject to position checks. This is validation of normal mod gameplay, not an anti-cheat guarantee against a modified client.
 - Debug commands (DebugMode and administrator rights): `sorcery anomaly spawn spatial`, `sorcery anomaly spawn hidden`, `sorcery anomaly status`, `sorcery anomaly clear`.
 

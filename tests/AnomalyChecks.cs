@@ -98,6 +98,14 @@ internal static class AnomalyChecks
             && AnomalyPlayerEchoes.Spread(1f,1f)>.7f
             && AnomalyPlayerEchoes.Spread(1f,1f)<=1.2f,
             "player shadows expand within a bounded local radius without moving the real character");
+        check(AnomalyDetector.Active(AnomalyDetectorMode.Both,70f,true,false)
+            && AnomalyDetector.Active(AnomalyDetectorMode.Visual,8f,true,false)
+            && AnomalyDetector.Active(AnomalyDetectorMode.Audio,100f,true,false)
+            && !AnomalyDetector.Active(AnomalyDetectorMode.Both,100.01f,true,false)
+            && !AnomalyDetector.Active(AnomalyDetectorMode.Off,8f,true,false)
+            && !AnomalyDetector.Active(AnomalyDetectorMode.Both,8f,false,false)
+            && !AnomalyDetector.Active(AnomalyDetectorMode.Both,8f,true,true),
+            "shared anomaly detector respects distance, channels, discovery and suppression regardless of type");
         var mode = AnomalyDetector.Mode(0);
         check(AnomalyDetector.Visual(mode) && AnomalyDetector.Audio(mode), "detector defaults to both channels");
         mode = AnomalyDetector.Next(mode);

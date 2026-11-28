@@ -13,6 +13,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
         internal static bool Visual(AnomalyDetectorMode mode) => mode == AnomalyDetectorMode.Both || mode == AnomalyDetectorMode.Visual;
         internal static bool Audio(AnomalyDetectorMode mode) => mode == AnomalyDetectorMode.Both || mode == AnomalyDetectorMode.Audio;
         internal const float Radius = 100f;
+        internal static bool Active(AnomalyDetectorMode mode,float distance,bool announced,bool suppressed) =>
+            announced && !suppressed && mode!=AnomalyDetectorMode.Off && distance>=0f && distance<=Radius;
         internal static float Interval(float distance)
         {
             float t = Math.Max(0f, Math.Min(1f, distance / Radius));

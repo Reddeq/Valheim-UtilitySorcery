@@ -122,7 +122,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private void TryBindSpatial(Player player,Vector3 origin,float now)
         {
             if(!link.TryBind(position,origin,now))return;
-            flashAt=now;Play("anomaly_discovered");
+            flashAt=now;
+            if(AnomalyDetector.Audio(detectorMode))Play("anomaly_discovered");
             network.RequestBind(player,ticket,origin);
             log.LogInfo("[AnomalySpatial] Linked for 60 seconds.");
         }
@@ -205,7 +206,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if (confirmed && !announced)
             {
                 announced = true; flashAt = now;
-                if (kind==AnomalyKind.Hidden && AnomalyDetector.Audio(detectorMode)) Play("anomaly_discovered");
+                if (AnomalyDetector.Audio(detectorMode)) Play("anomaly_discovered");
                 pulsePhase = 0f;
                 log.LogInfo("Private "+kind+" anomaly spawned at " + position);
             }
@@ -229,10 +230,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
             else
             {
                 spatialVisual.Hide();
-                TickDetector(player);
                 visual.Tick(position, confirmed && sight && absorption?.Running != true,
                     Vector3.Distance(player.transform.position, position));
             }
+            // Both types use one distance-driven phase and the same user
+            // preferences. Spatial movement has already updated its position.
+            TickDetector(player);
             if (claiming)
             {
                 if (now >= claimUntil) claiming = false;
@@ -244,11 +247,19 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             absorption?.LateTick(owner);
         }
+        private float DetectorDistance(Player player) =>
+            Vector3.Distance(player.transform.position,
+                kind==AnomalyKind.Spatial && link.Bound ? link.Position(player.transform.position) : position);
+
+        private bool DetectorActive(Player player,float distance) =>
+            AnomalyDetector.Active(detectorMode,distance,announced && ticket!=null,
+                claiming || absorption?.Running==true || player.IsTeleporting() || player.InCutscene()
+                || (kind==AnomalyKind.Spatial && link.Expired(Time.realtimeSinceStartup)));
+
         private void TickDetector(Player player)
         {
-            float distance = Vector3.Distance(player.transform.position, position);
-            if (!announced || claiming || distance > AnomalyDetector.Radius || player.IsTeleporting()
-                || player.InCutscene() || detectorMode == AnomalyDetectorMode.Off)
+            float distance = DetectorDistance(player);
+            if (!DetectorActive(player,distance))
             {
                 pulsePhase = 0f;
                 if (detectorSound && detectorSound.isPlaying) detectorSound.Stop();
@@ -297,16 +308,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if (!c || player != c.owner || !Valid(player)) return 1f;
             // Receiving energy lights the Mark independently of the detector preference.
             if (c.absorption?.Running == true) return c.absorption.MarkGlow;
-            if (!c.announced || c.ticket == null) return 1f;
-            if(c.kind==AnomalyKind.Spatial)
-            {
-                if(!c.link.Bound)return 1f;
-                float f=Mathf.Clamp01(1f-(Time.realtimeSinceStartup-c.flashAt)/.7f);
-                return 1f+2.5f*f*f;
-            }
-            if (!AnomalyDetector.Visual(c.detectorMode)) return 1f;
-            float distance = Vector3.Distance(player.transform.position, c.position);
-            if (distance > AnomalyDetector.Radius || c.claiming || player.IsTeleporting() || player.InCutscene()) return 1f;
+            float distance=c.DetectorDistance(player);
+            if (!AnomalyDetector.Visual(c.detectorMode) || !c.DetectorActive(player,distance)) return 1f;
             float proximity = 1f - Mathf.Clamp01(distance / AnomalyDetector.Radius);
             // Smooth pulse, independent of the selected rune/ability.
             float pulse = .5f + .5f * Mathf.Cos(c.pulsePhase * Mathf.PI * 2f);
