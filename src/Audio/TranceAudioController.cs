@@ -22,6 +22,7 @@ namespace ReddeqsUtilitySorcery.Audio
         private ConfigEntry<bool> humEnabled;
         private ConfigEntry<float> humVolume, humRadius, humWorldGain, humMusicGain;
         private float anomalyBlend, humBlend;
+        private float nonAnomalyWorldGain=1f, nonAnomalyMusicGain=1f;
         private ConfigEntry<bool> ambientEnabled, clairvoyanceAudioEnabled;
         private ConfigEntry<float> clairvoyanceMusic, clairvoyanceWhisper, clairvoyanceTransition;
         private GainFade whisperFade = new GainFade(0f), musicFade = new GainFade(1f);
@@ -136,7 +137,7 @@ namespace ReddeqsUtilitySorcery.Audio
             if (shouldPlay && !source.isPlaying) { source.volume = 0; source.Play(); }
             var dt = Time.unscaledDeltaTime;
             var whisperGain = whisperFade.Tick(whisperTarget, duration, dt);
-            bool absorbing=false;
+            float proximity=AnomalyManager.AudioProximity(player,humRadius.Value,out bool absorbing);
             bool canHum=anomalyHum && anomalyHum.clip && humEnabled.Value && humVolume.Value>0f
                 && nativeGain>0f && !player.IsTeleporting() && !player.InCutscene()
                 && !trance && !OdinAwakeningEncounter.IsEncounterActive;
@@ -144,17 +145,8 @@ namespace ReddeqsUtilitySorcery.Audio
             // never silence the world in exchange for an inaudible hum.
             if(canHum && audio && audio.m_masterMixer && audio.m_masterMixer.GetFloat("GuiVol",out var guiDb)
                 && guiDb<=-80f)canHum=false;
-            float proximity=canHum?AnomalyManager.AudioProximity(player,humRadius.Value,out absorbing):0f;
-            if(canHum)
-            {
-                anomalyBlend=AnomalyAudioMix.Follow(anomalyBlend,proximity,.55f,2.5f,dt);
-                humBlend=AnomalyAudioMix.Follow(humBlend,absorbing?0f:proximity,.55f,absorbing ? .4f : 1.25f,dt);
-            }
-            else
-            {
-                anomalyBlend=AnomalyAudioMix.Follow(anomalyBlend,0f,.55f,2.5f,dt);
-                humBlend=AnomalyAudioMix.Follow(humBlend,0f,.55f,.4f,dt);
-            }
+            anomalyBlend=AnomalyAudioMix.FocusBlend(anomalyBlend,canHum?proximity:0f,absorbing,dt,2.5f);
+            humBlend=AnomalyAudioMix.FocusBlend(humBlend,canHum?proximity:0f,absorbing,dt,canHum?1.25f:.4f);
             if(anomalyHum)
             {
                 if(humBlend>0f && !anomalyHum.isPlaying){anomalyHum.volume=0f;anomalyHum.Play();}
@@ -165,10 +157,11 @@ namespace ReddeqsUtilitySorcery.Audio
             // One owner for both mixer gains. Never stack independent gain
             // writers: choose the stronger attenuation while modes overlap.
             worldBlend = Mathf.MoveTowards(worldBlend, trance || OdinRitual.Atmosphere ? 1f : 0f, Time.unscaledDeltaTime / transitionSeconds.Value);
-            float tranceWorld=Mathf.Lerp(1f,worldVolume.Value,Mathf.SmoothStep(0f,1f,worldBlend));
-            DuckWorld(audio ? audio.m_masterMixer : null, AnomalyAudioMix.Combined(tranceWorld,humWorldGain.Value,anomalyBlend));
+            nonAnomalyWorldGain=Mathf.Lerp(1f,worldVolume.Value,Mathf.SmoothStep(0f,1f,worldBlend));
+            DuckWorld(audio ? audio.m_masterMixer : null, AnomalyAudioMix.Combined(nonAnomalyWorldGain,humWorldGain.Value,anomalyBlend));
             var musicGain = musicFade.Tick(MusicTarget(trance, awakening, musicVolume.Value, sight, clairvoyanceMusic.Value), duration, dt);
-            DuckMusic(AnomalyAudioMix.Combined(musicGain,humMusicGain.Value,anomalyBlend));
+            nonAnomalyMusicGain=musicGain;
+            DuckMusic(AnomalyAudioMix.Combined(nonAnomalyMusicGain,humMusicGain.Value,anomalyBlend));
             if (whisperGain <= 0f && !shouldPlay && source.isPlaying) source.Stop();
             if (sight && !trance && !awakening) wasClairvoyance = true;
             else if (trance || awakening || whisperGain <= 0f && musicGain >= 1f) wasClairvoyance = false;
@@ -269,6 +262,7 @@ namespace ReddeqsUtilitySorcery.Audio
             musicFade = new GainFade(1f);
             worldBlend = 0f;
             anomalyBlend=humBlend=0f;
+            nonAnomalyWorldGain=nonAnomalyMusicGain=1f;
             wasClairvoyance = false;
         }
 
@@ -299,6 +293,17 @@ namespace ReddeqsUtilitySorcery.Audio
                 && Mathf.Abs(MusicMan.m_masterMusicVolume - musicApplied) <= 0.000001f)
                 MusicMan.m_masterMusicVolume = musicBaseline;
             ownsMusic = false; musicOwner = null;
+        }
+        // Called synchronously before sending the interaction claim and again
+        // before the absorption riser. No release tail or dependence on the
+        // next LateUpdate; preserve unrelated trance/Clairvoyance gains.
+        internal void ReleaseAnomalyFocus()
+        {
+            if(anomalyBlend<=0f && humBlend<=0f)return;
+            anomalyBlend=humBlend=0f;StopHum();
+            var audio=AudioMan.instance;
+            DuckWorld(audio?audio.m_masterMixer:null,nonAnomalyWorldGain);
+            DuckMusic(nonAnomalyMusicGain);
         }
         private void StopHum()
         {

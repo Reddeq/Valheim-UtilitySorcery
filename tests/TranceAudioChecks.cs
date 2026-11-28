@@ -20,7 +20,12 @@ internal static class TranceAudioChecks
         check(AnomalyAudioMix.Follow(0f,1f,.55f,2.5f,.55f)==1f
             && AnomalyAudioMix.Follow(1f,0f,.55f,2.5f,2.5f)==0f
             && Math.Abs(AnomalyAudioMix.Follow(1f,0f,.55f,2.5f,1.25f)-.5f)<.00001f,
-            "distance changes and post-departure recovery use bounded continuous gains");
+            "ordinary distance changes use bounded continuous gains");
+        check(AnomalyAudioMix.FocusBlend(1f,0f,true,0f,2.5f)==0f
+            && AnomalyAudioMix.FocusBlend(.8f,1f,true,0f,1.25f)==0f
+            && AnomalyAudioMix.Combined(1f,.025f,AnomalyAudioMix.FocusBlend(1f,0f,true,0f,2.5f))==1f
+            && AnomalyAudioMix.FocusBlend(1f,0f,false,.5f,2.5f)>.7f,
+            "interaction clears hum and anomaly ducking immediately even with zero frame time; ordinary retreat still fades");
         check(TranceAudioController.MusicTarget(false, true, 0.2f) == 0f
             && TranceAudioController.MusicTarget(true, true, 0.2f) == 0f
             && TranceAudioController.MusicTarget(true, false, 0.2f) == 0.2f

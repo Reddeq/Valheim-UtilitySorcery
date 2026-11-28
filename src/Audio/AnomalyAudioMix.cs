@@ -16,6 +16,8 @@ namespace ReddeqsUtilitySorcery.Audio
             float step=Math.Max(0f,dt)/Math.Max(.001f,target>current?attack:release);
             return current<target?Math.Min(target,current+step):Math.Max(target,current-step);
         }
+        internal static float FocusBlend(float current,float target,bool absorbing,float dt,float release)
+            => absorbing?0f:Follow(current,target,.55f,release,dt);
         internal static float Combined(float existing,float retained,float blend)
             => Math.Min(existing,1f-(1f-retained)*Math.Max(0f,Math.Min(1f,blend)));
     }

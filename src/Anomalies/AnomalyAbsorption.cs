@@ -33,9 +33,6 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private double departureDsp;
         private bool struck, leaving, departed;
         internal bool Running {get;private set;}
-        // Keep the outside world quiet until the actual departure impact,
-        // not until the longer dust and reverb tail has finished.
-        internal bool AudioFocus => Running && !departed;
         internal float MarkGlow
         {
             get

@@ -253,10 +253,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
             var c=Current;
             if(!c || player!=c.owner || !Valid(player) || player.IsTeleporting()
                 || player.InCutscene() || OdinAwakeningEncounter.IsEncounterActive)return 0f;
-            if(c.absorption?.Running==true)
+            // Interaction (including a pending server receipt) immediately
+            // hands over the soundscape to the absorption sequence.
+            if(c.claiming || c.absorption?.Running==true)
             {
-                absorbing=c.absorption.AudioFocus;
-                return absorbing?1f:0f;
+                absorbing=true;
+                return 0f;
             }
             if(!c.confirmed || c.ticket==null || (c.kind==AnomalyKind.Spatial
                 && c.link.Expired(Time.realtimeSinceStartup)))return 0f;
@@ -356,10 +358,16 @@ namespace ReddeqsUtilitySorcery.Anomalies
             var c = Current;
             if (!c || !c.CanInteract(player)) return false;
             c.claiming = c.requestedClaim = true; c.claimUntil = Time.realtimeSinceStartup + 6f;
+            c.ReleaseAnomalyAudio();
             c.nextClaim = Time.realtimeSinceStartup + 1f;
             if(c.kind==AnomalyKind.Hidden)c.PublishSight(player, true);
             c.network.RequestClaim(player, c.ticket);
             return true;
+        }
+        private void ReleaseAnomalyAudio()
+        {
+            try { GetComponent<TranceAudioController>()?.ReleaseAnomalyFocus(); }
+            catch(Exception e){log?.LogWarning("[AnomalyAudio] Immediate release failed: "+e.Message);}
         }
         private void OnReward(string id, int seed)
         {
@@ -372,6 +380,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 Reset();
                 // Reward is already persisted. The local ceremony is purely
                 // cosmetic and cannot duplicate or roll back the receipt.
+                ReleaseAnomalyAudio();
                 absorption.Begin(owner, point, soundVolume.Value,spatial);
                 string text;
                 if (reward.Kind == AnomalyRewardKind.Knowledge)
