@@ -159,8 +159,26 @@ internal static class InternalIdentifierChecks
             && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.MarkAbilityReaction, "ActiveColor")) == ConfigApplyTiming.NextAction
             && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.RunicDeerVisual, "ParticleIntensity")) == ConfigApplyTiming.Immediate,
             "reaction timing and local visual reload policies survive renamed definitions");
-        var example = ConfigReloadValidation.Parse(File.ReadAllText(Path.Combine(root, "docs", "config_example.cfg")), config, _ => true);
-        check(example.Count == Regex.Matches(File.ReadAllText(Path.Combine(root, "docs", "config_example.cfg")), @"(?m)^\w+\s*=").Count && example.All(pair => pair.Value.Equals(config[pair.Key].DefaultValue)),
-            "portable cfg example parses through the real preflight and contains only current defaults");
+        var exampleText = File.ReadAllText(Path.Combine(root, "docs", "config_example.cfg"));
+        var example = ConfigReloadValidation.Parse(exampleText, config, _ => true);
+        var section = "";
+        var missing = new List<string>();
+        foreach (var raw in File.ReadLines(Path.Combine(root, "docs", "config_example.cfg")))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal)) continue;
+            if (line.StartsWith("[", StringComparison.Ordinal))
+            {
+                section = line.Substring(1, line.Length - 2);
+                continue;
+            }
+            var key = new ConfigDefinition(section, line.Substring(0, line.IndexOf('=')).Trim());
+            if (!example.ContainsKey(key)) missing.Add(key.ToString());
+        }
+        check(missing.Count == 0 && example.Count == Regex.Matches(exampleText, @"(?m)^\w+\s*=").Count,
+            "portable cfg example parses through the real preflight: " + string.Join(", ", missing));
+        var mismatched = example.Where(pair => !pair.Value.Equals(config[pair.Key].DefaultValue))
+            .Select(pair => pair.Key + ": example=" + pair.Value + ", default=" + config[pair.Key].DefaultValue).ToArray();
+        check(mismatched.Length == 0, "portable cfg example contains only current defaults: " + string.Join("; ", mismatched));
     }
 }
