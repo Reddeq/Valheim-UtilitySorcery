@@ -57,6 +57,8 @@ namespace ReddeqsUtilitySorcery.Core
             public const string Recall = "recall.png";
             public const string QuickThrow = "quick_throw.png";
             public const string Suspension = "suspension.png";
+            public const string Push = "push.png";
+            public const string Pull = "pull.png";
             public const string AirShift = "air_shift.png";
             public const string ActiveDefensiveShift = "active_defensive_shift.png";
             public const string PassiveDefensiveShift = "passive_defensive_shift.png";
@@ -71,6 +73,8 @@ namespace ReddeqsUtilitySorcery.Core
                 case ModifierIds.Recall: return Modifiers.Recall;
                 case ModifierIds.QuickThrow: return Modifiers.QuickThrow;
                 case ModifierIds.Suspension: return Modifiers.Suspension;
+                case ModifierIds.Push: return Modifiers.Push;
+                case ModifierIds.Pull: return Modifiers.Pull;
                 case ModifierIds.AirShift: return Modifiers.AirShift;
                 case ModifierIds.ActiveDefensiveShift: return Modifiers.ActiveDefensiveShift;
                 case ModifierIds.PassiveDefensiveShift: return Modifiers.PassiveDefensiveShift;

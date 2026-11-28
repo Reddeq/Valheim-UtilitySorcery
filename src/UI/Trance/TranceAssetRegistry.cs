@@ -25,7 +25,7 @@ namespace ReddeqsUtilitySorcery.UI
         internal Sprite Modifier(string ability, string id)
         {
             var sprite = Get("modifiers/" + Safe(ability) + "/" + SorceryAssets.ModifierTextureFile(Safe(id)));
-            if (!sprite && (id == ModifierIds.Impulse || id == ModifierIds.Recall||id==ModifierIds.QuickThrow||id==ModifierIds.Suspension) && missingModifiers.Add(id))
+            if (!sprite && (id == ModifierIds.Impulse || id == ModifierIds.Recall||id==ModifierIds.QuickThrow||id==ModifierIds.Suspension || id==ModifierIds.Push || id==ModifierIds.Pull) && missingModifiers.Add(id))
                 log.LogError(id + " icon unavailable in both external assets and embedded resources.");
             return sprite ? sprite : Get("modifiers/unknown.png");
         }
