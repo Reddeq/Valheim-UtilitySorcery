@@ -143,7 +143,7 @@ namespace ReddeqsUtilitySorcery.Progression
             if (flash) flash.color = new Color(0.82f, 0.94f, 1f, 0.9f * Mathf.Clamp01(flashTime / 0.7f));
             if (testPath && !TestAllowed())
             { testPath = false; CancelEncounter(); }
-            if (!testPath && awakening.IsAwakened(player))
+            if (!testPath && !awakening.NeedsOdinEncounter(player))
             {
                 if (ritual?.Approaching == true) ritual.Cancel();
                 ClearActor();
@@ -187,7 +187,10 @@ namespace ReddeqsUtilitySorcery.Progression
             retry = Mathf.Max(0, retry - dt);
             if (journey.Phase == OdinAwakeningPhase.Waiting)
             {
-                if (!testPath && activeSeconds < config.AwakeningDelaySeconds.Value) return;
+                // An already awakened legacy character has already passed
+                // initiation. Offer the guide at the next safe opportunity.
+                if (!testPath && !awakening.IsAwakened(player)
+                    && activeSeconds < config.AwakeningDelaySeconds.Value) return;
                 if (!hasCircle && circles.TryTake(player, out var found, out var destination))
                 {
                     if (!found) { if (testPath) log.LogInfo("Private Odin test: no eligible StoneCircle found; retrying."); retry = 30f; return; }
@@ -461,7 +464,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private bool CanInteract(Player player)
         {
             if (ritual?.Running == true || owner != player || !Ready(player) || journey?.Phase != OdinAwakeningPhase.Odin
-                || !actor || (!testPath && awakening.IsAwakened(player)) || (testPath && !TestAllowed()) || !GameCamera.instance) return false;
+                || !actor || (!testPath && !awakening.NeedsOdinEncounter(player)) || (testPath && !TestAllowed()) || !GameCamera.instance) return false;
             var target = ceremonialCenter + Vector3.up * 1.1f;
             var camera = GameCamera.instance.transform;
             var delta = target - camera.position;
@@ -506,18 +509,20 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         private bool CommitAwakening(Player player)
         {
-            // A replay never grants another Mark or slot; old characters can receive the missing new gift.
-            if (!journey.TryTouchOdin(() => CompleteGrant(testPath, awakening.IsAwakened(player),
+            // A normal legacy encounter and a fresh awakening both use the
+            // same atomic transaction. A completed debug replay stays cosmetic.
+            bool pending = awakening.NeedsOdinEncounter(player);
+            if (!journey.TryTouchOdin(() => CompleteGrant(testPath, !pending,
                 () => awakening.CompleteOdinAwakening(player)))) return false;
             bool replay = testPath;
-            if (replay) awakening.GrantMissingClairvoyance(player);
+            if (replay && !pending) awakening.GrantMissingClairvoyance(player);
             if (!testPath) SaveTime();
             testPath = false;
             return true;
         }
 
-        internal static bool CompleteGrant(bool replay, bool awakened, Func<bool> grant) =>
-            awakened ? replay : grant != null && grant();
+        internal static bool CompleteGrant(bool replay, bool completed, Func<bool> grant) =>
+            completed ? replay : grant != null && grant();
 
         private void EnsureOverlay()
         {
@@ -554,7 +559,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private void ResetCharacter()
         {
             ritual?.Cancel(); pendingTutorial = false; ritualPillars.Clear();
-            if (owner && !testPath && !awakening.IsAwakened(owner)) SaveTime();
+            if (owner && !testPath && awakening.NeedsOdinEncounter(owner)) SaveTime();
             if (owner) OdinNativeTutorial.ClearPending();
             circles?.Cancel(); hasCircle = false; excluded.Clear(); exclusionUntil = 0;
             ClearActor();

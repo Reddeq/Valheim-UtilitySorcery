@@ -169,16 +169,46 @@ internal static class OdinEncounterChecks
         int grants = 0;
         bool Grant() { grants++; return true; }
         check(OdinAwakeningEncounter.CompleteGrant(true, true, Grant) && grants == 0,
-            "awakened test replay never calls the permanent grant");
+            "completed test replay never calls the permanent grant");
         check(!OdinAwakeningEncounter.CompleteGrant(false, true, Grant) && grants == 0,
-            "normal encounter cannot repeat awakening");
+            "normal encounter cannot repeat completed Odin grant");
         check(OdinAwakeningEncounter.CompleteGrant(true, false, Grant) && grants == 1,
             "fresh character test uses the real grant");
-        check(OdinCircleNetwork.AllowsQuery(true, true, true)
-            && !OdinCircleNetwork.AllowsQuery(true, false, true)
-            && !OdinCircleNetwork.AllowsQuery(false, true, false)
-            && OdinCircleNetwork.AllowsQuery(false, false, false),
-            "circle query allows authorized replay only and preserves ordinary awakening eligibility");
+        check(OdinCircleNetwork.AllowsQuery(true, false, true, true)
+            && !OdinCircleNetwork.AllowsQuery(true, false, false, true)
+            && !OdinCircleNetwork.AllowsQuery(false, true, true, false)
+            && OdinCircleNetwork.AllowsQuery(false, false, false, false)
+            && OdinCircleNetwork.AllowsQuery(true, true, false, false),
+            "circle queries admit pending legacy encounters without debug permissions; completed replays still require authorization");
+        var legacy = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
+        SorceryProgression.FirstAwakening(legacy);
+        SorceryProgression.Learn(legacy, ReddeqsUtilitySorcery.Core.AbilityIds.Shift);
+        SorceryProgression.Assign(legacy, 1, ReddeqsUtilitySorcery.Core.AbilityIds.Shift);
+        legacy.capacityUpgrades = 3; legacy.regenUpgrades = 2; legacy.fragments = 19;
+        legacy.MarkVisible = false;
+        // Exact old serialized shape: the encounter receipt did not exist.
+        string old = SorceryDataCodec.Serialize(legacy).Replace("\"OdinEncounterCompleted\":false,", "")
+            .Replace(",\"OdinEncounterCompleted\":false", "");
+        legacy = SorceryDataCodec.Deserialize(old, out _);
+        check(SorceryProgression.NeedsOdinEncounter(legacy) && SorceryProgression.HasPermanentMark(legacy)
+            && SorceryProgression.AwakenFromOdin(legacy)
+            && legacy.OdinEncounterCompleted && legacy.slots.Count == 1
+            && legacy.slots[0].abilityId == ReddeqsUtilitySorcery.Core.AbilityIds.Shift
+            && SorceryProgression.FindAbility(legacy, ReddeqsUtilitySorcery.Core.AbilityIds.Clairvoyance) != null
+            && legacy.capacityUpgrades == 3 && legacy.regenUpgrades == 2 && legacy.fragments == 19 && legacy.MarkVisible == false,
+            "legacy Mark receives the Odin gift once without changing occupied slots, upgrades or preferences");
+        legacy = SorceryDataCodec.Copy(legacy);
+        check(!SorceryProgression.NeedsOdinEncounter(legacy) && !SorceryProgression.AwakenFromOdin(legacy)
+            && legacy.OdinEncounterCompleted,
+            "Odin encounter receipt survives serialization and prevents duplicate grants");
+        var alreadyKnows = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
+        SorceryProgression.FirstAwakening(alreadyKnows);
+        SorceryProgression.GrantClairvoyance(alreadyKnows);
+        check(SorceryProgression.AwakenFromOdin(alreadyKnows) && alreadyKnows.OdinEncounterCompleted
+            && alreadyKnows.learnedAbilities.Count == 1 && alreadyKnows.slots.Count == 1,
+            "legacy character with Clairvoyance still completes the encounter without a duplicate ability");
+        check(SorceryProgression.ResetAwakening(legacy) && SorceryProgression.NeedsOdinEncounter(legacy),
+            "explicit progression reset clears encounter receipt too");
         using var module = ModuleDefinition.ReadModule(typeof(OdinAwakeningJourney).Assembly.Location);
         var networkCalls = module.GetTypes().Where(t => t.FullName.Contains("OdinCircleNetwork"))
             .SelectMany(t => t.Methods).Where(m => m.HasBody)

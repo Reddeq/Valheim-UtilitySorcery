@@ -58,6 +58,7 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             if (data == null || data.version != PlayerSorceryData.CurrentVersion) return false;
             data.initiated = data.FirstAwakeningCompleted = data.TranceUnlocked = false;
+            data.OdinEncounterCompleted = false;
             data.highestUnlockedMarkTier = data.capacityUpgrades = data.regenUpgrades = 0;
             data.fragments = data.capacityFragmentsSpent = data.regenFragmentsSpent = data.slotFragmentsSpent = 0;
             data.anomaliesCompleted = 0;
@@ -82,16 +83,23 @@ namespace ReddeqsUtilitySorcery.Progression
             data.FirstAwakeningCompleted = true;
             return true;
         }
-        // The encounter is the caller; this transaction knows nothing about its presentation.
+        internal static bool NeedsOdinEncounter(PlayerSorceryData data) =>
+            data != null && data.version == PlayerSorceryData.CurrentVersion && !data.OdinEncounterCompleted;
+
+        // Both milestones commit in the same character-save transaction.
+        // Old awakened characters keep every existing slot, assignment, skill
+        // and upgrade; the encounter adds only the missing gift and receipt.
         internal static bool AwakenFromOdin(PlayerSorceryData data)
         {
-            if (data == null || HasPermanentMark(data) || !FirstAwakening(data)) return false;
-            GrantClairvoyance(data);
+            if (!NeedsOdinEncounter(data)) return false;
+            if (!HasPermanentMark(data) && !FirstAwakening(data)) return false;
+            if (FindAbility(data, AbilityIds.Clairvoyance) == null && !GrantClairvoyance(data)) return false;
+            data.OdinEncounterCompleted = true;
             return true;
         }
 
-        // Old awakened characters may receive the new gift on a debug replay
-        // without repeating the permanent Mark grant or overwriting equipment.
+        // Only a missing ability is granted. Existing learned state and
+        // occupied slots are untouched, including a completely full loadout.
         internal static bool GrantClairvoyance(PlayerSorceryData data)
         {
             if (!HasPermanentMark(data) || !Learn(data, AbilityIds.Clairvoyance)) return false;

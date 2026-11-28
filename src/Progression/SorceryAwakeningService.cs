@@ -19,6 +19,9 @@ namespace ReddeqsUtilitySorcery.Progression
             persistence.Changed += Recalculate;
         }
         internal bool IsAwakened(Player player) => persistence.IsAwakened(player);
+        internal bool NeedsOdinEncounter(Player player) => persistence.NeedsOdinEncounter(player);
+        internal static bool IsPublishedOdinPending(ZDO character) => character != null
+            && character.GetBool(SorceryZdoKeys.SorcerersMark.OdinEncounterPending, false);
         // Only the encounter controller may call this after its final interaction.
         // No RPC or console command exposes the grant.
         internal bool CompleteOdinAwakening(Player player) =>
@@ -42,6 +45,9 @@ namespace ReddeqsUtilitySorcery.Progression
             var zdo = player.GetComponent<ZNetView>().GetZDO();
             var awakened = IsAwakened(player);
             var visible = IsMarkVisible(player);
+            var pending = NeedsOdinEncounter(player);
+            if (zdo.GetBool(SorceryZdoKeys.SorcerersMark.OdinEncounterPending, false) != pending)
+                zdo.Set(SorceryZdoKeys.SorcerersMark.OdinEncounterPending, pending);
             if (zdo.GetBool(SorceryZdoKeys.SorcerersMark.Awakened, false) != awakened)
                 zdo.Set(SorceryZdoKeys.SorcerersMark.Awakened, awakened);
             if (zdo.GetBool(SorceryZdoKeys.SorcerersMark.Visible, true) != visible)

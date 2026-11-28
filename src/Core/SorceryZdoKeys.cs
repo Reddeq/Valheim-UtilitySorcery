@@ -73,6 +73,7 @@ namespace ReddeqsUtilitySorcery.Core
         {
             public const string SelectedVisual = "reddeq.utilitysorcery.zdo.sorcerers_mark.selected_visual";
             public const string Awakened = "reddeq.utilitysorcery.zdo.sorcerers_mark.awakened";
+            public const string OdinEncounterPending = "reddeq.utilitysorcery.zdo.sorcerers_mark.odin_encounter_pending";
             public const string Visible = "reddeq.utilitysorcery.zdo.sorcerers_mark.visible";
         }
     }

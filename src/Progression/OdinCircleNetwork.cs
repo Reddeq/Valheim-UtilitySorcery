@@ -56,7 +56,8 @@ namespace ReddeqsUtilitySorcery.Progression
             {
                 // Host already owns the actual character and registry. Avoid
                 // depending on a self-peer/character ZDO routing entry.
-                if (testPath && !config.DebugMode.Value || !testPath && SorceryAwakeningService.Current.IsAwakened(player))
+                if (testPath && !config.DebugMode.Value || !testPath
+                    && SorceryAwakeningService.Current?.NeedsOdinEncounter(player) != true)
                 { Cancel(); return false; }
                 resultFound = FindCircle(player.transform.position, excluded, out result, testPath);
                 resultReady = true; pendingId = null; deadline = Time.realtimeSinceStartup + 30f;
@@ -92,7 +93,8 @@ namespace ReddeqsUtilitySorcery.Progression
                     ) return;
                 bool authorizedTest = testPath && config != null && config.DebugMode.Value
                     && (host || Jotunn.ZNetExtension.IsAdmin(ZNet.instance, sender));
-                if (!AllowsQuery(SorceryAwakeningService.IsPublishedAwakened(zdo), testPath, authorizedTest)) return;
+                if (!AllowsQuery(SorceryAwakeningService.IsPublishedAwakened(zdo),
+                    SorceryAwakeningService.IsPublishedOdinPending(zdo), testPath, authorizedTest)) return;
                 var excluded = new List<Vector3>();
                 for (int i = 0; i < count; i++)
                 { var p = packet.ReadVector3(); if (!OdinCircleSelection.Finite(p)) return; excluded.Add(p); }
@@ -104,8 +106,8 @@ namespace ReddeqsUtilitySorcery.Progression
             }
             catch (Exception e) { log?.LogWarning("Private Odin circle query failed: " + e.Message); }
         }
-        internal static bool AllowsQuery(bool awakened, bool testPath, bool authorizedTest) =>
-            testPath ? authorizedTest : !awakened;
+        internal static bool AllowsQuery(bool awakened, bool odinPending, bool testPath, bool authorizedTest) =>
+            testPath ? authorizedTest : !awakened || odinPending;
 
         private bool FindCircle(Vector3 origin, IReadOnlyList<Vector3> excluded, out Vector3 circle, bool testPath)
         {

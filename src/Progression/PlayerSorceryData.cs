@@ -26,6 +26,9 @@ namespace ReddeqsUtilitySorcery.Progression
         public bool TranceUnlocked;
         [DataMember]
         public bool FirstAwakeningCompleted;
+        // Additive v6 receipt: absent in pre-Odin character saves. The Mark
+        // and the personal encounter are independent permanent milestones.
+        [DataMember] public bool OdinEncounterCompleted;
         [DataMember]
         public List<LearnedModifierState> learnedModifiers = new List<LearnedModifierState>();
         [DataMember]
