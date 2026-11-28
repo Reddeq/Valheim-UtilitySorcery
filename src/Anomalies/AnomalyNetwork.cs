@@ -192,12 +192,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         if (state.Ticket != null)
                         { ReportDebug(sender, character, "Already has an active anomaly; clear it first."); return; }
                         if (!sites.TryFind(point, out var location))
-                        { ReportDebug(sender, character, "No safe site found 40-70 m away (80 m building exclusion)."); return; }
+                        { ReportDebug(sender, character, "No safe site 40-70 m away: " + sites.LastSearchReport); return; }
                         state.Ticket = Guid.NewGuid().ToString("N"); state.Position = location;
                         state.HasSample = false;
                         Reply(sender, character, Spawn, state.Ticket, location);
                         ReportDebug(sender, character, "Hidden anomaly candidate: " + location.ToString("F1")
-                            + "; awaiting local terrain validation. Close console to search.");
+                            + "; awaiting local terrain validation. " + sites.LastSearchReport);
                     }
                     return;
                 }

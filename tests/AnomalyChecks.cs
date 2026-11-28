@@ -11,6 +11,18 @@ internal static class AnomalyChecks
         check(AnomalyNetwork.DebugAllowed(true, true) && !AnomalyNetwork.DebugAllowed(false, true)
             && !AnomalyNetwork.DebugAllowed(true, false) && !AnomalyNetwork.DebugAllowed(false, false),
             "anomaly debug commands require both debug mode and administrator permission");
+        check(AnomalySpawnService.IsNaturalPiece("RaspberryBush","$peRaspberryName",true)
+            && AnomalySpawnService.IsNaturalPiece("Pickable_Mushroom","custom",false)
+            && AnomalySpawnService.IsNaturalPiece("FirTree","$peFirName",false)
+            && AnomalySpawnService.IsNaturalPiece("ModdedTree","custom",true)
+            && !AnomalySpawnService.IsNaturalPiece("woodwall","$piece_woodwall",false),
+            "anomaly exclusion recognizes natural vegetation and plantable resource metadata");
+        check(!AnomalySpawnService.BlocksSite(true,true,0L)
+            && AnomalySpawnService.BlocksSite(true,true,123L)
+            && AnomalySpawnService.BlocksSite(true,false,0L)
+            && AnomalySpawnService.BlocksSite(true,false,123L)
+            && !AnomalySpawnService.BlocksSite(false,false,123L),
+            "wild plantable resources do not block anomalies; planted pieces, buildings and ruins still do");
         var mode = AnomalyDetector.Mode(0);
         check(AnomalyDetector.Visual(mode) && AnomalyDetector.Audio(mode), "detector defaults to both channels");
         mode = AnomalyDetector.Next(mode);
