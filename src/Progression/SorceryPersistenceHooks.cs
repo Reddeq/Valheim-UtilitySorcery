@@ -27,6 +27,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 __instance.m_customData.Remove(SorcerySaveKeys.ProgressionV4Backup);
                 __state.HadV5Backup = __instance.m_customData.TryGetValue(SorcerySaveKeys.ProgressionV5Backup, out __state.V5Backup);
                 __instance.m_customData.Remove(SorcerySaveKeys.ProgressionV5Backup);
+                __state.HadV6Backup = __instance.m_customData.TryGetValue(SorcerySaveKeys.ProgressionV6Backup, out __state.V6Backup);
+                __instance.m_customData.Remove(SorcerySaveKeys.ProgressionV6Backup);
                 __instance.m_customData.Remove(SorcerySaveKeys.Progression);
             }
             private static Exception Finalizer(Player __instance, PreviousData __state, Exception __exception)
@@ -42,6 +44,8 @@ namespace ReddeqsUtilitySorcery.Progression
                     __instance.m_customData[SorcerySaveKeys.ProgressionV4Backup] = __state.V4Backup;
                 if (__exception != null && __state != null && __state.HadV5Backup)
                     __instance.m_customData[SorcerySaveKeys.ProgressionV5Backup] = __state.V5Backup;
+                if (__exception != null && __state != null && __state.HadV6Backup)
+                    __instance.m_customData[SorcerySaveKeys.ProgressionV6Backup] = __state.V6Backup;
                 return __exception;
             }
         }
@@ -57,6 +61,8 @@ namespace ReddeqsUtilitySorcery.Progression
             internal string V4Backup;
             internal bool HadV5Backup;
             internal string V5Backup;
+            internal bool HadV6Backup;
+            internal string V6Backup;
         }
     }
 }

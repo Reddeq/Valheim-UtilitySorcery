@@ -80,12 +80,13 @@ namespace ReddeqsUtilitySorcery.Core
 
     public static class SorcerySaveKeys
     {
-        // Schema versions live in the serialized documents (progression v6).
+        // Schema versions live in the serialized documents (progression v7).
         public const string Progression = "reddeq.utilitysorcery.save.progression";
         public const string Concentration = "reddeq.utilitysorcery.save.concentration";
         public const string AwakeningTime = "reddeq.utilitysorcery.save.awakening_time";
         public const string ProgressionBackup = "reddeq.utilitysorcery.save.progression_backup";
         public const string ProgressionV4Backup = "reddeq.utilitysorcery.save.progression_backup_vfour";
         public const string ProgressionV5Backup = "reddeq.utilitysorcery.save.progression_backup_vfive";
+        public const string ProgressionV6Backup = "reddeq.utilitysorcery.save.progression_backup_vsix";
     }
 }

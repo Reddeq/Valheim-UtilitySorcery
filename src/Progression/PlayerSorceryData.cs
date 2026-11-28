@@ -7,7 +7,7 @@ namespace ReddeqsUtilitySorcery.Progression
     [Serializable, DataContract]
     public sealed class PlayerSorceryData
     {
-        public const int CurrentVersion = 6;
+        public const int CurrentVersion = 7;
         // Zero (also absent in older saves) enables both detector channels.
         [DataMember] public int anomalyDetectorMode;
         [DataMember] public int? perceptionCategories;

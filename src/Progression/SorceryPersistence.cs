@@ -44,6 +44,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 Validate(data);
                 if (data.version == 5) SorceryProgression.MigrateVersionFive(data);
                 Validate(data);
+                if (data.version == 6) SorceryProgression.MigrateVersionSix(data);
+                Validate(data);
             }
             catch (Exception exception)
             {
@@ -55,7 +57,7 @@ namespace ReddeqsUtilitySorcery.Progression
         }
         internal static void Validate(PlayerSorceryData data)
         {
-            if (data == null || data.version != 3 && data.version != 4 && data.version != 5 && data.version != PlayerSorceryData.CurrentVersion)
+            if (data == null || data.version != 3 && data.version != 4 && data.version != 5 && data.version != 6 && data.version != PlayerSorceryData.CurrentVersion)
                 throw new FormatException("Unsupported progression version.");
             if (data.version >= 4)
             {
@@ -148,8 +150,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (player.m_customData.TryGetValue(SorcerySaveKeys.Progression, out var original))
                 {
                     var originalVersion = SorceryDataCodec.Deserialize(original, out _).version;
-                    var backup = originalVersion == 5 ? SorcerySaveKeys.ProgressionV5Backup
-                        : originalVersion == 4 ? SorcerySaveKeys.ProgressionV4Backup : SorcerySaveKeys.ProgressionBackup;
+                    var backup = MigrationBackupKey(originalVersion);
                     if (originalVersion < PlayerSorceryData.CurrentVersion && !player.m_customData.ContainsKey(backup))
                         player.m_customData[backup] = original;
                 }
@@ -167,6 +168,10 @@ namespace ReddeqsUtilitySorcery.Progression
                 return false;
             }
         }
+        internal static string MigrationBackupKey(int originalVersion) =>
+            originalVersion == 6 ? SorcerySaveKeys.ProgressionV6Backup :
+            originalVersion == 5 ? SorcerySaveKeys.ProgressionV5Backup :
+            originalVersion == 4 ? SorcerySaveKeys.ProgressionV4Backup : SorcerySaveKeys.ProgressionBackup;
         private void NotifySelectionChanged(Player player)
         {
             // The save already committed. Cosmetic subscribers cannot turn it into a failed transaction.

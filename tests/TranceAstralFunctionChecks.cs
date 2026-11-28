@@ -66,12 +66,21 @@ internal static class TranceAstralFunctionChecks
             Calls(Method("SorceryUI", "ShowInfo"), "TranceInfoPanelView",
                 "End"),
             "rune picking does not pass through the text panel");
+        var nativeDive = Type("TranceNativeCameraDive");
         check(Calls(CloseWithFade(), "TranceExitDive", "Begin") &&
-            Calls(Method("TranceExitDive", "LateUpdate"), "TranceExitDive",
-                "RenderPreview") &&
-            Calls(Method("TrancePlayerFocus", "LateUpdate"), "Camera",
-                "Render"),
-            "transient world cameras enter and leave trance without a rune scene");
+            Calls(Method("TranceExitDive", "Initialize"), "TranceNativeCameraDive", ".ctor") &&
+            Calls(Method("TrancePlayerFocus", "Initialize"), "TranceNativeCameraDive", ".ctor") &&
+            Calls(Method("TranceExitDive", "Update"), "TranceNativeCameraDive", "Restore") &&
+            Calls(Method("TrancePlayerFocus", "Update"), "TranceNativeCameraDive", "Restore") &&
+            Calls(nativeDive.Methods.Single(m => m.IsConstructor), "Camera", "add_onPreCull") &&
+            Calls(nativeDive.Methods.Single(m => m.IsConstructor), "Camera", "add_onPostRender") &&
+            Calls(Method("TranceNativeCameraDive", "Dispose"), "Camera", "remove_onPreCull") &&
+            Calls(Method("TranceNativeCameraDive", "Dispose"), "Camera", "remove_onPostRender") &&
+            Calls(Method("TranceNativeCameraDive", "AfterRender"), "TranceNativeCameraDive", "Restore") &&
+            !new[] { Type("TranceExitDive"), Type("TrancePlayerFocus"), nativeDive }
+                .SelectMany(t => t.Methods).Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
+                .Any(i => i.Operand is MethodReference call && call.DeclaringType.Name == "Camera" && call.Name == "Render"),
+            "trance reuses native camera render callbacks and restores the pose without auxiliary rendering");
         check(!assembly.Types.Any(t => t.Name == "ResourceProgressionService") &&
             !ui.Methods.Any(m => m.Name == "Purchase") &&
             !Type("SorceryProgressionEconomy").Methods.Any(m => m.Name == "BuyModifier" || m.Name == "ModifierCost"),

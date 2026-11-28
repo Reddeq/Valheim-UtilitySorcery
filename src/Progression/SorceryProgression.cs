@@ -42,7 +42,16 @@ namespace ReddeqsUtilitySorcery.Progression
         public static void MigrateVersionFive(PlayerSorceryData data)
         {
             if (data.version != 5) return;
-            data.version = PlayerSorceryData.CurrentVersion;
+            data.version = 6;
+        }
+        public static void MigrateVersionSix(PlayerSorceryData data)
+        {
+            if (data.version != 6) return;
+            // Public Dream v6 and standalone development v6 share the
+            // common progression fields. Missing Odin receipt remains false;
+            // existing standalone receipts remain true. Never grant or reset
+            // currency, slots, abilities, skills, or active modifiers here.
+            data.version = 7;
         }
         public static bool HasPermanentMark(PlayerSorceryData data) => data?.FirstAwakeningCompleted == true;
         public static bool IsMarkVisible(PlayerSorceryData data) => HasPermanentMark(data) && (data.MarkVisible ?? true);

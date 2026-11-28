@@ -42,9 +42,50 @@ internal static class ZeroLevelProgressionChecks
         SorceryPersistence.Validate(legacy);
         SorceryProgression.MigrateVersionFour(legacy);
         SorceryProgression.MigrateVersionFive(legacy);
+        check(legacy.version == 6, "v5 migration preserves the historical version boundary");
+        SorceryProgression.MigrateVersionSix(legacy);
         SorceryPersistence.Validate(legacy);
         check(SorceryProgression.FindAbility(legacy,AbilityIds.Shift)!=null
             && SorceryProgression.ModifierLearned(legacy,AbilityIds.Shift,ModifierIds.AirShift),
             "Previously learned unlocks survive old save version conversion");
+
+        // A literal public-v6-style document contains removed Dream fields,
+        // which the current codec ignores without changing common progression.
+        var old = SorceryDataCodec.Copy(saved);
+        old.version = 6; old.fragments = 487; old.slotFragmentsSpent = 1050;
+        old.capacityFragmentsSpent = 42; old.regenFragmentsSpent = 17;
+        SorceryProgression.AddSlot(old); SorceryProgression.AddSlot(old);
+        SorceryProgression.Assign(old, 2, AbilityIds.Shift); old.activeSlot = 2;
+        SorceryProgression.SetParameter(old, AbilityIds.Shift, ModifierIds.AirShift, true);
+        old.MarkVisible = false;
+        string originalV6 = SorceryDataCodec.Serialize(old);
+        originalV6 = originalV6.Substring(0, originalV6.Length - 1)
+            + ",\"DreamAwakeningCompleted\":true,\"DreamEikthyrDefeated\":true,\"dreamRewardReceipts\":[\"0123456789abcdef0123456789abcdef\"]}";
+        var converted = SorceryDataCodec.Deserialize(originalV6, out _);
+        SorceryPersistence.Validate(converted);
+        SorceryProgression.MigrateVersionSix(converted);
+        SorceryPersistence.Validate(converted);
+        check(converted.version == 7 && converted.fragments == 487
+            && converted.capacityFragmentsSpent == 42 && converted.regenFragmentsSpent == 17
+            && converted.slotFragmentsSpent == 1050 && converted.capacityUpgrades == old.capacityUpgrades
+            && converted.regenUpgrades == old.regenUpgrades && converted.slots.Count == 3
+            && converted.activeSlot == 2 && SorceryProgression.Selected(converted) == AbilityIds.Shift
+            && SorceryProgression.Parameter(converted, AbilityIds.Shift, ModifierIds.AirShift)
+            && converted.MarkVisible == false && SorceryProgression.NeedsOdinEncounter(converted),
+            "public v6 preserves common progression and receives one new Odin encounter");
+        var migratedJson = SorceryDataCodec.Serialize(converted);
+        SorceryProgression.MigrateVersionSix(converted);
+        check(SorceryDataCodec.Serialize(converted) == migratedJson
+            && SorceryPersistence.MigrationBackupKey(6) == SorcerySaveKeys.ProgressionV6Backup,
+            "v6 migration is idempotent and uses a distinct original-payload backup key");
+        old.OdinEncounterCompleted = true; old.anomaliesCompleted = 12;
+        old.lastAnomalyReceipt = "0123456789abcdef0123456789abcdef";
+        old.perceptionCategories = 3; old.anomalyDetectorMode = 2;
+        SorceryProgression.MigrateVersionSix(old);
+        var standalone = SorceryDataCodec.Copy(old);
+        check(!SorceryProgression.NeedsOdinEncounter(standalone) && standalone.anomaliesCompleted == 12
+            && standalone.lastAnomalyReceipt == old.lastAnomalyReceipt && standalone.perceptionCategories == 3
+            && standalone.anomalyDetectorMode == 2,
+            "standalone v6 retains Odin receipt, anomaly progression and preferences");
     }
 }
