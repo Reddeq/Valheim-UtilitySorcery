@@ -103,7 +103,7 @@ internal static class OdinEncounterChecks
             "impact cue is independent of tail length, respects pitch and clamps to short clips");
         check(OdinSpectralPresence.EchoEnvelope(0f)==1f
             && OdinSpectralPresence.EchoEnvelope(.1f)<1f
-            && OdinSpectralPresence.EchoEnvelope(.5f)==0f, "spectral echoes fade rather than blink off");
+            && OdinSpectralPresence.EchoEnvelope(.5f)==0f, "spectral echoes fade rather than disappear abruptly");
         var boosted=OdinRitual.BoostCue(new[]{0f,.2f,-.2f,1f,-1f},1.35f);
         check(boosted.Length==5 && boosted[0]==0f && boosted[1]>.2f && boosted[2]==-boosted[1]
             && boosted[3]>.72f && boosted[3]<.96f && boosted[4]==-boosted[3],
