@@ -11,18 +11,18 @@ internal static class AnomalyChecks
         check(AnomalyNetwork.DebugAllowed(true, true) && !AnomalyNetwork.DebugAllowed(false, true)
             && !AnomalyNetwork.DebugAllowed(true, false) && !AnomalyNetwork.DebugAllowed(false, false),
             "anomaly debug commands require both debug mode and administrator permission");
-        check(AnomalySpawnService.IsNaturalPiece("RaspberryBush","$peRaspberryName",true)
-            && AnomalySpawnService.IsNaturalPiece("Pickable_Mushroom","custom",false)
-            && AnomalySpawnService.IsNaturalPiece("FirTree","$peFirName",false)
-            && AnomalySpawnService.IsNaturalPiece("ModdedTree","custom",true)
-            && !AnomalySpawnService.IsNaturalPiece("woodwall","$piece_woodwall",false),
-            "anomaly exclusion recognizes natural vegetation and plantable resource metadata");
-        check(!AnomalySpawnService.BlocksSite(true,true,0L)
-            && AnomalySpawnService.BlocksSite(true,true,123L)
-            && AnomalySpawnService.BlocksSite(true,false,0L)
-            && AnomalySpawnService.BlocksSite(true,false,123L)
-            && !AnomalySpawnService.BlocksSite(false,false,123L),
-            "wild plantable resources do not block anomalies; planted pieces, buildings and ruins still do");
+        check(!AnomalySpawnService.BlocksSite(true,0L)
+            && AnomalySpawnService.BlocksSite(true,123L)
+            && AnomalySpawnService.BlocksSite(true,-123L)
+            && !AnomalySpawnService.BlocksSite(false,0L)
+            && !AnomalySpawnService.BlocksSite(false,123L),
+            "only placed pieces with persistent creators block anomalies; generated ruins, rocks and plants do not");
+        // The same native woodwall prefab can be found in an abandoned
+        // village and a player's base. Origin is an instance property.
+        check(!AnomalySpawnService.BlocksSite(true,0L)
+            && AnomalySpawnService.BlocksSite(true,987L)
+            && AnomalySpawnService.PlayerBuildingExclusion == 80f,
+            "restoring an abandoned village with player-placed pieces protects it without excluding untouched ruins");
         var mode = AnomalyDetector.Mode(0);
         check(AnomalyDetector.Visual(mode) && AnomalyDetector.Audio(mode), "detector defaults to both channels");
         mode = AnomalyDetector.Next(mode);

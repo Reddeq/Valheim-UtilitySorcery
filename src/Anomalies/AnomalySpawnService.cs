@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Reflection;
 using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Progression;
-using ReddeqsUtilitySorcery.Effects;
 using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Anomalies
@@ -15,25 +14,24 @@ namespace ReddeqsUtilitySorcery.Anomalies
     {
         private static readonly FieldInfo Objects = typeof(ZDOMan).GetField("m_objectsByID",
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        private readonly Dictionary<int, (bool Piece, bool Natural, string Name)> pieces =
-            new Dictionary<int, (bool Piece, bool Natural, string Name)>();
+        private readonly Dictionary<int, (bool Piece, string Name)> pieces =
+            new Dictionary<int, (bool Piece, string Name)>();
+        internal const float PlayerBuildingExclusion = 80f;
         internal string LastSearchReport { get; private set; } = "";
-        // A plantable prefab can have Piece without being a construction.
-        // Check the persistent creator per instance, not the migrating network owner.
-        // Keep player-planted objects and ordinary unowned ruins conservative.
-        internal static bool BlocksSite(bool hasPiece, bool natural, long creator)
-            => hasPiece && (!natural || creator != 0L);
-        internal static bool IsNaturalPiece(string prefabName, string pieceName, bool vegetation)
-            => vegetation || ClairvoyanceCategories.Classify(prefabName) != PerceptionCategory.None
-                || (!string.IsNullOrEmpty(pieceName) && pieceName.StartsWith("$pe", StringComparison.OrdinalIgnoreCase));
+        // The native creator is written per placed piece, unlike network
+        // ownership, which can migrate even for generated ruins. A zero
+        // creator is the ordinary world-generated case. Never infer player
+        // construction from a prefab name, vegetation class or Piece alone.
+        internal static bool BlocksSite(bool hasPiece, long creator)
+            => hasPiece && creator != 0L;
         private readonly ManualLogSource log;
         private bool warned;
         internal AnomalySpawnService(ManualLogSource log) { this.log = log; }
 
         private bool NearbyBuildings(Vector3 origin, float radius, List<Vector3> buildings,
-            out int ignoredNatural, out string closestBuilding)
+            out int ignoredWorldPieces, out string closestBuilding)
         {
-            ignoredNatural = 0; closestBuilding = "";
+            ignoredWorldPieces = 0; closestBuilding = "";
             float closestDistance = float.PositiveInfinity;
             // Re-read prefab metadata on each scan; mods may reconfigure their
             // Piece components without restarting the world.
@@ -52,15 +50,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         {
                             var prefab = ZNetScene.instance.GetPrefab(hash);
                             if (!prefab) continue;
-                            var piece = prefab.GetComponent<Piece>();
-                            bool natural = piece && IsNaturalPiece(prefab.name, piece.m_name,
-                                prefab.GetComponent<Pickable>() || prefab.GetComponent<Plant>()
-                                || prefab.GetComponent<TreeBase>() || prefab.GetComponent<TreeLog>());
-                            pieces[hash] = type = (piece != null, natural, prefab.name);
+                            pieces[hash] = type = (prefab.GetComponent<Piece>() != null, prefab.name);
                         }
                         if (!type.Piece) continue;
-                        if (!BlocksSite(type.Piece, type.Natural, zdo.GetLong(ZDOVars.s_creator, 0L)))
-                        { ignoredNatural++; continue; }
+                        if (!BlocksSite(type.Piece, zdo.GetLong(ZDOVars.s_creator, 0L)))
+                        { ignoredWorldPieces++; continue; }
                         buildings.Add(pos);
                         float distance = OdinCircleSelection.Distance(origin, pos);
                         if (distance < closestDistance)
@@ -90,10 +84,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if (generator == null || !ZoneSystem.instance || !OdinCircleSelection.Finite(origin)) return false;
             var buildings = new List<Vector3>();
             LastSearchReport = "persistent building scan unavailable";
-            if (!NearbyBuildings(origin, 160f, buildings, out var ignoredNatural, out var closestBuilding)) return false;
+            if (!NearbyBuildings(origin, 160f, buildings, out var ignoredWorldPieces, out var closestBuilding)) return false;
             int terrainRejected = 0, buildingRejected = 0, slopeRejected = 0;
-            string summary = "buildings=" + buildings.Count + "; wild resources ignored=" + ignoredNatural
-                + (string.IsNullOrEmpty(closestBuilding) ? "" : "; nearest=" + closestBuilding);
+            string summary = "player buildings=" + buildings.Count + "; world pieces ignored=" + ignoredWorldPieces
+                + (string.IsNullOrEmpty(closestBuilding) ? "" : "; nearest player piece=" + closestBuilding);
             float water = ZoneSystem.instance.m_waterLevel;
             for (int i = 0; i < 24; i++)
             {
@@ -103,7 +97,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 p.y = generator.GetHeight(p.x, p.z);
                 if (!OdinCircleSelection.Finite(p) || p.y < water + .6f || generator.GetBiome(p) == Heightmap.Biome.Ocean)
                 { terrainRejected++; continue; }
-                if (buildings.Exists(b => OdinCircleSelection.Distance(p, b) < 80f))
+                if (buildings.Exists(b => OdinCircleSelection.Distance(p, b) < PlayerBuildingExclusion))
                 { buildingRejected++; continue; }
                 // Require a fairly flat patch, but allow climbing/terrain exploration.
                 bool flat = true;
@@ -115,7 +109,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 log.LogDebug("[AnomalySites] " + LastSearchReport);
                 return true;
             }
-            LastSearchReport = summary + "; rejected: buildings=" + buildingRejected
+            LastSearchReport = summary + "; rejected: player buildings=" + buildingRejected
                 + ", water/terrain=" + terrainRejected + ", slope=" + slopeRejected + " (24 attempts)";
             log.LogDebug("[AnomalySites] " + LastSearchReport);
             return false;
@@ -123,11 +117,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
         internal bool StillClear(Vector3 position)
         {
             var buildings = new List<Vector3>();
-            if (!NearbyBuildings(position, 80f, buildings, out var ignoredNatural, out var closestBuilding))
+            if (!NearbyBuildings(position, PlayerBuildingExclusion, buildings, out var ignoredWorldPieces, out var closestBuilding))
                 return false;
             if (buildings.Count != 0)
                 log.LogDebug("[AnomalySites] Claim site blocked: " + closestBuilding + "; buildings="
-                    + buildings.Count + "; wild resources ignored=" + ignoredNatural);
+                    + buildings.Count + "; world pieces ignored=" + ignoredWorldPieces);
             return buildings.Count == 0;
         }
     }
