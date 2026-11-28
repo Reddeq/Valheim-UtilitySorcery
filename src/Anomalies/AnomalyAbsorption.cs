@@ -103,8 +103,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private void Play(AudioSource source,float gain)
         {
             if(!source || !source.clip || volume<=0f) return;
-            source.volume=AnomalyDryAudio.CueVolume(volume,gain,AnomalyDryAudio.UserGain());
-            source.Play();
+            AnomalyDryAudio.Play(source,AnomalyDryAudio.CueVolume(volume,gain,AnomalyDryAudio.UserGain()),log);
         }
         internal void Begin(Player player,Vector3 point,float soundVolume,bool spatial=false)
         {
@@ -124,8 +123,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 // than playing a full-gain riser over the still-audible hum.
                 if(riser && riser.clip && volume>0f)
                 {
-                    riser.volume=AnomalyDryAudio.CueVolume(volume,1.35f,AnomalyDryAudio.UserGain())*AnomalyAudioMix.RiserGain(0f);
-                    riser.Play();
+                    AnomalyDryAudio.Play(riser,
+                        AnomalyDryAudio.CueVolume(volume,1.35f,AnomalyDryAudio.UserGain())*AnomalyAudioMix.RiserGain(0f),log);
                 }
                 Tick(player);
             }
@@ -147,6 +146,9 @@ namespace ReddeqsUtilitySorcery.Anomalies
             {
                 float now=Time.unscaledTime,age=now-start;
                 float userGain=AnomalyDryAudio.UserGain();
+                AnomalyDryAudio.EnsureDirect(riser);
+                AnomalyDryAudio.EnsureDirect(impact);
+                AnomalyDryAudio.EnsureDirect(departure);
                 if(riser && riser.isPlaying)
                     riser.volume=AnomalyDryAudio.CueVolume(volume,1.35f,userGain)*AnomalyAudioMix.RiserGain(RiserProgress);
                 if(impact && impact.isPlaying)
@@ -181,8 +183,9 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     departureDsp=AudioSettings.dspTime;
                     if(departure && departure.clip && volume>0f)
                     {
-                        departure.volume=AnomalyDryAudio.CueVolume(volume,1.15f,userGain);
-                        departureDsp+=.06;departure.PlayScheduled(departureDsp);
+                        departureDsp+=.06;
+                        AnomalyDryAudio.PlayScheduled(departure,departureDsp,
+                            AnomalyDryAudio.CueVolume(volume,1.15f,userGain),log);
                     }
                 }
                 float played=leaving?(departure && departure.clip && volume>0f

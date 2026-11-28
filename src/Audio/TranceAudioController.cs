@@ -145,8 +145,11 @@ namespace ReddeqsUtilitySorcery.Audio
             float humBlend=anomalySequence.Hum;
             if(anomalyHum)
             {
-                if(humBlend>0f && !anomalyHum.isPlaying){anomalyHum.volume=0f;anomalyHum.Play();}
-                anomalyHum.volume=AnomalyDryAudio.CueVolume(humVolume.Value,humBlend,anomalyUserGain);
+                float humGain=AnomalyDryAudio.CueVolume(humVolume.Value,humBlend,anomalyUserGain);
+                if(humBlend>0f && !anomalyHum.isPlaying)
+                    AnomalyDryAudio.Play(anomalyHum,humGain,log);
+                AnomalyDryAudio.EnsureDirect(anomalyHum);
+                anomalyHum.volume=humGain;
                 if(humBlend<=0f && anomalyHum.isPlaying)anomalyHum.Stop();
             }
             source.volume = volume.Value * whisperGain * nativeGain * (1f-anomalyBlend);
