@@ -5,6 +5,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = (ROOT / 'src/Core/ModConfig.cs').read_text(encoding='utf-8-sig')
 SYSTEM = (ROOT / 'src/Effects/ShiftEffectsSystem.cs').read_text(encoding='utf-8-sig')
+AUDIO = (ROOT / 'src/Audio/ShiftAudioSystem.cs').read_text(encoding='utf-8-sig')
 
 
 class ShiftPresentation(unittest.TestCase):
@@ -26,7 +27,13 @@ class ShiftPresentation(unittest.TestCase):
 
     def test_deer_keeps_original_sound(self):
         body = SYSTEM.split('internal void PlayCreatureShift')[1].split('internal void')[0]
-        self.assertIn('audio.PlayShift(origin)', body)
+        self.assertIn('audio.PlayCreatureShift(origin)', body)
+        self.assertNotIn('PlaySound(origin)', body)
+
+    def test_only_player_teleport_clips_are_boosted(self):
+        boosted = [line.strip().split(' = ')[0] for line in AUDIO.splitlines()
+                   if 'boostPlayerShift: true' in line]
+        self.assertCountEqual(boosted, ['legacy', 'rustle'])
 
 
 if __name__ == '__main__':

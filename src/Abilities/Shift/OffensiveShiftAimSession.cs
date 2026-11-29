@@ -14,23 +14,26 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         private readonly Player player;
         private readonly OffensiveShiftTargetResolver resolver;
         private readonly SorceryPersistence progression;
+        private readonly ShiftEffectsSystem effects;
         private OffensiveShiftPhantom phantom;
         private float nextResolve;
         internal bool HasValidTarget { get; private set; }
         public string AbilityId => AbilityIds.Shift;
         public bool CapturesScroll => false;
 
-        internal OffensiveShiftAimSession(Player player, OffensiveShiftTargetResolver resolver, SorceryPersistence progression)
+        internal OffensiveShiftAimSession(Player player, OffensiveShiftTargetResolver resolver, SorceryPersistence progression, ShiftEffectsSystem effects)
         {
             this.player = player;
             this.resolver = resolver;
             this.progression = progression;
+            this.effects = effects;
         }
 
         public AbilityResult FixedTick(float deltaTime)
         {
             if (!player || player.IsDead() || !PlayerAuthority.IsLocalOwner(player))
                 return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
+            effects?.UpdateOffensiveAimSound();
             // RaycastAll plus the candidate sweep is hot-path work the single-cast path
             // never paid; throttle it while held instead of resolving every frame.
             if (Time.time < nextResolve) return AbilityResult.Succeeded();
@@ -51,6 +54,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         public void End() => End(true);
         public void End(bool interrupted)
         {
+            effects?.StopOffensiveAimSound();
             if (phantom) phantom.Release();
             phantom = null;
             HasValidTarget = false;

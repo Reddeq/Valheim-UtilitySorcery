@@ -61,6 +61,10 @@ namespace ReddeqsUtilitySorcery.Effects
             if (config.UseLegacyShiftEffects.Value) audio.PlayShift(origin);
             else audio.PlayRustle(origin);
         }
+
+        internal void UpdateOffensiveAimSound() => audio.UpdateOffensiveAimSound();
+        internal void StopOffensiveAimSound() => audio.StopOffensiveAimSound();
+
         internal void EmitDefensive(Player player, Vector3 origin, Vector3 destination, bool passive)
         {
             try
@@ -71,11 +75,11 @@ namespace ReddeqsUtilitySorcery.Effects
             catch (Exception error) { logger.LogWarning("Defensive Shift effects failed; gameplay succeeded: " + error); }
         }
 
-        // Deer Shift shares the player's sound asset, spatial playback and audio settings.
+        // Deer uses the original recording without the player-only boost.
         internal void PlayCreatureShift(Vector3 origin, Vector3 destination)
         {
             if (disposed) return;
-            audio.PlayShift(origin);
+            audio.PlayCreatureShift(origin);
             vfx.PlayShiftDepartureVfx(origin);
             vfx.PlayShiftArrivalVfx(destination);
         }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using ReddeqsUtilitySorcery.Abilities;
 using ReddeqsUtilitySorcery.Effects;
 
 namespace ReddeqsUtilitySorcery.Equipment
@@ -10,6 +11,13 @@ namespace ReddeqsUtilitySorcery.Equipment
     {
         private static readonly int TextureId = Shader.PropertyToID("_MainTex");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
+        // Offensive-aim agitation: the urn pulses and trembles while the player holds
+        // an offensive Shift aim. Purely cosmetic; driven only for the local owner.
+        private const float AimPulseSpeed = 9f;         // ~1.4 Hz size/glow breathe
+        private const float AimPulseScale = 0.15f;      // ±15% size/glow oscillation
+        private const float AimShakeFrequency = 24f;    // tremble noise speed
+        private const float AimShakeAmplitude = 0.025f; // metres per axis
+        private const float AimShakeAngle = 3f;         // degrees per axis
         private SorcerersMarkVisualConfig config;
         private MarkAbilityReactionConfig reactionConfig;
         private AbilityVisualReactionState reaction;
@@ -25,6 +33,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         private Vector3 baseScale;
         private Quaternion baseRotation;
         private bool visible = true;
+        private AbilityController aimController;
         internal void SetVisible(bool value)
         {
             visible = value;
@@ -99,9 +108,13 @@ namespace ReddeqsUtilitySorcery.Equipment
             // Player.prefab's Armature is scaled 100, then Visual by 0.95. Config uses metres,
             // in the verified Spine2 axes, so compensate inherited scale for both offset and size.
             var parentScale = transform.parent ? transform.parent.lossyScale : Vector3.one;
+            // While holding an offensive Shift aim the urn pulses and trembles noticeably.
+            var aiming = OffensiveAiming();
+            var aimPulse = aiming ? AimPulse(Time.time) : 0f;
+            var aimShake = aiming ? AimTrembleOffset(Time.time) : Vector3.zero;
             transform.localPosition = basePosition + WithoutBoneScale(config.Offset
-                + Vector3.up * (wave * config.BobAmplitude.Value), parentScale);
-            transform.localScale = WithoutBoneScale(baseScale * (config.Size.Value * config.MarkScale.Value * (1f + pulse)), parentScale);
+                + Vector3.up * (wave * config.BobAmplitude.Value) + aimShake, parentScale);
+            transform.localScale = WithoutBoneScale(baseScale * (config.Size.Value * config.MarkScale.Value * (1f + pulse + aimPulse)), parentScale);
 
             // Utils.GetMainCamera caches the camera in Valheim. No bone or scene search.
             // Missing camera is normal in transitions; keep a stable local orientation.
@@ -110,6 +123,7 @@ namespace ReddeqsUtilitySorcery.Equipment
                 ? camera.transform.rotation * Quaternion.Euler(config.Rotation.Value)
                 : (transform.parent ? transform.parent.rotation : Quaternion.identity)
                     * baseRotation * Quaternion.Euler(config.Rotation.Value);
+            if (aiming) transform.rotation *= Quaternion.Euler(AimTrembleEuler(Time.time));
 
             var tint = state != null ? state.Color(Time.time) : Color.Lerp(config.Color.Value, reactionFrame.ActiveColor, weight);
             var brightness = effects == null ? 1f : effects.BaseBrightness.Value * (state?.VisualBrightness(Time.time, effects.HoldBrightness.Value) ?? 1f);
@@ -120,12 +134,35 @@ namespace ReddeqsUtilitySorcery.Equipment
             properties.SetColor(ColorId, tint);
             rune.SetPropertyBlock(properties);
             var boost = reactionConfig == null ? 1f : Mathf.Lerp(1f, reactionConfig.GlowMultiplier.Value, weight);
-            tint.a *= config.GlowOpacity.Value * (1f + wave * config.PulseStrength.Value) * boost * (1f + pulse);
+            tint.a *= config.GlowOpacity.Value * (1f + wave * config.PulseStrength.Value) * boost * (1f + pulse + aimPulse);
             properties.SetColor(ColorId, tint);
             glow.SetPropertyBlock(properties);
             glowTransform.localScale = Vector3.one * config.GlowScale.Value;
         }
 
+        // Local-owner offensive aim detection; cache the controller to avoid a per-frame lookup.
+        private bool OffensiveAiming()
+        {
+            if (!owner || owner != Player.m_localPlayer) return false;
+            if (!aimController) aimController = owner.GetComponent<AbilityController>();
+            return aimController && aimController.OffensiveAimActive;
+        }
+        // Pure agitation math for the managed checks. Managed sine-sum noise only
+        // (Mathf.PerlinNoise / Quaternion.Euler are native ECalls); bounded by the
+        // coefficient sum 0.5 + 0.3 + 0.2 = 1.
+        private static float Shake(float t, float seed)
+            => Mathf.Sin(t + seed) * .5f + Mathf.Sin(t * 2.13f + seed * 1.7f) * .3f + Mathf.Sin(t * 4.7f + seed * .31f) * .2f;
+        internal static float AimPulse(float time) => Mathf.Sin(time * AimPulseSpeed) * AimPulseScale;
+        internal static Vector3 AimTrembleOffset(float time)
+        {
+            var f = time * AimShakeFrequency;
+            return new Vector3(Shake(f, 17.3f), Shake(f, 31.7f), Shake(f, 53.1f)) * AimShakeAmplitude;
+        }
+        internal static Vector3 AimTrembleEuler(float time)
+        {
+            var f = time * AimShakeFrequency;
+            return new Vector3(Shake(f, 91.2f), Shake(f, 13.5f), Shake(f, 7.7f)) * AimShakeAngle;
+        }
         internal void ReleasePassiveIndicators()
         {
             PassiveIndicators?.Dispose();
@@ -142,6 +179,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             reaction = null;
             reactionConfig = null;
             owner = null;
+            aimController = null;
             state = null;
             effects = null;
             properties?.Clear();

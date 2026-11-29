@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Abilities.Shift
 {
-    // Pure geometry/input rules for the offensive-shift attack follow, kept separate
+    // Pure geometry rules for the offensive-shift attack follow, kept separate
     // from the MonoBehaviour so the managed checks can exercise them without a player.
     internal static class OffensiveShiftFollowRules
     {
@@ -34,10 +34,39 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         // ApplyRootMotion would otherwise overwrite when root motion dominates.
         internal static Vector3 RootMotionDelta(Vector3 pullVelocity, float verticalVelocity)
             => new Vector3(pullVelocity.x / RootMotionScale, verticalVelocity / RootMotionScale, pullVelocity.z / RootMotionScale);
+    }
 
-        // The player reclaiming control cancels the follow. Camera look is deliberately
-        // not an interrupt: only movement/jump/dodge/block/stagger break the magnet.
-        internal static bool InputInterrupted(Vector3 moveDir, bool jump, bool dodge, bool block, bool stagger)
-            => moveDir.sqrMagnitude > 0.01f || jump || dodge || block || stagger;
+    internal struct OffensiveShiftFollowInput
+    {
+        private const float StickDeadZoneSquared = 0.01f;
+        private const float StickChangeSquared = 0.04f;
+        private int heldButtons;
+        private Vector2 heldStick;
+
+        internal OffensiveShiftFollowInput(int buttons, Vector2 stick)
+        {
+            heldButtons = buttons;
+            heldStick = stick.sqrMagnitude > StickDeadZoneSquared ? stick : Vector2.zero;
+        }
+
+        internal bool Interrupted(int buttons, Vector2 stick)
+        {
+            bool pressed = (buttons & ~heldButtons) != 0;
+            heldButtons = buttons;
+            if (pressed) return true;
+
+            if (stick.sqrMagnitude <= StickDeadZoneSquared)
+            {
+                heldStick = Vector2.zero;
+                return false;
+            }
+            float heldMagnitude = heldStick.sqrMagnitude;
+            if (heldMagnitude == 0f) return true;
+
+            // Let a pre-held stick travel back toward neutral without counting the
+            // release; pulling farther out or steering away starts fresh movement.
+            float fraction = Mathf.Clamp01(Vector2.Dot(stick, heldStick) / heldMagnitude);
+            return (stick - heldStick * fraction).sqrMagnitude > StickChangeSquared;
+        }
     }
 }

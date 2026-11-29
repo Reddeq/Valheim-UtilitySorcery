@@ -35,6 +35,13 @@ internal static class TranceInfoPanelChecks
         MethodDefinition Method(string type, string name) => mod.Types.Single(t => t.Name == type).Methods.SingleOrDefault(m => m.Name == name);
         bool Calls(MethodDefinition method, string type, string name) => method != null && method.HasBody
             && method.Body.Instructions.Any(i => i.Operand is MethodReference r && r.DeclaringType.Name == type && r.Name == name);
+        var perception = Method("TranceInfoPanelView", "PerceptionToggle").Body.Instructions;
+        var checkboxPosition = perception.SkipWhile(i => !Equals(i.Operand, "Checkbox"))
+            .First(i => i.Operand is MethodReference r && r.DeclaringType.Name == "Vector2" && r.Name == ".ctor");
+        var imageCount = perception.Count(i => i.Operand is MethodReference r
+            && r.DeclaringType.Name == "TranceWidgets" && r.Name == "Image");
+        check(Equals(checkboxPosition.Previous.Operand, 0f) && imageCount == 2,
+            $"Trance perception: only the frame and fill of the left checkbox, centered beside the label (images: {imageCount}, y: {checkboxPosition.Previous.Operand})");
         check(Calls(Method("SorceryUI", "ShowInfo"), "TranceInfoPanelView", "SetFragments"),
             "Trance: every information page refreshes the fixed fragment counter");
         check(Method("SorceryUI", "RenderLevels") == null

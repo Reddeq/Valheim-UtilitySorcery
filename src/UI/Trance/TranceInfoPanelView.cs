@@ -192,14 +192,14 @@ namespace ReddeqsUtilitySorcery.UI
             row.anchorMin = row.anchorMax = row.pivot = new Vector2(.5f, 1f);
             row.anchoredPosition = new Vector2(0, -y); y += 46;
             var hit = row.gameObject.AddComponent<Image>(); hit.color = Color.clear; hit.raycastTarget = true;
-            var box = TranceWidgets.Image("Checkbox", row, new Vector2(-180, -20), new Vector2(24, 24), null, new Color(.3f,.3f,.3f,.55f));
+            var box = TranceWidgets.Image("Checkbox", row, new Vector2(-180, 0), new Vector2(24, 24), null, new Color(.3f,.3f,.3f,.55f));
             var check = TranceWidgets.Image("Checked", box.transform, Vector2.zero, new Vector2(14,14), null, color);
             var label = TranceWidgets.Text(row, token, 19, TranceWidgets.Ink);
             label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(.5f,.5f);
             label.rectTransform.anchoredPosition = new Vector2(3,0);
             label.rectTransform.sizeDelta = new Vector2(320,40);
             label.alignment = TextAnchor.MiddleLeft; StyleText(label);
-            TranceWidgets.Image("CategoryColor", row, new Vector2(178,-20), new Vector2(16,16), null, color).raycastTarget = false;
+
             var toggle = row.gameObject.AddComponent<Toggle>();
             toggle.targetGraphic = hit; toggle.graphic = check;
             toggle.navigation = new Navigation { mode = Navigation.Mode.None };

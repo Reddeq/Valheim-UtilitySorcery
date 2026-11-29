@@ -53,6 +53,7 @@ internal static class Program
             ConcentrationBalanceChecks.Run(Check);
             AbilityStatsChecks.Run(Check);
             OffensiveShiftChecks.Run(Check);
+            AudioChecks.PlayerShiftGain(Check);
             DefensiveShiftChecks.Run(Check);
             EffectsChecks.Run(Check);
             System.Console.WriteLine("Passed " + checks + " checks.");

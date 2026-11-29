@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using ReddeqsUtilitySorcery.Audio;
 using ReddeqsUtilitySorcery.Core;
@@ -33,6 +34,7 @@ internal static class AudioChecks
         check(Rejected(MakeWave(bits: 8)), "non-16-bit WAV is rejected");
         check(Rejected(MakeWave(includeData: false)), "WAV without sample data is rejected");
         TelekinesisAssets(check);
+        PlayerShiftGain(check);
 
         check(ShiftSoundValidation.Accept(10, 10, new Vector3(0, 0, 0), new Vector3(20, 0, 0), 20),
             "owner sound accepts preserved origin after teleport");
@@ -44,6 +46,24 @@ internal static class AudioChecks
             "sound rejects implausibly remote origin");
         check(!ShiftSoundValidation.Accept(10, 10, default, default, float.PositiveInfinity),
             "sound rejects non-finite configured range");
+    }
+
+    internal static void PlayerShiftGain(Action<bool, string> check)
+    {
+        foreach (var resource in new[] { SorceryAssets.Audio.Shift, "ReddeqsUtilitySorcery.Assets.shift_rustle.wav" })
+        {
+            using var input = typeof(ShiftAudioSystem).Assembly.GetManifestResourceStream(resource);
+            using var bytes = new MemoryStream();
+            input.CopyTo(bytes);
+            var samples = WavPcm16.Decode(bytes.ToArray()).Samples;
+            var boosted = (float[])samples.Clone();
+            ShiftAudioSystem.ApplyPlayerShiftGain(boosted);
+            check(boosted.Zip(samples, (gain, original) => gain == original * 1.5f && Math.Abs(gain) < 1f).All(match => match),
+                "player Shift raises every sample by 50 percent without clipping: " + resource);
+        }
+        var loud = new[] { -1f, 0.25f, 0f, 0.85f };
+        ShiftAudioSystem.ApplyPlayerShiftGain(loud);
+        check(loud.SequenceEqual(new[] { -1f, 0.25f, 0f, 0.85f }), "hot Shift recordings keep their waveform instead of hard clipping");
     }
 
     private static void TelekinesisAssets(Action<bool,string> check)

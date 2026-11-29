@@ -46,7 +46,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         internal AbilityResult StartAim(AbilityContext context)
         {
             if (!AimAvailable(context.Player)) return AbilityResult.Failed(AbilityFailure.Rejected);
-            context.StartSession?.Invoke(new OffensiveShiftAimSession(context.Player, offensive, progression));
+            context.StartSession?.Invoke(new OffensiveShiftAimSession(context.Player, offensive, progression, effects));
             return AbilityResult.Succeeded();
         }
 

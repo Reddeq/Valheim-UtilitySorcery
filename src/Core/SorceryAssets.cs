@@ -38,6 +38,7 @@ namespace ReddeqsUtilitySorcery.Core
             public const string Recall = "ReddeqsUtilitySorcery.Assets.recall.wav";
             public const string RecallCatch = "ReddeqsUtilitySorcery.Assets.recall_catch.wav";
             public const string Shift = "ReddeqsUtilitySorcery.Assets.shift.wav";
+            internal const string OffensiveShiftAim = "ReddeqsUtilitySorcery.Assets.offensive_shift_aim.wav";
             public const string TranceAmbient = "ReddeqsUtilitySorcery.Assets.trance_ambient.wav";
             public const string RunicBearAmbient = "ReddeqsUtilitySorcery.Assets.runic_bear_ambient.wav";
             public const string RunicDeerAmbient = "ReddeqsUtilitySorcery.Assets.runic_deer_ambient.wav";
