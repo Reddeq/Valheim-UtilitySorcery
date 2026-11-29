@@ -25,8 +25,20 @@ namespace ReddeqsUtilitySorcery.Abilities
         private ManualLogSource logger;
         private SorceryPersistence progression;
         private IAbilitySession session;
-        internal bool HasSession => session!=null;
-        internal IAbilitySession ActiveSession=>session;
+        private bool commitOffensiveAim;
+        internal bool HasSession => session != null;
+        internal IAbilitySession ActiveSession => session;
+        internal bool OffensiveAimActive => session is Shift.OffensiveShiftAimSession;
+        internal bool OffensiveAimAvailable
+        {
+            get
+            {
+                if (!ValidatePlayer().Success || session != null || !awakening.IsAwakened(player)) return false;
+                if (SelectedAbilityId != AbilityIds.Shift || !cooldowns.IsReady(AbilityIds.Shift, Time.time)) return false;
+                return registry.TryGet(AbilityIds.Shift, out var ability) && ability is Shift.ShiftAbility shift && shift.AimAvailable(player);
+            }
+        }
+        internal float OffensiveAimHoldSeconds => registry.TryGet(AbilityIds.Shift, out var ability) && ability is Shift.ShiftAbility shift ? shift.AimHoldSeconds : 0.25f;
         internal AbilityResult SuspendHeld()
         {
             var state = ValidatePlayer();
@@ -52,6 +64,48 @@ namespace ReddeqsUtilitySorcery.Abilities
                 logger?.LogError("Quick Throw request failed: "+error);CancelQuickThrow();
                 return AbilityResult.Failed(AbilityFailure.UnexpectedError);
             }
+        }
+        internal AbilityResult StartOffensiveAim()
+        {
+            var state = ValidatePlayer();
+            if (!state.Success) return state;
+            if (session != null || SelectedAbilityId != AbilityIds.Shift || !cooldowns.IsReady(AbilityIds.Shift, Time.time))
+                return AbilityResult.Failed(AbilityFailure.Rejected);
+            if (!registry.TryGet(AbilityIds.Shift, out var ability) || !(ability is Shift.ShiftAbility shift))
+                return AbilityResult.Failed(AbilityFailure.Rejected);
+            try
+            {
+                var result = shift.StartAim(new AbilityContext(player, skills, AbilityIds.Shift) { StartSession = BeginSession });
+                AbilityEffectEvents.Failure(player, SelectedAbilityId, result);
+                return result;
+            }
+            catch (Exception exception)
+            {
+                logger?.LogError("Offensive Shift aim start failed: " + exception);
+                EndSession();
+                return AbilityResult.Failed(AbilityFailure.UnexpectedError);
+            }
+        }
+        // Release-to-fire: commit through the normal cast transaction when the last aim
+        // resolve had a safe rear point, otherwise cancel with no cost and no cooldown.
+        internal void ReleaseOffensiveAim()
+        {
+            if (!(session is Shift.OffensiveShiftAimSession aim)) return;
+            var commit = aim.HasValidTarget;
+            EndSession(false);
+            if (commit) CommitOffensiveAim();
+            else AbilityEffectEvents.Failure(player, AbilityIds.Shift, AbilityResult.Failed(AbilityFailure.InvalidTarget));
+        }
+        private void CommitOffensiveAim()
+        {
+            commitOffensiveAim = true;
+            try { UseSelectedAbility(); }
+            finally { commitOffensiveAim = false; }
+        }
+        // Interruption while aiming (attached, cutscene, menu) cancels without committing.
+        internal void CancelOffensiveAim()
+        {
+            if (session is Shift.OffensiveShiftAimSession) EndSession(true);
         }
         internal bool TryCreatureForce(bool pull)
         {
@@ -161,7 +215,7 @@ namespace ReddeqsUtilitySorcery.Abilities
             {
                 if (!cooldowns.IsReady(SelectedAbilityId, Time.time))
                     return AbilityResult.Failed(AbilityFailure.OnCooldown);
-                var context = new AbilityContext(player, skills, ability.Definition.Id) { StartSession = BeginSession };
+                var context = new AbilityContext(player, skills, ability.Definition.Id) { StartSession = BeginSession, OffensiveAimCommit = commitOffensiveAim };
                 var validation = ability.Validate(context);
                 if (!validation.Success) return validation;
                 var settings = ability is IAbilityCastSettings policy ? policy.GetCastSettings(context) : default;

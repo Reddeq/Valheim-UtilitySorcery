@@ -209,6 +209,8 @@ namespace ReddeqsUtilitySorcery.Effects
                 if (!seen.Contains(pair.Key)) { pair.Value?.Dispose(); removedSuspensions.Add(pair.Key); }
             foreach (var id in removedSuspensions) suspensions.Remove(id);
         }
+        internal Shader RimShader => !disposed && EnsureMaterial() ? material.shader : null;
+
         private bool EnsureMaterial()
         {
             if (probed) return material;

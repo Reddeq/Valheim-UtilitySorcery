@@ -68,6 +68,7 @@
     <EmbeddedResource Include="assets/audio/recall.wav" LogicalName="ReddeqsUtilitySorcery.Assets.recall.wav" />
     <EmbeddedResource Include="assets/audio/recall_catch.wav" LogicalName="ReddeqsUtilitySorcery.Assets.recall_catch.wav" />
     <EmbeddedResource Include="assets/audio/shift.wav" LogicalName="ReddeqsUtilitySorcery.Assets.shift.wav" />
+    <EmbeddedResource Include="assets/audio/shift_rustle.wav" LogicalName="ReddeqsUtilitySorcery.Assets.shift_rustle.wav" />
     <Reference Include="UnityEngine.ParticleSystemModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.ParticleSystemModule.dll</HintPath>
       <Private>false</Private>

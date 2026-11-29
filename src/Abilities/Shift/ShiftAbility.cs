@@ -1,117 +1,150 @@
-using ReddeqsUtilitySorcery.Localization;
+using System;
 using BepInEx.Logging;
-using ReddeqsUtilitySorcery.Effects;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Effects;
+using ReddeqsUtilitySorcery.Localization;
 using ReddeqsUtilitySorcery.Progression;
+using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Abilities.Shift
 {
     internal sealed class ShiftAbility : IUtilityAbility, IAbilityCastSettings
     {
         private readonly ModConfig config;
-        private readonly ShiftEffectsSystem effects;
         private readonly SorceryPersistence progression;
         private readonly ManualLogSource logger;
+        private readonly ShiftEffectsSystem effects;
         private readonly ShiftTargetResolver resolver;
         private readonly OffensiveShiftTargetResolver offensive;
+        private readonly OffensiveShiftConfig offensiveConfig;
         private readonly OffensiveShiftBuffService offensiveBuff;
-        private readonly ShiftTeleport teleport = new ShiftTeleport();
-        public AbilityDefinition Definition { get; } = new AbilityDefinition(
-            AbilityIds.Shift, SorceryLocalizationKeys.Abilities.ShiftName, SorceryLocalizationKeys.Abilities.ShiftDescription,
-            new AbilityParameterDefinition(ModifierIds.AirShift, SorceryLocalizationKeys.Modifiers.AirShiftName, SorceryLocalizationKeys.Modifiers.AirShiftDescription),
-            new AbilityParameterDefinition(ModifierIds.ActiveDefensiveShift, SorceryLocalizationKeys.Modifiers.ActiveDefensiveShiftName, SorceryLocalizationKeys.Modifiers.ActiveDefensiveShiftDescription),
-            new AbilityParameterDefinition(ModifierIds.PassiveDefensiveShift, SorceryLocalizationKeys.Modifiers.PassiveDefensiveShiftName, SorceryLocalizationKeys.Modifiers.PassiveDefensiveShiftDescription),
-            new AbilityParameterDefinition(ModifierIds.OffensiveShift, SorceryLocalizationKeys.Modifiers.OffensiveShiftName, SorceryLocalizationKeys.Modifiers.OffensiveShiftDescription));
-
-        public ShiftAbility(ModConfig config, SorceryPersistence progression, ManualLogSource logger, ShiftEffectsSystem effects = null,
-            OffensiveShiftConfig offensiveConfig = null, OffensiveShiftBuffService offensiveBuff = null)
+        private readonly ShiftTeleport teleport;
+        public AbilityDefinition Definition { get; }
+        public ShiftAbility(ModConfig config, SorceryPersistence progression, ManualLogSource logger, ShiftEffectsSystem effects = null, OffensiveShiftConfig offensiveConfig = null, OffensiveShiftBuffService offensiveBuff = null)
         {
-            this.config = config;
-            this.effects = effects;
-            this.progression = progression;
-            this.logger = logger;
-            this.offensiveBuff = offensiveBuff;
+            this.config = config; this.progression = progression; this.logger = logger; this.effects = effects;
+            this.offensiveConfig = offensiveConfig; this.offensiveBuff = offensiveBuff;
             resolver = new ShiftTargetResolver(config);
             if (offensiveConfig != null) offensive = new OffensiveShiftTargetResolver(offensiveConfig, config);
+            teleport = new ShiftTeleport();
+            Definition = new AbilityDefinition(AbilityIds.Shift, SorceryLocalizationKeys.Abilities.ShiftName, SorceryLocalizationKeys.Abilities.ShiftDescription,
+                new AbilityParameterDefinition(ModifierIds.AirShift, SorceryLocalizationKeys.Modifiers.AirShiftName, SorceryLocalizationKeys.Modifiers.AirShiftDescription),
+                new AbilityParameterDefinition(ModifierIds.ActiveDefensiveShift, SorceryLocalizationKeys.Modifiers.ActiveDefensiveShiftName, SorceryLocalizationKeys.Modifiers.ActiveDefensiveShiftDescription),
+                new AbilityParameterDefinition(ModifierIds.PassiveDefensiveShift, SorceryLocalizationKeys.Modifiers.PassiveDefensiveShiftName, SorceryLocalizationKeys.Modifiers.PassiveDefensiveShiftDescription),
+                new AbilityParameterDefinition(ModifierIds.OffensiveShift, SorceryLocalizationKeys.Modifiers.OffensiveShiftName, SorceryLocalizationKeys.Modifiers.OffensiveShiftDescription));
         }
-
         public AbilityCastSettings GetCastSettings(AbilityContext context) => new AbilityCastSettings(
-            (context.PreparedOffensive ? AbilityBalanceRuntime.Offensive(context.Player)
-                : AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift)).Cost, config.ShiftCooldown.Value, config.ShiftSkillGain.Value);
+            (context.PreparedOffensive ? AbilityBalanceRuntime.Offensive(context.Player) : AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift)).Cost,
+            config.ShiftCooldown.Value, config.ShiftSkillGain.Value);
+
+        // Hold-to-aim is offered only while the offensive modifier is learned/enabled and
+        // its targeting is on. A tap always casts ordinary Shift regardless of this.
+        internal bool AimAvailable(Player player) => offensive != null
+            && offensiveConfig.Enabled.Value && offensiveConfig.TargetingEnabled.Value
+            && progression.ModifierEnabled(player, AbilityIds.Shift, ModifierIds.OffensiveShift);
+        internal float AimHoldSeconds => offensiveConfig?.AimHoldSeconds.Value ?? 0.25f;
+        internal AbilityResult StartAim(AbilityContext context)
+        {
+            if (!AimAvailable(context.Player)) return AbilityResult.Failed(AbilityFailure.Rejected);
+            context.StartSession?.Invoke(new OffensiveShiftAimSession(context.Player, offensive, progression));
+            return AbilityResult.Succeeded();
+        }
 
         public AbilityResult Validate(AbilityContext context)
         {
-            var range = AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift).Range;
-            var allowAir = progression.AllowsAirShift(context.Player);
-            // Native Sneak bindings in this Valheim version are Crouch/JoyCrouch.
-            // Read held input, not the toggled sneaking pose (which also ends in air).
+            var player = context.Player;
+            var range = AbilityBalanceRuntime.Get(player, AbilityIds.Shift).Range;
+            var allowAir = progression.AllowsAirShift(player);
             var vertical = VerticalShiftRules.Enabled(allowAir, ZInput.GetButton("Crouch") || ZInput.GetButton("JoyCrouch"));
-            var height = vertical ? AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift, ModifierIds.AirShift).VerticalHeight : 0;
+            var height = vertical ? AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.AirShift).VerticalHeight : 0;
             var target = ShiftTargetResult.Failed(ShiftFailure.NoSurface);
-            UnityEngine.Quaternion? facing = null;
-            if (vertical) target = resolver.ResolveVertical(context.Player, height);
-            else if (offensive != null && progression.ModifierEnabled(context.Player, AbilityIds.Shift, ModifierIds.OffensiveShift))
+            Quaternion? facing = null;
+            // Only the aim-release commit forces offensive targeting; a plain tap never does.
+            var offensiveCommit = context.OffensiveAimCommit && AimAvailable(player);
+            if (offensiveCommit)
             {
-                target = offensive.Resolve(context.Player, range, allowAir, out var rotation);
-                if (target.Success) facing = rotation;
+                var solution = offensive.ResolveAim(player, range, allowAir);
+                if (solution.Success)
+                {
+                    target = ShiftTargetResult.Found(solution.Destination, ShiftDestinationType.Surface);
+                    facing = solution.Facing;
+                }
             }
-            if (!vertical && !target.Success) target = resolver.Resolve(context.Player, range, allowAir);
+            else if (vertical) target = resolver.ResolveVertical(player, height);
+            else target = resolver.Resolve(player, range, allowAir);
             if (!target.Success)
             {
-                if (config.EnableDebugLogging.Value) logger.LogDebug("Shift target rejected: " + target.FailureReason);
+                if (config.DebugMode.Value) logger?.LogWarning("Shift target rejected: " + target.FailureReason);
                 return AbilityResult.Failed(AbilityFailure.InvalidTarget);
             }
-            // Prepared state belongs to this single invocation, never to the shared ability.
-            context.PreparedOffensive = facing.HasValue;
-            var origin = context.Player.transform.position;
+            var origin = player.transform.position;
+            context.PreparedOffensive = offensiveCommit;
             context.PreparedExecution = () =>
             {
-                // A resource reservation may invoke callbacks. Re-resolve the live
-                // target immediately before execution; a dead/moved/despawned target
-                // falls back inside this same cast, without a second debit/cooldown.
+                if (offensiveCommit)
+                {
+                    // Re-resolve live: the target may have died/moved during cost reservation.
+                    var solution = offensive.ResolveAim(player, range, progression.AllowsAirShift(player));
+                    // A missed commit cancels instead of falling back to ordinary Shift;
+                    // the controller refunds the reserved cost and applies no cooldown.
+                    if (!solution.Success) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+                    var commitResult = teleport.Execute(player, origin, solution.Destination, solution.Facing);
+                    if (commitResult.Success)
+                    {
+                        offensiveBuff?.Grant(player, AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.OffensiveShift).DamageBonusPercent);
+                        effects?.Emit(player, origin, player.transform.position, arrivalSound: false);
+                        if (offensiveConfig.AutoAttack.Value) TryAutoAttack(player, solution.Target);
+                    }
+                    return commitResult;
+                }
+                var destinationType = target.DestinationType;
+                var destination = target.Destination;
                 if (vertical)
                 {
-                    if (!progression.AllowsAirShift(context.Player)) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
-                    target = resolver.ResolveVertical(context.Player, height);
-                    if (!target.Success) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+                    var liveHeight = AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.AirShift).VerticalHeight;
+                    var live = resolver.ResolveVertical(player, liveHeight);
+                    if (!live.Success) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+                    destinationType = live.DestinationType;
+                    destination = live.Destination;
                 }
-                else if (facing.HasValue)
+                else
                 {
-                    target = offensive.Resolve(context.Player, range, progression.AllowsAirShift(context.Player), out var rotation);
-                    if (target.Success) facing = rotation;
-                    else
-                    {
-                        facing = null;
-                        target = resolver.Resolve(context.Player, range, progression.AllowsAirShift(context.Player));
-                    }
-                    if (!target.Success) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+                    var live = resolver.Resolve(player, range, progression.AllowsAirShift(player));
+                    if (!live.Success) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+                    destinationType = live.DestinationType;
+                    destination = live.Destination;
                 }
-                var result = teleport.Execute(context.Player, origin, target.Destination, facing, preserveFallState: vertical);
-                // Execution can still fail/rollback after validation. Publish in the same
-                // frame only on success, with the preserved pre-teleport position.
-                if (result.Success)
-                {
-                    if (context.PreparedOffensive && !facing.HasValue)
-                    {
-                        // A target can disappear after payment. Successful ordinary
-                        // fallback owes only the ordinary Shift price.
-                        context.RefundedConcentration = AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift, ModifierIds.OffensiveShift).Cost;
-                        Concentration.ConcentrationService.Current?.Refund(context.Player, context.RefundedConcentration);
-                    }
-                    if (facing.HasValue) offensiveBuff?.Grant(context.Player,
-                        AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift, ModifierIds.OffensiveShift).DamageBonusPercent);
-                    effects?.Emit(context.Player, origin, context.Player.transform.position, arrivalSound: vertical);
-                }
+                var result = teleport.Execute(player, origin, destination, facing, destinationType == ShiftDestinationType.Air);
+                if (result.Success) effects?.Emit(player, origin, player.transform.position, arrivalSound: vertical);
                 return result;
             };
             return AbilityResult.Succeeded();
         }
 
+        // One melee swing at the target right after the rear teleport. The native attack
+        // hooks consume the offensive buff for the bonus. A refused windup (low stamina,
+        // stagger, etc.) leaves the buff for a manual swing rather than undoing the teleport.
+        private void TryAutoAttack(Player player, Component target)
+        {
+            if (!(target is Character character) || character.IsDead()) return;
+            var weapon = player.GetCurrentWeapon();
+            if (weapon?.m_shared?.m_attack == null) return;
+            if (!OffensiveShiftRules.Melee(weapon.m_shared.m_attack.m_attackType, weapon.m_shared.m_skillType)) return;
+            if (player.IsDead() || player.InAttack() || player.IsBlocking() || player.IsStaggering()) return;
+            if (player.GetStamina() < weapon.m_shared.m_attack.m_attackStamina) return;
+            var direction = character.transform.position - player.transform.position;
+            direction.y = 0;
+            if (direction.sqrMagnitude > 0.0001f) player.SetLookDir(direction.normalized);
+            if (player.StartAttack(character, false))
+                OffensiveShiftAttackFollow.Begin(player, character, weapon.m_shared.m_attack.m_attackRange,
+                    offensiveConfig.AttackMagnetism.Value, config.ShiftVfxEnabled.Value);
+        }
+
         public AbilityResult Execute(AbilityContext context)
         {
-            var execute = context.PreparedExecution;
+            var prepared = context.PreparedExecution;
             context.PreparedExecution = null;
-            return execute != null ? execute() : AbilityResult.Failed(AbilityFailure.InvalidTarget);
+            return prepared?.Invoke() ?? AbilityResult.Failed(AbilityFailure.InvalidTarget);
         }
     }
 }

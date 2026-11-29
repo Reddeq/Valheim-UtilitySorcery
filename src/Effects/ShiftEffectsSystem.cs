@@ -57,7 +57,9 @@ namespace ReddeqsUtilitySorcery.Effects
 
         internal void PlaySound(Vector3 origin)
         {
-            if (!disposed) audio.PlayShift(origin);
+            if (disposed) return;
+            if (config.UseLegacyShiftEffects.Value) audio.PlayShift(origin);
+            else audio.PlayRustle(origin);
         }
         internal void EmitDefensive(Player player, Vector3 origin, Vector3 destination, bool passive)
         {
@@ -68,19 +70,7 @@ namespace ReddeqsUtilitySorcery.Effects
             }
             catch (Exception error) { logger.LogWarning("Defensive Shift effects failed; gameplay succeeded: " + error); }
         }
-        internal void PlayDefensive(Player player, Vector3 origin, Vector3 destination, bool passive)
-        {
-            if (disposed) return;
-            audio.PlayShift(origin);
-            vfx.PlayDefensive(origin, destination, passive);
-            try
-            {
-                if (passive && player) player.GetComponent<SorcerersMarkVisualController>()?.FlashPassiveShift();
-                if (player && abilities.TryGet(AbilityIds.Shift, out var ability))
-                    player.GetComponent<SorcerersMarkVisualController>()?.StartInstantAbilityVisual(ability.Definition);
-            }
-            catch (Exception error) { logger.LogWarning("Defensive Shift Mark reaction failed: " + error); }
-        }
+
         // Deer Shift shares the player's sound asset, spatial playback and audio settings.
         internal void PlayCreatureShift(Vector3 origin, Vector3 destination)
         {
@@ -90,16 +80,25 @@ namespace ReddeqsUtilitySorcery.Effects
             vfx.PlayShiftArrivalVfx(destination);
         }
 
-        internal void Play(Player player, Vector3 origin, Vector3 destination)
+        internal void Play(Player player, Vector3 origin, Vector3 destination, bool passive = false)
         {
             if (disposed) return;
             // Each system contains its own failure handling; muted/missing audio
             // must not suppress VFX and failed VFX must not suppress the sound.
-            audio.PlayShift(origin);
-            vfx.PlayShiftDepartureVfx(origin);
-            vfx.PlayShiftArrivalVfx(destination);
+            PlaySound(origin);
+            if (config.UseLegacyShiftEffects.Value)
+            {
+                vfx.PlayShiftDepartureVfx(origin);
+                vfx.PlayShiftArrivalVfx(destination);
+            }
+            else if (config.ShiftVfxEnabled.Value && player && !ShiftVfxSystem.Headless)
+            {
+                try { SpectralShiftVfx.Play(player, origin, destination); }
+                catch (Exception error) { logger.LogWarning("Spectral Shift playback failed; Shift succeeded: " + error); }
+            }
             try
             {
+                if (passive && player) player.GetComponent<SorcerersMarkVisualController>()?.FlashPassiveShift();
                 if (player && abilities.TryGet(AbilityIds.Shift, out var ability))
                     player.GetComponent<SorcerersMarkVisualController>()?.StartInstantAbilityVisual(ability.Definition);
             }
@@ -120,6 +119,7 @@ namespace ReddeqsUtilitySorcery.Effects
             }
             audio.Dispose();
             vfx.Dispose();
+            SpectralShiftVfx.Dispose();
         }
     }
 }

@@ -2,7 +2,9 @@
 
 Исторический отчёт этапа. Текущие внутренние ID и имена конфигурации см. в [итоговой унификации](INTERNAL_IDENTIFIER_UNIFICATION.md) и [соглашениях](NAMING_CONVENTIONS.md). Старые значения ниже не являются действующими алиасами.
 
-## Implementation
+Для Сдвига игрока по умолчанию используется новый шелест. `[Vfx] UseLegacyShiftEffects = true` возвращает звук и частицы, описанные ниже. Громкость, высота, дистанция и отключение звука общие для обоих стилей. При вертикальном подъёме дополнительный звук в точке появления также следует локальному выбору.
+
+## Original sound implementation
 
 The supplied `assets/audio/shift.wav` is embedded as
 `ReddeqsUtilitySorcery.Assets.shift.wav`. The existing lowercase asset directory

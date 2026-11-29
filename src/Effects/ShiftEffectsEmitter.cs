@@ -89,7 +89,7 @@ namespace ReddeqsUtilitySorcery.Effects
             if (System == null || !registered || !view || !view.IsValid()) return;
             var zdo = view.GetZDO();
             if (ShiftEffectsValidation.Accept(sender, zdo.GetOwner(), origin, destination, zdo.GetPosition(), System.MaximumDefensiveRange))
-                System.PlayDefensive(player, origin, destination, passive);
+                System.Play(player, origin, destination, passive);
         }
 
         private void ReceiveSound(long sender, Vector3 origin)

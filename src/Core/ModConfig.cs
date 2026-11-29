@@ -13,6 +13,7 @@ namespace ReddeqsUtilitySorcery.Core
         public ConfigEntry<bool> EnableDebugCommands { get; }
 
         public ConfigEntry<bool> ShiftVfxEnabled { get; }
+        public ConfigEntry<bool> UseLegacyShiftEffects { get; }
         public ConfigEntry<int> ShiftVfxParticleCount { get; }
         public ConfigEntry<float> ShiftVfxScale { get; }
         public ConfigEntry<float> ShiftVfxLifetimeMultiplier { get; }
@@ -42,7 +43,9 @@ namespace ReddeqsUtilitySorcery.Core
             AwakeningDelaySeconds = ConfigBindings.Server(config, SorceryConfigSections.Progression,
                 "AwakeningDelaySeconds", 300f, new ConfigDescription("Active play seconds before a private awakening encounter can begin.",
                     new AcceptableValueRange<float>(0f, 3600f)));
-            ShiftVfxEnabled = config.Bind(SorceryConfigSections.Vfx, "ShiftVfxEnabled", true, "Show Shift particles locally. Other clients retain their own preference.");
+            UseLegacyShiftEffects = config.Bind(SorceryConfigSections.Vfx, "UseLegacyShiftEffects", false,
+                "Use the original particles and sound for all player Shifts instead of the spectral double and rustle. Local preference; does not affect creatures.");
+            ShiftVfxEnabled = config.Bind(SorceryConfigSections.Vfx, "ShiftVfxEnabled", true, "Show Shift visuals locally. Other clients retain their own preference.");
             ShiftVfxParticleCount = config.Bind(SorceryConfigSections.Vfx, "ShiftVfxParticleCount", 24,
                 new ConfigDescription("Particles per departure/arrival burst.", new AcceptableValueRange<int>(4, 80)));
             ShiftVfxScale = config.Bind(SorceryConfigSections.Vfx, "ShiftVfxScale", 1f,

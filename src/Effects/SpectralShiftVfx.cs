@@ -1,0 +1,254 @@
+using System.Collections.Generic;
+using System.Reflection;
+using ReddeqsUtilitySorcery.Progression;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace ReddeqsUtilitySorcery.Effects
+{
+    internal sealed class SpectralShiftVfx : MonoBehaviour
+    {
+        private const float DepartureDuration = .32f, ArrivalHold = .2f, ArrivalDuration = .5f;
+        private static readonly HashSet<SpectralShiftVfx> Active = new HashSet<SpectralShiftVfx>();
+        // Read only the native equipped instances; never walk the player's skeleton for effects.
+        private static readonly FieldInfo[] Slots = System.Array.ConvertAll(new[] {
+            "m_helmetItemInstance", "m_hairItemInstance", "m_beardItemInstance", "m_chestItemInstances",
+            "m_legItemInstances", "m_shoulderItemInstances", "m_utilityItemInstances", "m_trinketItemInstances",
+            "m_leftItemInstance", "m_rightItemInstance", "m_leftBackItemInstance", "m_rightBackItemInstance"
+        }, name => typeof(VisEquipment).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic));
+        private readonly List<Mesh> baked = new List<Mesh>();
+        private readonly List<(Renderer source, Renderer shell)> live = new List<(Renderer, Renderer)>();
+        private Player owner;
+        private Material departure, arrival;
+        private float started;
+
+        internal static void Play(Player player, Vector3 origin, Vector3 destination)
+        {
+            if (!player) return;
+            var gear = player.GetComponentInChildren<VisEquipment>(true);
+            var body = gear ? gear.m_bodyModel : null;
+            if (!body || !body.enabled || body.forceRenderingOff || !body.gameObject.activeInHierarchy || !body.sharedMesh) return;
+            var shader = SurfaceGlowSystem.Current?.RimShader;
+            if (!shader) return;
+            foreach (var previous in Active)
+                if (previous.owner == player) previous.ClearArrival(); // Don't stack contours on consecutive casts.
+
+            var root = new GameObject("Shift spectral snapshot");
+            SpectralShiftVfx fx = null;
+            bool keep = false;
+            try
+            {
+                fx = root.AddComponent<SpectralShiftVfx>();
+                fx.owner = player;
+                Active.Add(fx);
+                fx.departure = CreateTint(shader, new Color(.76f,.80f,.96f));
+                fx.arrival = CreateTint(shader, new Color(.77f,.61f,.98f));
+                fx.SetOpacity(0f);
+                var vertices = new List<Vector3>(); var normals = new List<Vector3>(); var tangents = new List<Vector4>();
+                var actor = player.transform;
+                bool Capture(Renderer source)
+                {
+                    Mesh mesh;
+                    Transform basis;
+                    if (source is SkinnedMeshRenderer skin && skin.sharedMesh)
+                    {
+                        mesh = new Mesh(); fx.baked.Add(mesh);
+                        if (!OdinSpectralPresence.BakeSkinPose(skin, mesh, actor, vertices, normals, tangents, out _, out _)) return false;
+                        mesh.colors32 = null; // Skin shaders can use vertex alpha for data rather than visibility.
+                        basis = actor;
+                    }
+                    else if (source is MeshRenderer && source.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh)
+                    { mesh = filter.sharedMesh; basis = source.transform; }
+                    else return false;
+                    Vector3 offset = basis.position - actor.position;
+                    void Copy(Vector3 position, float scale, Material material)
+                    {
+                        var materials = new Material[mesh.subMeshCount];
+                        for (int i=0; i<materials.Length; ++i) materials[i]=material;
+                        var copy = new GameObject("Shift pose"); copy.transform.SetParent(root.transform, false);
+                        copy.layer = source.gameObject.layer;
+                        copy.transform.SetPositionAndRotation(position + offset * scale, basis.rotation);
+                        copy.transform.localScale = basis.lossyScale * scale;
+                        copy.AddComponent<MeshFilter>().sharedMesh = mesh;
+                        var renderer = copy.AddComponent<MeshRenderer>(); renderer.sharedMaterials = materials;
+                        renderer.shadowCastingMode = ShadowCastingMode.Off; renderer.receiveShadows = false;
+                        renderer.lightProbeUsage = LightProbeUsage.Off; renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                        renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+                    }
+                    Copy(origin, 1f, fx.departure);
+                    fx.AttachArrival(source, mesh.subMeshCount);
+                    return true;
+                }
+                if (!Capture(body)) return;
+                var seen = new HashSet<Renderer> { body };
+                void AddGear(GameObject item)
+                {
+                    if (!item || !item.activeInHierarchy) return;
+                    // Prefer the authored first LOD. Otherwise admit the slot's own root mesh only:
+                    // unrelated child renderers (enchants, particles, mod attachments) are not gear.
+                    var lod = item.GetComponent<LODGroup>();
+                    var levels = lod ? lod.GetLODs() : null;
+                    var sources = levels != null && levels.Length > 0 ? levels[0].renderers : item.GetComponents<Renderer>();
+                    foreach (var source in sources)
+                        if (source && source.enabled && !source.forceRenderingOff && source.gameObject.activeInHierarchy
+                            && source.transform.IsChildOf(item.transform) && seen.Add(source)) Capture(source);
+                }
+                foreach (var slot in Slots)
+                {
+                    var value = slot?.GetValue(gear);
+                    if (value is GameObject one) AddGear(one);
+                    else if (value is List<GameObject> many) foreach (var item in many) AddGear(item);
+                }
+                fx.started = Time.unscaledTime;
+                keep = true;
+            }
+            finally { if (!keep) { if (fx) fx.Stop(); else Release(root); } }
+        }
+
+        // Departure-only frozen echo for the offensive-shift motion trail. Shares the gear
+        // slot discovery and pose bake with Play, but deliberately builds no live arrival
+        // contour: the caller owns the returned root, the material and the baked meshes and
+        // fades them on a short independent timer. Play's verified departure+arrival path is
+        // left untouched.
+        internal static GameObject BakeDepartureEcho(Player player, Vector3 position, Material material, List<Mesh> baked)
+        {
+            if (!player) return null;
+            var gear = player.GetComponentInChildren<VisEquipment>(true);
+            var body = gear ? gear.m_bodyModel : null;
+            if (!body || !body.enabled || body.forceRenderingOff || !body.gameObject.activeInHierarchy || !body.sharedMesh) return null;
+            var root = new GameObject("Shift spectral echo");
+            bool keep = false;
+            try
+            {
+                var actor = player.transform;
+                var vertices = new List<Vector3>(); var normals = new List<Vector3>(); var tangents = new List<Vector4>();
+                bool Capture(Renderer source)
+                {
+                    Mesh mesh; Transform basis;
+                    if (source is SkinnedMeshRenderer skin && skin.sharedMesh)
+                    {
+                        mesh = new Mesh(); baked.Add(mesh);
+                        if (!OdinSpectralPresence.BakeSkinPose(skin, mesh, actor, vertices, normals, tangents, out _, out _)) return false;
+                        mesh.colors32 = null; basis = actor;
+                    }
+                    else if (source is MeshRenderer && source.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh)
+                    { mesh = filter.sharedMesh; basis = source.transform; }
+                    else return false;
+                    Vector3 offset = basis.position - actor.position;
+                    var materials = new Material[mesh.subMeshCount];
+                    for (int i = 0; i < materials.Length; ++i) materials[i] = material;
+                    var copy = new GameObject("Shift pose"); copy.transform.SetParent(root.transform, false);
+                    copy.layer = source.gameObject.layer;
+                    copy.transform.SetPositionAndRotation(position + offset, basis.rotation);
+                    copy.transform.localScale = basis.lossyScale;
+                    copy.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    var renderer = copy.AddComponent<MeshRenderer>(); renderer.sharedMaterials = materials;
+                    renderer.shadowCastingMode = ShadowCastingMode.Off; renderer.receiveShadows = false;
+                    renderer.lightProbeUsage = LightProbeUsage.Off; renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                    renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+                    return true;
+                }
+                if (!Capture(body)) return null;
+                var seen = new HashSet<Renderer> { body };
+                void AddGear(GameObject item)
+                {
+                    if (!item || !item.activeInHierarchy) return;
+                    var lod = item.GetComponent<LODGroup>();
+                    var levels = lod ? lod.GetLODs() : null;
+                    var sources = levels != null && levels.Length > 0 ? levels[0].renderers : item.GetComponents<Renderer>();
+                    foreach (var source in sources)
+                        if (source && source.enabled && !source.forceRenderingOff && source.gameObject.activeInHierarchy
+                            && source.transform.IsChildOf(item.transform) && seen.Add(source)) Capture(source);
+                }
+                foreach (var slot in Slots)
+                {
+                    var value = slot?.GetValue(gear);
+                    if (value is GameObject one) AddGear(one);
+                    else if (value is List<GameObject> many) foreach (var item in many) AddGear(item);
+                }
+                keep = true;
+                return root;
+            }
+            finally { if (!keep) Release(root); }
+        }
+
+        private static Material CreateTint(Shader shader, Color color)
+        {
+            var tint = new Material(shader) { color = color };
+            tint.SetFloat("_Intensity", 1f);
+            tint.SetFloat("_Pulse", 0f);
+            return tint;
+        }
+        private void AttachArrival(Renderer source, int submeshes)
+        {
+            var part = new GameObject("Shift moving contour") { layer = source.gameObject.layer };
+            try
+            {
+                part.transform.SetParent(source.transform, false);
+                Renderer shell;
+                if (source is SkinnedMeshRenderer skin)
+                {
+                    var follower = part.AddComponent<SkinnedMeshRenderer>();
+                    follower.sharedMesh = skin.sharedMesh;
+                    follower.bones = skin.bones;
+                    follower.rootBone = skin.rootBone;
+                    follower.localBounds = skin.localBounds;
+                    follower.quality = skin.quality;
+                    for (int i=0; i<skin.sharedMesh.blendShapeCount; i++) follower.SetBlendShapeWeight(i, skin.GetBlendShapeWeight(i));
+                    shell = follower;
+                }
+                else
+                {
+                    part.AddComponent<MeshFilter>().sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
+                    shell = part.AddComponent<MeshRenderer>();
+                }
+                var materials = new Material[submeshes];
+                for (int i=0; i<submeshes; i++) materials[i]=arrival;
+                shell.sharedMaterials = materials;
+                shell.shadowCastingMode = ShadowCastingMode.Off; shell.receiveShadows = false;
+                shell.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+                shell.lightProbeUsage = LightProbeUsage.Off; shell.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                live.Add((source, shell));
+            }
+            catch { Release(part); throw; }
+        }
+        private void ClearArrival()
+        {
+            foreach (var part in live) if (part.shell) { part.shell.enabled=false; Release(part.shell.gameObject); }
+            live.Clear();
+        }
+        private void SetOpacity(float elapsed)
+        {
+            departure.SetFloat("_Opacity", .28f * Mathf.Clamp01(1f - elapsed / DepartureDuration));
+            arrival.SetFloat("_Opacity", .39f * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ArrivalHold, ArrivalDuration, elapsed))));
+        }
+        private void LateUpdate()
+        {
+            float elapsed = Time.unscaledTime - started;
+            if (elapsed >= ArrivalDuration) { Stop(); return; }
+            SetOpacity(elapsed);
+            foreach (var part in live) if (part.shell) part.shell.enabled = part.source && part.source.enabled && !part.source.forceRenderingOff;
+        }
+        private static void Release(Object owned)
+        {
+            if (Application.isPlaying) Destroy(owned); else DestroyImmediate(owned);
+        }
+        private void Stop() { gameObject.SetActive(false); ReleaseResources(); Release(gameObject); }
+        internal static void Dispose()
+        {
+            foreach (var fx in new List<SpectralShiftVfx>(Active)) if (fx) fx.Stop();
+            Active.Clear();
+        }
+        private void OnDestroy() => ReleaseResources();
+        private void ReleaseResources()
+        {
+            Active.Remove(this);
+            ClearArrival();
+            foreach (var mesh in baked) if (mesh) Release(mesh);
+            baked.Clear();
+            if (departure) Release(departure);
+            if (arrival) Release(arrival);
+            departure = arrival = null;
+        }
+    }
+}

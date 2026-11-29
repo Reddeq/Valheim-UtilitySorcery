@@ -12,6 +12,7 @@ namespace ReddeqsUtilitySorcery.Audio
         private readonly ModConfig config;
         private readonly ManualLogSource logger;
         private AudioClip clip;
+        private AudioClip rustle;
         private GameObject sounds;
         private bool disposed;
 
@@ -22,35 +23,47 @@ namespace ReddeqsUtilitySorcery.Audio
             this.logger = logger;
 
             if (ZNet.instance && ZNet.instance.IsDedicated() || Application.isBatchMode) return;
+            clip = LoadClip(SorceryAssets.Audio.Shift, "UtilitySorceryShift");
+            rustle = LoadClip("ReddeqsUtilitySorcery.Assets.shift_rustle.wav", "UtilitySorceryShiftRustle");
+        }
+
+        private AudioClip LoadClip(string resource, string name)
+        {
+            AudioClip loaded = null;
             try
             {
-                using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(SorceryAssets.Audio.Shift))
+                using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
                 using (var buffer = new MemoryStream())
                 {
-                    if (stream == null) throw new InvalidDataException("Embedded shift.wav is missing.");
+                    if (stream == null) throw new InvalidDataException("Missing embedded audio: " + resource);
                     stream.CopyTo(buffer);
                     var pcm = WavPcm16.Decode(buffer.ToArray());
-                    clip = AudioClip.Create("UtilitySorceryShift", pcm.Samples.Length / pcm.Channels,
+                    loaded = AudioClip.Create(name, pcm.Samples.Length / pcm.Channels,
                         pcm.Channels, pcm.SampleRate, false);
-                    if (!clip.SetData(pcm.Samples, 0)) throw new InvalidOperationException("AudioClip.SetData rejected Shift PCM.");
-                    logger.LogInfo("Loaded Shift sound: " + pcm.SampleRate + " Hz, channels=" + pcm.Channels);
+                    if (!loaded || !loaded.SetData(pcm.Samples, 0)) throw new InvalidOperationException("Could not initialize " + name);
+                    logger.LogInfo("Loaded " + name + ": " + pcm.SampleRate + " Hz, channels=" + pcm.Channels);
+                    return loaded;
                 }
             }
             catch (Exception exception)
             {
-                if (clip) UnityEngine.Object.Destroy(clip);
-                clip = null;
-                logger.LogWarning("Shift audio unavailable; teleport gameplay is unaffected: " + exception);
+                if (loaded) UnityEngine.Object.Destroy(loaded);
+                logger.LogWarning(name + " unavailable; teleport gameplay is unaffected: " + exception);
+                return null;
             }
         }
 
-        internal void PlayShift(Vector3 origin)
+        internal void PlayShift(Vector3 origin) => Play(clip, origin);
+
+        internal void PlayRustle(Vector3 origin) => Play(rustle, origin);
+
+        private void Play(AudioClip sound, Vector3 origin)
         {
-            if (disposed || !clip || !config.ShiftSoundEnabled.Value || Application.isBatchMode
+            if (disposed || !sound || !config.ShiftSoundEnabled.Value || Application.isBatchMode
                 || (ZNet.instance && ZNet.instance.IsDedicated())) return;
             try
             {
-                PlaySpatialSound(clip, origin, config.ShiftSoundVolume.Value, config.ShiftSoundPitch.Value,
+                PlaySpatialSound(sound, origin, config.ShiftSoundVolume.Value, config.ShiftSoundPitch.Value,
                     config.ShiftSoundMinDistance.Value, config.ShiftSoundMaxDistance.Value);
             }
             catch (Exception exception) { logger.LogWarning("Shift sound playback failed: " + exception); }
@@ -102,8 +115,10 @@ namespace ReddeqsUtilitySorcery.Audio
             disposed = true;
             if (sounds) { sounds.SetActive(false); UnityEngine.Object.Destroy(sounds); }
             if (clip) UnityEngine.Object.Destroy(clip);
+            if (rustle) UnityEngine.Object.Destroy(rustle);
             sounds = null;
             clip = null;
+            rustle = null;
         }
     }
 }

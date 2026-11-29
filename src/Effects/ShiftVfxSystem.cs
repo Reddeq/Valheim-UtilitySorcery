@@ -24,7 +24,7 @@ namespace ReddeqsUtilitySorcery.Effects
             PrefabManager.OnVanillaPrefabsAvailable += CreateMaterial;
         }
 
-        private static bool Headless => Application.isBatchMode
+        internal static bool Headless => Application.isBatchMode
             || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null
             || (ZNet.instance && ZNet.instance.IsDedicated());
 
@@ -75,12 +75,7 @@ namespace ReddeqsUtilitySorcery.Effects
         internal void PlayShiftDepartureVfx(Vector3 position) => Play(position, false);
         internal void PlayShiftArrivalVfx(Vector3 position) => Play(position, true);
 
-        internal void PlayDefensive(Vector3 origin, Vector3 destination, bool passive)
-        {
-            Play(origin, false, passive ? 1.1f : 0.65f, passive ? 0.6f : 0.35f, true);
-            Play(destination, true, passive ? 1.1f : 0.65f, passive ? 0.6f : 0.35f, true);
-        }
-        private void Play(Vector3 position, bool arrival, float burstScale = 1, float burstLifetime = 1, bool defensive = false)
+        private void Play(Vector3 position, bool arrival)
         {
             if (disposed || !config.ShiftVfxEnabled.Value || !material || Headless) return;
             GameObject instance = null;
@@ -94,12 +89,12 @@ namespace ReddeqsUtilitySorcery.Effects
                 instance = new GameObject(arrival ? "ShiftArrivalVfx" : "ShiftDepartureVfx");
                 instance.SetActive(false); // Configure before the component can auto-play.
                 instance.transform.SetParent(effects.transform, false);
-                var scale = config.ShiftVfxScale.Value * burstScale;
+                var scale = config.ShiftVfxScale.Value;
                 // Player origin is at the feet; centre the small burst around the body.
                 instance.transform.position = position + Vector3.up * 0.9f;
                 var particles = instance.AddComponent<ParticleSystem>();
                 var main = particles.main;
-                var lifetime = config.ShiftVfxLifetimeMultiplier.Value * burstLifetime;
+                var lifetime = config.ShiftVfxLifetimeMultiplier.Value;
                 var maximumLifetime = 1.6f * lifetime;
                 main.playOnAwake = false;
                 main.loop = false;
@@ -120,7 +115,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     new GradientColorKey(new Color(0.118f, 0.059f, 0.18f), 0.95f)
                 }, new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
                 main.startColor = new ParticleSystem.MinMaxGradient(palette) { mode = ParticleSystemGradientMode.RandomColor };
-                if (defensive) main.startColor = new Color(164f / 255f, 117f / 255f, 1f);
+
                 var emission = particles.emission;
                 emission.enabled = true;
                 emission.rateOverTime = 0f;

@@ -10,31 +10,33 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         internal OffensiveShiftTargetResolver(OffensiveShiftConfig config, ModConfig balance)
         { this.config = config; this.balance = balance; }
 
-        internal ShiftTargetResult Resolve(Player player, float range, bool allowAir, out Quaternion facing)
+        // A resolved rear teleport, including the target so the commit can auto-attack.
+        internal struct Solution
         {
-            facing = default;
+            internal bool Success;
+            internal Vector3 Destination;
+            internal Quaternion Facing;
+            internal Component Target;
+        }
+
+        internal Solution ResolveAim(Player player, float range, bool allowAir)
+        {
+            var none = default(Solution);
             if (!config.Enabled.Value || !config.TargetingEnabled.Value || !PlayerAuthority.IsLocalOwner(player)
-                || !PlayerAuthority.IsWorldReady || !player.GetCollider()) return Failed();
+                || !PlayerAuthority.IsWorldReady || !player.GetCollider()) return none;
             var camera = Utils.GetMainCamera();
-            if (!camera || !GameCamera.instance) return Failed();
+            if (!camera || !GameCamera.instance) return none;
             var geometry = new ShiftDestinationValidator(player, balance.ShiftMaxSlope.Value);
-            var ray = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0));
-            if (!FirstHit(geometry, ray.origin, ray.direction,
-                    range + Vector3.Distance(ray.origin, player.transform.position), out var aimed)) return Failed();
-            var target = TargetOf(aimed.collider);
-            if (!Valid(target, player) || Vector3.Distance(player.transform.position, target.transform.position) > range) return Failed();
-            var eyeRay = aimed.point - player.GetEyePoint();
-            if (FirstHit(geometry, player.GetEyePoint(), eyeRay.normalized, eyeRay.magnitude + 0.01f, out var eyeHit)
-                && TargetOf(eyeHit.collider) != target) return Failed();
+            if (!SelectTarget(geometry, player, camera, range, out var target)) return none;
             var targetCollider = target is Character character ? character.GetCollider() : target.GetComponent<Collider>();
-            if (!targetCollider || !targetCollider.enabled) return Failed();
+            if (!targetCollider || !targetCollider.enabled) return none;
             var bounds = targetCollider.bounds;
             foreach (var collider in target.GetComponentsInChildren<Collider>())
                 if (collider.enabled && (!collider.isTrigger || collider.GetComponentInParent<WeakSpot>()) && collider.gameObject.activeInHierarchy
                     && TargetOf(collider) == target) bounds.Encapsulate(collider.bounds);
             var forward = target.transform.forward;
             forward.y = 0;
-            if (forward.sqrMagnitude < 0.0001f) return Failed();
+            if (forward.sqrMagnitude < 0.0001f) return none;
             forward.Normalize();
             var right = Vector3.Cross(Vector3.up, forward);
             var anchor = OffensiveShiftRules.BehindPoint(bounds.center, bounds.extents, forward,
@@ -61,11 +63,56 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 var look = target.transform.position - result.Destination;
                 look.y = 0;
                 if (look.sqrMagnitude < 0.0001f || !Valid(target, player)) continue;
-                facing = Quaternion.LookRotation(look);
-                return result;
+                return new Solution { Success = true, Destination = result.Destination, Facing = Quaternion.LookRotation(look), Target = target };
             }
-            return Failed();
+            return none;
         }
+
+        // Centre ray keeps priority. Only when it misses a valid target does the cone
+        // fan search for the most-centred visible candidate, so assist never overrides
+        // a deliberate crosshair placement and never reaches a clearly off-axis enemy.
+        private bool SelectTarget(ShiftDestinationValidator geometry, Player player, Camera camera, float range, out Component target)
+        {
+            target = null;
+            var ray = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0));
+            var reach = range + Vector3.Distance(ray.origin, player.transform.position);
+            if (FirstHit(geometry, ray.origin, ray.direction, reach, out var centre)
+                && TryTarget(geometry, player, centre, range, out target)) return true;
+            target = null;
+            var assist = config.AimAssistAngle.Value;
+            if (assist <= 0f) return false;
+            var dir = ray.direction.normalized;
+            var perp = Vector3.Cross(dir, Vector3.up);
+            if (perp.sqrMagnitude < 0.001f) perp = Vector3.Cross(dir, Vector3.right);
+            perp.Normalize();
+            var perp2 = Vector3.Cross(dir, perp).normalized;
+            Component best = null;
+            var bestAngle = float.MaxValue;
+            for (var i = 0; i < 8; i++)
+            {
+                var theta = i * (Mathf.PI * 2f / 8f);
+                var axis = (perp * Mathf.Cos(theta) + perp2 * Mathf.Sin(theta)).normalized;
+                var coneDir = Quaternion.AngleAxis(assist, axis) * dir;
+                if (!FirstHit(geometry, ray.origin, coneDir, reach, out var hit)
+                    || !TryTarget(geometry, player, hit, range, out var candidate)) continue;
+                var deviation = Vector3.Angle(dir, (candidate.transform.position - ray.origin).normalized);
+                if (deviation < bestAngle) { bestAngle = deviation; best = candidate; }
+            }
+            if (!best) return false;
+            target = best;
+            return true;
+        }
+
+        private bool TryTarget(ShiftDestinationValidator geometry, Player player, RaycastHit hit, float range, out Component target)
+        {
+            target = TargetOf(hit.collider);
+            if (!Valid(target, player) || Vector3.Distance(player.transform.position, target.transform.position) > range) return false;
+            var eyeRay = hit.point - player.GetEyePoint();
+            if (FirstHit(geometry, player.GetEyePoint(), eyeRay.normalized, eyeRay.magnitude + 0.01f, out var eyeHit)
+                && TargetOf(eyeHit.collider) != target) return false;
+            return true;
+        }
+
         private static Component TargetOf(Collider collider)
         {
             var character = collider.GetComponentInParent<Character>();
@@ -118,6 +165,5 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 if (!geometry.IsSelf(hit.collider) && TargetOf(hit.collider) != target) return false;
             return true;
         }
-        private static ShiftTargetResult Failed() => ShiftTargetResult.Failed(ShiftFailure.NoSurface);
     }
 }

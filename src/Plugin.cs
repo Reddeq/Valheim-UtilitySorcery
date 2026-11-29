@@ -263,6 +263,8 @@ namespace ReddeqsUtilitySorcery
             if (sorceryEffects) { sorceryEffects.Shutdown(); Destroy(sorceryEffects); }
             AbilityEffectEvents.Log = null;
             OffensiveShiftFacing.Clear();
+            Effects.OffensiveShiftPhantom.Dispose();
+            OffensiveShiftAttackFollow.Shutdown();
             offensiveBuff?.Dispose();
             offensiveBuff = null;
             defensiveShifts?.Dispose();

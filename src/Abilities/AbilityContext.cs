@@ -12,6 +12,8 @@ namespace ReddeqsUtilitySorcery.Abilities
         public bool AddExperience(float amount) => Skills.AddExperience(Player, AbilityId, amount);
         internal Func<AbilityResult> PreparedExecution { get; set; }
         internal bool PreparedOffensive { get; set; }
+        // Set only by the aim-release commit; a plain tap never forces offensive targeting.
+        internal bool OffensiveAimCommit { get; set; }
         internal float RefundedConcentration { get; set; }
         internal Action<IAbilitySession> StartSession { get; set; }
 

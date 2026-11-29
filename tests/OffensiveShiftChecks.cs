@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using ReddeqsUtilitySorcery.Abilities.Shift;
+using ReddeqsUtilitySorcery.Effects;
 using ReddeqsUtilitySorcery.Progression;
 
 internal static class OffensiveShiftChecks
@@ -60,6 +61,46 @@ internal static class OffensiveShiftChecks
             "OffensiveBuff-" + Guid.NewGuid().ToString("N") + ".cfg"), false) { SaveOnConfigSet = false };
         var balance = new OffensiveShiftConfig(configFile);
         check(balance.BuffDuration.Value == 3, "offensive buff lasts three seconds");
+        check(balance.AimHoldSeconds.Value == 0.25f, "offensive aim begins after a quarter-second hold so a tap stays ordinary Shift");
+        check(balance.AimAssistAngle.Value == 1.5f, "offensive aim assist defaults to a 1.5 degree cone");
+        check(balance.AutoAttack.Value, "offensive rear teleport swings the equipped melee weapon by default");
+        check(balance.AttackMagnetism.Value, "offensive attack magnetism keeps a moving target in reach by default");
+        // Regression: the controller reads cost/cooldown/XP via `ability is IAbilityCastSettings`.
+        // Dropping that interface from the class header silently zeroed all three (free Shift).
+        check(typeof(ReddeqsUtilitySorcery.Abilities.IAbilityCastSettings).IsAssignableFrom(typeof(ShiftAbility)),
+            "ShiftAbility implements IAbilityCastSettings so the controller spends concentration, cooldown and skill gain");
+        // Aim-marker pulse + tremble: bounded, oscillating, deterministic pure math.
+        check(OffensiveShiftPhantom.PulseIntensity(0f) == 1f, "phantom pulse starts at base intensity");
+        float pulseMin = float.MaxValue, pulseMax = float.MinValue;
+        for (int i = 0; i < 200; i++)
+        {
+            var p = OffensiveShiftPhantom.PulseIntensity(i * 0.02f);
+            pulseMin = Mathf.Min(pulseMin, p); pulseMax = Mathf.Max(pulseMax, p);
+        }
+        check(pulseMin < 0.7f && pulseMax > 1.3f, "phantom pulse visibly oscillates brightness");
+        var tremble = OffensiveShiftPhantom.TrembleOffset(1.234f);
+        check(Mathf.Abs(tremble.x) <= 0.06f && Mathf.Abs(tremble.y) <= 0.06f && Mathf.Abs(tremble.z) <= 0.06f,
+            "phantom tremble stays bounded per axis");
+        check(OffensiveShiftPhantom.TrembleOffset(0.5f) != OffensiveShiftPhantom.TrembleOffset(0.51f),
+            "phantom tremble moves over time");
+        var euler = OffensiveShiftPhantom.TrembleEuler(0.5f);
+        check(Mathf.Abs(euler.x) <= 2.1f && Mathf.Abs(euler.y) <= 2.1f && Mathf.Abs(euler.z) <= 2.1f,
+            "phantom tremble rotation stays bounded per axis");
+        check(euler != Vector3.zero, "phantom tremble includes a small rotational shake");
+        // Auto-attack relies on the native player attack surface; guard it against the
+        // installed assembly the same way the scoped camera hooks are guarded above.
+        const System.Reflection.BindingFlags pub = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
+        check(typeof(Player).GetMethod("StartAttack", pub, null, new[] { typeof(Character), typeof(bool) }, null) != null
+            && typeof(Player).GetMethod("GetCurrentWeapon", pub) != null && typeof(Player).GetMethod("InAttack", pub) != null,
+            "auto-attack uses the native player attack surface");
+        check(typeof(Player).GetMethod("IsBlocking", pub) != null && typeof(Player).GetMethod("IsStaggering", pub) != null
+            && typeof(Player).GetMethod("GetStamina", pub) != null,
+            "auto-attack gates on native block/stagger/stamina state");
+        check(typeof(Attack).GetField("m_attackStamina")?.FieldType == typeof(float) && typeof(Attack).GetField("m_attackType") != null,
+            "auto-attack reads the native attack stamina cost and attack type");
+        check(typeof(ReddeqsUtilitySorcery.Abilities.IAbilitySession).IsAssignableFrom(typeof(OffensiveShiftAimSession))
+            && typeof(ReddeqsUtilitySorcery.Abilities.IAbilitySessionEndReason).IsAssignableFrom(typeof(OffensiveShiftAimSession)),
+            "offensive aim is a controller-managed session, not an ad-hoc update loop");
         foreach (var skill in new[] { global::Skills.SkillType.Swords, global::Skills.SkillType.Knives,
             global::Skills.SkillType.Clubs, global::Skills.SkillType.Polearms, global::Skills.SkillType.Spears,
             global::Skills.SkillType.Axes, global::Skills.SkillType.Pickaxes, global::Skills.SkillType.Unarmed })
@@ -92,5 +133,41 @@ internal static class OffensiveShiftChecks
             "offensive buff restores original damage multiplier after native exception without swallowing it");
         finalizer.Invoke(null, new object[] { attack, default(OffensiveShiftBuffHooks.AttackState), null });
         check(attack.m_damageMultiplier == 2f, "unbuffed attacks retain their original damage multiplier");
+        // Continuous attack follow: pure pull/interrupt rules plus the native motion surface.
+        float followRange = 3f;
+        float comfort = Mathf.Max(followRange * OffensiveShiftFollowRules.ComfortFactor, OffensiveShiftFollowRules.MinComfort);
+        check(OffensiveShiftFollowRules.PullVelocity(Vector3.zero, new Vector3(comfort - 0.1f, 0, 0), followRange) == Vector3.zero,
+            "follow does not pull a target already inside melee comfort");
+        var pull = OffensiveShiftFollowRules.PullVelocity(Vector3.zero, new Vector3(followRange, 0, 0), followRange);
+        check(pull.x > 0f && Mathf.Abs(pull.y) < 1e-4f && pull.magnitude <= OffensiveShiftFollowRules.MaxSpeed + 1e-3f,
+            "follow pulls horizontally toward an out-of-reach target, capped at max speed");
+        var farPull = OffensiveShiftFollowRules.PullVelocity(Vector3.zero, new Vector3(100f, 5f, 0), followRange);
+        check(Mathf.Abs(farPull.y) < 1e-4f && farPull.magnitude <= OffensiveShiftFollowRules.MaxSpeed + 1e-3f,
+            "follow ignores target height and never exceeds the speed cap");
+        check(OffensiveShiftFollowRules.PullVelocity(Vector3.zero, Vector3.zero, followRange) == Vector3.zero,
+            "follow does not pull a coincident target");
+        var rootDelta = OffensiveShiftFollowRules.RootMotionDelta(new Vector3(2f, 0, 3f), -4f);
+        check(Mathf.Abs(rootDelta.x - 2f / 55f) < 1e-5f && Mathf.Abs(rootDelta.z - 3f / 55f) < 1e-5f && Mathf.Abs(rootDelta.y + 4f / 55f) < 1e-5f,
+            "follow feeds root motion at the native scale while preserving vertical velocity");
+        check(OffensiveShiftFollowRules.InputInterrupted(new Vector3(0.5f, 0, 0), false, false, false, false)
+            && OffensiveShiftFollowRules.InputInterrupted(Vector3.zero, true, false, false, false)
+            && OffensiveShiftFollowRules.InputInterrupted(Vector3.zero, false, true, false, false)
+            && OffensiveShiftFollowRules.InputInterrupted(Vector3.zero, false, false, true, false)
+            && OffensiveShiftFollowRules.InputInterrupted(Vector3.zero, false, false, false, true),
+            "movement, jump, dodge, block and stagger each interrupt the follow");
+        check(!OffensiveShiftFollowRules.InputInterrupted(Vector3.zero, false, false, false, false)
+            && !OffensiveShiftFollowRules.InputInterrupted(new Vector3(0.05f, 0, 0), false, false, false, false),
+            "idle or negligible drift does not interrupt the follow");
+        check(typeof(Character).GetMethod("AddRootMotion", pub, null, new[] { typeof(Vector3) }, null) != null
+            && typeof(Character).GetMethod("GetMoveDir", pub) != null && typeof(Character).GetMethod("InDodge", pub) != null,
+            "follow uses the native root-motion channel and movement/dodge state");
+        check(typeof(Player).GetMethod("IsAttached", pub) != null && typeof(Player).GetMethod("InCutscene", pub) != null
+            && typeof(Player).GetMethod("IsTeleporting", pub) != null,
+            "follow closes on attached/cutscene/teleporting states");
+        check(typeof(OffensiveShiftAttackFollow).GetMethod("Begin", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic) != null,
+            "follow window opens from a static local-owner entry point");
+        check(typeof(ReddeqsUtilitySorcery.Effects.SpectralShiftVfx).GetMethod("BakeDepartureEcho", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic) != null
+            && typeof(ReddeqsUtilitySorcery.Effects.SpectralShiftTrail).GetMethod("SpawnEcho", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic) != null,
+            "trail spawns departure-only echoes through the shared baker");
     }
 }

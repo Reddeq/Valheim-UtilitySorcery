@@ -2,7 +2,11 @@
 
 Исторический отчёт этапа. Текущие внутренние ID и имена конфигурации см. в [итоговой унификации](INTERNAL_IDENTIFIER_UNIFICATION.md) и [соглашениях](NAMING_CONVENTIONS.md). Старые значения ниже не являются действующими алиасами.
 
-## Behavior
+## Текущий стиль Сдвига игрока
+
+По умолчанию на месте ухода остаётся краткий призрачный силуэт, в месте появления видна сиреневая оболочка, а вместо старого звука слышен шелест. Локальный переключатель `[Vfx] UseLegacyShiftEffects = true` возвращает одновременно исходные частицы и исходный звук. Обычный, воздушный, атакующий и оба защитных Сдвига игрока используют один выбранный стиль. Перенос рунного оленя не меняется. `ShiftVfxEnabled` и `ShiftSoundEnabled` по-прежнему выключаются независимо. Сетевые события и механика Сдвига не меняются.
+
+## Behavior of the original particle effect
 
 A successful Shift produces two short purple particle bursts: departure at the
 saved origin and arrival at the actual post-teleport player position.

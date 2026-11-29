@@ -42,7 +42,8 @@ namespace ReddeqsUtilitySorcery.Input
         private SorceryPersistence progression;
         private SorceryUI trance;
         private static SorceryInput current;
-        private readonly AbilityHoldGesture gesture=new AbilityHoldGesture();
+        private readonly AbilityHoldGesture gesture = new AbilityHoldGesture();
+        private readonly AbilityHoldGesture shiftGesture = new AbilityHoldGesture();
         private string gestureAbility;
         private KeyboardShortcut gestureShortcut;
         private IAbilitySession gestureSession;
@@ -134,6 +135,34 @@ namespace ReddeqsUtilitySorcery.Input
             if (usePressed && quickInputAllowed && !controller.HasSession && controller.TryCreatureForce(
                 KeyHeld(KeyCode.LeftShift) || KeyHeld(KeyCode.RightShift)))
             { gesture.Cancel(); gestureSession = null; return; }
+            // Offensive Shift aim: tap casts ordinary Shift, hold aims, release commits or
+            // cancels. Kept separate from the telekinesis gesture so Quick Throw/suspension
+            // routing is untouched (quick.Available is false unless Telekinesis is selected).
+            if (controller.OffensiveAimActive)
+            {
+                if (!quickInputAllowed) controller.CancelOffensiveAim();
+                else if (!KeyHeld(config.UseAbility.Value.MainKey)) controller.ReleaseOffensiveAim();
+                usePressed = false;
+                shiftGesture.Reset();
+            }
+            else if (quickInputAllowed && controller.OffensiveAimAvailable)
+            {
+                if (usePressed)
+                {
+                    shiftGesture.Press(Time.realtimeSinceStartup, controller.OffensiveAimHoldSeconds);
+                    usePressed = false;
+                }
+                var shiftAction = shiftGesture.Active
+                    ? shiftGesture.Tick(KeyHeld(config.UseAbility.Value.MainKey), GameplayShortcut.ModifiersHeld(config.UseAbility.Value, KeyHeld), Time.realtimeSinceStartup)
+                    : AbilityGestureAction.None;
+                if (shiftAction == AbilityGestureAction.Hold)
+                {
+                    controller.StartOffensiveAim();
+                    shiftGesture.Reset();
+                }
+                else if (shiftAction == AbilityGestureAction.Tap) usePressed = true;
+            }
+            else shiftGesture.Reset();
             var quick=Abilities.Telekinesis.QuickThrowService.Current;
             var suspension=Abilities.Telekinesis.SuspensionService.Current;
             var suspensionAvailable=suspension&&suspension.Available(localPlayer);
