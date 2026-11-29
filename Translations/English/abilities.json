@@ -30,5 +30,7 @@
   "reddequs_modifier_pull_name": "Pull",
   "reddequs_modifier_pull_description": "Draws an enemy toward you and staggers them when you press Shift + {0}.",
   "reddequs_ability_clairvoyance_name": "Clairvoyance",
-  "reddequs_ability_clairvoyance_description": "Deepens your perception of the world."
+  "reddequs_ability_clairvoyance_description": "Deepens your perception of the world.",
+  "reddequs_modifier_cats_eye_name": "Cat's Eye",
+  "reddequs_modifier_cats_eye_description": "Helps you see in the dark while Clairvoyance is assigned to a slot. Reserves a portion of maximum Concentration."
 }

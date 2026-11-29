@@ -20,7 +20,7 @@ namespace ReddeqsUtilitySorcery.Abilities
             : ability == AbilityIds.Telekinesis && (modifier == null || modifier == ModifierIds.Recall || modifier == ModifierIds.Impulse
                 || modifier == ModifierIds.QuickThrow || modifier == ModifierIds.Suspension
                 || modifier == ModifierIds.Push || modifier == ModifierIds.Pull)
-                || ability == AbilityIds.Clairvoyance && modifier == null;
+                || ability == AbilityIds.Clairvoyance && (modifier == null || modifier == ModifierIds.CatsEye);
         internal static float SkillMultiplier(float skill)
         {
             if (float.IsNaN(skill) || float.IsInfinity(skill)) throw new ArgumentOutOfRangeException(nameof(skill));
@@ -62,8 +62,15 @@ namespace ReddeqsUtilitySorcery.Abilities
                     default: throw new ArgumentException("Unknown Telekinesis modifier.", nameof(modifier));
                 }
             }
-            else if (ability == AbilityIds.Clairvoyance && modifier == null)
-            { result.BaseCost = 2f; result.BaseDrain = 0.5f; result.Range = 30f; }
+            else if (ability == AbilityIds.Clairvoyance)
+            {
+                switch (modifier)
+                {
+                    case null: result.BaseCost = 2f; result.BaseDrain = 0.5f; result.Range = 30f; break;
+                    case ModifierIds.CatsEye: result.BaseReserve = 6f; break;
+                    default: throw new ArgumentException("Unknown Clairvoyance modifier.", nameof(modifier));
+                }
+            }
             else throw new ArgumentException("Unknown ability.", nameof(ability));
             var discount = SkillMultiplier(skill);
             result.Cost = result.BaseCost * discount;

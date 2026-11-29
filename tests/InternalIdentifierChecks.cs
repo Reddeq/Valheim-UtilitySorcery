@@ -14,6 +14,13 @@ internal static class InternalIdentifierChecks
     private static IEnumerable<string> Constants(Type type) => type.GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(f => f.IsLiteral && f.FieldType == typeof(string)).Select(f => (string)f.GetRawConstantValue());
     private static string[] GroupedConstants(Type type) => type.GetNestedTypes(BindingFlags.Public).SelectMany(Constants).ToArray();
+    private static string ModifierOwner(string modifier) => modifier switch
+    {
+        ModifierIds.CatsEye => AbilityIds.Clairvoyance,
+        ModifierIds.Impulse or ModifierIds.Recall or ModifierIds.QuickThrow or ModifierIds.Suspension
+            or ModifierIds.Push or ModifierIds.Pull => AbilityIds.Telekinesis,
+        _ => AbilityIds.Shift
+    };
     private static void Convention(Action<bool, string> check, IEnumerable<string> values, string pattern, string category)
     {
         var ids = values.ToArray();
@@ -39,9 +46,10 @@ internal static class InternalIdentifierChecks
         SorceryProgression.FirstAwakening(data);
         SorceryProgression.Learn(data, AbilityIds.Shift);
         SorceryProgression.Learn(data, AbilityIds.Telekinesis);
+        SorceryProgression.Learn(data, AbilityIds.Clairvoyance);
         foreach (var modifier in Constants(typeof(ModifierIds)))
         {
-            var owner = modifier == ModifierIds.Impulse || modifier == ModifierIds.Recall||modifier==ModifierIds.QuickThrow||modifier==ModifierIds.Suspension || modifier == ModifierIds.Push || modifier == ModifierIds.Pull ? AbilityIds.Telekinesis : AbilityIds.Shift;
+            var owner = ModifierOwner(modifier);
             check(SorceryProgression.LearnModifier(data, owner, modifier), "learn distinct ability modifier: " + modifier);
             check(!SorceryProgression.LearnModifier(data, owner, modifier), "duplicate modifier cannot create a second ownership record: " + modifier);
             SorceryProgression.SetParameter(data, owner, modifier, true);
@@ -51,11 +59,11 @@ internal static class InternalIdentifierChecks
         var restored = SorceryDataCodec.Deserialize(json, out var repaired);
         check(!repaired && restored.version == 3 && SorceryProgression.Selected(restored) == AbilityIds.Telekinesis,
             "current progression roundtrip retains canonical selected Telekinesis without repair");
-        check(restored.learnedAbilities.Count == 2 && SorceryProgression.FindAbility(restored, "Telekinesis") == null,
+        check(restored.learnedAbilities.Count == 3 && SorceryProgression.FindAbility(restored, "Telekinesis") == null,
             "roundtrip does not introduce a second differently cased Telekinesis");
         foreach (var modifier in Constants(typeof(ModifierIds)))
         {
-            var owner = modifier == ModifierIds.Impulse || modifier == ModifierIds.Recall||modifier==ModifierIds.QuickThrow||modifier==ModifierIds.Suspension || modifier == ModifierIds.Push || modifier == ModifierIds.Pull ? AbilityIds.Telekinesis : AbilityIds.Shift;
+            var owner = ModifierOwner(modifier);
             check(SorceryProgression.ModifierLearned(restored, owner, modifier)
                 && SorceryProgression.Parameter(restored, owner, modifier), "canonical modifier ownership and enabled state survive serialization: " + modifier);
         }
@@ -119,7 +127,7 @@ internal static class InternalIdentifierChecks
         foreach (var modifier in Constants(typeof(ModifierIds)))
         {
             var name = SorceryAssets.ModifierTextureFile(modifier);
-            var owner = modifier == ModifierIds.Impulse || modifier == ModifierIds.Recall||modifier==ModifierIds.QuickThrow||modifier==ModifierIds.Suspension || modifier == ModifierIds.Push || modifier == ModifierIds.Pull ? AbilityIds.Telekinesis : AbilityIds.Shift;
+            var owner = ModifierOwner(modifier);
             check(Regex.IsMatch(name, "^[a-z0-9]+(?:_[a-z0-9]+)*\\.png$") && File.Exists(Path.Combine(root.FullName, "assets", "ui", "trance", "modifiers", owner, name)),
                 "modifier ID resolves to its snake_case asset: " + modifier);
             using var stream = assembly.GetManifestResourceStream("ReddeqsUtilitySorcery.Trance.modifiers." + owner + "." + name);

@@ -23,6 +23,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src/**/*.cs" />
+    <Compile Include="unity/Reddeq-UtilitySorceryAssets/Assets/Editor/CatsEyeRender.cs" Link="Effects/CatsEyeRender.cs" />
     <Reference Include="UnityEngine.UnityWebRequestModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.UnityWebRequestModule.dll</HintPath>
       <Private>false</Private>
@@ -45,6 +46,7 @@
     </Reference>
     <EmbeddedResource Include="assets/vfx/surfaceglow" LogicalName="ReddeqsUtilitySorcery.Assets.surfaceglow" />
     <EmbeddedResource Include="assets/vfx/anomalypressure" LogicalName="ReddeqsUtilitySorcery.Assets.anomalypressure" Condition="Exists('assets/vfx/anomalypressure')" />
+    <EmbeddedResource Include="assets/vfx/catseye" LogicalName="ReddeqsUtilitySorcery.Assets.catseye" />
     <!-- Built in the bundled Unity project with tools/BuildTranceFog.ps1.
          Missing bundle is safe: animated normal text remains readable. -->
     <EmbeddedResource Include="assets/ui/trance/trancefog" LogicalName="ReddeqsUtilitySorcery.Assets.trancefog" Condition="Exists('assets/ui/trance/trancefog')" />

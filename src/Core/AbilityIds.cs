@@ -12,6 +12,7 @@ namespace ReddeqsUtilitySorcery.Core
 
     public static class ModifierIds
     {
+        public const string CatsEye = "catsEye";
         public const string Impulse = "impulse";
         public const string Recall = "recall";
         public const string QuickThrow = "quickThrow";

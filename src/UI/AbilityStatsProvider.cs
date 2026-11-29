@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ReddeqsUtilitySorcery.Abilities;
+using ReddeqsUtilitySorcery.Abilities.Clairvoyance;
 using ReddeqsUtilitySorcery.Abilities.Shift;
 using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using ReddeqsUtilitySorcery.Core;
@@ -53,14 +54,16 @@ namespace ReddeqsUtilitySorcery.UI
         private readonly ImpulseConfig impulse;
         private readonly RecallConfig recall;
         private readonly SuspensionConfig suspension;
+        private readonly CatsEyeReserve catsEye;
 
         internal AbilityStatsProvider(SkillService skills, ModConfig shift, DefensiveShiftConfig defense,
             OffensiveShiftConfig offense, TelekinesisConfig telekinesis, QuickThrowConfig quick,
-            ImpulseConfig impulse, RecallConfig recall, SuspensionConfig suspension)
+            ImpulseConfig impulse, RecallConfig recall, SuspensionConfig suspension, CatsEyeReserve catsEye = null)
         {
             this.skills = skills; this.shift = shift; this.defense = defense; this.offense = offense;
             this.telekinesis = telekinesis; this.quick = quick; this.impulse = impulse;
             this.recall = recall; this.suspension = suspension;
+            this.catsEye = catsEye;
         }
 
         internal AbilityStats Get(Player player, string ability, string modifier, int? previewPower = null)
@@ -86,6 +89,8 @@ namespace ReddeqsUtilitySorcery.UI
                 else if (ability == AbilityIds.Telekinesis && modifier == ModifierIds.Suspension && SuspensionService.Current)
                     reserved = SuspensionService.Current.ReservedConcentration(player);
             }
+            if (ability == AbilityIds.Clairvoyance && modifier == ModifierIds.CatsEye && catsEye != null)
+                reserveState = ReserveState(catsEye.StateFor(player));
             return Calculate(ability, modifier, skills.GetLevel(player, ability), reserveState, reserved,
                 previewPower ?? AbilityBalanceRuntime.Power(player, ability, modifier),
                 AbilityBalanceRuntime.Power(player, AbilityIds.Shift),
@@ -173,6 +178,8 @@ namespace ReddeqsUtilitySorcery.UI
                 Add(K.StatsCost, values.Cost, AbilityStatUnit.Concentration);
                 Add(K.StatsDrain, values.Drain, AbilityStatUnit.ConcentrationPerSecond);
             }
+            else if (ability == AbilityIds.Clairvoyance && modifier == ModifierIds.CatsEye)
+                Add(K.StatsReserve, values.Reserve, AbilityStatUnit.Concentration, reserveState);
             return rows.Count == 0 ? AbilityStats.Empty : new AbilityStats(level, rows.ToArray());
         }
 
