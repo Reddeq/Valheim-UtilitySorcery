@@ -335,8 +335,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         // Copy only rotations within the same uniquely identified hierarchy.
         // Never set independent world-space coordinates or alter scale.
-        internal static int CopyLivePose(Plan plan, Character target, Transform puppet)
+        internal static int CopyLivePose(Plan plan, Character target, Transform puppet,
+            out Dictionary<Transform, Transform> liveByProxy)
         {
+            liveByProxy = new Dictionary<Transform, Transform> { [puppet] = target.transform };
             var live = new Dictionary<Transform, Transform> { [plan.Source.transform] = target.transform };
             var clones = new Dictionary<Transform, Transform> { [plan.Source.transform] = puppet };
             foreach (var node in plan.Nodes)
@@ -348,7 +350,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (!from || !to) continue;
                 live[node] = from; clones[node] = to;
                 if ((from.localScale - to.localScale).sqrMagnitude <= .0001f)
+                {
                     to.localRotation = from.localRotation;
+                    liveByProxy[to] = from;
+                }
             }
 
             // Equipment is attached dynamically to the live creature, so it
