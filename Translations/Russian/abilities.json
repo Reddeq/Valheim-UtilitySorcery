@@ -20,7 +20,7 @@
   "reddequs_modifier_air_shift_name": "Воздушный сдвиг",
   "reddequs_modifier_impulse_description": "Увеличивает скорость и урон физических снарядов, таких как стрелы, болты и копья. Каждое усиление расходует Концентрацию.",
   "reddequs_modifier_impulse_name": "Импульс",
-  "reddequs_modifier_offensive_shift_description": "Переносит за спину цели и дает бонус к урону для следующей атаки ближнего боя.",
+  "reddequs_modifier_offensive_shift_description": "Удерживайте {0}, чтобы прицелиться во врага. Отпустите, чтобы телепортироваться за его спину и автоматически атаковать в ближнем бою с бонусом к урону.",
   "reddequs_modifier_offensive_shift_name": "Атакующий сдвиг",
   "reddequs_modifier_passive_defensive_shift_description": "Резервирует часть максимальной Концентрации, чтобы автоматически избежать атаки. Требует времени на перезарядку.",
   "reddequs_modifier_passive_defensive_shift_name": "Пассивный защитный сдвиг",

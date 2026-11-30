@@ -20,7 +20,7 @@
   "reddequs_modifier_air_shift_name": "Air Shift",
   "reddequs_modifier_impulse_description": "Increases the speed and damage of physical projectiles, such as arrows, bolts, and spears. Each enhancement consumes Concentration.",
   "reddequs_modifier_impulse_name": "Impulse",
-  "reddequs_modifier_offensive_shift_description": "Teleports behind the target and grants a damage bonus to the next melee attack.",
+  "reddequs_modifier_offensive_shift_description": "Hold {0} to aim at an enemy. Release to teleport behind them and automatically perform a melee attack with a damage bonus.",
   "reddequs_modifier_offensive_shift_name": "Offensive Shift",
   "reddequs_modifier_passive_defensive_shift_description": "Reserves a portion of maximum Concentration to automatically avoid an attack. Requires time to recharge.",
   "reddequs_modifier_passive_defensive_shift_name": "Passive Defensive Shift",

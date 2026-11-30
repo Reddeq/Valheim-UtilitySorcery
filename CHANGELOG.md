@@ -2,8 +2,14 @@
 
 ## 0.14.3 — New Shift FX
 
-- Rework of Shift sound and visual FX.
-- Rework of Offensive Shift: now 
+- Reworked player Shift visual and sound effects: a spectral silhouette at departure, a violet aura at arrival and a new rustling sound. The original effects can be restored locally with `UseLegacyShiftEffects`.
+- Reworked Offensive Shift: tap the ability key for a normal Shift, or hold it to aim and release to teleport behind a valid target and automatically perform a melee attack with a damage bonus. Releasing without a valid target cancels the cast without consuming Concentration.
+- Added a targeting phantom, aim assistance, a charging sound and a pulsing Sorcerer's Mark during Offensive Shift targeting.
+- Added attack magnetism to help keep moving targets within melee reach during the automatic attack, with a spectral trail during movement.
+- Updated the Offensive Shift description in English and Russian to display the configured ability shortcut.
+- Fixed anomaly position validation and updated regression checks for the current ability balance, Trance and awakening systems.
+
+**Multiplayer:** Update the server and all clients together.
 
 ## 0.14.0 — Awakening
 
