@@ -166,9 +166,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 limbPositions = new Vector3[limbs.Length];
                 recoveryRig = LivingRagdollRecovery.CaptureRig(target, puppet, limbs);
                 if (recoveryRig == null) return Reject(network, "procedural recovery reference invalid");
-                ProceduralRagdollBuilder.CopyLivePose(Profile.Procedural, target, puppet.transform);
+                var equipmentRenderers = ProceduralRagdollBuilder.CopyLivePose(Profile.Procedural, target, puppet.transform);
                 network.Log.LogInfo("[LivingRagdoll] procedural humanoid built " + prefab.name
-                    + "; limbs=" + limbs.Length + "; anchor=" + anchor.name);
+                    + "; limbs=" + limbs.Length + "; anchor=" + anchor.name
+                    + "; equipmentRenderers=" + equipmentRenderers);
                 return true;
             }
             puppet = Instantiate(prefab, target.transform.position, target.transform.rotation, holder.transform);

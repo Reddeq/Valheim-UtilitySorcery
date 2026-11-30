@@ -335,7 +335,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         // Copy only rotations within the same uniquely identified hierarchy.
         // Never set independent world-space coordinates or alter scale.
-        internal static void CopyLivePose(Plan plan, Character target, Transform puppet)
+        internal static int CopyLivePose(Plan plan, Character target, Transform puppet)
         {
             var live = new Dictionary<Transform, Transform> { [plan.Source.transform] = target.transform };
             var clones = new Dictionary<Transform, Transform> { [plan.Source.transform] = puppet };
@@ -350,6 +350,122 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if ((from.localScale - to.localScale).sqrMagnitude <= .0001f)
                     to.localRotation = from.localRotation;
             }
+
+            // Equipment is attached dynamically to the live creature, so it
+            // isn't present in the cached source prefab. Copy render data only,
+            // preserving the attachment's local transform chain. Never clone
+            // item objects, components, colliders, scripts or network views.
+            var visualMap = new Dictionary<Transform, Transform>();
+            foreach (var entry in live)
+                if (clones.TryGetValue(entry.Key, out var clone) && entry.Value && clone)
+                    visualMap[entry.Value] = clone;
+            var skeletonNodes = new HashSet<Transform>();
+            foreach (var segment in plan.Segments)
+                if (live.TryGetValue(segment.Bone, out var physical) && physical)
+                    skeletonNodes.Add(physical);
+
+            int copied = 0, budget = 256;
+            foreach (var renderer in target.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (copied >= 64 || budget <= 0) break;
+                if (!renderer || !renderer.enabled || !renderer.gameObject.activeInHierarchy
+                    || !OnSkeleton(renderer.transform, target.transform, skeletonNodes)) continue;
+                var filter = renderer.GetComponent<MeshFilter>();
+                if (!filter || !filter.sharedMesh) continue;
+                var destination = MapAttachment(renderer.transform, target.transform, visualMap, ref budget);
+                if (!destination || destination.GetComponent<MeshRenderer>()) continue;
+                var cloneFilter = destination.gameObject.AddComponent<MeshFilter>();
+                cloneFilter.sharedMesh = filter.sharedMesh;
+                var cloneRenderer = destination.gameObject.AddComponent<MeshRenderer>();
+                CopyRenderSettings(renderer, cloneRenderer);
+                copied++;
+            }
+            // Also support skinned equipment whose bones belong to the same
+            // mapped skeleton (or a visual attachment beneath that skeleton).
+            // Leave unrelated FX and unsupported external bones alone.
+            foreach (var renderer in target.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (copied >= 64 || budget <= 0) break;
+                if (!renderer || !renderer.enabled || !renderer.gameObject.activeInHierarchy || !renderer.sharedMesh) continue;
+                if (visualMap.TryGetValue(renderer.transform, out var existing)
+                    && existing && existing.GetComponent<SkinnedMeshRenderer>())
+                {
+                    // Preserve live skin material variants on the base mesh.
+                    var baseSkin = existing.GetComponent<SkinnedMeshRenderer>();
+                    if (baseSkin.sharedMesh == renderer.sharedMesh)
+                        CopyRenderSettings(renderer, baseSkin);
+                    continue;
+                }
+                var sourceBones = renderer.bones;
+                if (sourceBones == null || sourceBones.Length == 0) continue;
+                bool compatible = true;
+                foreach (var bone in sourceBones)
+                    if (!bone || !visualMap.ContainsKey(bone) && !OnSkeleton(bone, target.transform, skeletonNodes))
+                    { compatible = false; break; }
+                if (!compatible || renderer.rootBone && !visualMap.ContainsKey(renderer.rootBone)
+                    && !OnSkeleton(renderer.rootBone, target.transform, skeletonNodes)) continue;
+                // The renderer itself must be on an existing branch or under
+                // a physical bone. Do not copy root-level unrelated effects.
+                if (!visualMap.ContainsKey(renderer.transform)
+                    && !OnSkeleton(renderer.transform, target.transform, skeletonNodes)) continue;
+                var destination = MapAttachment(renderer.transform, target.transform, visualMap, ref budget);
+                if (!destination || destination.GetComponent<SkinnedMeshRenderer>()) continue;
+                var mappedBones = new Transform[sourceBones.Length];
+                for (int i = 0; i < sourceBones.Length; i++)
+                {
+                    mappedBones[i] = MapAttachment(sourceBones[i], target.transform, visualMap, ref budget);
+                    if (!mappedBones[i]) { compatible = false; break; }
+                }
+                var rootBone = renderer.rootBone ? MapAttachment(renderer.rootBone, target.transform, visualMap, ref budget) : null;
+                if (!compatible || renderer.rootBone && !rootBone) continue;
+                var clone = destination.gameObject.AddComponent<SkinnedMeshRenderer>();
+                clone.sharedMesh = renderer.sharedMesh;
+                clone.bones = mappedBones; clone.rootBone = rootBone;
+                clone.localBounds = renderer.localBounds;
+                clone.updateWhenOffscreen = true;
+                CopyRenderSettings(renderer, clone);
+                copied++;
+            }
+            return copied;
+        }
+
+        private static bool OnSkeleton(Transform node, Transform root, HashSet<Transform> skeleton)
+        {
+            for (var current = node; current && current != root; current = current.parent)
+                if (skeleton.Contains(current)) return true;
+            return false;
+        }
+
+        // Recreate only missing transforms; paths are keyed by actual source
+        // transform identity, so repeated item/attachment names stay distinct.
+        private static Transform MapAttachment(Transform node, Transform root,
+            Dictionary<Transform, Transform> map, ref int budget)
+        {
+            if (!node) return null;
+            if (map.TryGetValue(node, out var existing)) return existing;
+            if (node == root || !node.IsChildOf(root) || budget <= 0) return null;
+            var parent = MapAttachment(node.parent, root, map, ref budget);
+            if (!parent || budget <= 0) return null;
+            var copy = new GameObject(node.name);
+            copy.layer = node.gameObject.layer;
+            copy.transform.SetParent(parent, false);
+            copy.transform.localPosition = node.localPosition;
+            copy.transform.localRotation = node.localRotation;
+            copy.transform.localScale = node.localScale;
+            map.Add(node, copy.transform);
+            budget--;
+            return copy.transform;
+        }
+
+        private static void CopyRenderSettings(Renderer source, Renderer destination)
+        {
+            destination.sharedMaterials = source.sharedMaterials;
+            destination.shadowCastingMode = source.shadowCastingMode;
+            destination.receiveShadows = source.receiveShadows;
+            var properties = new MaterialPropertyBlock();
+            source.GetPropertyBlock(properties);
+            destination.SetPropertyBlock(properties);
+            destination.enabled = true;
         }
     }
 }
