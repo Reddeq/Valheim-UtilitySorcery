@@ -11,9 +11,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal readonly int LimbCount;
         internal readonly float Scale, MaxOffset, RecoveryDuration;
         internal readonly string Source;
-        internal LivingRagdollProfile(GameObject prefab, int limbs, float extent, string source)
+        internal readonly ProceduralRagdollBuilder.Plan Procedural;
+        internal LivingRagdollProfile(GameObject prefab, int limbs, float extent, string source, ProceduralRagdollBuilder.Plan procedural = null)
         {
-            Prefab = prefab; LimbCount = limbs; Source = source;
+            Prefab = prefab; LimbCount = limbs; Source = source; Procedural = procedural;
             Scale = LivingRagdollRules.SizeScale(extent);
             MaxOffset = 6f * Scale;
             RecoveryDuration = LivingRagdollRules.RecoverySeconds(Scale);
@@ -111,7 +112,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (prefab && prefab.GetComponentInChildren<Ragdoll>(true) && !candidates.Contains(prefab))
                     candidates.Add(prefab);
             }
-            if (candidates.Count != 1) return new Entry { Reason = candidates.Count == 0 ? "no registered native ragdoll" : "ambiguous named ragdolls" };
+            if (candidates.Count == 0)
+            {
+                if (ProceduralRagdollBuilder.Eligible(creature.name))
+                {
+                    if (ProceduralRagdollBuilder.TryPlan(creature, out var plan, out var diagnostic))
+                        return new Entry { Profile = new LivingRagdollProfile(creature, plan.BodyCount, plan.Extent,
+                            "procedural humanoid", plan) };
+                    return new Entry { Reason = "procedural humanoid: " + diagnostic };
+                }
+                return new Entry { Reason = "no registered native ragdoll" };
+            }
+            if (candidates.Count != 1) return new Entry { Reason = "ambiguous named ragdolls" };
             return TryProfile(candidates[0], "name convention", out var named, out var why)
                 ? new Entry { Profile = named } : new Entry { Reason = why };
         }

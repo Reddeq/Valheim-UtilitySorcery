@@ -1,0 +1,355 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
+{
+    // P1: deliberately narrow humanoid experiment. Discovery examines prefab
+    // assets, build creates only transforms, renderers and physics components.
+    internal static class ProceduralRagdollBuilder
+    {
+        internal sealed class Plan
+        {
+            internal GameObject Source;
+            internal readonly List<Transform> Nodes = new List<Transform>();
+            internal readonly List<SkinnedMeshRenderer> Skins = new List<SkinnedMeshRenderer>();
+            internal readonly List<Segment> Segments = new List<Segment>();
+            internal float Extent;
+            internal int BodyCount => Segments.Count;
+        }
+        internal sealed class Segment
+        {
+            internal Transform Bone, End, Parent;
+            internal float Mass, Width, Swing;
+            internal bool Head;
+        }
+        internal static bool Eligible(string name) =>
+            !string.IsNullOrEmpty(name) && (name == "Skeleton" || name.StartsWith("Skeleton_", StringComparison.Ordinal))
+            && name.IndexOf("Friendly", StringComparison.OrdinalIgnoreCase) < 0
+            && name.IndexOf("Summon", StringComparison.OrdinalIgnoreCase) < 0;
+
+        internal static string BoneKey(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "";
+            int colon = name.LastIndexOf(':');
+            if (colon >= 0) name = name.Substring(colon + 1);
+            var b = new StringBuilder(name.Length);
+            foreach (var ch in name) if (char.IsLetterOrDigit(ch)) b.Append(char.ToLowerInvariant(ch));
+            var key = b.ToString();
+            foreach (var prefix in new[] { "mixamorig", "bip001", "bip01", "bip1", "bip", "bone" })
+                if (key.StartsWith(prefix, StringComparison.Ordinal) && key.Length > prefix.Length)
+                    return key.Substring(prefix.Length);
+            return key;
+        }
+
+        private static Transform Find(List<Transform> bones, params string[] aliases)
+        {
+            // Alias priority is explicit; never pick arbitrarily among two
+            // different transforms with the same normalized name.
+            foreach (var alias in aliases)
+            {
+                Transform found = null;
+                bool ambiguous = false;
+                foreach (var bone in bones)
+                    if (BoneKey(bone.name) == alias)
+                    { if (found && found != bone) { ambiguous = true; break; } found = bone; }
+                if (found && !ambiguous) return found;
+            }
+            return null;
+        }
+        private static Transform Side(List<Transform> bones, bool left, params string[] stems)
+        {
+            var aliases = new List<string>();
+            var shortSide = left ? "l" : "r";
+            var longSide = left ? "left" : "right";
+            foreach (var stem in stems)
+            {
+                aliases.Add(longSide + stem); aliases.Add(stem + longSide);
+                aliases.Add(shortSide + stem); aliases.Add(stem + shortSide);
+            }
+            return Find(bones, aliases.ToArray());
+        }
+        private static bool Descends(Transform child, Transform parent) =>
+            child && parent && child != parent && child.IsChildOf(parent);
+        private static bool UniformScale(Transform bone)
+        {
+            var scale = bone.lossyScale;
+            if (!TelekinesisThrowMath.Finite(scale)) return false;
+            float min = Mathf.Min(scale.x, Mathf.Min(scale.y, scale.z));
+            float max = Mathf.Max(scale.x, Mathf.Max(scale.y, scale.z));
+            return min > .00001f && max / min < 1.05f;
+        }
+        private static bool ActiveUnder(Transform node, Transform root)
+        {
+            while (node && node != root)
+            { if (!node.gameObject.activeSelf) return false; node = node.parent; }
+            return node == root;
+        }
+        private static bool AddPath(HashSet<Transform> needed, Transform node, Transform root)
+        {
+            if (!node || node != root && !node.IsChildOf(root)) return false;
+            while (node)
+            {
+                needed.Add(node);
+                if (node == root) return true;
+                node = node.parent;
+            }
+            return false;
+        }
+        private static string Describe(List<Transform> bones)
+        {
+            var names = new List<string>();
+            foreach (var bone in bones) if (names.Count < 120) names.Add(bone.name);
+            return string.Join(", ", names);
+        }
+        internal static bool TryPlan(GameObject source, out Plan result, out string reason)
+        {
+            result = null; reason = "missing eligible source";
+            if (!source || !Eligible(source.name)) return false;
+            var plan = new Plan { Source = source };
+            var root = source.transform;
+            var needed = new HashSet<Transform>();
+            var skinSet = new HashSet<Transform>();
+            var candidates = new List<Transform>();
+            foreach (var skin in source.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (!skin.enabled || !skin.sharedMesh || !ActiveUnder(skin.transform, root)) continue;
+                var skinBones = skin.bones;
+                if (skinBones == null || skinBones.Length == 0) continue;
+                if (!AddPath(needed, skin.transform, root)) return false;
+                foreach (var bone in skinBones)
+                {
+                    if (!AddPath(needed, bone, root))
+                    { reason = "skin has missing/external bones"; return false; }
+                    // Include intermediate skeletal nodes, not arbitrary FX.
+                    var current = bone;
+                    while (current && current != root)
+                    {
+                        if (skinSet.Add(current)) candidates.Add(current);
+                        current = current.parent;
+                    }
+                }
+                if (skin.rootBone && !AddPath(needed, skin.rootBone, root))
+                { reason = "skin root outside source"; return false; }
+                plan.Skins.Add(skin);
+            }
+            if (plan.Skins.Count == 0 || candidates.Count < 11)
+            { reason = "no active humanoid skin"; return false; }
+
+            var hips = Find(candidates, "hips", "pelvis", "hip", "rootpelvis", "hipbone");
+            var head = Find(candidates, "head", "head1", "headbone");
+            var upperArms = new Transform[2]; var lowerArms = new Transform[2];
+            var hands = new Transform[2]; var upperLegs = new Transform[2];
+            var lowerLegs = new Transform[2]; var feet = new Transform[2];
+            for (int side = 0; side < 2; side++)
+            {
+                bool left = side == 0;
+                upperArms[side] = Side(candidates, left, "upperarm", "uparm", "armupper", "arm");
+                lowerArms[side] = Side(candidates, left, "forearm", "lowerarm", "armlower", "elbow");
+                hands[side] = Side(candidates, left, "hand", "wrist");
+                upperLegs[side] = Side(candidates, left, "thigh", "upleg", "upperleg", "legupper");
+                lowerLegs[side] = Side(candidates, left, "calf", "shin", "lowerleg", "leglower", "leg", "knee");
+                feet[side] = Side(candidates, left, "foot", "ankle");
+            }
+            // Try torso aliases, but insist that head and both upper arms
+            // descend from the selected torso in the actual native hierarchy.
+            Transform chest = null;
+            foreach (var name in new[] { "upperchest", "chest", "spine3", "spine03", "spine2", "spine02", "spine1", "spine01", "spine", "torso", "body" })
+            {
+                var node = Find(candidates, name);
+                if (Descends(node, hips) && Descends(head, node)
+                    && Descends(upperArms[0], node) && Descends(upperArms[1], node))
+                { chest = node; break; }
+            }
+            if (!hips || !chest || !head)
+            { reason = "hips/chest/head mapping failed; bones=" + Describe(candidates); return false; }
+            for (int side = 0; side < 2; side++)
+                if (!Descends(lowerArms[side], upperArms[side]) || !Descends(upperLegs[side], hips)
+                    || !Descends(lowerLegs[side], upperLegs[side]))
+                { reason = "arm/leg mapping failed; bones=" + Describe(candidates); return false; }
+
+            plan.Segments.Add(new Segment { Bone = hips, End = chest, Mass = 4, Width = .32f, Swing = 20 });
+            plan.Segments.Add(new Segment { Bone = chest, End = head, Mass = 3, Width = .29f, Swing = 25 });
+            plan.Segments.Add(new Segment { Bone = head, Mass = 1, Width = .25f, Swing = 30, Head = true });
+            for (int side = 0; side < 2; side++)
+            {
+                plan.Segments.Add(new Segment { Bone = upperArms[side], End = lowerArms[side], Mass = .9f, Width = .16f, Swing = 55 });
+                plan.Segments.Add(new Segment { Bone = lowerArms[side], End = Descends(hands[side], lowerArms[side]) ? hands[side] : null, Mass = .65f, Width = .14f, Swing = 35 });
+                plan.Segments.Add(new Segment { Bone = upperLegs[side], End = lowerLegs[side], Mass = 1.5f, Width = .21f, Swing = 40 });
+                plan.Segments.Add(new Segment { Bone = lowerLegs[side], End = Descends(feet[side], lowerLegs[side]) ? feet[side] : null, Mass = 1, Width = .16f, Swing = 30 });
+            }
+            var bodySet = new HashSet<Transform>();
+            foreach (var segment in plan.Segments)
+            {
+                if (!segment.Bone || !bodySet.Add(segment.Bone) || !UniformScale(segment.Bone))
+                { reason = "duplicate body or unsupported bone scale"; return false; }
+                var offset = segment.Bone.position - root.position;
+                if (!TelekinesisThrowMath.Finite(offset)) { reason = "nonfinite bone"; return false; }
+                plan.Extent = Mathf.Max(plan.Extent, offset.magnitude);
+            }
+            foreach (var segment in plan.Segments)
+            {
+                var parent = segment.Bone.parent;
+                while (parent && !bodySet.Contains(parent)) parent = parent.parent;
+                segment.Parent = parent;
+                if (segment.Bone != hips && !parent)
+                { reason = "disconnected physical bone"; return false; }
+                var delta = SegmentDelta(segment);
+                if (!TelekinesisThrowMath.Finite(delta) || delta.magnitude < .025f || delta.magnitude > 3f)
+                { reason = "invalid segment length: " + segment.Bone.name; return false; }
+            }
+            if (plan.Extent > 8f) { reason = "humanoid extent too large"; return false; }
+            // Stable prefab preorder, including parents and mesh transforms.
+            foreach (var node in source.GetComponentsInChildren<Transform>(true))
+                if (needed.Contains(node) && node != root) plan.Nodes.Add(node);
+            result = plan; reason = null; return true;
+        }
+
+        private static Vector3 SegmentDelta(Segment segment)
+        {
+            if (segment.End) return segment.End.position - segment.Bone.position;
+            if (segment.Parent)
+            {
+                var previous = segment.Bone.position - segment.Parent.position;
+                return previous * (segment.Head ? .4f : .8f);
+            }
+            return segment.Bone.up * .15f;
+        }
+        private static int PhysicsLayer()
+        {
+            var native = ZNetScene.instance ? ZNetScene.instance.GetPrefab("Greydwarf_ragdoll") : null;
+            var collider = native ? native.GetComponentInChildren<Collider>(true) : null;
+            return collider ? collider.gameObject.layer : 0;
+        }
+        internal static bool TryBuild(Plan plan, Character target, Transform holder,
+            out GameObject puppet, out Rigidbody[] limbs, out Rigidbody anchor, out string reason)
+        {
+            puppet = null; limbs = null; anchor = null; reason = "missing procedural plan";
+            if (plan == null || !plan.Source || !target || !holder) return false;
+            puppet = new GameObject("UtilitySorcery_Procedural_" + plan.Source.name);
+            puppet.SetActive(false);
+            puppet.transform.SetParent(holder, false);
+            puppet.transform.SetPositionAndRotation(target.transform.position, target.transform.rotation);
+            puppet.transform.localScale = plan.Source.transform.localScale;
+            var map = new Dictionary<Transform, Transform> { [plan.Source.transform] = puppet.transform };
+            foreach (var source in plan.Nodes)
+            {
+                if (!source || !map.TryGetValue(source.parent, out var parent))
+                { reason = "source hierarchy changed"; return false; }
+                var node = new GameObject(source.name);
+                node.layer = source.gameObject.layer;
+                node.transform.SetParent(parent, false);
+                node.transform.localPosition = source.localPosition;
+                node.transform.localRotation = source.localRotation;
+                node.transform.localScale = source.localScale;
+                map.Add(source, node.transform);
+            }
+            foreach (var source in plan.Skins)
+            {
+                var renderer = map[source.transform].gameObject.AddComponent<SkinnedMeshRenderer>();
+                renderer.sharedMesh = source.sharedMesh;
+                renderer.sharedMaterials = source.sharedMaterials;
+                var sourceBones = source.bones;
+                var clonedBones = new Transform[sourceBones.Length];
+                for (int i = 0; i < sourceBones.Length; i++) clonedBones[i] = map[sourceBones[i]];
+                renderer.bones = clonedBones;
+                renderer.rootBone = source.rootBone ? map[source.rootBone] : null;
+                renderer.localBounds = source.localBounds;
+                renderer.updateWhenOffscreen = true;
+                renderer.enabled = true;
+            }
+            var bodies = new Dictionary<Transform, Rigidbody>();
+            var ordered = new List<Rigidbody>();
+            var layer = PhysicsLayer();
+            foreach (var segment in plan.Segments)
+            {
+                var bone = map[segment.Bone];
+                if (!UniformScale(bone)) { reason = "cloned bone scale invalid"; return false; }
+                var body = bone.gameObject.AddComponent<Rigidbody>();
+                body.isKinematic = true; body.useGravity = false;
+                body.mass = segment.Mass; body.solverIterations = 12; body.solverVelocityIterations = 4;
+                body.maxAngularVelocity = 12f;
+                bodies.Add(segment.Bone, body); ordered.Add(body);
+                if (!anchor || body.mass > anchor.mass) anchor = body;
+
+                // Child capsule aligned with the authored segment. It has no
+                // independent rigidbody and therefore follows the bone.
+                var colliderObject = new GameObject("US_ProceduralCollider");
+                colliderObject.layer = layer;
+                colliderObject.transform.SetParent(bone, false);
+                var localDelta = segment.Bone.InverseTransformVector(SegmentDelta(segment));
+                var length = localDelta.magnitude;
+                if (!TelekinesisThrowMath.Finite(localDelta) || length < .00001f)
+                { reason = "invalid local capsule"; return false; }
+                var radius = length * segment.Width;
+                if (segment.Head)
+                {
+                    colliderObject.transform.localPosition = localDelta * .35f;
+                    var sphere = colliderObject.AddComponent<SphereCollider>();
+                    sphere.radius = length * .65f;
+                }
+                else
+                {
+                    colliderObject.transform.localPosition = localDelta * .5f;
+                    colliderObject.transform.localRotation = Quaternion.FromToRotation(Vector3.up, localDelta.normalized);
+                    var capsule = colliderObject.AddComponent<CapsuleCollider>();
+                    capsule.direction = 1; capsule.radius = radius;
+                    capsule.height = Mathf.Max(2 * radius, length + radius);
+                }
+            }
+            foreach (var segment in plan.Segments)
+            {
+                if (!segment.Parent) continue;
+                var body = bodies[segment.Bone];
+                var joint = body.gameObject.AddComponent<CharacterJoint>();
+                joint.connectedBody = bodies[segment.Parent];
+                joint.anchor = Vector3.zero;
+                joint.autoConfigureConnectedAnchor = false;
+                joint.connectedAnchor = joint.connectedBody.transform.InverseTransformPoint(body.transform.position);
+                var axis = segment.Bone.InverseTransformVector(SegmentDelta(segment)).normalized;
+                var swing = Vector3.Cross(axis, Mathf.Abs(Vector3.Dot(axis, Vector3.up)) < .9f ? Vector3.up : Vector3.right).normalized;
+                joint.axis = axis; joint.swingAxis = swing;
+                joint.lowTwistLimit = new SoftJointLimit { limit = -25 };
+                joint.highTwistLimit = new SoftJointLimit { limit = 25 };
+                joint.swing1Limit = new SoftJointLimit { limit = segment.Swing };
+                joint.swing2Limit = new SoftJointLimit { limit = Mathf.Min(35, segment.Swing) };
+                joint.enableCollision = false; joint.enablePreprocessing = false;
+            }
+            limbs = ordered.ToArray(); reason = null;
+            return limbs.Length == plan.BodyCount && anchor;
+        }
+
+        private static Transform UniqueChild(Transform parent, string name)
+        {
+            if (!parent) return null;
+            Transform result = null;
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                var child = parent.GetChild(i);
+                if (child.name != name) continue;
+                if (result) return null;
+                result = child;
+            }
+            return result;
+        }
+        // Copy only rotations within the same uniquely identified hierarchy.
+        // Never set independent world-space coordinates or alter scale.
+        internal static void CopyLivePose(Plan plan, Character target, Transform puppet)
+        {
+            var live = new Dictionary<Transform, Transform> { [plan.Source.transform] = target.transform };
+            var clones = new Dictionary<Transform, Transform> { [plan.Source.transform] = puppet };
+            foreach (var node in plan.Nodes)
+            {
+                if (!live.TryGetValue(node.parent, out var liveParent)
+                    || !clones.TryGetValue(node.parent, out var cloneParent)) continue;
+                var from = UniqueChild(liveParent, node.name);
+                var to = UniqueChild(cloneParent, node.name);
+                if (!from || !to) continue;
+                live[node] = from; clones[node] = to;
+                if ((from.localScale - to.localScale).sqrMagnitude <= .0001f)
+                    to.localRotation = from.localRotation;
+            }
+        }
+    }
+}

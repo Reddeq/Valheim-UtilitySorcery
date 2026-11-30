@@ -69,6 +69,14 @@ internal static class TelekinesisModifierBalanceChecks
             && Math.Abs(LivingRagdollRules.RecoveryWeight(.4f, .8f) - .5f) < .001f
             && LivingRagdollRules.DriftCorrection(1, false, 2) == 0,
             "Living ragdoll: bounded creature size, profile recovery and drift tolerance");
+        check(ProceduralRagdollBuilder.Eligible("Skeleton") && ProceduralRagdollBuilder.Eligible("Skeleton_NoArcher")
+            && ProceduralRagdollBuilder.Eligible("Skeleton_Poison") && !ProceduralRagdollBuilder.Eligible("Skeleton_Friendly")
+            && !ProceduralRagdollBuilder.Eligible("Greydwarf") && !ProceduralRagdollBuilder.Eligible(null),
+            "Procedural experiment is confined to hostile skeleton prefab families");
+        check(ProceduralRagdollBuilder.BoneKey("mixamorig:LeftForeArm") == "leftforearm"
+            && ProceduralRagdollBuilder.BoneKey("Bip01 L Thigh") == "lthigh"
+            && ProceduralRagdollBuilder.BoneKey("upper_arm.L") == "upperarml",
+            "Procedural humanoid names normalize namespaces, common rig prefixes and separators");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");
