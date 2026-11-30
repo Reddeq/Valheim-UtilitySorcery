@@ -17,6 +17,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal readonly List<Segment> Segments = new List<Segment>();
             internal float Extent;
             internal int BodyCount => Segments.Count;
+            internal bool IsMorgen => Source && (Source.name == "Morgen" || Source.name == "Morgen_NonSleeping");
         }
         internal sealed class Segment
         {
@@ -402,7 +403,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var length = localDelta.magnitude;
                 if (!TelekinesisThrowMath.Finite(localDelta) || length < .00001f)
                 { reason = "invalid local capsule"; return false; }
-                var radius = length * segment.Width;
+                // The broad Morgen torso and long limbs use smaller collision
+                // envelopes than the humanoid defaults; oversized capsules
+                // can hold the visible mesh above the actual ground.
+                var radius = length * segment.Width * (plan.IsMorgen ? .60f : 1f);
                 if (segment.Head)
                 {
                     colliderObject.transform.localPosition = localDelta * .35f;
@@ -415,7 +419,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     colliderObject.transform.localRotation = Quaternion.FromToRotation(Vector3.up, localDelta.normalized);
                     var capsule = colliderObject.AddComponent<CapsuleCollider>();
                     capsule.direction = 1; capsule.radius = radius;
-                    capsule.height = Mathf.Max(2 * radius, length + radius);
+                    capsule.height = Mathf.Max(2 * radius, plan.IsMorgen ? length : length + radius);
                 }
             }
             foreach (var segment in plan.Segments)
@@ -456,9 +460,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         // Copy only rotations within the same uniquely identified hierarchy.
         // Never set independent world-space coordinates or alter scale.
         internal static int CopyLivePose(Plan plan, Character target, Transform puppet,
-            out Dictionary<Transform, Transform> liveByProxy, out int looseMeshes)
+            out Dictionary<Transform, Transform> liveByProxy, out int looseMeshes, out string visualReport)
         {
-            looseMeshes = 0;
+            looseMeshes = 0; visualReport = null;
             liveByProxy = new Dictionary<Transform, Transform> { [puppet] = target.transform };
             var live = new Dictionary<Transform, Transform> { [plan.Source.transform] = target.transform };
             var clones = new Dictionary<Transform, Transform> { [plan.Source.transform] = puppet };
@@ -473,6 +477,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if ((from.localScale - to.localScale).sqrMagnitude <= .0001f)
                 {
                     to.localRotation = from.localRotation;
+                    // Some nonstandard rigs animate translations of the root
+                    // and limbs. Only copy them for Morgen, within this same
+                    // parent hierarchy and a bounded world-space displacement.
+                    if (plan.IsMorgen && TelekinesisThrowMath.Finite(from.localPosition)
+                        && from.parent && from.parent.TransformVector(from.localPosition - to.localPosition).sqrMagnitude <= 16f)
+                        to.localPosition = from.localPosition;
                     liveByProxy[to] = from;
                 }
             }
@@ -492,13 +502,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
             int copied = 0, budget = 256;
             bool golem = plan.Source.name == "StoneGolem";
-            var visualRoot = golem ? UniqueChild(target.transform, "Visual") : null;
-            // Visual may be nested below another transform. Resolve the same
-            // named branch from the actual mapped source hierarchy.
-            if (golem && !visualRoot)
-                foreach (var entry in live)
-                    if (entry.Value && entry.Value.name == "Visual")
-                    { visualRoot = entry.Value; break; }
+            if (plan.IsMorgen)
+            {
+                // Initial pose changed after joint construction. Recalculate
+                // connected anchors before enabling the physics simulation.
+                foreach (var joint in puppet.GetComponentsInChildren<CharacterJoint>(true))
+                    if (joint && joint.connectedBody)
+                        joint.connectedAnchor = joint.connectedBody.transform.InverseTransformPoint(joint.transform.TransformPoint(joint.anchor));
+            }
+            if (golem)
+                return CopyGolemVisuals(plan, target, puppet, live, clones, visualMap, skeletonNodes,
+                    ref budget, out looseMeshes, out visualReport);
 
             foreach (var renderer in target.GetComponentsInChildren<MeshRenderer>(true))
             {
@@ -507,19 +521,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var filter = renderer.GetComponent<MeshFilter>();
                 if (!filter || !filter.sharedMesh) continue;
                 bool attached = OnSkeleton(renderer.transform, target.transform, skeletonNodes);
-                bool loose = golem && !attached && visualRoot
-                    && renderer.transform.IsChildOf(visualRoot);
-                if (!attached && !loose) continue;
-                var destination = loose
-                    ? AttachLooseMesh(renderer, plan, live, clones, ref budget)
-                    : MapAttachment(renderer.transform, target.transform, visualMap, ref budget);
+                if (!attached) continue;
+                var destination = MapAttachment(renderer.transform, target.transform, visualMap, ref budget);
                 if (!destination || destination.GetComponent<MeshRenderer>()) continue;
                 var cloneFilter = destination.gameObject.AddComponent<MeshFilter>();
                 cloneFilter.sharedMesh = filter.sharedMesh;
                 var cloneRenderer = destination.gameObject.AddComponent<MeshRenderer>();
                 CopyRenderSettings(renderer, cloneRenderer);
                 copied++;
-                if (loose) looseMeshes++;
+
             }
             // Also support skinned equipment whose bones belong to the same
             // mapped skeleton (or a visual attachment beneath that skeleton).
@@ -570,11 +580,98 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return copied;
         }
 
+        // Golems select their arm variants at runtime. The prefab's initially
+        // enabled skins are not the complete visual inventory. Rebuild only
+        // the currently active renderers, including alternate skinned arms.
+        private static int CopyGolemVisuals(Plan plan, Character target, Transform puppet,
+            Dictionary<Transform, Transform> live, Dictionary<Transform, Transform> clones,
+            Dictionary<Transform, Transform> visualMap, HashSet<Transform> skeletonNodes,
+            ref int budget, out int looseMeshes, out string report)
+        {
+            looseMeshes = 0; int copied = 0; int skipped = 0;
+            var details = new List<string>();
+            foreach (var skin in puppet.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                if (skin) skin.enabled = false;
+            foreach (var renderer in target.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!renderer || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
+                var skin = renderer as SkinnedMeshRenderer;
+                var rigid = renderer as MeshRenderer;
+                if (!skin && !rigid) continue;
+                bool success = false;
+                string outcome = "unsupported";
+                if (copied < 64 && budget > 0)
+                {
+                    if (skin && skin.sharedMesh && skin.bones != null && skin.bones.Length > 0)
+                    {
+                        var sourceBones = skin.bones;
+                        var mappedBones = new Transform[sourceBones.Length];
+                        bool valid = sourceBones.Length <= 256;
+                        for (int i = 0; valid && i < sourceBones.Length; i++)
+                        {
+                            mappedBones[i] = MapAttachment(sourceBones[i], target.transform, visualMap, ref budget);
+                            valid = mappedBones[i] != null;
+                        }
+                        var rootBone = skin.rootBone ? MapAttachment(skin.rootBone, target.transform, visualMap, ref budget) : null;
+                        if (skin.rootBone && !rootBone) valid = false;
+                        var dest = valid ? MapAttachment(skin.transform, target.transform, visualMap, ref budget) : null;
+                        if (dest)
+                        {
+                            var copy = dest.GetComponent<SkinnedMeshRenderer>();
+                            if (!copy) copy = dest.gameObject.AddComponent<SkinnedMeshRenderer>();
+                            copy.sharedMesh = skin.sharedMesh;
+                            copy.bones = mappedBones; copy.rootBone = rootBone;
+                            copy.localBounds = skin.localBounds;
+                            copy.updateWhenOffscreen = true;
+                            CopyRenderSettings(skin, copy);
+                            for (int i = 0; i < skin.sharedMesh.blendShapeCount; i++)
+                                copy.SetBlendShapeWeight(i, skin.GetBlendShapeWeight(i));
+                            success = true; outcome = "skin:" + sourceBones.Length;
+                        }
+                        else outcome = "unmapped skin bones";
+                    }
+                    else
+                    {
+                        var filter = rigid ? rigid.GetComponent<MeshFilter>() : null;
+                        var mesh = skin ? skin.sharedMesh : filter ? filter.sharedMesh : null;
+                        if (mesh)
+                        {
+                            bool attached = OnSkeleton(renderer.transform, target.transform, skeletonNodes);
+                            var dest = attached ? MapAttachment(renderer.transform, target.transform, visualMap, ref budget)
+                                : AttachLooseMesh(renderer, plan, live, clones, ref budget);
+                            if (dest)
+                            {
+                                var copyFilter = dest.GetComponent<MeshFilter>();
+                                if (!copyFilter) copyFilter = dest.gameObject.AddComponent<MeshFilter>();
+                                copyFilter.sharedMesh = mesh;
+                                var copy = dest.GetComponent<MeshRenderer>();
+                                if (!copy) copy = dest.gameObject.AddComponent<MeshRenderer>();
+                                CopyRenderSettings(renderer, copy);
+                                success = true; outcome = attached ? "rigid" : "loose";
+                                if (!attached) looseMeshes++;
+                            }
+                            else outcome = "unmapped rigid mesh";
+                        }
+                        else outcome = "missing mesh";
+                    }
+                }
+                else outcome = "visual budget";
+                if (success) copied++; else skipped++;
+                if (details.Count < 64)
+                    details.Add(renderer.name + "[" + renderer.GetType().Name + "]=" + outcome);
+            }
+            report = "active geometry=" + (copied + skipped) + "; copied=" + copied + "; skipped=" + skipped
+                + "; " + string.Join(", ", details);
+            // Do not hide a golem if no geometry could be copied.
+            if (copied == 0) throw new InvalidOperationException("golem visual inventory empty: " + report);
+            return copied;
+        }
+
         // Some golem variants have rigid pieces under Visual rather than
         // parented to the animated bones. Attach each visible mesh to the
         // nearest physical segment, preserving its actual current offset.
         // Never modify the skin hierarchy or create extra physics bodies.
-        private static Transform AttachLooseMesh(MeshRenderer renderer, Plan plan,
+        private static Transform AttachLooseMesh(Renderer renderer, Plan plan,
             Dictionary<Transform, Transform> live, Dictionary<Transform, Transform> clones, ref int budget)
         {
             if (budget <= 0 || !renderer) return null;

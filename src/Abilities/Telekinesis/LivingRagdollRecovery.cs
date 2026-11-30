@@ -15,7 +15,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal Vector3 RootOffset;
             internal Quaternion RootRotation;
             internal readonly List<ReferenceBone> Bones = new List<ReferenceBone>();
-            internal int BindProceduralPose(Dictionary<Transform, Transform> liveByProxy)
+            internal int BindProceduralPose(Dictionary<Transform, Transform> liveByProxy, bool animatedPositions = false)
             {
                 int count = 0;
                 foreach (var reference in Bones)
@@ -31,6 +31,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     // If the source disappears, use the actual pre-fall pose
                     // rather than the authored T-pose.
                     reference.PreFallRotation = reference.Proxy.localRotation;
+                    reference.HasAnimatedPosition = animatedPositions;
+                    reference.PreFallPosition = reference.Proxy.localPosition;
                     count++;
                 }
                 return count;
@@ -44,7 +46,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal Vector3 Scale;
             // Only populated for a procedural copy of the exact same hierarchy.
             internal Transform Live, LiveParent;
-            internal bool HasLivePose;
+            internal bool HasLivePose, HasAnimatedPosition;
+            internal Vector3 PreFallPosition;
             internal Quaternion PreFallRotation;
         }
         private sealed class Bone
@@ -172,6 +175,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (!reference.Proxy || reference.Proxy.parent != reference.Parent)
                     throw new InvalidOperationException("proxy hierarchy changed during recovery");
                 var rotation = reference.Rotation;
+                var position = reference.HasAnimatedPosition ? reference.PreFallPosition : reference.Position;
                 // Same-rig procedural meshes can follow current native animation
                 // in LOCAL rotation space. Positions stay in the authored proxy
                 // hierarchy; never retarget world coordinates or copy scale.
@@ -181,9 +185,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     if (reference.Live && reference.Live.parent == reference.LiveParent
                         && (reference.Live.localScale - reference.Scale).sqrMagnitude <= .0001f
                         && ValidRotation(reference.Live.localRotation))
+                    {
                         rotation = reference.Live.localRotation;
+                        if (reference.HasAnimatedPosition && reference.LiveParent
+                            && TelekinesisThrowMath.Finite(reference.Live.localPosition)
+                            && reference.LiveParent.TransformVector(reference.Live.localPosition - reference.Position).sqrMagnitude <= 16f)
+                            position = reference.Live.localPosition;
+                    }
                 }
-                reference.Proxy.localPosition = Vector3.Lerp(bone.StartPosition, reference.Position, weight);
+                reference.Proxy.localPosition = Vector3.Lerp(bone.StartPosition, position, weight);
                 reference.Proxy.localRotation = Quaternion.Slerp(bone.StartRotation, rotation, weight);
             }
             // Bounds are in metres, not local units (some native rigs have

@@ -122,7 +122,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     for (var b = a + 1; b < proxyColliders.Length; b++)
                         if (proxyColliders[a] && proxyColliders[b])
                             Physics.IgnoreCollision(proxyColliders[a], proxyColliders[b]);
-            var velocity = (pull ? -direction : direction) * LivingRagdollRules.LaunchSpeed(travel) + Vector3.up * 1.25f;
+            var velocity = (pull ? -direction : direction) * LivingRagdollRules.LaunchSpeed(travel)
+                + Vector3.up * (Profile.Procedural?.IsMorgen == true ? 0f : 1.25f);
             int activeBodies = 0;
             foreach (var limb in limbs)
             {
@@ -167,8 +168,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 recoveryRig = LivingRagdollRecovery.CaptureRig(target, puppet, limbs);
                 if (recoveryRig == null) return Reject(network, "procedural recovery reference invalid");
                 var equipmentRenderers = ProceduralRagdollBuilder.CopyLivePose(Profile.Procedural, target, puppet.transform,
-                    out var liveByProxy, out var looseMeshes);
-                var recoveryPoseBones = recoveryRig.BindProceduralPose(liveByProxy);
+                    out var liveByProxy, out var looseMeshes, out var visualReport);
+                var recoveryPoseBones = recoveryRig.BindProceduralPose(liveByProxy, Profile.Procedural.IsMorgen);
+                if (visualReport != null) network.Log.LogInfo("[LivingRagdoll] golem visuals: " + visualReport);
                 network.Log.LogInfo("[LivingRagdoll] procedural humanoid built " + prefab.name
                     + "; limbs=" + limbs.Length + "; anchor=" + anchor.name
                     + "; equipmentRenderers=" + equipmentRenderers + "; looseMeshes=" + looseMeshes
