@@ -205,20 +205,26 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var velocity = body.linearVelocity;
                 body.linearVelocity = new Vector3(0, velocity.y, 0);
                 if (!travelStopped && remaining <= .005f) StopTravel("distance limit");
+                var commandedVelocity = Vector3.zero;
                 if (!travelStopped)
                 {
                     var allowance = remaining;
+                    var direction = desired.normalized;
+                    float step;
                     if (pull)
                     {
+                        // Pull is sustained magic, not a ballistic impulse. The
+                        // native character determines a legal route toward the
+                        // caster even when the physical proxy loses momentum.
                         var toward = caster.transform.position - body.position; toward.y = 0;
+                        direction = toward.normalized;
                         allowance = CreatureForceRules.PullTravel(toward.magnitude, remaining);
                         if (allowance <= .005f) StopTravel("minimum pull separation");
-                        else if (toward.sqrMagnitude > .001f && Vector3.Dot(desired, toward) <= 0) allowance = 0;
+                        step = LivingRagdollRules.PullStep(toward.magnitude, remaining, Time.fixedDeltaTime);
                     }
-                    var step = Mathf.Min(allowance, desired.magnitude, CreatureForceRules.Speed * Time.fixedDeltaTime);
+                    else step = Mathf.Min(allowance, desired.magnitude, CreatureForceRules.Speed * Time.fixedDeltaTime);
                     if (!travelStopped && step > .005f)
                     {
-                        var direction = desired.normalized;
                         var blocker = string.Empty;
                         // SweepTest can report a limb of our own proxy even after
                         // IgnoreCollision. Ignore only our own visual hierarchy.
@@ -243,13 +249,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                             else
                             {
                                 body.MovePosition(end);
+                                if (pull) commandedVelocity = direction * (step / Time.fixedDeltaTime);
                                 remaining -= step;
                                 if (remaining <= .005f) StopTravel("distance limit");
                             }
                         }
                     }
                 }
-                ConstrainProxy(desired);
+                ConstrainProxy(desired, commandedVelocity);
             }
             catch (Exception error)
             { network?.Log.LogWarning("Living ragdoll recovery: " + error.Message); Finish(); }
@@ -263,7 +270,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             travelStopped = true;
             network.Log.LogInfo("[LivingRagdoll] travel stopped: " + reason + "; remaining=" + remaining);
         }
-        private void ConstrainProxy(Vector3 offset)
+        private void ConstrainProxy(Vector3 offset, Vector3 commandedVelocity)
         {
             var length = offset.magnitude;
             var correction = LivingRagdollRules.DriftCorrection(length, travelStopped);
@@ -283,14 +290,27 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     network.Log.LogInfo("[LivingRagdoll] corrected proxy drift=" + length);
                 }
             }
-            // Limit the velocity that caused runaway drift. Do not freeze rotation
-            // or vertical velocity; the body must still tumble and fall naturally.
+            // Sustained pull follows the legal movement of the original NPC.
+            // Apply one common velocity change to all limbs; preserve relative
+            // joint motion, rotation and vertical velocity rather than steering
+            // every individual limb to the same exact velocity.
+            var pullCorrection = Vector3.zero;
+            if (pull && !travelStopped && commandedVelocity.sqrMagnitude > .001f)
+            {
+                var anchorVelocity = anchor.linearVelocity; anchorVelocity.y = 0;
+                var boundedOffset = Vector3.ClampMagnitude(offset, LivingRagdollRules.SoftVisualOffset);
+                var desiredVelocity = Vector3.ClampMagnitude(commandedVelocity - boundedOffset * 5f, CreatureForceRules.Speed);
+                pullCorrection = Vector3.ClampMagnitude(desiredVelocity - anchorVelocity,
+                    LivingRagdollRules.PullAcceleration * Time.fixedDeltaTime);
+            }
+            // Limit runaway drift without freezing rotation or vertical velocity.
             foreach (var limb in limbs)
             {
                 if (!limb || limb.isKinematic || !limb.gameObject.activeInHierarchy) continue;
                 var velocity = limb.linearVelocity;
                 var horizontal = new Vector3(velocity.x, 0, velocity.z);
                 if (travelStopped) horizontal *= Mathf.Max(0, 1f - 18f * Time.fixedDeltaTime);
+                else if (pull) horizontal = Vector3.ClampMagnitude(horizontal + pullCorrection, CreatureForceRules.Speed);
                 else
                 {
                     var away = length > .001f ? offset / length : Vector3.zero;

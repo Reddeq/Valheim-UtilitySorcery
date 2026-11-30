@@ -5,6 +5,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     internal static class LivingRagdollRules
     {
         internal const float Duration = 1.5f, SoftVisualOffset = .65f, StoppedVisualOffset = .35f;
+        internal const float PullAcceleration = 80f;
+        internal static float PullStep(float separation, float remaining, float fixedDeltaTime) =>
+            !TelekinesisBalance.Finite(fixedDeltaTime) || fixedDeltaTime <= 0 ? 0
+            : Math.Min(CreatureForceRules.PullTravel(separation, remaining),
+                CreatureForceRules.Speed * fixedDeltaTime);
         internal static float DriftCorrection(float distance, bool stopped) =>
             !TelekinesisBalance.Finite(distance) || distance <= 0 ? 0
             : Math.Max(0, distance - (stopped ? StoppedVisualOffset : SoftVisualOffset));
