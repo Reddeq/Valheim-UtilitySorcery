@@ -179,6 +179,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var joints = puppet.GetComponentsInChildren<Joint>(true).Length;
             if (limbs.Length < 3 || limbs.Length > 40 || joints < 2)
                 return Reject(network, "invalid physics rig; bodies=" + limbs.Length + "; joints=" + joints);
+            // Record the native authored hierarchy before the initial animated
+            // pose matching or any physics. Do not copy live skeleton transforms
+            // into this recovery reference.
+            recoveryRig = LivingRagdollRecovery.CaptureRig(target, puppet, limbs);
             // Match unique bone names where possible, so the corpse begins near the
             // living animated pose. Missing names retain the native ragdoll rest pose.
             var liveBones = new Dictionary<string, Transform>(StringComparer.Ordinal);
@@ -195,10 +199,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (!anchor || limb.mass > anchor.mass) anchor = limb;
                 limb.isKinematic = true;
             }
-            if (!anchor) return false;
-            // Capture the upright reference before physics or observer packets alter the rig.
-            recoveryRig = LivingRagdollRecovery.CaptureRig(target, puppet, limbs);
-            return true;
+            return anchor != null;
         }
 
         internal static LivingRagdollService Observe(Character target, TelekinesisNetworkManager network, string id, long owner, LivingRagdollFrame frame)
@@ -300,21 +301,22 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!observer || !Active || Recovering || frame.Sequence <= frameSequence
                 || frame.Positions.Length != limbs.Length) return;
             frameSequence = frame.Sequence;
-            if (!BeginRecovery(frame)) Finish();
+            // The final packet is a phase signal. Blend from the last rendered
+            // local pose, never apply another independent world-bone snapshot.
+            if (!BeginRecovery()) Finish();
         }
 
-        private bool BeginRecovery(LivingRagdollFrame finalFrame = null)
+        private bool BeginRecovery()
         {
             if (!Active || Recovering) return false;
             try
             {
-                if (!LivingRagdollRecovery.TryCreate(target, puppet, limbs, recoveryRig, finalFrame, out recovery))
+                if (!LivingRagdollRecovery.TryCreate(target, puppet, limbs, recoveryRig, out recovery))
                 {
                     network.Log.LogInfo("[LivingRagdoll] recovery fallback: missing or invalid reference rig");
                     return false;
                 }
-                network.Log.LogInfo("[LivingRagdoll] recovery started " + operation + "; mapped=" + recovery.MappedCount
-                    + "/" + recovery.BoneCount + "; referenceFallback=" + (recovery.BoneCount - recovery.MappedCount)
+                network.Log.LogInfo("[LivingRagdoll] recovery started " + operation + "; localHierarchy=" + recovery.BoneCount
                     + "; observer=" + observer);
                 return true;
             }
