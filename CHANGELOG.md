@@ -1,5 +1,10 @@
 # Changelog / Изменения
 
+## 0.14.3 — New Shift FX
+
+- Rework of Shift sound and visual FX.
+- Rework of Offensive Shift: now 
+
 ## 0.14.0 — Awakening
 
 A major rework of Utility Sorcery. Magic is discovered through exploration rather than dreams.
