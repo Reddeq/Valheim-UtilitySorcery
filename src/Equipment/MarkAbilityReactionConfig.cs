@@ -30,8 +30,18 @@ namespace ReddeqsUtilitySorcery.Equipment
             ContextSeconds = Number(file, "ContextSeconds", 60f, 1f, 300f, "Seconds since manual sorcery activity.");
             ReadyBrightness = Number(file, "ReadyBrightness", 1.25f, 1f, 3f, "Ready glow multiplier.");
             ActiveBrightness = Number(file, "ActiveBrightness", 1.75f, 1f, 3f, "Minimum sustained-use glow multiplier.");
-            ContextOpacity = Number(file, "ContextOpacity", .6f, .05f, 1f, "Modifier symbol opacity.");
-            ContextSize = Number(file, "ContextSize", .4f, .1f, .7f, "Symbol size relative to the Mark.");
+            ContextOpacity = Number(file, "ContextOpacity", .95f, .05f, 1f, "Modifier symbol opacity.");
+            ContextSize = Number(file, "ContextSize", .85f, .1f, 1.5f, "Symbol size relative to the Mark.");
+            // Upgrade the original experimental defaults once, including existing
+            // configs generated during the first playtest. Keep other custom values.
+            var visualRevision = file.Bind(Section, "ContextVisualRevision", 0,
+                "Internal contextual symbol appearance migration version.");
+            if (visualRevision.Value < 1)
+            {
+                if (ContextOpacity.Value == .6f) ContextOpacity.Value = .95f;
+                if (ContextSize.Value == .4f) ContextSize.Value = .85f;
+                visualRevision.Value = 1;
+            }
             ContextDelay = Number(file, "ContextDelay", .15f, 0f, 1f, "Stable context before showing a symbol.");
             ContextFade = Number(file, "ContextFade", .15f, .01f, 1f, "Context fade duration.");
             ContextHz = Number(file, "ContextHz", 20f, 1f, 30f, "Maximum local context samples per second.");

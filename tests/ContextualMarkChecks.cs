@@ -2,11 +2,21 @@ using System;
 using ReddeqsUtilitySorcery.Abilities;
 using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Equipment;
+using UnityEngine;
 
 internal static class ContextualMarkChecks
 {
     internal static void Run(Action<bool,string> check)
     {
+        var pixels = new Color32[25];
+        pixels[12] = new Color32(255, 255, 255, 255);
+        var outlined = MarkContextOutline.Build(pixels, 5, 5, 1);
+        check(outlined[12].r == 255 && outlined[12].a == 255, "Context: high-contrast outline preserves opaque glyph");
+        check(outlined[11].a >= 220 && outlined[11].r < 20 && outlined[0].a == 0,
+            "Context: outline adds a dark edge without a background");
+        check(pixels[11].a == 0 && Math.Abs(MarkContextSymbol.CenterOffset(.85f) - 1.045f) < .001f,
+            "Context: source untouched and larger symbols clear the Mark");
         var clock = new SorceryActivityTracker();
         check(!clock.IsActive(0, 60, false), "Context: initially dormant");
         clock.Touch(10);
