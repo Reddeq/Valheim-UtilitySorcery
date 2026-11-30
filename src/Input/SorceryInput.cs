@@ -54,6 +54,12 @@ namespace ReddeqsUtilitySorcery.Input
             && ZInput.instance != null && Hud.instance && GameCamera.instance && !SorceryUI.GameplayBlocked && !OdinRitual.BlocksInput
             && !current.attachedPlayer.InPlaceMode() && !Hud.IsPieceSelectionVisible() && !Hud.InRadial()
             && TakeInput(InputManager.Instance, current.useButton);
+        // The preview reads the same physical modifiers as the input routes; no commands are consumed.
+        internal static bool PullModifierHeld => KeyHeld(KeyCode.LeftShift) || KeyHeld(KeyCode.RightShift);
+        internal static bool VerticalModifierHeld => ZInput.instance != null
+            && (ZInput.GetButton("Crouch") || ZInput.GetButton("JoyCrouch"));
+        internal static bool GamepadContext => ZInput.instance != null && ZInput.IsGamepadActive();
+        internal static bool GamepadAlternateAvailable => current && current.gamepadGesture.AlternateAvailable;
         internal static bool CapturesScroll => AllowsGameplayInput && current.controller.CapturesScroll;
         internal static bool CapturesInteraction => AllowsGameplayInput && (OdinAwakeningEncounter.CapturesInteraction(current.attachedPlayer) || Anomalies.AnomalyManager.CapturesInteraction(current.attachedPlayer) || current.controller.CapturesInteraction);
         internal static GamepadAbilityButton SampleGamepad()
@@ -161,7 +167,7 @@ namespace ReddeqsUtilitySorcery.Input
             if (usePressed && quickInputAllowed) controller.NoteContextActivity();
             // Pull remains an immediate keyboard chord. Push shares the primary tap/hold
             // gesture with Quick Throw, just as on gamepad: never cast it on key-down.
-            var pullPressed = usePressed && !useGamepad && (KeyHeld(KeyCode.LeftShift) || KeyHeld(KeyCode.RightShift));
+            var pullPressed = usePressed && !useGamepad && PullModifierHeld;
             if (pullPressed && quickInputAllowed && !controller.HasSession && controller.TryCreatureForce(true))
             { gesture.Cancel(); gestureSession = null; return; }
             // Offensive Shift aim: tap casts ordinary Shift, hold aims, release commits or

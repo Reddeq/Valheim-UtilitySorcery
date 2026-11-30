@@ -2,6 +2,7 @@ using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using ReddeqsUtilitySorcery.Abilities.Shift;
 using UnityEngine;
+using ReddeqsUtilitySorcery.Input;
 
 namespace ReddeqsUtilitySorcery.Abilities
 {
@@ -32,8 +33,16 @@ namespace ReddeqsUtilitySorcery.Abilities
         }
         internal void Reset() { nextQuick = 0f; quickReady = false; }
 
+        internal static bool ShowAlternate(bool gamepad, bool keyboardModifier, bool gamepadChord) =>
+            gamepad ? gamepadChord : keyboardModifier;
+
+        internal static bool ShowPrimary(bool gamepad, bool keyboardModifier) =>
+            gamepad || !keyboardModifier;
+
         internal AbilityContextPreview Resolve(Player player, IUtilityAbility ability, IAbilitySession session, bool ready)
         {
+            bool gamepad = SorceryInput.GamepadContext;
+            bool padAlternate = SorceryInput.GamepadAlternateAvailable;
             if (ability is TelekinesisAbility telekinesis)
             {
                 var network = TelekinesisNetworkManager.Current;
@@ -47,9 +56,21 @@ namespace ReddeqsUtilitySorcery.Abilities
                 bool creature = false;
                 if (session == null)
                 {
-                    network.CreatureForce.PreviewBoth(player, out var push, out var pull, out creature);
-                    if (push) primary = ModifierIds.Push;
-                    if (pull) alternative = ModifierIds.Pull;
+                    bool pullHeld = SorceryInput.PullModifierHeld;
+                    network.CreatureForce.PreviewBoth(player, out var push, out var pull, out creature, out var consumesPull);
+                    if (push && ShowPrimary(gamepad, pullHeld)) primary = ModifierIds.Push;
+                    if (pull && ShowAlternate(gamepad, pullHeld, padAlternate)) alternative = ModifierIds.Pull;
+                    if (!gamepad && pullHeld)
+                    {
+                        // Pull is an immediate chord, even if the cast is rejected.
+                        // It consumes this input before any tap/hold route can start.
+                        if (consumesPull)
+                        {
+                            Reset();
+                            return new AbilityContextPreview(false, false, alternative: alternative);
+                        }
+                        creature = false; // Shift prevents the ordinary Push gesture.
+                    }
                 }
                 var hold = SuspensionRules.HoldAction(suspendAvailable, held != null, session != null,
                     suspendAvailable && session == null && suspension.HasAimed(player), quick?.Available(player) == true);
@@ -67,8 +88,11 @@ namespace ReddeqsUtilitySorcery.Abilities
             {
                 if (session != null) return new AbilityContextPreview(false, true);
                 if (!ready) return default;
-                return new AbilityContextPreview(shift.PreviewOrdinary(player), false,
-                    alternative: shift.PreviewVertical(player) ? ModifierIds.AirShift : null,
+                bool vertical = ShowAlternate(gamepad, SorceryInput.VerticalModifierHeld, padAlternate)
+                    && shift.VerticalEnabled(player);
+                bool verticalReady = vertical && shift.PreviewVertical(player);
+                return new AbilityContextPreview((gamepad || !vertical) && shift.PreviewOrdinary(player), false,
+                    alternative: verticalReady ? ModifierIds.AirShift : null,
                     hold: shift.PreviewOffensive(player) ? ModifierIds.OffensiveShift : null);
             }
             // Targetless abilities have no Ready glow; sustained use still glows.

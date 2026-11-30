@@ -54,7 +54,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             (offensiveCast ? AbilityBalanceRuntime.Offensive(player) : AbilityBalanceRuntime.Get(player, AbilityIds.Shift)).Cost) == true;
         internal bool PreviewOrdinary(Player player) => CanPay(player) && resolver.Resolve(player,
             AbilityBalanceRuntime.Get(player, AbilityIds.Shift).Range, progression.AllowsAirShift(player)).Success;
-        internal bool PreviewVertical(Player player) => progression.AllowsAirShift(player) && CanPay(player)
+        internal bool VerticalEnabled(Player player) => progression.AllowsAirShift(player);
+        internal bool PreviewVertical(Player player) => VerticalEnabled(player) && CanPay(player)
             && resolver.ResolveVertical(player, AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.AirShift).VerticalHeight).Success;
         internal bool PreviewOffensive(Player player) => AimAvailable(player) && CanPay(player, true)
             && offensive.ResolveAim(player, AbilityBalanceRuntime.Get(player, AbilityIds.Shift).Range, progression.AllowsAirShift(player)).Success;
@@ -66,7 +67,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             var allowAir = progression.AllowsAirShift(player);
             if (context.VerticalShiftRequested == true && !allowAir) return AbilityResult.Failed(AbilityFailure.Rejected);
             var vertical = VerticalShiftRules.Enabled(allowAir,
-                context.VerticalShiftRequested ?? (ZInput.GetButton("Crouch") || ZInput.GetButton("JoyCrouch")));
+                context.VerticalShiftRequested ?? Input.SorceryInput.VerticalModifierHeld);
             var height = vertical ? AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.AirShift).VerticalHeight : 0;
             var target = ShiftTargetResult.Failed(ShiftFailure.NoSurface);
             Quaternion? facing = null;

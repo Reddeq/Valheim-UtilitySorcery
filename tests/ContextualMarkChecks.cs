@@ -44,6 +44,15 @@ internal static class ContextualMarkChecks
         check(!preview.Ready && preview.Primary == ModifierIds.Push && preview.Alternative == ModifierIds.Pull
             && preview.Hold == ModifierIds.QuickThrow, "Context: Push, Pull and Quick Throw occupy three independent slots");
         check(default(AbilityContextPreview).Hold == null, "Context: empty preview clears the hold slot");
+        check(!AbilityContextPreviewService.ShowAlternate(false, false, false)
+            && AbilityContextPreviewService.ShowAlternate(false, true, false)
+            && !AbilityContextPreviewService.ShowPrimary(false, true)
+            && AbilityContextPreviewService.ShowPrimary(false, false),
+            "Context: keyboard alternate replaces primary only while its modifier is held");
+        check(!AbilityContextPreviewService.ShowAlternate(true, true, false)
+            && AbilityContextPreviewService.ShowAlternate(true, false, true)
+            && AbilityContextPreviewService.ShowPrimary(true, false),
+            "Context: gamepad alternate is offered only during its accepted chord, without hiding the available tap");
         var upper = MarkContextLayout.Position(MarkContextSlot.Primary, .85f);
         var lower = MarkContextLayout.Position(MarkContextSlot.Alternative, .85f);
         var left = MarkContextLayout.Position(MarkContextSlot.Hold, .85f);

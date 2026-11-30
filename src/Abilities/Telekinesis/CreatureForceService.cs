@@ -124,9 +124,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return AbilityResult.Succeeded();
         }
 
-        internal void PreviewBoth(Player player, out bool push, out bool pull, out bool consumesGesture)
+        internal void PreviewBoth(Player player, out bool push, out bool pull, out bool consumesGesture, out bool consumesPullGesture)
         {
-            push = pull = consumesGesture = false;
+            push = pull = consumesGesture = consumesPullGesture = false;
             if (!network.Ready || !network.Config.Enabled.Value) return;
             var pushEnabled = AbilityBalanceRuntime.CreatureForceAvailable(player, Modifier(false));
             var pullEnabled = AbilityBalanceRuntime.CreatureForceAvailable(player, Modifier(true));
@@ -134,6 +134,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var target = AimTarget(player, out _);
             if (!target) return;
             consumesGesture = pushEnabled;
+            consumesPullGesture = pullEnabled;
             if (pushEnabled) push = CheckTarget(player, target, false, out _).Success
                 && ConcentrationService.Current?.CanSpend(player, AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, Modifier(false)).Cost) == true;
             if (pullEnabled) pull = CheckTarget(player, target, true, out _).Success

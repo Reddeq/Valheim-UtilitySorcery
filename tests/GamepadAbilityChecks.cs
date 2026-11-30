@@ -35,7 +35,7 @@ internal static class GamepadAbilityChecks
         Sample(None);
 
         Sample(Use);
-        check(gesture.TakeCommands() == Use && gesture.UseHeld, "Gamepad: Square starts the primary gesture");
+        check(gesture.TakeCommands() == Use && gesture.UseHeld && gesture.AlternateAvailable, "Gamepad: Square starts the primary gesture and exposes the alternate");
         Sample(Use | Alternate);
         check(gesture.TakeCommands() == Alternate && !gesture.UseHeld && (gesture.Captured & Alternate) != None,
             "Gamepad: Cross replaces the pending primary with the alternative");
@@ -52,6 +52,7 @@ internal static class GamepadAbilityChecks
         check(gesture.TakeCommands() == Use && (gesture.Captured & Alternate) == None,
             "Gamepad: Cross first stays a vanilla action");
         gesture.CommitHold();
+        check(!gesture.AlternateAvailable, "Gamepad: committed hold hides the alternate hint");
         Sample(Use);
         Sample(Use | Alternate);
         check(gesture.TakeCommands() == None && gesture.UseHeld && gesture.Captured == Use,

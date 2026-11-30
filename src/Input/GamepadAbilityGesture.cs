@@ -15,6 +15,7 @@ namespace ReddeqsUtilitySorcery.Input
         internal GamepadAbilityButton Captured { get; private set; }
         internal bool ModifierHeld { get; private set; }
         internal bool UseHeld { get; private set; }
+        internal bool AlternateAvailable => ModifierHeld && UseHeld && acceptsAlternate;
 
         internal void Sample(GamepadAbilityButton held, bool block, bool enabled, string selectedAbility)
         {
