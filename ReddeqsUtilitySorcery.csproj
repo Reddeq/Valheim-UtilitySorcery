@@ -142,6 +142,10 @@
       <HintPath>$(ValheimManagedPath)/UnityEngine.PhysicsModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.TerrainPhysicsModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.TerrainPhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="UnityEngine.JSONSerializeModule">
       <HintPath>$(ValheimManagedPath)/UnityEngine.JSONSerializeModule.dll</HintPath>
       <Private>false</Private>
