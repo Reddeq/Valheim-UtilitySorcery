@@ -61,6 +61,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 && hipSpan < (leftLegDrop + rightLegDrop) * 4f;
         }
 
+        internal static float SegmentLimit(string name, float extent)
+        {
+            if (!TelekinesisBalance.Finite(extent) || extent <= 0) return 3f;
+            // Keep the normal limit for ordinary humanoids. Large named rigs
+            // get a bounded size-dependent allowance, not an unrestricted joint.
+            if (name == "Barka" || name == "Morgen" || name == "Morgen_NonSleeping")
+                return Mathf.Clamp(extent, 3f, 6f);
+            return 3f;
+        }
+
         internal static string BoneKey(string name)
         {
             if (string.IsNullOrEmpty(name)) return "";
@@ -253,8 +263,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 float rightDrop = Vector3.Dot(hips.position - lowerLegs[1].position, up);
                 var shoulders = upperArms[0].position - upperArms[1].position;
                 var hipJoints = upperLegs[0].position - upperLegs[1].position;
-                if (!UprightShape(torsoRise, headRise, leftDrop, rightDrop,
-                    Vector3.ProjectOnPlane(shoulders, up).magnitude, Vector3.ProjectOnPlane(hipJoints, up).magnitude))
+                bool upright = UprightShape(torsoRise, headRise, leftDrop, rightDrop,
+                    Vector3.ProjectOnPlane(shoulders, up).magnitude, Vector3.ProjectOnPlane(hipJoints, up).magnitude);
+                // Ulv's authored pose is hunched forward; use actual torso
+                // lengths instead of requiring a positive vertical rise.
+                // All ancestry and independent limb checks below still apply.
+                bool hunchedUlv = ulv && TelekinesisBalance.Finite(torsoRise) && TelekinesisBalance.Finite(headRise)
+                    && leftDrop > .04f && rightDrop > .04f
+                    && (chest.position - hips.position).magnitude > .04f
+                    && (head.position - chest.position).magnitude > .025f
+                    && shoulders.magnitude > .04f && hipJoints.magnitude > .025f;
+                if (!upright && !hunchedUlv)
                 { reason = "authored geometry is not an upright humanoid; torsoRise=" + torsoRise
                     + "; headRise=" + headRise + "; leftDrop=" + leftDrop + "; rightDrop=" + rightDrop
                     + "; shoulderSpan=" + Vector3.ProjectOnPlane(shoulders, up).magnitude
@@ -294,10 +313,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (segment.Bone != hips && !parent)
                 { reason = "disconnected physical bone"; return false; }
                 var delta = SegmentDelta(segment);
-                if (!TelekinesisThrowMath.Finite(delta) || delta.magnitude < .025f || delta.magnitude > 3f)
-                { reason = "invalid segment length: " + segment.Bone.name + "; metres=" + delta.magnitude; return false; }
+                var segmentLimit = SegmentLimit(source.name, plan.Extent);
+                if (!TelekinesisThrowMath.Finite(delta) || delta.magnitude < .025f || delta.magnitude > segmentLimit)
+                { reason = "invalid segment length: " + segment.Bone.name + "; metres=" + delta.magnitude
+                    + "; limit=" + segmentLimit + "; extent=" + plan.Extent; return false; }
             }
-            if (plan.Extent > 8f) { reason = "humanoid extent too large"; return false; }
+            var extentLimit = barka || morgen ? 12f : 8f;
+            if (plan.Extent > extentLimit) { reason = "humanoid extent too large: " + plan.Extent; return false; }
             // Stable prefab preorder, including parents and mesh transforms.
             foreach (var node in source.GetComponentsInChildren<Transform>(true))
                 if (needed.Contains(node) && node != root) plan.Nodes.Add(node);
@@ -434,8 +456,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         // Copy only rotations within the same uniquely identified hierarchy.
         // Never set independent world-space coordinates or alter scale.
         internal static int CopyLivePose(Plan plan, Character target, Transform puppet,
-            out Dictionary<Transform, Transform> liveByProxy)
+            out Dictionary<Transform, Transform> liveByProxy, out int looseMeshes)
         {
+            looseMeshes = 0;
             liveByProxy = new Dictionary<Transform, Transform> { [puppet] = target.transform };
             var live = new Dictionary<Transform, Transform> { [plan.Source.transform] = target.transform };
             var clones = new Dictionary<Transform, Transform> { [plan.Source.transform] = puppet };
@@ -468,20 +491,35 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     skeletonNodes.Add(physical);
 
             int copied = 0, budget = 256;
+            bool golem = plan.Source.name == "StoneGolem";
+            var visualRoot = golem ? UniqueChild(target.transform, "Visual") : null;
+            // Visual may be nested below another transform. Resolve the same
+            // named branch from the actual mapped source hierarchy.
+            if (golem && !visualRoot)
+                foreach (var entry in live)
+                    if (entry.Value && entry.Value.name == "Visual")
+                    { visualRoot = entry.Value; break; }
+
             foreach (var renderer in target.GetComponentsInChildren<MeshRenderer>(true))
             {
                 if (copied >= 64 || budget <= 0) break;
-                if (!renderer || !renderer.enabled || !renderer.gameObject.activeInHierarchy
-                    || !OnSkeleton(renderer.transform, target.transform, skeletonNodes)) continue;
+                if (!renderer || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
                 var filter = renderer.GetComponent<MeshFilter>();
                 if (!filter || !filter.sharedMesh) continue;
-                var destination = MapAttachment(renderer.transform, target.transform, visualMap, ref budget);
+                bool attached = OnSkeleton(renderer.transform, target.transform, skeletonNodes);
+                bool loose = golem && !attached && visualRoot
+                    && renderer.transform.IsChildOf(visualRoot);
+                if (!attached && !loose) continue;
+                var destination = loose
+                    ? AttachLooseMesh(renderer, plan, live, clones, ref budget)
+                    : MapAttachment(renderer.transform, target.transform, visualMap, ref budget);
                 if (!destination || destination.GetComponent<MeshRenderer>()) continue;
                 var cloneFilter = destination.gameObject.AddComponent<MeshFilter>();
                 cloneFilter.sharedMesh = filter.sharedMesh;
                 var cloneRenderer = destination.gameObject.AddComponent<MeshRenderer>();
                 CopyRenderSettings(renderer, cloneRenderer);
                 copied++;
+                if (loose) looseMeshes++;
             }
             // Also support skinned equipment whose bones belong to the same
             // mapped skeleton (or a visual attachment beneath that skeleton).
@@ -530,6 +568,46 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 copied++;
             }
             return copied;
+        }
+
+        // Some golem variants have rigid pieces under Visual rather than
+        // parented to the animated bones. Attach each visible mesh to the
+        // nearest physical segment, preserving its actual current offset.
+        // Never modify the skin hierarchy or create extra physics bodies.
+        private static Transform AttachLooseMesh(MeshRenderer renderer, Plan plan,
+            Dictionary<Transform, Transform> live, Dictionary<Transform, Transform> clones, ref int budget)
+        {
+            if (budget <= 0 || !renderer) return null;
+            Transform nearest = null, nearestProxy = null;
+            float best = float.PositiveInfinity;
+            var center = renderer.bounds.center;
+            if (!TelekinesisThrowMath.Finite(center)) return null;
+            foreach (var segment in plan.Segments)
+            {
+                if (!live.TryGetValue(segment.Bone, out var from) || !from
+                    || !clones.TryGetValue(segment.Bone, out var to) || !to) continue;
+                var a = from.position;
+                var end = segment.End && live.TryGetValue(segment.End, out var mappedEnd) && mappedEnd
+                    ? mappedEnd.position : a;
+                var line = end - a;
+                float length = line.sqrMagnitude;
+                float u = length > .0001f ? Mathf.Clamp01(Vector3.Dot(center - a, line) / length) : 0f;
+                float distance = (center - (a + line * u)).sqrMagnitude;
+                if (!TelekinesisBalance.Finite(distance) || distance >= best) continue;
+                best = distance; nearest = from; nearestProxy = to;
+            }
+            if (!nearest || !nearestProxy || best > plan.Extent * plan.Extent) return null;
+            var scale = nearest.lossyScale;
+            if (!UniformScale(nearest) || !TelekinesisThrowMath.Finite(renderer.transform.lossyScale)) return null;
+            var copy = new GameObject(renderer.name + "_LooseVisual");
+            copy.layer = renderer.gameObject.layer;
+            copy.transform.SetParent(nearestProxy, false);
+            copy.transform.localPosition = nearest.InverseTransformPoint(renderer.transform.position);
+            copy.transform.localRotation = Quaternion.Inverse(nearest.rotation) * renderer.transform.rotation;
+            var worldScale = renderer.transform.lossyScale;
+            copy.transform.localScale = new Vector3(worldScale.x / scale.x, worldScale.y / scale.y, worldScale.z / scale.z);
+            budget--;
+            return copy.transform;
         }
 
         private static bool OnSkeleton(Transform node, Transform root, HashSet<Transform> skeleton)

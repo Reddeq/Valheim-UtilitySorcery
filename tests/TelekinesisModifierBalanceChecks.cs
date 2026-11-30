@@ -92,6 +92,11 @@ internal static class TelekinesisModifierBalanceChecks
             && ProceduralRagdollBuilder.BoneKey("r.lowerarm_A") == "rlowerarma"
             && ProceduralRagdollBuilder.BoneKey("l_arm0") == "larm0",
             "Procedural humanoid names normalize namespaces, common rig prefixes and separators");
+        check(ProceduralRagdollBuilder.SegmentLimit("Barka", 8) == 6
+            && ProceduralRagdollBuilder.SegmentLimit("Morgen", 4) == 4
+            && ProceduralRagdollBuilder.SegmentLimit("Skeleton", 8) == 3
+            && ProceduralRagdollBuilder.SegmentLimit("Barka", float.NaN) == 3,
+            "Named large humanoid rigs have a bounded size-dependent segment allowance");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");
