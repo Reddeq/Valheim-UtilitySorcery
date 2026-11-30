@@ -28,11 +28,11 @@ namespace ReddeqsUtilitySorcery.Abilities
         private readonly SorceryActivityTracker contextActivity = new SorceryActivityTracker();
         private readonly AbilityContextPreviewService contextPreview = new AbilityContextPreviewService();
         internal void NoteContextActivity() => contextActivity.Touch(Time.unscaledTime);
-        internal bool ContextActivityAvailable(float duration)
+        internal bool ContextActivityAvailable(float duration, bool useActivityTimer)
         {
             if (!player || player != Player.m_localPlayer || player.IsDead() || !PlayerAuthority.IsWorldReady)
             { contextActivity.Reset(); contextPreview.Reset(); return false; }
-            var active = contextActivity.IsActive(Time.unscaledTime, duration, session != null);
+            var active = contextActivity.IsActive(Time.unscaledTime, duration, session != null, useActivityTimer);
             var allowed = active && ValidatePlayer().Success && awakening.IsAwakened(player)
                 && Input.SorceryInput.AllowsGameplayInput && Application.isFocused && !player.IsSitting()
                 && !player.InAttack();

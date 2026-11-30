@@ -17,16 +17,29 @@ internal static class ContextualMarkChecks
             "Context: outline adds a dark edge without a background");
         check(pixels[11].a == 0 && Math.Abs(MarkContextLayout.CenterOffset(.85f) - 1.045f) < .001f,
             "Context: source untouched and larger symbols clear the Mark");
+        var always = new SorceryActivityTracker();
+        check(always.IsActive(0, 60, false) && always.IsActive(600, 60, false),
+            "Context: default always-on mode needs no prior sorcery and never times out");
+        check(!always.IsActive(600, 60, false, true), "Context: enabling timer does not invent activity");
+        always.Touch(610);
+        check(always.IsActive(620, 60, false) && always.IsActive(620, 60, false, true),
+            "Context: timer can be enabled live using recent manual activity");
+        check(always.IsActive(700, 60, false) && !always.IsActive(700, 60, false, true),
+            "Context: optional timer still expires independently of default mode");
+        always.IsActive(800, 60, true);
+        always.IsActive(900, 60, false);
+        check(always.IsActive(950, 60, false, true) && !always.IsActive(960, 60, false, true),
+            "Context: always-on mode preserves session release tracking for optional timer");
         var clock = new SorceryActivityTracker();
-        check(!clock.IsActive(0, 60, false), "Context: initially dormant");
+        check(!clock.IsActive(0, 60, false, true), "Context: initially dormant");
         clock.Touch(10);
-        check(clock.IsActive(69.99f, 60, false) && !clock.IsActive(70, 60, false), "Context: sixty seconds from manual input");
+        check(clock.IsActive(69.99f, 60, false, true) && !clock.IsActive(70, 60, false, true), "Context: sixty seconds from manual input");
         clock.Touch(100);
-        check(clock.IsActive(159, 60, false), "Context: new input renews window");
-        check(clock.IsActive(200, 60, true) && clock.IsActive(500, 60, true), "Context: sustained session stays active");
-        check(clock.IsActive(501, 60, false) && !clock.IsActive(561, 60, false), "Context: full window after release");
+        check(clock.IsActive(159, 60, false, true), "Context: new input renews window");
+        check(clock.IsActive(200, 60, true, true) && clock.IsActive(500, 60, true, true), "Context: sustained session stays active");
+        check(clock.IsActive(501, 60, false, true) && !clock.IsActive(561, 60, false, true), "Context: full window after release");
         clock.Reset();
-        check(!clock.IsActive(600, 60, false), "Context: world reset clears activity");
+        check(!clock.IsActive(600, 60, false, true), "Context: world reset clears activity");
         var preview = new AbilityContextPreview(false, false, ModifierIds.Push, ModifierIds.Pull);
         check(!preview.Ready && preview.Primary == ModifierIds.Push && preview.Alternative == ModifierIds.Pull, "Context: modifier slots independent of base readiness");
         check(SuspensionRules.HoldAction(true, true, true, false, true) == SuspensionHoldAction.Suspend, "Context: held suspension wins quick throw");

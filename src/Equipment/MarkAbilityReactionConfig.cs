@@ -15,6 +15,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         internal ConfigEntry<float> InstantDuration { get; }
 
         internal ConfigEntry<bool> ContextEnabled { get; }
+        internal ConfigEntry<bool> ContextUseActivityTimer { get; }
         internal ConfigEntry<float> ContextSeconds { get; }
         internal ConfigEntry<float> ReadyBrightness { get; }
         internal ConfigEntry<float> ActiveBrightness { get; }
@@ -26,8 +27,10 @@ namespace ReddeqsUtilitySorcery.Equipment
 
         internal MarkAbilityReactionConfig(ConfigFile file)
         {
-            ContextEnabled = file.Bind(Section, "ContextEnabled", true, "Show local contextual Mark feedback after manual sorcery.");
-            ContextSeconds = Number(file, "ContextSeconds", 60f, 1f, 300f, "Seconds since manual sorcery activity.");
+            ContextEnabled = file.Bind(Section, "ContextEnabled", true, "Show local contextual Mark feedback during eligible gameplay.");
+            ContextUseActivityTimer = file.Bind(Section, "ContextUseActivityTimer", false,
+                "If true, show contextual feedback only after recent manual sorcery activity. False keeps it available during eligible gameplay.");
+            ContextSeconds = Number(file, "ContextSeconds", 60f, 1f, 300f, "Seconds since manual sorcery activity, only when ContextUseActivityTimer is enabled.");
             ReadyBrightness = Number(file, "ReadyBrightness", 1.25f, 1f, 3f, "Ready glow multiplier.");
             ActiveBrightness = Number(file, "ActiveBrightness", 1.75f, 1f, 3f, "Minimum sustained-use glow multiplier.");
             ContextOpacity = Number(file, "ContextOpacity", .95f, .05f, 1f, "Modifier symbol opacity.");

@@ -55,7 +55,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             try
             {
                 allowed = !contextFailed && visible && owner == Player.m_localPlayer && aimController
-                    && reactionConfig.ContextEnabled.Value && aimController.ContextActivityAvailable(reactionConfig.ContextSeconds.Value);
+                    && reactionConfig.ContextEnabled.Value && aimController.ContextActivityAvailable(reactionConfig.ContextSeconds.Value, reactionConfig.ContextUseActivityTimer.Value);
                 var now = Time.unscaledTime;
                 if (!allowed) { contextPreview = default; contextAbility = null; nextContext = 0f; }
                 else if (now >= nextContext || contextAbility != aimController.SelectedAbilityId)
