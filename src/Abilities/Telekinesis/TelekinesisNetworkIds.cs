@@ -10,5 +10,5 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         InventoryRequest, InventoryPermit, InventoryAcquire, InventoryResolved, InventoryCancel,
         LaunchCharge, LaunchCharged, SplitPrepare, SplitPrepared,
         CreatureForceRequest, CreatureForceApply, CreatureForceReceipt, CreatureForceResult, CreatureForceVfx,
-        LivingRagdollFrame, LivingRagdollEnd }
+        LivingRagdollFrame, LivingRagdollEnd, LivingRagdollRecover }
 }

@@ -30,7 +30,7 @@ internal static class TelekinesisModifierBalanceChecks
             && !LivingRagdollRules.AcceptFrame(3, 3, 1)
             && !LivingRagdollRules.AcceptFrame(3, 2, 1)
             && !LivingRagdollRules.AcceptFrame(0, 65, 1)
-            && !LivingRagdollRules.AcceptFrame(0, 1, 3),
+            && !LivingRagdollRules.AcceptFrame(0, 1, 4),
             "Living ragdoll: bounded monotonic frame sequence and session lifetime");
         check(LivingRagdollRules.LaunchSpeed(0) == 0 && LivingRagdollRules.LaunchSpeed(float.NaN) == 0
             && LivingRagdollRules.LaunchSpeed(6) > LivingRagdollRules.LaunchSpeed(3)
@@ -54,6 +54,13 @@ internal static class TelekinesisModifierBalanceChecks
             && !LivingRagdollRules.WalkableGround(0, .16f, 1, .2f)
             && !LivingRagdollRules.WalkableGround(float.NaN, .16f, 1, 1),
             "Living ragdoll: walkable terrain allowed, steep or invalid samples rejected");
+        check(LivingRagdollRules.RecoveryWeight(-1) == 0
+            && LivingRagdollRules.RecoveryWeight(0) == 0
+            && Math.Abs(LivingRagdollRules.RecoveryWeight(.3f) - .5f) < .001f
+            && LivingRagdollRules.RecoveryWeight(.6f) == 1
+            && LivingRagdollRules.RecoveryWeight(2) == 1
+            && LivingRagdollRules.RecoveryWeight(float.NaN) == 0,
+            "Living ragdoll: bounded smoothstep recovery weight");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");

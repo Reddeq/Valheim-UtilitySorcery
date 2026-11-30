@@ -27,6 +27,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private bool loggedGroundContact;
         private Vector3 initialRoot;
 
+        private LivingRagdollRecovery recovery;
+        private bool recoveryCompleted;
+        internal bool Recovering => recovery != null && !finished;
+        internal bool RecoveryCompleted => recoveryCompleted;
         private bool observer;
         private long observedOwner;
         private string operation;
@@ -257,19 +261,80 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         private void LateUpdate()
         {
-            if (!observer || !Active) return;
-            if (!WorldReady(network) || !target || target.IsDead() || !view || !view.IsValid()
-                || view.IsOwner() || view.GetZDO().GetOwner() != observedOwner
-                || !network.Config.ExperimentalLivingRagdoll.Value || Time.realtimeSinceStartup >= deadline)
-            { Finish(); return; }
-            RenderPose(Mathf.Clamp01((Time.realtimeSinceStartup - frameAt) / LivingRagdollRules.FrameInterval));
+            if (!Active || !observer && !Recovering) return;
+            try
+            {
+                if (!WorldReady(network) || !target || target.IsDead() || !view || !view.IsValid()
+                    || (observer ? view.IsOwner() || view.GetZDO().GetOwner() != observedOwner : !view.IsOwner())
+                    || !network.Config.ExperimentalLivingRagdoll.Value)
+                { Finish(); return; }
+                if (Recovering)
+                {
+                    if (recovery.UpdatePose())
+                    {
+                        recoveryCompleted = true;
+                        network.Log.LogInfo("[LivingRagdoll] recovery complete " + operation);
+                        Finish();
+                    }
+                    return;
+                }
+                if (Time.realtimeSinceStartup >= deadline) { Finish(); return; }
+                RenderPose(Mathf.Clamp01((Time.realtimeSinceStartup - frameAt) / LivingRagdollRules.FrameInterval));
+            }
+            catch (Exception error)
+            {
+                network?.Log.LogWarning("[LivingRagdoll] recovery/observer pose failed: " + error.Message);
+                Finish();
+            }
         }
 
-        internal bool TryFrame(out LivingRagdollFrame frame)
+        // The last authoritative snapshot starts a local, cosmetic blend on
+        // observers. Keep their currently displayed pose to avoid snapping over
+        // the final interpolation interval.
+        internal void ReceiveRecovery(LivingRagdollFrame frame)
+        {
+            if (!observer || !Active || Recovering || frame.Sequence <= frameSequence
+                || frame.Positions.Length != limbs.Length) return;
+            frameSequence = frame.Sequence;
+            if (!BeginRecovery(frame)) Finish();
+        }
+
+        private bool BeginRecovery(LivingRagdollFrame finalFrame = null)
+        {
+            if (!Active || Recovering) return false;
+            try
+            {
+                if (!LivingRagdollRecovery.TryCreate(target, puppet, limbs, anchor, finalFrame, out recovery))
+                {
+                    network.Log.LogInfo("[LivingRagdoll] recovery fallback: incompatible bone mapping");
+                    return false;
+                }
+                network.Log.LogInfo("[LivingRagdoll] recovery started " + operation + "; mapped=" + recovery.MappedCount
+                    + "; observer=" + observer);
+                return true;
+            }
+            catch (Exception error)
+            {
+                network.Log.LogWarning("[LivingRagdoll] recovery setup: " + error.Message);
+                return false;
+            }
+        }
+
+        private void StartOwnerRecovery()
+        {
+            // Capture before freezing the proxy. The same final physical pose
+            // initializes observers; no per-frame traffic is needed during blend.
+            var haveFrame = TryFrame(out var frame, true);
+            if (!BeginRecovery()) { End("knockdown complete; no recovery rig"); return; }
+            if (haveFrame)
+                network.CreatureForce.RagdollNetwork.SendRecovery(this, frame);
+        }
+
+        internal bool TryFrame(out LivingRagdollFrame frame, bool force = false)
         {
             frame = null;
-            if (observer || !Active || !body || !view || !view.IsValid() || !view.IsOwner()
-                || Time.realtimeSinceStartup < nextFrame || frameSequence >= LivingRagdollRules.MaxFrames) return false;
+            if (observer || !Active || Recovering || !body || !view || !view.IsValid() || !view.IsOwner()
+                || !force && Time.realtimeSinceStartup < nextFrame || frameSequence >= LivingRagdollRules.MaxFrames) return false;
             nextFrame = Time.realtimeSinceStartup + LivingRagdollRules.FrameInterval;
             var root = body.position;
             var positions = new Vector3[limbs.Length]; var rotations = new Quaternion[limbs.Length];
@@ -291,7 +356,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     || !view || !view.IsValid() || !view.IsOwner() || target.IsDead() || target.IsTamed()
                     || caster.IsDead() || !BaseAI.IsEnemy(target, caster))
                 { End("world/owner/target gate"); return; }
-                if (Time.realtimeSinceStartup >= deadline) { End("knockdown complete"); return; }
+                if (Recovering)
+                {
+                    // Hold the original's horizontal movement until the visual
+                    // get-up ends. Preserve gravity and native damage handling.
+                    var recoveringVelocity = body.linearVelocity;
+                    body.linearVelocity = new Vector3(0, recoveringVelocity.y, 0);
+                    return;
+                }
+                if (Time.realtimeSinceStartup >= deadline) { StartOwnerRecovery(); return; }
                 // The live NPC is the authority for collision/ward permissions. A
                 // visual proxy drifting faster than its collider is NOT a reason to
                 // restore animation. Keep the rig near the last legal root instead.
@@ -523,6 +596,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if (finished) return;
             finished = true;
+            recovery?.RestoreAnimator();
+            recovery = null;
             if (holder) { holder.SetActive(false); Destroy(holder); holder = null; }
             foreach (var renderer in hidden) if (renderer) renderer.enabled = true;
             hidden.Clear();

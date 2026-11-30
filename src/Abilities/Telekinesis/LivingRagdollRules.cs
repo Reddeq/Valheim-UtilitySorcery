@@ -4,7 +4,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 {
     internal static class LivingRagdollRules
     {
-        internal const float Duration = 1.5f, SoftVisualOffset = .65f, StoppedVisualOffset = .35f;
+        internal const float Duration = 1.5f, RecoveryDuration = .6f, SoftVisualOffset = .65f, StoppedVisualOffset = .35f;
+        internal static float RecoveryWeight(float elapsed)
+        {
+            if (!TelekinesisBalance.Finite(elapsed)) return 0;
+            var t = Math.Max(0, Math.Min(1, elapsed / RecoveryDuration));
+            return t * t * (3 - 2 * t);
+        }
         internal const float PullAcceleration = 80f;
         internal const float MaxGroundLift = .35f;
         internal static bool WalkableGround(float rise, float horizontal, float fromNormalY, float toNormalY) =>
@@ -30,7 +36,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 default: return null;
             }
         }
-        internal const float FrameInterval = 1f / 15f, FrameTimeout = .55f, SessionTimeout = 2.5f, ObserverRange = 80f;
+        internal const float FrameInterval = 1f / 15f, FrameTimeout = .55f, SessionTimeout = 3.5f, ObserverRange = 80f;
         internal const int MaxLimbs = 40, MaxFrames = 64;
         internal static bool CanRun(bool enabled, bool authorized, bool owner) => enabled && authorized && owner;
         internal static bool AcceptFrame(int previous, int sequence, float elapsed) =>

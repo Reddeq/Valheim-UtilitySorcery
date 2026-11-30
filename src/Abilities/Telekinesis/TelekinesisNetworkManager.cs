@@ -52,7 +52,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal long ServerPeer => ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance.GetServerPeer()?.m_uid ?? 0;
 
         internal void Initialize(TelekinesisConfig config, ManualLogSource log) { Config = config; Log = log; CreatureForce = new CreatureForceService(this); Current = this;
-            log.LogInfo("[LivingRagdoll] experiment v6 network loaded; enabled=" + config.ExperimentalLivingRagdoll.Value); }
+            log.LogInfo("[LivingRagdoll] experiment v7 recovery loaded; enabled=" + config.ExperimentalLivingRagdoll.Value); }
         private void Update()
         {
             if (Config == null || Time.realtimeSinceStartup < nextTick) return;
@@ -210,7 +210,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     case TelekinesisMessage.CreatureForceResult: CreatureForce.Result(id, p.ReadInt()); break;
                     case TelekinesisMessage.CreatureForceVfx: CreatureForce.Visual(id, p); break;
                     case TelekinesisMessage.LivingRagdollFrame: CreatureForce.RagdollNetwork.ReceiveFrame(id, p); break;
-                    case TelekinesisMessage.LivingRagdollEnd: CreatureForce.RagdollNetwork.ReceiveEnd(id); break;
+                    case TelekinesisMessage.LivingRagdollEnd:
+                        CreatureForce.RagdollNetwork.ReceiveEnd(id, p.GetPos() < p.Size() && p.ReadBool()); break;
+                    case TelekinesisMessage.LivingRagdollRecover:
+                        CreatureForce.RagdollNetwork.ReceiveFrame(id, p, true); break;
                     case TelekinesisMessage.InventoryPermit:
                         var recall=p.ReadBool();
                         if(inventoryOperations.TryGetValue(id,out var permitted))permitted.Permit(recall);
