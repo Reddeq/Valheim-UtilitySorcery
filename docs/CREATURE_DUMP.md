@@ -1,0 +1,9 @@
+# Creature prefab diagnostics
+
+Enter a world with the desired mod profile, open the F5 console, and run `us_dump_creatures` (no arguments). This local read-only command does not require devcommands, admin privileges, or DebugMode. It does not instantiate creatures, change their stats, or send RPCs.
+
+The console and BepInEx log report the number of exported and skipped prefabs and the full output path. Each run creates a timestamped `creatures_YYYYMMDD_HHMMSS_mmm.csv` in `BepInEx/config/UtilitySorcery/`. CSV uses UTF-8 with BOM, comma separators, quoted fields and invariant decimal points.
+
+The export includes registered network prefabs with a root Character, including modded ones registered at export time. It combines the scene prefab list and named registry when available. It records the prefab ID, raw localization token and localized name, faction, base health, **root Rigidbody.mass** (the same body lookup used by Creature Force), kinematic state, root collider type and unscaled capsule dimensions/direction (0=X, 1=Y, 2=Z), AI types, native stagger properties, structural force eligibility/exclusion and the current theoretical maximum Push/Pull travel in metres. Missing components/invalid numbers are blank. Distances are mass-only limits, not guarantees of actual displacement; Pull stops short of the caster, and obstacles or live eligibility can prevent motion. A structural candidate is not necessarily hostile or currently eligible; prefab kinematic state may change at runtime. Star levels, runtime modifications, actual world-space collider sizes and dynamically spawned unregistered creatures are not represented.
+
+Managed checks: `dotnet run --project tests/FrameworkChecks.csproj -- --creature-dump`. In-game acceptance: run the command in a populated mod profile, open the CSV, confirm Greyling/Troll and modded creatures, and verify root Rigidbody.mass against the corresponding prefabs.

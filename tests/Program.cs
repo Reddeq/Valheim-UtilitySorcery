@@ -29,6 +29,8 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--creature-dump")
+        { CreatureDumpChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--contextual-mark")
         { ContextualMarkChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--gamepad")
@@ -154,6 +156,7 @@ internal static class Program
         EffectsChecks.Run(Check);
         ShockwaveChecks.Run(Check);
         ContextualMarkChecks.Run(Check);
+        CreatureDumpChecks.Run(Check);
         MarkReactionChecks.Run(Check);
         SorceryVisualChecks.Run(Check);
         TelekinesisChecks.Run(Check);

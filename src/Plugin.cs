@@ -204,6 +204,7 @@ namespace ReddeqsUtilitySorcery
                     if (changed.Any(key => key.Section == SorceryConfigSections.RunicBear)) runicBear?.ApplyConfiguration();
                 });
                 CommandManager.Instance.AddConsoleCommand(new ConfigReloadCommand(configReload, deerDebug, bearDebug, progressionService));
+                CommandManager.Instance.AddConsoleCommand(new CreatureDumpCommand(Logger));
                 Logger.LogInfo("Registered native skills " + SkillIds.Clairvoyance + ", " + SkillIds.Shift + ", " + SkillIds.Telekinesis + "; abilities=" + abilities.OrderedIds.Count);
             }
             catch (Exception exception)
