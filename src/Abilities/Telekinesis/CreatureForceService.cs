@@ -45,7 +45,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private static string Modifier(bool pull) => pull ? ModifierIds.Pull : ModifierIds.Push;
         private static bool Busy(Dictionary<ZDOID, float> map, ZDOID id) => map.TryGetValue(id, out var until) && until > Now;
         private static bool Mob(Character c) => c && !(c is Player) && c.m_faction != Character.Faction.Boss
+            && !CreatureForceRules.TrainingDummy(Utils.GetPrefabName(c.gameObject))
             && !c.IsDead() && !c.IsTamed() && c.GetBaseAI() is MonsterAI;
+        private static float Cost(Player player, bool pull, float mass) =>
+            CreatureForceRules.Cost(AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, Modifier(pull)).Cost, mass);
         private static bool Valid(Player caster, Character target)
         {
             return Mob(target) && QuickThrowCombatTargeting.Legal(caster, target)
@@ -73,9 +76,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!network.Ready || !network.Config.Enabled.Value || !AbilityBalanceRuntime.CreatureForceAvailable(player, Modifier(pull))) return false;
             var target = AimTarget(player, out var ray);
             if (!target) return false;
-            var validation = CheckTarget(player, target, pull, out var view);
+            var validation = CheckTarget(player, target, out var view, out var mass);
             if (!validation.Success) return Fail(player, validation.Failure);
-            var cost = AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, Modifier(pull)).Cost;
+            var cost = Cost(player, pull, mass);
             var pool = ConcentrationService.Current;
             if (pool?.TrySpend(player, cost) != true) return Fail(player, AbilityFailure.InsufficientConcentration);
             var pending = new Payment { Id = Guid.NewGuid().ToString("N"), Player = player, Skills = skills, Cost = cost, Until = Now + Timeout + 1 };
@@ -84,7 +87,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 Publish(player);
                 network.Send(network.ServerPeer, TelekinesisMessage.CreatureForceRequest, pending.Id, p =>
-                { p.Write(view.GetZDO().m_uid); p.Write(pull); p.Write(ray.origin); p.Write(ray.direction); }, false);
+                { p.Write(view.GetZDO().m_uid); p.Write(pull); p.Write(ray.origin); p.Write(ray.direction); p.Write(mass); }, false);
             }
             catch (Exception error)
             {
@@ -112,12 +115,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return target;
         }
 
-        private AbilityResult CheckTarget(Player player, Character target, bool pull, out ZNetView view)
+        private AbilityResult CheckTarget(Player player, Character target, out ZNetView view, out float mass)
         {
             view = null;
+            mass = 0f;
             if (!Valid(player, target)) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
             var body = target.GetComponent<Rigidbody>();
-            if (!body || CreatureForceRules.Distance(pull, body.mass) <= 0) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+            if (!body || body.isKinematic || !CreatureForceRules.ValidMass(body.mass)) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+            mass = body.mass;
             view = QuickThrowCombatTargeting.View(target);
             if (payment != null || Now < localCooldown || Busy(localImmunity, view.GetZDO().m_uid))
                 return AbilityResult.Failed(AbilityFailure.OnCooldown);
@@ -135,10 +140,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!target) return;
             consumesGesture = pushEnabled;
             consumesPullGesture = pullEnabled;
-            if (pushEnabled) push = CheckTarget(player, target, false, out _).Success
-                && ConcentrationService.Current?.CanSpend(player, AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, Modifier(false)).Cost) == true;
-            if (pullEnabled) pull = CheckTarget(player, target, true, out _).Success
-                && ConcentrationService.Current?.CanSpend(player, AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, Modifier(true)).Cost) == true;
+            if (!CheckTarget(player, target, out _, out var mass).Success) return;
+            if (pushEnabled) push = ConcentrationService.Current?.CanSpend(player, Cost(player, false, mass)) == true;
+            if (pullEnabled) pull = ConcentrationService.Current?.CanSpend(player, Cost(player, true, mass)) == true;
         }
 
         private static bool Fail(Player player, AbilityFailure failure)
@@ -149,16 +153,21 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if (!Guid.TryParseExact(id, "N", out _) || permits.ContainsKey(id) || completed.ContainsKey(id)) return;
             var targetId = packet.ReadZDOID(); var pull = packet.ReadBool();
-            var origin = packet.ReadVector3(); var direction = packet.ReadVector3();
+            var origin = packet.ReadVector3(); var direction = packet.ReadVector3(); var paidMass = packet.ReadSingle();
             var target = ZDOMan.instance.GetZDO(targetId);
             var prefab = target == null ? null : TelekinesisNetworkObject.Prefab(target);
             var character = prefab ? prefab.GetComponent<Character>() : null;
             var live = QuickThrowCombatTargeting.Find(targetId);
+            // Verify the mass independently; never authorize travel from an unchecked client value.
+            // A dedicated server without a live instance can only verify the registered prefab.
+            var body = live ? live.GetComponent<Rigidbody>() : prefab ? prefab.GetComponent<Rigidbody>() : null;
             var player = QuickThrowCombatTargeting.Find(caster.m_uid) as Player;
             var eye = caster.GetPosition() + Vector3.up * 1.6f;
             if (!network.Config.Enabled.Value || !caster.GetBool(Key(pull), false) || targetId == caster.m_uid
                 || target == null || !target.IsValid() || target.GetOwner() == 0 || !character
                 || character is Player || character.m_faction == Character.Faction.Boss
+                || CreatureForceRules.TrainingDummy(prefab.name)
+                || !body || (live && body.isKinematic) || !CreatureForceRules.SameMass(paidMass, body.mass)
                 || target.GetBool(ZDOVars.s_tamed, false) || !QuickThrowCombatTargeting.HostilePrefab(character, target) && !(live && player && Valid(player, live))
                 || !TelekinesisThrowMath.Finite(origin) || !TelekinesisThrowMath.Finite(direction)
                 || Vector3.Distance(origin, eye) > 16 || direction.sqrMagnitude < .5f || direction.sqrMagnitude > 1.5f
@@ -183,12 +192,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // Reserve for all players before dispatch, including synchronous host RPCs.
             casters[permit.Caster] = permit.CasterUntil; targets[permit.Target] = permit.TargetUntil;
             network.Send(permit.Owner, TelekinesisMessage.CreatureForceApply, id, p =>
-            { p.Write(permit.Caster); p.Write(targetId); p.Write(pull); }, true);
+            { p.Write(permit.Caster); p.Write(targetId); p.Write(pull); p.Write(paidMass); }, true);
         }
         internal void Apply(string id, ZPackage packet)
         {
             if (!Guid.TryParseExact(id, "N", out _)) return;
-            var casterId = packet.ReadZDOID(); var targetId = packet.ReadZDOID(); var pull = packet.ReadBool();
+            var casterId = packet.ReadZDOID(); var targetId = packet.ReadZDOID(); var pull = packet.ReadBool(); var paidMass = packet.ReadSingle();
             if (receipts.TryGetValue(id, out var old))
             { network.Send(network.ServerPeer, TelekinesisMessage.CreatureForceReceipt, id, p => p.Write(old.Applied), false); return; }
             if (receipts.Count >= 512) return;
@@ -204,7 +213,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 {
                     var body = target.GetComponent<Rigidbody>();
                     var delta = target.transform.position - caster.transform.position; delta.y = 0;
-                    var distance = body && !body.isKinematic ? CreatureForceRules.Distance(pull, body.mass) : 0;
+                    // Runtime mass can change between payment and execution. Reject rather
+                    // than charging for a different creature state; receipt refunds the payer.
+                    var distance = body && !body.isKinematic && CreatureForceRules.SameMass(paidMass, body.mass)
+                        ? CreatureForceRules.Distance(pull, paidMass) : 0;
                     if (distance > 0 && delta.sqrMagnitude > .001f)
                     {
                         // Native parry eligibility, with no HitData or artificial damage.

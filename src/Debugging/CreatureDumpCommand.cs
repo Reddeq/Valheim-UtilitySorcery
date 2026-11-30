@@ -38,7 +38,7 @@ namespace ReddeqsUtilitySorcery.Debugging
                 }
                 else logger.LogWarning("Creature dump: named prefab registry unavailable; using the scene prefab list only.");
 
-                var rows = new List<string> { "prefab,name_token,display_name,faction,base_health,rigidbody_mass,rigidbody_kinematic,collider_type,capsule_height,capsule_radius,capsule_direction,monster_ai,animal_ai,stagger_when_blocked,stagger_damage_factor,force_candidate,force_exclusion,push_max_distance,pull_max_distance" };
+                var rows = new List<string> { "prefab,name_token,display_name,faction,base_health,rigidbody_mass,rigidbody_kinematic,collider_type,capsule_height,capsule_radius,capsule_direction,monster_ai,animal_ai,stagger_when_blocked,stagger_damage_factor,force_candidate,force_exclusion,push_max_distance,pull_max_distance,push_cost_skill_0,pull_cost_skill_0" };
                 int failures = 0;
                 foreach (var prefab in prefabs.OrderBy(p => p.name, StringComparer.Ordinal))
                 {
@@ -53,7 +53,7 @@ namespace ReddeqsUtilitySorcery.Debugging
                         var animal = character.GetComponent<AnimalAI>() != null;
                         var mass = body ? body.mass : 0f;
                         var exclusion = Exclusion(character is Player, character.m_faction == Character.Faction.Boss,
-                            monster, body != null, body && body.isKinematic, mass);
+                            monster, body != null, body && body.isKinematic, mass, prefab.name);
                         var token = character.m_name ?? "";
                         var localized = global::Localization.instance?.Localize(token) ?? token;
                         rows.Add(Row(prefab.name, token, localized, character.m_faction.ToString(),
@@ -63,7 +63,9 @@ namespace ReddeqsUtilitySorcery.Debugging
                             Flag(monster), Flag(animal), Flag(character.m_staggerWhenBlocked), Number(character.m_staggerDamageFactor),
                             Flag(exclusion.Length == 0), exclusion,
                             body && CreatureForceRules.Distance(false, mass) > 0 ? Number(CreatureForceRules.Distance(false, mass)) : "",
-                            body && CreatureForceRules.Distance(true, mass) > 0 ? Number(CreatureForceRules.Distance(true, mass)) : ""));
+                            body && CreatureForceRules.Distance(true, mass) > 0 ? Number(CreatureForceRules.Distance(true, mass)) : "",
+                            exclusion.Length == 0 ? Number(CreatureForceRules.Cost(Abilities.AbilityBalance.Calculate(Core.AbilityIds.Telekinesis, Core.ModifierIds.Push, 0, 0).Cost, mass)) : "",
+                            exclusion.Length == 0 ? Number(CreatureForceRules.Cost(Abilities.AbilityBalance.Calculate(Core.AbilityIds.Telekinesis, Core.ModifierIds.Pull, 0, 0).Cost, mass)) : ""));
                     }
                     catch (Exception error)
                     {
@@ -86,8 +88,9 @@ namespace ReddeqsUtilitySorcery.Debugging
 
         // Only structural eligibility; hostility, taming, live Rigidbody state,
         // ownership, range, wards and cooldowns are checked by the actual cast.
-        internal static string Exclusion(bool player, bool boss, bool monster, bool hasBody, bool kinematic, float mass)
+        internal static string Exclusion(bool player, bool boss, bool monster, bool hasBody, bool kinematic, float mass, string prefab = null)
         {
+            if (CreatureForceRules.TrainingDummy(prefab)) return "training_dummy";
             if (player) return "player";
             if (boss) return "boss_faction";
             if (!monster) return "no_monster_ai";

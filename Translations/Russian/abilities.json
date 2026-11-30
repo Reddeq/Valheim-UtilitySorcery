@@ -28,9 +28,9 @@
   "reddequs_modifier_passive_defensive_shift_name": "Пассивный защитный сдвиг",
   "reddequs_modifier_offensive_shift_buff_description": "Следующая атака ближнего боя: +{0:0.##}% урона. Действует до {1:0.##} с; промах также расходует баф.",
   "reddequs_modifier_push_name": "Толчок",
-  "reddequs_modifier_push_description": "Отталкивает и ошеломляет врага при коротком нажатии и отпускании клавиши Телекинеза.",
+  "reddequs_modifier_push_description": "Отталкивает и ошеломляет врага при коротком нажатии и отпускании клавиши Телекинеза. Стоимость и дистанция зависят от массы цели; указанная стоимость рассчитана для массы 10.",
   "reddequs_modifier_pull_name": "Притяжение",
-  "reddequs_modifier_pull_description": "Позволяет притянуть к себе и ошеломить врага при нажатии Shift + {0}.",
+  "reddequs_modifier_pull_description": "Позволяет притянуть к себе и ошеломить врага при нажатии Shift + {0}. Стоимость и дистанция зависят от массы цели; указанная стоимость рассчитана для массы 10.",
   "reddequs_ability_clairvoyance_name": "Ясновидение",
   "reddequs_ability_clairvoyance_description": "Повышает глубину восприятия мира."
 }

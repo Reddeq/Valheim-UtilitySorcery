@@ -1,5 +1,13 @@
 # Changelog / Изменения
 
+## 0.14.4 — Creature force balance
+
+- Push and Pull costs now scale with creature Rigidbody mass (up to 32/40 Concentration before skill discounts); heavy creatures travel farther than under the old square-root resistance rule.
+- Contextual Mark availability checks the mass-scaled cost. Server and creature owner verify the mass snapshot; rejected effects refund the original payment.
+- Excluded the two training dummy prefabs. Creature CSV diagnostics now include skill-zero costs.
+
+**Multiplayer:** Update the server and all clients together (creature force packet layout changed).
+
 ## 0.14.3 — New Shift FX
 
 - Reworked player Shift visual and sound effects: a spectral silhouette at departure, a violet aura at arrival and a new rustling sound. The original effects can be restored locally with `UseLegacyShiftEffects`.

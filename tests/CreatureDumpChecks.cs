@@ -22,7 +22,8 @@ internal static class CreatureDumpChecks
             && CreatureDumpCommand.Exclusion(false, false, false, true, false, 10) == "no_monster_ai"
             && CreatureDumpCommand.Exclusion(false, false, true, false, false, 10) == "no_root_rigidbody"
             && CreatureDumpCommand.Exclusion(false, false, true, true, true, 10) == "kinematic_prefab"
-            && CreatureDumpCommand.Exclusion(false, false, true, true, false, 0) == "invalid_mass",
+            && CreatureDumpCommand.Exclusion(false, false, true, true, false, 0) == "invalid_mass"
+            && CreatureDumpCommand.Exclusion(false, false, true, true, false, 15000, "piece_TrainingDummy") == "training_dummy",
             "Creature dump: structural exclusion reasons distinguish eligible creatures");
     }
 }
