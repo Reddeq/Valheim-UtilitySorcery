@@ -24,6 +24,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private Vector3 anchorOffset;
         private Vector3[] limbPositions;
         private float nextDriftLog;
+        private bool loggedGroundContact;
+        private Vector3 initialRoot;
 
         private static int RemotePeers()
         {
@@ -180,6 +182,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (renderer.enabled) { hidden.Add(renderer); renderer.enabled = false; }
             var liveVelocity = body.linearVelocity;
             body.linearVelocity = new Vector3(0, liveVelocity.y, 0);
+            initialRoot = body.position;
             deadline = Time.realtimeSinceStartup + LivingRagdollRules.Duration;
             started = true;
             return true;
@@ -226,17 +229,43 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     if (!travelStopped && step > .005f)
                     {
                         var blocker = string.Empty;
-                        // SweepTest can report a limb of our own proxy even after
-                        // IgnoreCollision. Ignore only our own visual hierarchy.
-                        foreach (var hit in body.SweepTestAll(direction, step + .03f, QueryTriggerInteraction.Ignore))
+                        var start = body.position;
+                        var groundLift = 0f;
+                        var requestedStep = step;
+                        Collider terrainContact = null;
+                        // Resolve ordinary obstacles independently of the ground.
+                        // A horizontal capsule sweep commonly grazes the heightmap
+                        // when its foot is already touching the ground.
+                        foreach (var hit in body.SweepTestAll(direction, requestedStep + .03f, QueryTriggerInteraction.Ignore))
                         {
                             if (!hit.collider || hit.collider.transform.IsChildOf(holder.transform)
                                 || hit.collider.transform.IsChildOf(target.transform)) continue;
                             var legalStep = Mathf.Max(0, hit.distance - .03f);
+                            if (legalStep >= requestedStep) continue;
+                            if (IsWorldTerrain(hit.collider))
+                            {
+                                terrainContact = hit.collider;
+                                continue;
+                            }
                             if (legalStep >= step) continue;
                             step = legalStep; blocker = hit.collider.name;
                         }
-                        var start = body.position; var end = start + direction * step;
+                        // Ignore only verified walkable ground; never ignore an
+                        // entire terrain collider blindly (it can contain cliffs).
+                        if (terrainContact && step > .005f)
+                        {
+                            if (!TryGroundStep(terrainContact, start, direction, step, out groundLift))
+                            {
+                                blocker = "Terrain (steep or unverified surface)";
+                                step = 0;
+                            }
+                            else if (!loggedGroundContact)
+                            {
+                                loggedGroundContact = true;
+                                network.Log.LogInfo("[LivingRagdoll] traversing walkable terrain; lift=" + groundLift);
+                            }
+                        }
+                        var end = start + direction * step + Vector3.up * groundLift;
                         var radius = target.GetCollider() ? target.GetCollider().bounds.extents.x : .3f;
                         if (step <= .005f) StopTravel("sweep blocked: " + blocker);
                         else if (!TelekinesisPermissions.Allowed(caster.GetPlayerID(), start, end, radius, true))
@@ -260,6 +289,64 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             catch (Exception error)
             { network?.Log.LogWarning("Living ragdoll recovery: " + error.Message); Finish(); }
+        }
+
+        // Only native world terrain can qualify for ground handling. All other
+        // colliders (including rocks, buildings and characters) remain obstacles.
+        private static bool IsWorldTerrain(Collider collider) =>
+            collider && (collider is TerrainCollider || collider.GetComponentInParent<Heightmap>()
+                || collider.gameObject.layer == LayerMask.NameToLayer("terrain"));
+
+        private bool TryGroundStep(Collider terrain, Vector3 start, Vector3 direction, float step, out float lift)
+        {
+            lift = 0;
+            var shape = target.GetCollider();
+            if (!shape) return false;
+            var foot = shape.bounds.min.y;
+            // Sample the heightmap below the feet and along the proposed path,
+            // including the leading edge of the live collider. The extra sample
+            // prevents stepping the upright collider into a steep terrain face.
+            var leading = Mathf.Min(.5f, Mathf.Max(.1f, Mathf.Min(shape.bounds.extents.x, shape.bounds.extents.z)));
+            if (!GroundSample(terrain, start, foot, out var from)
+                || !GroundSample(terrain, start + direction * (step * .5f), foot, out var middle)
+                || !GroundSample(terrain, start + direction * step, foot, out var to)
+                || !GroundSample(terrain, start + direction * (step + leading), foot, out var edge))
+                return false;
+            if (!LivingRagdollRules.WalkableGround(middle.point.y - from.point.y, step * .5f, from.normal.y, middle.normal.y)
+                || !LivingRagdollRules.WalkableGround(to.point.y - middle.point.y, step * .5f, middle.normal.y, to.normal.y)
+                || !LivingRagdollRules.WalkableGround(edge.point.y - to.point.y, leading, to.normal.y, edge.normal.y))
+                return false;
+            // Lift only enough to clear an ascending floor. Gravity and the
+            // original character handle descent; do not snap the NPC down.
+            lift = Mathf.Max(0, to.point.y - from.point.y, to.point.y - foot + .015f);
+            if (lift > LivingRagdollRules.MaxGroundLift) return false;
+            // Any vertical adjustment must also clear real obstacles.
+            if (lift > .005f)
+            {
+                foreach (var hit in body.SweepTestAll(Vector3.up, lift + .03f, QueryTriggerInteraction.Ignore))
+                    if (hit.collider && !IsWorldTerrain(hit.collider)
+                        && !hit.collider.transform.IsChildOf(holder.transform)
+                        && !hit.collider.transform.IsChildOf(target.transform)
+                        && hit.distance < lift + .015f) return false;
+            }
+            return true;
+        }
+
+        private static bool GroundSample(Collider terrain, Vector3 position, float foot, out RaycastHit result)
+        {
+            var origin = new Vector3(position.x, foot + .85f, position.z);
+            var ray = new Ray(origin, Vector3.down);
+            // Prefer a layer-filtered raycast to handle neighbouring heightmap
+            // tiles; still require each result to be native terrain.
+            var hits = Physics.RaycastAll(ray, 1.7f, 1 << terrain.gameObject.layer, QueryTriggerInteraction.Ignore);
+            result = default;
+            var nearest = float.PositiveInfinity;
+            foreach (var hit in hits)
+            {
+                if (!IsWorldTerrain(hit.collider) || hit.distance >= nearest) continue;
+                result = hit; nearest = hit.distance;
+            }
+            return result.collider && Mathf.Abs(result.point.y - foot) <= .55f;
         }
 
         // Stop horizontal travel without ending the knockdown. Gravity, angular
@@ -327,8 +414,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         // change, disabled config, joining peer, and plugin world reset.
         private void End(string reason)
         {
+            var actual = body ? body.position - initialRoot : Vector3.zero; actual.y = 0;
             network?.Log.LogInfo("[LivingRagdoll] ended: " + reason + "; remaining=" + remaining
-                + "; secondsLeft=" + (deadline - Time.realtimeSinceStartup));
+                + "; actualHorizontal=" + actual.magnitude + "; secondsLeft=" + (deadline - Time.realtimeSinceStartup));
             Finish();
         }
         internal void Finish()

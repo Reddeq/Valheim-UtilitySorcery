@@ -6,6 +6,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     {
         internal const float Duration = 1.5f, SoftVisualOffset = .65f, StoppedVisualOffset = .35f;
         internal const float PullAcceleration = 80f;
+        internal const float MaxGroundLift = .35f;
+        internal static bool WalkableGround(float rise, float horizontal, float fromNormalY, float toNormalY) =>
+            TelekinesisBalance.Finite(rise) && TelekinesisBalance.Finite(horizontal)
+            && TelekinesisBalance.Finite(fromNormalY) && TelekinesisBalance.Finite(toNormalY)
+            && horizontal >= 0 && fromNormalY >= .65f && toNormalY >= .65f
+            && Math.Abs(rise) <= Math.Min(.5f, horizontal * 1.15f + .06f);
         internal static float PullStep(float separation, float remaining, float fixedDeltaTime) =>
             !TelekinesisBalance.Finite(fixedDeltaTime) || fixedDeltaTime <= 0 ? 0
             : Math.Min(CreatureForceRules.PullTravel(separation, remaining),
