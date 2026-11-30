@@ -50,6 +50,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             return AbilityResult.Succeeded();
         }
 
+        private bool CanPay(Player player, bool offensiveCast = false) => Concentration.ConcentrationService.Current?.CanSpend(player,
+            (offensiveCast ? AbilityBalanceRuntime.Offensive(player) : AbilityBalanceRuntime.Get(player, AbilityIds.Shift)).Cost) == true;
+        internal bool PreviewOrdinary(Player player) => CanPay(player) && resolver.Resolve(player,
+            AbilityBalanceRuntime.Get(player, AbilityIds.Shift).Range, progression.AllowsAirShift(player)).Success;
+        internal bool PreviewVertical(Player player) => progression.AllowsAirShift(player) && CanPay(player)
+            && resolver.ResolveVertical(player, AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.AirShift).VerticalHeight).Success;
+        internal bool PreviewOffensive(Player player) => AimAvailable(player) && CanPay(player, true)
+            && offensive.ResolveAim(player, AbilityBalanceRuntime.Get(player, AbilityIds.Shift).Range, progression.AllowsAirShift(player)).Success;
+
         public AbilityResult Validate(AbilityContext context)
         {
             var player = context.Player;

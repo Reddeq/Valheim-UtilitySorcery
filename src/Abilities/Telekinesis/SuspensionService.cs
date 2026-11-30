@@ -119,6 +119,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
         }
 
+        internal bool HasPreviewCapacity(Player player) => Available(player) && Limit(player, capacity) > 0;
+
         internal bool Prepare(Player player)
         {
             if (!Available(player)) return false;

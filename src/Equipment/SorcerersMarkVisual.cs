@@ -34,6 +34,52 @@ namespace ReddeqsUtilitySorcery.Equipment
         private Quaternion baseRotation;
         private bool visible = true;
         private AbilityController aimController;
+        private MarkContextSymbol primaryContext, alternativeContext;
+        private AbilityContextPreview contextPreview;
+        private string contextAbility;
+        private float nextContext, contextBrightness = 1f;
+        private bool contextFailed;
+        internal void InitializeContext(MarkRuneManager runes)
+        {
+            if (!owner || owner != Player.m_localPlayer) return;
+            primaryContext = new MarkContextSymbol(transform.Find("ContextPrimary").GetComponent<Renderer>(), runes);
+            alternativeContext = new MarkContextSymbol(transform.Find("ContextAlternative").GetComponent<Renderer>(), runes);
+        }
+
+        private float UpdateContext(float reactionWeight)
+        {
+            if (primaryContext == null || reactionConfig == null) return 1f;
+            if (!aimController && owner) aimController = owner.GetComponent<AbilityController>();
+            bool allowed = false;
+            try
+            {
+                allowed = !contextFailed && visible && owner == Player.m_localPlayer && aimController
+                    && reactionConfig.ContextEnabled.Value && aimController.ContextActivityAvailable(reactionConfig.ContextSeconds.Value);
+                var now = Time.unscaledTime;
+                if (!allowed) { contextPreview = default; contextAbility = null; nextContext = 0f; }
+                else if (now >= nextContext || contextAbility != aimController.SelectedAbilityId)
+                {
+                    if (contextAbility != aimController.SelectedAbilityId)
+                    { primaryContext.Hide(); alternativeContext.Hide(); }
+                    contextAbility = aimController.SelectedAbilityId;
+                    nextContext = now + 1f / reactionConfig.ContextHz.Value;
+                    contextPreview = aimController.PreviewContext();
+                }
+            }
+            catch (System.Exception exception)
+            {
+                // Optional cosmetic feature must never break the existing Mark or casts.
+                contextFailed = true; allowed = false; contextPreview = default;
+                Debug.LogWarning("Utility Sorcery context preview disabled for this Mark: " + exception);
+            }
+            var transient = reactionWeight > 0f || state?.HasTransient(Time.time) == true;
+            primaryContext.Render(contextPreview.Primary, reactionConfig, allowed && !transient);
+            alternativeContext.Render(contextPreview.Alternative, reactionConfig, allowed && !transient);
+            var target = !allowed ? 1f : contextPreview.Active ? reactionConfig.ActiveBrightness.Value
+                : contextPreview.Ready ? reactionConfig.ReadyBrightness.Value : 1f;
+            contextBrightness = Mathf.MoveTowards(contextBrightness, target, Time.unscaledDeltaTime / reactionConfig.ContextFade.Value * 2f);
+            return transient ? 1f : contextBrightness;
+        }
         internal void SetVisible(bool value)
         {
             visible = value;
@@ -41,6 +87,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             if (glow) glow.enabled = visible && activeTexture != null;
             // Hide or restore orbits in this callback, without waiting for LateUpdate.
             PassiveIndicators?.Render(visible);
+            if (!visible) { primaryContext?.Hide(); alternativeContext?.Hide(); }
         }
         internal PassiveEffectOrbitController PassiveIndicators { get; private set; }
         internal void InitializePassiveIndicators(PassiveIndicatorConfig settings, SorceryParticles particles)
@@ -127,6 +174,9 @@ namespace ReddeqsUtilitySorcery.Equipment
 
             var tint = state != null ? state.Color(Time.time) : Color.Lerp(config.Color.Value, reactionFrame.ActiveColor, weight);
             var brightness = effects == null ? 1f : effects.BaseBrightness.Value * (state?.VisualBrightness(Time.time, effects.HoldBrightness.Value) ?? 1f);
+            // Take the maximum rather than stacking with the existing hold/flash timeline.
+            var context = UpdateContext(weight);
+            brightness = Mathf.Max(brightness, (effects?.BaseBrightness.Value ?? 1f) * context);
             brightness *= Anomalies.AnomalyManager.Resonance(owner, Time.time);
             brightness *= Progression.OdinRitual.MarkGlow(owner);
             tint *= brightness;

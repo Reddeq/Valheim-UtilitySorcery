@@ -43,6 +43,14 @@ namespace ReddeqsUtilitySorcery.Equipment
             return Load(SorceryAssets.Textures.SorcerersMarkRune);
         }
 
+        internal Texture2D ResolveModifier(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            var group = id == ModifierIds.AirShift || id == ModifierIds.OffensiveShift || id == ModifierIds.ActiveDefensiveShift
+                || id == ModifierIds.PassiveDefensiveShift ? "shift" : "telekinesis";
+            return Load("ReddeqsUtilitySorcery.Trance.modifiers." + group + "." + SorceryAssets.ModifierTextureFile(id));
+        }
+
         private Texture2D Load(string resource)
         {
             // Cache failures too, so a missing optional PNG never logs/reloads every refresh.

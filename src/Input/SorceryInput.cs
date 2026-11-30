@@ -150,6 +150,7 @@ namespace ReddeqsUtilitySorcery.Input
             if ((gamepadCommands & GamepadAbilityButton.Alternate) != 0 && quickInputAllowed)
             {
                 CancelGamepadUse();
+                controller.NoteContextActivity();
                 RouteGamepadAlternate();
                 return;
             }
@@ -157,6 +158,7 @@ namespace ReddeqsUtilitySorcery.Input
             else if (usePressed) gamepadGesture.CancelUse(); // Keyboard wins simultaneous fresh use presses.
             var useGamepad = !usePressed && (gamepadCommands & GamepadAbilityButton.Use) != 0;
             usePressed |= useGamepad;
+            if (usePressed && quickInputAllowed) controller.NoteContextActivity();
             // Route creature casts before the existing tap/hold gesture. Shift+use is exclusive.
             // Gamepad creature casts wait for tap/alternate classification instead.
             if (usePressed && !useGamepad && quickInputAllowed && !controller.HasSession && controller.TryCreatureForce(

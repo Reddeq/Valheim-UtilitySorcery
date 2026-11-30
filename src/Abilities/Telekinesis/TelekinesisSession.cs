@@ -151,15 +151,23 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return AbilityResult.Failed(AbilityFailure.Pending); // Keep session while the server authorizes launch.
         }
 
+        private bool ValidSuspendTarget()
+        {
+            var service = SuspensionService.Current;
+            var network = TelekinesisNetworkManager.Current;
+            return !(ended || physics == null || launchRequested || suspendRequested
+                || !service || !network || !network.Ready || network.Get(networkId)?.Phase != TelekinesisPhase.Held
+                || !target.CanControl(player) || target.View.GetZDO().m_uid != ObjectId || target.View.GetZDO().GetOwner() != Owner
+                || !SuspensionTargeting.Score(player, target, service.Config.AimToleranceDegrees.Value, out _, out _) );
+        }
+
+        internal bool CanPreviewSuspend() => ValidSuspendTarget() && SuspensionService.Current.HasPreviewCapacity(player);
+
         internal AbilityResult Suspend()
         {
             var service = SuspensionService.Current;
             var network = TelekinesisNetworkManager.Current;
-            if (ended || physics == null || launchRequested || suspendRequested
-                || !service || !network || !network.Ready || network.Get(networkId)?.Phase != TelekinesisPhase.Held
-                || !target.CanControl(player) || target.View.GetZDO().m_uid != ObjectId || target.View.GetZDO().GetOwner() != Owner
-                || !SuspensionTargeting.Score(player, target, service.Config.AimToleranceDegrees.Value, out _, out _))
-                return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+            if (!ValidSuspendTarget()) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
             if (!service.Prepare(player)) return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
             suspendRequested = true; suspendRequestedAt = Time.realtimeSinceStartup;
             network.Suspend(networkId);

@@ -28,6 +28,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             var ramp = Mathf.Clamp01((now - heldAt) / 2.5f);
             return Mathf.Min(maximum, Mathf.Lerp(1f, maximum, ramp) * (1f - 0.025f * ramp * (1f + Mathf.Sin(now * 4f))));
         }
+        internal bool HasTransient(float now) => errorEnd > now || flashEnd > now;
         public float VisualBrightness(float now, float maximum)
         {
             var value = Brightness(now, maximum);

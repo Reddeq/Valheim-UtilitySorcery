@@ -70,20 +70,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal bool TryCast(Player player, SkillService skills, bool pull)
         {
             if (!network.Ready || !network.Config.Enabled.Value || !AbilityBalanceRuntime.CreatureForceAvailable(player, Modifier(pull))) return false;
-            var camera = Utils.GetMainCamera();
-            if (!camera) return false;
-            var ray = camera.ViewportPointToRay(new Vector3(.5f, .5f));
-            var hits = Physics.RaycastAll(ray.origin, ray.direction, CreatureForceRules.Range + 20,
-                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Water"), QueryTriggerInteraction.Ignore);
-            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-            Character target = null;
-            foreach (var hit in hits)
-            {
-                var character = hit.collider.GetComponentInParent<Character>();
-                if (character == player) continue;
-                target = character;
-                break;
-            }
+            var target = AimTarget(player, out var ray);
             if (!target) return false;
             if (!Valid(player, target)) return Fail(player, AbilityFailure.InvalidTarget);
             var body = target.GetComponent<Rigidbody>();
@@ -109,6 +96,39 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             return true;
         }
+        private static Character AimTarget(Player player, out Ray ray)
+        {
+            var camera = Utils.GetMainCamera();
+            if (!camera) { ray = default; return null; }
+            ray = camera.ViewportPointToRay(new Vector3(.5f, .5f));
+            var hits = Physics.RaycastAll(ray.origin, ray.direction, CreatureForceRules.Range + 20,
+                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Water"), QueryTriggerInteraction.Ignore);
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            Character target = null;
+            foreach (var hit in hits)
+            {
+                var character = hit.collider.GetComponentInParent<Character>();
+                if (character == player) continue;
+                target = character;
+                break;
+            }
+            return target;
+        }
+
+        internal bool Preview(Player player, bool pull, out bool consumesGesture)
+        {
+            consumesGesture = false;
+            if (!network.Ready || !network.Config.Enabled.Value || !AbilityBalanceRuntime.CreatureForceAvailable(player, Modifier(pull))) return false;
+            var target = AimTarget(player, out _);
+            consumesGesture = target != null;
+            if (!target || !Valid(player, target)) return false;
+            var body = target.GetComponent<Rigidbody>();
+            if (!body || CreatureForceRules.Distance(pull, body.mass) <= 0) return false;
+            var view = QuickThrowCombatTargeting.View(target);
+            return payment == null && Now >= localCooldown && !Busy(localImmunity, view.GetZDO().m_uid)
+                && ConcentrationService.Current?.CanSpend(player, AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, Modifier(pull)).Cost) == true;
+        }
+
         private static bool Fail(Player player, AbilityFailure failure)
         { AbilityEffectEvents.Failure(player, AbilityIds.Telekinesis, AbilityResult.Failed(failure)); return true; }
         private void Reply(long peer, string id, int status) =>

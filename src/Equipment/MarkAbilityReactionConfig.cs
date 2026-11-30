@@ -14,8 +14,27 @@ namespace ReddeqsUtilitySorcery.Equipment
         internal ConfigEntry<float> PulseScale { get; }
         internal ConfigEntry<float> InstantDuration { get; }
 
+        internal ConfigEntry<bool> ContextEnabled { get; }
+        internal ConfigEntry<float> ContextSeconds { get; }
+        internal ConfigEntry<float> ReadyBrightness { get; }
+        internal ConfigEntry<float> ActiveBrightness { get; }
+        internal ConfigEntry<float> ContextOpacity { get; }
+        internal ConfigEntry<float> ContextSize { get; }
+        internal ConfigEntry<float> ContextDelay { get; }
+        internal ConfigEntry<float> ContextFade { get; }
+        internal ConfigEntry<float> ContextHz { get; }
+
         internal MarkAbilityReactionConfig(ConfigFile file)
         {
+            ContextEnabled = file.Bind(Section, "ContextEnabled", true, "Show local contextual Mark feedback after manual sorcery.");
+            ContextSeconds = Number(file, "ContextSeconds", 60f, 1f, 300f, "Seconds since manual sorcery activity.");
+            ReadyBrightness = Number(file, "ReadyBrightness", 1.25f, 1f, 3f, "Ready glow multiplier.");
+            ActiveBrightness = Number(file, "ActiveBrightness", 1.75f, 1f, 3f, "Minimum sustained-use glow multiplier.");
+            ContextOpacity = Number(file, "ContextOpacity", .6f, .05f, 1f, "Modifier symbol opacity.");
+            ContextSize = Number(file, "ContextSize", .4f, .1f, .7f, "Symbol size relative to the Mark.");
+            ContextDelay = Number(file, "ContextDelay", .15f, 0f, 1f, "Stable context before showing a symbol.");
+            ContextFade = Number(file, "ContextFade", .15f, .01f, 1f, "Context fade duration.");
+            ContextHz = Number(file, "ContextHz", 20f, 1f, 30f, "Maximum local context samples per second.");
             Enabled = file.Bind(Section, "Enabled", true, "Show local and remote equipped Mark ability reactions.");
             ActiveColor = file.Bind(Section, "ActiveColor", new Color(178f / 255f, 102f / 255f, 1f, 1f),
                 "Default active RGBA tint (#B266FF). An ability's ActivationColor overrides this fallback.");

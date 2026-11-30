@@ -17,18 +17,25 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal AbilityResult QuickThrow(AbilityContext context) => QuickThrowService.Current!=null
             ?QuickThrowService.Current.Begin(context,config):AbilityResult.Failed(AbilityFailure.Rejected);
 
-        public AbilityResult Validate(AbilityContext context)
+        internal AbilityResult PreviewTarget(Player player, out TelekinesisTargetAdapter target)
         {
+            target = null;
             if (!config.Enabled.Value) return AbilityResult.Failed(AbilityFailure.Rejected);
             if (!TelekinesisNetworkManager.Current || !TelekinesisNetworkManager.Current.Ready)
                 return AbilityResult.Failed(AbilityFailure.Rejected);
-            if (!Input.SorceryInput.AllowsGameplayInput || context.StartSession == null)
+            if (!Input.SorceryInput.AllowsGameplayInput)
                 return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
-            var level = AbilityBalanceRuntime.Power(context.Player, AbilityIds.Telekinesis);
-            var cost = AbilityBalanceRuntime.Get(context.Player, AbilityIds.Telekinesis).Drain * UnityEngine.Time.fixedDeltaTime;
-            if (Concentration.ConcentrationService.Current?.CanSpend(context.Player, cost) != true)
+            var level = AbilityBalanceRuntime.Power(player, AbilityIds.Telekinesis);
+            var cost = AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis).Drain * UnityEngine.Time.fixedDeltaTime;
+            if (Concentration.ConcentrationService.Current?.CanSpend(player, cost) != true)
                 return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
-            var result = TelekinesisTargeting.Resolve(context.Player, config.Range(level), out var target);
+            return TelekinesisTargeting.Resolve(player, config.Range(level), out target);
+        }
+
+        public AbilityResult Validate(AbilityContext context)
+        {
+            if (context.StartSession == null) return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
+            var result = PreviewTarget(context.Player, out var target);
             if (!result.Success) return result;
             var existingLease = TelekinesisNetworkManager.Locked(target.View.GetZDO().m_uid);
             context.PreparedExecution = () =>
