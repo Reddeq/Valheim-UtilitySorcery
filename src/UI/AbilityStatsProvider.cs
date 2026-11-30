@@ -15,11 +15,11 @@ namespace ReddeqsUtilitySorcery.UI
 
     internal readonly struct AbilityStat
     {
-        internal readonly string Label, State;
+        internal readonly string Label, State, ValueFormat;
         internal readonly float Value;
         internal readonly AbilityStatUnit Unit;
-        internal AbilityStat(string label, float value, AbilityStatUnit unit, string state = null)
-        { Label = label; Value = value; Unit = unit; State = state; }
+        internal AbilityStat(string label, float value, AbilityStatUnit unit, string state = null, string valueFormat = null)
+        { Label = label; Value = value; Unit = unit; State = state; ValueFormat = valueFormat; }
     }
 
     internal sealed class AbilityStats
@@ -34,7 +34,7 @@ namespace ReddeqsUtilitySorcery.UI
             for (var i = 0; i < Rows.Count; i++)
             {
                 var a = Rows[i]; var b = other.Rows[i];
-                if (a.Label != b.Label || a.Value != b.Value || a.Unit != b.Unit || a.State != b.State) return false;
+                if (a.Label != b.Label || a.Value != b.Value || a.Unit != b.Unit || a.State != b.State || a.ValueFormat != b.ValueFormat) return false;
             }
             return true;
         }
@@ -98,10 +98,10 @@ namespace ReddeqsUtilitySorcery.UI
         {
             if (!TelekinesisBalance.Finite(level) || level < 0 || level > 100) return AbilityStats.Empty;
             var rows = new List<AbilityStat>();
-            void Add(string label, float value, AbilityStatUnit unit, string state = null)
+            void Add(string label, float value, AbilityStatUnit unit, string state = null, string valueFormat = null)
             {
                 if (TelekinesisBalance.Finite(value) && (value >= 0 || unit == AbilityStatUnit.PercentBonus))
-                    rows.Add(new AbilityStat(label, value, unit, state));
+                    rows.Add(new AbilityStat(label, value, unit, state, valueFormat));
             }
             if (!AbilityBalance.Supports(ability, modifier) || ability == AbilityIds.Shift && shift == null
                 || ability == AbilityIds.Telekinesis && telekinesis == null) return AbilityStats.Empty;
@@ -154,7 +154,7 @@ namespace ReddeqsUtilitySorcery.UI
                 }
                 else if (modifier == ModifierIds.Push || modifier == ModifierIds.Pull)
                 {
-                    Add(K.StatsCost, values.Cost, AbilityStatUnit.Concentration);
+                    Add(K.StatsCost, values.Cost, AbilityStatUnit.Concentration, valueFormat: K.StatsMassCost);
                     Add(K.StatsRange, values.Range, AbilityStatUnit.Metres);
                     Add(K.StatsCooldown, values.Cooldown, AbilityStatUnit.Seconds);
                 }

@@ -170,6 +170,7 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string StatsRow = "$reddequs_ui_stats_row";
             public const string StatsValueState = "$reddequs_ui_stats_value_state";
             public const string StatsCost = "$reddequs_ui_stats_cost";
+            public const string StatsMassCost = "$reddequs_ui_stats_mass_cost";
             public const string StatsDrain = "$reddequs_ui_stats_drain";
             public const string StatsReserve = "$reddequs_ui_stats_reserve";
             public const string StatsReserveActive = "$reddequs_ui_stats_reserve_active";

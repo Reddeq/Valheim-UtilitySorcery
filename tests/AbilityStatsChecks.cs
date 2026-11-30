@@ -79,6 +79,18 @@ internal static class AbilityStatsChecks
                     "Stats: vertical height uses gameplay balance and metre units");
             }
         }
+        foreach (var modifier in new[] { ModifierIds.Push, ModifierIds.Pull })
+        {
+            var stats = provider.Calculate(AbilityIds.Telekinesis, modifier, 50f);
+            var cost = stats.Rows.Single(row => row.Label == K.StatsCost);
+            check(stats.Rows.Count == 3 && cost.ValueFormat == K.StatsMassCost
+                && Near(cost.Value, modifier == ModifierIds.Push ? 7.2f : 9f)
+                && Near(Value(stats, K.StatsRange), 22f) && Near(Value(stats, K.StatsCooldown), 3f)
+                && stats.Rows.Where(row => row.Label != K.StatsCost).All(row => row.ValueFormat == null),
+                "Stats: creature force adds mass note only to skill-adjusted reference cost");
+        }
+        check(provider.Calculate(AbilityIds.Telekinesis, ModifierIds.QuickThrow, 50f).Rows.All(row => row.ValueFormat == null),
+            "Stats: Quick Throw does not show the creature mass cost note");
         check(provider.Get(null, AbilityIds.Shift, null).Rows.Count == 0, "Stats: no fictional player skill");
         check(provider.Calculate("unknown", null, 0).Rows.Count == 0
             && provider.Calculate(AbilityIds.Telekinesis, ModifierIds.AirShift, 0).Rows.Count == 0, "Stats: unknown definitions omitted");
