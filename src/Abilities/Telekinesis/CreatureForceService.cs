@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using ReddeqsUtilitySorcery.Concentration;
 using ReddeqsUtilitySorcery.Core;
@@ -207,7 +208,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     {
                         // Native parry eligibility, with no HitData or artificial damage.
                         if (target.m_staggerWhenBlocked && target.m_staggerDamageFactor > 0)
+                        {
+                            var alreadyStaggered = target.IsStaggering();
                             target.Stagger(delta.normalized);
+                            if (!alreadyStaggered)
+                                network.StartCoroutine(ConfirmStaggerFeedback(id, target, view));
+                        }
                         localImmunity[targetId] = Now + CreatureForceRules.TargetImmunity;
                         receipt.Applied = true;
                         var travel = pull ? CreatureForceRules.PullTravel(delta.magnitude, distance) : distance;
@@ -222,6 +228,28 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             catch (Exception error) { network.Log.LogWarning("Creature force apply: " + error.Message); }
             network.Send(network.ServerPeer, TelekinesisMessage.CreatureForceReceipt, id, p => p.Write(receipt.Applied), false);
+        }
+        // Stagger() dispatches the native animation RPC; its animation state may
+        // not change until the following frame. Only play native critical feedback
+        // for a newly confirmed stagger, once, on the current creature owner.
+        private IEnumerator ConfirmStaggerFeedback(string id, Character target, ZNetView view)
+        {
+            var deadline = Now + .5f;
+            while (Now < deadline && receipts.ContainsKey(id) && target && view && view.IsValid()
+                && view.IsOwner() && !target.IsDead())
+            {
+                if (target.IsStaggering())
+                {
+                    try
+                    {
+                        target.m_critHitEffects?.Create(target.GetCenterPoint(), Quaternion.identity,
+                            target.transform, 1f, -1, target.GetZDOID());
+                    }
+                    catch (Exception error) { network.Log.LogWarning("Creature force stagger feedback: " + error.Message); }
+                    yield break;
+                }
+                yield return null;
+            }
         }
         internal void Receipt(long peer, string id, bool applied)
         {
@@ -242,7 +270,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 var a = source.GetPosition() + Vector3.up; var b = target.GetPosition() + Vector3.up;
                 network.Send(ZRoutedRpc.Everybody, TelekinesisMessage.CreatureForceVfx, id, p =>
-                { p.Write(permit.Pull ? b : a); p.Write(permit.Pull ? a - b : b - a); }, true);
+                { p.Write(permit.Pull ? b : a); p.Write(permit.Pull ? a - b : b - a); p.Write(permit.Pull); }, true);
             }
         }
         internal void Result(string id, int status)
@@ -262,8 +290,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal void Visual(string id, ZPackage packet)
         {
             var position = packet.ReadVector3(); var direction = packet.ReadVector3();
-            if (Guid.TryParseExact(id, "N", out var operation))
-                TelekinesisShockwaveVfx.Current?.Play(new ShockwaveEvent(operation, position, direction.normalized, ShockwaveAction.TelekinesisThrow));
+            // The optional trailing flag preserves the original two-vector packet layout.
+            var pull = packet.GetPos() < packet.Size() && packet.ReadBool();
+            if (!Guid.TryParseExact(id, "N", out var operation)) return;
+            var message = new ShockwaveEvent(operation, position, direction,
+                pull ? ShockwaveAction.CreaturePull : ShockwaveAction.CreaturePush);
+            if (!ShockwaveState.Valid(message)) return;
+            TelekinesisShockwaveVfx.Current?.Play(message);
+            SorceryEffectSystem.Current?.PlayCreatureForce(message);
         }
         internal void Tick()
         {

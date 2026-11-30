@@ -16,6 +16,8 @@ namespace ReddeqsUtilitySorcery.Audio
         private readonly GameObject sounds;
         private readonly AudioSource feedback, holdSource;
         private readonly AudioSource[] actions = new AudioSource[ActionVoices], catches = new AudioSource[CatchVoices];
+        private readonly AudioSource[] forceVoices = new AudioSource[4];
+        private readonly SfxVoiceBudget forceBudget = new SfxVoiceBudget(4);
         private readonly RecallVoice[] recalls = new RecallVoice[RecallVoices];
         private readonly RecallSfxSlots recallSlots = new RecallSfxSlots(RecallVoices);
         private readonly SfxVoiceBudget actionBudget = new SfxVoiceBudget(ActionVoices), catchBudget = new SfxVoiceBudget(CatchVoices);
@@ -49,11 +51,20 @@ namespace ReddeqsUtilitySorcery.Audio
             for (var i = 0; i < actions.Length; i++) actions[i] = CreateSource();
             for (var i = 0; i < catches.Length; i++) catches[i] = CreateSource();
             for (var i = 0; i < recalls.Length; i++) recalls[i] = new RecallVoice { Source = CreateSource() };
+            for (var i = 0; i < forceVoices.Length; i++)
+            {
+                var voice = new GameObject("CreatureForceVoice");
+                voice.transform.SetParent(sounds.transform, false);
+                var source = CreateSource(voice);
+                source.spatialBlend = 1f; source.minDistance = 8f; source.maxDistance = 45f;
+                source.rolloffMode = AudioRolloffMode.Linear;
+                forceVoices[i] = source;
+            }
             AbilityEffectEvents.Raised += OnEvent;
         }
-        private AudioSource CreateSource()
+        private AudioSource CreateSource(GameObject owner = null)
         {
-            var source = sounds.AddComponent<AudioSource>();
+            var source = (owner ? owner : sounds).AddComponent<AudioSource>();
             source.playOnAwake = false; source.loop = false; source.spatialBlend = 0f;
             source.outputAudioMixerGroup = null;
             source.bypassEffects = true; source.bypassListenerEffects = true;
@@ -95,6 +106,23 @@ namespace ReddeqsUtilitySorcery.Audio
                 }
             }
             catch (Exception error) { Report(error); Dispose(); }
+        }
+        // This is a server-confirmed spatial event, independent of the VFX
+        // quality toggle and of local cast/hold events.
+        internal void PlayCreatureForce(ShockwaveEvent message)
+        {
+            if (disposed || !Player.m_localPlayer || !ShockwaveState.Valid(message)
+                || !ShockwaveProfile.CreatureForce(message.Action)) return;
+            if (localPlayer != Player.m_localPlayer) { Reset(); localPlayer = Player.m_localPlayer; }
+            if (!LocalAlive(localPlayer) || (localPlayer.transform.position - message.Position).sqrMagnitude > 45f * 45f) return;
+            if (state.Receive(AbilityEffectKind.ImpulseCommitted, AbilityIds.Telekinesis, message.Operation) == SfxCommand.None) return;
+            var clip = registry.Resolve(SorceryAudioIds.Impulse);
+            var volume = config.Volume.Value * config.ImpulseVolume.Value;
+            if (!clip || volume <= 0) return;
+            var pitch = message.Action == ShockwaveAction.CreaturePull ? .82f : 1.08f;
+            var source = forceVoices[forceBudget.Acquire(Time.unscaledTime, clip.length / pitch)];
+            source.Stop(); source.transform.position = message.Position;
+            source.clip = clip; source.pitch = pitch; source.volume = volume; source.Play();
         }
         private void PlayFeedback(string id)
         {
@@ -175,6 +203,7 @@ namespace ReddeqsUtilitySorcery.Audio
             if (feedback) feedback.volume = alive ? master : 0;
             UpdateVoices(actions, alive ? master*config.ImpulseVolume.Value : 0);
             UpdateVoices(catches, alive ? master*config.RecallCatchVolume.Value : 0);
+            UpdateVoices(forceVoices, alive ? master*config.ImpulseVolume.Value : 0);
             if (holdSource && holdSource.clip)
             {
                 if (!alive || !heldBody || !heldView || !heldView.IsValid() || !heldView.IsOwner())
@@ -243,6 +272,7 @@ namespace ReddeqsUtilitySorcery.Audio
             ClearSource(feedback);
             foreach (var source in actions) ClearSource(source);
             foreach (var source in catches) ClearSource(source);
+            foreach (var source in forceVoices) ClearSource(source);
             foreach (var voice in recalls) ClearRecall(voice);
             state.Clear(); nextError = 0;
         }

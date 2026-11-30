@@ -11,6 +11,7 @@ namespace ReddeqsUtilitySorcery.Effects
     [DefaultExecutionOrder(100)]
     internal sealed class SorceryEffectSystem : MonoBehaviour
     {
+        internal static SorceryEffectSystem Current { get; private set; }
         private SorceryParticles particles;
         private SurfaceGlowSystem surfaceGlow;
         private TelekinesisShockwaveVfx shockwave;
@@ -54,6 +55,12 @@ namespace ReddeqsUtilitySorcery.Effects
             // Existing ShiftAudioSystem already owns shift.wav and its spatial multiplayer event.
             audio.Register(SorceryAudioIds.ShiftCast);
             sfx = new AbilitySFXController(audio, config, gameObject, log);
+            Current = this;
+        }
+        internal void PlayCreatureForce(ShockwaveEvent message)
+        {
+            try { sfx?.PlayCreatureForce(message); }
+            catch (Exception error) { log?.LogWarning("Creature force SFX: " + error.Message); }
         }
         private void OnEvent(AbilityEffectEvent message)
         {
@@ -187,6 +194,7 @@ namespace ReddeqsUtilitySorcery.Effects
         }
         internal void Shutdown()
         {
+            if (Current == this) Current = null;
             AbilityEffectEvents.Raised -= OnEvent;
             if (shockwave) { shockwave.Shutdown(); Destroy(shockwave); shockwave = null; }
             foreach (var effect in active.Values) effect.Dispose(); active.Clear();

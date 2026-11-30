@@ -23,6 +23,21 @@ internal static class ShockwaveChecks
             check(state.Slots.All(s => !s.Active) && state.Admit(message, Vector3.zero, 0.31f) == -1,
                 "Shockwave: " + action + " expires, but repeated phase/revision cannot reopen it");
         }
+        foreach (var action in new[] { ShockwaveAction.CreaturePush, ShockwaveAction.CreaturePull })
+        {
+            state.Clear(); var message = Event(action); var profile = ShockwaveProfile.For(action);
+            check(state.Admit(message, Vector3.zero, 0) == 0 && state.Admit(message, Vector3.zero, .1f) == -1,
+                "Creature force: confirmed " + action + " wave is admitted once");
+            check(profile.Radius > 2 && profile.Travel(action, profile.Duration, 22) == 5
+                && profile.Travel(action, profile.Duration, 2) == 2,
+                "Creature force: broad, directional wave moves within bounded separation");
+            check(action == ShockwaveAction.CreaturePush
+                ? profile.RadiusFactor(action, 0) < profile.RadiusFactor(action, profile.Duration)
+                : profile.RadiusFactor(action, 0) > profile.RadiusFactor(action, profile.Duration),
+                "Creature force: Push expands, Pull contracts");
+            state.Tick(profile.Duration + .01f);
+            check(state.Slots.All(s => !s.Active), "Creature force: wave expires");
+        }
         var payment = new ImpulsePayment(); var concentration = 20f; var messageId = Guid.NewGuid(); var committedWaves = 0;
         void Enhance(ImpulsePayment receipt, bool fail = false)
         {

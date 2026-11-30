@@ -195,8 +195,11 @@ namespace ReddeqsUtilitySorcery.Effects
                 }
                 var message = slot.Event; var profile = ShockwaveProfile.For(message.Action); var age = Time.unscaledTime - slot.Started;
                 var scale = ShockwaveState.Clamp(message.Scale, 0.1f, 3);
-                var radius = profile.Radius * profile.Expansion(age) * scale;
+                var radius = profile.Radius * profile.RadiusFactor(message.Action, age) * scale;
                 var thickness = (0.035f + 0.035f * (1 - age / profile.Duration)) * scale;
+                if (ShockwaveProfile.CreatureForce(message.Action)) thickness *= 2.2f;
+                var center = message.Position + message.Direction.normalized
+                    * profile.Travel(message.Action, age, message.Direction.magnitude);
                 var gain = ShockwaveState.Clamp(profile.Gain(age) * ShockwaveState.Clamp(message.Intensity, 0, 2)
                     * ShockwaveState.Clamp(config.ShockwaveIntensity.Value, 0, 2), 0, 1);
                 var v = (gain * (AtlasSize - 1) + 0.5f) / AtlasSize;
@@ -206,15 +209,15 @@ namespace ReddeqsUtilitySorcery.Effects
                 {
                     var index = offset + ring * (Sides + 1) + side;
                     var radial = new Vector3(ringCos[ring], ringSin[ring], 0);
-                    vertices[index] = message.Position + rotation * (radial * (radius + tubeCos[side] * thickness) + Vector3.forward * (tubeSin[side] * thickness));
+                    vertices[index] = center + rotation * (radial * (radius + tubeCos[side] * thickness) + Vector3.forward * (tubeSin[side] * thickness));
                     vertexNormals[index] = rotation * (radial * tubeCos[side] + Vector3.forward * tubeSin[side]);
                     var tangent = rotation * (-radial * tubeSin[side] + Vector3.forward * tubeCos[side]);
                     tangents[index] = new Vector4(tangent.x, tangent.y, tangent.z, 1);
                     uv[index] = new Vector2(((float)side / Sides * (AtlasSize - 1) + 0.5f) / AtlasSize, v);
                 }
                 var extent = Vector3.one * (radius + thickness);
-                if (first) { bounds = new Bounds(message.Position, extent * 2); first = false; }
-                else { bounds.Encapsulate(message.Position - extent); bounds.Encapsulate(message.Position + extent); }
+                if (first) { bounds = new Bounds(center, extent * 2); first = false; }
+                else { bounds.Encapsulate(center - extent); bounds.Encapsulate(center + extent); }
             }
             mesh.vertices = vertices; mesh.normals = vertexNormals; mesh.tangents = tangents; mesh.uv = uv; mesh.bounds = bounds;
             batch.SetActive(!first);

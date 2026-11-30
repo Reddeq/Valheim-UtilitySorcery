@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Effects
 {
-    internal enum ShockwaveAction { ImpulseProjectile, TelekinesisThrow, QuickThrow }
+    internal enum ShockwaveAction { ImpulseProjectile, TelekinesisThrow, QuickThrow, CreaturePush, CreaturePull }
     internal enum ShockwaveQuality { Off, Low, High }
 
     internal readonly struct ShockwaveEvent
@@ -24,7 +24,15 @@ namespace ReddeqsUtilitySorcery.Effects
         { Duration = duration; Radius = radius; Compression = compression; Strength = strength; }
         internal static ShockwaveProfile For(ShockwaveAction action) => action == ShockwaveAction.ImpulseProjectile
             ? new ShockwaveProfile(0.22f, 1, 0.035f, 0.8f) : action == ShockwaveAction.QuickThrow
-            ? new ShockwaveProfile(0.20f, 1.3f, 0.025f, 1.15f) : new ShockwaveProfile(0.28f, 1.6f, 0.04f, 0.9f);
+            ? new ShockwaveProfile(0.20f, 1.3f, 0.025f, 1.15f) : action == ShockwaveAction.CreaturePush
+            ? new ShockwaveProfile(0.42f, 2.8f, 0.035f, 1.5f) : action == ShockwaveAction.CreaturePull
+            ? new ShockwaveProfile(0.46f, 2.5f, 0.05f, 1.4f) : new ShockwaveProfile(0.28f, 1.6f, 0.04f, 0.9f);
+        internal static bool CreatureForce(ShockwaveAction action) =>
+            action == ShockwaveAction.CreaturePush || action == ShockwaveAction.CreaturePull;
+        internal float RadiusFactor(ShockwaveAction action, float age) => action == ShockwaveAction.CreaturePull
+            ? 1.12f - Expansion(age) * .92f : Expansion(age);
+        internal float Travel(ShockwaveAction action, float age, float separation) => CreatureForce(action)
+            ? ShockwaveState.Clamp(separation, 0, 5f) * ShockwaveState.Clamp(age / Duration, 0, 1) : 0;
         internal float Expansion(float age)
         {
             var t = ShockwaveState.Clamp(age / Duration, 0, 1);
@@ -66,7 +74,7 @@ namespace ReddeqsUtilitySorcery.Effects
             && ((double)now - timestamp) / TimeSpan.TicksPerSecond <= MaximumAge;
         internal static bool Valid(ShockwaveEvent message) => message.Operation != Guid.Empty && Finite(message.Position)
             && Finite(message.Direction) && message.Direction.sqrMagnitude > 0.0001f && Finite(message.Direction.sqrMagnitude)
-            && message.Action >= ShockwaveAction.ImpulseProjectile && message.Action <= ShockwaveAction.QuickThrow
+            && message.Action >= ShockwaveAction.ImpulseProjectile && message.Action <= ShockwaveAction.CreaturePull
             && Finite(message.Scale) && message.Scale > 0 && Finite(message.Intensity) && message.Intensity > 0;
         internal int Admit(ShockwaveEvent message, Vector3 camera, float now)
         {
