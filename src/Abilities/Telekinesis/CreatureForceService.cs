@@ -72,12 +72,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!network.Ready || !network.Config.Enabled.Value || !AbilityBalanceRuntime.CreatureForceAvailable(player, Modifier(pull))) return false;
             var target = AimTarget(player, out var ray);
             if (!target) return false;
-            if (!Valid(player, target)) return Fail(player, AbilityFailure.InvalidTarget);
-            var body = target.GetComponent<Rigidbody>();
-            if (!body || CreatureForceRules.Distance(pull, body.mass) <= 0) return Fail(player, AbilityFailure.InvalidTarget);
-            var view = QuickThrowCombatTargeting.View(target);
-            if (payment != null || Now < localCooldown || Busy(localImmunity, view.GetZDO().m_uid))
-                return Fail(player, AbilityFailure.OnCooldown);
+            var validation = CheckTarget(player, target, pull, out var view);
+            if (!validation.Success) return Fail(player, validation.Failure);
             var cost = AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, Modifier(pull)).Cost;
             var pool = ConcentrationService.Current;
             if (pool?.TrySpend(player, cost) != true) return Fail(player, AbilityFailure.InsufficientConcentration);
@@ -115,17 +111,25 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return target;
         }
 
+        private AbilityResult CheckTarget(Player player, Character target, bool pull, out ZNetView view)
+        {
+            view = null;
+            if (!Valid(player, target)) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+            var body = target.GetComponent<Rigidbody>();
+            if (!body || CreatureForceRules.Distance(pull, body.mass) <= 0) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+            view = QuickThrowCombatTargeting.View(target);
+            if (payment != null || Now < localCooldown || Busy(localImmunity, view.GetZDO().m_uid))
+                return AbilityResult.Failed(AbilityFailure.OnCooldown);
+            return AbilityResult.Succeeded();
+        }
+
         internal bool Preview(Player player, bool pull, out bool consumesGesture)
         {
             consumesGesture = false;
             if (!network.Ready || !network.Config.Enabled.Value || !AbilityBalanceRuntime.CreatureForceAvailable(player, Modifier(pull))) return false;
             var target = AimTarget(player, out _);
             consumesGesture = target != null;
-            if (!target || !Valid(player, target)) return false;
-            var body = target.GetComponent<Rigidbody>();
-            if (!body || CreatureForceRules.Distance(pull, body.mass) <= 0) return false;
-            var view = QuickThrowCombatTargeting.View(target);
-            return payment == null && Now >= localCooldown && !Busy(localImmunity, view.GetZDO().m_uid)
+            return target && CheckTarget(player, target, pull, out _).Success
                 && ConcentrationService.Current?.CanSpend(player, AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, Modifier(pull)).Cost) == true;
         }
 

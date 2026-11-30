@@ -105,7 +105,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             });
         }
 
-        internal static bool Position(Player player, GameObject prefab, out Vector3 position)
+        internal static bool Position(Player player, GameObject prefab, out Vector3 position, bool diagnostics = true)
         {
             var direction=player.GetLookDir(); direction.y=0;
             if(direction.sqrMagnitude<0.01f)direction=player.transform.forward;
@@ -113,26 +113,26 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var radius=TelekinesisNetworkObject.Radius(prefab)+0.05f;
             position=player.GetCenterPoint()+direction*(radius+0.8f)+Vector3.up*0.15f;
             if(!TelekinesisThrowMath.Finite(position)||radius>2
-                ||!TelekinesisPermissions.Allowed(player.GetPlayerID(),player.transform.position,position,radius))return Blocked("SpawnPositionOrPermission");
+                ||!TelekinesisPermissions.Allowed(player.GetPlayerID(),player.transform.position,position,radius))return diagnostics && Blocked("SpawnPositionOrPermission");
             // A conservative enclosing sphere is intentional: reject narrow spaces
             // rather than spawning thin equipment through a wall or character.
             foreach(var hit in Physics.RaycastAll(player.GetEyePoint(),position-player.GetEyePoint(),
                 Vector3.Distance(position,player.GetEyePoint())+radius,Physics.AllLayers,QueryTriggerInteraction.Ignore))
                 if(hit.collider.gameObject.layer!=LayerMask.NameToLayer("Water") && hit.collider.GetComponentInParent<Player>()!=player)
-                    return Blocked("SpawnPath collider="+hit.collider.name+" layer="+LayerMask.LayerToName(hit.collider.gameObject.layer));
-            return Free(position,radius,null);
+                    return diagnostics && Blocked("SpawnPath collider="+hit.collider.name+" layer="+LayerMask.LayerToName(hit.collider.gameObject.layer));
+            return Free(position,radius,null,diagnostics);
         }
-        private static bool Free(Vector3 position,float radius,ItemDrop self)
+        private static bool Free(Vector3 position,float radius,ItemDrop self,bool diagnostics = true)
         {
             foreach(var collider in Physics.OverlapSphere(position,radius,Physics.AllLayers,QueryTriggerInteraction.Collide))
                 if(collider.enabled && collider.gameObject.layer!=LayerMask.NameToLayer("Water")
                     &&(!collider.isTrigger||collider.GetComponentInParent<Character>())
                     &&(!self||collider.GetComponentInParent<ItemDrop>()!=self))
-                    return Blocked("SpawnOverlap collider="+collider.name+" layer="+LayerMask.LayerToName(collider.gameObject.layer));
+                    return diagnostics && Blocked("SpawnOverlap collider="+collider.name+" layer="+LayerMask.LayerToName(collider.gameObject.layer));
             // Terrain meshes are one-sided; an overlap alone misses deep burial.
             foreach(var hit in Physics.RaycastAll(position+Vector3.up*(radius+10),Vector3.down,radius*2+10,
                 LayerMask.GetMask("terrain"),QueryTriggerInteraction.Ignore))
-                if(hit.point.y>position.y-radius)return Blocked("SpawnTerrain");
+                if(hit.point.y>position.y-radius)return diagnostics && Blocked("SpawnTerrain");
             return true;
         }
         private static bool Blocked(string reason) { QuickThrowDiagnostics.Inventory("Rejected reason="+reason);return false; }

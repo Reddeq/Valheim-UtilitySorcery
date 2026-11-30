@@ -33,11 +33,12 @@ namespace ReddeqsUtilitySorcery.Abilities
             { contextActivity.Reset(); return false; }
             var active = contextActivity.IsActive(Time.unscaledTime, duration, session != null);
             return active && ValidatePlayer().Success && awakening.IsAwakened(player)
-                && Input.SorceryInput.AllowsGameplayInput && Application.isFocused && !player.IsSitting();
+                && Input.SorceryInput.AllowsGameplayInput && Application.isFocused && !player.IsSitting()
+                && !player.InAttack();
         }
         internal AbilityContextPreview PreviewContext()
         {
-            if (!registry.TryGet(SelectedAbilityId, out var ability)) return default;
+            if (registry == null || string.IsNullOrEmpty(SelectedAbilityId) || !registry.TryGet(SelectedAbilityId, out var ability)) return default;
             return AbilityContextPreviewService.Resolve(player, ability, session, cooldowns.IsReady(SelectedAbilityId, Time.time));
         }
         private bool commitOffensiveAim;

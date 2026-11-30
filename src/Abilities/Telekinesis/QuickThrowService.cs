@@ -52,7 +52,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var slot = InventoryQuickThrowRules.SourceSlot(inventory);
             var item = slot.x >= 0 ? inventory.GetItemAt(slot.x, slot.y) : null;
             return RecallService.Current?.Ready == true && Utils.GetMainCamera() && InventoryQuickThrowExtraction.Eligible(item)
-                && InventoryQuickThrowExtraction.Position(player, item.m_dropPrefab, out _);
+                && InventoryQuickThrowExtraction.Position(player, item.m_dropPrefab, out _, diagnostics: false);
         }
 
         internal AbilityResult Begin(AbilityContext context,TelekinesisConfig telekinesis)

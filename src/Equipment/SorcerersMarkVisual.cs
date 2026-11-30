@@ -46,7 +46,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             alternativeContext = new MarkContextSymbol(transform.Find("ContextAlternative").GetComponent<Renderer>(), runes);
         }
 
-        private float UpdateContext(float reactionWeight)
+        private float UpdateContext()
         {
             if (primaryContext == null || reactionConfig == null) return 1f;
             if (!aimController && owner) aimController = owner.GetComponent<AbilityController>();
@@ -72,7 +72,9 @@ namespace ReddeqsUtilitySorcery.Equipment
                 contextFailed = true; allowed = false; contextPreview = default;
                 Debug.LogWarning("Utility Sorcery context preview disabled for this Mark: " + exception);
             }
-            var transient = reactionWeight > 0f || state?.HasTransient(Time.time) == true;
+            // A held ability may have a nonzero reaction weight for its entire lifetime.
+            // Only a short flash/error suppresses the symbols; sustained use must show suspension.
+            var transient = state?.HasTransient(Time.time) == true;
             primaryContext.Render(contextPreview.Primary, reactionConfig, allowed && !transient);
             alternativeContext.Render(contextPreview.Alternative, reactionConfig, allowed && !transient);
             var target = !allowed ? 1f : contextPreview.Active ? reactionConfig.ActiveBrightness.Value
@@ -175,8 +177,8 @@ namespace ReddeqsUtilitySorcery.Equipment
             var tint = state != null ? state.Color(Time.time) : Color.Lerp(config.Color.Value, reactionFrame.ActiveColor, weight);
             var brightness = effects == null ? 1f : effects.BaseBrightness.Value * (state?.VisualBrightness(Time.time, effects.HoldBrightness.Value) ?? 1f);
             // Take the maximum rather than stacking with the existing hold/flash timeline.
-            var context = UpdateContext(weight);
-            brightness = Mathf.Max(brightness, (effects?.BaseBrightness.Value ?? 1f) * context);
+            var context = UpdateContext();
+            if (context > 1f) brightness = Mathf.Max(brightness, (effects?.BaseBrightness.Value ?? 1f) * context);
             brightness *= Anomalies.AnomalyManager.Resonance(owner, Time.time);
             brightness *= Progression.OdinRitual.MarkGlow(owner);
             tint *= brightness;
