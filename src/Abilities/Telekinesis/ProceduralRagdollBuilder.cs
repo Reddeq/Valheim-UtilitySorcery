@@ -5,8 +5,8 @@ using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 {
-    // P1: deliberately narrow humanoid experiment. Discovery examines prefab
-    // assets, build creates only transforms, renderers and physics components.
+    // P4: semantic humanoid discovery for creatures without a usable native
+    // ragdoll. Build creates only transforms, renderers and physics components.
     internal static class ProceduralRagdollBuilder
     {
         internal sealed class Plan
@@ -24,10 +24,42 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal float Mass, Width, Swing;
             internal bool Head;
         }
+        // The registry and force service still enforce Character/MonsterAI,
+        // boss, hostility, taming, ownership and other gameplay gates.
         internal static bool Eligible(string name) =>
-            !string.IsNullOrEmpty(name) && (name == "Skeleton" || name.StartsWith("Skeleton_", StringComparison.Ordinal))
+            !string.IsNullOrEmpty(name)
             && name.IndexOf("Friendly", StringComparison.OrdinalIgnoreCase) < 0
-            && name.IndexOf("Summon", StringComparison.OrdinalIgnoreCase) < 0;
+            && name.IndexOf("Summon", StringComparison.OrdinalIgnoreCase) < 0
+            && name.IndexOf("TrainingDummy", StringComparison.OrdinalIgnoreCase) < 0;
+
+        private static bool TestedSkeleton(string name) =>
+            name == "Skeleton" || name.StartsWith("Skeleton_", StringComparison.Ordinal);
+
+        internal static bool ExtraAppendage(string name)
+        {
+            var key = BoneKey(name);
+            return key.Contains("wing") || key.Contains("tentacle") || key.Contains("mandible")
+                || key.Contains("pedipalp") || key.Contains("pincer")
+                || key.Contains("foreleg") || key.Contains("hindleg")
+                || key.Contains("frontleg") || key.Contains("backleg")
+                || key.Contains("middleleg");
+        }
+
+        // Measurements are in world metres projected onto the creature's
+        // authored up axis. Reject four-legged/crawling rigs with superficially
+        // humanoid bone names. No changes to the previously tested skeletons.
+        internal static bool UprightShape(float torsoRise, float headRise,
+            float leftLegDrop, float rightLegDrop, float shoulderSpan, float hipSpan)
+        {
+            return TelekinesisBalance.Finite(torsoRise) && TelekinesisBalance.Finite(headRise)
+                && TelekinesisBalance.Finite(leftLegDrop) && TelekinesisBalance.Finite(rightLegDrop)
+                && TelekinesisBalance.Finite(shoulderSpan) && TelekinesisBalance.Finite(hipSpan)
+                && torsoRise > .04f && headRise > .025f
+                && leftLegDrop > .04f && rightLegDrop > .04f
+                && shoulderSpan > .04f && hipSpan > .025f
+                && shoulderSpan < (torsoRise + headRise) * 4f
+                && hipSpan < (leftLegDrop + rightLegDrop) * 4f;
+        }
 
         internal static string BoneKey(string name)
         {
@@ -135,21 +167,29 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 plan.Skins.Add(skin);
             }
             if (plan.Skins.Count == 0 || candidates.Count < 11)
-            { reason = "no active humanoid skin"; return false; }
+            { reason = "no active humanoid skin; bones=" + Describe(candidates); return false; }
+            if (needed.Count > 512 || plan.Skins.Count > 32)
+            { reason = "visual hierarchy exceeds procedural budget"; return false; }
 
-            var hips = Find(candidates, "hips", "pelvis", "hip", "rootpelvis", "hipbone");
-            var head = Find(candidates, "head", "head1", "headbone");
+            bool tested = TestedSkeleton(source.name);
+            if (!tested)
+                foreach (var bone in candidates)
+                    if (ExtraAppendage(bone.name))
+                    { reason = "requires non-humanoid profile: " + bone.name; return false; }
+
+            var hips = Find(candidates, "hips", "pelvis", "hip", "rootpelvis", "hipbone", "pelvis1", "pelvisbone");
+            var head = Find(candidates, "head", "head1", "headbone", "head01", "skull");
             var upperArms = new Transform[2]; var lowerArms = new Transform[2];
             var hands = new Transform[2]; var upperLegs = new Transform[2];
             var lowerLegs = new Transform[2]; var feet = new Transform[2];
             for (int side = 0; side < 2; side++)
             {
                 bool left = side == 0;
-                upperArms[side] = Side(candidates, left, "upperarm", "uparm", "armupper", "arm");
-                lowerArms[side] = Side(candidates, left, "forearm", "lowerarm", "armlower", "elbow");
+                upperArms[side] = Side(candidates, left, "upperarm", "uparm", "armupper", "arm", "humerus", "upperarm01");
+                lowerArms[side] = Side(candidates, left, "forearm", "lowerarm", "armlower", "elbow", "forearm01");
                 hands[side] = Side(candidates, left, "hand", "wrist");
-                upperLegs[side] = Side(candidates, left, "thigh", "upleg", "upperleg", "legupper");
-                lowerLegs[side] = Side(candidates, left, "calf", "shin", "lowerleg", "leglower", "leg", "knee");
+                upperLegs[side] = Side(candidates, left, "thigh", "upleg", "upperleg", "legupper", "femur", "thigh01");
+                lowerLegs[side] = Side(candidates, left, "calf", "shin", "lowerleg", "leglower", "leg", "knee", "tibia", "calf01");
                 feet[side] = Side(candidates, left, "foot", "ankle");
             }
             // Try torso aliases, but insist that head and both upper arms
@@ -169,6 +209,25 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     || !Descends(lowerLegs[side], upperLegs[side]))
                 { reason = "arm/leg mapping failed; bones=" + Describe(candidates); return false; }
 
+            if (!tested)
+            {
+                var up = root.up;
+                float torsoRise = Vector3.Dot(chest.position - hips.position, up);
+                float headRise = Vector3.Dot(head.position - chest.position, up);
+                float leftDrop = Vector3.Dot(hips.position - lowerLegs[0].position, up);
+                float rightDrop = Vector3.Dot(hips.position - lowerLegs[1].position, up);
+                var shoulders = upperArms[0].position - upperArms[1].position;
+                var hipJoints = upperLegs[0].position - upperLegs[1].position;
+                if (!UprightShape(torsoRise, headRise, leftDrop, rightDrop,
+                    Vector3.ProjectOnPlane(shoulders, up).magnitude, Vector3.ProjectOnPlane(hipJoints, up).magnitude))
+                { reason = "authored geometry is not an upright humanoid; bones=" + Describe(candidates); return false; }
+                // Require both arm chains to be independent and both leg chains
+                // to be independent, not two aliases for one branch.
+                if (Descends(upperArms[0], upperArms[1]) || Descends(upperArms[1], upperArms[0])
+                    || Descends(upperLegs[0], upperLegs[1]) || Descends(upperLegs[1], upperLegs[0])
+                    || Descends(upperLegs[0], chest) || Descends(upperLegs[1], chest))
+                { reason = "ambiguous humanoid limb topology"; return false; }
+            }
             plan.Segments.Add(new Segment { Bone = hips, End = chest, Mass = 4, Width = .32f, Swing = 20 });
             plan.Segments.Add(new Segment { Bone = chest, End = head, Mass = 3, Width = .29f, Swing = 25 });
             plan.Segments.Add(new Segment { Bone = head, Mass = 1, Width = .25f, Swing = 30, Head = true });

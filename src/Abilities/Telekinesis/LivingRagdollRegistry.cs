@@ -43,7 +43,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             log = logger;
             if (scanned) return;
             scanned = true;
-            var count = 0; var compatible = 0;
+            var count = 0; var native = 0; var procedural = 0;
             foreach (var prefab in scene.m_prefabs)
             {
                 if (!prefab) continue;
@@ -51,10 +51,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (!character || character is Player || character.m_faction == Character.Faction.Boss
                     || !prefab.GetComponent<MonsterAI>()) continue;
                 count++;
-                if (Resolve(prefab) != null) compatible++;
+                var profile = Resolve(prefab);
+                if (profile != null)
+                {
+                    if (profile.Procedural != null) procedural++;
+                    else native++;
+                }
             }
-            log?.LogInfo("[LivingRagdollRegistry] catalogue: " + compatible + "/" + count
-                + " potential hostile MonsterAI prefabs compatible (actual cast restrictions unchanged)");
+            log?.LogInfo("[LivingRagdollRegistry] catalogue: " + (native + procedural) + "/" + count
+                + " potential hostile MonsterAI prefabs compatible; native=" + native
+                + "; procedural=" + procedural + "; fallback=" + (count - native - procedural)
+                + " (actual cast restrictions unchanged)");
         }
 
         internal static LivingRagdollProfile Resolve(GameObject creature)
@@ -71,6 +78,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     + (profile == null ? "fallback: " + entry.Reason
                         : profile.Prefab.name + "; source=" + profile.Source + "; limbs=" + profile.LimbCount
                         + "; scale=" + profile.Scale + "; recovery=" + profile.RecoveryDuration));
+                if (profile?.Procedural != null)
+                {
+                    var roles = new List<string>();
+                    foreach (var segment in profile.Procedural.Segments) roles.Add(segment.Bone.name);
+                    log?.LogInfo("[LivingRagdollRegistry] procedural anatomy " + creature.name + ": " + string.Join(", ", roles));
+                }
             }
             return entry.Profile;
         }
@@ -99,12 +112,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     if (prefab && prefab.GetComponentInChildren<Ragdoll>(true) && !candidates.Contains(prefab))
                         candidates.Add(prefab);
                 }
-            if (candidates.Count > 1) return new Entry { Reason = "ambiguous native death ragdolls" };
+            if (candidates.Count > 1) return TryProcedural(creature, "ambiguous native death ragdolls");
             if (candidates.Count == 1)
             {
                 if (TryProfile(candidates[0], "death effect", out var profile, out var reason))
                     return new Entry { Profile = profile };
-                return new Entry { Reason = reason };
+                return TryProcedural(creature, reason);
             }
             foreach (var name in new[] { creature.name + "_ragdoll", creature.name + "_Ragdoll" })
             {
@@ -112,20 +125,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (prefab && prefab.GetComponentInChildren<Ragdoll>(true) && !candidates.Contains(prefab))
                     candidates.Add(prefab);
             }
-            if (candidates.Count == 0)
-            {
-                if (ProceduralRagdollBuilder.Eligible(creature.name))
-                {
-                    if (ProceduralRagdollBuilder.TryPlan(creature, out var plan, out var diagnostic))
-                        return new Entry { Profile = new LivingRagdollProfile(creature, plan.BodyCount, plan.Extent,
-                            "procedural humanoid", plan) };
-                    return new Entry { Reason = "procedural humanoid: " + diagnostic };
-                }
-                return new Entry { Reason = "no registered native ragdoll" };
-            }
-            if (candidates.Count != 1) return new Entry { Reason = "ambiguous named ragdolls" };
+            if (candidates.Count == 0) return TryProcedural(creature, "no registered native ragdoll");
+            if (candidates.Count != 1) return TryProcedural(creature, "ambiguous named ragdolls");
             return TryProfile(candidates[0], "name convention", out var named, out var why)
-                ? new Entry { Profile = named } : new Entry { Reason = why };
+                ? new Entry { Profile = named } : TryProcedural(creature, why);
+        }
+
+        private static Entry TryProcedural(GameObject creature, string nativeReason)
+        {
+            if (!ProceduralRagdollBuilder.Eligible(creature.name))
+                return new Entry { Reason = nativeReason + "; procedural excluded" };
+            if (ProceduralRagdollBuilder.TryPlan(creature, out var plan, out var diagnostic))
+                return new Entry { Profile = new LivingRagdollProfile(creature, plan.BodyCount, plan.Extent,
+                    "procedural humanoid", plan) };
+            return new Entry { Reason = nativeReason + "; procedural humanoid: " + diagnostic };
         }
 
         private static bool TryProfile(GameObject prefab, string source, out LivingRagdollProfile profile, out string reason)

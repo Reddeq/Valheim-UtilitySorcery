@@ -71,8 +71,19 @@ internal static class TelekinesisModifierBalanceChecks
             "Living ragdoll: bounded creature size, profile recovery and drift tolerance");
         check(ProceduralRagdollBuilder.Eligible("Skeleton") && ProceduralRagdollBuilder.Eligible("Skeleton_NoArcher")
             && ProceduralRagdollBuilder.Eligible("Skeleton_Poison") && !ProceduralRagdollBuilder.Eligible("Skeleton_Friendly")
-            && !ProceduralRagdollBuilder.Eligible("Greydwarf") && !ProceduralRagdollBuilder.Eligible(null),
-            "Procedural experiment is confined to hostile skeleton prefab families");
+            && ProceduralRagdollBuilder.Eligible("Charred_Archer")
+            && ProceduralRagdollBuilder.Eligible("StoneGolem") && ProceduralRagdollBuilder.Eligible("Greydwarf")
+            && !ProceduralRagdollBuilder.Eligible("Charred_Twitcher_Summoned")
+            && !ProceduralRagdollBuilder.Eligible("piece_TrainingDummy") && !ProceduralRagdollBuilder.Eligible(null),
+            "Procedural discovery tries all potential humanoids; native precedence and actual force gates are separate");
+        check(ProceduralRagdollBuilder.ExtraAppendage("Bip01 L Wing")
+            && ProceduralRagdollBuilder.ExtraAppendage("hind_leg.R")
+            && !ProceduralRagdollBuilder.ExtraAppendage("LeftForeArm")
+            && ProceduralRagdollBuilder.UprightShape(.4f, .3f, .5f, .5f, .45f, .3f)
+            && !ProceduralRagdollBuilder.UprightShape(0, .3f, .5f, .5f, .45f, .3f)
+            && !ProceduralRagdollBuilder.UprightShape(.4f, .3f, .5f, -.1f, .45f, .3f)
+            && !ProceduralRagdollBuilder.UprightShape(float.NaN, .3f, .5f, .5f, .45f, .3f),
+            "Procedural discovery rejects extra appendages and invalid upright geometry");
         check(ProceduralRagdollBuilder.BoneKey("mixamorig:LeftForeArm") == "leftforearm"
             && ProceduralRagdollBuilder.BoneKey("Bip01 L Thigh") == "lthigh"
             && ProceduralRagdollBuilder.BoneKey("upper_arm.L") == "upperarml",
