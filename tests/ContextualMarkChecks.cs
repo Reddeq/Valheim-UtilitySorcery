@@ -40,8 +40,17 @@ internal static class ContextualMarkChecks
         check(clock.IsActive(501, 60, false, true) && !clock.IsActive(561, 60, false, true), "Context: full window after release");
         clock.Reset();
         check(!clock.IsActive(600, 60, false, true), "Context: world reset clears activity");
-        var preview = new AbilityContextPreview(false, false, ModifierIds.Push, ModifierIds.Pull);
-        check(!preview.Ready && preview.Primary == ModifierIds.Push && preview.Alternative == ModifierIds.Pull, "Context: modifier slots independent of base readiness");
+        var preview = new AbilityContextPreview(false, false, ModifierIds.Push, ModifierIds.Pull, ModifierIds.QuickThrow);
+        check(!preview.Ready && preview.Primary == ModifierIds.Push && preview.Alternative == ModifierIds.Pull
+            && preview.Hold == ModifierIds.QuickThrow, "Context: Push, Pull and Quick Throw occupy three independent slots");
+        check(default(AbilityContextPreview).Hold == null, "Context: empty preview clears the hold slot");
+        var upper = MarkContextLayout.Position(MarkContextSlot.Primary, .85f);
+        var lower = MarkContextLayout.Position(MarkContextSlot.Alternative, .85f);
+        var left = MarkContextLayout.Position(MarkContextSlot.Hold, .85f);
+        check(upper.x == 0f && upper.y > 0f && lower.x == 0f && lower.y == -upper.y
+            && left.x == -upper.y && left.y == 0f, "Context: hold is left of the Mark, tap above and alternate below");
+        check(MarkContextLayout.Position(MarkContextSlot.Hold, 1.5f).x < left.x,
+            "Context: larger hold symbols move further left to preserve clearance");
         check(SuspensionRules.HoldAction(true, true, true, false, true) == SuspensionHoldAction.Suspend, "Context: held suspension wins quick throw");
         check(SuspensionRules.HoldAction(true, false, false, true, true) == SuspensionHoldAction.Release, "Context: aimed suspension wins quick throw");
     }

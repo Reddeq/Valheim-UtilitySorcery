@@ -34,7 +34,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         private Quaternion baseRotation;
         private bool visible = true;
         private AbilityController aimController;
-        private MarkContextSymbol primaryContext, alternativeContext;
+        private MarkContextSymbol primaryContext, alternativeContext, holdContext;
         private AbilityContextPreview contextPreview;
         private string contextAbility;
         private float nextContext, contextBrightness = 1f;
@@ -43,8 +43,9 @@ namespace ReddeqsUtilitySorcery.Equipment
         internal void InitializeContext(MarkRuneManager runes)
         {
             if (!owner || owner != Player.m_localPlayer) return;
-            primaryContext = new MarkContextSymbol(transform.Find("ContextPrimary").GetComponent<Renderer>(), runes);
-            alternativeContext = new MarkContextSymbol(transform.Find("ContextAlternative").GetComponent<Renderer>(), runes);
+            primaryContext = new MarkContextSymbol(transform.Find("ContextPrimary").GetComponent<Renderer>(), runes, MarkContextSlot.Primary);
+            alternativeContext = new MarkContextSymbol(transform.Find("ContextAlternative").GetComponent<Renderer>(), runes, MarkContextSlot.Alternative);
+            holdContext = new MarkContextSymbol(transform.Find("ContextHold").GetComponent<Renderer>(), runes, MarkContextSlot.Hold);
         }
 
         private float UpdateContext()
@@ -61,7 +62,7 @@ namespace ReddeqsUtilitySorcery.Equipment
                 else if (now >= nextContext || contextAbility != aimController.SelectedAbilityId)
                 {
                     if (contextAbility != aimController.SelectedAbilityId)
-                    { primaryContext.Hide(); alternativeContext.Hide(); }
+                    { primaryContext.Hide(); alternativeContext.Hide(); holdContext.Hide(); }
                     contextAbility = aimController.SelectedAbilityId;
                     nextContext = now + 1f / reactionConfig.ContextHz.Value;
                     contextPreview = aimController.PreviewContext();
@@ -82,6 +83,7 @@ namespace ReddeqsUtilitySorcery.Equipment
                 && reactionConfig.ContextEnabled.Value && !transient;
             primaryContext.Render(contextPreview.Primary, reactionConfig, canRender);
             alternativeContext.Render(contextPreview.Alternative, reactionConfig, canRender);
+            holdContext.Render(contextPreview.Hold, reactionConfig, canRender);
             var target = !allowed ? 1f : contextPreview.Active ? reactionConfig.ActiveBrightness.Value
                 : contextPreview.Ready ? reactionConfig.ReadyBrightness.Value : 1f;
             if (contextBrightnessTarget != target)
@@ -101,7 +103,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             if (glow) glow.enabled = visible && activeTexture != null;
             // Hide or restore orbits in this callback, without waiting for LateUpdate.
             PassiveIndicators?.Render(visible);
-            if (!visible) { primaryContext?.Hide(); alternativeContext?.Hide(); }
+            if (!visible) { primaryContext?.Hide(); alternativeContext?.Hide(); holdContext?.Hide(); }
         }
         internal PassiveEffectOrbitController PassiveIndicators { get; private set; }
         internal void InitializePassiveIndicators(PassiveIndicatorConfig settings, SorceryParticles particles)

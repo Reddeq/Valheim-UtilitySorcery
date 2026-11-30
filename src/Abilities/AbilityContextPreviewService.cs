@@ -8,9 +8,9 @@ namespace ReddeqsUtilitySorcery.Abilities
     internal readonly struct AbilityContextPreview
     {
         internal readonly bool Ready, Active;
-        internal readonly string Primary, Alternative;
-        internal AbilityContextPreview(bool ready, bool active, string primary = null, string alternative = null)
-        { Ready = ready; Active = active; Primary = primary; Alternative = alternative; }
+        internal readonly string Primary, Alternative, Hold;
+        internal AbilityContextPreview(bool ready, bool active, string primary = null, string alternative = null, string hold = null)
+        { Ready = ready; Active = active; Primary = primary; Alternative = alternative; Hold = hold; }
     }
 
     // Only read-only predicates and the same targeting/gesture rules as execution.
@@ -53,15 +53,14 @@ namespace ReddeqsUtilitySorcery.Abilities
                 }
                 var hold = SuspensionRules.HoldAction(suspendAvailable, held != null, session != null,
                     suspendAvailable && session == null && suspension.HasAimed(player), quick?.Available(player) == true);
-                if (primary != null || creature || hold != SuspensionHoldAction.QuickThrow) Reset();
-                if (primary == null && !creature)
-                {
-                    if (hold == SuspensionHoldAction.Suspend && held.CanPreviewSuspend()) primary = ModifierIds.Suspension;
-                    else if (hold == SuspensionHoldAction.Release) primary = ModifierIds.Suspension;
-                    else if (hold == SuspensionHoldAction.QuickThrow && QuickReady(player, quick)) primary = ModifierIds.QuickThrow;
-                }
+                // A creature under the crosshair consumes only the primary tap, not a hold.
+                if (hold != SuspensionHoldAction.QuickThrow) Reset();
+                string holdModifier = null;
+                if (hold == SuspensionHoldAction.Suspend && held.CanPreviewSuspend()) holdModifier = ModifierIds.Suspension;
+                else if (hold == SuspensionHoldAction.Release) holdModifier = ModifierIds.Suspension;
+                else if (hold == SuspensionHoldAction.QuickThrow && QuickReady(player, quick)) holdModifier = ModifierIds.QuickThrow;
                 return new AbilityContextPreview(session == null && ready && !creature && telekinesis.PreviewTarget(player, out _).Success,
-                    session != null, primary, alternative);
+                    session != null, primary, alternative, holdModifier);
             }
             Reset();
             if (ability is ShiftAbility shift)
@@ -69,8 +68,8 @@ namespace ReddeqsUtilitySorcery.Abilities
                 if (session != null) return new AbilityContextPreview(false, true);
                 if (!ready) return default;
                 return new AbilityContextPreview(shift.PreviewOrdinary(player), false,
-                    shift.PreviewOffensive(player) ? ModifierIds.OffensiveShift : null,
-                    shift.PreviewVertical(player) ? ModifierIds.AirShift : null);
+                    alternative: shift.PreviewVertical(player) ? ModifierIds.AirShift : null,
+                    hold: shift.PreviewOffensive(player) ? ModifierIds.OffensiveShift : null);
             }
             // Targetless abilities have no Ready glow; sustained use still glows.
             return new AbilityContextPreview(false, session != null);

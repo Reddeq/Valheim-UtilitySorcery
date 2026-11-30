@@ -103,8 +103,10 @@ namespace ReddeqsUtilitySorcery.Equipment
                 AddPlane("Glow", new Vector3(0f, 0f, 0.001f), 0);
                 AddPlane("ContextPrimary", Vector3.up * .8f, 2);
                 AddPlane("ContextAlternative", Vector3.down * .8f, 2);
+                AddPlane("ContextHold", Vector3.left * .8f, 2);
                 markTemplate.transform.Find("ContextPrimary").GetComponent<Renderer>().enabled = false;
                 markTemplate.transform.Find("ContextAlternative").GetComponent<Renderer>().enabled = false;
+                markTemplate.transform.Find("ContextHold").GetComponent<Renderer>().enabled = false;
                 markTemplate.AddComponent<SorcerersMarkVisual>();
                 logger.LogInfo("Created Sorcerer's Mark rune visual; base texture=" + (texture ? texture.name : "unavailable") + "; shader=" + material.shader.name);
             }
