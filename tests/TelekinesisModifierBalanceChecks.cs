@@ -22,10 +22,16 @@ internal static class TelekinesisModifierBalanceChecks
             && LivingRagdollRules.Prefab("Greydwarf_Root") == null
             && LivingRagdollRules.Prefab("Troll") == null && LivingRagdollRules.Prefab(null) == null,
             "Living ragdoll: exactly four supported native prefabs");
-        check(LivingRagdollRules.CanRun(true, true, false, 0) && !LivingRagdollRules.CanRun(false, true, false, 0)
-            && !LivingRagdollRules.CanRun(true, false, false, 0) && !LivingRagdollRules.CanRun(true, true, true, 0)
-            && !LivingRagdollRules.CanRun(true, true, false, 1),
-            "Living ragdoll: opt-out, dedicated and multiplayer all fall back to normal force");
+        check(LivingRagdollRules.CanRun(true, true, true) && !LivingRagdollRules.CanRun(false, true, true)
+            && !LivingRagdollRules.CanRun(true, false, true) && !LivingRagdollRules.CanRun(true, true, false),
+            "Living ragdoll: only server-authorized native owners simulate physics");
+        check(LivingRagdollRules.AcceptFrame(0, 1, .1f)
+            && LivingRagdollRules.AcceptFrame(1, 3, 1.5f)
+            && !LivingRagdollRules.AcceptFrame(3, 3, 1)
+            && !LivingRagdollRules.AcceptFrame(3, 2, 1)
+            && !LivingRagdollRules.AcceptFrame(0, 65, 1)
+            && !LivingRagdollRules.AcceptFrame(0, 1, 3),
+            "Living ragdoll: bounded monotonic frame sequence and session lifetime");
         check(LivingRagdollRules.LaunchSpeed(0) == 0 && LivingRagdollRules.LaunchSpeed(float.NaN) == 0
             && LivingRagdollRules.LaunchSpeed(6) > LivingRagdollRules.LaunchSpeed(3)
             && LivingRagdollRules.LaunchSpeed(100) <= 16,

@@ -30,8 +30,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 default: return null;
             }
         }
-        internal static bool CanRun(bool enabled, bool server, bool dedicated, int peers) =>
-            enabled && server && !dedicated && peers == 0;
+        internal const float FrameInterval = 1f / 15f, FrameTimeout = .55f, SessionTimeout = 2.5f, ObserverRange = 80f;
+        internal const int MaxLimbs = 40, MaxFrames = 64;
+        internal static bool CanRun(bool enabled, bool authorized, bool owner) => enabled && authorized && owner;
+        internal static bool AcceptFrame(int previous, int sequence, float elapsed) =>
+            sequence > previous && sequence > 0 && sequence <= MaxFrames
+            && TelekinesisBalance.Finite(elapsed) && elapsed >= 0 && elapsed <= SessionTimeout;
         internal static float LaunchSpeed(float travel) => !TelekinesisBalance.Finite(travel) || travel <= 0
             ? 0 : Math.Min(CreatureForceRules.Speed, travel * 2.2f);
     }

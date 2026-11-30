@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 {
-    // Experimental local-only physical proxy. The original character remains the sole
+    // Experimental owner-authoritative physical proxy. The original character remains the sole
     // authoritative NPC (health, status effects, collision/hits, loot and ZDO).
     // No native corpse logic is ever allowed to run on the temporary proxy.
     [DefaultExecutionOrder(200)]
@@ -27,17 +27,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private bool loggedGroundContact;
         private Vector3 initialRoot;
 
-        private static int RemotePeers()
-        {
-            var count = 0;
-            foreach (var peer in ZNet.instance.GetPeers())
-                if (peer != null && peer.m_uid != ZNet.GetUID()) count++;
-            return count;
-        }
-        private static bool Solo(TelekinesisNetworkManager network) =>
-            network && network.Config.Enabled.Value && ZNet.instance && Player.m_localPlayer
-            && LivingRagdollRules.CanRun(network.Config.ExperimentalLivingRagdoll.Value,
-                ZNet.instance.IsServer(), ZNet.instance.IsDedicated(), RemotePeers());
+        private bool observer;
+        private string operation;
+        private float nextFrame, frameAt;
+        private int frameSequence;
+        private Vector3[] fromPositions, toPositions;
+        private Quaternion[] fromRotations, toRotations;
+        private static bool WorldReady(TelekinesisNetworkManager network) =>
+            network && network.Ready && network.Config.Enabled.Value && ZNet.instance && ZNetScene.instance;
+        internal bool Active => started && !finished;
+        internal ZDOID TargetId => view && view.IsValid() ? view.GetZDO().m_uid : ZDOID.None;
+        internal string Operation => operation;
         private static bool Reject(TelekinesisNetworkManager network, string reason)
         {
             network?.Log.LogInfo("[LivingRagdoll] fallback: " + reason);
@@ -48,7 +48,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 ? name.Substring(0, name.Length - "(Clone)".Length).TrimEnd() : name;
 
         internal static bool TryBegin(Character target, Player caster, Rigidbody body, bool pull, float travel,
-            Vector3 direction, TelekinesisNetworkManager network, out LivingRagdollService effect)
+            Vector3 direction, TelekinesisNetworkManager network, string id, out LivingRagdollService effect)
         {
             effect = null;
             LivingRagdollService candidate = null;
@@ -62,11 +62,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var originalName = CleanName(original ? original.name : target.gameObject.name);
                 var name = LivingRagdollRules.Prefab(originalName);
                 if (name == null) return Reject(network, "unsupported prefab=" + originalName);
-                if (!Solo(network)) return Reject(network, "world gate: enabled=" + network.Config.ExperimentalLivingRagdoll.Value
-                    + "; server=" + ZNet.instance.IsServer() + "; dedicated=" + ZNet.instance.IsDedicated()
-                    + "; remotePeers=" + RemotePeers() + "; localPlayer=" + (bool)Player.m_localPlayer);
-                if (caster != Player.m_localPlayer || body.isKinematic || travel <= .01f || target.GetComponent<LivingRagdollService>())
-                    return Reject(network, "caster/body/travel/busy gate; travel=" + travel);
+                if (!WorldReady(network) || !LivingRagdollRules.CanRun(network.Config.ExperimentalLivingRagdoll.Value, true, view.IsOwner()))
+                    return Reject(network, "world/config/ownership gate");
+                if (body.isKinematic || travel <= .01f || target.GetComponent<LivingRagdollService>())
+                    return Reject(network, "body/travel/busy gate; travel=" + travel);
                 var prefab = ZNetScene.instance.GetPrefab(name);
                 if (!prefab) return Reject(network, "missing ragdoll prefab=" + name);
                 if (!prefab.GetComponentInChildren<Ragdoll>(true)) return Reject(network, "missing Ragdoll component=" + name);
@@ -74,7 +73,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 candidate = target.gameObject.AddComponent<LivingRagdollService>();
                 candidate.target = target; candidate.caster = caster; candidate.body = body;
                 candidate.view = view; candidate.network = network; candidate.pull = pull;
-                candidate.remaining = travel;
+                candidate.remaining = travel; candidate.operation = id;
                 if (!candidate.Prepare(prefab, direction, travel))
                 { candidate.Finish(); return false; }
                 effect = candidate;
@@ -93,6 +92,55 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             ai = target.GetBaseAI() as MonsterAI;
             if (!ai || !ai.enabled) return Reject(network, "MonsterAI missing or disabled");
+            if (!BuildProxy(prefab)) return false;
+            anchorOffset = anchor.transform.position - body.position;
+            if (!TelekinesisThrowMath.Finite(anchorOffset) || anchorOffset.sqrMagnitude > 16)
+                return Reject(network, "invalid torso offset=" + anchorOffset);
+            // Preserve the live NPC's damage collider. Cosmetic limbs interact with
+            // terrain, not their own hidden character or the player.
+            var liveColliders = target.GetComponentsInChildren<Collider>(true);
+            var playerColliders = caster.GetComponentsInChildren<Collider>(true);
+            var proxyColliders = puppet.GetComponentsInChildren<Collider>(true);
+            if (proxyColliders.Length == 0) return Reject(network, "no proxy colliders");
+            foreach (var collider in proxyColliders)
+                if (collider.isTrigger) collider.enabled = false;
+            holder.SetActive(true); puppet.SetActive(true);
+            foreach (var collider in proxyColliders)
+            {
+                if (!collider.enabled || !collider.gameObject.activeInHierarchy) continue;
+                foreach (var other in liveColliders) if (other && other.enabled) Physics.IgnoreCollision(collider, other);
+                foreach (var other in playerColliders) if (other && other.enabled) Physics.IgnoreCollision(collider, other);
+            }
+            var velocity = (pull ? -direction : direction) * LivingRagdollRules.LaunchSpeed(travel) + Vector3.up * 1.25f;
+            int activeBodies = 0;
+            foreach (var limb in limbs)
+            {
+                if (!limb.gameObject.activeInHierarchy) continue;
+                limb.isKinematic = false; limb.useGravity = true;
+                limb.linearVelocity = velocity; activeBodies++;
+            }
+            if (!anchor.gameObject.activeInHierarchy || activeBodies < 3)
+                return Reject(network, "inactive physics rig; active bodies=" + activeBodies);
+            Physics.SyncTransforms();
+            anchor.angularVelocity = Vector3.Cross(Vector3.up, velocity.normalized) * 3f;
+            restoreAI = ai.enabled; ai.enabled = false;
+            HideOriginal();
+            var liveVelocity = body.linearVelocity;
+            body.linearVelocity = new Vector3(0, liveVelocity.y, 0);
+            initialRoot = body.position;
+            deadline = Time.realtimeSinceStartup + LivingRagdollRules.Duration;
+            started = true;
+            return true;
+        }
+
+        private void HideOriginal()
+        {
+            foreach (var renderer in target.GetComponentsInChildren<Renderer>(true))
+                if (renderer.enabled) { hidden.Add(renderer); renderer.enabled = false; }
+        }
+
+        private bool BuildProxy(GameObject prefab)
+        {
             // Clone under an inactive parent so Ragdoll.Awake/ZNetView.Awake cannot
             // register a corpse or schedule loot. Remove scripts before activation.
             holder = new GameObject("UtilitySorcery_LivingRagdoll");
@@ -141,59 +189,102 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (!anchor || limb.mass > anchor.mass) anchor = limb;
                 limb.isKinematic = true;
             }
-            if (!anchor) return Reject(network, "missing torso anchor");
-            anchorOffset = anchor.transform.position - body.position;
-            if (!TelekinesisThrowMath.Finite(anchorOffset) || anchorOffset.sqrMagnitude > 16)
-                return Reject(network, "invalid torso offset=" + anchorOffset);
+            return anchor != null;
+        }
 
-            // Preserve the live NPC's damage collider. Cosmetic limbs interact with
-            // terrain, not their own hidden character or the player.
-            var liveColliders = target.GetComponentsInChildren<Collider>(true);
-            var playerColliders = caster.GetComponentsInChildren<Collider>(true);
-            var proxyColliders = puppet.GetComponentsInChildren<Collider>(true);
-            if (proxyColliders.Length == 0) return Reject(network, "no proxy colliders");
-            foreach (var collider in proxyColliders)
-                if (collider.isTrigger) collider.enabled = false;
-            holder.SetActive(true); puppet.SetActive(true);
-            foreach (var collider in proxyColliders)
+        internal static LivingRagdollService Observe(Character target, TelekinesisNetworkManager network, string id, LivingRagdollFrame frame)
+        {
+            LivingRagdollService candidate = null;
+            try
             {
-                if (!collider.enabled || !collider.gameObject.activeInHierarchy) continue;
-                foreach (var other in liveColliders) if (other && other.enabled) Physics.IgnoreCollision(collider, other);
-                foreach (var other in playerColliders) if (other && other.enabled) Physics.IgnoreCollision(collider, other);
+                var view = QuickThrowCombatTargeting.View(target);
+                if (!target || target.IsDead() || !view || !view.IsValid() || view.IsOwner()
+                    || ZNet.instance.IsDedicated() || target.GetComponent<LivingRagdollService>()) return null;
+                var original = TelekinesisNetworkObject.Prefab(view.GetZDO());
+                var name = original ? LivingRagdollRules.Prefab(CleanName(original.name)) : null;
+                var prefab = name == null ? null : ZNetScene.instance.GetPrefab(name);
+                if (!prefab) return null;
+                candidate = target.gameObject.AddComponent<LivingRagdollService>();
+                candidate.target = target; candidate.view = view; candidate.network = network;
+                candidate.observer = true; candidate.operation = id;
+                if (!candidate.BuildProxy(prefab) || candidate.limbs.Length != frame.Positions.Length)
+                { candidate.Finish(); return null; }
+                foreach (var collider in candidate.puppet.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+                foreach (var limb in candidate.limbs) { limb.isKinematic = true; limb.detectCollisions = false; limb.useGravity = false; }
+                candidate.fromPositions = new Vector3[candidate.limbs.Length];
+                candidate.toPositions = new Vector3[candidate.limbs.Length];
+                candidate.fromRotations = new Quaternion[candidate.limbs.Length];
+                candidate.toRotations = new Quaternion[candidate.limbs.Length];
+                candidate.holder.SetActive(true); candidate.puppet.SetActive(true);
+                candidate.started = true;
+                candidate.AcceptPose(frame, true);
+                candidate.HideOriginal();
+                return candidate;
             }
-            var velocity = (pull ? -direction : direction) * LivingRagdollRules.LaunchSpeed(travel) + Vector3.up * 1.25f;
-            int activeBodies = 0;
-            foreach (var limb in limbs)
+            catch (Exception error)
             {
-                if (!limb.gameObject.activeInHierarchy) continue;
-                limb.isKinematic = false; limb.useGravity = true;
-                limb.linearVelocity = velocity; activeBodies++;
+                if (candidate) candidate.Finish();
+                network.Log.LogWarning("[LivingRagdoll] observer setup: " + error.Message);
+                return null;
             }
-            if (!anchor.gameObject.activeInHierarchy || activeBodies < 3)
-                return Reject(network, "inactive physics rig; active bodies=" + activeBodies);
-            // Refresh physics poses after moving inactive bones and enabling the clone.
-            Physics.SyncTransforms();
-            anchor.angularVelocity = Vector3.Cross(Vector3.up, velocity.normalized) * 3f;
+        }
 
-            // Do not disable Character, its animator or network view. Native damage,
-            // stagger and death continue on the original. Only AI and rendering are suspended.
-            restoreAI = ai.enabled; ai.enabled = false;
-            foreach (var renderer in target.GetComponentsInChildren<Renderer>(true))
-                if (renderer.enabled) { hidden.Add(renderer); renderer.enabled = false; }
-            var liveVelocity = body.linearVelocity;
-            body.linearVelocity = new Vector3(0, liveVelocity.y, 0);
-            initialRoot = body.position;
-            deadline = Time.realtimeSinceStartup + LivingRagdollRules.Duration;
-            started = true;
-            return true;
+        internal void AcceptPose(LivingRagdollFrame frame, bool first = false)
+        {
+            if (!observer || !Active || frame.Sequence <= frameSequence || frame.Positions.Length != limbs.Length) return;
+            frameSequence = frame.Sequence;
+            frameAt = Time.realtimeSinceStartup;
+            deadline = frameAt + LivingRagdollRules.FrameTimeout;
+            for (var n = 0; n < limbs.Length; n++)
+            {
+                fromPositions[n] = first ? frame.Root + frame.Positions[n] : limbs[n].transform.position;
+                fromRotations[n] = first ? frame.Rotations[n] : limbs[n].transform.rotation;
+                toPositions[n] = frame.Root + frame.Positions[n];
+                toRotations[n] = frame.Rotations[n];
+            }
+            if (first) RenderPose(1f);
+        }
+
+        private void RenderPose(float fraction)
+        {
+            for (var n = 0; n < limbs.Length; n++)
+                if (limbs[n]) limbs[n].transform.SetPositionAndRotation(
+                    Vector3.Lerp(fromPositions[n], toPositions[n], fraction),
+                    Quaternion.Slerp(fromRotations[n], toRotations[n], fraction));
+        }
+
+        private void LateUpdate()
+        {
+            if (!observer || !Active) return;
+            if (!WorldReady(network) || !target || target.IsDead() || !view || !view.IsValid()
+                || view.IsOwner() || Time.realtimeSinceStartup >= deadline)
+            { Finish(); return; }
+            RenderPose(Mathf.Clamp01((Time.realtimeSinceStartup - frameAt) / LivingRagdollRules.FrameInterval));
+        }
+
+        internal bool TryFrame(out LivingRagdollFrame frame)
+        {
+            frame = null;
+            if (observer || !Active || !body || !view || !view.IsValid() || !view.IsOwner()
+                || Time.realtimeSinceStartup < nextFrame || frameSequence >= LivingRagdollRules.MaxFrames) return false;
+            nextFrame = Time.realtimeSinceStartup + LivingRagdollRules.FrameInterval;
+            var root = body.position;
+            var positions = new Vector3[limbs.Length]; var rotations = new Quaternion[limbs.Length];
+            for (var n = 0; n < limbs.Length; n++)
+            {
+                if (!limbs[n]) return false;
+                positions[n] = limbs[n].position - root; rotations[n] = limbs[n].rotation;
+            }
+            frame = new LivingRagdollFrame(++frameSequence, root, positions, rotations);
+            return frame.Valid();
         }
 
         private void FixedUpdate()
         {
-            if (!started || finished) return;
+            if (observer || !started || finished) return;
             try
             {
-                if (!Solo(network) || !target || !caster || !body || body.isKinematic || !anchor
+                if (!WorldReady(network) || !network.Config.ExperimentalLivingRagdoll.Value || !target || !caster || !body || body.isKinematic || !anchor
                     || !view || !view.IsValid() || !view.IsOwner() || target.IsDead() || target.IsTamed()
                     || caster.IsDead() || !BaseAI.IsEnemy(target, caster))
                 { End("world/owner/target gate"); return; }
@@ -286,6 +377,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     }
                 }
                 ConstrainProxy(desired, commandedVelocity);
+                network.CreatureForce.RagdollNetwork.SendPose(this);
             }
             catch (Exception error)
             { network?.Log.LogWarning("Living ragdoll recovery: " + error.Message); Finish(); }

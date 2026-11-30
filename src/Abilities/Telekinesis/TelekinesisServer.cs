@@ -74,7 +74,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 else network.Send(peer, TelekinesisMessage.CreatureForceResult, id, q => q.Write(0), true);
                 return;
             }
-            if (op == TelekinesisMessage.CreatureForceReceipt) { network.CreatureForce.Receipt(peer, id, p.ReadBool()); return; }
+            if (op == TelekinesisMessage.CreatureForceReceipt)
+            {
+                var applied = p.ReadBool();
+                var ragdoll = p.GetPos() < p.Size() && p.ReadBool();
+                network.CreatureForce.Receipt(peer, id, applied, ragdoll); return;
+            }
+            if (op == TelekinesisMessage.LivingRagdollFrame) { network.CreatureForce.RagdollNetwork.ServerFrame(peer, id, p); return; }
+            if (op == TelekinesisMessage.LivingRagdollEnd) { network.CreatureForce.RagdollNetwork.ServerEnd(peer, id); return; }
             if(op==TelekinesisMessage.InventoryRequest){InventoryRequest(peer,id,p);return;}
             if(op==TelekinesisMessage.InventoryCancel)
             {
