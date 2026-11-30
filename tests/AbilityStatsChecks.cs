@@ -29,6 +29,12 @@ internal static class AbilityStatsChecks
             check(sight.Rows.Count == 2 && Near(Value(sight, K.StatsCost), expected.Cost)
                 && Near(Value(sight, K.StatsDrain), expected.Drain),
                 "Clairvoyance trance card shows live activation cost and drain only");
+            var afterimage = provider.Calculate(AbilityIds.Clairvoyance, ModifierIds.Afterimage, skill);
+            var afterimageValues = AbilityBalance.Calculate(AbilityIds.Clairvoyance, ModifierIds.Afterimage, 0, skill);
+            check(afterimage.Rows.Count == 1 && Near(Value(afterimage, K.StatsDuration), 10f)
+                && afterimage.Rows[0].Unit == AbilityStatUnit.Seconds && afterimageValues.Cost == 0f
+                && afterimageValues.Drain == 0f && afterimageValues.Reserve == 0f,
+                "Afterimage displays only its fixed free ten-second duration");
         }
         foreach (var skill in new[] { 0f, 50, 100 })
         foreach (var power in new[] { 0, 1, 9, 10, 11, 19, 20, 50, 99, 100 })

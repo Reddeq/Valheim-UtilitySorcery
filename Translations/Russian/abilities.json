@@ -1,4 +1,6 @@
 {
+  "reddequs_modifier_afterimage_name": "Остаточное изображение",
+  "reddequs_modifier_afterimage_description": "При выключении Ясновидения обнаруженные объекты недолго продолжают подсвечиваться.",
   "reddequs_modifier_suspension_name": "Подвеска",
   "reddequs_modifier_suspension_description": "Позволяет подвешивать предметы в пространстве при удержании их телекинезом и зажатии клавиши способности. Каждый подвешенный предмет резервирует часть максимальной Концентрации.",
   "reddequs_modifier_quick_throw_lift_description": "Безопасно приподнимает предмет перед запуском.",

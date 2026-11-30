@@ -8,19 +8,21 @@ namespace ReddeqsUtilitySorcery.Abilities
     {
         internal float BaseCost, Cost, BaseDrain, Drain, BaseReserve, Reserve;
         internal float Range, Cooldown, AdditionalInvulnerability, DamageBonusPercent, VelocityBonusPercent, ThrowSpeed, ReturnSpeed, ThrowPower;
-        internal float ControlSpeedBonus, ControlAccelerationBonus, VerticalHeight;
+        internal float ControlSpeedBonus, ControlAccelerationBonus, VerticalHeight, Duration;
         internal int MaxSuspendedObjects;
     }
     // Fixed ability and modifier statistics. Only native skills reduce Concentration expenditure.
     internal static class AbilityBalance
     {
+        internal const float AfterimageDuration = 10f;
+        internal const float AfterimageFadeDuration = 2f;
         internal static bool Supports(string ability, string modifier) => ability == AbilityIds.Shift
             ? modifier == null || modifier == ModifierIds.AirShift || modifier == ModifierIds.ActiveDefensiveShift
                 || modifier == ModifierIds.PassiveDefensiveShift || modifier == ModifierIds.OffensiveShift
             : ability == AbilityIds.Telekinesis && (modifier == null || modifier == ModifierIds.Recall || modifier == ModifierIds.Impulse
                 || modifier == ModifierIds.QuickThrow || modifier == ModifierIds.Suspension
                 || modifier == ModifierIds.Push || modifier == ModifierIds.Pull)
-                || ability == AbilityIds.Clairvoyance && modifier == null;
+                || ability == AbilityIds.Clairvoyance && (modifier == null || modifier == ModifierIds.Afterimage);
         internal static float SkillMultiplier(float skill)
         {
             if (float.IsNaN(skill) || float.IsInfinity(skill)) throw new ArgumentOutOfRangeException(nameof(skill));
@@ -64,6 +66,8 @@ namespace ReddeqsUtilitySorcery.Abilities
             }
             else if (ability == AbilityIds.Clairvoyance && modifier == null)
             { result.BaseCost = 2f; result.BaseDrain = 0.5f; result.Range = 30f; }
+            else if (ability == AbilityIds.Clairvoyance && modifier == ModifierIds.Afterimage)
+            { result.Duration = AfterimageDuration; }
             else throw new ArgumentException("Unknown ability.", nameof(ability));
             var discount = SkillMultiplier(skill);
             result.Cost = result.BaseCost * discount;

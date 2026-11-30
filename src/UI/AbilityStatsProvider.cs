@@ -168,6 +168,8 @@ namespace ReddeqsUtilitySorcery.UI
                     Add(K.StatsMaxSuspended, values.MaxSuspendedObjects, AbilityStatUnit.Count);
                 }
             }
+            else if (ability == AbilityIds.Clairvoyance && modifier == ModifierIds.Afterimage)
+                Add(K.StatsDuration, values.Duration, AbilityStatUnit.Seconds);
             else if (ability == AbilityIds.Clairvoyance && modifier == null)
             {
                 Add(K.StatsCost, values.Cost, AbilityStatUnit.Concentration);

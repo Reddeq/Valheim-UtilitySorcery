@@ -1,4 +1,6 @@
 {
+  "reddequs_modifier_afterimage_name": "Afterimage",
+  "reddequs_modifier_afterimage_description": "When Clairvoyance is turned off, detected objects remain highlighted for a short time.",
   "reddequs_modifier_suspension_name": "Suspension",
   "reddequs_modifier_suspension_description": "Allows you to suspend objects in space by holding them with Telekinesis and holding down the ability key. Each suspended object reserves a portion of your maximum Concentration.",
   "reddequs_modifier_quick_throw_lift_description": "Safely lifts the object before launch.",

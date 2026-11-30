@@ -29,6 +29,8 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string PushDescription = "$reddequs_modifier_push_description";
             public const string PullName = "$reddequs_modifier_pull_name";
             public const string PullDescription = "$reddequs_modifier_pull_description";
+            public const string AfterimageName = "$reddequs_modifier_afterimage_name";
+            public const string AfterimageDescription = "$reddequs_modifier_afterimage_description";
             public const string QuickThrowName = "$reddequs_modifier_quick_throw_name";
             public const string SuspensionName = "$reddequs_modifier_suspension_name";
             public const string SuspensionDescription = "$reddequs_modifier_suspension_description";
