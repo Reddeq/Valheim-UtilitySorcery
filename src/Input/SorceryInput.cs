@@ -48,7 +48,7 @@ namespace ReddeqsUtilitySorcery.Input
         private string gestureAbility;
         private KeyboardShortcut gestureShortcut;
         private IAbilitySession gestureSession;
-        private bool gestureUsesSuspension, gestureGamepad, shiftGestureGamepad, gestureWaitsForAlternativeOnly;
+        private bool gestureUsesSuspension, gestureGamepad, shiftGestureGamepad, gestureTapOnly, gestureAllowsPush;
         internal static bool AllowsGameplayInput => current && current.attachedPlayer && current.controller
             && PlayerAuthority.IsLocalOwner(current.attachedPlayer) && PlayerAuthority.IsWorldReady
             && ZInput.instance != null && Hud.instance && GameCamera.instance && !SorceryUI.GameplayBlocked && !OdinRitual.BlocksInput
@@ -159,10 +159,10 @@ namespace ReddeqsUtilitySorcery.Input
             var useGamepad = !usePressed && (gamepadCommands & GamepadAbilityButton.Use) != 0;
             usePressed |= useGamepad;
             if (usePressed && quickInputAllowed) controller.NoteContextActivity();
-            // Route creature casts before the existing tap/hold gesture. Shift+use is exclusive.
-            // Gamepad creature casts wait for tap/alternate classification instead.
-            if (usePressed && !useGamepad && quickInputAllowed && !controller.HasSession && controller.TryCreatureForce(
-                KeyHeld(KeyCode.LeftShift) || KeyHeld(KeyCode.RightShift)))
+            // Pull remains an immediate keyboard chord. Push shares the primary tap/hold
+            // gesture with Quick Throw, just as on gamepad: never cast it on key-down.
+            var pullPressed = usePressed && !useGamepad && (KeyHeld(KeyCode.LeftShift) || KeyHeld(KeyCode.RightShift));
+            if (pullPressed && quickInputAllowed && !controller.HasSession && controller.TryCreatureForce(true))
             { gesture.Cancel(); gestureSession = null; return; }
             // Offensive Shift aim: tap casts ordinary Shift, hold aims, release commits or
             // cancels. Kept separate from the telekinesis gesture so Quick Throw/suspension
@@ -206,19 +206,24 @@ namespace ReddeqsUtilitySorcery.Input
             var suspensionAvailable=suspension&&suspension.Available(localPlayer);
             var quickAvailable = quick?.Available(localPlayer) == true;
             var gamepadTelekinesis = useGamepad && controller.SelectedAbilityId == AbilityIds.Telekinesis;
+            var pushAvailable = quickInputAllowed && !controller.HasSession
+                && controller.SelectedAbilityId == AbilityIds.Telekinesis
+                && AbilityBalanceRuntime.CreatureForceAvailable(localPlayer, ModifierIds.Push);
             if(gesture.Pending&&(gestureAbility!=controller.SelectedAbilityId
-                ||(!gestureWaitsForAlternativeOnly&&(gestureUsesSuspension?!suspensionAvailable:!quickAvailable))
+                ||(!gestureTapOnly&&(gestureUsesSuspension?!suspensionAvailable:!quickAvailable))
+                ||(gestureTapOnly&&!gestureGamepad&&!pushAvailable)
                 ||!gestureGamepad&&!gestureShortcut.Equals(config.UseAbility.Value)||gestureSession!=null&&!ReferenceEquals(gestureSession,controller.ActiveSession)))gesture.Cancel();
-            if(usePressed&&quickInputAllowed&&(suspensionAvailable||quickAvailable||gamepadTelekinesis))
+            if(usePressed&&quickInputAllowed&&(suspensionAvailable||quickAvailable||gamepadTelekinesis||pushAvailable&&!pullPressed))
             {
                 gestureAbility=controller.SelectedAbilityId;gestureShortcut=config.UseAbility.Value;
                 gestureGamepad = useGamepad;
-                gestureWaitsForAlternativeOnly = !suspensionAvailable && !quickAvailable;
+                gestureTapOnly = !suspensionAvailable && !quickAvailable;
+                gestureAllowsPush = (useGamepad || !pullPressed) && !controller.HasSession;
                 gestureSession=controller.ActiveSession;
                 gestureUsesSuspension=suspensionAvailable&&(controller.ActiveSession is Abilities.Telekinesis.TelekinesisSession
                     ||suspension.HasAimed(localPlayer)||!quickAvailable);
                 gesture.Press(Time.realtimeSinceStartup,gestureUsesSuspension?suspension.Config.ActivationHoldSeconds.Value:quick?.Config.HoldThreshold.Value ?? 0f,
-                    !gestureWaitsForAlternativeOnly && (suspensionAvailable&&controller.ActiveSession is Abilities.Telekinesis.TelekinesisSession||!controller.HasSession));
+                    !gestureTapOnly && (suspensionAvailable&&controller.ActiveSession is Abilities.Telekinesis.TelekinesisSession||!controller.HasSession));
                 usePressed=false;
             }
             var action=gesture.Active?gesture.Tick(UseHeld(gestureGamepad),UseModifiersHeld(gestureGamepad),Time.realtimeSinceStartup):AbilityGestureAction.None;
@@ -236,7 +241,9 @@ namespace ReddeqsUtilitySorcery.Input
             if (usePressed||action==AbilityGestureAction.Tap)
             {
                 var gamepadCast = action == AbilityGestureAction.Tap ? gestureGamepad : useGamepad;
-                if (gamepadCast && quickInputAllowed && !controller.HasSession && controller.TryCreatureForce(false)) return;
+                // A committed hold (even a failed throw) never produces Tap on release.
+                if (action == AbilityGestureAction.Tap && gestureAllowsPush && quickInputAllowed
+                    && !controller.HasSession && controller.TryCreatureForce(false)) return;
                 var result = gamepadCast ? controller.UseGamepadAbility() : controller.UseSelectedAbility();
                 if (!result.Success && config.EnableDebugLogging.Value) logger.LogDebug("Ability rejected: " + result.Failure);
                 if (result.Success && config.EnableDebugLogging.Value)

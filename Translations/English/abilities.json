@@ -26,7 +26,7 @@
   "reddequs_modifier_passive_defensive_shift_name": "Passive Defensive Shift",
   "reddequs_modifier_offensive_shift_buff_description": "Next melee attack: +{0:0.##}% damage. Lasts up to {1:0.##} s; a miss also consumes the buff.",
   "reddequs_modifier_push_name": "Push",
-  "reddequs_modifier_push_description": "Repels and staggers an enemy when Telekinesis is used on them.",
+  "reddequs_modifier_push_description": "Repels and staggers an enemy when the Telekinesis key is tapped and released.",
   "reddequs_modifier_pull_name": "Pull",
   "reddequs_modifier_pull_description": "Draws an enemy toward you and staggers them when you press Shift + {0}.",
   "reddequs_ability_clairvoyance_name": "Clairvoyance",
