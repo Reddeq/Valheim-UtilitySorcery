@@ -22,6 +22,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly Dictionary<string, OwnerReceipt> receipts = new Dictionary<string, OwnerReceipt>();
         private readonly Dictionary<ZDOID, float> localImmunity = new Dictionary<ZDOID, float>();
         private readonly List<CreatureForceMotion> motions = new List<CreatureForceMotion>();
+        private readonly List<LivingRagdollService> ragdolls = new List<LivingRagdollService>();
         private Payment payment;
         private float localCooldown;
         private sealed class Payment
@@ -217,7 +218,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         localImmunity[targetId] = Now + CreatureForceRules.TargetImmunity;
                         receipt.Applied = true;
                         var travel = pull ? CreatureForceRules.PullTravel(delta.magnitude, distance) : distance;
-                        if (travel > .01f)
+                        if (travel > .01f && LivingRagdollService.TryBegin(target, caster, body, pull, travel,
+                            delta.normalized, network, out var ragdoll))
+                            ragdolls.Add(ragdoll);
+                        else if (travel > .01f)
                         {
                             var motion = target.gameObject.AddComponent<CreatureForceMotion>();
                             motion.Begin(target, caster, body, pull, travel, delta.normalized);
@@ -312,13 +316,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             foreach (var pair in new List<KeyValuePair<string, OwnerReceipt>>(receipts))
                 if (Now >= pair.Value.Until) receipts.Remove(pair.Key);
             motions.RemoveAll(motion => !motion);
+            ragdolls.RemoveAll(ragdoll => !ragdoll);
         }
         private static void Expire<T>(Dictionary<T, float> map)
         { foreach (var pair in new List<KeyValuePair<T, float>>(map)) if (Now >= pair.Value) map.Remove(pair.Key); }
         internal void Clear()
         {
             foreach (var motion in motions) if (motion) UnityEngine.Object.Destroy(motion);
-            motions.Clear(); payment = null; localCooldown = 0;
+            motions.Clear();
+            foreach (var ragdoll in ragdolls) if (ragdoll) ragdoll.Finish();
+            ragdolls.Clear(); payment = null; localCooldown = 0;
             casters.Clear(); targets.Clear(); permits.Clear(); completed.Clear(); receipts.Clear(); localImmunity.Clear();
         }
     }

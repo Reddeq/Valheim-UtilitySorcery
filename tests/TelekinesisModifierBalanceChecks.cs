@@ -15,6 +15,21 @@ internal static class TelekinesisModifierBalanceChecks
         check(CreatureForceRules.PullTravel(1, 12) == 0 && CreatureForceRules.PullTravel(5, 12) == 3
             && CreatureForceRules.PullTravel(22, 12) == 12, "Pull stops at minimum separation and respects mass cap");
         check(CreatureForceRules.Cooldown == 3 && CreatureForceRules.TargetImmunity == 8, "Shared creature force timing");
+        check(LivingRagdollRules.Prefab("Greyling") == "Greyling_ragdoll"
+            && LivingRagdollRules.Prefab("Greydwarf") == "Greydwarf_ragdoll"
+            && LivingRagdollRules.Prefab("Greydwarf_Elite") == "Greydwarf_elite_ragdoll"
+            && LivingRagdollRules.Prefab("Greydwarf_Shaman") == "Greydwarf_Shaman_ragdoll"
+            && LivingRagdollRules.Prefab("Greydwarf_Root") == null
+            && LivingRagdollRules.Prefab("Troll") == null && LivingRagdollRules.Prefab(null) == null,
+            "Living ragdoll: exactly four supported native prefabs");
+        check(LivingRagdollRules.CanRun(true, true, false, 0) && !LivingRagdollRules.CanRun(false, true, false, 0)
+            && !LivingRagdollRules.CanRun(true, false, false, 0) && !LivingRagdollRules.CanRun(true, true, true, 0)
+            && !LivingRagdollRules.CanRun(true, true, false, 1),
+            "Living ragdoll: opt-out, dedicated and multiplayer all fall back to normal force");
+        check(LivingRagdollRules.LaunchSpeed(0) == 0 && LivingRagdollRules.LaunchSpeed(float.NaN) == 0
+            && LivingRagdollRules.LaunchSpeed(6) > LivingRagdollRules.LaunchSpeed(3)
+            && LivingRagdollRules.LaunchSpeed(100) <= 16,
+            "Living ragdoll: speed scales with mass-adjusted travel and is bounded");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");
