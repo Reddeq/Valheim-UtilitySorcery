@@ -28,6 +28,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private Vector3 initialRoot;
 
         private LivingRagdollRecovery recovery;
+        private LivingRagdollRecovery.Rig recoveryRig;
         private bool recoveryCompleted;
         internal bool Recovering => recovery != null && !finished;
         internal bool RecoveryCompleted => recoveryCompleted;
@@ -194,7 +195,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (!anchor || limb.mass > anchor.mass) anchor = limb;
                 limb.isKinematic = true;
             }
-            return anchor != null;
+            if (!anchor) return false;
+            // Capture the upright reference before physics or observer packets alter the rig.
+            recoveryRig = LivingRagdollRecovery.CaptureRig(target, puppet, limbs);
+            return true;
         }
 
         internal static LivingRagdollService Observe(Character target, TelekinesisNetworkManager network, string id, long owner, LivingRagdollFrame frame)
@@ -304,12 +308,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!Active || Recovering) return false;
             try
             {
-                if (!LivingRagdollRecovery.TryCreate(target, puppet, limbs, anchor, finalFrame, out recovery))
+                if (!LivingRagdollRecovery.TryCreate(target, puppet, limbs, recoveryRig, finalFrame, out recovery))
                 {
-                    network.Log.LogInfo("[LivingRagdoll] recovery fallback: incompatible bone mapping");
+                    network.Log.LogInfo("[LivingRagdoll] recovery fallback: missing or invalid reference rig");
                     return false;
                 }
                 network.Log.LogInfo("[LivingRagdoll] recovery started " + operation + "; mapped=" + recovery.MappedCount
+                    + "/" + recovery.BoneCount + "; referenceFallback=" + (recovery.BoneCount - recovery.MappedCount)
                     + "; observer=" + observer);
                 return true;
             }
