@@ -1,5 +1,23 @@
 # Changelog / Изменения
 
+## 0.14.5 — Contextual Mark & Telekinesis
+
+Cumulative update since 0.14.3, including the creature force balance introduced in 0.14.4.
+
+- Added experimental gamepad support for sorcery, including ability selection, primary/alternate actions and tap/hold gestures.
+- Added contextual feedback to the Sorcerer's Mark: available actions appear around the rune, with primary actions above, alternate actions below and hold actions on the left. Alternate symbols appear only while the corresponding input modifiers are held.
+- Improved contextual icon readability, contrast and fade transitions. Feedback is available by default during eligible gameplay; the optional activity timer remains configurable.
+- Fixed the conflict between Push and Quick Throw: a short release performs Push, while holding the ability key activates Quick Throw without triggering an extra Push on release.
+- Reworked Push and Pull audiovisual feedback, with distinct shockwave profiles, sounds and native stagger feedback.
+- Rebalanced Push and Pull: Concentration costs scale with target mass, capped at 32 and 40 respectively before skill discounts. Heavy creatures can be moved farther than before. Contextual availability now checks the actual mass-dependent cost.
+- Added server and creature-owner mass validation, preserved refunds for rejected casts and excluded training dummies from creature force.
+- Clarified Push and Pull descriptions in English and Russian, including temporary target immunity, configurable shortcuts and a note beside the reference cost explaining its dependence on target mass.
+- Added Afterimage for Clairvoyance: detected objects remain highlighted for 10 seconds after deactivation, then fade. The modifier can be discovered through anomalies.
+- Added the local `us_dump_creatures` console command for exporting creature prefab masses, combat data, theoretical Push/Pull distances and costs to CSV.
+- Updated the mod icon.
+
+**Multiplayer:** Update the server and all clients together. The creature force packet layout changed in 0.14.4.
+
 ## 0.14.4 — Creature force balance
 
 - Push and Pull costs now scale with creature Rigidbody mass (up to 32/40 Concentration before skill discounts); heavy creatures travel farther than under the old square-root resistance rule.
