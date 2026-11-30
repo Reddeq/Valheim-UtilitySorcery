@@ -5,10 +5,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     internal static class LivingRagdollRules
     {
         internal const float Duration = 1.5f, RecoveryDuration = .6f, SoftVisualOffset = .65f, StoppedVisualOffset = .35f;
-        internal static float RecoveryWeight(float elapsed)
+        internal const float MaxRecoveryDuration = 1f, MaxProfileOffset = 18f;
+        internal static float SizeScale(float extent) =>
+            !TelekinesisBalance.Finite(extent) ? 1f : Math.Max(1f, Math.Min(3f, extent / 2.5f));
+        internal static float RecoverySeconds(float scale) =>
+            !TelekinesisBalance.Finite(scale) ? RecoveryDuration
+            : Math.Max(RecoveryDuration, Math.Min(MaxRecoveryDuration, RecoveryDuration + (scale - 1f) * .2f));
+        internal static float RecoveryWeight(float elapsed, float duration = RecoveryDuration)
         {
-            if (!TelekinesisBalance.Finite(elapsed)) return 0;
-            var t = Math.Max(0, Math.Min(1, elapsed / RecoveryDuration));
+            if (!TelekinesisBalance.Finite(elapsed) || !TelekinesisBalance.Finite(duration) || duration <= 0) return 0;
+            var t = Math.Max(0, Math.Min(1, elapsed / duration));
             return t * t * (3 - 2 * t);
         }
         internal const float PullAcceleration = 80f;
@@ -22,9 +28,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             !TelekinesisBalance.Finite(fixedDeltaTime) || fixedDeltaTime <= 0 ? 0
             : Math.Min(CreatureForceRules.PullTravel(separation, remaining),
                 CreatureForceRules.Speed * fixedDeltaTime);
-        internal static float DriftCorrection(float distance, bool stopped) =>
+        internal static float DriftCorrection(float distance, bool stopped, float scale = 1f) =>
             !TelekinesisBalance.Finite(distance) || distance <= 0 ? 0
-            : Math.Max(0, distance - (stopped ? StoppedVisualOffset : SoftVisualOffset));
+            : Math.Max(0, distance - (stopped ? StoppedVisualOffset : SoftVisualOffset) * scale);
         internal static string Prefab(string name)
         {
             switch (name)
@@ -36,8 +42,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 default: return null;
             }
         }
-        internal const float FrameInterval = 1f / 15f, FrameTimeout = .55f, SessionTimeout = 3.5f, ObserverRange = 80f;
-        internal const int MaxLimbs = 40, MaxFrames = 64;
+        internal const float FrameInterval = 1f / 15f, FrameTimeout = .55f, SessionTimeout = 4f, ObserverRange = 80f;
+        internal const int MaxLimbs = 64, MaxFrames = 64;
         internal static bool CanRun(bool enabled, bool authorized, bool owner) => enabled && authorized && owner;
         internal static bool AcceptFrame(int previous, int sequence, float elapsed) =>
             sequence > previous && sequence > 0 && sequence <= MaxFrames

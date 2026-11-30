@@ -34,7 +34,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             Enabled = file.Bind(SorceryConfigSections.Telekinesis, "Enabled", true,
                 new ConfigDescription("Enable Telekinesis captures.", null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
             ExperimentalLivingRagdoll = file.Bind(SorceryConfigSections.Telekinesis, "ExperimentalLivingRagdoll", true,
-                new ConfigDescription("Experimental living ragdoll for Greyling and Greydwarf variants. Server authorizes; install the same branch build on all peers. Disable for original stagger and movement.", null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
+                new ConfigDescription("Experimental living ragdoll for automatically discovered compatible hostile creature prefabs. Server authorizes; install the same branch build on all peers. Disable for original stagger and movement.", null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
             NetworkTimeout = Bind(file, "NetworkTimeout", 8, 3, 30, "Seconds before an unresponsive network session is cancelled.");
             NetworkDebugLogging = file.Bind(SorceryConfigSections.Telekinesis, "NetworkDebugLogging", false,
                 new ConfigDescription("Log network session transitions (not frame updates).", null, new ConfigurationManagerAttributes { IsAdminOnly = true }));

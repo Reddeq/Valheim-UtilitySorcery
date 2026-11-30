@@ -52,7 +52,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal long ServerPeer => ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance.GetServerPeer()?.m_uid ?? 0;
 
         internal void Initialize(TelekinesisConfig config, ManualLogSource log) { Config = config; Log = log; CreatureForce = new CreatureForceService(this); Current = this;
-            log.LogInfo("[LivingRagdoll] experiment v9 local recovery loaded; enabled=" + config.ExperimentalLivingRagdoll.Value); }
+            log.LogInfo("[LivingRagdoll] experiment v10 automatic registry loaded; enabled=" + config.ExperimentalLivingRagdoll.Value); }
         private void Update()
         {
             if (Config == null || Time.realtimeSinceStartup < nextTick) return;
@@ -68,6 +68,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 {
                     ResetWorld(); router = ZRoutedRpc.instance;
                     TelekinesisPermissions.Initialize();
+                    LivingRagdollRegistry.Scan(Log);
                     if (ZNet.instance.IsServer()) { epoch = Guid.NewGuid().ToString("N"); server = new TelekinesisServer(this); }
                     router.Register<ZPackage>(SorceryRpcIds.Telekinesis.Request, ReceiveRequest);
                     router.Register<ZPackage>(SorceryRpcIds.Telekinesis.Reply, ReceiveReply);
@@ -382,6 +383,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             CreatureForce?.Clear();
             server = null; router = null; epoch = null;
             Leases.Clear(); receipts.Clear(); localRequests.Clear(); ended.Clear(); released.Clear(); corrections.Clear(); resultOrder.Clear();
+            LivingRagdollRegistry.Clear();
             TelekinesisPermissions.Clear();
             TelekinesisNetworkObject.Clear();
         }

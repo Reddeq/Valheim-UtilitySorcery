@@ -21,7 +21,7 @@ internal static class TelekinesisModifierBalanceChecks
             && LivingRagdollRules.Prefab("Greydwarf_Shaman") == "Greydwarf_Shaman_ragdoll"
             && LivingRagdollRules.Prefab("Greydwarf_Root") == null
             && LivingRagdollRules.Prefab("Troll") == null && LivingRagdollRules.Prefab(null) == null,
-            "Living ragdoll: exactly four supported native prefabs");
+            "Living ragdoll: four explicit regression-tested prefab overrides; other creatures use discovery");
         check(LivingRagdollRules.CanRun(true, true, true) && !LivingRagdollRules.CanRun(false, true, true)
             && !LivingRagdollRules.CanRun(true, false, true) && !LivingRagdollRules.CanRun(true, true, false),
             "Living ragdoll: only server-authorized native owners simulate physics");
@@ -30,7 +30,7 @@ internal static class TelekinesisModifierBalanceChecks
             && !LivingRagdollRules.AcceptFrame(3, 3, 1)
             && !LivingRagdollRules.AcceptFrame(3, 2, 1)
             && !LivingRagdollRules.AcceptFrame(0, 65, 1)
-            && !LivingRagdollRules.AcceptFrame(0, 1, 4),
+            && !LivingRagdollRules.AcceptFrame(0, 1, 5),
             "Living ragdoll: bounded monotonic frame sequence and session lifetime");
         check(LivingRagdollRules.LaunchSpeed(0) == 0 && LivingRagdollRules.LaunchSpeed(float.NaN) == 0
             && LivingRagdollRules.LaunchSpeed(6) > LivingRagdollRules.LaunchSpeed(3)
@@ -61,6 +61,14 @@ internal static class TelekinesisModifierBalanceChecks
             && LivingRagdollRules.RecoveryWeight(2) == 1
             && LivingRagdollRules.RecoveryWeight(float.NaN) == 0,
             "Living ragdoll: bounded smoothstep recovery weight");
+        check(LivingRagdollRules.SizeScale(1) == 1 && LivingRagdollRules.SizeScale(5) == 2
+            && LivingRagdollRules.SizeScale(100) == 3 && LivingRagdollRules.SizeScale(float.NaN) == 1
+            && LivingRagdollRules.RecoverySeconds(1) == .6f
+            && Math.Abs(LivingRagdollRules.RecoverySeconds(2) - .8f) < .001f
+            && LivingRagdollRules.RecoverySeconds(3) == 1f
+            && Math.Abs(LivingRagdollRules.RecoveryWeight(.4f, .8f) - .5f) < .001f
+            && LivingRagdollRules.DriftCorrection(1, false, 2) == 0,
+            "Living ragdoll: bounded creature size, profile recovery and drift tolerance");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");

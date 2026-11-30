@@ -18,6 +18,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal int Sequence;
             internal bool Recovering;
             internal float RecoveryAt;
+            internal LivingRagdollProfile Profile;
             internal readonly HashSet<long> Observers = new HashSet<long>();
         }
         private readonly Dictionary<string, Session> sessions = new Dictionary<string, Session>();
@@ -32,7 +33,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!ZNet.instance.IsServer() || sessions.Count >= 128 || sessions.ContainsKey(id)) return;
             var zdo = ZDOMan.instance.GetZDO(target);
             if (zdo == null || !zdo.IsValid() || zdo.GetOwner() != owner) return;
-            sessions.Add(id, new Session { Target = target, Owner = owner, Started = Now, LastFrame = Now });
+            var profile = LivingRagdollRegistry.Resolve(TelekinesisNetworkObject.Prefab(zdo));
+            if (profile == null) return;
+            sessions.Add(id, new Session { Target = target, Owner = owner, Started = Now, LastFrame = Now, Profile = profile });
             network.Log.LogInfo("[LivingRagdoll] server authorized " + id + "; owner=" + owner);
         }
         internal void TrackOwner(string id, LivingRagdollService service) => owners[id] = service;
@@ -46,7 +49,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal void SendRecovery(LivingRagdollService service, LivingRagdollFrame frame)
         {
             if (!network.Ready || !owners.TryGetValue(service.Operation, out var current) || current != service
-                || frame == null || !frame.Valid()) return;
+                || frame == null || !frame.Valid(service.Profile.MaxOffset)) return;
             try
             {
                 network.Send(network.ServerPeer, TelekinesisMessage.LivingRagdollRecover, service.Operation, frame.Write, false);
@@ -69,8 +72,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if (!sessions.TryGetValue(id, out var session) || peer != session.Owner || session.Recovering) return;
             if (!SessionValid(session)) { Close(id); return; }
-            var frame = LivingRagdollFrame.Read(p);
-            if (frame == null || !LivingRagdollRules.AcceptFrame(session.Sequence, frame.Sequence, Now - session.Started)
+            var frame = LivingRagdollFrame.Read(p, session.Profile.MaxOffset);
+            if (frame == null || frame.Positions.Length != session.Profile.LimbCount || !LivingRagdollRules.AcceptFrame(session.Sequence, frame.Sequence, Now - session.Started)
                 || !recovery && session.Sequence != 0 && Now - session.LastFrame < .025f) return;
             // Do not accept an immediate forged recovery before the normal
             // knockdown window (allow network jitter / owner setup latency).
@@ -133,12 +136,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!Guid.TryParseExact(id, "N", out _) || ended.ContainsKey(id) || ZNet.instance.IsDedicated()
                 || !network.Config.Enabled.Value || !network.Config.ExperimentalLivingRagdoll.Value) return;
             var targetId = p.ReadZDOID(); var owner = p.ReadLong();
-            var frame = LivingRagdollFrame.Read(p);
+            var frame = LivingRagdollFrame.Read(p, LivingRagdollRules.MaxProfileOffset);
             if (frame == null || owner == ZNet.GetUID()) return;
             var target = QuickThrowCombatTargeting.Find(targetId);
             var view = QuickThrowCombatTargeting.View(target);
             if (!target || !view || !view.IsValid() || view.IsOwner() || view.GetZDO().GetOwner() != owner
                 || target.IsDead() || (target.transform.position - frame.Root).sqrMagnitude > 25f * 25f) return;
+            var profile = LivingRagdollRegistry.Resolve(TelekinesisNetworkObject.Prefab(view.GetZDO()));
+            if (profile == null || frame.Positions.Length != profile.LimbCount || !frame.Valid(profile.MaxOffset)) return;
             if (observers.TryGetValue(id, out var current) && current && current.Active)
             {
                 if (current.TargetId == targetId)
@@ -190,7 +195,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     if (!SessionValid(pair.Value)) Close(pair.Key);
                     else if (pair.Value.Recovering)
                     {
-                        if (Now - pair.Value.RecoveryAt > LivingRagdollRules.RecoveryDuration + .5f) Close(pair.Key, true);
+                        if (Now - pair.Value.RecoveryAt > pair.Value.Profile.RecoveryDuration + .5f) Close(pair.Key, true);
                     }
                     else if (Now - pair.Value.LastFrame > LivingRagdollRules.FrameTimeout + .25f) Close(pair.Key);
         }

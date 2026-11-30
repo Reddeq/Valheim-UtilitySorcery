@@ -181,7 +181,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             { completed[id] = Now + 15; Reply(peer, id, 0); return; }
             var permit = new Permit { Peer = peer, Owner = target.GetOwner(), Caster = caster.m_uid, Target = targetId,
                 Pull = pull, Until = Now + Timeout, CasterUntil = Now + CreatureForceRules.Cooldown, TargetUntil = Now + CreatureForceRules.TargetImmunity,
-                RagdollAllowed = network.Config.ExperimentalLivingRagdoll.Value && LivingRagdollRules.Prefab(prefab.name) != null };
+                RagdollAllowed = network.Config.ExperimentalLivingRagdoll.Value && LivingRagdollRegistry.Resolve(prefab) != null };
             permits.Add(id, permit);
             // Reserve for all players before dispatch, including synchronous host RPCs.
             casters[permit.Caster] = permit.CasterUntil; targets[permit.Target] = permit.TargetUntil;

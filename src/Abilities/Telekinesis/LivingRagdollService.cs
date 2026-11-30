@@ -29,6 +29,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         private LivingRagdollRecovery recovery;
         private LivingRagdollRecovery.Rig recoveryRig;
+        internal LivingRagdollProfile Profile { get; private set; }
         private bool recoveryCompleted;
         internal bool Recovering => recovery != null && !finished;
         internal bool RecoveryCompleted => recoveryCompleted;
@@ -66,20 +67,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (!view || !view.IsValid() || !view.IsOwner()) return Reject(network, "not native target owner");
                 var original = TelekinesisNetworkObject.Prefab(view.GetZDO());
                 var originalName = CleanName(original ? original.name : target.gameObject.name);
-                var name = LivingRagdollRules.Prefab(originalName);
-                if (name == null) return Reject(network, "unsupported prefab=" + originalName);
+                var profile = LivingRagdollRegistry.Resolve(original);
+                if (profile == null) return Reject(network, "unsupported prefab=" + originalName);
                 if (!WorldReady(network) || !LivingRagdollRules.CanRun(network.Config.ExperimentalLivingRagdoll.Value, true, view.IsOwner()))
                     return Reject(network, "world/config/ownership gate");
                 if (body.isKinematic || travel <= .01f || target.GetComponent<LivingRagdollService>())
                     return Reject(network, "body/travel/busy gate; travel=" + travel);
-                var prefab = ZNetScene.instance.GetPrefab(name);
-                if (!prefab) return Reject(network, "missing ragdoll prefab=" + name);
-                if (!prefab.GetComponentInChildren<Ragdoll>(true)) return Reject(network, "missing Ragdoll component=" + name);
+                var prefab = profile.Prefab;
+                if (!prefab) return Reject(network, "missing ragdoll prefab");
                 network.Log.LogInfo("[LivingRagdoll] preparing " + originalName + " -> " + prefab.name + "; travel=" + travel);
                 candidate = target.gameObject.AddComponent<LivingRagdollService>();
                 candidate.target = target; candidate.caster = caster; candidate.body = body;
                 candidate.view = view; candidate.network = network; candidate.pull = pull;
-                candidate.remaining = travel; candidate.operation = id;
+                candidate.remaining = travel; candidate.operation = id; candidate.Profile = profile;
                 if (!candidate.Prepare(prefab, direction, travel))
                 { candidate.Finish(); return false; }
                 effect = candidate;
@@ -100,7 +100,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!ai || !ai.enabled) return Reject(network, "MonsterAI missing or disabled");
             if (!BuildProxy(prefab)) return false;
             anchorOffset = anchor.transform.position - body.position;
-            if (!TelekinesisThrowMath.Finite(anchorOffset) || anchorOffset.sqrMagnitude > 16)
+            if (!TelekinesisThrowMath.Finite(anchorOffset) || anchorOffset.sqrMagnitude > 16 * Profile.Scale * Profile.Scale)
                 return Reject(network, "invalid torso offset=" + anchorOffset);
             // Preserve the live NPC's damage collider. Cosmetic limbs interact with
             // terrain, not their own hidden character or the player.
@@ -177,7 +177,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             limbs = puppet.GetComponentsInChildren<Rigidbody>(true);
             limbPositions = new Vector3[limbs.Length];
             var joints = puppet.GetComponentsInChildren<Joint>(true).Length;
-            if (limbs.Length < 3 || limbs.Length > 40 || joints < 2)
+            if (limbs.Length < 3 || limbs.Length > LivingRagdollRules.MaxLimbs || limbs.Length != Profile.LimbCount || joints < 2)
                 return Reject(network, "invalid physics rig; bodies=" + limbs.Length + "; joints=" + joints);
             // Record the native authored hierarchy before the initial animated
             // pose matching or any physics. Do not copy live skeleton transforms
@@ -211,12 +211,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (!target || target.IsDead() || !view || !view.IsValid() || view.IsOwner()
                     || ZNet.instance.IsDedicated() || target.GetComponent<LivingRagdollService>()) return null;
                 var original = TelekinesisNetworkObject.Prefab(view.GetZDO());
-                var name = original ? LivingRagdollRules.Prefab(CleanName(original.name)) : null;
-                var prefab = name == null ? null : ZNetScene.instance.GetPrefab(name);
-                if (!prefab) return null;
+                var profile = LivingRagdollRegistry.Resolve(original);
+                var prefab = profile?.Prefab;
+                if (!prefab || frame.Positions.Length != profile.LimbCount || !frame.Valid(profile.MaxOffset)) return null;
                 candidate = target.gameObject.AddComponent<LivingRagdollService>();
                 candidate.target = target; candidate.view = view; candidate.network = network;
-                candidate.observer = true; candidate.operation = id; candidate.observedOwner = owner;
+                candidate.observer = true; candidate.operation = id; candidate.observedOwner = owner; candidate.Profile = profile;
                 if (!candidate.BuildProxy(prefab) || candidate.limbs.Length != frame.Positions.Length)
                 { candidate.Finish(); return null; }
                 foreach (var collider in candidate.puppet.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
@@ -311,7 +311,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!Active || Recovering) return false;
             try
             {
-                if (!LivingRagdollRecovery.TryCreate(target, puppet, limbs, recoveryRig, out recovery))
+                if (!LivingRagdollRecovery.TryCreate(target, puppet, limbs, recoveryRig, Profile, out recovery))
                 {
                     network.Log.LogInfo("[LivingRagdoll] recovery fallback: missing or invalid reference rig");
                     return false;
@@ -351,7 +351,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 positions[n] = limbs[n].position - root; rotations[n] = limbs[n].rotation;
             }
             frame = new LivingRagdollFrame(++frameSequence, root, positions, rotations);
-            return frame.Valid();
+            return frame.Valid(Profile.MaxOffset);
         }
 
         private void FixedUpdate()
@@ -535,7 +535,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private void ConstrainProxy(Vector3 offset, Vector3 commandedVelocity)
         {
             var length = offset.magnitude;
-            var correction = LivingRagdollRules.DriftCorrection(length, travelStopped);
+            var correction = LivingRagdollRules.DriftCorrection(length, travelStopped, Profile.Scale);
             if (correction > 0 && length > .001f)
             {
                 var shift = -offset.normalized * correction;
@@ -560,7 +560,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (pull && !travelStopped && commandedVelocity.sqrMagnitude > .001f)
             {
                 var anchorVelocity = anchor.linearVelocity; anchorVelocity.y = 0;
-                var boundedOffset = Vector3.ClampMagnitude(offset, LivingRagdollRules.SoftVisualOffset);
+                var boundedOffset = Vector3.ClampMagnitude(offset, LivingRagdollRules.SoftVisualOffset * Profile.Scale);
                 var desiredVelocity = Vector3.ClampMagnitude(commandedVelocity - boundedOffset * 5f, CreatureForceRules.Speed);
                 pullCorrection = Vector3.ClampMagnitude(desiredVelocity - anchorVelocity,
                     LivingRagdollRules.PullAcceleration * Time.fixedDeltaTime);
@@ -577,8 +577,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 {
                     var away = length > .001f ? offset / length : Vector3.zero;
                     var outward = Vector3.Dot(horizontal, away);
-                    if (outward > 0 && length > LivingRagdollRules.SoftVisualOffset)
-                        horizontal -= away * outward * Mathf.Clamp01((length - LivingRagdollRules.SoftVisualOffset) / .5f);
+                    if (outward > 0 && length > LivingRagdollRules.SoftVisualOffset * Profile.Scale)
+                        horizontal -= away * outward * Mathf.Clamp01((length - LivingRagdollRules.SoftVisualOffset * Profile.Scale) / (.5f * Profile.Scale));
                     horizontal = Vector3.ClampMagnitude(horizontal, CreatureForceRules.Speed);
                 }
                 limb.linearVelocity = horizontal + Vector3.up * velocity.y;

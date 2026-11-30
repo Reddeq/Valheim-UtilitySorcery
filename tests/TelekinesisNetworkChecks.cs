@@ -17,13 +17,13 @@ internal static class TelekinesisNetworkChecks
             && Near(decoded.Root.x, 10) && Near(decoded.Positions[1].y, .5f)
             && Near(decoded.Rotations[2].w, 1), "Living ragdoll pose packet round trip");
         var oversized = new ZPackage();
-        oversized.Write(1); oversized.Write(Vector3.zero); oversized.Write(41); oversized.SetPos(0);
+        oversized.Write(1); oversized.Write(Vector3.zero); oversized.Write(LivingRagdollRules.MaxLimbs + 1); oversized.SetPos(0);
         check(LivingRagdollFrame.Read(oversized) == null, "Living ragdoll refuses oversized pose before allocation");
         var truncated = new ZPackage();
         truncated.Write(1); truncated.Write(Vector3.zero); truncated.Write(3); truncated.SetPos(0);
         check(LivingRagdollFrame.Read(truncated) == null, "Living ragdoll rejects truncated payload");
         positions[0] = new Vector3(10, 0, 0);
-        check(!frame.Valid(), "Living ragdoll rejects out-of-range limb offset");
+        check(!frame.Valid() && frame.Valid(12) && !frame.Valid(100), "Living ragdoll rejects out-of-profile limb offset, supports bounded large rigs");
         positions[0] = Vector3.zero; rotations[0] = new Quaternion(float.NaN, 0, 0, 1);
         check(!frame.Valid(), "Living ragdoll rejects nonfinite rotation");
         var state = new TelekinesisNetworkState();

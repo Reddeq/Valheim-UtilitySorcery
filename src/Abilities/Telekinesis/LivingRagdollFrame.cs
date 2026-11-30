@@ -12,16 +12,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal readonly Quaternion[] Rotations;
         internal LivingRagdollFrame(int sequence, Vector3 root, Vector3[] positions, Quaternion[] rotations)
         { Sequence = sequence; Root = root; Positions = positions; Rotations = rotations; }
-        internal bool Valid()
+        internal bool Valid(float maxOffset = 6f)
         {
-            if (Sequence < 1 || Sequence > LivingRagdollRules.MaxFrames || !TelekinesisThrowMath.Finite(Root)
+            if (!TelekinesisBalance.Finite(maxOffset) || maxOffset <= 0 || maxOffset > LivingRagdollRules.MaxProfileOffset
+                || Sequence < 1 || Sequence > LivingRagdollRules.MaxFrames || !TelekinesisThrowMath.Finite(Root)
                 || Positions == null || Rotations == null || Positions.Length != Rotations.Length
                 || Positions.Length < 3 || Positions.Length > LivingRagdollRules.MaxLimbs) return false;
             for (var n = 0; n < Positions.Length; n++)
             {
                 var q = Rotations[n];
                 var norm = q.x*q.x + q.y*q.y + q.z*q.z + q.w*q.w;
-                if (!TelekinesisThrowMath.Finite(Positions[n]) || Positions[n].sqrMagnitude > 36
+                if (!TelekinesisThrowMath.Finite(Positions[n]) || Positions[n].sqrMagnitude > maxOffset * maxOffset
                     || !TelekinesisBalance.Finite(norm) || norm < .8f || norm > 1.2f) return false;
             }
             return true;
@@ -35,7 +36,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 p.Write(q.x); p.Write(q.y); p.Write(q.z); p.Write(q.w);
             }
         }
-        internal static LivingRagdollFrame Read(ZPackage p)
+        internal static LivingRagdollFrame Read(ZPackage p, float maxOffset = 6f)
         {
             var sequence = p.ReadInt(); var root = p.ReadVector3(); var count = p.ReadInt();
             if (count < 3 || count > LivingRagdollRules.MaxLimbs || p.Size() - p.GetPos() != count * 28) return null;
@@ -46,7 +47,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 rotations[n] = new Quaternion(p.ReadSingle(),p.ReadSingle(),p.ReadSingle(),p.ReadSingle());
             }
             var frame = new LivingRagdollFrame(sequence, root, positions, rotations);
-            return frame.Valid() ? frame : null;
+            return frame.Valid(maxOffset) ? frame : null;
         }
     }
 }

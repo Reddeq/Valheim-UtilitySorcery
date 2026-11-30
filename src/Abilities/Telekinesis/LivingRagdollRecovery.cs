@@ -37,12 +37,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly Rigidbody[] limbs;
         private readonly Vector3 startRootPosition;
         private readonly Quaternion startRootRotation;
-        private readonly float started;
+        private readonly float started, maxOffset, duration;
         internal int BoneCount => bones.Count;
 
-        private LivingRagdollRecovery(Transform root, Rig rig, Rigidbody[] limbs)
+        private LivingRagdollRecovery(Transform root, Rig rig, Rigidbody[] limbs, LivingRagdollProfile profile)
         {
             this.root = root; this.rig = rig; this.limbs = limbs;
+            maxOffset = profile.MaxOffset; duration = profile.RecoveryDuration;
             startRootPosition = rig.ProxyRoot.position;
             startRootRotation = rig.ProxyRoot.rotation;
             started = Time.realtimeSinceStartup;
@@ -81,12 +82,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
 
         internal static bool TryCreate(Character target, GameObject puppet, Rigidbody[] limbs,
-            Rig rig, out LivingRagdollRecovery result)
+            Rig rig, LivingRagdollProfile profile, out LivingRagdollRecovery result)
         {
             result = null;
             if (!target || !puppet || limbs == null || limbs.Length < 3 || rig == null
-                || rig.ProxyRoot != puppet.transform || rig.Bones.Count < 3) return false;
-            var candidate = new LivingRagdollRecovery(target.transform, rig, limbs);
+                || profile == null || rig.ProxyRoot != puppet.transform || rig.Bones.Count < 3) return false;
+            var candidate = new LivingRagdollRecovery(target.transform, rig, limbs, profile);
             if (!TelekinesisThrowMath.Finite(candidate.startRootPosition)
                 || !ValidRotation(candidate.startRootRotation)) return false;
             // Capture the currently displayed pose before disabling the physics
@@ -153,16 +154,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // centimetre-scale parents). Fail before rendering a runaway mesh.
             foreach (var limb in limbs)
                 if (!limb || !TelekinesisThrowMath.Finite(limb.transform.position)
-                    || (limb.transform.position - root.position).sqrMagnitude > 36f)
-                    throw new InvalidOperationException("proxy recovery escaped six-metre safety bound");
+                    || (limb.transform.position - root.position).sqrMagnitude > maxOffset * maxOffset)
+                    throw new InvalidOperationException("proxy recovery escaped profile safety bound");
         }
 
         internal bool UpdatePose()
         {
             if (!root || !rig.ProxyRoot) return true;
             var elapsed = Time.realtimeSinceStartup - started;
-            ApplyPose(LivingRagdollRules.RecoveryWeight(elapsed));
-            return elapsed >= LivingRagdollRules.RecoveryDuration;
+            ApplyPose(LivingRagdollRules.RecoveryWeight(elapsed, duration));
+            return elapsed >= duration;
         }
 
         internal void RestoreAnimator()
