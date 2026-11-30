@@ -4,7 +4,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 {
     internal static class LivingRagdollRules
     {
-        internal const float Duration = 1.5f, MaxVisualOffset = 1.5f;
+        internal const float Duration = 1.5f, SoftVisualOffset = .65f, StoppedVisualOffset = .35f;
+        internal static float DriftCorrection(float distance, bool stopped) =>
+            !TelekinesisBalance.Finite(distance) || distance <= 0 ? 0
+            : Math.Max(0, distance - (stopped ? StoppedVisualOffset : SoftVisualOffset));
         internal static string Prefab(string name)
         {
             switch (name)

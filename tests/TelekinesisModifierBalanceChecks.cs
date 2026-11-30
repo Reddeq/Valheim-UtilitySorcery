@@ -30,6 +30,11 @@ internal static class TelekinesisModifierBalanceChecks
             && LivingRagdollRules.LaunchSpeed(6) > LivingRagdollRules.LaunchSpeed(3)
             && LivingRagdollRules.LaunchSpeed(100) <= 16,
             "Living ragdoll: speed scales with mass-adjusted travel and is bounded");
+        check(LivingRagdollRules.DriftCorrection(.3f, false) == 0
+            && Math.Abs(LivingRagdollRules.DriftCorrection(1.5f, false) - .85f) < .001f
+            && Math.Abs(LivingRagdollRules.DriftCorrection(1.5f, true) - 1.15f) < .001f
+            && LivingRagdollRules.DriftCorrection(float.NaN, false) == 0,
+            "Living ragdoll: excessive visual drift is corrected rather than terminating knockdown");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");

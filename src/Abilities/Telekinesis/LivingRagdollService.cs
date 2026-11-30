@@ -19,9 +19,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private GameObject holder, puppet;
         private Rigidbody[] limbs;
         private readonly List<Renderer> hidden = new List<Renderer>();
-        private bool restoreAI, pull, finished, started;
+        private bool restoreAI, pull, finished, started, travelStopped;
         private float deadline, remaining;
         private Vector3 anchorOffset;
+        private Vector3[] limbPositions;
+        private float nextDriftLog;
 
         private static int RemotePeers()
         {
@@ -117,6 +119,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
             limbs = puppet.GetComponentsInChildren<Rigidbody>(true);
+            limbPositions = new Vector3[limbs.Length];
             var joints = puppet.GetComponentsInChildren<Joint>(true).Length;
             if (limbs.Length < 3 || limbs.Length > 40 || joints < 2)
                 return Reject(network, "invalid physics rig; bodies=" + limbs.Length + "; joints=" + joints);
@@ -189,48 +192,115 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 if (!Solo(network) || !target || !caster || !body || body.isKinematic || !anchor
                     || !view || !view.IsValid() || !view.IsOwner() || target.IsDead() || target.IsTamed()
-                    || caster.IsDead() || !BaseAI.IsEnemy(target, caster) || Time.realtimeSinceStartup >= deadline)
-                { End("world/owner/target/deadline gate"); return; }
-                // Follow the physical torso with the original upright hit collider,
-                // using its native sweep, total travel allowance and ward permissions.
+                    || caster.IsDead() || !BaseAI.IsEnemy(target, caster))
+                { End("world/owner/target gate"); return; }
+                if (Time.realtimeSinceStartup >= deadline) { End("knockdown complete"); return; }
+                // The live NPC is the authority for collision/ward permissions. A
+                // visual proxy drifting faster than its collider is NOT a reason to
+                // restore animation. Keep the rig near the last legal root instead.
                 var desired = anchor.position - anchorOffset - body.position;
                 desired.y = 0;
-                if (!TelekinesisThrowMath.Finite(desired)
-                    || desired.sqrMagnitude > LivingRagdollRules.MaxVisualOffset * LivingRagdollRules.MaxVisualOffset)
-                { End("proxy divergence=" + desired); return; }
+                if (!TelekinesisThrowMath.Finite(desired))
+                { End("invalid proxy position"); return; }
                 var velocity = body.linearVelocity;
                 body.linearVelocity = new Vector3(0, velocity.y, 0);
-                var allowance = remaining;
-                if (pull)
+                if (!travelStopped && remaining <= .005f) StopTravel("distance limit");
+                if (!travelStopped)
                 {
-                    var toward = caster.transform.position - body.position; toward.y = 0;
-                    allowance = CreatureForceRules.PullTravel(toward.magnitude, remaining);
-                    if (toward.sqrMagnitude > .001f && Vector3.Dot(desired, toward) <= 0) allowance = 0;
+                    var allowance = remaining;
+                    if (pull)
+                    {
+                        var toward = caster.transform.position - body.position; toward.y = 0;
+                        allowance = CreatureForceRules.PullTravel(toward.magnitude, remaining);
+                        if (allowance <= .005f) StopTravel("minimum pull separation");
+                        else if (toward.sqrMagnitude > .001f && Vector3.Dot(desired, toward) <= 0) allowance = 0;
+                    }
+                    var step = Mathf.Min(allowance, desired.magnitude, CreatureForceRules.Speed * Time.fixedDeltaTime);
+                    if (!travelStopped && step > .005f)
+                    {
+                        var direction = desired.normalized;
+                        var blocker = string.Empty;
+                        // SweepTest can report a limb of our own proxy even after
+                        // IgnoreCollision. Ignore only our own visual hierarchy.
+                        foreach (var hit in body.SweepTestAll(direction, step + .03f, QueryTriggerInteraction.Ignore))
+                        {
+                            if (!hit.collider || hit.collider.transform.IsChildOf(holder.transform)
+                                || hit.collider.transform.IsChildOf(target.transform)) continue;
+                            var legalStep = Mathf.Max(0, hit.distance - .03f);
+                            if (legalStep >= step) continue;
+                            step = legalStep; blocker = hit.collider.name;
+                        }
+                        var start = body.position; var end = start + direction * step;
+                        var radius = target.GetCollider() ? target.GetCollider().bounds.extents.x : .3f;
+                        if (step <= .005f) StopTravel("sweep blocked: " + blocker);
+                        else if (!TelekinesisPermissions.Allowed(caster.GetPlayerID(), start, end, radius, true))
+                            StopTravel("ward boundary");
+                        else
+                        {
+                            var separation = end - caster.transform.position; separation.y = 0;
+                            if (pull && separation.magnitude < CreatureForceRules.MinimumPullDistance)
+                                StopTravel("minimum pull separation");
+                            else
+                            {
+                                body.MovePosition(end);
+                                remaining -= step;
+                                if (remaining <= .005f) StopTravel("distance limit");
+                            }
+                        }
+                    }
                 }
-                var step = Mathf.Min(allowance, desired.magnitude, CreatureForceRules.Speed * Time.fixedDeltaTime);
-                if (step <= .005f)
-                {
-                    if (desired.magnitude > .35f) End("travel exhausted or pull separation; offset=" + desired.magnitude);
-                    return;
-                }
-                var direction = desired.normalized;
-                if (body.SweepTest(direction, out var hit, step + .03f, QueryTriggerInteraction.Ignore))
-                    step = Mathf.Max(0, hit.distance - .03f);
-                var start = body.position; var end = start + direction * step;
-                var radius = target.GetCollider() ? target.GetCollider().bounds.extents.x : .3f;
-                if (step <= .005f || !TelekinesisPermissions.Allowed(caster.GetPlayerID(), start, end, radius, true))
-                { End("sweep blocked or ward"); return; }
-                // A pull must not cross the minimum separation, even if the proxy rolls sideways.
-                if (pull)
-                {
-                    var offset = end - caster.transform.position; offset.y = 0;
-                    if (offset.magnitude < CreatureForceRules.MinimumPullDistance) { End("minimum pull separation"); return; }
-                }
-                body.MovePosition(end);
-                remaining -= step;
+                ConstrainProxy(desired);
             }
             catch (Exception error)
             { network?.Log.LogWarning("Living ragdoll recovery: " + error.Message); Finish(); }
+        }
+
+        // Stop horizontal travel without ending the knockdown. Gravity, angular
+        // motion and the native joints continue to settle the ragdoll.
+        private void StopTravel(string reason)
+        {
+            if (travelStopped) return;
+            travelStopped = true;
+            network.Log.LogInfo("[LivingRagdoll] travel stopped: " + reason + "; remaining=" + remaining);
+        }
+        private void ConstrainProxy(Vector3 offset)
+        {
+            var length = offset.magnitude;
+            var correction = LivingRagdollRules.DriftCorrection(length, travelStopped);
+            if (correction > 0 && length > .001f)
+            {
+                var shift = -offset.normalized * correction;
+                // Snapshot ALL positions before moving any parent rigidbody.
+                // Apply the same translation to the complete jointed rig.
+                for (var i = 0; i < limbs.Length; i++)
+                    if (limbs[i]) limbPositions[i] = limbs[i].position;
+                for (var i = 0; i < limbs.Length; i++)
+                    if (limbs[i] && !limbs[i].isKinematic)
+                        limbs[i].position = limbPositions[i] + shift;
+                if (Time.realtimeSinceStartup >= nextDriftLog)
+                {
+                    nextDriftLog = Time.realtimeSinceStartup + .5f;
+                    network.Log.LogInfo("[LivingRagdoll] corrected proxy drift=" + length);
+                }
+            }
+            // Limit the velocity that caused runaway drift. Do not freeze rotation
+            // or vertical velocity; the body must still tumble and fall naturally.
+            foreach (var limb in limbs)
+            {
+                if (!limb || limb.isKinematic || !limb.gameObject.activeInHierarchy) continue;
+                var velocity = limb.linearVelocity;
+                var horizontal = new Vector3(velocity.x, 0, velocity.z);
+                if (travelStopped) horizontal *= Mathf.Max(0, 1f - 18f * Time.fixedDeltaTime);
+                else
+                {
+                    var away = length > .001f ? offset / length : Vector3.zero;
+                    var outward = Vector3.Dot(horizontal, away);
+                    if (outward > 0 && length > LivingRagdollRules.SoftVisualOffset)
+                        horizontal -= away * outward * Mathf.Clamp01((length - LivingRagdollRules.SoftVisualOffset) / .5f);
+                    horizontal = Vector3.ClampMagnitude(horizontal, CreatureForceRules.Speed);
+                }
+                limb.linearVelocity = horizontal + Vector3.up * velocity.y;
+            }
         }
 
         // Immediate, idempotent restoration also runs on death, unload, ownership

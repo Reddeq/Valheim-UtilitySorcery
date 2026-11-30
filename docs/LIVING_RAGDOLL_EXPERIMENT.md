@@ -10,3 +10,6 @@ Branch only; not a production feature. Solo host with no connected peers only; a
 
 ## Diagnostic iteration v2
 Startup marker `[LivingRagdoll] experiment v2 loaded` confirms the correct assembly. Every attempt reports the fallback gate, setup exception, or `started`; every runtime termination reports its reason and remaining time. Remote peer count excludes the local UID. Native prefab component lookup includes children and clone-name normalization; script stripping ignores null missing scripts and retries dependent components before refusing activation.
+
+## Diagnostic iteration v3
+Observed on live Greydwarf: 11-body proxy starts successfully, but v2 recovers after 0.17–0.21 seconds (proxy divergence or sweep block). V3 separates travel termination from knockdown termination. Sweep ignores the temporary puppet's own colliders, preserves real obstacle and ward checks, and logs the blocker. The whole visual rig is translated back to its safe original root if horizontal drift exceeds tolerance; outward velocity is damped. On distance/wall/pull stop the rig settles with gravity and joints until the original 1.5-second deadline. Check `experiment v3 loaded`, `travel stopped`, `corrected proxy drift`, and `ended: knockdown complete`. Visual correction can be noticeable and real obstacle sweep still needs testing.
