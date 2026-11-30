@@ -15,7 +15,7 @@ internal static class ContextualMarkChecks
         check(outlined[12].r == 255 && outlined[12].a == 255, "Context: high-contrast outline preserves opaque glyph");
         check(outlined[11].a >= 220 && outlined[11].r < 20 && outlined[0].a == 0,
             "Context: outline adds a dark edge without a background");
-        check(pixels[11].a == 0 && Math.Abs(MarkContextSymbol.CenterOffset(.85f) - 1.045f) < .001f,
+        check(pixels[11].a == 0 && Math.Abs(MarkContextLayout.CenterOffset(.85f) - 1.045f) < .001f,
             "Context: source untouched and larger symbols clear the Mark");
         var clock = new SorceryActivityTracker();
         check(!clock.IsActive(0, 60, false), "Context: initially dormant");
