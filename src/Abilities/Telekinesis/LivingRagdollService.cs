@@ -28,6 +28,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private Vector3 initialRoot;
 
         private bool observer;
+        private long observedOwner;
         private string operation;
         private float nextFrame, frameAt;
         private int frameSequence;
@@ -192,7 +193,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return anchor != null;
         }
 
-        internal static LivingRagdollService Observe(Character target, TelekinesisNetworkManager network, string id, LivingRagdollFrame frame)
+        internal static LivingRagdollService Observe(Character target, TelekinesisNetworkManager network, string id, long owner, LivingRagdollFrame frame)
         {
             LivingRagdollService candidate = null;
             try
@@ -206,7 +207,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (!prefab) return null;
                 candidate = target.gameObject.AddComponent<LivingRagdollService>();
                 candidate.target = target; candidate.view = view; candidate.network = network;
-                candidate.observer = true; candidate.operation = id;
+                candidate.observer = true; candidate.operation = id; candidate.observedOwner = owner;
                 if (!candidate.BuildProxy(prefab) || candidate.limbs.Length != frame.Positions.Length)
                 { candidate.Finish(); return null; }
                 foreach (var collider in candidate.puppet.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
@@ -219,6 +220,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 candidate.started = true;
                 candidate.AcceptPose(frame, true);
                 candidate.HideOriginal();
+                network.Log.LogInfo("[LivingRagdoll] observer started " + id + "; owner=" + owner + "; limbs=" + candidate.limbs.Length);
                 return candidate;
             }
             catch (Exception error)
@@ -257,7 +259,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if (!observer || !Active) return;
             if (!WorldReady(network) || !target || target.IsDead() || !view || !view.IsValid()
-                || view.IsOwner() || Time.realtimeSinceStartup >= deadline)
+                || view.IsOwner() || view.GetZDO().GetOwner() != observedOwner
+                || !network.Config.ExperimentalLivingRagdoll.Value || Time.realtimeSinceStartup >= deadline)
             { Finish(); return; }
             RenderPose(Mathf.Clamp01((Time.realtimeSinceStartup - frameAt) / LivingRagdollRules.FrameInterval));
         }

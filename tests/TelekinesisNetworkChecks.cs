@@ -6,6 +6,26 @@ internal static class TelekinesisNetworkChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        var positions = new[] { Vector3.zero, new Vector3(1, .5f, 0), new Vector3(-1, 0, 0) };
+        var rotations = new[] { Quaternion.identity, Quaternion.identity, Quaternion.identity };
+        var frame = new LivingRagdollFrame(1, new Vector3(10, 2, -3), positions, rotations);
+        check(frame.Valid(), "Living ragdoll valid bounded pose");
+        var packet = new ZPackage();
+        frame.Write(packet); packet.SetPos(0);
+        var decoded = LivingRagdollFrame.Read(packet);
+        check(decoded != null && decoded.Sequence == 1 && decoded.Positions.Length == 3
+            && Near(decoded.Root.x, 10) && Near(decoded.Positions[1].y, .5f)
+            && Near(decoded.Rotations[2].w, 1), "Living ragdoll pose packet round trip");
+        var oversized = new ZPackage();
+        oversized.Write(1); oversized.Write(Vector3.zero); oversized.Write(41); oversized.SetPos(0);
+        check(LivingRagdollFrame.Read(oversized) == null, "Living ragdoll refuses oversized pose before allocation");
+        var truncated = new ZPackage();
+        truncated.Write(1); truncated.Write(Vector3.zero); truncated.Write(3); truncated.SetPos(0);
+        check(LivingRagdollFrame.Read(truncated) == null, "Living ragdoll rejects truncated payload");
+        positions[0] = new Vector3(10, 0, 0);
+        check(!frame.Valid(), "Living ragdoll rejects out-of-range limb offset");
+        positions[0] = Vector3.zero; rotations[0] = new Quaternion(float.NaN, 0, 0, 1);
+        check(!frame.Valid(), "Living ragdoll rejects nonfinite rotation");
         var state = new TelekinesisNetworkState();
         check(state.Phase == TelekinesisPhase.Requesting && !state.Finished, "Network reservation starts without a physics grant");
         check(!state.AcceptImpact(1) && !state.Transition(TelekinesisPhase.Launched), "Unconfirmed capture cannot launch or deal damage");

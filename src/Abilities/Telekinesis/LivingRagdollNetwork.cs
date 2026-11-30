@@ -31,6 +31,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var zdo = ZDOMan.instance.GetZDO(target);
             if (zdo == null || !zdo.IsValid() || zdo.GetOwner() != owner) return;
             sessions.Add(id, new Session { Target = target, Owner = owner, Started = Now, LastFrame = Now });
+            network.Log.LogInfo("[LivingRagdoll] server authorized " + id + "; owner=" + owner);
         }
         internal void TrackOwner(string id, LivingRagdollService service) => owners[id] = service;
 
@@ -78,7 +79,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // so re-entering range can resume the same short session.
             foreach (var observer in nearby)
             {
-                session.Observers.Add(observer);
+                if (session.Observers.Add(observer))
+                    network.Log.LogInfo("[LivingRagdoll] server relaying " + id + "; observer=" + observer);
                 network.Send(observer, TelekinesisMessage.LivingRagdollFrame, id, q =>
                 { q.Write(session.Target); q.Write(session.Owner); frame.Write(q); }, true);
             }
@@ -91,6 +93,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if (!sessions.TryGetValue(id, out var session)) return;
             sessions.Remove(id);
+            network.Log.LogInfo("[LivingRagdoll] server closed " + id + "; lastSequence=" + session.Sequence + "; observers=" + session.Observers.Count);
             if (!network.Ready) return;
             foreach (var observer in session.Observers)
                 if (observer == ZNet.GetUID() || ZNet.instance.GetPeer(observer) != null)
@@ -115,7 +118,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 return;
             }
             if (observers.Count >= 128) return;
-            var created = LivingRagdollService.Observe(target, network, id, frame);
+            var created = LivingRagdollService.Observe(target, network, id, owner, frame);
             if (created) observers[id] = created;
         }
         internal void ReceiveEnd(string id)
