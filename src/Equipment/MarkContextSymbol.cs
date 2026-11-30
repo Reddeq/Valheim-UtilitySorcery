@@ -2,29 +2,37 @@ using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Equipment
 {
+    internal enum MarkContextSlot { Primary, Alternative, Hold }
+
     // Pure layout math, independently testable without initializing Unity shader IDs.
     internal static class MarkContextLayout
     {
         internal static float CenterOffset(float size) => .5f + size * .5f + .12f;
+        internal static Vector3 Position(MarkContextSlot slot, float size)
+        {
+            var offset = CenterOffset(size);
+            if (slot == MarkContextSlot.Hold) return new Vector3(-offset, 0f, 0f);
+            return new Vector3(0f, slot == MarkContextSlot.Alternative ? -offset : offset, 0f);
+        }
     }
 
-    // Two instances per local mark; shared material, cached textures, reusable property blocks.
+    // Three instances per local mark; shared material, cached textures, reusable property blocks.
     internal sealed class MarkContextSymbol
     {
         private static readonly int TextureId = Shader.PropertyToID("_MainTex");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private readonly Renderer renderer;
         private readonly MarkRuneManager runes;
-        private readonly float direction;
+        private readonly MarkContextSlot slot;
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         private string requested, shown;
         private Texture2D texture;
         private float since, alpha;
 
-        internal MarkContextSymbol(Renderer renderer, MarkRuneManager runes)
+        internal MarkContextSymbol(Renderer renderer, MarkRuneManager runes, MarkContextSlot slot)
         {
             this.renderer = renderer; this.runes = runes;
-            direction = renderer.transform.localPosition.y < 0f ? -1f : 1f;
+            this.slot = slot;
             renderer.enabled = false;
         }
 
@@ -48,7 +56,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             if (!renderer.enabled) return;
             var size = config.ContextSize.Value;
             renderer.transform.localScale = Vector3.one * size;
-            renderer.transform.localPosition = new Vector3(0f, direction * MarkContextLayout.CenterOffset(size), 0f);
+            renderer.transform.localPosition = MarkContextLayout.Position(slot, size);
             block.SetColor(ColorId, new Color(.94f, .98f, 1f, alpha * config.ContextOpacity.Value));
             renderer.SetPropertyBlock(block);
         }
