@@ -179,6 +179,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
             var hips = Find(candidates, "hips", "pelvis", "hip", "rootpelvis", "hipbone", "pelvis1", "pelvisbone");
             var head = Find(candidates, "head", "head1", "headbone", "head01", "skull");
+            // Targeted overrides observed in the P4 catalogue. They still
+            // have to pass native ancestry, size and scale checks.
+            bool frostTroll = source.name == "TrollFrost";
+            bool wraith = source.name == "Wraith";
+            bool valkyrie = source.name == "FallenValkyrie";
+            bool barka = source.name == "Barka";
+            bool ulv = source.name == "Ulv";
+            bool morgen = source.name == "Morgen" || source.name == "Morgen_NonSleeping";
+            bool writhan = source.name == "Writhan";
+            if (!hips && frostTroll) hips = Find(candidates, "spine0");
+            if (!hips && wraith) hips = Find(candidates, "spine1");
             var upperArms = new Transform[2]; var lowerArms = new Transform[2];
             var hands = new Transform[2]; var upperLegs = new Transform[2];
             var lowerLegs = new Transform[2]; var feet = new Transform[2];
@@ -186,11 +197,22 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 bool left = side == 0;
                 upperArms[side] = Side(candidates, left, "upperarm", "uparm", "armupper", "arm", "humerus", "upperarm01");
-                lowerArms[side] = Side(candidates, left, "forearm", "lowerarm", "armlower", "elbow", "forearm01");
+                lowerArms[side] = Side(candidates, left, "forearm", "lowerarm", "armlower", "elbow", "forearm01", "underarm");
                 hands[side] = Side(candidates, left, "hand", "wrist");
                 upperLegs[side] = Side(candidates, left, "thigh", "upleg", "upperleg", "legupper", "femur", "thigh01");
                 lowerLegs[side] = Side(candidates, left, "calf", "shin", "lowerleg", "leglower", "leg", "knee", "tibia", "calf01");
                 feet[side] = Side(candidates, left, "foot", "ankle");
+                if (barka && !lowerArms[side])
+                    lowerArms[side] = Side(candidates, left, "lowerarma");
+                if (ulv && !lowerLegs[side])
+                    lowerLegs[side] = Side(candidates, left, "midleg", "lowleg");
+                if (wraith || valkyrie)
+                {
+                    if (!upperArms[side]) upperArms[side] = Side(candidates, left, valkyrie ? "arm0" : "arm1");
+                    if (!lowerArms[side]) lowerArms[side] = Side(candidates, left, valkyrie ? "arm1" : "arm2");
+                    if (!upperLegs[side]) upperLegs[side] = Side(candidates, left, valkyrie ? "leg0" : "leg1");
+                    if (!lowerLegs[side]) lowerLegs[side] = Side(candidates, left, valkyrie ? "leg1" : "leg2");
+                }
             }
             // Try torso aliases, but insist that head and both upper arms
             // descend from the selected torso in the actual native hierarchy.
@@ -198,11 +220,22 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             foreach (var name in new[] { "upperchest", "chest", "spine3", "spine03", "spine2", "spine02", "spine1", "spine01", "spine", "torso", "body" })
             {
                 var node = Find(candidates, name);
-                if (Descends(node, hips) && Descends(head, node)
+                if (Descends(node, hips) && (morgen && !head || Descends(head, node))
                     && Descends(upperArms[0], node) && Descends(upperArms[1], node))
                 { chest = node; break; }
             }
-            if (!hips || !chest || !head)
+            // Some stylized rigs branch their shoulders directly from the
+            // pelvis rather than chest. Accept that only for named variants,
+            // and keep both arm chains within the pelvis hierarchy.
+            if (!chest && (writhan || wraith || frostTroll || valkyrie || morgen))
+                foreach (var name in new[] { "chest", "spine3", "spine2", "spine1", "spine" })
+                {
+                    var node = Find(candidates, name);
+                    if (Descends(node, hips) && (morgen && !head || Descends(head, node))
+                        && Descends(upperArms[0], hips) && Descends(upperArms[1], hips))
+                    { chest = node; break; }
+                }
+            if (!hips || !chest || (!head && !morgen))
             { reason = "hips/chest/head mapping failed; bones=" + Describe(candidates); return false; }
             for (int side = 0; side < 2; side++)
                 if (!Descends(lowerArms[side], upperArms[side]) || !Descends(upperLegs[side], hips)
@@ -213,14 +246,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 var up = root.up;
                 float torsoRise = Vector3.Dot(chest.position - hips.position, up);
-                float headRise = Vector3.Dot(head.position - chest.position, up);
+                // Morgen has a mouth in the torso, not an independent head.
+                // Keep the jaws animated/attached to the chest, not a fake head body.
+                float headRise = head ? Vector3.Dot(head.position - chest.position, up) : torsoRise;
                 float leftDrop = Vector3.Dot(hips.position - lowerLegs[0].position, up);
                 float rightDrop = Vector3.Dot(hips.position - lowerLegs[1].position, up);
                 var shoulders = upperArms[0].position - upperArms[1].position;
                 var hipJoints = upperLegs[0].position - upperLegs[1].position;
                 if (!UprightShape(torsoRise, headRise, leftDrop, rightDrop,
                     Vector3.ProjectOnPlane(shoulders, up).magnitude, Vector3.ProjectOnPlane(hipJoints, up).magnitude))
-                { reason = "authored geometry is not an upright humanoid; bones=" + Describe(candidates); return false; }
+                { reason = "authored geometry is not an upright humanoid; torsoRise=" + torsoRise
+                    + "; headRise=" + headRise + "; leftDrop=" + leftDrop + "; rightDrop=" + rightDrop
+                    + "; shoulderSpan=" + Vector3.ProjectOnPlane(shoulders, up).magnitude
+                    + "; hipSpan=" + Vector3.ProjectOnPlane(hipJoints, up).magnitude
+                    + "; bones=" + Describe(candidates); return false; }
                 // Require both arm chains to be independent and both leg chains
                 // to be independent, not two aliases for one branch.
                 if (Descends(upperArms[0], upperArms[1]) || Descends(upperArms[1], upperArms[0])
@@ -229,8 +268,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 { reason = "ambiguous humanoid limb topology"; return false; }
             }
             plan.Segments.Add(new Segment { Bone = hips, End = chest, Mass = 4, Width = .32f, Swing = 20 });
-            plan.Segments.Add(new Segment { Bone = chest, End = head, Mass = 3, Width = .29f, Swing = 25 });
-            plan.Segments.Add(new Segment { Bone = head, Mass = 1, Width = .25f, Swing = 30, Head = true });
+            plan.Segments.Add(new Segment { Bone = chest, End = head, Mass = head ? 3 : 4, Width = head ? .29f : .45f, Swing = 25 });
+            if (head) plan.Segments.Add(new Segment { Bone = head, Mass = 1, Width = .25f, Swing = 30, Head = true });
             for (int side = 0; side < 2; side++)
             {
                 plan.Segments.Add(new Segment { Bone = upperArms[side], End = lowerArms[side], Mass = .9f, Width = .16f, Swing = 55 });
@@ -242,7 +281,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             foreach (var segment in plan.Segments)
             {
                 if (!segment.Bone || !bodySet.Add(segment.Bone) || !UniformScale(segment.Bone))
-                { reason = "duplicate body or unsupported bone scale"; return false; }
+                { reason = "duplicate body or unsupported bone scale: " + (segment.Bone ? segment.Bone.name : "<missing>"); return false; }
                 var offset = segment.Bone.position - root.position;
                 if (!TelekinesisThrowMath.Finite(offset)) { reason = "nonfinite bone"; return false; }
                 plan.Extent = Mathf.Max(plan.Extent, offset.magnitude);
@@ -256,7 +295,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 { reason = "disconnected physical bone"; return false; }
                 var delta = SegmentDelta(segment);
                 if (!TelekinesisThrowMath.Finite(delta) || delta.magnitude < .025f || delta.magnitude > 3f)
-                { reason = "invalid segment length: " + segment.Bone.name; return false; }
+                { reason = "invalid segment length: " + segment.Bone.name + "; metres=" + delta.magnitude; return false; }
             }
             if (plan.Extent > 8f) { reason = "humanoid extent too large"; return false; }
             // Stable prefab preorder, including parents and mesh transforms.

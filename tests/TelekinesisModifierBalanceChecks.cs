@@ -86,7 +86,11 @@ internal static class TelekinesisModifierBalanceChecks
             "Procedural discovery rejects extra appendages and invalid upright geometry");
         check(ProceduralRagdollBuilder.BoneKey("mixamorig:LeftForeArm") == "leftforearm"
             && ProceduralRagdollBuilder.BoneKey("Bip01 L Thigh") == "lthigh"
-            && ProceduralRagdollBuilder.BoneKey("upper_arm.L") == "upperarml",
+            && ProceduralRagdollBuilder.BoneKey("upper_arm.L") == "upperarml"
+            && ProceduralRagdollBuilder.BoneKey("Underarm.l") == "underarml"
+            && ProceduralRagdollBuilder.BoneKey("Rightmidleg") == "rightmidleg"
+            && ProceduralRagdollBuilder.BoneKey("r.lowerarm_A") == "rlowerarma"
+            && ProceduralRagdollBuilder.BoneKey("l_arm0") == "larm0",
             "Procedural humanoid names normalize namespaces, common rig prefixes and separators");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
