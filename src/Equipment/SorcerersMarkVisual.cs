@@ -38,6 +38,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         private AbilityContextPreview contextPreview;
         private string contextAbility;
         private float nextContext, contextBrightness = 1f;
+        private float contextBrightnessFrom = 1f, contextBrightnessTarget = 1f, contextBrightnessStart;
         private bool contextFailed;
         internal void InitializeContext(MarkRuneManager runes)
         {
@@ -75,11 +76,22 @@ namespace ReddeqsUtilitySorcery.Equipment
             // A held ability may have a nonzero reaction weight for its entire lifetime.
             // Only a short flash/error suppresses the symbols; sustained use must show suspension.
             var transient = state?.HasTransient(Time.time) == true;
-            primaryContext.Render(contextPreview.Primary, reactionConfig, allowed && !transient);
-            alternativeContext.Render(contextPreview.Alternative, reactionConfig, allowed && !transient);
+            // Losing activity requests a normal fade-out rather than abruptly hiding the slots.
+            // Hidden marks, disable, and explicit error/flash still hide immediately.
+            var canRender = !contextFailed && visible && owner == Player.m_localPlayer
+                && reactionConfig.ContextEnabled.Value && !transient;
+            primaryContext.Render(contextPreview.Primary, reactionConfig, canRender);
+            alternativeContext.Render(contextPreview.Alternative, reactionConfig, canRender);
             var target = !allowed ? 1f : contextPreview.Active ? reactionConfig.ActiveBrightness.Value
                 : contextPreview.Ready ? reactionConfig.ReadyBrightness.Value : 1f;
-            contextBrightness = Mathf.MoveTowards(contextBrightness, target, Time.unscaledDeltaTime / reactionConfig.ContextFade.Value * 2f);
+            if (contextBrightnessTarget != target)
+            {
+                contextBrightnessFrom = contextBrightness;
+                contextBrightnessTarget = target;
+                contextBrightnessStart = Time.unscaledTime;
+            }
+            contextBrightness = Mathf.Lerp(contextBrightnessFrom, contextBrightnessTarget,
+                Mathf.Clamp01((Time.unscaledTime - contextBrightnessStart) / reactionConfig.ContextFade.Value));
             return transient ? 1f : contextBrightness;
         }
         internal void SetVisible(bool value)

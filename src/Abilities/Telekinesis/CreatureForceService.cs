@@ -123,14 +123,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return AbilityResult.Succeeded();
         }
 
-        internal bool Preview(Player player, bool pull, out bool consumesGesture)
+        internal void PreviewBoth(Player player, out bool push, out bool pull, out bool consumesGesture)
         {
-            consumesGesture = false;
-            if (!network.Ready || !network.Config.Enabled.Value || !AbilityBalanceRuntime.CreatureForceAvailable(player, Modifier(pull))) return false;
+            push = pull = consumesGesture = false;
+            if (!network.Ready || !network.Config.Enabled.Value) return;
+            var pushEnabled = AbilityBalanceRuntime.CreatureForceAvailable(player, Modifier(false));
+            var pullEnabled = AbilityBalanceRuntime.CreatureForceAvailable(player, Modifier(true));
+            if (!pushEnabled && !pullEnabled) return;
             var target = AimTarget(player, out _);
-            consumesGesture = target != null;
-            return target && CheckTarget(player, target, pull, out _).Success
-                && ConcentrationService.Current?.CanSpend(player, AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, Modifier(pull)).Cost) == true;
+            if (!target) return;
+            consumesGesture = pushEnabled;
+            if (pushEnabled) push = CheckTarget(player, target, false, out _).Success
+                && ConcentrationService.Current?.CanSpend(player, AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, Modifier(false)).Cost) == true;
+            if (pullEnabled) pull = CheckTarget(player, target, true, out _).Success
+                && ConcentrationService.Current?.CanSpend(player, AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, Modifier(true)).Cost) == true;
         }
 
         private static bool Fail(Player player, AbilityFailure failure)

@@ -15,9 +15,24 @@ namespace ReddeqsUtilitySorcery.Abilities
 
     // Only read-only predicates and the same targeting/gesture rules as execution.
     // Preview is advisory: authority and all costs are rechecked on actual use.
-    internal static class AbilityContextPreviewService
+    internal sealed class AbilityContextPreviewService
     {
-        internal static AbilityContextPreview Resolve(Player player, IUtilityAbility ability, IAbilitySession session, bool ready)
+        private float nextQuick;
+        private bool quickReady;
+        // Nearby-world search is more expensive than a crosshair check. Sample at
+        // most five times per second while its actual hold route is available.
+        private bool QuickReady(Player player, QuickThrowService quick)
+        {
+            if (Time.unscaledTime >= nextQuick)
+            {
+                nextQuick = Time.unscaledTime + .2f;
+                quickReady = quick.CanPreview(player);
+            }
+            return quickReady;
+        }
+        internal void Reset() { nextQuick = 0f; quickReady = false; }
+
+        internal AbilityContextPreview Resolve(Player player, IUtilityAbility ability, IAbilitySession session, bool ready)
         {
             if (ability is TelekinesisAbility telekinesis)
             {
@@ -32,20 +47,23 @@ namespace ReddeqsUtilitySorcery.Abilities
                 bool creature = false;
                 if (session == null)
                 {
-                    if (network.CreatureForce.Preview(player, false, out creature)) primary = ModifierIds.Push;
-                    if (network.CreatureForce.Preview(player, true, out _)) alternative = ModifierIds.Pull;
+                    network.CreatureForce.PreviewBoth(player, out var push, out var pull, out creature);
+                    if (push) primary = ModifierIds.Push;
+                    if (pull) alternative = ModifierIds.Pull;
                 }
                 var hold = SuspensionRules.HoldAction(suspendAvailable, held != null, session != null,
                     suspendAvailable && session == null && suspension.HasAimed(player), quick?.Available(player) == true);
+                if (primary != null || creature || hold != SuspensionHoldAction.QuickThrow) Reset();
                 if (primary == null && !creature)
                 {
                     if (hold == SuspensionHoldAction.Suspend && held.CanPreviewSuspend()) primary = ModifierIds.Suspension;
                     else if (hold == SuspensionHoldAction.Release) primary = ModifierIds.Suspension;
-                    else if (hold == SuspensionHoldAction.QuickThrow && quick.CanPreview(player)) primary = ModifierIds.QuickThrow;
+                    else if (hold == SuspensionHoldAction.QuickThrow && QuickReady(player, quick)) primary = ModifierIds.QuickThrow;
                 }
                 return new AbilityContextPreview(session == null && ready && !creature && telekinesis.PreviewTarget(player, out _).Success,
                     session != null, primary, alternative);
             }
+            Reset();
             if (ability is ShiftAbility shift)
             {
                 if (session != null) return new AbilityContextPreview(false, true);

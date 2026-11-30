@@ -26,20 +26,23 @@ namespace ReddeqsUtilitySorcery.Abilities
         private SorceryPersistence progression;
         private IAbilitySession session;
         private readonly SorceryActivityTracker contextActivity = new SorceryActivityTracker();
+        private readonly AbilityContextPreviewService contextPreview = new AbilityContextPreviewService();
         internal void NoteContextActivity() => contextActivity.Touch(Time.unscaledTime);
         internal bool ContextActivityAvailable(float duration)
         {
             if (!player || player != Player.m_localPlayer || player.IsDead() || !PlayerAuthority.IsWorldReady)
-            { contextActivity.Reset(); return false; }
+            { contextActivity.Reset(); contextPreview.Reset(); return false; }
             var active = contextActivity.IsActive(Time.unscaledTime, duration, session != null);
-            return active && ValidatePlayer().Success && awakening.IsAwakened(player)
+            var allowed = active && ValidatePlayer().Success && awakening.IsAwakened(player)
                 && Input.SorceryInput.AllowsGameplayInput && Application.isFocused && !player.IsSitting()
                 && !player.InAttack();
+            if (!allowed) contextPreview.Reset();
+            return allowed;
         }
         internal AbilityContextPreview PreviewContext()
         {
             if (registry == null || string.IsNullOrEmpty(SelectedAbilityId) || !registry.TryGet(SelectedAbilityId, out var ability)) return default;
-            return AbilityContextPreviewService.Resolve(player, ability, session, cooldowns.IsReady(SelectedAbilityId, Time.time));
+            return contextPreview.Resolve(player, ability, session, cooldowns.IsReady(SelectedAbilityId, Time.time));
         }
         private bool commitOffensiveAim;
         internal bool HasSession => session != null;
@@ -298,7 +301,9 @@ namespace ReddeqsUtilitySorcery.Abilities
 
         private void OnSelectionChanged(Player changed)
         {
-            if (changed == player && session != null && session.AbilityId != SelectedAbilityId) EndSession();
+            if (changed != player) return;
+            contextPreview.Reset();
+            if (session != null && session.AbilityId != SelectedAbilityId) EndSession();
         }
 
         private void FixedUpdate()
@@ -335,7 +340,7 @@ namespace ReddeqsUtilitySorcery.Abilities
             catch (Exception exception) { logger?.LogError("Ability session cleanup failed: " + exception); }
         }
 
-        private void OnDisable() { EndSession(); contextActivity.Reset(); }
+        private void OnDisable() { EndSession(); contextActivity.Reset(); contextPreview.Reset(); }
 
         private void OnDestroy()
         {
