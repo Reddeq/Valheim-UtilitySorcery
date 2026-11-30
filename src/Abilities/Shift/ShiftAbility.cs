@@ -55,7 +55,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             var player = context.Player;
             var range = AbilityBalanceRuntime.Get(player, AbilityIds.Shift).Range;
             var allowAir = progression.AllowsAirShift(player);
-            var vertical = VerticalShiftRules.Enabled(allowAir, ZInput.GetButton("Crouch") || ZInput.GetButton("JoyCrouch"));
+            if (context.VerticalShiftRequested == true && !allowAir) return AbilityResult.Failed(AbilityFailure.Rejected);
+            var vertical = VerticalShiftRules.Enabled(allowAir,
+                context.VerticalShiftRequested ?? (ZInput.GetButton("Crouch") || ZInput.GetButton("JoyCrouch")));
             var height = vertical ? AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.AirShift).VerticalHeight : 0;
             var target = ShiftTargetResult.Failed(ShiftFailure.NoSurface);
             Quaternion? facing = null;

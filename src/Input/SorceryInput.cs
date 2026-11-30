@@ -44,10 +44,11 @@ namespace ReddeqsUtilitySorcery.Input
         private static SorceryInput current;
         private readonly AbilityHoldGesture gesture = new AbilityHoldGesture();
         private readonly AbilityHoldGesture shiftGesture = new AbilityHoldGesture();
+        private readonly GamepadAbilityGesture gamepadGesture = new GamepadAbilityGesture();
         private string gestureAbility;
         private KeyboardShortcut gestureShortcut;
         private IAbilitySession gestureSession;
-        private bool gestureUsesSuspension;
+        private bool gestureUsesSuspension, gestureGamepad, shiftGestureGamepad, gestureWaitsForAlternativeOnly;
         internal static bool AllowsGameplayInput => current && current.attachedPlayer && current.controller
             && PlayerAuthority.IsLocalOwner(current.attachedPlayer) && PlayerAuthority.IsWorldReady
             && ZInput.instance != null && Hud.instance && GameCamera.instance && !SorceryUI.GameplayBlocked && !OdinRitual.BlocksInput
@@ -55,6 +56,17 @@ namespace ReddeqsUtilitySorcery.Input
             && TakeInput(InputManager.Instance, current.useButton);
         internal static bool CapturesScroll => AllowsGameplayInput && current.controller.CapturesScroll;
         internal static bool CapturesInteraction => AllowsGameplayInput && (OdinAwakeningEncounter.CapturesInteraction(current.attachedPlayer) || Anomalies.AnomalyManager.CapturesInteraction(current.attachedPlayer) || current.controller.CapturesInteraction);
+        internal static GamepadAbilityButton SampleGamepad()
+        {
+            var input = ZInput.instance;
+            if (!current || input == null) return GamepadAbilityButton.None;
+            var held = GamepadAbilityInput.ReadHeld(input);
+            var block = GamepadAbilityInput.IsHeld(input, GamepadAbilityInput.Block);
+            var enabled = ZInput.IsGamepadActive() && current.AllowsCastGestures(current.attachedPlayer)
+                && !current.attachedPlayer.IsSitting() && !current.HasGestureFrom(gamepad: false);
+            current.gamepadGesture.Sample(held, block, enabled, enabled ? current.controller.SelectedAbilityId : null);
+            return current.gamepadGesture.Captured;
+        }
         internal static void UseInteraction()
         {
             if (!CapturesInteraction) return;
@@ -108,6 +120,8 @@ namespace ReddeqsUtilitySorcery.Input
             }
 
             // Dedicated servers, menus and transitions have no usable local player/HUD.
+            SampleGamepad();
+            if (!gamepadGesture.ModifierHeld) CancelGamepadUse();
             if (OdinRitual.BlocksInput || SorceryUI.GameplayBlocked || !localPlayer || !controller || !PlayerAuthority.IsWorldReady
                 || ZInput.instance == null || !Hud.instance || !GameCamera.instance)
             { gesture.Cancel();controller?.CancelQuickThrow();return; }
@@ -122,17 +136,30 @@ namespace ReddeqsUtilitySorcery.Input
                 return; // A rejected trance attempt must never fall through to casting.
             }
 
-            if (IsGameplayButtonDown(switchButton, config.SwitchAbility.Value))
+            var gamepadCommands = gamepadGesture.TakeCommands();
+            if (IsGameplayButtonDown(switchButton, config.SwitchAbility.Value) || (gamepadCommands & GamepadAbilityButton.Switch) != 0)
             {
+                CancelGamepadUse();
+                gamepadCommands = GamepadAbilityButton.None;
                 gesture.Cancel();controller.CancelQuickThrow();
                 var result = controller.SelectNextAbility();
                 if (debug) logger.LogInfo("[DEBUG] Switch: " + result.Failure + "; selected=" + controller.SelectedAbilityId);
             }
-            var quickInputAllowed=AllowsGameplayInput&&Application.isFocused&&!localPlayer.IsDead()
-                &&!localPlayer.IsTeleporting()&&!localPlayer.InCutscene()&&!localPlayer.IsAttached();
+            var quickInputAllowed = AllowsCastGestures(localPlayer);
             if(!quickInputAllowed){gesture.Cancel();controller.CancelQuickThrow();}
+            if ((gamepadCommands & GamepadAbilityButton.Alternate) != 0 && quickInputAllowed)
+            {
+                CancelGamepadUse();
+                RouteGamepadAlternate();
+                return;
+            }
+            if (HasGestureFrom(gamepad: true)) usePressed = false;
+            else if (usePressed) gamepadGesture.CancelUse(); // Keyboard wins simultaneous fresh use presses.
+            var useGamepad = !usePressed && (gamepadCommands & GamepadAbilityButton.Use) != 0;
+            usePressed |= useGamepad;
             // Route creature casts before the existing tap/hold gesture. Shift+use is exclusive.
-            if (usePressed && quickInputAllowed && !controller.HasSession && controller.TryCreatureForce(
+            // Gamepad creature casts wait for tap/alternate classification instead.
+            if (usePressed && !useGamepad && quickInputAllowed && !controller.HasSession && controller.TryCreatureForce(
                 KeyHeld(KeyCode.LeftShift) || KeyHeld(KeyCode.RightShift)))
             { gesture.Cancel(); gestureSession = null; return; }
             // Offensive Shift aim: tap casts ordinary Shift, hold aims, release commits or
@@ -141,59 +168,74 @@ namespace ReddeqsUtilitySorcery.Input
             if (controller.OffensiveAimActive)
             {
                 if (!quickInputAllowed) controller.CancelOffensiveAim();
-                else if (!KeyHeld(config.UseAbility.Value.MainKey)) controller.ReleaseOffensiveAim();
+                else if (!UseHeld(shiftGestureGamepad)) controller.ReleaseOffensiveAim();
                 usePressed = false;
                 shiftGesture.Reset();
             }
-            else if (quickInputAllowed && controller.OffensiveAimAvailable)
+            else if (quickInputAllowed)
             {
-                if (usePressed)
+                var canAim = controller.OffensiveAimAvailable;
+                var gamepadShift = controller.SelectedAbilityId == AbilityIds.Shift && (useGamepad || shiftGestureGamepad && shiftGesture.Active);
+                if (!canAim && !gamepadShift) shiftGesture.Reset();
+                else if (usePressed)
                 {
-                    shiftGesture.Press(Time.realtimeSinceStartup, controller.OffensiveAimHoldSeconds);
+                    shiftGestureGamepad = useGamepad;
+                    shiftGesture.Press(Time.realtimeSinceStartup, controller.OffensiveAimHoldSeconds, canAim);
                     usePressed = false;
                 }
                 var shiftAction = shiftGesture.Active
-                    ? shiftGesture.Tick(KeyHeld(config.UseAbility.Value.MainKey), GameplayShortcut.ModifiersHeld(config.UseAbility.Value, KeyHeld), Time.realtimeSinceStartup)
+                    ? shiftGesture.Tick(UseHeld(shiftGestureGamepad), UseModifiersHeld(shiftGestureGamepad), Time.realtimeSinceStartup)
                     : AbilityGestureAction.None;
                 if (shiftAction == AbilityGestureAction.Hold)
                 {
+                    if (shiftGestureGamepad) gamepadGesture.CommitHold();
                     controller.StartOffensiveAim();
                     shiftGesture.Reset();
                 }
-                else if (shiftAction == AbilityGestureAction.Tap) usePressed = true;
+                else if (shiftAction == AbilityGestureAction.Tap)
+                {
+                    usePressed = true;
+                    useGamepad = shiftGestureGamepad;
+                }
             }
             else shiftGesture.Reset();
             var quick=Abilities.Telekinesis.QuickThrowService.Current;
             var suspension=Abilities.Telekinesis.SuspensionService.Current;
             var suspensionAvailable=suspension&&suspension.Available(localPlayer);
+            var quickAvailable = quick?.Available(localPlayer) == true;
+            var gamepadTelekinesis = useGamepad && controller.SelectedAbilityId == AbilityIds.Telekinesis;
             if(gesture.Pending&&(gestureAbility!=controller.SelectedAbilityId
-                ||(gestureUsesSuspension?!suspensionAvailable:quick?.Available(localPlayer)!=true)
-                ||!gestureShortcut.Equals(config.UseAbility.Value)||gestureSession!=null&&!ReferenceEquals(gestureSession,controller.ActiveSession)))gesture.Cancel();
-            if(usePressed&&quickInputAllowed&&(suspensionAvailable||quick?.Available(localPlayer)==true))
+                ||(!gestureWaitsForAlternativeOnly&&(gestureUsesSuspension?!suspensionAvailable:!quickAvailable))
+                ||!gestureGamepad&&!gestureShortcut.Equals(config.UseAbility.Value)||gestureSession!=null&&!ReferenceEquals(gestureSession,controller.ActiveSession)))gesture.Cancel();
+            if(usePressed&&quickInputAllowed&&(suspensionAvailable||quickAvailable||gamepadTelekinesis))
             {
                 gestureAbility=controller.SelectedAbilityId;gestureShortcut=config.UseAbility.Value;
+                gestureGamepad = useGamepad;
+                gestureWaitsForAlternativeOnly = !suspensionAvailable && !quickAvailable;
                 gestureSession=controller.ActiveSession;
                 gestureUsesSuspension=suspensionAvailable&&(controller.ActiveSession is Abilities.Telekinesis.TelekinesisSession
-                    ||suspension.HasAimed(localPlayer)||quick?.Available(localPlayer)!=true);
-                gesture.Press(Time.realtimeSinceStartup,gestureUsesSuspension?suspension.Config.ActivationHoldSeconds.Value:quick.Config.HoldThreshold.Value,
-                    suspensionAvailable&&controller.ActiveSession is Abilities.Telekinesis.TelekinesisSession||!controller.HasSession);
+                    ||suspension.HasAimed(localPlayer)||!quickAvailable);
+                gesture.Press(Time.realtimeSinceStartup,gestureUsesSuspension?suspension.Config.ActivationHoldSeconds.Value:quick?.Config.HoldThreshold.Value ?? 0f,
+                    !gestureWaitsForAlternativeOnly && (suspensionAvailable&&controller.ActiveSession is Abilities.Telekinesis.TelekinesisSession||!controller.HasSession));
                 usePressed=false;
             }
-            var action=gesture.Active?gesture.Tick(KeyHeld(config.UseAbility.Value.MainKey),
-                GameplayShortcut.ModifiersHeld(config.UseAbility.Value,KeyHeld),Time.realtimeSinceStartup):AbilityGestureAction.None;
+            var action=gesture.Active?gesture.Tick(UseHeld(gestureGamepad),UseModifiersHeld(gestureGamepad),Time.realtimeSinceStartup):AbilityGestureAction.None;
             if(!gesture.Active)gestureSession=null;
             if(action==AbilityGestureAction.Hold)
             {
+                if (gestureGamepad) gamepadGesture.CommitHold();
                 var holdAction=Abilities.Telekinesis.SuspensionRules.HoldAction(suspensionAvailable,
                     controller.ActiveSession is Abilities.Telekinesis.TelekinesisSession,controller.HasSession,
-                    suspensionAvailable&&!controller.HasSession&&suspension.HasAimed(localPlayer),quick?.Available(localPlayer)==true);
+                    suspensionAvailable&&!controller.HasSession&&suspension.HasAimed(localPlayer),quickAvailable);
                 if(holdAction==Abilities.Telekinesis.SuspensionHoldAction.Suspend)controller.SuspendHeld();
                 else if(holdAction==Abilities.Telekinesis.SuspensionHoldAction.Release)suspension.ReleaseAimed(localPlayer);
                 else if(holdAction==Abilities.Telekinesis.SuspensionHoldAction.QuickThrow)controller.UseQuickThrow();
             }
             if (usePressed||action==AbilityGestureAction.Tap)
             {
-                var result = controller.UseSelectedAbility();
+                var gamepadCast = action == AbilityGestureAction.Tap ? gestureGamepad : useGamepad;
+                if (gamepadCast && quickInputAllowed && !controller.HasSession && controller.TryCreatureForce(false)) return;
+                var result = gamepadCast ? controller.UseGamepadAbility() : controller.UseSelectedAbility();
                 if (!result.Success && config.EnableDebugLogging.Value) logger.LogDebug("Ability rejected: " + result.Failure);
                 if (result.Success && config.EnableDebugLogging.Value)
                     logger.LogDebug("[DEBUG] Cast player=" + localPlayer.GetZDOID()
@@ -215,8 +257,35 @@ namespace ReddeqsUtilitySorcery.Input
         private static bool IsGameplayButtonDown(ButtonConfig button, KeyboardShortcut shortcut) =>
             GameplayShortcut.IsDown(shortcut, KeyDown, KeyHeld) && TakeInput(InputManager.Instance, button);
 
+        private bool AllowsCastGestures(Player player) => AllowsGameplayInput && Application.isFocused && !player.IsDead()
+            && !player.IsTeleporting() && !player.InCutscene() && !player.IsAttached();
+
+        private bool HasGestureFrom(bool gamepad) => gesture.Active && gestureGamepad == gamepad
+            || (shiftGesture.Active || controller.OffensiveAimActive) && shiftGestureGamepad == gamepad;
+
+        private bool UseHeld(bool gamepad) => gamepad ? gamepadGesture.UseHeld : KeyHeld(config.UseAbility.Value.MainKey);
+        private bool UseModifiersHeld(bool gamepad) => gamepad ? gamepadGesture.ModifierHeld
+            : GameplayShortcut.ModifiersHeld(config.UseAbility.Value, KeyHeld);
+
+        private void RouteGamepadAlternate()
+        {
+            if (controller.SelectedAbilityId == AbilityIds.Shift && !controller.HasSession)
+                controller.UseGamepadAbility(verticalShift: true);
+            else if (controller.SelectedAbilityId == AbilityIds.Telekinesis && !controller.HasSession)
+                controller.TryCreatureForce(pull: true);
+        }
+
+        private void CancelGamepadUse()
+        {
+            gamepadGesture.CancelUse();
+            if (gestureGamepad) { gesture.Reset(); gestureSession = null; }
+            if (shiftGestureGamepad) { shiftGesture.Reset(); if (controller) controller.CancelOffensiveAim(); }
+        }
+
         private void DetachController()
         {
+            CancelGamepadUse();
+            gamepadGesture.TakeCommands();
             gesture.Reset();
             gestureSession=null;
             if (controller)
@@ -230,7 +299,8 @@ namespace ReddeqsUtilitySorcery.Input
         }
 
         private void OnDisable() => DetachController();
-        private void OnApplicationFocus(bool focused) { if(!focused){gesture.Cancel();controller?.CancelQuickThrow();} }
+        private void OnApplicationFocus(bool focused)
+        { if (!focused) { CancelGamepadUse(); gamepadGesture.TakeCommands(); gesture.Cancel(); controller?.CancelQuickThrow(); } }
         private void OnDestroy() { if (current == this) current = null; }
     }
 }

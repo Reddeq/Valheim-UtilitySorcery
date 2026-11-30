@@ -14,6 +14,7 @@ namespace ReddeqsUtilitySorcery.Abilities
         internal bool PreparedOffensive { get; set; }
         // Set only by the aim-release commit; a plain tap never forces offensive targeting.
         internal bool OffensiveAimCommit { get; set; }
+        internal bool? VerticalShiftRequested { get; set; } // Null retains the legacy crouch binding.
         internal float RefundedConcentration { get; set; }
         internal Action<IAbilitySession> StartSession { get; set; }
 

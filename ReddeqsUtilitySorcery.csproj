@@ -150,6 +150,10 @@
       <HintPath>$(ValheimManagedPath)/UnityEngine.InputLegacyModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Unity.InputSystem">
+      <HintPath>$(ValheimManagedPath)/Unity.InputSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
   <Target Name="ValidateGameReferences" BeforeTargets="ResolveReferences">
     <Error Condition="!Exists('$(ValheimManagedPath)/assembly_valheim.dll')" Text="VALHEIM_INSTALL is not set or Valheim assemblies were not found. Set VALHEIM_INSTALL to the Valheim root (legacy ValheimManagedPath is also supported)." />

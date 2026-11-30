@@ -1,6 +1,7 @@
 # Push / Pull — initial implementation
 
 - Push: G over hostile creature, 8 concentration, up to 6 m. Pull: Shift+G, 10 concentration, up to 12 m and stops 2 m away. Native skill discount exactly once. Range 22 m; mass multiplier min(1,sqrt(10/mass)); invalid mass denied. No direct damage.
+- Gamepad: hold Block and tap Square (Xbox X) to push an aimed hostile creature or use ordinary Telekinesis. While Square is still down and before a hold gesture starts, press Cross (Xbox A) instead to pull. Pull never falls back to ordinary use and requires no active session.
 - Selected Telekinesis and independently enabled modifier required. Existing item/hold/session gestures retained. Shared server-side caster cooldown 3 s, target immunity 8 s (all casters), plus owner-side replay and immunity checks. Server validates identity, published modifier state, target prefab/range/aim and ward/dream permission; owner verifies live target and LOS before effects. Boss faction, players, tame/friendly mobs excluded.
 - Owner uses native stagger for parry-eligible creatures, swept horizontal Rigidbody movement (no transfer of creature ownership). Both modes reuse the shockwave VFX with opposite directions. Unknown icon fallback until dedicated artwork is supplied.
 - Server rejection or explicit owner rejection refunds the one pending payment. Ambiguous timeout after dispatch does not refund: an effect may already have been applied. XP on confirmed result only. No new save fields.

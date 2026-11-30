@@ -185,13 +185,17 @@ namespace ReddeqsUtilitySorcery.Abilities
                 : AbilityResult.Succeeded();
         }
 
-        public AbilityResult UseSelectedAbility()
+        public AbilityResult UseSelectedAbility() => CastSelectedAbility(null);
+
+        internal AbilityResult UseGamepadAbility(bool verticalShift = false) => CastSelectedAbility(verticalShift);
+
+        private AbilityResult CastSelectedAbility(bool? verticalShift)
         {
-            var result = UseSelectedAbilityCore();
+            var result = UseSelectedAbilityCore(verticalShift);
             AbilityEffectEvents.Failure(player, SelectedAbilityId, result);
             return result;
         }
-        private AbilityResult UseSelectedAbilityCore()
+        private AbilityResult UseSelectedAbilityCore(bool? verticalShift)
         {
             var state = ValidatePlayer();
             if (!state.Success) return state;
@@ -215,7 +219,10 @@ namespace ReddeqsUtilitySorcery.Abilities
             {
                 if (!cooldowns.IsReady(SelectedAbilityId, Time.time))
                     return AbilityResult.Failed(AbilityFailure.OnCooldown);
-                var context = new AbilityContext(player, skills, ability.Definition.Id) { StartSession = BeginSession, OffensiveAimCommit = commitOffensiveAim };
+                var context = new AbilityContext(player, skills, ability.Definition.Id)
+                {
+                    StartSession = BeginSession, OffensiveAimCommit = commitOffensiveAim, VerticalShiftRequested = verticalShift
+                };
                 var validation = ability.Validate(context);
                 if (!validation.Success) return validation;
                 var settings = ability is IAbilityCastSettings policy ? policy.GetCastSettings(context) : default;
