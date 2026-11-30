@@ -51,7 +51,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal bool Ready => router != null && epoch != null && ZNet.instance && ZNetScene.instance && isActiveAndEnabled;
         internal long ServerPeer => ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance.GetServerPeer()?.m_uid ?? 0;
 
-        internal void Initialize(TelekinesisConfig config, ManualLogSource log) { Config = config; Log = log; CreatureForce = new CreatureForceService(this); Current = this; }
+        internal void Initialize(TelekinesisConfig config, ManualLogSource log) { Config = config; Log = log; CreatureForce = new CreatureForceService(this); Current = this;
+            log.LogInfo("[LivingRagdoll] experiment v2 loaded; enabled=" + config.ExperimentalLivingRagdoll.Value); }
         private void Update()
         {
             if (Config == null || Time.realtimeSinceStartup < nextTick) return;

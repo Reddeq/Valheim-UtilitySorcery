@@ -223,6 +223,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                             ragdolls.Add(ragdoll);
                         else if (travel > .01f)
                         {
+                            network.Log.LogInfo("[LivingRagdoll] using original creature motion for " + target.gameObject.name);
                             var motion = target.gameObject.AddComponent<CreatureForceMotion>();
                             motion.Begin(target, caster, body, pull, travel, delta.normalized);
                             motions.Add(motion);
