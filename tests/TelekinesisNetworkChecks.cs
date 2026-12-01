@@ -24,6 +24,10 @@ internal static class TelekinesisNetworkChecks
         check(LivingRagdollFrame.Read(truncated) == null, "Living ragdoll rejects truncated payload");
         positions[0] = new Vector3(10, 0, 0);
         check(!frame.Valid() && frame.Valid(12) && !frame.Valid(100), "Living ragdoll rejects out-of-profile limb offset, supports bounded large rigs");
+        check(LivingRagdollRules.MaxProfileOffset==42f && LivingRagdollRules.MaxStandardProfileOffset==18f
+            && LivingRagdollRules.ProfileOffset(30.55f,true)>36f
+            && LivingRagdollRules.ProfileOffset(30.55f,false)==18f,
+            "Wire envelope allows long axial rigs while actual profiles retain their own limits");
         positions[0] = Vector3.zero; rotations[0] = new Quaternion(float.NaN, 0, 0, 1);
         check(!frame.Valid(), "Living ragdoll rejects nonfinite rotation");
         var state = new TelekinesisNetworkState();

@@ -16,7 +16,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             Prefab = prefab; LimbCount = limbs; Source = source; Procedural = procedural;
             Scale = LivingRagdollRules.SizeScale(extent);
-            MaxOffset = 6f * Scale;
+            MaxOffset = LivingRagdollRules.ProfileOffset(extent, procedural?.IsSerpentine == true);
             RecoveryDuration = LivingRagdollRules.RecoverySeconds(Scale);
         }
     }

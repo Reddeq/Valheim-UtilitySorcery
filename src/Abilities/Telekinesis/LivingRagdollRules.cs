@@ -5,7 +5,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     internal static class LivingRagdollRules
     {
         internal const float Duration = 1.5f, RecoveryDuration = .6f, SoftVisualOffset = .65f, StoppedVisualOffset = .35f;
-        internal const float MaxRecoveryDuration = 1f, MaxProfileOffset = 18f;
+        internal const float MaxRecoveryDuration = 1f;
+        internal const float MaxStandardProfileOffset = 18f, MaxSerpentExtent = 36f, MaxProfileOffset = 42f;
+        // The large axial rigs need a larger wire/pose envelope, not a
+        // larger drift scale for their central body or for unrelated NPCs.
+        internal static float ProfileOffset(float extent, bool serpentine)
+        {
+            float standard=6f*SizeScale(extent);
+            if (!serpentine || !TelekinesisBalance.Finite(extent) || extent<0 || extent>MaxSerpentExtent)
+                return standard;
+            return Math.Max(standard, Math.Min(MaxProfileOffset, extent+6f));
+        }
         internal static float SizeScale(float extent) =>
             !TelekinesisBalance.Finite(extent) ? 1f : Math.Max(1f, Math.Min(3f, extent / 2.5f));
         internal static float RecoverySeconds(float scale) =>

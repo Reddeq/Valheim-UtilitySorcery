@@ -74,10 +74,30 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var children=new Dictionary<Transform,List<Transform>>();
             foreach (var node in ordered) children[node]=new List<Transform>();
             Transform axialRoot=null;
+            Transform leechHead=null, leechSpine=null;
+            if (leech)
+            {
+                foreach (var node in ordered)
+                {
+                    var key=ProceduralRagdollBuilder.BoneKey(node.name);
+                    if (key=="head") leechHead=node;
+                    if (key=="spine1") leechSpine=node;
+                }
+                // Observed leech rig: Spine1 and Head are siblings under
+                // the same root. Connect their physical bodies without
+                // reparenting either visual transform.
+                if (!leechHead || !leechSpine || !leechHead.parent
+                    || leechHead.parent!=leechSpine.parent)
+                { reason="unrecognized leech head attachment; bones="+Dump(bones); return false; }
+                float separation=(leechHead.position-leechSpine.position).magnitude;
+                if (!TelekinesisBalance.Finite(separation) || separation>2f)
+                { reason="invalid leech head attachment distance="+separation; return false; }
+            }
             foreach (var node in ordered)
             {
                 var parent=node.parent;
                 while (parent && !selected.Contains(parent)) parent=parent.parent;
+                if (leech && node==leechHead && !parent) parent=leechSpine;
                 parents[node]=parent;
                 if (parent) children[parent].Add(node);
                 else
@@ -107,11 +127,32 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 foreach (var child in next)
                 {
                     float distance=(child.position-node.position).magnitude;
-                    if (!TelekinesisBalance.Finite(distance) || distance<(leech?.008f:.025f) || distance>(leech?2f:5f))
+                    bool siblingHead=leech && node==leechSpine && child==leechHead;
+                    if (!TelekinesisBalance.Finite(distance) || (!siblingHead && distance<(leech?.008f:.025f)) || distance>(leech?2f:5f))
                     { reason="invalid axial link "+node.name+" -> "+child.name+"; metres="+distance+"; bones="+Dump(bones); return false; }
                     if (distance>longest) { longest=distance; end=child; }
                 }
                 var delta=end?end.position-node.position:parent?(node.position-parent.position)*.5f:Vector3.zero;
+                if (leech && node==leechHead)
+                {
+                    // Head and Spine1 may share nearly the same origin.
+                    // Use the real jaw direction where available, or a
+                    // bounded headward vector opposite the first spine link.
+                    Transform jaw=null;
+                    foreach (var bone in bones)
+                        if (bone && bone.parent==node && ProceduralRagdollBuilder.BoneKey(bone.name)=="jaw")
+                        { if (jaw) { jaw=null; break; } jaw=bone; }
+                    if (jaw)
+                    {
+                        var jawDelta=jaw.position-node.position;
+                        if (TelekinesisThrowMath.Finite(jawDelta) && jawDelta.magnitude>=.004f && jawDelta.magnitude<=2f)
+                            delta=jawDelta;
+                    }
+                    if (!TelekinesisThrowMath.Finite(delta) || delta.magnitude<.004f)
+                        foreach (var child in children[leechSpine])
+                            if (child!=leechHead)
+                            { delta=(leechSpine.position-child.position)*.5f; break; }
+                }
                 float length=delta.magnitude;
                 if (!TelekinesisThrowMath.Finite(delta) || length<(leech?.004f:.0125f) || length>(leech?2f:5f))
                 { reason="invalid axial capsule "+node.name+"; metres="+length+"; bones="+Dump(bones); return false; }
@@ -132,7 +173,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     Mass=mass,Width=width,Swing=isMain?20f:head?25f:30f
                 });
             }
-            if (extent>(leech?5f:15f))
+            if (extent>(leech?5f:LivingRagdollRules.MaxSerpentExtent))
             { reason="axial extent exceeds profile limit: "+extent+"; bones="+Dump(bones); return false; }
             plan.Extent=extent;
             plan.IsSerpentine=true;

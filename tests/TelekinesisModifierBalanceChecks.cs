@@ -152,6 +152,12 @@ internal static class TelekinesisModifierBalanceChecks
             && LivingRagdollRules.SwimmingLift(-5,0,-9.81f)==-8f
             && LivingRagdollRules.SwimmingLift(float.NaN,0,-9.81f)==0f,
             "Water support cancels gravity and is finite and bounded");
+        check(LivingRagdollRules.ProfileOffset(30.55f, false)==18f
+            && Math.Abs(LivingRagdollRules.ProfileOffset(30.55f,true)-36.55f)<.001f
+            && LivingRagdollRules.ProfileOffset(36f,true)==42f
+            && LivingRagdollRules.ProfileOffset(40f,true)==18f
+            && LivingRagdollRules.ProfileOffset(2f,false)==6f,
+            "Only validated long serpentine profiles receive expanded pose bounds");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");
