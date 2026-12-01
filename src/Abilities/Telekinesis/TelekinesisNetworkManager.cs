@@ -52,7 +52,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal long ServerPeer => ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance.GetServerPeer()?.m_uid ?? 0;
 
         internal void Initialize(TelekinesisConfig config, ManualLogSource log) { Config = config; Log = log; CreatureForce = new CreatureForceService(this); Current = this;
-            log.LogInfo("[LivingRagdoll] experiment p7 soft body rigs loaded; enabled=" + config.ExperimentalLivingRagdoll.Value); }
+            log.LogInfo("[LivingRagdoll] experiment p7.1 soft body ground support loaded; enabled=" + config.ExperimentalLivingRagdoll.Value); }
         private void Update()
         {
             if (Config == null || Time.realtimeSinceStartup < nextTick) return;

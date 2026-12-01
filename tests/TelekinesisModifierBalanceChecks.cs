@@ -175,6 +175,10 @@ internal static class TelekinesisModifierBalanceChecks
             && SoftBodyRagdollPlanner.ValidShape(squashed,UnityEngine.Vector3.one)
             && !SoftBodyRagdollPlanner.ValidShape(UnityEngine.Vector3.one*2f,UnityEngine.Vector3.one),
             "Visual squash is bounded and approximately volume preserving");
+        check(Math.Abs(SoftBodyRagdollPlanner.SupportRadius(new UnityEngine.Vector3(.8f,.3f,.6f))-.8f)<.001f
+            && SoftBodyRagdollPlanner.SupportRadius(UnityEngine.Vector3.zero)==0f
+            && SoftBodyRagdollPlanner.SupportRadius(new UnityEngine.Vector3(float.NaN,1f,1f))==0f,
+            "Blob sphere supports its widest axis during tumbling");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");

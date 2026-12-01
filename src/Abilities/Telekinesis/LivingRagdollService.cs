@@ -31,6 +31,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private bool Serpentine => Profile?.Procedural?.IsSerpentine == true;
         private bool SoftBody => Profile?.Procedural?.IsSoftBody == true;
         private SoftBodyImpact softImpact;
+        private SphereCollider softSphere;
+        private Vector3 softCentreOffset;
+        private bool loggedSoftGround;
         private Transform softVisual;
         private Vector3 softScale;
         private float softSquash, fromSquash, toSquash;
@@ -129,6 +132,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             foreach (var collider in proxyColliders)
                 if (collider.isTrigger) collider.enabled = false;
             holder.SetActive(true); puppet.SetActive(true);
+            if (SoftBody && !PrepareSoftCollider())
+                return Reject(network, "invalid soft body support collider");
             foreach (var collider in proxyColliders)
             {
                 if (!collider.enabled || !collider.gameObject.activeInHierarchy) continue;
@@ -157,7 +162,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             if (!anchor.gameObject.activeInHierarchy || activeBodies < (SoftBody ? 1 : 3))
                 return Reject(network, "inactive physics rig; active bodies=" + activeBodies);
-            if (SoftBody) softImpact = anchor.gameObject.AddComponent<SoftBodyImpact>();
+            if (SoftBody)
+            {
+                softImpact = anchor.gameObject.AddComponent<SoftBodyImpact>();
+                anchor.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            }
             Physics.SyncTransforms();
             if (Serpentine)
             {
@@ -413,6 +422,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         private void StartOwnerRecovery()
         {
+            if (SoftBody)
+            {
+                SupportSoftBody();
+                network.Log.LogInfo("[LivingRagdoll] soft body recovery; rootGap="
+                    + (anchor.position-body.position) + "; centreGap="
+                    + (SoftCentre()-body.position-softCentreOffset) + "; squash=" + softSquash);
+            }
             if (Winged)
                 network.Log.LogInfo("[LivingRagdoll] winged recovery; heightChange=" + (body.position.y - initialRoot.y)
                     + "; verticalGap=" + (anchor.position.y - anchorOffset.y - body.position.y));
@@ -487,7 +503,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 // The live NPC is the authority for collision/ward permissions. A
                 // visual proxy drifting faster than its collider is NOT a reason to
                 // restore animation. Keep the rig near the last legal root instead.
-                var desired = anchor.position - anchorOffset - body.position;
+                var desired = SoftBody ? SoftCentre() - softCentreOffset - body.position
+                    : anchor.position - anchorOffset - body.position;
                 desired.y = 0;
                 if (!TelekinesisThrowMath.Finite(desired))
                 { End("invalid proxy position"); return; }
@@ -573,10 +590,82 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 }
                 ConstrainProxy(desired, commandedVelocity);
                 if (Serpentine) SupportSwimmingRig();
+                if (SoftBody) SupportSoftBody();
                 network.CreatureForce.RagdollNetwork.SendPose(this);
             }
             catch (Exception error)
             { network?.Log.LogWarning("Living ragdoll recovery: " + error.Message); Finish(); }
+        }
+
+        // The soft body rotates around an offset centre of mass. Track its
+        // sphere centre instead of its rotating, foot-level transform origin.
+        private Vector3 SoftCentre() => anchor.position + anchor.rotation *
+            Vector3.Scale(anchor.centerOfMass, anchor.transform.lossyScale);
+
+        private bool PrepareSoftCollider()
+        {
+            softSphere = puppet.GetComponentInChildren<SphereCollider>(true);
+            var native = target.GetCollider();
+            if (!softSphere || !native || !native.enabled || !anchor) return false;
+            Physics.SyncTransforms();
+            var bounds = native.bounds;
+            float nativeRadius = SoftBodyRagdollPlanner.SupportRadius(bounds.extents);
+            float scale = Mathf.Abs(softSphere.transform.lossyScale.x);
+            if (!TelekinesisBalance.Finite(scale) || scale < .00001f || nativeRadius < .035f || nativeRadius > 4f
+                || !TelekinesisThrowMath.Finite(bounds.center)) return false;
+            float radius = Mathf.Max(softSphere.radius * scale, nativeRadius);
+            if (!TelekinesisBalance.Finite(radius) || radius > 4f) return false;
+            // Keep the sphere aligned to the actual live damage collider
+            // rather than the potentially stale skinned renderer bounds.
+            softSphere.transform.position = bounds.center;
+            softSphere.radius = radius / scale;
+            anchor.centerOfMass = anchor.transform.InverseTransformPoint(bounds.center);
+            softCentreOffset = bounds.center - body.position;
+            Physics.SyncTransforms();
+            network.Log.LogInfo("[LivingRagdoll] soft body collider; radius=" + radius
+                + "; nativeExtents=" + bounds.extents + "; centreOffset=" + softCentreOffset);
+            return TelekinesisThrowMath.Finite(softCentreOffset);
+        }
+
+        private void SupportSoftBody()
+        {
+            if (!anchor || !softSphere || !body || anchor.isKinematic) return;
+            var centre = SoftCentre();
+            if (!TelekinesisThrowMath.Finite(centre)) return;
+            float radius = softSphere.radius * Mathf.Abs(softSphere.transform.lossyScale.x);
+            var native = target.GetCollider();
+            if (!native || !TelekinesisBalance.Finite(radius) || radius <= 0f) return;
+            var foot = native.bounds.min.y;
+            // Limit divergence from the real damage collider even if a
+            // terrain collision was missed. Native falling still works.
+            float expectedY = body.position.y + softCentreOffset.y;
+            float minimumY = expectedY - .35f;
+            float maximumY = expectedY + Mathf.Max(.65f, radius);
+            // Probe only verified native terrain near the authoritative foot.
+            // Do not snap to distant ground below a cliff or through a floor.
+            var rayOrigin = new Vector3(centre.x, foot + .85f, centre.z);
+            float highest = float.NegativeInfinity;
+            foreach (var hit in Physics.RaycastAll(rayOrigin, 1.7f, ~0, QueryTriggerInteraction.Ignore))
+                if (IsWorldTerrain(hit.collider) && hit.normal.y >= .4f
+                    && Mathf.Abs(hit.point.y-foot) <= .55f)
+                    highest = Mathf.Max(highest, hit.point.y);
+            if (TelekinesisBalance.Finite(highest))
+                minimumY = Mathf.Max(minimumY, highest + radius + .015f);
+            float correction = Mathf.Clamp(centre.y,minimumY,Mathf.Max(minimumY,maximumY))-centre.y;
+            if (Mathf.Abs(correction) <= .005f) return;
+            anchor.position += Vector3.up * correction;
+            var velocity = anchor.linearVelocity;
+            if (velocity.y * correction < 0f)
+            {
+                velocity.y = 0f;
+                anchor.linearVelocity = velocity;
+            }
+            if (!loggedSoftGround)
+            {
+                loggedSoftGround = true;
+                network.Log.LogInfo("[LivingRagdoll] soft body vertical support; correction=" + correction
+                    + "; terrain=" + TelekinesisBalance.Finite(highest));
+            }
         }
 
         // Use the native swimming state and current authoritative root height,

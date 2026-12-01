@@ -36,6 +36,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return (actual-Vector3.Scale(original,Shape(amount))).sqrMagnitude<=.0001f;
         }
 
+        internal static float SupportRadius(Vector3 half)
+        {
+            if (!TelekinesisThrowMath.Finite(half) || half.x<=0f || half.y<=0f || half.z<=0f) return 0f;
+            return Mathf.Max(half.x,half.y,half.z);
+        }
+
         private static Transform FirstChild(Transform node,Transform root)
         {
             if (!node || node==root || !node.IsChildOf(root)) return null;
@@ -79,7 +85,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             var centre=(lower+upper)*.5f;
             var half=(upper-lower)*.5f*min;
-            float radius=Mathf.Min(half.y,Mathf.Max(half.x,half.z));
+            // A sphere must support the model when it rolls onto another
+            // axis, not only in the upright pose.
+            float radius=SupportRadius(half);
             float extent=Mathf.Max(lower.magnitude,upper.magnitude)*max;
             if (!TelekinesisBalance.Finite(radius) || !TelekinesisBalance.Finite(extent)
                 || radius<.035f || radius>4f || extent>8f)
