@@ -6,6 +6,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     internal sealed class TelekinesisConfig
     {
         internal readonly ConfigEntry<bool> Enabled;
+        internal readonly ConfigEntry<bool> ExperimentalLivingRagdoll;
         internal readonly ConfigEntry<bool> NetworkDebugLogging;
         internal readonly ConfigEntry<float> NetworkTimeout;
         internal readonly ConfigEntry<float> WeaponMinimumDamage,AmmoDamageMultiplier,MiscBaseDamage,MiscMassDamageScale,MiscMaximumDamage,QuickDamageMultiplier;
@@ -32,6 +33,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             QuickDamageMultiplier=Bind(file,"QuickDamageMultiplier",1.25f,1,4,"Fixed Quick Throw damage multiplier, independent of power level.");
             Enabled = file.Bind(SorceryConfigSections.Telekinesis, "Enabled", true,
                 new ConfigDescription("Enable Telekinesis captures.", null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
+            ExperimentalLivingRagdoll = file.Bind(SorceryConfigSections.Telekinesis, "ExperimentalLivingRagdoll", true,
+                new ConfigDescription("Experimental living ragdoll for automatically discovered compatible hostile creature prefabs. Server authorizes; install the same branch build on all peers. Disable for original stagger and movement.", null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
             NetworkTimeout = Bind(file, "NetworkTimeout", 8, 3, 30, "Seconds before an unresponsive network session is cancelled.");
             NetworkDebugLogging = file.Bind(SorceryConfigSections.Telekinesis, "NetworkDebugLogging", false,
                 new ConfigDescription("Log network session transitions (not frame updates).", null, new ConfigurationManagerAttributes { IsAdminOnly = true }));

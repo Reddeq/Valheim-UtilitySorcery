@@ -22,6 +22,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly Dictionary<string, OwnerReceipt> receipts = new Dictionary<string, OwnerReceipt>();
         private readonly Dictionary<ZDOID, float> localImmunity = new Dictionary<ZDOID, float>();
         private readonly List<CreatureForceMotion> motions = new List<CreatureForceMotion>();
+        private readonly List<LivingRagdollService> ragdolls = new List<LivingRagdollService>();
         private Payment payment;
         private float localCooldown;
         private sealed class Payment
@@ -36,10 +37,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal long Peer, Owner;
             internal ZDOID Caster, Target;
             internal float Until, CasterUntil, TargetUntil;
-            internal bool Pull;
+            internal bool Pull, RagdollAllowed;
         }
-        private sealed class OwnerReceipt { internal bool Applied; internal float Until; }
-        internal CreatureForceService(TelekinesisNetworkManager network) { this.network = network; }
+        private sealed class OwnerReceipt { internal bool Applied, Ragdoll; internal float Until; }
+        internal LivingRagdollNetwork RagdollNetwork { get; }
+        internal CreatureForceService(TelekinesisNetworkManager network)
+        { this.network = network; RagdollNetwork = new LivingRagdollNetwork(network); }
         private static float Now => Time.realtimeSinceStartup;
         private static string Key(bool pull) => pull ? SorceryZdoKeys.Telekinesis.PullAvailable : SorceryZdoKeys.Telekinesis.PushAvailable;
         private static string Modifier(bool pull) => pull ? ModifierIds.Pull : ModifierIds.Push;
@@ -187,19 +190,22 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (nativeLook.sqrMagnitude > .01f && direction.sqrMagnitude > .01f && Vector3.Angle(nativeLook, direction) > 35)
             { completed[id] = Now + 15; Reply(peer, id, 0); return; }
             var permit = new Permit { Peer = peer, Owner = target.GetOwner(), Caster = caster.m_uid, Target = targetId,
-                Pull = pull, Until = Now + Timeout, CasterUntil = Now + CreatureForceRules.Cooldown, TargetUntil = Now + CreatureForceRules.TargetImmunity };
+                Pull = pull, Until = Now + Timeout, CasterUntil = Now + CreatureForceRules.Cooldown, TargetUntil = Now + CreatureForceRules.TargetImmunity,
+                RagdollAllowed = network.Config.ExperimentalLivingRagdoll.Value
+                    && RagdollNetwork.CanAuthorize(targetId,LivingRagdollRegistry.Resolve(prefab)) };
             permits.Add(id, permit);
             // Reserve for all players before dispatch, including synchronous host RPCs.
             casters[permit.Caster] = permit.CasterUntil; targets[permit.Target] = permit.TargetUntil;
             network.Send(permit.Owner, TelekinesisMessage.CreatureForceApply, id, p =>
-            { p.Write(permit.Caster); p.Write(targetId); p.Write(pull); p.Write(paidMass); }, true);
+            { p.Write(permit.Caster); p.Write(targetId); p.Write(pull); p.Write(paidMass); p.Write(permit.RagdollAllowed); }, true);
         }
         internal void Apply(string id, ZPackage packet)
         {
             if (!Guid.TryParseExact(id, "N", out _)) return;
             var casterId = packet.ReadZDOID(); var targetId = packet.ReadZDOID(); var pull = packet.ReadBool(); var paidMass = packet.ReadSingle();
+            var ragdollAllowed = packet.GetPos() < packet.Size() && packet.ReadBool();
             if (receipts.TryGetValue(id, out var old))
-            { network.Send(network.ServerPeer, TelekinesisMessage.CreatureForceReceipt, id, p => p.Write(old.Applied), false); return; }
+            { network.Send(network.ServerPeer, TelekinesisMessage.CreatureForceReceipt, id, p => { p.Write(old.Applied); p.Write(old.Ragdoll); }, false); return; }
             if (receipts.Count >= 512) return;
             var receipt = new OwnerReceipt { Until = Now + 20 };
             receipts.Add(id, receipt);
@@ -230,8 +236,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         localImmunity[targetId] = Now + CreatureForceRules.TargetImmunity;
                         receipt.Applied = true;
                         var travel = pull ? CreatureForceRules.PullTravel(delta.magnitude, distance) : distance;
-                        if (travel > .01f)
+                        if (travel > .01f && ragdollAllowed && LivingRagdollService.TryBegin(target, caster, body, pull, travel,
+                            delta.normalized, network, id, out var ragdoll))
                         {
+                            ragdolls.Add(ragdoll); receipt.Ragdoll = true;
+                            RagdollNetwork.TrackOwner(id, ragdoll);
+                        }
+                        else if (travel > .01f)
+                        {
+                            network.Log.LogInfo("[LivingRagdoll] using original creature motion for " + target.gameObject.name);
                             var motion = target.gameObject.AddComponent<CreatureForceMotion>();
                             motion.Begin(target, caster, body, pull, travel, delta.normalized);
                             motions.Add(motion);
@@ -240,7 +253,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 }
             }
             catch (Exception error) { network.Log.LogWarning("Creature force apply: " + error.Message); }
-            network.Send(network.ServerPeer, TelekinesisMessage.CreatureForceReceipt, id, p => p.Write(receipt.Applied), false);
+            network.Send(network.ServerPeer, TelekinesisMessage.CreatureForceReceipt, id, p => { p.Write(receipt.Applied); p.Write(receipt.Ragdoll); }, false);
         }
         // Stagger() dispatches the native animation RPC; its animation state may
         // not change until the following frame. Only play native critical feedback
@@ -264,7 +277,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 yield return null;
             }
         }
-        internal void Receipt(long peer, string id, bool applied)
+        internal void Receipt(long peer, string id, bool applied, bool ragdoll)
         {
             if (!permits.TryGetValue(id, out var permit) || peer != permit.Owner) return;
             permits.Remove(id); completed[id] = Now + 15;
@@ -277,6 +290,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // The full immunity starts at confirmation, not at initial packet send.
             casters[permit.Caster] = Math.Max(permit.CasterUntil, Now + CreatureForceRules.Cooldown);
             targets[permit.Target] = Math.Max(permit.TargetUntil, Now + CreatureForceRules.TargetImmunity);
+            if (ragdoll && permit.RagdollAllowed)
+                RagdollNetwork.Authorize(id, permit.Target, permit.Owner);
             Reply(permit.Peer, id, 1);
             var source = ZDOMan.instance.GetZDO(permit.Caster); var target = ZDOMan.instance.GetZDO(permit.Target);
             if (source != null && target != null)
@@ -325,13 +340,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             foreach (var pair in new List<KeyValuePair<string, OwnerReceipt>>(receipts))
                 if (Now >= pair.Value.Until) receipts.Remove(pair.Key);
             motions.RemoveAll(motion => !motion);
+            ragdolls.RemoveAll(ragdoll => !ragdoll);
+            RagdollNetwork.Tick();
         }
         private static void Expire<T>(Dictionary<T, float> map)
         { foreach (var pair in new List<KeyValuePair<T, float>>(map)) if (Now >= pair.Value) map.Remove(pair.Key); }
         internal void Clear()
         {
             foreach (var motion in motions) if (motion) UnityEngine.Object.Destroy(motion);
-            motions.Clear(); payment = null; localCooldown = 0;
+            motions.Clear();
+            RagdollNetwork.Clear();
+            foreach (var ragdoll in ragdolls) if (ragdoll) ragdoll.Finish();
+            ragdolls.Clear(); payment = null; localCooldown = 0;
             casters.Clear(); targets.Clear(); permits.Clear(); completed.Clear(); receipts.Clear(); localImmunity.Clear();
         }
     }

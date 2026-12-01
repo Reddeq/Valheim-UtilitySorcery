@@ -51,7 +51,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal bool Ready => router != null && epoch != null && ZNet.instance && ZNetScene.instance && isActiveAndEnabled;
         internal long ServerPeer => ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance.GetServerPeer()?.m_uid ?? 0;
 
-        internal void Initialize(TelekinesisConfig config, ManualLogSource log) { Config = config; Log = log; CreatureForce = new CreatureForceService(this); Current = this; }
+        internal void Initialize(TelekinesisConfig config, ManualLogSource log) { Config = config; Log = log; CreatureForce = new CreatureForceService(this); Current = this;
+            LivingRagdollAttackHooks.Install(log);
+            log.LogInfo("[LivingRagdoll] experiment p10.2-4 lifecycle budget and network loaded; enabled=" + config.ExperimentalLivingRagdoll.Value); }
         private void Update()
         {
             if (Config == null || Time.realtimeSinceStartup < nextTick) return;
@@ -67,6 +69,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 {
                     ResetWorld(); router = ZRoutedRpc.instance;
                     TelekinesisPermissions.Initialize();
+                    LivingRagdollRegistry.Scan(Log);
                     if (ZNet.instance.IsServer()) { epoch = Guid.NewGuid().ToString("N"); server = new TelekinesisServer(this); }
                     router.Register<ZPackage>(SorceryRpcIds.Telekinesis.Request, ReceiveRequest);
                     router.Register<ZPackage>(SorceryRpcIds.Telekinesis.Reply, ReceiveReply);
@@ -208,6 +211,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     case TelekinesisMessage.CreatureForceApply: CreatureForce.Apply(id, p); break;
                     case TelekinesisMessage.CreatureForceResult: CreatureForce.Result(id, p.ReadInt()); break;
                     case TelekinesisMessage.CreatureForceVfx: CreatureForce.Visual(id, p); break;
+                    case TelekinesisMessage.LivingRagdollFrame: CreatureForce.RagdollNetwork.ReceiveFrame(id, p); break;
+                    case TelekinesisMessage.LivingRagdollEnd:
+                        CreatureForce.RagdollNetwork.ReceiveEnd(id, p.GetPos() < p.Size() && p.ReadBool()); break;
+                    case TelekinesisMessage.LivingRagdollRecover:
+                        CreatureForce.RagdollNetwork.ReceiveFrame(id, p, true); break;
                     case TelekinesisMessage.InventoryPermit:
                         var recall=p.ReadBool();
                         if(inventoryOperations.TryGetValue(id,out var permitted))permitted.Permit(recall);
@@ -376,6 +384,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             CreatureForce?.Clear();
             server = null; router = null; epoch = null;
             Leases.Clear(); receipts.Clear(); localRequests.Clear(); ended.Clear(); released.Clear(); corrections.Clear(); resultOrder.Clear();
+            LivingRagdollRegistry.Clear();
             TelekinesisPermissions.Clear();
             TelekinesisNetworkObject.Clear();
         }
@@ -384,7 +393,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (Ready)
                 foreach (var id in new List<string>(localRequests)) Release(id);
             server?.Shutdown(); ResetWorld();
-            if (Current == this) Current = null;
+            if (Current == this)
+            {
+                LivingRagdollAttackHooks.Uninstall(Log);
+                Current = null;
+            }
             enabled = false;
         }
         private void OnDestroy() => Shutdown();

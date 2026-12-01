@@ -6,6 +6,43 @@ internal static class TelekinesisNetworkChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        var positions = new[] { Vector3.zero, new Vector3(1, .5f, 0), new Vector3(-1, 0, 0) };
+        var rotations = new[] { Quaternion.identity, Quaternion.identity, Quaternion.identity };
+        var frame = new LivingRagdollFrame(1, new Vector3(10, 2, -3), positions, rotations);
+        check(frame.Valid(), "Living ragdoll valid bounded pose");
+        var packet = new ZPackage();
+        frame.Write(packet); packet.SetPos(0);
+        var decoded = LivingRagdollFrame.Read(packet);
+        check(decoded != null && decoded.Sequence == 1 && decoded.Positions.Length == 3
+            && Near(decoded.Root.x, 10) && Near(decoded.Positions[1].y, .5f)
+            && Near(decoded.Rotations[2].w, 1), "Living ragdoll pose packet round trip");
+        var incompleteHeader = new ZPackage();
+        incompleteHeader.Write(1); incompleteHeader.SetPos(0);
+        check(LivingRagdollFrame.Read(incompleteHeader) == null, "Living ragdoll rejects truncated fixed header without throwing");
+        var oversized = new ZPackage();
+        oversized.Write(1); oversized.Write(Vector3.zero); oversized.Write(LivingRagdollRules.MaxLimbs + 1); oversized.SetPos(0);
+        check(LivingRagdollFrame.Read(oversized) == null, "Living ragdoll refuses oversized pose before allocation");
+        var truncated = new ZPackage();
+        truncated.Write(1); truncated.Write(Vector3.zero); truncated.Write(3); truncated.SetPos(0);
+        check(LivingRagdollFrame.Read(truncated) == null, "Living ragdoll rejects truncated payload");
+        positions[0] = new Vector3(10, 0, 0);
+        check(!frame.Valid() && frame.Valid(12) && !frame.Valid(100), "Living ragdoll rejects out-of-profile limb offset, supports bounded large rigs");
+        var softFrame = new LivingRagdollFrame(1, Vector3.zero, new[] { Vector3.zero },
+            new[] { Quaternion.identity }, .2f);
+        check(!softFrame.Valid() && softFrame.Valid(6f,true),
+            "Single-body frames require explicit profile permission");
+        var softPacket = new ZPackage(); softFrame.Write(softPacket); softPacket.SetPos(0);
+        var softDecoded = LivingRagdollFrame.Read(softPacket,6f,true);
+        check(softDecoded != null && Math.Abs(softDecoded.Squash-.2f)<.001f,
+            "Soft body pose round trip includes visual squash");
+        check(!new LivingRagdollFrame(1, Vector3.zero, new[] { Vector3.zero },
+            new[] { Quaternion.identity }, .9f).Valid(6f,true), "Excessive squash rejected");
+        check(LivingRagdollRules.MaxProfileOffset==42f && LivingRagdollRules.MaxStandardProfileOffset==18f
+            && LivingRagdollRules.ProfileOffset(30.55f,true)>36f
+            && LivingRagdollRules.ProfileOffset(30.55f,false)==18f,
+            "Wire envelope allows long axial rigs while actual profiles retain their own limits");
+        positions[0] = Vector3.zero; rotations[0] = new Quaternion(float.NaN, 0, 0, 1);
+        check(!frame.Valid(), "Living ragdoll rejects nonfinite rotation");
         var state = new TelekinesisNetworkState();
         check(state.Phase == TelekinesisPhase.Requesting && !state.Finished, "Network reservation starts without a physics grant");
         check(!state.AcceptImpact(1) && !state.Transition(TelekinesisPhase.Launched), "Unconfirmed capture cannot launch or deal damage");
