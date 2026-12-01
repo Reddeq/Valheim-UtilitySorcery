@@ -52,7 +52,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal long ServerPeer => ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance.GetServerPeer()?.m_uid ?? 0;
 
         internal void Initialize(TelekinesisConfig config, ManualLogSource log) { Config = config; Log = log; CreatureForce = new CreatureForceService(this); Current = this;
-            log.LogInfo("[LivingRagdoll] experiment p9.1 domestic hen excluded; enabled=" + config.ExperimentalLivingRagdoll.Value); }
+            LivingRagdollAttackHooks.Install(log);
+            log.LogInfo("[LivingRagdoll] experiment p10.1 attack interruption loaded; enabled=" + config.ExperimentalLivingRagdoll.Value); }
         private void Update()
         {
             if (Config == null || Time.realtimeSinceStartup < nextTick) return;
@@ -392,7 +393,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (Ready)
                 foreach (var id in new List<string>(localRequests)) Release(id);
             server?.Shutdown(); ResetWorld();
-            if (Current == this) Current = null;
+            if (Current == this)
+            {
+                LivingRagdollAttackHooks.Uninstall(Log);
+                Current = null;
+            }
             enabled = false;
         }
         private void OnDestroy() => Shutdown();

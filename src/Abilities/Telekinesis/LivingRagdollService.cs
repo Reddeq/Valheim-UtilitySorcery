@@ -20,6 +20,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private Rigidbody[] limbs;
         private readonly List<Renderer> hidden = new List<Renderer>();
         private bool restoreAI, pull, finished, started, travelStopped;
+        private Humanoid interruptedHumanoid;
+        internal bool SuppressesAttacks => !observer && !finished && view && view.IsValid()
+            && view.IsOwner() && target && !target.IsDead();
         private float deadline, remaining;
         private Vector3 anchorOffset;
         private Vector3[] limbPositions;
@@ -211,6 +214,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     * (Gjall ? 1.4f : Wisp ? 3f : SoftBody ? 4f : Serpentine ? 1f : Profile.Procedural?.IsSpectral == true ? 2f
                         : Profile.Procedural?.IsSmallCreature == true ? 1.5f
                         : Profile.Procedural?.IsArthropod == true ? 2f : 3f);
+            // Commit the attack lock only after the proxy passed setup.
+            // Abort the current attack before hiding the live character.
+            if (target is Humanoid humanoid)
+            {
+                if (!LivingRagdollAttackHooks.Available)
+                    return Reject(network, "native attack interruption unavailable");
+                interruptedHumanoid = humanoid;
+                if (!LivingRagdollAttackHooks.Lock(humanoid, this, network.Log))
+                    return Reject(network, "native attack interruption failed");
+            }
             restoreAI = ai.enabled; ai.enabled = false;
             HideOriginal();
             var liveVelocity = body.linearVelocity;
@@ -1019,6 +1032,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (holder) { holder.SetActive(false); Destroy(holder); holder = null; }
             foreach (var renderer in hidden) if (renderer) renderer.enabled = true;
             hidden.Clear();
+            if (!ReferenceEquals(interruptedHumanoid, null))
+            {
+                LivingRagdollAttackHooks.Unlock(interruptedHumanoid, this);
+                interruptedHumanoid = null;
+            }
             if (ai && restoreAI && target && !target.IsDead()) ai.enabled = true;
         }
         private void OnDisable() => Restore();
