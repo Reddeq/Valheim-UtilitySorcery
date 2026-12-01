@@ -132,6 +132,12 @@ internal static class TelekinesisModifierBalanceChecks
             && SmallCreatureRagdollPlanner.TickLeg("L.Tibia1") && !SmallCreatureRagdollPlanner.TickLeg("L.Mandible")
             && !SmallCreatureRagdollPlanner.TickLeg("l.legCTRL") && !SmallCreatureRagdollPlanner.TickLeg("LegRoot"),
             "Tick limb discovery excludes mouth parts and control groups");
+        check(Math.Abs(LivingRagdollRules.WingedVerticalStep(-5f, .02f) + .36f) < .001f
+            && Math.Abs(LivingRagdollRules.WingedVerticalStep(.2f, .02f) - .2f) < .001f
+            && LivingRagdollRules.WingedVerticalStep(float.NaN, .02f) == 0f
+            && Math.Abs(LivingRagdollRules.WingedVerticalCorrection(-2f) - 1.4f) < .001f
+            && LivingRagdollRules.WingedVerticalCorrection(.3f) == 0f,
+            "Winged vertical tracking is bounded and keeps cosmetic rig near the native collider");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");

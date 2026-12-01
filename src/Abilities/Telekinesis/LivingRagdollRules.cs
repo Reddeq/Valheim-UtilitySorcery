@@ -17,6 +17,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var t = Math.Max(0, Math.Min(1, elapsed / duration));
             return t * t * (3 - 2 * t);
         }
+        // Winged profiles alone track the vertical axis of the physical core.
+        internal static float WingedVerticalStep(float gap, float dt) =>
+            !TelekinesisBalance.Finite(gap) || !TelekinesisBalance.Finite(dt) || dt <= 0 ? 0f
+            : Math.Max(-18f * dt, Math.Min(18f * dt, gap));
+        internal static float WingedVerticalCorrection(float gap) =>
+            !TelekinesisBalance.Finite(gap) ? 0f : Math.Max(-.6f, Math.Min(.6f, gap)) - gap;
         internal const float PullAcceleration = 80f;
         internal const float MaxGroundLift = .35f;
         internal static bool WalkableGround(float rise, float horizontal, float fromNormalY, float toNormalY) =>

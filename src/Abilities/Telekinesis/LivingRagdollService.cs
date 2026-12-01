@@ -26,6 +26,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private float nextDriftLog;
         private bool loggedGroundContact;
         private Vector3 initialRoot;
+        private bool restoreFlightGravity, savedGravity;
+        private bool Winged => Profile?.Procedural?.IsWinged == true;
 
         private LivingRagdollRecovery recovery;
         private LivingRagdollRecovery.Rig recoveryRig;
@@ -140,7 +142,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             restoreAI = ai.enabled; ai.enabled = false;
             HideOriginal();
             var liveVelocity = body.linearVelocity;
-            body.linearVelocity = new Vector3(0, liveVelocity.y, 0);
+            if (Winged)
+            {
+                savedGravity = body.useGravity;
+                restoreFlightGravity = true;
+                body.useGravity = false;
+                body.linearVelocity = Vector3.zero;
+            }
+            else body.linearVelocity = new Vector3(0, liveVelocity.y, 0);
             initialRoot = body.position;
             deadline = Time.realtimeSinceStartup + LivingRagdollRules.Duration;
             started = true;
@@ -357,6 +366,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         private void StartOwnerRecovery()
         {
+            if (Winged)
+                network.Log.LogInfo("[LivingRagdoll] winged recovery; heightChange=" + (body.position.y - initialRoot.y)
+                    + "; verticalGap=" + (anchor.position.y - anchorOffset.y - body.position.y));
             // Capture before freezing the proxy. The same final physical pose
             // initializes observers; no per-frame traffic is needed during blend.
             var haveFrame = TryFrame(out var frame, true);
@@ -396,10 +408,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     // Hold the original's horizontal movement until the visual
                     // get-up ends. Preserve gravity and native damage handling.
                     var recoveringVelocity = body.linearVelocity;
-                    body.linearVelocity = new Vector3(0, recoveringVelocity.y, 0);
+                    if (Winged) { body.useGravity = false; body.linearVelocity = Vector3.zero; }
+                    else body.linearVelocity = new Vector3(0, recoveringVelocity.y, 0);
                     return;
                 }
                 if (Time.realtimeSinceStartup >= deadline) { StartOwnerRecovery(); return; }
+                if (Winged)
+                {
+                    AdvanceWinged();
+                    network.CreatureForce.RagdollNetwork.SendPose(this);
+                    return;
+                }
                 // The live NPC is the authority for collision/ward permissions. A
                 // visual proxy drifting faster than its collider is NOT a reason to
                 // restore animation. Keep the rig near the last legal root instead.
@@ -494,6 +513,79 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             { network?.Log.LogWarning("Living ragdoll recovery: " + error.Message); Finish(); }
         }
 
+        // A flying NPC otherwise stays at its pre-impact altitude while its
+        // physical copy falls. Track the physical core with the real damage
+        // collider, continuing vertical movement even when horizontal travel
+        // has ended. One collision-checked MovePosition per physics tick.
+        private void AdvanceWinged()
+        {
+            var start = body.position;
+            var offset = anchor.position - anchorOffset - start;
+            if (!TelekinesisThrowMath.Finite(offset))
+            { End("invalid winged core position"); return; }
+            body.useGravity = false;
+            body.linearVelocity = Vector3.zero;
+            var horizontalOffset = new Vector3(offset.x, 0, offset.z);
+            Vector3 horizontal = Vector3.zero;
+            if (!travelStopped && remaining <= .005f) StopTravel("distance limit");
+            if (!travelStopped)
+            {
+                if (pull)
+                {
+                    var toward = caster.transform.position - start; toward.y = 0;
+                    var step = LivingRagdollRules.PullStep(toward.magnitude, remaining, Time.fixedDeltaTime);
+                    if (step <= .005f) StopTravel("minimum pull separation");
+                    else horizontal = toward.normalized * step;
+                }
+                else horizontal = Vector3.ClampMagnitude(horizontalOffset,
+                    Mathf.Min(remaining, CreatureForceRules.Speed * Time.fixedDeltaTime));
+            }
+            float vertical = LivingRagdollRules.WingedVerticalStep(offset.y, Time.fixedDeltaTime);
+            var descent = Vector3.up * vertical;
+            var combined = horizontal + descent;
+            var accepted = SafeWingedStep(start, combined);
+            // A wall that blocks the impulse must not arrest the fall.
+            // If the combined sweep cannot progress, try vertical alone;
+            // otherwise retain only legal horizontal movement.
+            if (accepted.sqrMagnitude < combined.sqrMagnitude * .95f)
+            {
+                var down = SafeWingedStep(start, descent);
+                var flat = SafeWingedStep(start, horizontal);
+                if (Mathf.Abs(down.y) > Mathf.Abs(accepted.y) + .005f) accepted = down;
+                else if (Mathf.Abs(vertical) < .005f && flat.sqrMagnitude > accepted.sqrMagnitude) accepted = flat;
+            }
+            var movedHorizontal = new Vector3(accepted.x, 0, accepted.z);
+            if (horizontal.sqrMagnitude > .000025f && movedHorizontal.sqrMagnitude <= .000025f)
+                StopTravel("winged horizontal sweep or ward blocked");
+            remaining = Mathf.Max(0, remaining - movedHorizontal.magnitude);
+            if (!travelStopped && remaining <= .005f) StopTravel("distance limit");
+            var end = start + accepted;
+            if (accepted.sqrMagnitude > .000001f) body.MovePosition(end);
+            var error = anchor.position - anchorOffset - end;
+            var flatError = new Vector3(error.x, 0, error.z);
+            var command = pull ? movedHorizontal / Mathf.Max(.001f, Time.fixedDeltaTime) : Vector3.zero;
+            ConstrainProxy(flatError, command, error.y);
+        }
+
+        private Vector3 SafeWingedStep(Vector3 start, Vector3 step)
+        {
+            if (!TelekinesisThrowMath.Finite(step) || step.sqrMagnitude <= .000001f) return Vector3.zero;
+            float length = step.magnitude;
+            var direction = step / length;
+            float allowed = length;
+            foreach (var hit in body.SweepTestAll(direction, length + .015f, QueryTriggerInteraction.Ignore))
+            {
+                if (!hit.collider || hit.collider.transform.IsChildOf(holder.transform)
+                    || hit.collider.transform.IsChildOf(target.transform)) continue;
+                allowed = Mathf.Min(allowed, Mathf.Max(0, hit.distance - .015f));
+            }
+            var actual = direction * allowed;
+            var radius = target.GetCollider() ? target.GetCollider().bounds.extents.x : .3f;
+            if (!TelekinesisPermissions.Allowed(caster.GetPlayerID(), start, start + actual, radius, true))
+                return Vector3.zero;
+            return actual;
+        }
+
         // Only native world terrain can qualify for ground handling. All other
         // colliders (including rocks, buildings and characters) remain obstacles.
         private static bool IsWorldTerrain(Collider collider) =>
@@ -560,13 +652,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             travelStopped = true;
             network.Log.LogInfo("[LivingRagdoll] travel stopped: " + reason + "; remaining=" + remaining);
         }
-        private void ConstrainProxy(Vector3 offset, Vector3 commandedVelocity)
+        private void ConstrainProxy(Vector3 offset, Vector3 commandedVelocity, float verticalGap = 0f)
         {
             var length = offset.magnitude;
             var correction = LivingRagdollRules.DriftCorrection(length, travelStopped, Profile.Scale);
-            if (correction > 0 && length > .001f)
+            var verticalCorrection = Winged ? LivingRagdollRules.WingedVerticalCorrection(verticalGap) : 0f;
+            if (correction > 0 && length > .001f || Mathf.Abs(verticalCorrection) > .001f)
             {
-                var shift = -offset.normalized * correction;
+                var shift = (length > .001f ? -offset.normalized * correction : Vector3.zero)
+                    + Vector3.up * verticalCorrection;
                 // Snapshot ALL positions before moving any parent rigidbody.
                 // Apply the same translation to the complete jointed rig.
                 for (var i = 0; i < limbs.Length; i++)
@@ -577,7 +671,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (Time.realtimeSinceStartup >= nextDriftLog)
                 {
                     nextDriftLog = Time.realtimeSinceStartup + .5f;
-                    network.Log.LogInfo("[LivingRagdoll] corrected proxy drift=" + length);
+                    network.Log.LogInfo("[LivingRagdoll] corrected proxy drift=" + length
+                        + (Winged ? "; verticalGap=" + verticalGap : ""));
                 }
             }
             // Sustained pull follows the legal movement of the original NPC.
@@ -609,7 +704,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         horizontal -= away * outward * Mathf.Clamp01((length - LivingRagdollRules.SoftVisualOffset * Profile.Scale) / (.5f * Profile.Scale));
                     horizontal = Vector3.ClampMagnitude(horizontal, CreatureForceRules.Speed);
                 }
-                limb.linearVelocity = horizontal + Vector3.up * velocity.y;
+                // If the real damage collider cannot follow (terrain or
+                // ward), stop the proxy accumulating velocity into the bound.
+                var verticalVelocity = velocity.y;
+                if (Winged && Mathf.Abs(verticalCorrection) > .001f && verticalVelocity * verticalGap > 0)
+                    verticalVelocity = 0f;
+                limb.linearVelocity = horizontal + Vector3.up * verticalVelocity;
             }
         }
 
@@ -633,6 +733,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             finished = true;
             recovery?.RestoreAnimator();
             recovery = null;
+            if (restoreFlightGravity && body)
+            {
+                body.useGravity = savedGravity;
+                restoreFlightGravity = false;
+            }
             if (holder) { holder.SetActive(false); Destroy(holder); holder = null; }
             foreach (var renderer in hidden) if (renderer) renderer.enabled = true;
             hidden.Clear();

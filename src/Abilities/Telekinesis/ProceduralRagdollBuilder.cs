@@ -20,6 +20,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal bool IsArthropod;
             internal string SmallKind;
             internal bool IsSmallCreature => SmallKind != null;
+            internal bool IsWinged => SmallKind == "winged";
             internal bool AnimatedPositions => IsMorgen || IsArthropod || IsSmallCreature;
             internal string Kind => SmallKind ?? (IsArthropod ? "arthropod" : "humanoid");
             internal bool IsMorgen => Source && (Source.name == "Morgen" || Source.name == "Morgen_NonSleeping");
@@ -420,8 +421,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (!UniformScale(bone)) { reason = "cloned bone scale invalid"; return false; }
                 var body = bone.gameObject.AddComponent<Rigidbody>();
                 body.isKinematic = true; body.useGravity = false;
-                body.mass = segment.Mass; body.solverIterations = 12; body.solverVelocityIterations = 4;
-                body.maxAngularVelocity = 12f;
+                body.mass = plan.IsWinged && !segment.Core ? Mathf.Max(.25f, segment.Mass) : segment.Mass;
+                body.solverIterations = plan.IsWinged ? 24 : 12;
+                body.solverVelocityIterations = plan.IsWinged ? 8 : 4;
+                body.maxAngularVelocity = plan.IsWinged ? 7f : 12f;
+                if (plan.IsWinged) body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
                 bodies.Add(segment.Bone, body); ordered.Add(body);
                 if (!anchor || body.mass > anchor.mass) anchor = body;
 
@@ -477,7 +481,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 joint.highTwistLimit = new SoftJointLimit { limit = 25 };
                 joint.swing1Limit = new SoftJointLimit { limit = segment.Swing };
                 joint.swing2Limit = new SoftJointLimit { limit = Mathf.Min(35, segment.Swing) };
-                joint.enableCollision = false; joint.enablePreprocessing = false;
+                joint.enableCollision = false; joint.enablePreprocessing = plan.IsWinged;
+                if (plan.IsWinged)
+                {
+                    // Wings are light, short and especially sensitive to joint
+                    // separation. Enforce attachment distances at the solver
+                    // level instead of stretching skin transforms by hand.
+                    joint.enableProjection = true;
+                    joint.projectionDistance = .015f;
+                    joint.projectionAngle = 10f;
+                }
             }
             limbs = ordered.ToArray(); reason = null;
             return limbs.Length == plan.BodyCount && anchor;
