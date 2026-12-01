@@ -16,6 +16,9 @@ internal static class TelekinesisNetworkChecks
         check(decoded != null && decoded.Sequence == 1 && decoded.Positions.Length == 3
             && Near(decoded.Root.x, 10) && Near(decoded.Positions[1].y, .5f)
             && Near(decoded.Rotations[2].w, 1), "Living ragdoll pose packet round trip");
+        var incompleteHeader = new ZPackage();
+        incompleteHeader.Write(1); incompleteHeader.SetPos(0);
+        check(LivingRagdollFrame.Read(incompleteHeader) == null, "Living ragdoll rejects truncated fixed header without throwing");
         var oversized = new ZPackage();
         oversized.Write(1); oversized.Write(Vector3.zero); oversized.Write(LivingRagdollRules.MaxLimbs + 1); oversized.SetPos(0);
         check(LivingRagdollFrame.Read(oversized) == null, "Living ragdoll refuses oversized pose before allocation");

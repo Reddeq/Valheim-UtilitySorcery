@@ -203,10 +203,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal void ReceiveEnd(string id, bool completed)
         {
             if (!Guid.TryParseExact(id, "N", out _)) return;
-            // Ignore unrelated terminal messages; bound tombstones even if
-            // a server sends many session IDs that this client never observed.
-            if (!owners.ContainsKey(id) && !observers.ContainsKey(id) && !ended.ContainsKey(id)) return;
-            if (ended.Count < 1024 || ended.ContainsKey(id)) ended[id] = Now + 5;
+            // Remember End even if an observer timed out before it arrived,
+            // or if delivery reordered End ahead of the first frame. Otherwise
+            // a delayed pose could recreate a finished proxy. The trusted
+            // server is the sole source of End; evict the oldest bounded entry.
+            if (ended.Count >= 1024 && !ended.ContainsKey(id))
+            {
+                string oldest = null; float expiry = float.PositiveInfinity;
+                foreach (var pair in ended)
+                    if (pair.Value < expiry) { oldest = pair.Key; expiry = pair.Value; }
+                if (oldest != null) ended.Remove(oldest);
+            }
+            ended[id] = Now + 5;
             if (observers.TryGetValue(id, out var observer))
             {
                 // A normal end may arrive a fraction earlier than the locally
