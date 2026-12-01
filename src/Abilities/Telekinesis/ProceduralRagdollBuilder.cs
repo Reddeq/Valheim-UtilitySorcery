@@ -18,8 +18,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal float Extent;
             internal int BodyCount => Segments.Count;
             internal bool IsArthropod;
-            internal bool AnimatedPositions => IsMorgen || IsArthropod;
-            internal string Kind => IsArthropod ? "arthropod" : "humanoid";
+            internal string SmallKind;
+            internal bool IsSmallCreature => SmallKind != null;
+            internal bool AnimatedPositions => IsMorgen || IsArthropod || IsSmallCreature;
+            internal string Kind => SmallKind ?? (IsArthropod ? "arthropod" : "humanoid");
             internal bool IsMorgen => Source && (Source.name == "Morgen" || Source.name == "Morgen_NonSleeping");
         }
         internal sealed class Segment
@@ -31,6 +33,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // and an explicit radius in world metres.
             internal Vector3 CoreCenter;
             internal float CoreRadius;
+            // Small wing/leg tips can specify a bounded local segment vector
+            // when the mesh has no explicit terminal bone.
+            internal Vector3? LocalSegment;
         }
         // The registry and force service still enforce Character/MonsterAI,
         // boss, hostility, taming, ownership and other gameplay gates.
@@ -184,10 +189,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 { reason = "skin root outside source"; return false; }
                 plan.Skins.Add(skin);
             }
-            if (plan.Skins.Count == 0 || candidates.Count < 11)
+            bool small = SmallCreatureRagdollPlanner.Eligible(source.name);
+            if (plan.Skins.Count == 0 || candidates.Count < (small ? 3 : 11))
             { reason = "no active procedural skin; bones=" + Describe(candidates); return false; }
             if (needed.Count > 512 || plan.Skins.Count > 32)
             { reason = "visual hierarchy exceeds procedural budget"; return false; }
+
+            if (small)
+            {
+                if (!SmallCreatureRagdollPlanner.TrySegments(plan, candidates, out reason)) return false;
+                foreach (var node in source.GetComponentsInChildren<Transform>(true))
+                    if (needed.Contains(node) && node != root) plan.Nodes.Add(node);
+                result = plan; reason = null; return true;
+            }
 
             if (ArthropodRagdollPlanner.Eligible(source.name))
             {
@@ -345,6 +359,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         private static Vector3 SegmentDelta(Segment segment)
         {
+            if (segment.LocalSegment.HasValue) return segment.Bone.TransformVector(segment.LocalSegment.Value);
             if (segment.End) return segment.End.position - segment.Bone.position;
             if (segment.Parent)
             {
@@ -443,7 +458,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     colliderObject.transform.localRotation = Quaternion.FromToRotation(Vector3.up, localDelta.normalized);
                     var capsule = colliderObject.AddComponent<CapsuleCollider>();
                     capsule.direction = 1; capsule.radius = radius;
-                    capsule.height = Mathf.Max(2 * radius, plan.IsMorgen || plan.IsArthropod ? length : length + radius);
+                    capsule.height = Mathf.Max(2 * radius, plan.IsMorgen || plan.IsArthropod || plan.IsSmallCreature ? length : length + radius);
                 }
             }
             foreach (var segment in plan.Segments)

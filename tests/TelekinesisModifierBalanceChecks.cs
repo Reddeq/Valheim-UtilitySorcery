@@ -124,6 +124,14 @@ internal static class TelekinesisModifierBalanceChecks
             && string.Join(",", ArthropodRagdollPlanner.ChainKeys(true, false, true)) == "rfrontarm1,rfrontarm2,rfrontarm3,rfrontfoot"
             && string.Join(",", ArthropodRagdollPlanner.ChainKeys(true, true, false)) == "lbackleg1,lbackleg2,lbackleg3,lbackfoot",
             "Seeker-family role order matches the P5 observed prefab anatomy");
+        check(SmallCreatureRagdollPlanner.Eligible("Tick") && SmallCreatureRagdollPlanner.Eligible("Deathsquito")
+            && SmallCreatureRagdollPlanner.Eligible("Bat") && SmallCreatureRagdollPlanner.Eligible("Bat_Swamp")
+            && !SmallCreatureRagdollPlanner.Eligible("Seeker") && !SmallCreatureRagdollPlanner.Eligible("Skeleton"),
+            "Small creature profiles are limited to the four intended prefabs");
+        check(SmallCreatureRagdollPlanner.TickLeg("L.Leg1") && SmallCreatureRagdollPlanner.TickLeg("r.backfoot")
+            && SmallCreatureRagdollPlanner.TickLeg("L.Tibia1") && !SmallCreatureRagdollPlanner.TickLeg("L.Mandible")
+            && !SmallCreatureRagdollPlanner.TickLeg("l.legCTRL") && !SmallCreatureRagdollPlanner.TickLeg("LegRoot"),
+            "Tick limb discovery excludes mouth parts and control groups");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");

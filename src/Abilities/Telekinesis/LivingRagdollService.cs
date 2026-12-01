@@ -135,7 +135,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 return Reject(network, "inactive physics rig; active bodies=" + activeBodies);
             Physics.SyncTransforms();
             anchor.angularVelocity = Vector3.Cross(Vector3.up, velocity.normalized)
-                * (Profile.Procedural?.IsArthropod == true ? 2f : 3f);
+                * (Profile.Procedural?.IsSmallCreature == true ? 1.5f
+                    : Profile.Procedural?.IsArthropod == true ? 2f : 3f);
             restoreAI = ai.enabled; ai.enabled = false;
             HideOriginal();
             var liveVelocity = body.linearVelocity;
