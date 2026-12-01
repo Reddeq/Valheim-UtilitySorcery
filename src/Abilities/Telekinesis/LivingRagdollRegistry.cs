@@ -17,9 +17,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             Prefab = prefab; LimbCount = limbs; Source = source; Procedural = procedural;
             Scale = LivingRagdollRules.SizeScale(extent);
             MaxOffset = LivingRagdollRules.ProfileOffset(extent, procedural?.IsSerpentine == true
-                || procedural?.IsFrostTroll == true);
+                || procedural?.IsFrostTroll == true || procedural?.IsGjall == true);
             RecoveryDuration = LivingRagdollRules.RecoverySeconds(Scale);
-            KnockdownDuration = LivingRagdollRules.KnockdownSeconds(procedural?.IsFrostTroll == true);
+            KnockdownDuration = LivingRagdollRules.KnockdownSeconds(procedural?.IsFrostTroll == true || procedural?.IsGjall == true);
         }
     }
 
@@ -141,7 +141,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 return new Entry { Profile = new LivingRagdollProfile(creature, plan.BodyCount, plan.Extent,
                     "procedural " + plan.Kind, plan) };
             return new Entry { Reason = nativeReason + "; procedural "
-                + (ProceduralRagdollBuilder.SpecialHumanoidEligible(creature.name) ? "special humanoid"
+                + (P9RagdollPlanner.Eligible(creature.name) ? "P9 special creature"
+                    : ProceduralRagdollBuilder.SpecialHumanoidEligible(creature.name) ? "special humanoid"
                     : SoftBodyRagdollPlanner.Eligible(creature.name) ? "soft body"
                     : SerpentineRagdollPlanner.Eligible(creature.name) ? "serpentine"
                     : SmallCreatureRagdollPlanner.Eligible(creature.name) ? "small creature"

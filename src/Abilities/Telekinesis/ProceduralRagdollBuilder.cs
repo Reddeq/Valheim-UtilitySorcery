@@ -14,6 +14,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal GameObject Source;
             internal readonly List<Transform> Nodes = new List<Transform>();
             internal readonly List<SkinnedMeshRenderer> Skins = new List<SkinnedMeshRenderer>();
+            internal readonly List<MeshRenderer> StaticMeshes = new List<MeshRenderer>();
             internal readonly List<Segment> Segments = new List<Segment>();
             internal float Extent;
             internal int BodyCount => Segments.Count;
@@ -23,11 +24,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal bool IsWinged => SmallKind == "winged";
             internal bool IsSerpentine, IsSoftBody;
             internal bool IsSpecialHumanoid, IsSpectral;
+            internal bool IsGjall, IsHen, IsWisp;
+            internal bool IsP9 => IsGjall || IsHen || IsWisp;
             internal bool IsGhost => IsSpectral && Source && GhostHumanoid(Source.name);
             internal bool IsFrostTroll => IsSpecialHumanoid && Source && Source.name == "TrollFrost";
             internal Transform SoftVisualRoot;
-            internal bool AnimatedPositions => IsMorgen || IsArthropod || IsSmallCreature || IsSerpentine || IsSoftBody || IsSpectral;
-            internal string Kind => IsSpectral ? "spectral humanoid" : IsSpecialHumanoid ? "special humanoid"
+            internal bool AnimatedPositions => IsMorgen || IsArthropod || IsSmallCreature || IsSerpentine || IsSoftBody || IsSpectral || IsP9;
+            internal string Kind => IsGjall ? "gjall" : IsHen ? "bird" : IsWisp ? "wisp"
+                : IsSpectral ? "spectral humanoid" : IsSpecialHumanoid ? "special humanoid"
                 : IsSoftBody ? "soft body" : IsSerpentine ? "serpentine" : SmallKind ?? (IsArthropod ? "arthropod" : "humanoid");
             internal bool IsMorgen => Source && (Source.name == "Morgen" || Source.name == "Morgen_NonSleeping");
         }
@@ -200,6 +204,24 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             bool serpentine = SerpentineRagdollPlanner.Eligible(source.name);
             bool soft = SoftBodyRagdollPlanner.Eligible(source.name);
             bool special = SpecialHumanoidEligible(source.name);
+            if (P9RagdollPlanner.Eligible(source.name))
+            {
+                if (source.name == "FrostWisp")
+                    foreach (var renderer in source.GetComponentsInChildren<MeshRenderer>(true))
+                    {
+                        if (!renderer.enabled || !ActiveUnder(renderer.transform,root)) continue;
+                        var filter=renderer.GetComponent<MeshFilter>();
+                        if (!filter || !filter.sharedMesh) continue;
+                        if (!AddPath(needed,renderer.transform,root)) return false;
+                        plan.StaticMeshes.Add(renderer);
+                    }
+                if (needed.Count>512 || plan.Skins.Count+plan.StaticMeshes.Count>32)
+                { reason="P9 visual hierarchy exceeds budget"; return false; }
+                if (!P9RagdollPlanner.TrySegments(plan,candidates,out reason)) return false;
+                foreach (var node in source.GetComponentsInChildren<Transform>(true))
+                    if (needed.Contains(node) && node!=root) plan.Nodes.Add(node);
+                result=plan; reason=null; return true;
+            }
             if (plan.Skins.Count == 0 || candidates.Count < (soft ? 1 : small ? 3 : serpentine ? 6 : special ? 7 : 11))
             { reason = "no active procedural skin; bones=" + Describe(candidates); return false; }
             if (needed.Count > 512 || plan.Skins.Count > 32)
@@ -587,6 +609,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 renderer.updateWhenOffscreen = true;
                 renderer.enabled = true;
             }
+            foreach (var source in plan.StaticMeshes)
+            {
+                var filter=source.GetComponent<MeshFilter>();
+                if (!filter || !filter.sharedMesh) { reason="missing static visual"; return false; }
+                var destination=map[source.transform].gameObject;
+                destination.AddComponent<MeshFilter>().sharedMesh=filter.sharedMesh;
+                CopyRenderSettings(source,destination.AddComponent<MeshRenderer>());
+            }
             var bodies = new Dictionary<Transform, Rigidbody>();
             var ordered = new List<Rigidbody>();
             var layer = PhysicsLayer();
@@ -597,10 +627,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var body = bone.gameObject.AddComponent<Rigidbody>();
                 body.isKinematic = true; body.useGravity = false;
                 body.mass = plan.IsWinged && !segment.Core ? Mathf.Max(.25f, segment.Mass) : segment.Mass;
-                bool stabilized = plan.IsWinged || plan.IsSerpentine || plan.IsSoftBody || plan.IsSpecialHumanoid;
+                bool stabilized = plan.IsWinged || plan.IsSerpentine || plan.IsSoftBody || plan.IsSpecialHumanoid || plan.IsP9;
                 body.solverIterations = stabilized ? 24 : 12;
                 body.solverVelocityIterations = stabilized ? 8 : 4;
-                body.maxAngularVelocity = plan.IsSoftBody ? 8f : plan.IsSerpentine ? 6f : plan.IsWinged || plan.IsSpecialHumanoid ? 7f : 12f;
+                body.maxAngularVelocity = plan.IsSoftBody ? 8f : plan.IsSerpentine ? 6f : plan.IsGjall ? 5f : plan.IsWinged || plan.IsSpecialHumanoid || plan.IsHen ? 7f : 12f;
                 if (stabilized) body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
                 bodies.Add(segment.Bone, body); ordered.Add(body);
                 if (!anchor || body.mass > anchor.mass) anchor = body;
@@ -638,7 +668,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     colliderObject.transform.localRotation = Quaternion.FromToRotation(Vector3.up, localDelta.normalized);
                     var capsule = colliderObject.AddComponent<CapsuleCollider>();
                     capsule.direction = 1; capsule.radius = radius;
-                    capsule.height = Mathf.Max(2 * radius, plan.IsMorgen || plan.IsArthropod || plan.IsSmallCreature || plan.IsSerpentine || plan.IsFrostTroll ? length : length + radius);
+                    capsule.height = Mathf.Max(2 * radius, plan.IsMorgen || plan.IsArthropod || plan.IsSmallCreature || plan.IsSerpentine || plan.IsFrostTroll || plan.IsP9 ? length : length + radius);
                 }
             }
             foreach (var segment in plan.Segments)
@@ -657,14 +687,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 joint.highTwistLimit = new SoftJointLimit { limit = plan.IsSerpentine ? 12 : 25 };
                 joint.swing1Limit = new SoftJointLimit { limit = segment.Swing };
                 joint.swing2Limit = new SoftJointLimit { limit = Mathf.Min(35, segment.Swing) };
-                joint.enableCollision = false; joint.enablePreprocessing = plan.IsWinged || plan.IsSerpentine || plan.IsSpecialHumanoid;
-                if (plan.IsWinged || plan.IsSerpentine || plan.IsSpecialHumanoid)
+                joint.enableCollision = false; joint.enablePreprocessing = plan.IsWinged || plan.IsSerpentine || plan.IsSpecialHumanoid || plan.IsP9;
+                if (plan.IsWinged || plan.IsSerpentine || plan.IsSpecialHumanoid || plan.IsP9)
                 {
                     // Wings are light, short and especially sensitive to joint
                     // separation. Enforce attachment distances at the solver
                     // level instead of stretching skin transforms by hand.
                     joint.enableProjection = true;
-                    joint.projectionDistance = plan.IsSerpentine || plan.IsSpecialHumanoid ? .04f : .015f;
+                    joint.projectionDistance = plan.IsSerpentine || plan.IsSpecialHumanoid || plan.IsGjall ? .04f : .015f;
                     joint.projectionAngle = 10f;
                 }
             }
@@ -696,7 +726,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var clones = new Dictionary<Transform, Transform> { [plan.Source.transform] = puppet };
             int positionSkipped = 0, poseMapped = 0;
             float maxPoseGap = 0f;
-            float positionLimit = plan.IsSerpentine ? Mathf.Max(4f, plan.Extent + 2f) : 4f;
+            float positionLimit = plan.IsSerpentine || plan.IsGjall ? Mathf.Max(4f, plan.Extent + 2f) : 4f;
             foreach (var node in plan.Nodes)
             {
                 if (!live.TryGetValue(node.parent, out var liveParent)

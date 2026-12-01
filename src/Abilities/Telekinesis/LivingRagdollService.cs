@@ -31,8 +31,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         // avoids a fallen proxy snapping back to its original altitude.
         private bool Ghost => Profile?.Procedural?.IsGhost == true;
         private bool FrostTroll => Profile?.Procedural?.IsFrostTroll == true;
+        private bool Wisp => Profile?.Procedural?.IsWisp == true;
+        private bool Gjall => Profile?.Procedural?.IsGjall == true;
         private bool Winged => Profile?.Procedural?.IsWinged == true
-            || Profile?.Procedural?.IsSpectral == true && !Ghost;
+            || Profile?.Procedural?.IsSpectral == true && !Ghost || Wisp || Gjall;
         private bool Serpentine => Profile?.Procedural?.IsSerpentine == true;
         private bool SoftBody => Profile?.Procedural?.IsSoftBody == true;
         private SoftBodyImpact softImpact;
@@ -126,7 +128,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!ai || !ai.enabled) return Reject(network, "MonsterAI missing or disabled");
             if (!BuildProxy(prefab)) return false;
             anchorOffset = anchor.transform.position - body.position;
-            float anchorLimit = FrostTroll ? Profile.MaxOffset : 4f * Profile.Scale;
+            float anchorLimit = FrostTroll || Gjall ? Profile.MaxOffset : 4f * Profile.Scale;
             if (!TelekinesisThrowMath.Finite(anchorOffset) || anchorOffset.sqrMagnitude > anchorLimit * anchorLimit)
                 return Reject(network, "invalid torso offset=" + anchorOffset);
             // Preserve the live NPC's damage collider. Cosmetic limbs interact with
@@ -191,7 +193,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             if (!anchor.gameObject.activeInHierarchy || activeBodies < (SoftBody ? 1 : 3))
                 return Reject(network, "inactive physics rig; active bodies=" + activeBodies);
-            if (SoftBody)
+            if (SoftBody && !Wisp)
             {
                 softImpact = anchor.gameObject.AddComponent<SoftBodyImpact>();
                 anchor.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
@@ -206,7 +208,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             if (!FrostTroll)
                 anchor.angularVelocity = Vector3.Cross(Vector3.up, velocity.normalized)
-                    * (SoftBody ? 4f : Serpentine ? 1f : Profile.Procedural?.IsSpectral == true ? 2f
+                    * (Gjall ? 1.4f : Wisp ? 3f : SoftBody ? 4f : Serpentine ? 1f : Profile.Procedural?.IsSpectral == true ? 2f
                         : Profile.Procedural?.IsSmallCreature == true ? 1.5f
                         : Profile.Procedural?.IsArthropod == true ? 2f : 3f);
             restoreAI = ai.enabled; ai.enabled = false;
@@ -235,11 +237,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 // The procedural proxy contains skin and equipment, not
                 // the native spirit's particle aura. Leave that cosmetic
                 // effect on the authoritative creature instead of extinguishing it.
-                if (Ghost && (renderer is ParticleSystemRenderer || renderer is TrailRenderer))
+                if ((Ghost || Wisp || Gjall) && (renderer is ParticleSystemRenderer || renderer is TrailRenderer
+                    || Wisp && !(renderer is MeshRenderer) && !(renderer is SkinnedMeshRenderer)))
+                { preservedGhostEffects++; continue; }
+                if (Wisp && Profile.Procedural.StaticMeshes.Count == 0 && Profile.Procedural.Skins.Count == 0)
                 { preservedGhostEffects++; continue; }
                 hidden.Add(renderer); renderer.enabled = false;
             }
-            if (Ghost) network.Log.LogInfo("[LivingRagdoll] ghost preserved effect renderers=" + preservedGhostEffects);
+            if (Ghost || Wisp || Gjall) network.Log.LogInfo("[LivingRagdoll] preserved effect renderers=" + preservedGhostEffects);
         }
 
         private bool BuildProxy(GameObject prefab)
@@ -467,7 +472,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         private void StartOwnerRecovery()
         {
-            if (SoftBody)
+            if (SoftBody && !Wisp)
             {
                 SupportSoftBody();
                 network.Log.LogInfo("[LivingRagdoll] soft body recovery; rootGap="
@@ -556,7 +561,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     else body.linearVelocity = new Vector3(0, recoveringVelocity.y, 0);
                     return;
                 }
-                if (SoftBody) SetSoftSquash(softImpact ? softImpact.Current : 0f);
+                if (SoftBody && !Wisp) SetSoftSquash(softImpact ? softImpact.Current : 0f);
                 if (Time.realtimeSinceStartup >= deadline) { StartOwnerRecovery(); return; }
                 if (Winged)
                 {
@@ -773,7 +778,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private void AdvanceWinged()
         {
             var start = body.position;
-            var offset = anchor.position - anchorOffset - start;
+            var offset = Wisp ? SoftCentre() - softCentreOffset - start : anchor.position - anchorOffset - start;
             if (!TelekinesisThrowMath.Finite(offset))
             { End("invalid winged core position"); return; }
             body.useGravity = false;
@@ -814,7 +819,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!travelStopped && remaining <= .005f) StopTravel("distance limit");
             var end = start + accepted;
             if (accepted.sqrMagnitude > .000001f) body.MovePosition(end);
-            var error = anchor.position - anchorOffset - end;
+            var error = Wisp ? SoftCentre() - softCentreOffset - end : anchor.position - anchorOffset - end;
             var flatError = new Vector3(error.x, 0, error.z);
             var command = pull ? movedHorizontal / Mathf.Max(.001f, Time.fixedDeltaTime) : Vector3.zero;
             ConstrainProxy(flatError, command, error.y);

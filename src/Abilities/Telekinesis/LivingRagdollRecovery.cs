@@ -74,7 +74,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             this.root = root; this.rig = rig; this.limbs = limbs;
             maxOffset = profile.MaxOffset; duration = profile.RecoveryDuration;
             serpentine = profile.Procedural?.IsSerpentine == true;
-            animatedPositionLimit = serpentine ? Mathf.Max(4f, profile.Procedural.Extent + 2f) : 4f;
+            animatedPositionLimit = serpentine || profile.Procedural?.IsGjall == true
+                ? Mathf.Max(4f, profile.Procedural.Extent + 2f) : 4f;
             startRootPosition = rig.ProxyRoot.position;
             startRootRotation = rig.ProxyRoot.rotation;
             softBody = profile.Procedural?.IsSoftBody == true && rig.PhysicalRoot;
@@ -116,7 +117,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     Rotation = bone.localRotation, Scale = bone.localScale
                 });
             }
-            return rig.Bones.Count >= 3 ? rig : null;
+            return rig.Bones.Count >= 3 || limbs.Length == 1 && rig.PhysicalRoot && rig.Bones.Count >= 1 ? rig : null;
         }
 
         internal static bool TryCreate(Character target, GameObject puppet, Rigidbody[] limbs,
@@ -125,7 +126,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             result = null;
             if (!target || !puppet || limbs == null || rig == null || profile == null
                 || limbs.Length != profile.LimbCount || limbs.Length < (profile.Procedural?.IsSoftBody == true ? 1 : 3)
-                || rig.ProxyRoot != puppet.transform || rig.Bones.Count < 3) return false;
+                || rig.ProxyRoot != puppet.transform || rig.Bones.Count < (profile.Procedural?.IsWisp == true ? 1 : 3)) return false;
             var candidate = new LivingRagdollRecovery(target.transform, rig, limbs, profile);
             if (!TelekinesisThrowMath.Finite(candidate.startRootPosition)
                 || !ValidRotation(candidate.startRootRotation)) return false;

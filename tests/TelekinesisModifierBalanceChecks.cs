@@ -204,6 +204,11 @@ internal static class TelekinesisModifierBalanceChecks
             && LivingRagdollRules.KnockdownSeconds(true)>LivingRagdollRules.Duration
             && LivingRagdollRules.KnockdownSeconds(true)+LivingRagdollRules.MaxRecoveryDuration+.5f<LivingRagdollRules.SessionTimeout,
             "Giant knockdown duration stays within existing network session budget");
+        check(P9RagdollPlanner.Eligible("Gjall") && P9RagdollPlanner.Eligible("FrostWisp")
+            && P9RagdollPlanner.Eligible("Hen") && !P9RagdollPlanner.Eligible("Chicken")
+            && P9RagdollPlanner.TentacleRole("MouthTentacle1.l")
+            && !P9RagdollPlanner.TentacleRole("TentacleCTRL"),
+            "P9 exact creature profiles and tentacle control exclusion");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");
