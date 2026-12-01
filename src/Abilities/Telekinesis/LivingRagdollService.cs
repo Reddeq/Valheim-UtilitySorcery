@@ -29,6 +29,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private bool restoreFlightGravity, savedGravity;
         private bool Winged => Profile?.Procedural?.IsWinged == true;
         private bool Serpentine => Profile?.Procedural?.IsSerpentine == true;
+        private bool SoftBody => Profile?.Procedural?.IsSoftBody == true;
+        private SoftBodyImpact softImpact;
+        private Transform softVisual;
+        private Vector3 softScale;
+        private float softSquash, fromSquash, toSquash;
+
+        private void SetSoftSquash(float value)
+        {
+            if (!SoftBody) return;
+            softSquash = Mathf.Clamp(value, 0f, SoftBodyRagdollPlanner.MaxSquash);
+            if (softVisual)
+                softVisual.localScale = Vector3.Scale(softScale, SoftBodyRagdollPlanner.Shape(softSquash));
+        }
         private float[] waterOffsets;
         private bool? lastSwimming;
 
@@ -142,8 +155,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 else limb.linearVelocity = velocity;
                 activeBodies++;
             }
-            if (!anchor.gameObject.activeInHierarchy || activeBodies < 3)
+            if (!anchor.gameObject.activeInHierarchy || activeBodies < (SoftBody ? 1 : 3))
                 return Reject(network, "inactive physics rig; active bodies=" + activeBodies);
+            if (SoftBody) softImpact = anchor.gameObject.AddComponent<SoftBodyImpact>();
             Physics.SyncTransforms();
             if (Serpentine)
             {
@@ -153,7 +167,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         -Profile.MaxOffset, Profile.MaxOffset);
             }
             anchor.angularVelocity = Vector3.Cross(Vector3.up, velocity.normalized)
-                * (Serpentine ? 1f : Profile.Procedural?.IsSmallCreature == true ? 1.5f
+                * (SoftBody ? 4f : Serpentine ? 1f : Profile.Procedural?.IsSmallCreature == true ? 1.5f
                     : Profile.Procedural?.IsArthropod == true ? 2f : 3f);
             restoreAI = ai.enabled; ai.enabled = false;
             HideOriginal();
@@ -197,6 +211,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var equipmentRenderers = ProceduralRagdollBuilder.CopyLivePose(Profile.Procedural, target, puppet.transform,
                     out var liveByProxy, out var looseMeshes, out var visualReport);
                 var recoveryPoseBones = recoveryRig.BindProceduralPose(liveByProxy, Profile.Procedural.AnimatedPositions);
+                if (SoftBody && Profile.Procedural.SoftVisualRoot)
+                {
+                    foreach (var reference in recoveryRig.Bones)
+                        if (reference.Proxy && reference.Proxy.parent == puppet.transform
+                            && reference.Proxy.name == Profile.Procedural.SoftVisualRoot.name)
+                        {
+                            if (softVisual) { softVisual = null; break; }
+                            softVisual = reference.Proxy;
+                            softScale = reference.Scale;
+                        }
+                    recoveryRig.SoftVisual = softVisual;
+                    network.Log.LogInfo("[LivingRagdoll] soft body visual squash=" + (softVisual != null));
+                }
                 if (visualReport != null) network.Log.LogInfo("[LivingRagdoll] "
                     + (Profile.Procedural.IsSerpentine ? "serpentine visuals: " : "golem visuals: ") + visualReport);
                 network.Log.LogInfo("[LivingRagdoll] procedural " + Profile.Procedural.Kind + " built " + prefab.name
@@ -267,7 +294,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var original = TelekinesisNetworkObject.Prefab(view.GetZDO());
                 var profile = LivingRagdollRegistry.Resolve(original);
                 var prefab = profile?.Prefab;
-                if (!prefab || frame.Positions.Length != profile.LimbCount || !frame.Valid(profile.MaxOffset)) return null;
+                if (!prefab || frame.Positions.Length != profile.LimbCount || !frame.Valid(profile.MaxOffset, profile.Procedural?.IsSoftBody == true)) return null;
                 candidate = target.gameObject.AddComponent<LivingRagdollService>();
                 candidate.target = target; candidate.view = view; candidate.network = network;
                 candidate.observer = true; candidate.operation = id; candidate.observedOwner = owner; candidate.Profile = profile;
@@ -298,6 +325,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if (!observer || !Active || frame.Sequence <= frameSequence || frame.Positions.Length != limbs.Length) return;
             frameSequence = frame.Sequence;
+            fromSquash = first ? frame.Squash : softSquash;
+            toSquash = frame.Squash;
             frameAt = Time.realtimeSinceStartup;
             deadline = frameAt + LivingRagdollRules.FrameTimeout;
             for (var n = 0; n < limbs.Length; n++)
@@ -316,6 +345,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (limbs[n]) limbs[n].transform.SetPositionAndRotation(
                     Vector3.Lerp(fromPositions[n], toPositions[n], fraction),
                     Quaternion.Slerp(fromRotations[n], toRotations[n], fraction));
+            if (SoftBody) SetSoftSquash(Mathf.Lerp(fromSquash, toSquash, fraction));
         }
 
         private void LateUpdate()
@@ -424,8 +454,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (!limbs[n]) return false;
                 positions[n] = limbs[n].position - root; rotations[n] = limbs[n].rotation;
             }
-            frame = new LivingRagdollFrame(++frameSequence, root, positions, rotations);
-            return frame.Valid(Profile.MaxOffset);
+            frame = new LivingRagdollFrame(++frameSequence, root, positions, rotations, SoftBody ? softSquash : 0f);
+            return frame.Valid(Profile.MaxOffset, SoftBody);
         }
 
         private void FixedUpdate()
@@ -446,6 +476,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     else body.linearVelocity = new Vector3(0, recoveringVelocity.y, 0);
                     return;
                 }
+                if (SoftBody) SetSoftSquash(softImpact ? softImpact.Current : 0f);
                 if (Time.realtimeSinceStartup >= deadline) { StartOwnerRecovery(); return; }
                 if (Winged)
                 {

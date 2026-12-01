@@ -24,6 +24,16 @@ internal static class TelekinesisNetworkChecks
         check(LivingRagdollFrame.Read(truncated) == null, "Living ragdoll rejects truncated payload");
         positions[0] = new Vector3(10, 0, 0);
         check(!frame.Valid() && frame.Valid(12) && !frame.Valid(100), "Living ragdoll rejects out-of-profile limb offset, supports bounded large rigs");
+        var softFrame = new LivingRagdollFrame(1, Vector3.zero, new[] { Vector3.zero },
+            new[] { Quaternion.identity }, .2f);
+        check(!softFrame.Valid() && softFrame.Valid(6f,true),
+            "Single-body frames require explicit profile permission");
+        var softPacket = new ZPackage(); softFrame.Write(softPacket); softPacket.SetPos(0);
+        var softDecoded = LivingRagdollFrame.Read(softPacket,6f,true);
+        check(softDecoded != null && Math.Abs(softDecoded.Squash-.2f)<.001f,
+            "Soft body pose round trip includes visual squash");
+        check(!new LivingRagdollFrame(1, Vector3.zero, new[] { Vector3.zero },
+            new[] { Quaternion.identity }, .9f).Valid(6f,true), "Excessive squash rejected");
         check(LivingRagdollRules.MaxProfileOffset==42f && LivingRagdollRules.MaxStandardProfileOffset==18f
             && LivingRagdollRules.ProfileOffset(30.55f,true)>36f
             && LivingRagdollRules.ProfileOffset(30.55f,false)==18f,

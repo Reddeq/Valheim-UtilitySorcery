@@ -10,14 +10,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal readonly Vector3 Root;
         internal readonly Vector3[] Positions;
         internal readonly Quaternion[] Rotations;
-        internal LivingRagdollFrame(int sequence, Vector3 root, Vector3[] positions, Quaternion[] rotations)
-        { Sequence = sequence; Root = root; Positions = positions; Rotations = rotations; }
-        internal bool Valid(float maxOffset = 6f)
+        internal readonly float Squash;
+        internal LivingRagdollFrame(int sequence, Vector3 root, Vector3[] positions, Quaternion[] rotations, float squash = 0f)
+        { Sequence = sequence; Root = root; Positions = positions; Rotations = rotations; Squash = squash; }
+        internal bool Valid(float maxOffset = 6f, bool allowSingle = false)
         {
             if (!TelekinesisBalance.Finite(maxOffset) || maxOffset <= 0 || maxOffset > LivingRagdollRules.MaxProfileOffset
                 || Sequence < 1 || Sequence > LivingRagdollRules.MaxFrames || !TelekinesisThrowMath.Finite(Root)
                 || Positions == null || Rotations == null || Positions.Length != Rotations.Length
-                || Positions.Length < 3 || Positions.Length > LivingRagdollRules.MaxLimbs) return false;
+                || Positions.Length > LivingRagdollRules.MaxLimbs
+                || (Positions.Length < 3 && !(allowSingle && Positions.Length == 1))
+                || !TelekinesisBalance.Finite(Squash)
+                || (Positions.Length == 1 ? Squash < 0f || Squash > SoftBodyRagdollPlanner.MaxSquash : Squash != 0f)) return false;
             for (var n = 0; n < Positions.Length; n++)
             {
                 var q = Rotations[n];
@@ -35,19 +39,21 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var q = Rotations[n]; p.Write(Positions[n]);
                 p.Write(q.x); p.Write(q.y); p.Write(q.z); p.Write(q.w);
             }
+            if (Positions.Length == 1) p.Write(Squash);
         }
-        internal static LivingRagdollFrame Read(ZPackage p, float maxOffset = 6f)
+        internal static LivingRagdollFrame Read(ZPackage p, float maxOffset = 6f, bool allowSingle = false)
         {
             var sequence = p.ReadInt(); var root = p.ReadVector3(); var count = p.ReadInt();
-            if (count < 3 || count > LivingRagdollRules.MaxLimbs || p.Size() - p.GetPos() != count * 28) return null;
+            if (count > LivingRagdollRules.MaxLimbs || (count < 3 && !(allowSingle && count == 1))
+                || p.Size() - p.GetPos() != count * 28 + (count == 1 ? 4 : 0)) return null;
             var positions = new Vector3[count]; var rotations = new Quaternion[count];
             for (var n = 0; n < count; n++)
             {
                 positions[n] = p.ReadVector3();
                 rotations[n] = new Quaternion(p.ReadSingle(),p.ReadSingle(),p.ReadSingle(),p.ReadSingle());
             }
-            var frame = new LivingRagdollFrame(sequence, root, positions, rotations);
-            return frame.Valid(maxOffset) ? frame : null;
+            var frame = new LivingRagdollFrame(sequence, root, positions, rotations, count == 1 ? p.ReadSingle() : 0f);
+            return frame.Valid(maxOffset, allowSingle) ? frame : null;
         }
     }
 }

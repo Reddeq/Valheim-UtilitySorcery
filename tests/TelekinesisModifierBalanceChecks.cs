@@ -164,6 +164,17 @@ internal static class TelekinesisModifierBalanceChecks
             && Math.Abs(LivingRagdollRules.SwimmingLift(0f,0f,-9.81f,.35f)-9.81f)<.001f
             && LivingRagdollRules.SwimmingLift(1f,0f,-9.81f,.35f)<LivingRagdollRules.SwimmingLift(1f,0f,-9.81f),
             "Axial impulse fades along the body and water support can be softened without losing neutral buoyancy");
+        check(SoftBodyRagdollPlanner.Eligible("Blob") && SoftBodyRagdollPlanner.Eligible("BlobAspect")
+            && SoftBodyRagdollPlanner.Eligible("BlobElite") && SoftBodyRagdollPlanner.Eligible("BlobFrost")
+            && SoftBodyRagdollPlanner.Eligible("BlobLava") && SoftBodyRagdollPlanner.Eligible("BlobMork")
+            && SoftBodyRagdollPlanner.Eligible("BlobMorkMini") && SoftBodyRagdollPlanner.Eligible("BlobTar")
+            && !SoftBodyRagdollPlanner.Eligible("BlobSummoned") && !SoftBodyRagdollPlanner.Eligible("Serpent"),
+            "Soft body profiles restricted to eight observed Blob prefabs");
+        var squashed=SoftBodyRagdollPlanner.Shape(.2f);
+        check(squashed.y < 1f && squashed.x > 1f && Math.Abs(squashed.x*squashed.y*squashed.z-1f)<.001f
+            && SoftBodyRagdollPlanner.ValidShape(squashed,UnityEngine.Vector3.one)
+            && !SoftBodyRagdollPlanner.ValidShape(UnityEngine.Vector3.one*2f,UnityEngine.Vector3.one),
+            "Visual squash is bounded and approximately volume preserving");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");

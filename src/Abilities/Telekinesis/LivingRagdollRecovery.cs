@@ -10,7 +10,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     {
         internal sealed class Rig
         {
-            internal Transform ProxyRoot;
+            internal Transform ProxyRoot, SoftVisual;
             internal bool PhysicalRoot;
             internal Vector3 RootOffset;
             internal Quaternion RootRotation;
@@ -53,7 +53,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private sealed class Bone
         {
             internal ReferenceBone Reference;
-            internal Vector3 StartPosition;
+            internal Vector3 StartPosition, StartScale;
             internal Quaternion StartRotation;
         }
         private readonly List<Bone> bones = new List<Bone>();
@@ -89,7 +89,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         // or physics. This is the only destination skeleton used in recovery.
         internal static Rig CaptureRig(Character target, GameObject puppet, Rigidbody[] limbs)
         {
-            if (!target || !puppet || limbs == null || limbs.Length < 3) return null;
+            if (!target || !puppet || limbs == null || limbs.Length < 1) return null;
             var proxyRoot = puppet.transform;
             var rig = new Rig {
                 ProxyRoot = proxyRoot,
@@ -115,8 +115,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             Rig rig, LivingRagdollProfile profile, out LivingRagdollRecovery result)
         {
             result = null;
-            if (!target || !puppet || limbs == null || limbs.Length < 3 || rig == null
-                || profile == null || rig.ProxyRoot != puppet.transform || rig.Bones.Count < 3) return false;
+            if (!target || !puppet || limbs == null || rig == null || profile == null
+                || limbs.Length != profile.LimbCount || limbs.Length < (profile.Procedural?.IsSoftBody == true ? 1 : 3)
+                || rig.ProxyRoot != puppet.transform || rig.Bones.Count < 3) return false;
             var candidate = new LivingRagdollRecovery(target.transform, rig, limbs, profile);
             if (!TelekinesisThrowMath.Finite(candidate.startRootPosition)
                 || !ValidRotation(candidate.startRootRotation)) return false;
@@ -128,10 +129,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var bone = reference.Proxy;
                 if (!bone || bone.parent != reference.Parent
                     || !TelekinesisThrowMath.Finite(bone.localPosition) || !ValidRotation(bone.localRotation)
-                    || (bone.localScale - reference.Scale).sqrMagnitude > .0001f) return false;
+                    || (bone == rig.SoftVisual && profile.Procedural?.IsSoftBody == true
+                        ? !SoftBodyRagdollPlanner.ValidShape(bone.localScale, reference.Scale)
+                        : (bone.localScale - reference.Scale).sqrMagnitude > .0001f)) return false;
                 candidate.bones.Add(new Bone {
                     Reference = reference, StartPosition = bone.localPosition,
-                    StartRotation = bone.localRotation
+                    StartRotation = bone.localRotation, StartScale = bone.localScale
                 });
             }
             try
@@ -200,6 +203,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 }
                 reference.Proxy.localPosition = Vector3.Lerp(bone.StartPosition, position, weight);
                 reference.Proxy.localRotation = Quaternion.Slerp(bone.StartRotation, rotation, weight);
+                if (reference.Proxy == rig.SoftVisual)
+                    reference.Proxy.localScale = Vector3.Lerp(bone.StartScale, reference.Scale, weight);
             }
             // Bounds are in metres, not local units (some native rigs have
             // centimetre-scale parents). Fail before rendering a runaway mesh.

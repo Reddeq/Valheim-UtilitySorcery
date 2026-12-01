@@ -21,9 +21,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal string SmallKind;
             internal bool IsSmallCreature => SmallKind != null;
             internal bool IsWinged => SmallKind == "winged";
-            internal bool IsSerpentine;
-            internal bool AnimatedPositions => IsMorgen || IsArthropod || IsSmallCreature || IsSerpentine;
-            internal string Kind => IsSerpentine ? "serpentine" : SmallKind ?? (IsArthropod ? "arthropod" : "humanoid");
+            internal bool IsSerpentine, IsSoftBody;
+            internal Transform SoftVisualRoot;
+            internal bool AnimatedPositions => IsMorgen || IsArthropod || IsSmallCreature || IsSerpentine || IsSoftBody;
+            internal string Kind => IsSoftBody ? "soft body" : IsSerpentine ? "serpentine" : SmallKind ?? (IsArthropod ? "arthropod" : "humanoid");
             internal bool IsMorgen => Source && (Source.name == "Morgen" || Source.name == "Morgen_NonSleeping");
         }
         internal sealed class Segment
@@ -193,10 +194,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             bool small = SmallCreatureRagdollPlanner.Eligible(source.name);
             bool serpentine = SerpentineRagdollPlanner.Eligible(source.name);
-            if (plan.Skins.Count == 0 || candidates.Count < (small ? 3 : serpentine ? 6 : 11))
+            bool soft = SoftBodyRagdollPlanner.Eligible(source.name);
+            if (plan.Skins.Count == 0 || candidates.Count < (soft ? 1 : small ? 3 : serpentine ? 6 : 11))
             { reason = "no active procedural skin; bones=" + Describe(candidates); return false; }
             if (needed.Count > 512 || plan.Skins.Count > 32)
             { reason = "visual hierarchy exceeds procedural budget"; return false; }
+
+            if (soft)
+            {
+                if (!SoftBodyRagdollPlanner.TrySegments(plan, out reason)) return false;
+                foreach (var node in source.GetComponentsInChildren<Transform>(true))
+                    if (needed.Contains(node) && node != root) plan.Nodes.Add(node);
+                result = plan; reason = null; return true;
+            }
 
             if (serpentine)
             {
@@ -432,10 +442,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var body = bone.gameObject.AddComponent<Rigidbody>();
                 body.isKinematic = true; body.useGravity = false;
                 body.mass = plan.IsWinged && !segment.Core ? Mathf.Max(.25f, segment.Mass) : segment.Mass;
-                bool stabilized = plan.IsWinged || plan.IsSerpentine;
+                bool stabilized = plan.IsWinged || plan.IsSerpentine || plan.IsSoftBody;
                 body.solverIterations = stabilized ? 24 : 12;
                 body.solverVelocityIterations = stabilized ? 8 : 4;
-                body.maxAngularVelocity = plan.IsSerpentine ? 6f : plan.IsWinged ? 7f : 12f;
+                body.maxAngularVelocity = plan.IsSoftBody ? 8f : plan.IsSerpentine ? 6f : plan.IsWinged ? 7f : 12f;
                 if (stabilized) body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
                 bodies.Add(segment.Bone, body); ordered.Add(body);
                 if (!anchor || body.mass > anchor.mass) anchor = body;
