@@ -35,11 +35,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             !TelekinesisBalance.Finite(gap) ? 0f : Math.Max(-.6f, Math.Min(.6f, gap)) - gap;
         // Approximate buoyancy relative to the live swimmer's depth.
         // Gravity cancellation plus a soft spring and damping, bounded.
-        internal static float SwimmingLift(float gap, float verticalSpeed, float gravityY)
+        internal static float AxialLaunchFactor(float distance, float extent)
+        {
+            if (!TelekinesisBalance.Finite(distance) || !TelekinesisBalance.Finite(extent) || extent <= 0f)
+                return 1f;
+            return 1f - .65f * Math.Max(0f, Math.Min(1f, distance / Math.Max(1f, extent)));
+        }
+        internal static float SwimmingLift(float gap, float verticalSpeed, float gravityY, float support = 1f)
         {
             if (!TelekinesisBalance.Finite(gap) || !TelekinesisBalance.Finite(verticalSpeed)
-                || !TelekinesisBalance.Finite(gravityY)) return 0f;
-            return Math.Max(-8f, Math.Min(26f, -gravityY + gap * 12f - verticalSpeed * 4f));
+                || !TelekinesisBalance.Finite(gravityY) || !TelekinesisBalance.Finite(support)) return 0f;
+            support = Math.Max(0f, Math.Min(1f, support));
+            return Math.Max(-8f, Math.Min(26f, -gravityY + (gap * 12f - verticalSpeed * 4f) * support));
         }
         internal const float PullAcceleration = 80f;
         internal const float MaxGroundLift = .35f;

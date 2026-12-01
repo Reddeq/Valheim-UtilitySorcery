@@ -134,7 +134,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 if (!limb.gameObject.activeInHierarchy) continue;
                 limb.isKinematic = false; limb.useGravity = true;
-                limb.linearVelocity = velocity; activeBodies++;
+                if (Serpentine)
+                {
+                    float distance = (limb.position - anchor.position).magnitude;
+                    limb.linearVelocity = velocity * LivingRagdollRules.AxialLaunchFactor(distance, Profile.Procedural.Extent);
+                }
+                else limb.linearVelocity = velocity;
+                activeBodies++;
             }
             if (!anchor.gameObject.activeInHierarchy || activeBodies < 3)
                 return Reject(network, "inactive physics rig; active bodies=" + activeBodies);
@@ -143,7 +149,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 waterOffsets = new float[limbs.Length];
                 for (int i = 0; i < limbs.Length; i++)
-                    waterOffsets[i] = Mathf.Clamp(limbs[i].position.y - body.position.y, -2f, 2f);
+                    waterOffsets[i] = Mathf.Clamp(limbs[i].position.y - body.position.y,
+                        -Profile.MaxOffset, Profile.MaxOffset);
             }
             anchor.angularVelocity = Vector3.Cross(Vector3.up, velocity.normalized)
                 * (Serpentine ? 1f : Profile.Procedural?.IsSmallCreature == true ? 1.5f
@@ -190,7 +197,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var equipmentRenderers = ProceduralRagdollBuilder.CopyLivePose(Profile.Procedural, target, puppet.transform,
                     out var liveByProxy, out var looseMeshes, out var visualReport);
                 var recoveryPoseBones = recoveryRig.BindProceduralPose(liveByProxy, Profile.Procedural.AnimatedPositions);
-                if (visualReport != null) network.Log.LogInfo("[LivingRagdoll] golem visuals: " + visualReport);
+                if (visualReport != null) network.Log.LogInfo("[LivingRagdoll] "
+                    + (Profile.Procedural.IsSerpentine ? "serpentine visuals: " : "golem visuals: ") + visualReport);
                 network.Log.LogInfo("[LivingRagdoll] procedural " + Profile.Procedural.Kind + " built " + prefab.name
                     + "; limbs=" + limbs.Length + "; anchor=" + anchor.name
                     + "; equipmentRenderers=" + equipmentRenderers + "; looseMeshes=" + looseMeshes
@@ -378,6 +386,23 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (Winged)
                 network.Log.LogInfo("[LivingRagdoll] winged recovery; heightChange=" + (body.position.y - initialRoot.y)
                     + "; verticalGap=" + (anchor.position.y - anchorOffset.y - body.position.y));
+            if (Serpentine)
+            {
+                float maxDistance = 0f, maxBend = 0f, maxJointGap = 0f;
+                foreach (var limb in limbs)
+                {
+                    if (!limb) continue;
+                    maxDistance = Mathf.Max(maxDistance, (limb.position - body.position).magnitude);
+                    var joint = limb.GetComponent<CharacterJoint>();
+                    if (!joint || !joint.connectedBody) continue;
+                    maxJointGap = Mathf.Max(maxJointGap, (joint.transform.TransformPoint(joint.anchor)
+                        - joint.connectedBody.transform.TransformPoint(joint.connectedAnchor)).magnitude);
+                    maxBend = Mathf.Max(maxBend, limb.angularVelocity.magnitude);
+                }
+                network.Log.LogInfo("[LivingRagdoll] serpentine recovery; maxOffset=" + maxDistance
+                    + "; maxJointGap=" + maxJointGap + "; maxAngularSpeed=" + maxBend
+                    + "; swimming=" + target.IsSwimming());
+            }
             // Capture before freezing the proxy. The same final physical pose
             // initializes observers; no per-frame traffic is needed during blend.
             var haveFrame = TryFrame(out var frame, true);
@@ -543,7 +568,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var limb = limbs[i];
                 if (!limb || limb.isKinematic) continue;
                 float error = body.position.y + waterOffsets[i] - limb.position.y;
-                float lift = LivingRagdollRules.SwimmingLift(error, limb.linearVelocity.y, Physics.gravity.y);
+                float lift = LivingRagdollRules.SwimmingLift(error, limb.linearVelocity.y, Physics.gravity.y,
+                    Profile.Procedural.Extent > 10f ? .35f : .65f);
                 limb.AddForce(Vector3.up * lift, ForceMode.Acceleration);
             }
         }

@@ -529,6 +529,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             liveByProxy = new Dictionary<Transform, Transform> { [puppet] = target.transform };
             var live = new Dictionary<Transform, Transform> { [plan.Source.transform] = target.transform };
             var clones = new Dictionary<Transform, Transform> { [plan.Source.transform] = puppet };
+            int positionSkipped = 0, poseMapped = 0;
+            float maxPoseGap = 0f;
+            float positionLimit = plan.IsSerpentine ? Mathf.Max(4f, plan.Extent + 2f) : 4f;
             foreach (var node in plan.Nodes)
             {
                 if (!live.TryGetValue(node.parent, out var liveParent)
@@ -543,10 +546,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     // Some nonstandard rigs animate translations of the root
                     // and limbs. Only copy them for Morgen, within this same
                     // parent hierarchy and a bounded world-space displacement.
-                    if (plan.AnimatedPositions && TelekinesisThrowMath.Finite(from.localPosition)
-                        && from.parent && from.parent.TransformVector(from.localPosition - to.localPosition).sqrMagnitude <= 16f)
-                        to.localPosition = from.localPosition;
+                    if (plan.AnimatedPositions)
+                    {
+                        if (TelekinesisThrowMath.Finite(from.localPosition) && from.parent
+                            && from.parent.TransformVector(from.localPosition - to.localPosition).sqrMagnitude <= positionLimit * positionLimit)
+                            to.localPosition = from.localPosition;
+                        else positionSkipped++;
+                    }
                     liveByProxy[to] = from;
+                    if (plan.IsSerpentine)
+                    {
+                        poseMapped++;
+                        maxPoseGap = Mathf.Max(maxPoseGap, (to.position - from.position).magnitude);
+                    }
                 }
             }
 
@@ -573,6 +585,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     if (joint && joint.connectedBody)
                         joint.connectedAnchor = joint.connectedBody.transform.InverseTransformPoint(joint.transform.TransformPoint(joint.anchor));
             }
+            if (plan.IsSerpentine)
+                visualReport = "axial pose; mapped=" + poseMapped + "/" + plan.Nodes.Count
+                    + "; rejectedTranslations=" + positionSkipped + "; maxInitialGap=" + maxPoseGap
+                    + "; authoredExtent=" + plan.Extent;
             if (golem)
                 return CopyGolemVisuals(plan, target, puppet, live, clones, visualMap, skeletonNodes,
                     ref budget, out looseMeshes, out visualReport);

@@ -64,13 +64,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly Rigidbody[] limbs;
         private readonly Vector3 startRootPosition;
         private readonly Quaternion startRootRotation;
-        private readonly float started, maxOffset, duration;
+        private readonly float started, maxOffset, duration, animatedPositionLimit;
+        private readonly bool serpentine;
         internal int BoneCount => bones.Count;
 
         private LivingRagdollRecovery(Transform root, Rig rig, Rigidbody[] limbs, LivingRagdollProfile profile)
         {
             this.root = root; this.rig = rig; this.limbs = limbs;
             maxOffset = profile.MaxOffset; duration = profile.RecoveryDuration;
+            serpentine = profile.Procedural?.IsSerpentine == true;
+            animatedPositionLimit = serpentine ? Mathf.Max(4f, profile.Procedural.Extent + 2f) : 4f;
             startRootPosition = rig.ProxyRoot.position;
             startRootRotation = rig.ProxyRoot.rotation;
             started = Time.realtimeSinceStartup;
@@ -166,7 +169,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // descendants may have travelled many metres in physics; rotating
             // that distant parent during the blend creates a huge orbital arc.
             // If the root itself is a physical bone, it must recover rotation.
-            var destinationRotation = rig.PhysicalRoot ? root.rotation * rig.RootRotation : startRootRotation;
+            var destinationRotation = rig.PhysicalRoot || serpentine
+                ? root.rotation * rig.RootRotation : startRootRotation;
             proxyRoot.SetPositionAndRotation(Vector3.Lerp(startRootPosition, destination, weight),
                 Quaternion.Slerp(startRootRotation, destinationRotation, weight));
             foreach (var bone in bones)
@@ -189,7 +193,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         rotation = reference.Live.localRotation;
                         if (reference.HasAnimatedPosition && reference.LiveParent
                             && TelekinesisThrowMath.Finite(reference.Live.localPosition)
-                            && reference.LiveParent.TransformVector(reference.Live.localPosition - reference.Position).sqrMagnitude <= 16f)
+                            && reference.LiveParent.TransformVector(reference.Live.localPosition - reference.Position).sqrMagnitude
+                                <= animatedPositionLimit * animatedPositionLimit)
                             position = reference.Live.localPosition;
                     }
                 }
