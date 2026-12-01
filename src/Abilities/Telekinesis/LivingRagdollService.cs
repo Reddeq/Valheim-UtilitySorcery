@@ -645,7 +645,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // Do not snap to distant ground below a cliff or through a floor.
             var rayOrigin = new Vector3(centre.x, foot + .85f, centre.z);
             float highest = float.NegativeInfinity;
-            foreach (var hit in Physics.RaycastAll(rayOrigin, 1.7f, ~0, QueryTriggerInteraction.Ignore))
+            foreach (var hit in Physics.RaycastAll(rayOrigin, Vector3.down, 1.7f, ~0, QueryTriggerInteraction.Ignore))
                 if (IsWorldTerrain(hit.collider) && hit.normal.y >= .4f
                     && Mathf.Abs(hit.point.y-foot) <= .55f)
                     highest = Mathf.Max(highest, hit.point.y);
