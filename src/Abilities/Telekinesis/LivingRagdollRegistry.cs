@@ -9,7 +9,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     {
         internal readonly GameObject Prefab;
         internal readonly int LimbCount;
-        internal readonly float Scale, MaxOffset, RecoveryDuration;
+        internal readonly float Scale, MaxOffset, RecoveryDuration, KnockdownDuration;
         internal readonly string Source;
         internal readonly ProceduralRagdollBuilder.Plan Procedural;
         internal LivingRagdollProfile(GameObject prefab, int limbs, float extent, string source, ProceduralRagdollBuilder.Plan procedural = null)
@@ -19,6 +19,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             MaxOffset = LivingRagdollRules.ProfileOffset(extent, procedural?.IsSerpentine == true
                 || procedural?.IsFrostTroll == true);
             RecoveryDuration = LivingRagdollRules.RecoverySeconds(Scale);
+            KnockdownDuration = LivingRagdollRules.KnockdownSeconds(procedural?.IsFrostTroll == true);
         }
     }
 

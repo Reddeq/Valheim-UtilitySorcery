@@ -461,8 +461,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             parts.Add(new Segment { Bone=hips, End=middleSpine?middleSpine:chest,
                 Mass=4f, Width=.32f, Swing=25f });
             if (middleSpine)
-                parts.Add(new Segment { Bone=middleSpine, End=chest, Parent=hips, Mass=3.5f,
-                    Width=.30f, Swing=20f });
+                // Use the middle torso rather than the tailbone as the
+                // tracking anchor. The pelvis remains an ordinary jointed body.
+                parts.Add(new Segment { Bone=middleSpine, End=chest, Parent=hips, Mass=5f,
+                    Width=.30f, Swing=35f });
             parts.Add(new Segment { Bone=chest, End=headward, Parent=middleSpine?middleSpine:hips,
                 Mass=3f, Width=.29f, Swing=25f });
             for (int i=0;i<necks.Count;i++)
@@ -623,12 +625,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 // The broad Morgen torso and long limbs use smaller collision
                 // envelopes than the humanoid defaults; oversized capsules
                 // can hold the visible mesh above the actual ground.
-                var radius = length * segment.Width * (plan.IsMorgen ? .60f : 1f);
+                var radius = length * segment.Width * (plan.IsMorgen || plan.IsFrostTroll ? .60f : 1f);
                 if (segment.Head)
                 {
                     colliderObject.transform.localPosition = localDelta * .35f;
                     var sphere = colliderObject.AddComponent<SphereCollider>();
-                    sphere.radius = length * .65f;
+                    sphere.radius = length * (plan.IsFrostTroll ? .42f : .65f);
                 }
                 else
                 {
@@ -636,7 +638,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     colliderObject.transform.localRotation = Quaternion.FromToRotation(Vector3.up, localDelta.normalized);
                     var capsule = colliderObject.AddComponent<CapsuleCollider>();
                     capsule.direction = 1; capsule.radius = radius;
-                    capsule.height = Mathf.Max(2 * radius, plan.IsMorgen || plan.IsArthropod || plan.IsSmallCreature || plan.IsSerpentine ? length : length + radius);
+                    capsule.height = Mathf.Max(2 * radius, plan.IsMorgen || plan.IsArthropod || plan.IsSmallCreature || plan.IsSerpentine || plan.IsFrostTroll ? length : length + radius);
                 }
             }
             foreach (var segment in plan.Segments)

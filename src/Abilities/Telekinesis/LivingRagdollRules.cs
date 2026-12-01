@@ -6,6 +6,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     {
         internal const float Duration = 1.5f, RecoveryDuration = .6f, SoftVisualOffset = .65f, StoppedVisualOffset = .35f;
         internal const float MaxRecoveryDuration = 1f;
+        internal static float KnockdownSeconds(bool frostTroll) => frostTroll ? 2.3f : Duration;
         internal const float MaxStandardProfileOffset = 18f, MaxSerpentExtent = 36f, MaxProfileOffset = 42f;
         // The large axial rigs need a larger wire/pose envelope, not a
         // larger drift scale for their central body or for unrelated NPCs.

@@ -30,6 +30,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         // Spectral humanoids also fly: the same bounded vertical tracking
         // avoids a fallen proxy snapping back to its original altitude.
         private bool Ghost => Profile?.Procedural?.IsGhost == true;
+        private bool FrostTroll => Profile?.Procedural?.IsFrostTroll == true;
         private bool Winged => Profile?.Procedural?.IsWinged == true
             || Profile?.Procedural?.IsSpectral == true && !Ghost;
         private bool Serpentine => Profile?.Procedural?.IsSerpentine == true;
@@ -125,7 +126,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!ai || !ai.enabled) return Reject(network, "MonsterAI missing or disabled");
             if (!BuildProxy(prefab)) return false;
             anchorOffset = anchor.transform.position - body.position;
-            if (!TelekinesisThrowMath.Finite(anchorOffset) || anchorOffset.sqrMagnitude > 16 * Profile.Scale * Profile.Scale)
+            float anchorLimit = FrostTroll ? Profile.MaxOffset : 4f * Profile.Scale;
+            if (!TelekinesisThrowMath.Finite(anchorOffset) || anchorOffset.sqrMagnitude > anchorLimit * anchorLimit)
                 return Reject(network, "invalid torso offset=" + anchorOffset);
             // Preserve the live NPC's damage collider. Cosmetic limbs interact with
             // terrain, not their own hidden character or the player.
@@ -149,6 +151,24 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                             Physics.IgnoreCollision(proxyColliders[a], proxyColliders[b]);
             var velocity = (pull ? -direction : direction) * LivingRagdollRules.LaunchSpeed(travel)
                 + Vector3.up * (Profile.Procedural?.AnimatedPositions == true ? 0f : 1.25f);
+            // A giant needs a coherent whole-body tipping impulse. Giving
+            // every segment the same linear velocity and twisting only the
+            // pelvis tends to drag the rig upright until recovery.
+            var frostPivot = Vector3.zero;
+            var frostSpin = Vector3.zero;
+            if (FrostTroll)
+            {
+                float mass = 0f;
+                foreach (var limb in limbs)
+                    if (limb) { frostPivot += limb.worldCenterOfMass * limb.mass; mass += limb.mass; }
+                frostPivot = mass > 0f ? frostPivot / mass : anchor.worldCenterOfMass;
+                var flatVelocity = new Vector3(velocity.x,0f,velocity.z);
+                frostSpin = Vector3.Cross(Vector3.up,flatVelocity.normalized)
+                    * Mathf.Min(1.35f, flatVelocity.magnitude * .22f);
+                network.Log.LogInfo("[LivingRagdoll] frost troll launch; anchor=" + anchor.name
+                    + "; anchorOffset=" + anchorOffset + "; pivot=" + frostPivot
+                    + "; spin=" + frostSpin.magnitude + "; duration=" + Profile.KnockdownDuration);
+            }
             int activeBodies = 0;
             foreach (var limb in limbs)
             {
@@ -158,6 +178,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 {
                     float distance = (limb.position - anchor.position).magnitude;
                     limb.linearVelocity = velocity * LivingRagdollRules.AxialLaunchFactor(distance, Profile.Procedural.Extent);
+                }
+                else if (FrostTroll)
+                {
+                    var rotational = Vector3.ClampMagnitude(Vector3.Cross(frostSpin,
+                        limb.worldCenterOfMass - frostPivot), 8f);
+                    limb.linearVelocity = velocity + rotational;
+                    limb.angularVelocity = frostSpin;
                 }
                 else limb.linearVelocity = velocity;
                 activeBodies++;
@@ -177,10 +204,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     waterOffsets[i] = Mathf.Clamp(limbs[i].position.y - body.position.y,
                         -Profile.MaxOffset, Profile.MaxOffset);
             }
-            anchor.angularVelocity = Vector3.Cross(Vector3.up, velocity.normalized)
-                * (SoftBody ? 4f : Serpentine ? 1f : Profile.Procedural?.IsSpectral == true ? 2f
-                    : Profile.Procedural?.IsSmallCreature == true ? 1.5f
-                    : Profile.Procedural?.IsArthropod == true ? 2f : 3f);
+            if (!FrostTroll)
+                anchor.angularVelocity = Vector3.Cross(Vector3.up, velocity.normalized)
+                    * (SoftBody ? 4f : Serpentine ? 1f : Profile.Procedural?.IsSpectral == true ? 2f
+                        : Profile.Procedural?.IsSmallCreature == true ? 1.5f
+                        : Profile.Procedural?.IsArthropod == true ? 2f : 3f);
             restoreAI = ai.enabled; ai.enabled = false;
             HideOriginal();
             var liveVelocity = body.linearVelocity;
@@ -193,7 +221,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             else body.linearVelocity = new Vector3(0, liveVelocity.y, 0);
             initialRoot = body.position;
-            deadline = Time.realtimeSinceStartup + LivingRagdollRules.Duration;
+            deadline = Time.realtimeSinceStartup + Profile.KnockdownDuration;
             started = true;
             return true;
         }
@@ -445,6 +473,22 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 network.Log.LogInfo("[LivingRagdoll] soft body recovery; rootGap="
                     + (anchor.position-body.position) + "; centreGap="
                     + (SoftCentre()-body.position-softCentreOffset) + "; squash=" + softSquash);
+            }
+            if (FrostTroll)
+            {
+                var plan = Profile.Procedural;
+                Rigidbody hipBody=null, chestBody=null;
+                foreach (var limb in limbs)
+                {
+                    if (!limb) continue;
+                    if (limb.name == "Spine0") hipBody=limb;
+                    else if (limb.name == "Spine2") chestBody=limb;
+                }
+                float torsoTilt = hipBody && chestBody
+                    ? Vector3.Angle(Vector3.up,chestBody.position-hipBody.position) : -1f;
+                network.Log.LogInfo("[LivingRagdoll] frost troll recovery; torsoTilt=" + torsoTilt
+                    + "; anchorGap=" + (anchor.position-anchorOffset-body.position)
+                    + "; extent=" + plan.Extent);
             }
             if (Ghost)
                 network.Log.LogInfo("[LivingRagdoll] ghost recovery; heightChange=" + (body.position.y - initialRoot.y)
@@ -898,13 +942,32 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 pullCorrection = Vector3.ClampMagnitude(desiredVelocity - anchorVelocity,
                     LivingRagdollRules.PullAcceleration * Time.fixedDeltaTime);
             }
+            // On giant rigs damp shared translation rather than every
+            // segment's horizontal velocity, preserving rotational momentum.
+            var frostBrake = Vector3.zero;
+            if (FrostTroll && travelStopped)
+            {
+                var shared = Vector3.zero; float mass = 0f;
+                foreach (var limb in limbs)
+                    if (limb && !limb.isKinematic)
+                    { shared += limb.linearVelocity * limb.mass; mass += limb.mass; }
+                if (mass > 0f)
+                {
+                    shared /= mass; shared.y = 0f;
+                    frostBrake = shared * Mathf.Clamp01(18f * Time.fixedDeltaTime);
+                }
+            }
             // Limit runaway drift without freezing rotation or vertical velocity.
             foreach (var limb in limbs)
             {
                 if (!limb || limb.isKinematic || !limb.gameObject.activeInHierarchy) continue;
                 var velocity = limb.linearVelocity;
                 var horizontal = new Vector3(velocity.x, 0, velocity.z);
-                if (travelStopped) horizontal *= Mathf.Max(0, 1f - 18f * Time.fixedDeltaTime);
+                if (travelStopped)
+                {
+                    if (FrostTroll) horizontal = Vector3.ClampMagnitude(horizontal - frostBrake, CreatureForceRules.Speed);
+                    else horizontal *= Mathf.Max(0, 1f - 18f * Time.fixedDeltaTime);
+                }
                 else if (pull) horizontal = Vector3.ClampMagnitude(horizontal + pullCorrection, CreatureForceRules.Speed);
                 else
                 {

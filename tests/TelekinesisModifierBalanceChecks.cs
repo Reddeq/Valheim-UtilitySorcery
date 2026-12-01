@@ -200,6 +200,10 @@ internal static class TelekinesisModifierBalanceChecks
             && LivingRagdollRules.GhostVerticalCorrection(-1f)==0f
             && Math.Abs(LivingRagdollRules.GhostVerticalCorrection(-2f)-.8f)<.001f,
             "Ghost-specific ground motion and bounded collapse do not affect Wraith");
+        check(LivingRagdollRules.KnockdownSeconds(false)==LivingRagdollRules.Duration
+            && LivingRagdollRules.KnockdownSeconds(true)>LivingRagdollRules.Duration
+            && LivingRagdollRules.KnockdownSeconds(true)+LivingRagdollRules.MaxRecoveryDuration+.5f<LivingRagdollRules.SessionTimeout,
+            "Giant knockdown duration stays within existing network session budget");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");

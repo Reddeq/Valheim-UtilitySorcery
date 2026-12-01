@@ -77,7 +77,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 || !recovery && session.Sequence != 0 && Now - session.LastFrame < .025f) return;
             // Do not accept an immediate forged recovery before the normal
             // knockdown window (allow network jitter / owner setup latency).
-            if (recovery && Now - session.Started < LivingRagdollRules.Duration - .4f) return;
+            if (recovery && Now - session.Started < session.Profile.KnockdownDuration - .4f) return;
             var zdo = ZDOMan.instance.GetZDO(session.Target);
             // Native root replication can lag a short dash; this is a cosmetic
             // range bound, never a write to native character state.
