@@ -22,9 +22,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal bool IsSmallCreature => SmallKind != null;
             internal bool IsWinged => SmallKind == "winged";
             internal bool IsSerpentine, IsSoftBody;
+            internal bool IsSpecialHumanoid, IsSpectral;
             internal Transform SoftVisualRoot;
-            internal bool AnimatedPositions => IsMorgen || IsArthropod || IsSmallCreature || IsSerpentine || IsSoftBody;
-            internal string Kind => IsSoftBody ? "soft body" : IsSerpentine ? "serpentine" : SmallKind ?? (IsArthropod ? "arthropod" : "humanoid");
+            internal bool AnimatedPositions => IsMorgen || IsArthropod || IsSmallCreature || IsSerpentine || IsSoftBody || IsSpectral;
+            internal string Kind => IsSpectral ? "spectral humanoid" : IsSpecialHumanoid ? "special humanoid"
+                : IsSoftBody ? "soft body" : IsSerpentine ? "serpentine" : SmallKind ?? (IsArthropod ? "arthropod" : "humanoid");
             internal bool IsMorgen => Source && (Source.name == "Morgen" || Source.name == "Morgen_NonSleeping");
         }
         internal sealed class Segment
@@ -195,10 +197,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             bool small = SmallCreatureRagdollPlanner.Eligible(source.name);
             bool serpentine = SerpentineRagdollPlanner.Eligible(source.name);
             bool soft = SoftBodyRagdollPlanner.Eligible(source.name);
-            if (plan.Skins.Count == 0 || candidates.Count < (soft ? 1 : small ? 3 : serpentine ? 6 : 11))
+            bool special = SpecialHumanoidEligible(source.name);
+            if (plan.Skins.Count == 0 || candidates.Count < (soft ? 1 : small ? 3 : serpentine ? 6 : special ? 7 : 11))
             { reason = "no active procedural skin; bones=" + Describe(candidates); return false; }
             if (needed.Count > 512 || plan.Skins.Count > 32)
             { reason = "visual hierarchy exceeds procedural budget"; return false; }
+
+            if (special)
+            {
+                if (!TrySpecialHumanoid(plan, candidates, out reason)) return false;
+                foreach (var node in source.GetComponentsInChildren<Transform>(true))
+                    if (needed.Contains(node) && node != root) plan.Nodes.Add(node);
+                result = plan; reason = null; return true;
+            }
 
             if (soft)
             {
@@ -378,6 +389,132 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             result = plan; reason = null; return true;
         }
 
+        internal static bool SpecialHumanoidEligible(string name)
+        {
+            switch (name)
+            {
+                case "Ghost": case "Ghost_sleeping": case "Ghost_Void":
+                case "Wraith": case "TrollFrost": case "Writhan": return true;
+                default: return false;
+            }
+        }
+
+        internal static bool SpectralHumanoid(string name) =>
+            name == "Ghost" || name == "Ghost_sleeping" || name == "Ghost_Void" || name == "Wraith";
+
+        // The named P8 rigs are not necessarily upright, nor are the hips
+        // necessarily the transform parent of the legs. Require known roles
+        // and actual limb chains, allowing only bounded connections within
+        // a common skeleton branch. Never alter the visual hierarchy.
+        private static bool SameSkeleton(Transform a, Transform b, Transform root)
+        {
+            if (!a || !b || a==b || !a.IsChildOf(root) || !b.IsChildOf(root)) return false;
+            var parent=a;
+            while (parent && parent!=root)
+            {
+                if (b==parent || b.IsChildOf(parent)) return true;
+                parent=parent.parent;
+            }
+            return false;
+        }
+
+        private static bool TrySpecialHumanoid(Plan plan, List<Transform> bones, out string reason)
+        {
+            var root=plan.Source.transform;
+            var name=plan.Source.name;
+            bool wraith=name=="Wraith", frost=name=="TrollFrost", writhan=name=="Writhan";
+            bool spectral=SpectralHumanoid(name);
+            bool legless=spectral && !wraith;
+            var hips=Find(bones, wraith?"spine1":frost?"spine0":writhan?"hip":"hips");
+            var chest=Find(bones, wraith?"spine3":writhan?"chest":"spine2");
+            var head=Find(bones,"head");
+            string dump=Describe(bones);
+            reason="P8 torso chain missing; bones="+dump;
+            if (!Descends(chest,hips) || !Descends(head,chest)) return false;
+
+            var parts=new List<Segment>();
+            var headward=head;
+            var necks=new List<Transform>();
+            if (writhan)
+            {
+                Transform last=chest;
+                for (int i=1;i<=5;i++)
+                {
+                    var neck=Find(bones,"neck"+i);
+                    if (!Descends(neck,last) || !Descends(head,neck))
+                    { reason="P8 Writhan neck chain at "+i+"; bones="+dump; return false; }
+                    necks.Add(neck); last=neck;
+                }
+                headward=necks[0];
+            }
+            parts.Add(new Segment { Bone=hips, End=chest, Mass=4f, Width=.32f, Swing=25f });
+            parts.Add(new Segment { Bone=chest, End=headward, Parent=hips, Mass=3f, Width=.29f, Swing=25f });
+            for (int i=0;i<necks.Count;i++)
+                parts.Add(new Segment { Bone=necks[i], End=i+1<necks.Count?necks[i+1]:head,
+                    Parent=i==0?chest:necks[i-1], Mass=.65f, Width=.23f, Swing=22f });
+            parts.Add(new Segment { Bone=head, Parent=necks.Count>0?necks[necks.Count-1]:chest,
+                Mass=1f, Width=.25f, Swing=30f, Head=true });
+
+            var upperArms=new Transform[2]; var upperLegs=new Transform[2];
+            for (int side=0;side<2;side++)
+            {
+                bool left=side==0;
+                var upper=Side(bones,left,wraith?"arm1":writhan?"upperarm":"arm");
+                var lower=Side(bones,left,wraith?"arm2":writhan?"lowerarm":"forearm");
+                var hand=Side(bones,left,"hand");
+                upperArms[side]=upper;
+                if (!SameSkeleton(upper,chest,root) || !Descends(lower,upper) || !Descends(hand,lower))
+                { reason="P8 arm chain missing side="+side+"; bones="+dump; return false; }
+                parts.Add(new Segment { Bone=upper, End=lower, Parent=chest, Mass=.9f, Width=.16f, Swing=55f });
+                parts.Add(new Segment { Bone=lower, End=hand, Parent=upper, Mass=.65f, Width=.14f, Swing=35f });
+                if (legless) continue;
+                upper=Side(bones,left,wraith?"leg1":writhan?"upperleg":"upleg");
+                lower=Side(bones,left,wraith?"leg2":writhan?"lowerleg":"leg");
+                var foot=Side(bones,left,"foot");
+                upperLegs[side]=upper;
+                if (!SameSkeleton(upper,hips,root) || !Descends(lower,upper) || !Descends(foot,lower))
+                { reason="P8 leg chain missing side="+side+"; bones="+dump; return false; }
+                parts.Add(new Segment { Bone=upper, End=lower, Parent=hips, Mass=1.5f, Width=.21f, Swing=40f });
+                parts.Add(new Segment { Bone=lower, End=foot, Parent=upper, Mass=1f, Width=.16f, Swing=30f });
+            }
+            if (upperArms[0]==upperArms[1] || Descends(upperArms[0],upperArms[1]) || Descends(upperArms[1],upperArms[0])
+                || !legless && (upperLegs[0]==upperLegs[1] || Descends(upperLegs[0],upperLegs[1])
+                    || Descends(upperLegs[1],upperLegs[0])))
+            { reason="P8 ambiguous paired limbs; bones="+dump; return false; }
+
+            float extent=0f;
+            float linkLimit=frost||writhan?6f:3f;
+            var bodySet=new HashSet<Transform>();
+            foreach (var segment in parts)
+            {
+                if (!segment.Bone || !bodySet.Add(segment.Bone) || !UniformScale(segment.Bone))
+                { reason="P8 invalid body scale or duplicate; bones="+dump; return false; }
+                var delta=SegmentDelta(segment);
+                var offset=segment.Bone.position-root.position;
+                if (!TelekinesisThrowMath.Finite(delta) || !TelekinesisThrowMath.Finite(offset)
+                    || delta.magnitude<.015f || delta.magnitude>linkLimit)
+                { reason="P8 invalid length "+segment.Bone.name+"; metres="+delta.magnitude+"; bones="+dump; return false; }
+                if (segment.Parent)
+                {
+                    var connection=segment.Bone.position-segment.Parent.position;
+                    if (!TelekinesisThrowMath.Finite(connection) || connection.magnitude>linkLimit)
+                    { reason="P8 joint attachment too distant "+segment.Bone.name+"; metres="+connection.magnitude; return false; }
+                }
+                extent=Mathf.Max(extent,offset.magnitude,(offset+delta).magnitude);
+            }
+            if (extent>(frost||writhan?12f:8f))
+            { reason="P8 extent too large="+extent; return false; }
+            // Stable prefab preorder ensures parent transforms are rendered
+            // before descendants on observers, independently of joint order.
+            foreach (var node in root.GetComponentsInChildren<Transform>(true))
+                foreach (var segment in parts)
+                    if (segment.Bone==node) { plan.Segments.Add(segment); break; }
+            if (plan.Segments.Count!=parts.Count)
+            { reason="P8 external physical bone"; return false; }
+            plan.Extent=extent; plan.IsSpecialHumanoid=true; plan.IsSpectral=spectral;
+            reason=null; return true;
+        }
+
         private static Vector3 SegmentDelta(Segment segment)
         {
             if (segment.LocalSegment.HasValue) return segment.Bone.TransformVector(segment.LocalSegment.Value);
@@ -442,10 +579,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var body = bone.gameObject.AddComponent<Rigidbody>();
                 body.isKinematic = true; body.useGravity = false;
                 body.mass = plan.IsWinged && !segment.Core ? Mathf.Max(.25f, segment.Mass) : segment.Mass;
-                bool stabilized = plan.IsWinged || plan.IsSerpentine || plan.IsSoftBody;
+                bool stabilized = plan.IsWinged || plan.IsSerpentine || plan.IsSoftBody || plan.IsSpecialHumanoid;
                 body.solverIterations = stabilized ? 24 : 12;
                 body.solverVelocityIterations = stabilized ? 8 : 4;
-                body.maxAngularVelocity = plan.IsSoftBody ? 8f : plan.IsSerpentine ? 6f : plan.IsWinged ? 7f : 12f;
+                body.maxAngularVelocity = plan.IsSoftBody ? 8f : plan.IsSerpentine ? 6f : plan.IsWinged || plan.IsSpecialHumanoid ? 7f : 12f;
                 if (stabilized) body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
                 bodies.Add(segment.Bone, body); ordered.Add(body);
                 if (!anchor || body.mass > anchor.mass) anchor = body;
@@ -502,14 +639,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 joint.highTwistLimit = new SoftJointLimit { limit = plan.IsSerpentine ? 12 : 25 };
                 joint.swing1Limit = new SoftJointLimit { limit = segment.Swing };
                 joint.swing2Limit = new SoftJointLimit { limit = Mathf.Min(35, segment.Swing) };
-                joint.enableCollision = false; joint.enablePreprocessing = plan.IsWinged || plan.IsSerpentine;
-                if (plan.IsWinged || plan.IsSerpentine)
+                joint.enableCollision = false; joint.enablePreprocessing = plan.IsWinged || plan.IsSerpentine || plan.IsSpecialHumanoid;
+                if (plan.IsWinged || plan.IsSerpentine || plan.IsSpecialHumanoid)
                 {
                     // Wings are light, short and especially sensitive to joint
                     // separation. Enforce attachment distances at the solver
                     // level instead of stretching skin transforms by hand.
                     joint.enableProjection = true;
-                    joint.projectionDistance = plan.IsSerpentine ? .04f : .015f;
+                    joint.projectionDistance = plan.IsSerpentine || plan.IsSpecialHumanoid ? .04f : .015f;
                     joint.projectionAngle = 10f;
                 }
             }

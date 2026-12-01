@@ -179,6 +179,20 @@ internal static class TelekinesisModifierBalanceChecks
             && SoftBodyRagdollPlanner.SupportRadius(UnityEngine.Vector3.zero)==0f
             && SoftBodyRagdollPlanner.SupportRadius(new UnityEngine.Vector3(float.NaN,1f,1f))==0f,
             "Blob sphere supports its widest axis during tumbling");
+        check(ProceduralRagdollBuilder.SpecialHumanoidEligible("Ghost")
+            && ProceduralRagdollBuilder.SpecialHumanoidEligible("Ghost_sleeping")
+            && ProceduralRagdollBuilder.SpecialHumanoidEligible("Ghost_Void")
+            && ProceduralRagdollBuilder.SpecialHumanoidEligible("Wraith")
+            && ProceduralRagdollBuilder.SpecialHumanoidEligible("TrollFrost")
+            && ProceduralRagdollBuilder.SpecialHumanoidEligible("Writhan")
+            && !ProceduralRagdollBuilder.SpecialHumanoidEligible("Ghost_old")
+            && !ProceduralRagdollBuilder.SpecialHumanoidEligible("Troll"),
+            "P8 special humanoid planner limited to six observed prefabs");
+        check(ProceduralRagdollBuilder.SpectralHumanoid("Ghost")
+            && ProceduralRagdollBuilder.SpectralHumanoid("Wraith")
+            && !ProceduralRagdollBuilder.SpectralHumanoid("TrollFrost")
+            && !ProceduralRagdollBuilder.SpectralHumanoid("Writhan"),
+            "Only spectral P8 humanoids reuse flight descent");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");

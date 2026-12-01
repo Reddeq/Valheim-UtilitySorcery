@@ -27,7 +27,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private bool loggedGroundContact;
         private Vector3 initialRoot;
         private bool restoreFlightGravity, savedGravity;
-        private bool Winged => Profile?.Procedural?.IsWinged == true;
+        // Spectral humanoids also fly: the same bounded vertical tracking
+        // avoids a fallen proxy snapping back to its original altitude.
+        private bool Winged => Profile?.Procedural?.IsWinged == true || Profile?.Procedural?.IsSpectral == true;
         private bool Serpentine => Profile?.Procedural?.IsSerpentine == true;
         private bool SoftBody => Profile?.Procedural?.IsSoftBody == true;
         private SoftBodyImpact softImpact;
@@ -174,7 +176,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         -Profile.MaxOffset, Profile.MaxOffset);
             }
             anchor.angularVelocity = Vector3.Cross(Vector3.up, velocity.normalized)
-                * (SoftBody ? 4f : Serpentine ? 1f : Profile.Procedural?.IsSmallCreature == true ? 1.5f
+                * (SoftBody ? 4f : Serpentine ? 1f : Profile.Procedural?.IsSpectral == true ? 2f
+                    : Profile.Procedural?.IsSmallCreature == true ? 1.5f
                     : Profile.Procedural?.IsArthropod == true ? 2f : 3f);
             restoreAI = ai.enabled; ai.enabled = false;
             HideOriginal();
