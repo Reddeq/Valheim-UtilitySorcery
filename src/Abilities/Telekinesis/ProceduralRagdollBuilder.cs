@@ -24,13 +24,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal bool IsWinged => SmallKind == "winged";
             internal bool IsSerpentine, IsSoftBody;
             internal bool IsSpecialHumanoid, IsSpectral;
-            internal bool IsGjall, IsHen, IsWisp;
-            internal bool IsP9 => IsGjall || IsHen || IsWisp;
+            internal bool IsGjall, IsWisp;
+            internal bool IsP9 => IsGjall || IsWisp;
             internal bool IsGhost => IsSpectral && Source && GhostHumanoid(Source.name);
             internal bool IsFrostTroll => IsSpecialHumanoid && Source && Source.name == "TrollFrost";
             internal Transform SoftVisualRoot;
             internal bool AnimatedPositions => IsMorgen || IsArthropod || IsSmallCreature || IsSerpentine || IsSoftBody || IsSpectral || IsP9;
-            internal string Kind => IsGjall ? "gjall" : IsHen ? "bird" : IsWisp ? "wisp"
+            internal string Kind => IsGjall ? "gjall" : IsWisp ? "wisp"
                 : IsSpectral ? "spectral humanoid" : IsSpecialHumanoid ? "special humanoid"
                 : IsSoftBody ? "soft body" : IsSerpentine ? "serpentine" : SmallKind ?? (IsArthropod ? "arthropod" : "humanoid");
             internal bool IsMorgen => Source && (Source.name == "Morgen" || Source.name == "Morgen_NonSleeping");
@@ -52,6 +52,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         // boss, hostility, taming, ownership and other gameplay gates.
         internal static bool Eligible(string name) =>
             !string.IsNullOrEmpty(name)
+            && !string.Equals(name, "Hen", StringComparison.Ordinal)
             && name.IndexOf("Friendly", StringComparison.OrdinalIgnoreCase) < 0
             && name.IndexOf("Summon", StringComparison.OrdinalIgnoreCase) < 0
             && name.IndexOf("TrainingDummy", StringComparison.OrdinalIgnoreCase) < 0;
@@ -630,7 +631,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 bool stabilized = plan.IsWinged || plan.IsSerpentine || plan.IsSoftBody || plan.IsSpecialHumanoid || plan.IsP9;
                 body.solverIterations = stabilized ? 24 : 12;
                 body.solverVelocityIterations = stabilized ? 8 : 4;
-                body.maxAngularVelocity = plan.IsSoftBody ? 8f : plan.IsSerpentine ? 6f : plan.IsGjall ? 5f : plan.IsWinged || plan.IsSpecialHumanoid || plan.IsHen ? 7f : 12f;
+                body.maxAngularVelocity = plan.IsSoftBody ? 8f : plan.IsSerpentine ? 6f : plan.IsGjall ? 5f : plan.IsWinged || plan.IsSpecialHumanoid ? 7f : 12f;
                 if (stabilized) body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
                 bodies.Add(segment.Bone, body); ordered.Add(body);
                 if (!anchor || body.mass > anchor.mass) anchor = body;

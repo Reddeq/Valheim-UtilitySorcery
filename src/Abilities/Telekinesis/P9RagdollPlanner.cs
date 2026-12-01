@@ -8,7 +8,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     // unknown layouts remain on native creature force, with a full diagnostic.
     internal static class P9RagdollPlanner
     {
-        internal static bool Eligible(string name) => name=="Gjall" || name=="FrostWisp" || name=="Hen";
+        internal static bool Eligible(string name) => name=="Gjall" || name=="FrostWisp";
         private static string Key(Transform bone) => ProceduralRagdollBuilder.BoneKey(bone.name);
         private static bool Control(string key) => key.Contains("ctrl") || key.Contains("control")
             || key.Contains("target") || key.Contains("pole") || key.Contains("helper") || key.EndsWith("ik");
@@ -26,26 +26,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!TelekinesisThrowMath.Finite(scale)) return false;
             float min=Mathf.Min(scale.x,scale.y,scale.z), max=Mathf.Max(scale.x,scale.y,scale.z);
             return min>.00001f && max/min<1.05f;
-        }
-        private static Transform Unique(List<Transform> bones,params string[] aliases)
-        {
-            foreach (var alias in aliases)
-            {
-                Transform found=null; bool duplicate=false;
-                foreach (var bone in bones)
-                    if (bone && Key(bone)==alias)
-                    { if (found && found!=bone) { duplicate=true; break; } found=bone; }
-                if (found && !duplicate) return found;
-            }
-            return null;
-        }
-        private static Transform Side(List<Transform> bones,bool left,params string[] roles)
-        {
-            var aliases=new List<string>();
-            string s=left?"l":"r", full=left?"left":"right";
-            foreach (var role in roles)
-            { aliases.Add(s+role); aliases.Add(role+s); aliases.Add(full+role); aliases.Add(role+full); }
-            return Unique(bones,aliases.ToArray());
         }
         private static Transform Common(Transform root,List<Transform> nodes)
         {
@@ -109,8 +89,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             reason="missing P9 source";
             if (plan==null || !plan.Source || !Eligible(plan.Source.name)) return false;
-            bool ok=plan.Source.name=="Gjall"?Gjall(plan,bones,out reason)
-                :plan.Source.name=="Hen"?Hen(plan,bones,out reason):Wisp(plan,out reason);
+            bool ok=plan.Source.name=="Gjall"?Gjall(plan,bones,out reason):Wisp(plan,out reason);
             if (!ok) { reason+="; bones="+Dump(plan.Source,bones); return false; }
             var unique=new HashSet<Transform>();
             foreach (var part in plan.Segments)
@@ -178,62 +157,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 }
             }
             plan.IsGjall=true;
-            return true;
-        }
-
-        private static bool Hen(ProceduralRagdollBuilder.Plan plan,List<Transform> bones,out string reason)
-        {
-            reason="Hen missing active skin";
-            if (plan.Skins.Count==0) return false;
-            var root=plan.Source.transform;
-            var wings=new Transform[2]; var legs=new Transform[2]; var lower=new Transform[2];
-            var feet=new Transform[2];
-            for (int i=0;i<2;i++)
-            {
-                bool left=i==0;
-                wings[i]=Side(bones,left,"wing","wing1","upperwing","wingupper");
-                legs[i]=Side(bones,left,"upperleg","thigh","upleg","leg1","leg");
-                lower[i]=Side(bones,left,"lowerleg","shin","calf","leg2","ankle","foot");
-                feet[i]=Side(bones,left,"foot","toe","toe1","toes");
-                if (!wings[i] || !legs[i] || !Descends(lower[i],legs[i]))
-                { reason="Hen missing wing or leg chain side="+i; return false; }
-            }
-            var attachments=new List<Transform>{wings[0],wings[1],legs[0],legs[1]};
-            var distinct=new HashSet<Transform>(attachments);
-            var core=Common(root,attachments);
-            if (distinct.Count!=4 || !core) { reason="Hen ambiguous core"; return false; }
-            foreach (var a in attachments)
-                foreach (var b in attachments)
-                    if (Descends(a,b)) { reason="Hen nested paired limbs"; return false; }
-            var centre=Vector3.zero;
-            foreach (var node in attachments) centre+=node.position;
-            centre/=attachments.Count;
-            float spread=0f;
-            foreach (var node in attachments) spread=Mathf.Max(spread,(node.position-centre).magnitude);
-            if (!Core(plan,core,centre,Mathf.Clamp(spread*.85f,.045f,.45f),2.5f))
-            { reason="Hen invalid core"; return false; }
-            for (int i=0;i<2;i++)
-            {
-                var tip=Side(bones,i==0,"wing2","wingtip","lowerwing","winglower");
-                var delta=Descends(tip,wings[i])?tip.position-wings[i].position:wings[i].position-centre;
-                if (delta.magnitude<.01f) delta=(i==0?-root.right:root.right)*.12f;
-                if (!Add(plan,wings[i],core,delta,.25f,.15f,45f,.005f,1.5f)
-                    || !Add(plan,legs[i],core,lower[i].position-legs[i].position,.4f,.16f,40f,.005f,1.5f))
-                { reason="Hen invalid wing/upper leg side="+i; return false; }
-                var footDelta=Descends(feet[i],lower[i])?feet[i].position-lower[i].position
-                    :(lower[i].position-legs[i].position)*.55f;
-                if (!Add(plan,lower[i],legs[i],footDelta,.25f,.14f,35f,.005f,1.5f))
-                { reason="Hen invalid lower leg side="+i; return false; }
-            }
-            var head=Unique(bones,"head","head1");
-            if (Descends(head,core))
-            {
-                var neck=Unique(bones,"neck","neck1");
-                var delta=Descends(head,neck)?(head.position-neck.position)*.6f:root.up*.08f;
-                if (!Add(plan,head,core,delta,.25f,.30f,25f,.005f,1.5f))
-                { reason="Hen invalid head"; return false; }
-            }
-            plan.IsHen=true;
             return true;
         }
 

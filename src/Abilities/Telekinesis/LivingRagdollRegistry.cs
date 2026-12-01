@@ -92,6 +92,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         private static Entry Discover(GameObject creature)
         {
+            // Hen is domesticated livestock, not a supported ragdoll target.
+            // Keep the catalogue denominator stable and report intentional exclusion.
+            if (creature.name == "Hen")
+                return new Entry { Reason = "domesticated Hen intentionally excluded" };
             var character = creature.GetComponent<Character>();
             if (!character || character is Player || character.m_faction == Character.Faction.Boss
                 || !creature.GetComponent<MonsterAI>())
