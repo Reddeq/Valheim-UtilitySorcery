@@ -28,6 +28,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private Vector3 initialRoot;
         private bool restoreFlightGravity, savedGravity;
         private bool Winged => Profile?.Procedural?.IsWinged == true;
+        private bool Serpentine => Profile?.Procedural?.IsSerpentine == true;
+        private float[] waterOffsets;
+        private bool? lastSwimming;
 
         private LivingRagdollRecovery recovery;
         private LivingRagdollRecovery.Rig recoveryRig;
@@ -136,8 +139,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!anchor.gameObject.activeInHierarchy || activeBodies < 3)
                 return Reject(network, "inactive physics rig; active bodies=" + activeBodies);
             Physics.SyncTransforms();
+            if (Serpentine)
+            {
+                waterOffsets = new float[limbs.Length];
+                for (int i = 0; i < limbs.Length; i++)
+                    waterOffsets[i] = Mathf.Clamp(limbs[i].position.y - body.position.y, -2f, 2f);
+            }
             anchor.angularVelocity = Vector3.Cross(Vector3.up, velocity.normalized)
-                * (Profile.Procedural?.IsSmallCreature == true ? 1.5f
+                * (Serpentine ? 1f : Profile.Procedural?.IsSmallCreature == true ? 1.5f
                     : Profile.Procedural?.IsArthropod == true ? 2f : 3f);
             restoreAI = ai.enabled; ai.enabled = false;
             HideOriginal();
@@ -507,10 +516,36 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     }
                 }
                 ConstrainProxy(desired, commandedVelocity);
+                if (Serpentine) SupportSwimmingRig();
                 network.CreatureForce.RagdollNetwork.SendPose(this);
             }
             catch (Exception error)
             { network?.Log.LogWarning("Living ragdoll recovery: " + error.Message); Finish(); }
+        }
+
+        // Use the native swimming state and current authoritative root height,
+        // not an assumed global ocean plane (caves and shorelines differ).
+        // Each segment gets soft vertical support, retaining angular dynamics.
+        // On land native gravity is unchanged.
+        private void SupportSwimmingRig()
+        {
+            if (waterOffsets == null || !body || !target) return;
+            bool swimming = target.IsSwimming();
+            if (lastSwimming != swimming)
+            {
+                lastSwimming = swimming;
+                network.Log.LogInfo("[LivingRagdoll] serpentine support; swimming=" + swimming
+                    + "; rootY=" + body.position.y + "; limbs=" + limbs.Length);
+            }
+            if (!swimming) return;
+            for (int i = 0; i < limbs.Length; i++)
+            {
+                var limb = limbs[i];
+                if (!limb || limb.isKinematic) continue;
+                float error = body.position.y + waterOffsets[i] - limb.position.y;
+                float lift = LivingRagdollRules.SwimmingLift(error, limb.linearVelocity.y, Physics.gravity.y);
+                limb.AddForce(Vector3.up * lift, ForceMode.Acceleration);
+            }
         }
 
         // A flying NPC otherwise stays at its pre-impact altitude while its

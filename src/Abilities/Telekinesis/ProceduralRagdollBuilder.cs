@@ -21,8 +21,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal string SmallKind;
             internal bool IsSmallCreature => SmallKind != null;
             internal bool IsWinged => SmallKind == "winged";
-            internal bool AnimatedPositions => IsMorgen || IsArthropod || IsSmallCreature;
-            internal string Kind => SmallKind ?? (IsArthropod ? "arthropod" : "humanoid");
+            internal bool IsSerpentine;
+            internal bool AnimatedPositions => IsMorgen || IsArthropod || IsSmallCreature || IsSerpentine;
+            internal string Kind => IsSerpentine ? "serpentine" : SmallKind ?? (IsArthropod ? "arthropod" : "humanoid");
             internal bool IsMorgen => Source && (Source.name == "Morgen" || Source.name == "Morgen_NonSleeping");
         }
         internal sealed class Segment
@@ -191,10 +192,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 plan.Skins.Add(skin);
             }
             bool small = SmallCreatureRagdollPlanner.Eligible(source.name);
-            if (plan.Skins.Count == 0 || candidates.Count < (small ? 3 : 11))
+            bool serpentine = SerpentineRagdollPlanner.Eligible(source.name);
+            if (plan.Skins.Count == 0 || candidates.Count < (small ? 3 : serpentine ? 6 : 11))
             { reason = "no active procedural skin; bones=" + Describe(candidates); return false; }
             if (needed.Count > 512 || plan.Skins.Count > 32)
             { reason = "visual hierarchy exceeds procedural budget"; return false; }
+
+            if (serpentine)
+            {
+                if (!SerpentineRagdollPlanner.TrySegments(plan, candidates, out reason)) return false;
+                foreach (var node in source.GetComponentsInChildren<Transform>(true))
+                    if (needed.Contains(node) && node != root) plan.Nodes.Add(node);
+                result = plan; reason = null; return true;
+            }
 
             if (small)
             {
@@ -422,10 +432,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var body = bone.gameObject.AddComponent<Rigidbody>();
                 body.isKinematic = true; body.useGravity = false;
                 body.mass = plan.IsWinged && !segment.Core ? Mathf.Max(.25f, segment.Mass) : segment.Mass;
-                body.solverIterations = plan.IsWinged ? 24 : 12;
-                body.solverVelocityIterations = plan.IsWinged ? 8 : 4;
-                body.maxAngularVelocity = plan.IsWinged ? 7f : 12f;
-                if (plan.IsWinged) body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                bool stabilized = plan.IsWinged || plan.IsSerpentine;
+                body.solverIterations = stabilized ? 24 : 12;
+                body.solverVelocityIterations = stabilized ? 8 : 4;
+                body.maxAngularVelocity = plan.IsSerpentine ? 6f : plan.IsWinged ? 7f : 12f;
+                if (stabilized) body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
                 bodies.Add(segment.Bone, body); ordered.Add(body);
                 if (!anchor || body.mass > anchor.mass) anchor = body;
 
@@ -462,7 +473,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     colliderObject.transform.localRotation = Quaternion.FromToRotation(Vector3.up, localDelta.normalized);
                     var capsule = colliderObject.AddComponent<CapsuleCollider>();
                     capsule.direction = 1; capsule.radius = radius;
-                    capsule.height = Mathf.Max(2 * radius, plan.IsMorgen || plan.IsArthropod || plan.IsSmallCreature ? length : length + radius);
+                    capsule.height = Mathf.Max(2 * radius, plan.IsMorgen || plan.IsArthropod || plan.IsSmallCreature || plan.IsSerpentine ? length : length + radius);
                 }
             }
             foreach (var segment in plan.Segments)
@@ -477,18 +488,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var axis = segment.Bone.InverseTransformVector(SegmentDelta(segment)).normalized;
                 var swing = Vector3.Cross(axis, Mathf.Abs(Vector3.Dot(axis, Vector3.up)) < .9f ? Vector3.up : Vector3.right).normalized;
                 joint.axis = axis; joint.swingAxis = swing;
-                joint.lowTwistLimit = new SoftJointLimit { limit = -25 };
-                joint.highTwistLimit = new SoftJointLimit { limit = 25 };
+                joint.lowTwistLimit = new SoftJointLimit { limit = plan.IsSerpentine ? -12 : -25 };
+                joint.highTwistLimit = new SoftJointLimit { limit = plan.IsSerpentine ? 12 : 25 };
                 joint.swing1Limit = new SoftJointLimit { limit = segment.Swing };
                 joint.swing2Limit = new SoftJointLimit { limit = Mathf.Min(35, segment.Swing) };
-                joint.enableCollision = false; joint.enablePreprocessing = plan.IsWinged;
-                if (plan.IsWinged)
+                joint.enableCollision = false; joint.enablePreprocessing = plan.IsWinged || plan.IsSerpentine;
+                if (plan.IsWinged || plan.IsSerpentine)
                 {
                     // Wings are light, short and especially sensitive to joint
                     // separation. Enforce attachment distances at the solver
                     // level instead of stretching skin transforms by hand.
                     joint.enableProjection = true;
-                    joint.projectionDistance = .015f;
+                    joint.projectionDistance = plan.IsSerpentine ? .04f : .015f;
                     joint.projectionAngle = 10f;
                 }
             }

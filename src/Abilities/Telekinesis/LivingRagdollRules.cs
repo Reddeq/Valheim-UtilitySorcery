@@ -23,6 +23,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             : Math.Max(-18f * dt, Math.Min(18f * dt, gap));
         internal static float WingedVerticalCorrection(float gap) =>
             !TelekinesisBalance.Finite(gap) ? 0f : Math.Max(-.6f, Math.Min(.6f, gap)) - gap;
+        // Approximate buoyancy relative to the live swimmer's depth.
+        // Gravity cancellation plus a soft spring and damping, bounded.
+        internal static float SwimmingLift(float gap, float verticalSpeed, float gravityY)
+        {
+            if (!TelekinesisBalance.Finite(gap) || !TelekinesisBalance.Finite(verticalSpeed)
+                || !TelekinesisBalance.Finite(gravityY)) return 0f;
+            return Math.Max(-8f, Math.Min(26f, -gravityY + gap * 12f - verticalSpeed * 4f));
+        }
         internal const float PullAcceleration = 80f;
         internal const float MaxGroundLift = .35f;
         internal static bool WalkableGround(float rise, float horizontal, float fromNormalY, float toNormalY) =>

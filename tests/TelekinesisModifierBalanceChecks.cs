@@ -138,6 +138,20 @@ internal static class TelekinesisModifierBalanceChecks
             && Math.Abs(LivingRagdollRules.WingedVerticalCorrection(-2f) - 1.4f) < .001f
             && LivingRagdollRules.WingedVerticalCorrection(.3f) == 0f,
             "Winged vertical tracking is bounded and keeps cosmetic rig near the native collider");
+        check(SerpentineRagdollPlanner.Eligible("Serpent") && SerpentineRagdollPlanner.Eligible("BonemawSerpent")
+            && SerpentineRagdollPlanner.Eligible("Leech") && SerpentineRagdollPlanner.Eligible("Leech_cave")
+            && !SerpentineRagdollPlanner.Eligible("Seeker") && !SerpentineRagdollPlanner.Eligible("Blob"),
+            "Serpentine planner restricted to observed aquatic prefabs");
+        check(SerpentineRagdollPlanner.AxisRole("Tail13", false) && SerpentineRagdollPlanner.AxisRole("Main", false)
+            && SerpentineRagdollPlanner.AxisRole("Spine5", true) && SerpentineRagdollPlanner.AxisRole("Head", true)
+            && !SerpentineRagdollPlanner.AxisRole("L.Fin", false) && !SerpentineRagdollPlanner.AxisRole("TailCTRL", false)
+            && !SerpentineRagdollPlanner.AxisRole("Jaw", true),
+            "Only actual axial bones are selected for serpentine physics");
+        check(Math.Abs(LivingRagdollRules.SwimmingLift(0,0,-9.81f)-9.81f)<.001f
+            && LivingRagdollRules.SwimmingLift(5,0,-9.81f)==26f
+            && LivingRagdollRules.SwimmingLift(-5,0,-9.81f)==-8f
+            && LivingRagdollRules.SwimmingLift(float.NaN,0,-9.81f)==0f,
+            "Water support cancels gravity and is finite and bounded");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");

@@ -139,7 +139,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 return new Entry { Profile = new LivingRagdollProfile(creature, plan.BodyCount, plan.Extent,
                     "procedural " + plan.Kind, plan) };
             return new Entry { Reason = nativeReason + "; procedural "
-                + (SmallCreatureRagdollPlanner.Eligible(creature.name) ? "small creature"
+                + (SerpentineRagdollPlanner.Eligible(creature.name) ? "serpentine"
+                    : SmallCreatureRagdollPlanner.Eligible(creature.name) ? "small creature"
                     : ArthropodRagdollPlanner.Eligible(creature.name) ? "arthropod" : "humanoid") + ": " + diagnostic };
         }
 
