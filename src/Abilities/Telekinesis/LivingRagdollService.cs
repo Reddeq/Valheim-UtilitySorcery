@@ -123,7 +123,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         if (proxyColliders[a] && proxyColliders[b])
                             Physics.IgnoreCollision(proxyColliders[a], proxyColliders[b]);
             var velocity = (pull ? -direction : direction) * LivingRagdollRules.LaunchSpeed(travel)
-                + Vector3.up * (Profile.Procedural?.IsMorgen == true ? 0f : 1.25f);
+                + Vector3.up * (Profile.Procedural?.AnimatedPositions == true ? 0f : 1.25f);
             int activeBodies = 0;
             foreach (var limb in limbs)
             {
@@ -134,7 +134,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!anchor.gameObject.activeInHierarchy || activeBodies < 3)
                 return Reject(network, "inactive physics rig; active bodies=" + activeBodies);
             Physics.SyncTransforms();
-            anchor.angularVelocity = Vector3.Cross(Vector3.up, velocity.normalized) * 3f;
+            anchor.angularVelocity = Vector3.Cross(Vector3.up, velocity.normalized)
+                * (Profile.Procedural?.IsArthropod == true ? 2f : 3f);
             restoreAI = ai.enabled; ai.enabled = false;
             HideOriginal();
             var liveVelocity = body.linearVelocity;
@@ -169,9 +170,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (recoveryRig == null) return Reject(network, "procedural recovery reference invalid");
                 var equipmentRenderers = ProceduralRagdollBuilder.CopyLivePose(Profile.Procedural, target, puppet.transform,
                     out var liveByProxy, out var looseMeshes, out var visualReport);
-                var recoveryPoseBones = recoveryRig.BindProceduralPose(liveByProxy, Profile.Procedural.IsMorgen);
+                var recoveryPoseBones = recoveryRig.BindProceduralPose(liveByProxy, Profile.Procedural.AnimatedPositions);
                 if (visualReport != null) network.Log.LogInfo("[LivingRagdoll] golem visuals: " + visualReport);
-                network.Log.LogInfo("[LivingRagdoll] procedural humanoid built " + prefab.name
+                network.Log.LogInfo("[LivingRagdoll] procedural " + Profile.Procedural.Kind + " built " + prefab.name
                     + "; limbs=" + limbs.Length + "; anchor=" + anchor.name
                     + "; equipmentRenderers=" + equipmentRenderers + "; looseMeshes=" + looseMeshes
                     + "; animatedRecoveryBones=" + recoveryPoseBones);

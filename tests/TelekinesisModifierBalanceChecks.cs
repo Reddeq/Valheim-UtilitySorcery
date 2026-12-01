@@ -97,6 +97,22 @@ internal static class TelekinesisModifierBalanceChecks
             && ProceduralRagdollBuilder.SegmentLimit("Skeleton", 8) == 3
             && ProceduralRagdollBuilder.SegmentLimit("Barka", float.NaN) == 3,
             "Named large humanoid rigs have a bounded size-dependent segment allowance");
+        check(ArthropodRagdollPlanner.Eligible("Seeker") && ArthropodRagdollPlanner.Eligible("SeekerBrood")
+            && ArthropodRagdollPlanner.Eligible("SeekerBrute") && !ArthropodRagdollPlanner.Eligible("Tick")
+            && !ArthropodRagdollPlanner.Eligible("Skeleton"),
+            "Arthropod experiment is restricted to the three Seeker prefabs");
+        check(ArthropodRagdollPlanner.LegLabel("L.Leg1_01")
+            && ArthropodRagdollPlanner.LegLabel("RightFrontLeg")
+            && ArthropodRagdollPlanner.LegLabel("leg_02.R")
+            && !ArthropodRagdollPlanner.LegLabel("L.Pincer")
+            && !ArthropodRagdollPlanner.LegLabel("Leg_IK_Target")
+            && !ArthropodRagdollPlanner.LegLabel("Legs"),
+            "Arthropod leg labels exclude pincers and control bones");
+        check(ArthropodRagdollPlanner.LegSide("L.Leg1_01") == -1
+            && ArthropodRagdollPlanner.LegSide("leg_02.R") == 1
+            && ArthropodRagdollPlanner.LegSide("RightFrontLeg") == 1
+            && ArthropodRagdollPlanner.LegSide("Leg1") == 0,
+            "Arthropod leg side parsing supports prefix, suffix and unlabelled chains");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");

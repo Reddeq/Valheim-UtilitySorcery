@@ -137,8 +137,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 return new Entry { Reason = nativeReason + "; procedural excluded" };
             if (ProceduralRagdollBuilder.TryPlan(creature, out var plan, out var diagnostic))
                 return new Entry { Profile = new LivingRagdollProfile(creature, plan.BodyCount, plan.Extent,
-                    "procedural humanoid", plan) };
-            return new Entry { Reason = nativeReason + "; procedural humanoid: " + diagnostic };
+                    "procedural " + plan.Kind, plan) };
+            return new Entry { Reason = nativeReason + "; procedural "
+                + (ArthropodRagdollPlanner.Eligible(creature.name) ? "arthropod" : "humanoid") + ": " + diagnostic };
         }
 
         private static bool TryProfile(GameObject prefab, string source, out LivingRagdollProfile profile, out string reason)

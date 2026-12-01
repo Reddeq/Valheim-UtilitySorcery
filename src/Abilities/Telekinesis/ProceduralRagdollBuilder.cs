@@ -17,13 +17,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal readonly List<Segment> Segments = new List<Segment>();
             internal float Extent;
             internal int BodyCount => Segments.Count;
+            internal bool IsArthropod;
+            internal bool AnimatedPositions => IsMorgen || IsArthropod;
+            internal string Kind => IsArthropod ? "arthropod" : "humanoid";
             internal bool IsMorgen => Source && (Source.name == "Morgen" || Source.name == "Morgen_NonSleeping");
         }
         internal sealed class Segment
         {
             internal Transform Bone, End, Parent;
             internal float Mass, Width, Swing;
-            internal bool Head;
+            internal bool Head, Core;
+            // Core sphere uses a centre in the source bone's local coordinates
+            // and an explicit radius in world metres.
+            internal Vector3 CoreCenter;
+            internal float CoreRadius;
         }
         // The registry and force service still enforce Character/MonsterAI,
         // boss, hostility, taming, ownership and other gameplay gates.
@@ -178,9 +185,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 plan.Skins.Add(skin);
             }
             if (plan.Skins.Count == 0 || candidates.Count < 11)
-            { reason = "no active humanoid skin; bones=" + Describe(candidates); return false; }
+            { reason = "no active procedural skin; bones=" + Describe(candidates); return false; }
             if (needed.Count > 512 || plan.Skins.Count > 32)
             { reason = "visual hierarchy exceeds procedural budget"; return false; }
+
+            if (ArthropodRagdollPlanner.Eligible(source.name))
+            {
+                if (!ArthropodRagdollPlanner.TrySegments(plan, candidates, out reason))
+                    return false;
+                foreach (var node in source.GetComponentsInChildren<Transform>(true))
+                    if (needed.Contains(node) && node != root) plan.Nodes.Add(node);
+                result = plan; reason = null; return true;
+            }
 
             bool tested = TestedSkeleton(source.name);
             if (!tested)
@@ -399,6 +415,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var colliderObject = new GameObject("US_ProceduralCollider");
                 colliderObject.layer = layer;
                 colliderObject.transform.SetParent(bone, false);
+                if (segment.Core)
+                {
+                    colliderObject.transform.localPosition = segment.CoreCenter;
+                    var core = colliderObject.AddComponent<SphereCollider>();
+                    core.radius = segment.CoreRadius / Mathf.Abs(bone.lossyScale.x);
+                    body.centerOfMass = segment.CoreCenter;
+                    continue;
+                }
                 var localDelta = segment.Bone.InverseTransformVector(SegmentDelta(segment));
                 var length = localDelta.magnitude;
                 if (!TelekinesisThrowMath.Finite(localDelta) || length < .00001f)
@@ -419,7 +443,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     colliderObject.transform.localRotation = Quaternion.FromToRotation(Vector3.up, localDelta.normalized);
                     var capsule = colliderObject.AddComponent<CapsuleCollider>();
                     capsule.direction = 1; capsule.radius = radius;
-                    capsule.height = Mathf.Max(2 * radius, plan.IsMorgen ? length : length + radius);
+                    capsule.height = Mathf.Max(2 * radius, plan.IsMorgen || plan.IsArthropod ? length : length + radius);
                 }
             }
             foreach (var segment in plan.Segments)
@@ -480,7 +504,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     // Some nonstandard rigs animate translations of the root
                     // and limbs. Only copy them for Morgen, within this same
                     // parent hierarchy and a bounded world-space displacement.
-                    if (plan.IsMorgen && TelekinesisThrowMath.Finite(from.localPosition)
+                    if (plan.AnimatedPositions && TelekinesisThrowMath.Finite(from.localPosition)
                         && from.parent && from.parent.TransformVector(from.localPosition - to.localPosition).sqrMagnitude <= 16f)
                         to.localPosition = from.localPosition;
                     liveByProxy[to] = from;
@@ -502,7 +526,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
             int copied = 0, budget = 256;
             bool golem = plan.Source.name == "StoneGolem";
-            if (plan.IsMorgen)
+            if (plan.AnimatedPositions)
             {
                 // Initial pose changed after joint construction. Recalculate
                 // connected anchors before enabling the physics simulation.
