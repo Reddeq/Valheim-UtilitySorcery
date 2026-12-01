@@ -1,5 +1,21 @@
 # Changelog / Изменения
 
+## 0.15.0 — Living Ragdolls
+
+Push and Pull now physically knock creatures down without killing them.
+
+- Added living ragdolls to Telekinesis Push and Pull. Creatures retain their native health, damage handling and loot while temporarily losing control of their bodies.
+- Added automatic discovery of native ragdolls and procedural physics rigs for creatures without suitable native ragdolls. The development test catalogue registered 115 of 128 candidate prefabs (57 native and 58 procedural), including humanoids, insects, flying creatures, serpents, blobs, Frost Trolls and Gjall. Unsupported creatures use the original force behavior; existing targeting restrictions remain in effect.
+- Added smooth recovery from the physical pose into the creature's normal animated state, with support for equipped weapons and creature-specific visual effects.
+- Added interruption of ongoing attacks and projectile bursts during knockdown and recovery. Already launched projectiles are unaffected.
+- Added owner-authoritative ragdoll physics and server-validated pose synchronization for nearby multiplayer observers.
+- Added bounded physics and network budgets, reusable pose buffers and defensive cleanup on death, unload, ownership changes, configuration changes and world exit.
+- Preserved mass-dependent Concentration costs, travel distances, native stagger feedback and existing immunity rules from 0.14.5.
+
+**Configuration:** The admin-controlled `ExperimentalLivingRagdoll` setting can disable ragdolls and restore the original Push/Pull movement.
+
+**Multiplayer:** Update the server and all clients together. The creature force protocol now includes ragdoll authorization and pose messages. Full multiplayer acceptance and performance testing remain pending; see `docs/LIVING_RAGDOLL_RELEASE_CHECKLIST.md`.
+
 ## 0.14.5 — Contextual Mark & Telekinesis
 
 Cumulative update since 0.14.3, including the creature force balance introduced in 0.14.4.
