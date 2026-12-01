@@ -193,6 +193,13 @@ internal static class TelekinesisModifierBalanceChecks
             && !ProceduralRagdollBuilder.SpectralHumanoid("TrollFrost")
             && !ProceduralRagdollBuilder.SpectralHumanoid("Writhan"),
             "Only spectral P8 humanoids reuse flight descent");
+        check(ProceduralRagdollBuilder.GhostHumanoid("Ghost")
+            && ProceduralRagdollBuilder.GhostHumanoid("Ghost_sleeping")
+            && ProceduralRagdollBuilder.GhostHumanoid("Ghost_Void")
+            && !ProceduralRagdollBuilder.GhostHumanoid("Wraith")
+            && LivingRagdollRules.GhostVerticalCorrection(-1f)==0f
+            && Math.Abs(LivingRagdollRules.GhostVerticalCorrection(-2f)-.8f)<.001f,
+            "Ghost-specific ground motion and bounded collapse do not affect Wraith");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");

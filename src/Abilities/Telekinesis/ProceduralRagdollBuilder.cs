@@ -23,6 +23,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             internal bool IsWinged => SmallKind == "winged";
             internal bool IsSerpentine, IsSoftBody;
             internal bool IsSpecialHumanoid, IsSpectral;
+            internal bool IsGhost => IsSpectral && Source && GhostHumanoid(Source.name);
+            internal bool IsFrostTroll => IsSpecialHumanoid && Source && Source.name == "TrollFrost";
             internal Transform SoftVisualRoot;
             internal bool AnimatedPositions => IsMorgen || IsArthropod || IsSmallCreature || IsSerpentine || IsSoftBody || IsSpectral;
             internal string Kind => IsSpectral ? "spectral humanoid" : IsSpecialHumanoid ? "special humanoid"
@@ -399,8 +401,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
         }
 
-        internal static bool SpectralHumanoid(string name) =>
-            name == "Ghost" || name == "Ghost_sleeping" || name == "Ghost_Void" || name == "Wraith";
+        internal static bool GhostHumanoid(string name) =>
+            name == "Ghost" || name == "Ghost_sleeping" || name == "Ghost_Void";
+
+        internal static bool SpectralHumanoid(string name) => GhostHumanoid(name) || name == "Wraith";
 
         // The named P8 rigs are not necessarily upright, nor are the hips
         // necessarily the transform parent of the legs. Require known roles
@@ -447,8 +451,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 }
                 headward=necks[0];
             }
-            parts.Add(new Segment { Bone=hips, End=chest, Mass=4f, Width=.32f, Swing=25f });
-            parts.Add(new Segment { Bone=chest, End=headward, Parent=hips, Mass=3f, Width=.29f, Swing=25f });
+            Transform middleSpine=null;
+            if (frost)
+            {
+                middleSpine=Find(bones,"spine1");
+                if (!Descends(middleSpine,hips) || !Descends(chest,middleSpine))
+                { reason="P8 frost troll middle spine missing; bones="+dump; return false; }
+            }
+            parts.Add(new Segment { Bone=hips, End=middleSpine?middleSpine:chest,
+                Mass=4f, Width=.32f, Swing=25f });
+            if (middleSpine)
+                parts.Add(new Segment { Bone=middleSpine, End=chest, Parent=hips, Mass=3.5f,
+                    Width=.30f, Swing=20f });
+            parts.Add(new Segment { Bone=chest, End=headward, Parent=middleSpine?middleSpine:hips,
+                Mass=3f, Width=.29f, Swing=25f });
             for (int i=0;i<necks.Count;i++)
                 parts.Add(new Segment { Bone=necks[i], End=i+1<necks.Count?necks[i+1]:head,
                     Parent=i==0?chest:necks[i-1], Mass=.65f, Width=.23f, Swing=22f });
@@ -483,7 +499,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             { reason="P8 ambiguous paired limbs; bones="+dump; return false; }
 
             float extent=0f;
-            float linkLimit=frost||writhan?6f:3f;
+            float linkLimit=frost?10f:writhan?6f:3f;
             var bodySet=new HashSet<Transform>();
             foreach (var segment in parts)
             {
@@ -502,7 +518,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 }
                 extent=Mathf.Max(extent,offset.magnitude,(offset+delta).magnitude);
             }
-            if (extent>(frost||writhan?12f:8f))
+            if (extent>(frost?24f:writhan?12f:8f))
             { reason="P8 extent too large="+extent; return false; }
             // Stable prefab preorder ensures parent transforms are rendered
             // before descendants on observers, independently of joint order.

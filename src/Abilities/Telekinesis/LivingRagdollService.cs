@@ -29,7 +29,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private bool restoreFlightGravity, savedGravity;
         // Spectral humanoids also fly: the same bounded vertical tracking
         // avoids a fallen proxy snapping back to its original altitude.
-        private bool Winged => Profile?.Procedural?.IsWinged == true || Profile?.Procedural?.IsSpectral == true;
+        private bool Ghost => Profile?.Procedural?.IsGhost == true;
+        private bool Winged => Profile?.Procedural?.IsWinged == true
+            || Profile?.Procedural?.IsSpectral == true && !Ghost;
         private bool Serpentine => Profile?.Procedural?.IsSerpentine == true;
         private bool SoftBody => Profile?.Procedural?.IsSoftBody == true;
         private SoftBodyImpact softImpact;
@@ -198,8 +200,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         private void HideOriginal()
         {
+            int preservedGhostEffects=0;
             foreach (var renderer in target.GetComponentsInChildren<Renderer>(true))
-                if (renderer.enabled) { hidden.Add(renderer); renderer.enabled = false; }
+            {
+                if (!renderer.enabled) continue;
+                // The procedural proxy contains skin and equipment, not
+                // the native spirit's particle aura. Leave that cosmetic
+                // effect on the authoritative creature instead of extinguishing it.
+                if (Ghost && (renderer is ParticleSystemRenderer || renderer is TrailRenderer))
+                { preservedGhostEffects++; continue; }
+                hidden.Add(renderer); renderer.enabled = false;
+            }
+            if (Ghost) network.Log.LogInfo("[LivingRagdoll] ghost preserved effect renderers=" + preservedGhostEffects);
         }
 
         private bool BuildProxy(GameObject prefab)
@@ -434,6 +446,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     + (anchor.position-body.position) + "; centreGap="
                     + (SoftCentre()-body.position-softCentreOffset) + "; squash=" + softSquash);
             }
+            if (Ghost)
+                network.Log.LogInfo("[LivingRagdoll] ghost recovery; heightChange=" + (body.position.y - initialRoot.y)
+                    + "; verticalGap=" + (anchor.position.y - anchorOffset.y - body.position.y));
             if (Winged)
                 network.Log.LogInfo("[LivingRagdoll] winged recovery; heightChange=" + (body.position.y - initialRoot.y)
                     + "; verticalGap=" + (anchor.position.y - anchorOffset.y - body.position.y));
@@ -593,7 +608,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         }
                     }
                 }
-                ConstrainProxy(desired, commandedVelocity);
+                ConstrainProxy(desired, commandedVelocity, Ghost ? anchor.position.y-anchorOffset.y-body.position.y : 0f);
                 if (Serpentine) SupportSwimmingRig();
                 if (SoftBody) SupportSoftBody();
                 network.CreatureForce.RagdollNetwork.SendPose(this);
@@ -850,7 +865,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             var length = offset.magnitude;
             var correction = LivingRagdollRules.DriftCorrection(length, travelStopped, Profile.Scale);
-            var verticalCorrection = Winged ? LivingRagdollRules.WingedVerticalCorrection(verticalGap) : 0f;
+            var verticalCorrection = Winged ? LivingRagdollRules.WingedVerticalCorrection(verticalGap)
+                : Ghost ? LivingRagdollRules.GhostVerticalCorrection(verticalGap) : 0f;
             if (correction > 0 && length > .001f || Mathf.Abs(verticalCorrection) > .001f)
             {
                 var shift = (length > .001f ? -offset.normalized * correction : Vector3.zero)
@@ -866,7 +882,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 {
                     nextDriftLog = Time.realtimeSinceStartup + .5f;
                     network.Log.LogInfo("[LivingRagdoll] corrected proxy drift=" + length
-                        + (Winged ? "; verticalGap=" + verticalGap : ""));
+                        + (Winged || Ghost ? "; verticalGap=" + verticalGap : ""));
                 }
             }
             // Sustained pull follows the legal movement of the original NPC.
@@ -901,7 +917,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 // If the real damage collider cannot follow (terrain or
                 // ward), stop the proxy accumulating velocity into the bound.
                 var verticalVelocity = velocity.y;
-                if (Winged && Mathf.Abs(verticalCorrection) > .001f && verticalVelocity * verticalGap > 0)
+                if ((Winged || Ghost) && Mathf.Abs(verticalCorrection) > .001f && verticalVelocity * verticalGap > 0)
                     verticalVelocity = 0f;
                 limb.linearVelocity = horizontal + Vector3.up * verticalVelocity;
             }

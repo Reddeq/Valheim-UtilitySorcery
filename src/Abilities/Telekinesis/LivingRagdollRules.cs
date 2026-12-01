@@ -33,6 +33,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             : Math.Max(-18f * dt, Math.Min(18f * dt, gap));
         internal static float WingedVerticalCorrection(float gap) =>
             !TelekinesisBalance.Finite(gap) ? 0f : Math.Max(-.6f, Math.Min(.6f, gap)) - gap;
+        // Ghosts use native ground movement, not the combined flight sweep.
+        // Permit natural local collapse while bounding runaway vertical drift.
+        internal static float GhostVerticalCorrection(float gap) =>
+            !TelekinesisBalance.Finite(gap) ? 0f : Math.Max(-1.2f, Math.Min(1.2f, gap)) - gap;
         // Approximate buoyancy relative to the live swimmer's depth.
         // Gravity cancellation plus a soft spring and damping, bounded.
         internal static float AxialLaunchFactor(float distance, float extent)
