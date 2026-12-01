@@ -12,7 +12,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             internal Transform ProxyRoot, SoftVisual;
             internal bool PhysicalRoot;
-            internal Vector3 RootOffset;
+            internal Vector3 RootOffset, SoftCentreLocal;
             internal Quaternion RootRotation;
             internal readonly List<ReferenceBone> Bones = new List<ReferenceBone>();
             internal int BindProceduralPose(Dictionary<Transform, Transform> liveByProxy, bool animatedPositions = false)
@@ -65,7 +65,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly Vector3 startRootPosition;
         private readonly Quaternion startRootRotation;
         private readonly float started, maxOffset, duration, animatedPositionLimit;
-        private readonly bool serpentine;
+        private readonly bool serpentine, softBody;
+        private readonly Vector3 softCentreOffset, startSoftCentre;
         internal int BoneCount => bones.Count;
 
         private LivingRagdollRecovery(Transform root, Rig rig, Rigidbody[] limbs, LivingRagdollProfile profile)
@@ -76,6 +77,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             animatedPositionLimit = serpentine ? Mathf.Max(4f, profile.Procedural.Extent + 2f) : 4f;
             startRootPosition = rig.ProxyRoot.position;
             startRootRotation = rig.ProxyRoot.rotation;
+            softBody = profile.Procedural?.IsSoftBody == true && rig.PhysicalRoot;
+            // Use the physical centre of the sphere, rather than the
+            // foot-level root, when blending a rolled Blob to upright.
+            softCentreOffset = softBody
+                ? Vector3.Scale(rig.SoftCentreLocal, rig.ProxyRoot.lossyScale)
+                : Vector3.zero;
+            startSoftCentre = startRootPosition + startRootRotation * softCentreOffset;
             started = Time.realtimeSinceStartup;
         }
 
@@ -174,8 +182,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // If the root itself is a physical bone, it must recover rotation.
             var destinationRotation = rig.PhysicalRoot || serpentine
                 ? root.rotation * rig.RootRotation : startRootRotation;
-            proxyRoot.SetPositionAndRotation(Vector3.Lerp(startRootPosition, destination, weight),
-                Quaternion.Slerp(startRootRotation, destinationRotation, weight));
+            var blendedRotation = Quaternion.Slerp(startRootRotation, destinationRotation, weight);
+            var blendedPosition = Vector3.Lerp(startRootPosition, destination, weight);
+            if (softBody)
+            {
+                var destinationCentre = destination + destinationRotation * softCentreOffset;
+                blendedPosition = Vector3.Lerp(startSoftCentre, destinationCentre, weight)
+                    - blendedRotation * softCentreOffset;
+            }
+            proxyRoot.SetPositionAndRotation(blendedPosition, blendedRotation);
             foreach (var bone in bones)
             {
                 var reference = bone.Reference;

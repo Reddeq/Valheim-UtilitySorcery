@@ -132,8 +132,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             foreach (var collider in proxyColliders)
                 if (collider.isTrigger) collider.enabled = false;
             holder.SetActive(true); puppet.SetActive(true);
-            if (SoftBody && !PrepareSoftCollider())
-                return Reject(network, "invalid soft body support collider");
             foreach (var collider in proxyColliders)
             {
                 if (!collider.enabled || !collider.gameObject.activeInHierarchy) continue;
@@ -233,6 +231,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     recoveryRig.SoftVisual = softVisual;
                     network.Log.LogInfo("[LivingRagdoll] soft body visual squash=" + (softVisual != null));
                 }
+                // Owner and observer both calibrate the same local pivot before
+                // activation; the observer must recover around that pivot too.
+                if (SoftBody && !PrepareSoftCollider())
+                    return Reject(network, "invalid soft body support collider");
                 if (visualReport != null) network.Log.LogInfo("[LivingRagdoll] "
                     + (Profile.Procedural.IsSerpentine ? "serpentine visuals: " : "golem visuals: ") + visualReport);
                 network.Log.LogInfo("[LivingRagdoll] procedural " + Profile.Procedural.Kind + " built " + prefab.name
@@ -613,18 +615,26 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             float scale = Mathf.Abs(softSphere.transform.lossyScale.x);
             if (!TelekinesisBalance.Finite(scale) || scale < .00001f || nativeRadius < .035f || nativeRadius > 4f
                 || !TelekinesisThrowMath.Finite(bounds.center)) return false;
-            float radius = Mathf.Max(softSphere.radius * scale, nativeRadius);
+            float authoredRadius = softSphere.radius * scale;
+            // The authored renderer bounds are an animation envelope, not
+            // the contact surface. P7.1 enlarged BlobElite from 1.20 to
+            // 1.52m; ground support then held the entire mesh in the air.
+            // Match the native collider instead of that conservative envelope.
+            float radius = nativeRadius;
             if (!TelekinesisBalance.Finite(radius) || radius > 4f) return false;
             // Keep the sphere aligned to the actual live damage collider
             // rather than the potentially stale skinned renderer bounds.
             softSphere.transform.position = bounds.center;
             softSphere.radius = radius / scale;
             anchor.centerOfMass = anchor.transform.InverseTransformPoint(bounds.center);
-            softCentreOffset = bounds.center - body.position;
+            softCentreOffset = bounds.center - (body ? body.position : target.transform.position);
+            recoveryRig.SoftCentreLocal = anchor.centerOfMass;
             Physics.SyncTransforms();
             network.Log.LogInfo("[LivingRagdoll] soft body collider; radius=" + radius
-                + "; nativeExtents=" + bounds.extents + "; centreOffset=" + softCentreOffset);
-            return TelekinesisThrowMath.Finite(softCentreOffset);
+                + "; authoredRadius=" + authoredRadius + "; nativeExtents=" + bounds.extents
+                + "; centreOffset=" + softCentreOffset);
+            return TelekinesisThrowMath.Finite(softCentreOffset)
+                && TelekinesisThrowMath.Finite(recoveryRig.SoftCentreLocal);
         }
 
         private void SupportSoftBody()
