@@ -106,13 +106,24 @@ internal static class TelekinesisModifierBalanceChecks
             && ArthropodRagdollPlanner.LegLabel("leg_02.R")
             && !ArthropodRagdollPlanner.LegLabel("L.Pincer")
             && !ArthropodRagdollPlanner.LegLabel("Leg_IK_Target")
-            && !ArthropodRagdollPlanner.LegLabel("Legs"),
+            && !ArthropodRagdollPlanner.LegLabel("Legs")
+            && ArthropodRagdollPlanner.LegLabel("l.frontarm1")
+            && ArthropodRagdollPlanner.LegLabel("r.backfoot")
+            && !ArthropodRagdollPlanner.LegLabel("l.backlegCTRL")
+            && !ArthropodRagdollPlanner.LegLabel("r.frontarmCTRL"),
             "Arthropod leg labels exclude pincers and control bones");
         check(ArthropodRagdollPlanner.LegSide("L.Leg1_01") == -1
             && ArthropodRagdollPlanner.LegSide("leg_02.R") == 1
             && ArthropodRagdollPlanner.LegSide("RightFrontLeg") == 1
-            && ArthropodRagdollPlanner.LegSide("Leg1") == 0,
+            && ArthropodRagdollPlanner.LegSide("Leg1") == 0
+            && ArthropodRagdollPlanner.LegSide("l.frontarm1") == -1
+            && ArthropodRagdollPlanner.LegSide("r.backfoot") == 1,
             "Arthropod leg side parsing supports prefix, suffix and unlabelled chains");
+        check(string.Join(",", ArthropodRagdollPlanner.ChainKeys(false, true, true)) == "lfrontarm1,lfrontarm2,lfrontarm3"
+            && string.Join(",", ArthropodRagdollPlanner.ChainKeys(false, false, false)) == "rbackleg1,rbackleg2"
+            && string.Join(",", ArthropodRagdollPlanner.ChainKeys(true, false, true)) == "rfrontarm1,rfrontarm2,rfrontarm3,rfrontfoot"
+            && string.Join(",", ArthropodRagdollPlanner.ChainKeys(true, true, false)) == "lbackleg1,lbackleg2,lbackleg3,lbackfoot",
+            "Seeker-family role order matches the P5 observed prefab anatomy");
         var push = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "push", 0, 100);
         var pull = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate("telekinesis", "pull", 100, 100);
         check(Math.Abs(push.Cost - 6.4f) < .001f && Math.Abs(pull.Cost - 8) < .001f, "Creature force fixed costs and native skill discount");

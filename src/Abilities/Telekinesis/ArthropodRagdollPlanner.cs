@@ -16,8 +16,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal static bool LegLabel(string name)
         {
             var key = ProceduralRagdollBuilder.BoneKey(name);
-            return key.Contains("leg") && key != "legs" && key != "legroot"
-                && !key.Contains("ik") && !key.Contains("control") && !key.Contains("target")
+            return (key.Contains("leg") || key.Contains("frontarm") || key.Contains("frontfoot") || key.Contains("backfoot"))
+                && key != "legs" && key != "legroot"
+                && !key.Contains("ik") && !key.Contains("ctrl") && !key.Contains("control") && !key.Contains("target")
                 && !key.Contains("pole") && !key.Contains("helper") && !key.Contains("pincer")
                 && !key.Contains("mandible") && !key.Contains("wing");
         }
@@ -31,6 +32,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 || key.EndsWith("left", StringComparison.Ordinal)
                 || key.StartsWith("lleg", StringComparison.Ordinal)
                 || key.StartsWith("lfrontleg", StringComparison.Ordinal)
+                || key.StartsWith("lfrontarm", StringComparison.Ordinal)
+                || key.StartsWith("lfrontfoot", StringComparison.Ordinal)
+                || key.StartsWith("lbackfoot", StringComparison.Ordinal)
                 || key.StartsWith("lbackleg", StringComparison.Ordinal)
                 || key.StartsWith("lmidleg", StringComparison.Ordinal)
                 || key.StartsWith("lmiddleleg", StringComparison.Ordinal)
@@ -41,6 +45,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 || key.EndsWith("right", StringComparison.Ordinal)
                 || key.StartsWith("rleg", StringComparison.Ordinal)
                 || key.StartsWith("rfrontleg", StringComparison.Ordinal)
+                || key.StartsWith("rfrontarm", StringComparison.Ordinal)
+                || key.StartsWith("rfrontfoot", StringComparison.Ordinal)
+                || key.StartsWith("rbackfoot", StringComparison.Ordinal)
                 || key.StartsWith("rbackleg", StringComparison.Ordinal)
                 || key.StartsWith("rmidleg", StringComparison.Ordinal)
                 || key.StartsWith("rmiddleleg", StringComparison.Ordinal)
@@ -54,8 +61,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             internal Transform Root;
             internal readonly List<Transform> Nodes = new List<Transform>();
-            internal float Lateral, Forward;
-            internal int Side;
+
         }
 
         private static bool Descends(Transform child, Transform parent) =>
@@ -84,125 +90,129 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return output.ToString();
         }
 
+        private static Transform Unique(List<Transform> bones, string key)
+        {
+            Transform match = null;
+            foreach (var bone in bones)
+            {
+                if (!bone || ProceduralRagdollBuilder.BoneKey(bone.name) != key) continue;
+                if (match && match != bone) return null;
+                match = bone;
+            }
+            return match;
+        }
+
+        // Exact roles from the P5 in-game hierarchy dump. Left/right and
+        // front/rear are determined by the rig, not by authored world axes.
+        internal static string[] ChainKeys(bool brute, bool left, bool front)
+        {
+            string side = left ? "l" : "r";
+            if (front)
+                return brute
+                    ? new[] { side+"frontarm1", side+"frontarm2", side+"frontarm3", side+"frontfoot" }
+                    : new[] { side+"frontarm1", side+"frontarm2", side+"frontarm3" };
+            return brute
+                ? new[] { side+"backleg1", side+"backleg2", side+"backleg3", side+"backfoot" }
+                : new[] { side+"backleg1", side+"backleg2" };
+        }
+
+        private static bool TryChain(List<Transform> bones, Transform core, string[] keys,
+            out Chain chain, out string reason)
+        {
+            chain = new Chain();
+            Transform previous = core;
+            foreach (var key in keys)
+            {
+                var node = Unique(bones, key);
+                if (!node || !Descends(node, previous))
+                { reason = "missing, ambiguous or disconnected role " + key; return false; }
+                chain.Nodes.Add(node);
+                previous = node;
+            }
+            chain.Root = chain.Nodes[0];
+            reason = null; return true;
+        }
+
+        private static bool PairGeometry(Chain a, Chain b)
+        {
+            if (a.Nodes.Count != b.Nodes.Count) return false;
+            for (int i = 1; i < a.Nodes.Count; i++)
+            {
+                float x = (a.Nodes[i].position - a.Nodes[i-1].position).magnitude;
+                float y = (b.Nodes[i].position - b.Nodes[i-1].position).magnitude;
+                if (!TelekinesisBalance.Finite(x) || !TelekinesisBalance.Finite(y)
+                    || x < .02f || y < .02f || Mathf.Max(x,y) > Mathf.Min(x,y)*3f)
+                    return false;
+            }
+            return true;
+        }
+
         internal static bool TrySegments(ProceduralRagdollBuilder.Plan plan, List<Transform> bones, out string reason)
         {
             reason = "invalid arthropod source";
             if (plan == null || !plan.Source || !Eligible(plan.Source.name)) return false;
             var root = plan.Source.transform;
-            var labelled = new HashSet<Transform>();
-            foreach (var bone in bones)
-                if (bone && LegLabel(bone.name)) labelled.Add(bone);
+            var core = Unique(bones, "hip");
+            if (!core || !Descends(core, root) || !Uniform(core))
+            { reason = "missing or invalid hip core; bones=" + Dump(bones); return false; }
+
+            bool brute = plan.Source.name == "SeekerBrute";
             var chains = new List<Chain>();
-            // Iterate in deterministic prefab hierarchy order, not HashSet order.
-            foreach (var bone in root.GetComponentsInChildren<Transform>(true))
+            // Fixed wire order: front left/right, rear left/right. The source
+            // hierarchy confirms each path, including intervening shoulder
+            // and pelvis bones on the soldier. CTRL bones are never selected.
+            for (int pair = 0; pair < 2; pair++)
             {
-                if (!labelled.Contains(bone)) continue;
-                bool nested = false;
-                for (var parent = bone.parent; parent && parent != root; parent = parent.parent)
-                    if (labelled.Contains(parent)) { nested = true; break; }
-                if (!nested) chains.Add(new Chain { Root = bone });
+                bool front = pair == 0;
+                if (!TryChain(bones, core, ChainKeys(brute, true, front), out var left, out reason)
+                    || !TryChain(bones, core, ChainKeys(brute, false, front), out var right, out reason))
+                { reason += "; bones=" + Dump(bones); return false; }
+                if (!PairGeometry(left, right))
+                { reason = "mismatched " + (front ? "front" : "rear") + " segment lengths; bones=" + Dump(bones); return false; }
+                chains.Add(left); chains.Add(right);
             }
-
-            if (chains.Count < 4 || chains.Count > 8 || chains.Count % 2 != 0)
-            { reason = "expected 4, 6 or 8 independent leg roots; found=" + chains.Count + "; bones=" + Dump(bones); return false; }
-
+            var unique = new HashSet<Transform>();
             foreach (var chain in chains)
-            {
-                foreach (var bone in chain.Root.GetComponentsInChildren<Transform>(true))
-                    if (labelled.Contains(bone)) chain.Nodes.Add(bone);
-                // Chains must be linear, not branched controls or multiple legs
-                // under a shared labelled group. Use 2-4 labelled joints.
-                if (chain.Nodes.Count < 2 || chain.Nodes.Count > 5)
-                { reason = "unsupported leg chain " + chain.Root.name + "; joints=" + chain.Nodes.Count + "; bones=" + Dump(bones); return false; }
-                for (int i = 1; i < chain.Nodes.Count; i++)
-                    if (!Descends(chain.Nodes[i], chain.Nodes[i - 1]))
-                    { reason = "branched leg chain " + chain.Root.name + "; bones=" + Dump(bones); return false; }
-                chain.Side = LegSide(chain.Root.name);
                 foreach (var node in chain.Nodes)
-                {
-                    int side = LegSide(node.name);
-                    if (side == 0) continue;
-                    if (chain.Side != 0 && chain.Side != side)
-                    { reason = "conflicting leg side " + chain.Root.name + "; bones=" + Dump(bones); return false; }
-                    chain.Side = side;
-                }
-            }
+                    if (!unique.Add(node))
+                    { reason = "duplicate physical leg role " + node.name; return false; }
+            for (int a = 0; a < chains.Count; a++)
+                for (int b = a+1; b < chains.Count; b++)
+                    if (Descends(chains[a].Root, chains[b].Root) || Descends(chains[b].Root, chains[a].Root))
+                    { reason = "overlapping leg chains"; return false; }
 
-            // Lowest common ancestor of all independent legs becomes the one
-            // central physical body. No invented torso transform.
-            Transform core = chains[0].Root.parent;
-            while (core && core != root)
-            {
-                bool common = true;
-                foreach (var chain in chains)
-                    if (!Descends(chain.Root, core)) { common = false; break; }
-                if (common) break;
-                core = core.parent;
-            }
-            if (!core || core == root || !bones.Contains(core) || !Uniform(core))
-            { reason = "no suitable common leg ancestor; bones=" + Dump(bones); return false; }
-
+            // Estimate the shell from the actual attachment points. Some
+            // authored roots overlap or sit close to the midline, so also
+            // sample the longitudinal spacing and the first segment lengths.
             var centre = Vector3.zero;
             foreach (var chain in chains) centre += chain.Root.position;
             centre /= chains.Count;
-            if (!TelekinesisThrowMath.Finite(centre))
-            { reason = "nonfinite leg centre"; return false; }
-            var left = new List<Chain>();
-            var right = new List<Chain>();
-            // Geometry supplements names for rigs without explicit side
-            // labels. Named and unnamed chains must agree on one side axis.
-            int namedOrientation = 0;
-            float span = 0f;
+            float lateral = Mathf.Max((chains[0].Root.position-chains[1].Root.position).magnitude,
+                (chains[2].Root.position-chains[3].Root.position).magnitude)*.5f;
+            float longitudinal = ((chains[0].Root.position+chains[1].Root.position)*.5f
+                -(chains[2].Root.position+chains[3].Root.position)*.5f).magnitude;
+            float firstLength = 0;
             foreach (var chain in chains)
-            {
-                var delta = chain.Root.position - centre;
-                chain.Lateral = Vector3.Dot(delta, root.right);
-                chain.Forward = Vector3.Dot(delta, root.forward);
-                span = Mathf.Max(span, Mathf.Abs(chain.Lateral));
-                if (!TelekinesisBalance.Finite(chain.Lateral) || !TelekinesisBalance.Finite(chain.Forward)
-                    || Mathf.Abs(chain.Lateral) < .015f)
-                { reason = "leg root too close to centre plane: " + chain.Root.name + "; bones=" + Dump(bones); return false; }
-                if (chain.Side != 0)
-                {
-                    int orientation = chain.Side * (chain.Lateral < 0 ? -1 : 1);
-                    if (namedOrientation != 0 && namedOrientation != orientation)
-                    { reason = "inconsistent named leg geometry; bones=" + Dump(bones); return false; }
-                    namedOrientation = orientation;
-                }
-                if (chain.Lateral < 0) left.Add(chain); else right.Add(chain);
-            }
-            if (left.Count != right.Count)
-            { reason = "unbalanced bilateral legs; left=" + left.Count + "; right=" + right.Count + "; bones=" + Dump(bones); return false; }
-            // Stable pair order in the prefab's forward axis. Ties resolved
-            // by the original hierarchy order, not instance IDs.
-            left.Sort((a,b) => { int c = a.Forward.CompareTo(b.Forward); return c != 0 ? c : chains.IndexOf(a).CompareTo(chains.IndexOf(b)); });
-            right.Sort((a,b) => { int c = a.Forward.CompareTo(b.Forward); return c != 0 ? c : chains.IndexOf(a).CompareTo(chains.IndexOf(b)); });
-            for (int i = 0; i < left.Count; i++)
-                if (Mathf.Abs(left[i].Forward - right[i].Forward) > Mathf.Max(.12f, span * .9f)
-                    || Mathf.Abs(Mathf.Abs(left[i].Lateral) - Mathf.Abs(right[i].Lateral)) > Mathf.Max(.12f, span * .7f)
-                    || left[i].Nodes.Count != right[i].Nodes.Count)
-                { reason = "mismatched bilateral leg pair: " + left[i].Root.name + "/" + right[i].Root.name + "; bones=" + Dump(bones); return false; }
-
-            // Central body has most of the mass. Its sphere approximates the
-            // shell around leg roots, with a conservative bounded radius.
-            float radius = Mathf.Clamp(span * .7f, .08f, 2.5f);
+                firstLength += (chain.Nodes[1].position-chain.Root.position).magnitude;
+            firstLength /= chains.Count;
+            if (!TelekinesisThrowMath.Finite(centre) || !TelekinesisBalance.Finite(lateral)
+                || !TelekinesisBalance.Finite(longitudinal) || !TelekinesisBalance.Finite(firstLength))
+            { reason = "nonfinite core geometry"; return false; }
+            float radius = Mathf.Clamp(Mathf.Max(lateral*.7f, longitudinal*.4f, firstLength*.25f), .05f, 2.5f);
             var centreLocal = core.InverseTransformPoint(centre);
             if (!TelekinesisThrowMath.Finite(centreLocal) || (centre-core.position).magnitude > 3.5f)
-            { reason = "invalid core centre"; return false; }
+            { reason = "invalid core centre; metres=" + (centre-core.position).magnitude; return false; }
             plan.Segments.Add(new ProceduralRagdollBuilder.Segment {
                 Bone = core, Core = true, CoreCenter = centreLocal, CoreRadius = radius, Mass = 8f
             });
-            for (int i = 0; i < left.Count; i++)
-            {
-                if (!AddChain(plan, left[i], core, root, out reason)
-                    || !AddChain(plan, right[i], core, root, out reason))
+            foreach (var chain in chains)
+                if (!AddChain(plan, chain, core, root, out reason))
                 { reason += "; bones=" + Dump(bones); return false; }
-            }
             var coreOffset = (core.position - root.position).magnitude;
             plan.Extent = Mathf.Max(plan.Extent, coreOffset, (centre - root.position).magnitude + radius);
-            if (plan.Segments.Count < 9 || plan.Segments.Count > 33 || !TelekinesisBalance.Finite(plan.Extent)
-                || plan.Extent > 10f)
-            { reason = "invalid arthropod body count or extent=" + plan.Extent; return false; }
+            int expected = brute ? 13 : 9;
+            if (plan.Segments.Count != expected || !TelekinesisBalance.Finite(plan.Extent) || plan.Extent > 10f)
+            { reason = "invalid arthropod body count=" + plan.Segments.Count + "; extent=" + plan.Extent; return false; }
             plan.IsArthropod = true;
             reason = null; return true;
         }
