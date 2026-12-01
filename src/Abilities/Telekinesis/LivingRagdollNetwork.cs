@@ -28,13 +28,44 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private static float Now => Time.realtimeSinceStartup;
         internal LivingRagdollNetwork(TelekinesisNetworkManager network) { this.network = network; }
 
+        internal bool CanBuildLocal(LivingRagdollProfile profile, bool observing)
+        {
+            if (profile == null) return false;
+            var map = observing ? observers : owners;
+            int rigs = 0, bodies = 0;
+            foreach (var effect in map.Values)
+                if (effect && effect.Active) { rigs++; bodies += effect.Profile.LimbCount; }
+            return LivingRagdollRules.FitsBudget(rigs,bodies,profile.LimbCount,
+                observing ? LivingRagdollRules.MaxObserverRigs : LivingRagdollRules.MaxOwnerRigs,
+                observing ? LivingRagdollRules.MaxObserverBodies : LivingRagdollRules.MaxOwnerBodies);
+        }
+        internal bool CanAuthorize(ZDOID target, LivingRagdollProfile profile)
+        {
+            if (profile == null) return false;
+            int bodies = 0;
+            foreach (var active in sessions.Values)
+            {
+                if (active.Target == target) return false;
+                bodies += active.Profile.LimbCount;
+            }
+            return LivingRagdollRules.FitsBudget(sessions.Count,bodies,profile.LimbCount,
+                LivingRagdollRules.MaxServerRigs,LivingRagdollRules.MaxServerBodies);
+        }
         internal void Authorize(string id, ZDOID target, long owner)
         {
-            if (!ZNet.instance.IsServer() || sessions.Count >= 128 || sessions.ContainsKey(id)) return;
+            if (!ZNet.instance.IsServer() || sessions.ContainsKey(id)) return;
             var zdo = ZDOMan.instance.GetZDO(target);
-            if (zdo == null || !zdo.IsValid() || zdo.GetOwner() != owner) return;
-            var profile = LivingRagdollRegistry.Resolve(TelekinesisNetworkObject.Prefab(zdo));
-            if (profile == null) return;
+            var profile = zdo != null && zdo.IsValid() ? LivingRagdollRegistry.Resolve(TelekinesisNetworkObject.Prefab(zdo)) : null;
+            if (zdo == null || !zdo.IsValid() || zdo.GetOwner() != owner
+                || zdo.GetBool(ZDOVars.s_tamed,false) || zdo.GetFloat(ZDOVars.s_health,1) <= 0
+                || !network.Config.Enabled.Value || !network.Config.ExperimentalLivingRagdoll.Value
+                || !CanAuthorize(target,profile))
+            {
+                // Receipt means the owner may already have hidden the NPC.
+                // Explicitly terminate a rejected session, not a silent drop.
+                SendEnd(owner,id,false);
+                return;
+            }
             sessions.Add(id, new Session { Target = target, Owner = owner, Started = Now, LastFrame = Now, Profile = profile });
             network.Log.LogInfo("[LivingRagdoll] server authorized " + id + "; owner=" + owner);
         }
@@ -71,7 +102,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal void ServerFrame(long peer, string id, ZPackage p, bool recovery = false)
         {
             if (!sessions.TryGetValue(id, out var session) || peer != session.Owner || session.Recovering) return;
-            if (!SessionValid(session)) { Close(id); return; }
+            if (!SessionValid(session)) { Close(id, false, "owner, target or world invalid"); return; }
             var frame = LivingRagdollFrame.Read(p, session.Profile.MaxOffset, session.Profile.Procedural?.IsSoftBody == true);
             if (frame == null || frame.Positions.Length != session.Profile.LimbCount || !LivingRagdollRules.AcceptFrame(session.Sequence, frame.Sequence, Now - session.Started)
                 || !recovery && session.Sequence != 0 && Now - session.LastFrame < .025f) return;
@@ -110,26 +141,36 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 if (session.Observers.Add(observer))
                     network.Log.LogInfo("[LivingRagdoll] server relaying " + id + "; observer=" + observer);
-                network.Send(observer, recovery ? TelekinesisMessage.LivingRagdollRecover : TelekinesisMessage.LivingRagdollFrame, id, q =>
-                { q.Write(session.Target); q.Write(session.Owner); frame.Write(q); }, true);
+                // An unavailable observer cannot prevent relay to the others.
+                try
+                {
+                    network.Send(observer, recovery ? TelekinesisMessage.LivingRagdollRecover : TelekinesisMessage.LivingRagdollFrame, id, q =>
+                    { q.Write(session.Target); q.Write(session.Owner); frame.Write(q); }, true);
+                }
+                catch (Exception error)
+                { if (network.Config.NetworkDebugLogging.Value) network.Log.LogWarning("[LivingRagdoll] relay failed: "+error.Message); }
             }
         }
         internal void ServerEnd(long peer, string id, bool completed)
         {
             if (sessions.TryGetValue(id, out var session) && peer == session.Owner)
-                Close(id, completed && session.Recovering && SessionValid(session));
+                Close(id, completed && session.Recovering && SessionValid(session), "owner ended");
         }
-        private void Close(string id, bool completed = false)
+        private void SendEnd(long peer, string id, bool completed)
+        {
+            if (!network.Ready || !ZNet.instance || peer == 0
+                || peer != ZNet.GetUID() && ZNet.instance.GetPeer(peer) == null) return;
+            try { network.Send(peer, TelekinesisMessage.LivingRagdollEnd, id, q => q.Write(completed), true); }
+            catch (Exception error) { network.Log.LogWarning("[LivingRagdoll] terminal relay failed: "+error.Message); }
+        }
+        private void Close(string id, bool completed = false, string reason = "session invalid")
         {
             if (!sessions.TryGetValue(id, out var session)) return;
             sessions.Remove(id);
-            network.Log.LogInfo("[LivingRagdoll] server closed " + id + "; lastSequence=" + session.Sequence + "; observers=" + session.Observers.Count);
-            if (!network.Ready) return;
-            foreach (var observer in session.Observers)
-                if (observer == ZNet.GetUID() || ZNet.instance.GetPeer(observer) != null)
-                    network.Send(observer, TelekinesisMessage.LivingRagdollEnd, id, q => q.Write(completed), true);
-            if (session.Owner == ZNet.GetUID() || ZNet.instance.GetPeer(session.Owner) != null)
-                network.Send(session.Owner, TelekinesisMessage.LivingRagdollEnd, id, q => q.Write(completed), true);
+            network.Log.LogInfo("[LivingRagdoll] server closed " + id + "; reason=" + reason + "; completed=" + completed
+                + "; lastSequence=" + session.Sequence + "; observers=" + session.Observers.Count);
+            foreach (var observer in session.Observers) SendEnd(observer,id,completed);
+            SendEnd(session.Owner,id,completed);
         }
         internal void ReceiveFrame(string id, ZPackage p, bool recovery = false)
         {
@@ -141,12 +182,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var target = QuickThrowCombatTargeting.Find(targetId);
             var view = QuickThrowCombatTargeting.View(target);
             if (!target || !view || !view.IsValid() || view.IsOwner() || view.GetZDO().GetOwner() != owner
-                || target.IsDead() || (target.transform.position - frame.Root).sqrMagnitude > 25f * 25f) return;
+                || target.IsDead() || target.IsTamed() || (target.transform.position - frame.Root).sqrMagnitude > 25f * 25f) return;
             var profile = LivingRagdollRegistry.Resolve(TelekinesisNetworkObject.Prefab(view.GetZDO()));
             if (profile == null || frame.Positions.Length != profile.LimbCount || !frame.Valid(profile.MaxOffset, profile.Procedural?.IsSoftBody == true)) return;
             if (observers.TryGetValue(id, out var current) && current && current.Active)
             {
-                if (current.TargetId == targetId)
+                if (current.MatchesObserver(targetId,owner))
                 {
                     if (recovery) current.ReceiveRecovery(frame);
                     else if (!current.Recovering) current.AcceptPose(frame);
@@ -155,22 +196,25 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             // An observer which never saw the knockdown should not suddenly
             // spawn a prone body merely to play its get-up animation.
-            if (recovery || observers.Count >= 128) return;
+            if (recovery || !CanBuildLocal(profile,true)) return;
             var created = LivingRagdollService.Observe(target, network, id, owner, frame);
             if (created) observers[id] = created;
         }
         internal void ReceiveEnd(string id, bool completed)
         {
             if (!Guid.TryParseExact(id, "N", out _)) return;
-            ended[id] = Now + 5;
+            // Ignore unrelated terminal messages; bound tombstones even if
+            // a server sends many session IDs that this client never observed.
+            if (!owners.ContainsKey(id) && !observers.ContainsKey(id) && !ended.ContainsKey(id)) return;
+            if (ended.Count < 1024 || ended.ContainsKey(id)) ended[id] = Now + 5;
             if (observers.TryGetValue(id, out var observer))
             {
                 // A normal end may arrive a fraction earlier than the locally
                 // interpolated get-up. Let that bounded animation finish.
                 if (!completed || !observer || !observer.Recovering)
-                { observers.Remove(id); if (observer) observer.Finish(); }
+                { observers.Remove(id); if (observer) observer.Finish("server ended observer session"); }
             }
-            if (owners.TryGetValue(id, out var owner)) { owners.Remove(id); if (owner) owner.Finish(); }
+            if (owners.TryGetValue(id, out var owner)) { owners.Remove(id); if (owner) owner.Finish("server ended owner session"); }
         }
         internal void Tick()
         {
@@ -183,7 +227,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         // Destroyed Unity components compare equal to null, but
                         // their managed completion flag is still readable.
                         var completed = !ReferenceEquals(pair.Value, null) && pair.Value.RecoveryCompleted;
-                        network.Send(network.ServerPeer, TelekinesisMessage.LivingRagdollEnd, pair.Key, q => q.Write(completed), false);
+                        network.Log.LogInfo("[LivingRagdoll] owner ended " + pair.Key + "; reason="
+                            + (!ReferenceEquals(pair.Value,null) ? pair.Value.TerminationReason : "missing component")
+                            + "; completed=" + completed);
+                        try { network.Send(network.ServerPeer, TelekinesisMessage.LivingRagdollEnd, pair.Key, q => q.Write(completed), false); }
+                        catch (Exception error) { network.Log.LogWarning("[LivingRagdoll] owner end send failed: "+error.Message); }
                     }
                 }
             foreach (var pair in new List<KeyValuePair<string, LivingRagdollService>>(observers))
@@ -192,18 +240,22 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (Now >= pair.Value) ended.Remove(pair.Key);
             if (ZNet.instance && ZNet.instance.IsServer())
                 foreach (var pair in new List<KeyValuePair<string, Session>>(sessions))
-                    if (!SessionValid(pair.Value)) Close(pair.Key);
+                    if (!SessionValid(pair.Value)) Close(pair.Key,false,"owner, target or world invalid");
                     else if (pair.Value.Recovering)
                     {
-                        if (Now - pair.Value.RecoveryAt > pair.Value.Profile.RecoveryDuration + .5f) Close(pair.Key, true);
+                        if (Now - pair.Value.RecoveryAt > pair.Value.Profile.RecoveryDuration + .5f) Close(pair.Key,true,"recovery grace elapsed");
                     }
-                    else if (Now - pair.Value.LastFrame > LivingRagdollRules.FrameTimeout + .25f) Close(pair.Key);
+                    else if (Now - pair.Value.LastFrame > LivingRagdollRules.FrameTimeout + .25f) Close(pair.Key,false,"owner frame timeout");
         }
         internal void Clear()
         {
-            foreach (var effect in owners.Values) if (effect) effect.Finish();
-            foreach (var effect in observers.Values) if (effect) effect.Finish();
+            // Clear indexes before callbacks (host RPC dispatch can be
+            // synchronous); use a snapshot of effects for guaranteed cleanup.
+            var effects = new List<LivingRagdollService>(owners.Values);
+            effects.AddRange(observers.Values);
             owners.Clear(); observers.Clear(); sessions.Clear(); ended.Clear();
+            foreach (var effect in effects) if (effect) effect.Finish("world reset");
+            LivingRagdollAttackHooks.ClearLocks();
         }
     }
 }

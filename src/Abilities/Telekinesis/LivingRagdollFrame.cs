@@ -43,6 +43,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         internal static LivingRagdollFrame Read(ZPackage p, float maxOffset = 6f, bool allowSingle = false)
         {
+            // Fixed header: sequence (4), root (12), limb count (4).
+            if (p == null || p.Size() - p.GetPos() < 20) return null;
             var sequence = p.ReadInt(); var root = p.ReadVector3(); var count = p.ReadInt();
             if (count > LivingRagdollRules.MaxLimbs || (count < 3 && !(allowSingle && count == 1))
                 || p.Size() - p.GetPos() != count * 28 + (count == 1 ? 4 : 0)) return null;

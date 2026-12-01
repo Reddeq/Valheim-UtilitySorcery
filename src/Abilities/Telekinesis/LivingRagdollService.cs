@@ -69,8 +69,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private string operation;
         private float nextFrame, frameAt;
         private int frameSequence;
-        private Vector3[] fromPositions, toPositions;
-        private Quaternion[] fromRotations, toRotations;
+        private Vector3[] fromPositions, toPositions, sendPositions;
+        private Quaternion[] fromRotations, toRotations, sendRotations;
+        private string terminationReason = "disabled or destroyed";
+        internal string TerminationReason => terminationReason;
+        internal bool MatchesObserver(ZDOID id, long owner) => observer && observedOwner == owner && TargetId == id;
         private static bool WorldReady(TelekinesisNetworkManager network) =>
             network && network.Ready && network.Config.Enabled.Value && ZNet.instance && ZNetScene.instance;
         internal bool Active => started && !finished;
@@ -102,6 +105,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (profile == null) return Reject(network, "unsupported prefab=" + originalName);
                 if (!WorldReady(network) || !LivingRagdollRules.CanRun(network.Config.ExperimentalLivingRagdoll.Value, true, view.IsOwner()))
                     return Reject(network, "world/config/ownership gate");
+                if (!network.CreatureForce.RagdollNetwork.CanBuildLocal(profile, false))
+                    return Reject(network, "owner physics budget");
                 if (body.isKinematic || travel <= .01f || target.GetComponent<LivingRagdollService>())
                     return Reject(network, "body/travel/busy gate; travel=" + travel);
                 var prefab = profile.Prefab;
@@ -366,7 +371,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var original = TelekinesisNetworkObject.Prefab(view.GetZDO());
                 var profile = LivingRagdollRegistry.Resolve(original);
                 var prefab = profile?.Prefab;
-                if (!prefab || frame.Positions.Length != profile.LimbCount || !frame.Valid(profile.MaxOffset, profile.Procedural?.IsSoftBody == true)) return null;
+                if (!prefab || frame.Positions.Length != profile.LimbCount || !frame.Valid(profile.MaxOffset, profile.Procedural?.IsSoftBody == true)
+                    || !network.CreatureForce.RagdollNetwork.CanBuildLocal(profile, true)) return null;
                 candidate = target.gameObject.AddComponent<LivingRagdollService>();
                 candidate.target = target; candidate.view = view; candidate.network = network;
                 candidate.observer = true; candidate.operation = id; candidate.observedOwner = owner; candidate.Profile = profile;
@@ -425,21 +431,24 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!Active || !observer && !Recovering) return;
             try
             {
-                if (!WorldReady(network) || !target || target.IsDead() || !view || !view.IsValid()
-                    || (observer ? view.IsOwner() || view.GetZDO().GetOwner() != observedOwner : !view.IsOwner())
-                    || !network.Config.ExperimentalLivingRagdoll.Value)
-                { Finish(); return; }
+                if (!WorldReady(network) || !network.Config.ExperimentalLivingRagdoll.Value)
+                { End("world or config disabled"); return; }
+                if (!target || target.IsDead() || target.IsTamed())
+                { End("target dead, tamed or unloaded"); return; }
+                if (!view || !view.IsValid() || (observer ? view.IsOwner() || view.GetZDO().GetOwner() != observedOwner : !view.IsOwner()))
+                { End("native ownership changed or view lost"); return; }
                 if (Recovering)
                 {
                     if (recovery.UpdatePose())
                     {
                         recoveryCompleted = true;
+                        terminationReason = "recovery complete";
                         network.Log.LogInfo("[LivingRagdoll] recovery complete " + operation);
                         Finish();
                     }
                     return;
                 }
-                if (Time.realtimeSinceStartup >= deadline) { Finish(); return; }
+                if (Time.realtimeSinceStartup >= deadline) { End("observer frame timeout"); return; }
                 RenderPose(Mathf.Clamp01((Time.realtimeSinceStartup - frameAt) / LivingRagdollRules.FrameInterval));
             }
             catch (Exception error)
@@ -546,14 +555,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 || !force && Time.realtimeSinceStartup < nextFrame || frameSequence >= LivingRagdollRules.MaxFrames) return false;
             nextFrame = Time.realtimeSinceStartup + LivingRagdollRules.FrameInterval;
             var root = body.position;
-            var positions = new Vector3[limbs.Length]; var rotations = new Quaternion[limbs.Length];
+            // Send serializes synchronously into a fresh ZPackage. The owner
+            // has no outstanding reference to these buffers after Send returns.
+            if (sendPositions == null || sendPositions.Length != limbs.Length)
+            { sendPositions = new Vector3[limbs.Length]; sendRotations = new Quaternion[limbs.Length]; }
+            var positions = sendPositions; var rotations = sendRotations;
             for (var n = 0; n < limbs.Length; n++)
             {
                 if (!limbs[n]) return false;
                 positions[n] = limbs[n].position - root; rotations[n] = limbs[n].rotation;
             }
-            frame = new LivingRagdollFrame(++frameSequence, root, positions, rotations, SoftBody ? softSquash : 0f);
-            return frame.Valid(Profile.MaxOffset, SoftBody);
+            var candidate = new LivingRagdollFrame(frameSequence + 1, root, positions, rotations, SoftBody ? softSquash : 0f);
+            if (!candidate.Valid(Profile.MaxOffset, SoftBody)) return false;
+            frameSequence++; frame = candidate; return true;
         }
 
         private void FixedUpdate()
@@ -561,10 +575,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (observer || !started || finished) return;
             try
             {
-                if (!WorldReady(network) || !network.Config.ExperimentalLivingRagdoll.Value || !target || !caster || !body || body.isKinematic || !anchor
-                    || !view || !view.IsValid() || !view.IsOwner() || target.IsDead() || target.IsTamed()
-                    || caster.IsDead() || !BaseAI.IsEnemy(target, caster))
-                { End("world/owner/target gate"); return; }
+                if (!WorldReady(network) || !network.Config.ExperimentalLivingRagdoll.Value)
+                { End("world or config disabled"); return; }
+                if (!target || target.IsDead() || target.IsTamed())
+                { End("target dead, tamed or unloaded"); return; }
+                if (!view || !view.IsValid() || !view.IsOwner())
+                { End("native ownership changed or view lost"); return; }
+                if (!caster || caster.IsDead() || !BaseAI.IsEnemy(target, caster) || !body || body.isKinematic || !anchor)
+                { End("caster or physics gate"); return; }
                 if (Recovering)
                 {
                     // Hold the original's horizontal movement until the visual
@@ -1008,38 +1026,62 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         // change, disabled config, joining peer, and plugin world reset.
         private void End(string reason)
         {
+            if (finished) return;
+            terminationReason = reason;
             var actual = body ? body.position - initialRoot : Vector3.zero; actual.y = 0;
             network?.Log.LogInfo("[LivingRagdoll] ended: " + reason + "; remaining=" + remaining
                 + "; actualHorizontal=" + actual.magnitude + "; secondsLeft=" + (deadline - Time.realtimeSinceStartup));
             Finish();
         }
-        internal void Finish()
+        internal void Finish(string reason = null)
         {
+            if (!finished && reason != null) terminationReason = reason;
             Restore();
-            Destroy(this);
+            if (this) Destroy(this);
+        }
+
+        // Every cleanup stage must be attempted, even if a different mod has
+        // destroyed an animator, collider, view or renderer in the same frame.
+        private void Cleanup(string stage, Action action)
+        {
+            try { action(); }
+            catch (Exception error) { network?.Log.LogWarning("[LivingRagdoll] cleanup "+stage+": "+error.Message); }
         }
         private void Restore()
         {
             if (finished) return;
             finished = true;
-            recovery?.RestoreAnimator();
+            Cleanup("animator", () => recovery?.RestoreAnimator());
             recovery = null;
-            if (restoreFlightGravity && body)
-            {
-                body.useGravity = savedGravity;
-                restoreFlightGravity = false;
-            }
-            if (holder) { holder.SetActive(false); Destroy(holder); holder = null; }
-            foreach (var renderer in hidden) if (renderer) renderer.enabled = true;
+            Cleanup("gravity", () => { if (restoreFlightGravity && body) body.useGravity = savedGravity; });
+            restoreFlightGravity = false;
+            var oldHolder = holder;
+            holder = null;
+            Cleanup("hide proxy", () => { if (oldHolder) oldHolder.SetActive(false); });
+            Cleanup("destroy proxy", () => { if (oldHolder) Destroy(oldHolder); });
+            foreach (var renderer in hidden)
+                Cleanup("renderer", () => { if (renderer) renderer.enabled = true; });
             hidden.Clear();
             if (!ReferenceEquals(interruptedHumanoid, null))
             {
-                LivingRagdollAttackHooks.Unlock(interruptedHumanoid, this);
+                Cleanup("attack lock", () => LivingRagdollAttackHooks.Unlock(interruptedHumanoid, this));
                 interruptedHumanoid = null;
             }
-            if (ai && restoreAI && target && !target.IsDead()) ai.enabled = true;
+            Cleanup("AI", () => { if (ai && restoreAI && target && !target.IsDead()) ai.enabled = true; });
+            restoreAI = false;
+            limbs = null; limbPositions = null; recoveryRig = null;
+            sendPositions = fromPositions = toPositions = null;
+            sendRotations = fromRotations = toRotations = null;
+            waterOffsets = null;
+            puppet = null; anchor = null; softImpact = null; softSphere = null; softVisual = null;
         }
-        private void OnDisable() => Restore();
+        private void OnDisable()
+        {
+            // Merely restoring left a permanently inactive component on a
+            // re-enabled NPC, blocking any subsequent TryBegin/Observe.
+            Restore();
+            if (this) Destroy(this);
+        }
         private void OnDestroy() => Restore();
     }
 }

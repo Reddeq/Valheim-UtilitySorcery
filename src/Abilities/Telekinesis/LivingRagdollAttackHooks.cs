@@ -135,9 +135,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!ReferenceEquals(humanoid,null) && locked.TryGetValue(humanoid,out var current)
                 && ReferenceEquals(current,service)) locked.Remove(humanoid);
         }
+        internal static void ClearLocks() => locked.Clear();
         internal static void Uninstall(ManualLogSource logger)
         {
-            locked.Clear();
+            ClearLocks();
             if (harmony==null) return;
             try { harmony.UnpatchSelf(); }
             catch (Exception error) { logger?.LogWarning("[LivingRagdoll] attack hook cleanup: "+error); }

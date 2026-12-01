@@ -53,7 +53,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         internal void Initialize(TelekinesisConfig config, ManualLogSource log) { Config = config; Log = log; CreatureForce = new CreatureForceService(this); Current = this;
             LivingRagdollAttackHooks.Install(log);
-            log.LogInfo("[LivingRagdoll] experiment p10.1 attack interruption loaded; enabled=" + config.ExperimentalLivingRagdoll.Value); }
+            log.LogInfo("[LivingRagdoll] experiment p10.2-4 lifecycle budget and network loaded; enabled=" + config.ExperimentalLivingRagdoll.Value); }
         private void Update()
         {
             if (Config == null || Time.realtimeSinceStartup < nextTick) return;

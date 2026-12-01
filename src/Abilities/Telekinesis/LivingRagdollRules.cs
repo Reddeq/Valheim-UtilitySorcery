@@ -80,6 +80,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         internal const float FrameInterval = 1f / 15f, FrameTimeout = .55f, SessionTimeout = 4f, ObserverRange = 80f;
         internal const int MaxLimbs = 64, MaxFrames = 64;
+        internal const int MaxOwnerRigs = 16, MaxOwnerBodies = 256,
+            MaxObserverRigs = 32, MaxObserverBodies = 512,
+            MaxServerRigs = 128, MaxServerBodies = 2048;
+        internal static bool FitsBudget(int rigs, int bodies, int requested, int maxRigs, int maxBodies) =>
+            rigs >= 0 && bodies >= 0 && requested > 0 && requested <= MaxLimbs
+            && rigs < maxRigs && bodies <= maxBodies - requested;
         internal static bool CanRun(bool enabled, bool authorized, bool owner) => enabled && authorized && owner;
         internal static bool AcceptFrame(int previous, int sequence, float elapsed) =>
             sequence > previous && sequence > 0 && sequence <= MaxFrames
