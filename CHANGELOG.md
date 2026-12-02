@@ -14,7 +14,7 @@ Push and Pull now physically knock creatures down without killing them.
 
 **Configuration:** The admin-controlled `ExperimentalLivingRagdoll` setting can disable ragdolls and restore the original Push/Pull movement.
 
-**Multiplayer:** Update the server and all clients together. The creature force protocol now includes ragdoll authorization and pose messages. Full multiplayer acceptance and performance testing remain pending; see `docs/LIVING_RAGDOLL_RELEASE_CHECKLIST.md`.
+**Multiplayer:** Update the server and all clients together. The creature force protocol now includes ragdoll authorization and pose messages.
 
 ## 0.14.5 — Contextual Mark & Telekinesis
 
