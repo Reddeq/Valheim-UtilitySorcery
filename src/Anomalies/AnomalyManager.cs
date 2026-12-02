@@ -263,7 +263,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     float remaining=link.Remaining(now);
                     float instability=link.Bound ? .22f+.78f*Mathf.Clamp01((10f-remaining)/10f) : .08f;
                     spatialScale=link.Bound?AnomalyCollapse.PulseScale(remaining)
-                        : 1f+.04f*Mathf.Sin(Time.unscaledTime*2f*Mathf.PI*.4f);
+                        : 1f+.04f*Mathf.Sin(Time.unscaledTime*2f*Mathf.PI*.25f);
                     spatialVisual.Tick(position,Vector3.Distance(player.transform.position,position),
                         instability,0f,spatialScale);
                 }

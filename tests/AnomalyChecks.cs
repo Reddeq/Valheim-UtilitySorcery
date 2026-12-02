@@ -86,6 +86,7 @@ internal static class AnomalyChecks
         Repulsion(check);
         check(AnomalyCollapse.PulseFrequency(60f)<AnomalyCollapse.PulseFrequency(10f)
             && AnomalyCollapse.PulseFrequency(10f)<AnomalyCollapse.PulseFrequency(1f)
+            && AnomalyCollapse.PulseFrequency(0f)<=1.61f
             && AnomalyCollapse.PulseAmplitude(60f)<AnomalyCollapse.PulseAmplitude(1f),
             "spatial expiry pulses grow faster and deeper");
         bool validPulses=true;
@@ -95,6 +96,12 @@ internal static class AnomalyChecks
             validPulses &= scale>=.64f && scale<=1.36f && scale==AnomalyCollapse.PulseScale(remaining);
         }
         check(validPulses,"spatial pulse is bounded and deterministic");
+        var stereo=new float[2000];
+        for(int i=0;i<1000;i++){stereo[i*2]=i;stereo[i*2+1]=-i;}
+        var reverse=AnomalyCollapse.ReverseImpact(stereo,2,1000);
+        check(reverse.Length==1700 && reverse[200]==749f && reverse[201]==-749f
+            && reverse[0]==0f && reverse[reverse.Length-1]==0f && stereo[1498]==749f,
+            "implosion reverses complete PCM frames without changing channel order or original samples");
         check(AnomalyCollapse.ScaleAt(0f,.8f)==.8f
             && AnomalyCollapse.ScaleAt(AnomalyCollapse.ExpandTime,.8f)==AnomalyCollapse.PeakScale
             && AnomalyCollapse.ScaleAt(AnomalyCollapse.ImpactAt,.8f)==AnomalyCollapse.PeakScale

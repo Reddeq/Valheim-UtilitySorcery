@@ -31,7 +31,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         internal static float PulseFrequency(float remaining)
         {
             double x=Progress(remaining);
-            return (float)(.4+.2*x+3.4*Math.Pow(x,12));
+            return (float)(.25+.15*x+1.2*Math.Pow(x,10));
         }
         internal static float PulseAmplitude(float remaining)
         {
@@ -40,7 +40,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         }
         internal static float PulseScale(float remaining)
         {
-            double x=Progress(remaining), cycles=SpatialAnomalyLink.Lifetime*(.4*x+.1*x*x+3.4/13*Math.Pow(x,13));
+            double x=Progress(remaining), cycles=SpatialAnomalyLink.Lifetime*(.25*x+.075*x*x+1.2/11*Math.Pow(x,11));
             return 1f+PulseAmplitude(remaining)*(float)Math.Sin(2*Math.PI*cycles);
         }
         internal static float ScaleAt(float age,float initial)
@@ -54,6 +54,21 @@ namespace ReddeqsUtilitySorcery.Anomalies
             float u=Mathf.Clamp01((age-ImpactAt)/(EndAt-ImpactAt));
             return PeakScale*(1f-u*u);
         }
+        // Reverse PCM frames (not individual interleaved channel samples).
+        // Use the impact's original onset and early decay, so the reversed
+        // swell reaches its abrupt end within the short collapse animation.
+        internal static float[] ReverseImpact(float[] samples,int channels,int sampleRate)
+        {
+            int frames=Math.Min(samples.Length/channels,Math.Max(1,(int)Math.Round(EndAt*sampleRate)));
+            var result=new float[frames*channels];
+            int fadeIn=Math.Max(1,(int)(sampleRate*.075f)),fadeOut=Math.Max(1,(int)(sampleRate*.008f));
+            for(int i=0;i<frames;i++)
+            {
+                float gain=Math.Min(1f,Math.Min(i/(float)fadeIn,(frames-1-i)/(float)fadeOut));
+                for(int c=0;c<channels;c++) result[i*channels+c]=samples[(frames-1-i)*channels+c]*gain;
+            }
+            return result;
+        }
         internal AnomalyCollapse(Transform parent,SorceryParticles particles,ManualLogSource log)
         {
             this.particles=particles;this.log=log;
@@ -61,13 +76,14 @@ namespace ReddeqsUtilitySorcery.Anomalies
             root.SetParent(parent,false);
             rift=new AnomalyRiftVisual(root,log,true);
             audio=new SorceryAudioRegistry(log);
-            OdinRitual.RegisterCue(audio,"odin_impact");
-            if(!audio.Resolve("odin_impact"))
-                audio.RegisterGenerated("anomaly_impact_fallback",OdinRitual.AccentSamples(),24000);
+            audio.Register("anomaly_implosion","ReddeqsUtilitySorcery.Assets.odin_impact.wav",
+                pcm=>ReverseImpact(OdinRitual.BoostCue(pcm.Samples,1.25f),pcm.Channels,pcm.SampleRate));
+            if(!audio.Resolve("anomaly_implosion"))
+                audio.RegisterGenerated("anomaly_implosion_fallback",ReverseImpact(OdinRitual.AccentSamples(),1,24000),24000);
             impact=root.gameObject.AddComponent<AudioSource>();
             impact.playOnAwake=false;impact.loop=false;
-            var clip=audio.Resolve("odin_impact");
-            impact.clip=clip?clip:audio.Resolve("anomaly_impact_fallback");
+            var clip=audio.Resolve("anomaly_implosion");
+            impact.clip=clip?clip:audio.Resolve("anomaly_implosion_fallback");
             AnomalyDryAudio.Configure(impact);
         }
         internal void Begin(Vector3 point,float scale,float soundVolume)
@@ -75,6 +91,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             Cancel();
             center=point;initialScale=scale;volume=soundVolume;
             start=Time.unscaledTime;running=true;
+            // Start the reversed swell at expansion; it ends as the rift vanishes.
+            if(volume>0f) AnomalyDryAudio.Play(impact,AnomalyDryAudio.CueVolume(volume,1.5f,AnomalyDryAudio.UserGain()),log);
         }
         internal void Tick(Vector3 player)
         {
@@ -92,7 +110,6 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if(!struck && age>=ImpactAt)
                 {
                     struck=true;
-                    if(volume>0f) AnomalyDryAudio.Play(impact,AnomalyDryAudio.CueVolume(volume,1.5f,AnomalyDryAudio.UserGain()),log);
                     wave=new OdinAwakeningShockwave(particles,root,center,true);
                     wave.Start(null);lastWave=now;
                 }
