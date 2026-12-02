@@ -1,5 +1,15 @@
 # Changelog / Изменения
 
+## 0.15.1 — Anomaly Implosion & Repulsion
+
+- Both hidden and spatial anomalies now repel nearby creatures within 30 metres, even when the anomaly is not visible. The effect also applies to animals and tamed creatures, but bosses retain their normal combat behavior.
+- Reworked spatial anomaly visuals: removed side-to-side rocking and introduced progressively stronger and faster whole-rift pulses, with a restrained final frequency to keep the motion readable.
+- Replaced the abrupt expiry with an implosion: the rift expands, briefly freezes, then collapses to a point as a terrain-following dust shockwave travels inward.
+- Added a louder reversed version of the absorption impact sound, synchronized with the implosion. The original absorption and awakening sounds remain unchanged.
+- Preserved the 60-second binding deadline, reward rules and private anomaly presentation. Creature avoidance is synchronized through server-published anomaly centers and runs on the creature owner.
+
+**Multiplayer:** Update the server and all clients together for consistent creature avoidance and boss immunity.
+
 ## 0.15.0 — Living Ragdolls
 
 Push and Pull now physically knock creatures down without killing them.
