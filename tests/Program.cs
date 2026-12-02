@@ -35,6 +35,8 @@ internal static class Program
         { ContextualMarkChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--gamepad")
         { GamepadAbilityChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--anomalies")
+        { AnomalyChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--trance-fragments")
         { TranceInfoPanelChecks.Fragments(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--trance-ui")
