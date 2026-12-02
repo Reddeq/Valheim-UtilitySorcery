@@ -1,4 +1,8 @@
 using System;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+using Mono.Cecil;
 using ReddeqsUtilitySorcery.Anomalies;
 using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Progression;
@@ -6,8 +10,80 @@ using UnityEngine;
 
 internal static class AnomalyChecks
 {
+    private static void Repulsion(Action<bool, string> check)
+    {
+        var zones = new AnomalyRepulsionZones();
+        var origin = Vector3.zero;
+        var east = new Vector3(40f, 0f, 0f);
+        zones.Refresh(new[] { origin }, 10f);
+        check(zones.TryThreat(new Vector3(18f, 24f, 0f), 10f, out var threat) && threat == origin
+            && !zones.TryThreat(new Vector3(18f, 24.01f, 0f), 10f, out _),
+            "repulsion includes 30 metres but not greater 3D distances");
+        check(!zones.TryThreat(new Vector3(1f, 0f, 0f), 12f, out _),
+            "repulsion expires without a fresh server snapshot");
+        check(zones.TryThreat(new Vector3(0f, 1f, 0f), 10f, out threat)
+            && (threat.x != 0f || threat.z != 0f),
+            "a creature directly above or on an anomaly still has a horizontal direction to flee");
+
+        var snapshot = AnomalyRepulsionZones.Snapshot(123L, new[] { origin, east });
+        snapshot.SetPos(0);
+        check(!zones.ApplySnapshot(snapshot, 124L, 12f), "repulsion ignores snapshots for another world");
+        snapshot.SetPos(0);
+        check(zones.ApplySnapshot(snapshot, 123L, 12f), "repulsion accepts a snapshot with overlapping zones");
+        foreach (float x in new[] { 19f, 21f })
+        {
+            var point = new Vector3(x, 0f, 0f);
+            check(zones.TryThreat(point, 12f, out threat) && point - threat == Vector3.forward,
+                "repulsion steers out of both zones without reversing across their midpoint: " + x);
+        }
+
+        var invalid = AnomalyRepulsionZones.Snapshot(123L, new[] { new Vector3(float.NaN, 0f, 0f) });
+        invalid.SetPos(0);
+        check(!zones.ApplySnapshot(invalid, 123L, 12f)
+            && zones.TryThreat(new Vector3(50f, 0f, 0f), 12f, out threat) && threat == east,
+            "malformed snapshots do not replace valid zone centers");
+
+        var moved = AnomalyRepulsionZones.Snapshot(123L, new[] { east });
+        moved.SetPos(0);
+        check(zones.ApplySnapshot(moved, 123L, 12.25f)
+            && !zones.TryThreat(origin, 12.25f, out _)
+            && zones.TryThreat(new Vector3(39f, 0f, 0f), 12.25f, out threat) && threat == east,
+            "a moved or removed anomaly leaves no zone at its previous location");
+        var empty = AnomalyRepulsionZones.Snapshot(123L, Array.Empty<Vector3>());
+        empty.SetPos(0);
+        check(zones.ApplySnapshot(empty, 123L, 12.5f) && !zones.TryThreat(east, 12.5f, out _),
+            "an empty authoritative snapshot ends repulsion immediately");
+
+        var link = new SpatialAnomalyLink();
+        var rift = new Vector3(3f, 1f, 0f);
+        var firstJump = new Vector3(10f, 0f, 0f);
+        var secondJump = firstJump * 2f;
+        check(link.TryBind(rift, origin, 0f), "spatial repulsion test binds the rift");
+        link.BeginRepulsion(origin);
+        check(link.TryShift(origin, firstJump, 1, 1f) && link.TryShift(firstJump, secondJump, 2, 2f)
+            && link.RepulsionPosition(origin) == rift, "unreplicated Shift reports cannot move the shared zone");
+        check(link.RepulsionPosition(firstJump) == rift && link.RepulsionPosition(secondJump) == rift
+            && link.RepulsionPosition(secondJump + Vector3.right) == rift + Vector3.right,
+            "the bound zone follows walking but stays in place through replicated Shifts");
+
+        RuntimeHelpers.RunClassConstructor(typeof(AnomalyRepulsionAI).TypeHandle);
+        var patch = typeof(AnomalyRepulsionAI).GetCustomAttributes(typeof(HarmonyPatch), false).OfType<HarmonyPatch>().Single();
+        check(patch.info.declaringType == typeof(BaseAI) && patch.info.methodName == nameof(BaseAI.UpdateAI)
+            && ReddeqsUtilitySorcery.Creatures.RunicCreatureFeature.ShouldPatch(typeof(AnomalyRepulsionAI)),
+            "repulsion installs the shared AI hook and binds the installed flee and wake methods");
+        using var native = ModuleDefinition.ReadModule(typeof(BaseAI).Assembly.Location);
+        foreach (var type in new[] { nameof(MonsterAI), nameof(AnimalAI) })
+        {
+            var update = native.Types.Single(t => t.Name == type).Methods.Single(m => m.Name == "UpdateAI");
+            check(update.Body.Instructions.Any(i => i.Operand is MethodReference method
+                && method.DeclaringType.Name == nameof(BaseAI) && method.Name == nameof(BaseAI.UpdateAI)),
+                "installed " + type + " uses the shared repulsion hook");
+        }
+    }
+
     internal static void Run(Action<bool, string> check)
     {
+        Repulsion(check);
         check(AnomalyAbsorption.PressureAt(0f,false)==1f
             && AnomalyAbsorption.PressureAt(1.5f,false)>1f
             && AnomalyAbsorption.PressureAt(AnomalyAbsorption.ImpactAt,false)>1f

@@ -208,7 +208,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 nextSample = now + 1f;
                 network.Heartbeat(player, learned, now >= suppressTravelUntil && !player.IsTeleporting()
                     && !player.InCutscene() && Input.SorceryInput.AllowsGameplayInput
-                    && absorption?.Running != true && pendingReward==null, sight, eligible, ticket ?? pendingReward ?? "");
+                    && absorption?.Running != true && pendingReward==null, sight, eligible, ticket ?? pendingReward ?? "", confirmed);
             }
             if (ticket == null) return;
             if(kind==AnomalyKind.Spatial && spatialSync.Expired(now))

@@ -8,6 +8,8 @@
 - Capture requires at least one successful Shift, proximity within 3 m, aim and normal unobstructed interaction. It does not require Clairvoyance. A 60-second deadline starts when the bond forms and cannot be renewed by shifting or leaving range. A native portal/cutscene cancels the private encounter; a failed/expired encounter gives no reward.
 - Existing reward catalog, receipt deduplication and absorption ceremony are reused, with violet energy and afterimages for spatial anomalies.
 - Both anomaly types use the existing 100 m detector radius, distance-driven audio ping and Mark pulse, with the shared Both/Visual/Audio/Off preference. Spatial detection does not require Clairvoyance, and uses the current linked position after each Shift.
+- Both anomaly types cause nearby creatures to flee within 30 m (3D), including animals, tamed creatures and bosses. The effect does not depend on visibility, Clairvoyance, or fear of fire. For a bound spatial rift it follows the rift for the rest of its lifetime; it ends on capture, rejection, or expiry. It does not create an obstacle or stop incoming projectiles.
+- In multiplayer the server publishes active, confirmed centers over its direct connection to updated clients; the current owner of each creature runs the flee behavior. Tickets, rewards and presentation remain private. Update the server and all clients for consistent behavior across ownership changes.
 - Network protocol v2: update the server and participating clients together. The server owns the ticket, binding deadline and relative offset; Shift is owner-executed and reported with bounded origin/destination and an ordinal, subject to position checks. This is validation of normal mod gameplay, not an anti-cheat guarantee against a modified client.
 - Debug commands (DebugMode and administrator rights): `sorcery anomaly spawn spatial`, `sorcery anomaly spawn hidden`, `sorcery anomaly status`, `sorcery anomaly clear`.
 
@@ -20,6 +22,8 @@
 5. Let a linked anomaly expire after 60 seconds; confirm it disperses without reward or renewed deadline.
 6. On a dedicated server, repeat with multiple players, back-to-back Shifts, lag, and reconnect. Verify the other player does not receive or claim the owner's private ticket.
 7. Spawn hidden type again; verify its original detection, visibility, interaction and gold ceremony.
+8. For both types, place a monster and a passive animal inside and outside 30 m. Check that only those inside flee, including when the hidden anomaly is invisible. Repeat with a tamed creature and a boss. Walk with a bound spatial rift and verify the avoidance zone follows it, then check that creatures resume normal AI after capture or expiry.
+9. On a dedicated server, repeat with a creature simulated by another player. Verify it flees for both players while the rift itself remains private.
 
 ## Reward distribution
 
