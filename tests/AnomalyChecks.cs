@@ -84,6 +84,27 @@ internal static class AnomalyChecks
     internal static void Run(Action<bool, string> check)
     {
         Repulsion(check);
+        check(AnomalyCollapse.PulseFrequency(60f)<AnomalyCollapse.PulseFrequency(10f)
+            && AnomalyCollapse.PulseFrequency(10f)<AnomalyCollapse.PulseFrequency(1f)
+            && AnomalyCollapse.PulseAmplitude(60f)<AnomalyCollapse.PulseAmplitude(1f),
+            "spatial expiry pulses grow faster and deeper");
+        bool validPulses=true;
+        for(int i=0;i<=600;i++)
+        {
+            float remaining=i*.1f,scale=AnomalyCollapse.PulseScale(remaining);
+            validPulses &= scale>=.64f && scale<=1.36f && scale==AnomalyCollapse.PulseScale(remaining);
+        }
+        check(validPulses,"spatial pulse is bounded and deterministic");
+        check(AnomalyCollapse.ScaleAt(0f,.8f)==.8f
+            && AnomalyCollapse.ScaleAt(AnomalyCollapse.ExpandTime,.8f)==AnomalyCollapse.PeakScale
+            && AnomalyCollapse.ScaleAt(AnomalyCollapse.ImpactAt,.8f)==AnomalyCollapse.PeakScale
+            && AnomalyCollapse.ScaleAt(AnomalyCollapse.EndAt,.8f)==0f,
+            "collapse expands, holds and shrinks to zero");
+        check(OdinAwakeningShockwave.InwardFrontRadius(0f)==OdinAwakeningShockwave.MaxRadius
+            && OdinAwakeningShockwave.InwardFrontRadius(.2f)<OdinAwakeningShockwave.MaxRadius
+            && OdinAwakeningShockwave.InwardFrontRadius(OdinAwakeningShockwave.ImplosionTravelTime)==0f
+            && OdinAwakeningShockwave.FrontRadius(0f)==0f,
+            "implosion contracts while existing awakening shockwave still expands");
         check(AnomalyAbsorption.PressureAt(0f,false)==1f
             && AnomalyAbsorption.PressureAt(1.5f,false)>1f
             && AnomalyAbsorption.PressureAt(AnomalyAbsorption.ImpactAt,false)>1f

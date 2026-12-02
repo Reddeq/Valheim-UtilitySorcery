@@ -19,7 +19,7 @@
 2. Walk/run in any direction, retreat, turn, jump, and pass an obstacle: once linked, the relative vector remains constant (not rotation-relative).
 3. Confirm no Shift = no capture; Shift toward the rift, verify the rift stays at its pre-cast world position. Walk normally again: the new offset is preserved. If the first Shift overshoots, correct with another.
 4. Interact at close range. Confirm the usual absorption ceremony, violet palette, and a single reward.
-5. Let a linked anomaly expire after 60 seconds; confirm it disperses without reward or renewed deadline.
+5. Let a linked anomaly expire after 60 seconds; verify the whole rift pulses faster and deeper without side-to-side rocking, expands to 1.8x over 0.25 s, holds for 0.15 s, then contracts over 0.45 s with the absorption impact sound and a terrain-dust front moving from 15 m inward. The center stays fixed after expiry; no reward, renewed deadline or physical force. Repeat on a dedicated server and verify the effect survives the ticket clear. Debug clear, teleport and cutscene cancellation should not play an implosion.
 6. On a dedicated server, repeat with multiple players, back-to-back Shifts, lag, and reconnect. Verify the other player does not receive or claim the owner's private ticket.
 7. Spawn hidden type again; verify its original detection, visibility, interaction and gold ceremony.
 8. For both types, place a monster and a passive animal inside and outside 30 m. Check that only those inside flee, including when the hidden anomaly is invisible. Repeat with a tamed creature and a boss. Walk with a bound spatial rift and verify the avoidance zone follows it, then check that creatures resume normal AI after capture or expiry.

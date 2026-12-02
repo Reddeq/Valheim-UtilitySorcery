@@ -22,11 +22,15 @@ namespace ReddeqsUtilitySorcery.Progression
         private readonly System.Collections.Generic.HashSet<uint> displaced=new System.Collections.Generic.HashSet<uint>();
         private readonly float phase;
         private readonly int terrainMask;
+        private readonly bool inward;
+        internal const float ImplosionTravelTime=.45f;
+        private float Duration=>inward?ImplosionTravelTime:TravelTime;
         private float age, nextDust;
         private bool disposed;
 
-        internal OdinAwakeningShockwave(SorceryParticles particles,Transform parent,Vector3 origin)
+        internal OdinAwakeningShockwave(SorceryParticles particles,Transform parent,Vector3 origin,bool inward=false)
         {
+            this.inward=inward;
             this.particles=particles;
             this.origin=origin;
             phase=particles.RandomFloat(0f,Mathf.PI*2f);
@@ -81,6 +85,12 @@ namespace ReddeqsUtilitySorcery.Progression
             // Fast initial impulse followed by an increasingly weak front.
             return MaxRadius*t*(2f-t);
         }
+        internal static float InwardFrontRadius(float time)
+        {
+            float t=Mathf.Clamp01(time/ImplosionTravelTime);
+            return MaxRadius*(1f-t*t);
+        }
+        private float RadiusAt(float time)=>inward?InwardFrontRadius(time):FrontRadius(time);
         internal static bool Crossed(float distance,float previous,float current)
             => distance<=current && (distance>previous || previous==0f);
         internal static float RefillWeight(float time)
@@ -107,6 +117,8 @@ namespace ReddeqsUtilitySorcery.Progression
 
         internal void Start(ParticleSystem mist)
         {
+            // An implosion starts at the outside, not with an outward kick at the center.
+            if(inward){EmitInwardDust(MaxRadius,0f,72);nextDust=DustStep;return;}
             // Small, immediate kick beneath the player on the impact frame.
             EmitDust(.55f,0f,44);
             EmitDust(1.45f,.04f,32);
@@ -118,18 +130,21 @@ namespace ReddeqsUtilitySorcery.Progression
             if(disposed || dt<=0f) return;
             float previous=age;
             age+=dt;
-            if(previous>=TravelTime) return;
-            float current=Mathf.Min(age,TravelTime);
-            PushMist(mist,FrontRadius(previous),FrontRadius(current));
+            if(previous>=Duration) return;
+            float current=Mathf.Min(age,Duration);
+            if(!inward) PushMist(mist,FrontRadius(previous),FrontRadius(current));
             // Use fixed emission steps independent of frame rate. A low FPS
             // cannot spawn an unbounded number of particles in one frame.
             int steps=0;
-            while(nextDust<=current && nextDust<TravelTime && steps++<4)
+            while(nextDust<=current && nextDust<Duration && steps++<4)
             {
-                float t=nextDust/TravelTime;
-                EmitDust(FrontRadius(nextDust),t,34);
+                float t=nextDust/Duration;
+                if(inward) EmitInwardDust(RadiusAt(nextDust),t,52);
+                else EmitDust(FrontRadius(nextDust),t,34);
                 nextDust+=DustStep;
             }
+            // Never replay old rings after a hitch in the much shorter implosion.
+            if(inward && nextDust<current) nextDust=current+DustStep;
         }
 
         private void PushMist(ParticleSystem mist,float previous,float current)
@@ -163,6 +178,36 @@ namespace ReddeqsUtilitySorcery.Progression
                 fogBuffer[i]=p; changed=true;
             }
             if(changed) mist.SetParticles(fogBuffer,count);
+        }
+
+        private void EmitInwardDust(float radius,float progress,int count)
+        {
+            if(!dust) return;
+            float startAngle=particles.RandomFloat(0f,Mathf.PI*2f);
+            for(int i=0;i<count;i++)
+            {
+                float angle=startAngle+(i+particles.RandomFloat(-.4f,.4f))*Mathf.PI*2f/count;
+                var radial=new Vector3(Mathf.Cos(angle),0f,Mathf.Sin(angle));
+                float r=Mathf.Max(.12f,radius*Shape(angle)+particles.RandomFloat(-.45f,.45f));
+                var sample=origin+radial*r;
+                if(!Physics.Raycast(sample+Vector3.up*5f,Vector3.down,out var hit,12f,
+                    terrainMask,QueryTriggerInteraction.Ignore)) continue;
+                // Reuse the terrain dust material, but pull each puff toward the
+                // frozen rift center. Lifetime ends at the center, never beyond it.
+                var point=hit.point+hit.normal*particles.RandomFloat(.35f,.85f);
+                float duration=Mathf.Max(.06f,ImplosionTravelTime*(1f-progress));
+                float brightness=particles.RandomFloat(.60f,.84f);
+                SorceryParticles.Emit(dust,point,(origin-point)/duration,
+                    new Color(brightness,brightness*.91f,brightness*.78f,.85f),duration,
+                    particles.RandomFloat(1.7f,3.2f)*Mathf.Lerp(1f,.3f,progress));
+                if(i%2==0)
+                {
+                    point=hit.point+hit.normal*.2f;
+                    SorceryParticles.Emit(dust,point,(origin-point)/duration,
+                        new Color(.73f,.67f,.55f,.76f),duration,
+                        particles.RandomFloat(.85f,1.8f)*Mathf.Lerp(1f,.3f,progress));
+                }
+            }
         }
 
         private void EmitDust(float radius,float progress,int count)
