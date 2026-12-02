@@ -31,7 +31,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         internal static float PulseFrequency(float remaining)
         {
             double x=Progress(remaining);
-            return (float)(.25+.15*x+1.2*Math.Pow(x,10));
+            return (float)(.25+.15*x+.4*Math.Pow(x,10));
         }
         internal static float PulseAmplitude(float remaining)
         {
@@ -40,7 +40,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         }
         internal static float PulseScale(float remaining)
         {
-            double x=Progress(remaining), cycles=SpatialAnomalyLink.Lifetime*(.25*x+.075*x*x+1.2/11*Math.Pow(x,11));
+            double x=Progress(remaining), cycles=SpatialAnomalyLink.Lifetime*(.25*x+.075*x*x+.4/11*Math.Pow(x,11));
             return 1f+PulseAmplitude(remaining)*(float)Math.Sin(2*Math.PI*cycles);
         }
         internal static float ScaleAt(float age,float initial)

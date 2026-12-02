@@ -86,7 +86,7 @@ internal static class AnomalyChecks
         Repulsion(check);
         check(AnomalyCollapse.PulseFrequency(60f)<AnomalyCollapse.PulseFrequency(10f)
             && AnomalyCollapse.PulseFrequency(10f)<AnomalyCollapse.PulseFrequency(1f)
-            && AnomalyCollapse.PulseFrequency(0f)<=1.61f
+            && Math.Abs(AnomalyCollapse.PulseFrequency(0f)-.8f)<.001f
             && AnomalyCollapse.PulseAmplitude(60f)<AnomalyCollapse.PulseAmplitude(1f),
             "spatial expiry pulses grow faster and deeper");
         bool validPulses=true;
