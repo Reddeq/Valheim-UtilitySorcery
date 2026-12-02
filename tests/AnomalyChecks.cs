@@ -12,6 +12,10 @@ internal static class AnomalyChecks
 {
     private static void Repulsion(Action<bool, string> check)
     {
+        check(!AnomalyRepulsionAI.CanRepel(Character.Faction.Boss)
+            && Enum.GetValues(typeof(Character.Faction)).Cast<Character.Faction>()
+                .Where(faction => faction != Character.Faction.Boss).All(AnomalyRepulsionAI.CanRepel),
+            "anomaly repulsion excludes the native boss faction only");
         var zones = new AnomalyRepulsionZones();
         var origin = Vector3.zero;
         var east = new Vector3(40f, 0f, 0f);
