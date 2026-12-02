@@ -102,6 +102,12 @@ internal static class AnomalyChecks
         check(reverse.Length==1700 && reverse[200]==749f && reverse[201]==-749f
             && reverse[0]==0f && reverse[reverse.Length-1]==0f && stereo[1498]==749f,
             "implosion reverses complete PCM frames without changing channel order or original samples");
+        var quietImpact=new[]{-.2f,.2f,-1f,1f};
+        var louderImpact=OdinRitual.BoostCue(quietImpact,AnomalyCollapse.ImpactPcmGain);
+        check(Math.Abs(louderImpact[0]+.5f)<.001f && Math.Abs(louderImpact[1]-.5f)<.001f
+            && Math.Abs(louderImpact[2])<.96f && Math.Abs(louderImpact[3])<.96f
+            && quietImpact[0]==-.2f && quietImpact[3]==1f,
+            "implosion PCM boost raises quiet samples and soft limits peaks without mutating the source");
         check(AnomalyCollapse.ScaleAt(0f,.8f)==.8f
             && AnomalyCollapse.ScaleAt(AnomalyCollapse.ExpandTime,.8f)==AnomalyCollapse.PeakScale
             && AnomalyCollapse.ScaleAt(AnomalyCollapse.ImpactAt,.8f)==AnomalyCollapse.PeakScale

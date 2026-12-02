@@ -13,6 +13,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
     {
         internal const float ExpandTime=.25f, HoldTime=.15f, PeakScale=1.8f;
         internal const float ImpactAt=ExpandTime+HoldTime;
+        internal const float ImpactPcmGain=2.5f, ImpactPlaybackGain=1.75f;
         internal const float EndAt=ImpactAt+OdinAwakeningShockwave.ImplosionTravelTime;
         private readonly Transform root;
         private readonly SorceryParticles particles;
@@ -77,9 +78,9 @@ namespace ReddeqsUtilitySorcery.Anomalies
             rift=new AnomalyRiftVisual(root,log,true);
             audio=new SorceryAudioRegistry(log);
             audio.Register("anomaly_implosion","ReddeqsUtilitySorcery.Assets.odin_impact.wav",
-                pcm=>ReverseImpact(OdinRitual.BoostCue(pcm.Samples,1.25f),pcm.Channels,pcm.SampleRate));
+                pcm=>ReverseImpact(OdinRitual.BoostCue(pcm.Samples,ImpactPcmGain),pcm.Channels,pcm.SampleRate));
             if(!audio.Resolve("anomaly_implosion"))
-                audio.RegisterGenerated("anomaly_implosion_fallback",ReverseImpact(OdinRitual.AccentSamples(),1,24000),24000);
+                audio.RegisterGenerated("anomaly_implosion_fallback",ReverseImpact(OdinRitual.BoostCue(OdinRitual.AccentSamples(),2f),1,24000),24000);
             impact=root.gameObject.AddComponent<AudioSource>();
             impact.playOnAwake=false;impact.loop=false;
             var clip=audio.Resolve("anomaly_implosion");
@@ -92,7 +93,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             center=point;initialScale=scale;volume=soundVolume;
             start=Time.unscaledTime;running=true;
             // Start the reversed swell at expansion; it ends as the rift vanishes.
-            if(volume>0f) AnomalyDryAudio.Play(impact,AnomalyDryAudio.CueVolume(volume,1.5f,AnomalyDryAudio.UserGain()),log);
+            if(volume>0f) AnomalyDryAudio.Play(impact,AnomalyDryAudio.CueVolume(volume,ImpactPlaybackGain,AnomalyDryAudio.UserGain()),log);
         }
         internal void Tick(Vector3 player)
         {
@@ -120,7 +121,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if(impact && impact.isPlaying)
                 {
                     AnomalyDryAudio.EnsureDirect(impact);
-                    impact.volume=AnomalyDryAudio.CueVolume(volume,1.5f,AnomalyDryAudio.UserGain());
+                    impact.volume=AnomalyDryAudio.CueVolume(volume,ImpactPlaybackGain,AnomalyDryAudio.UserGain());
                 }
                 if(age>=EndAt+.35f && wave!=null){wave.Dispose();wave=null;}
                 if(age>=EndAt+.35f && (!impact || !impact.isPlaying))Cancel();
