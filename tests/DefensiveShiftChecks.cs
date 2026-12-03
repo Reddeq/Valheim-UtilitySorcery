@@ -29,8 +29,8 @@ internal static class DefensiveShiftChecks
             && !DefensiveShiftRules.ValidActiveRange(float.PositiveInfinity) && !DefensiveShiftRules.ValidActiveRange(0f),
             "stationary fallback requires a valid configured search range");
         // A stationary activation must not dereference a teleport or player.
-        check(DefensiveShiftController.ExecuteActiveMovement(false, null, null, Vector3.zero, Vector3.zero),
-            "stationary active phase succeeds without calling teleport or changing physics");
+        check(DefensiveShiftController.ExecuteDefensiveMovement(false, null, null, Vector3.zero, Vector3.zero),
+            "shared stationary defensive phase succeeds without calling teleport or changing physics");
         var window = new DefensiveDodgeClock();
         for (var attempt = 0; attempt < 20; attempt++)
         {

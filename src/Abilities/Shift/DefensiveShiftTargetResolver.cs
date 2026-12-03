@@ -22,9 +22,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (!capsule || !capsule.enabled || !DefensiveShiftRules.ValidActiveRange(distance)
                 || float.IsNaN(slope) || float.IsInfinity(slope)
                 || float.IsNaN(direction.sqrMagnitude) || float.IsInfinity(direction.sqrMagnitude)) return false;
-            // Only a valid active search may offer stationary protection.
-            // Passive escape still requires a genuine safe destination.
-            CanFlashInPlace = !passive;
+            // Both defensive variants can phase in place after a valid search
+            // fails. Invalid range, slope or collider still rejects activation.
+            CanFlashInPlace = true;
             if (direction.sqrMagnitude < 0.0001f) return false;
             direction.Normalize();
             var validator = new ShiftDestinationValidator(player, slope);
