@@ -28,6 +28,11 @@ internal static class OffensiveShiftChecks
             "small lateral search remains behind the same rear boundary");
         check(!OffensiveShiftRules.BehindBoundary(new Vector3(0, 0, -1), Vector3.zero, small, Vector3.forward, 1.5f),
             "a point inside the required rear separation is rejected");
+        check(OffensiveShiftRules.SurfaceBoundary(new Vector3(0, 0, -1.6f), new Vector3(0, 1, -1f), Vector3.forward, 0.6f)
+            && !OffensiveShiftRules.SurfaceBoundary(new Vector3(0, 0, -1.4f), new Vector3(0, 1, -1f), Vector3.forward, 0.6f),
+            "real sector surface determines minimum safe standoff independently of inflated bounds");
+        check(OffensiveShiftRules.HorizontalAim(Vector3.zero, new Vector3(2f, 4f, 0)) == Vector3.right,
+            "hitbox aiming is horizontal and does not aim at an offset character pivot");
         check(!OffensiveShiftRules.InRange(Vector3.zero, new Vector3(0, 0, 11), Vector3.forward, 10),
             "large target cannot bypass target range using its near collider face");
         check(!OffensiveShiftRules.InRange(Vector3.zero, Vector3.forward * 9, Vector3.forward * 11, 10),
@@ -100,6 +105,9 @@ internal static class OffensiveShiftChecks
         check(typeof(Player).GetMethod("IsBlocking", pub) != null && typeof(Player).GetMethod("IsStaggering", pub) != null
             && typeof(Player).GetMethod("GetStamina", pub) != null,
             "auto-attack gates on native block/stagger/stamina state");
+        check(typeof(Attack).GetField("m_attackHeight")?.FieldType == typeof(float)
+            && typeof(Humanoid).GetField("m_currentAttack", flags)?.FieldType == typeof(Attack),
+            "strike correction reads verified native attack height and exact attack instance");
         check(typeof(Attack).GetField("m_attackStamina")?.FieldType == typeof(float) && typeof(Attack).GetField("m_attackType") != null,
             "auto-attack reads the native attack stamina cost and attack type");
         check(typeof(ReddeqsUtilitySorcery.Abilities.IAbilitySession).IsAssignableFrom(typeof(OffensiveShiftAimSession))

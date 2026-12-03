@@ -144,12 +144,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (!OffensiveShiftRules.Melee(weapon.m_shared.m_attack.m_attackType, weapon.m_shared.m_skillType)) return;
             if (player.IsDead() || player.InAttack() || player.IsBlocking() || player.IsStaggering()) return;
             if (player.GetStamina() < weapon.m_shared.m_attack.m_attackStamina) return;
-            var direction = character.transform.position - player.transform.position;
-            direction.y = 0;
-            if (direction.sqrMagnitude > 0.0001f) player.SetLookDir(direction.normalized);
+            var attack = weapon.m_shared.m_attack;
+            var strikeOrigin = player.transform.position + Vector3.up * attack.m_attackHeight;
+            var colliders = OffensiveShiftGeometry.Collect(character);
+            if (OffensiveShiftGeometry.TryAttackPoint(colliders, strikeOrigin, out var point))
+            {
+                var direction = OffensiveShiftRules.HorizontalAim(strikeOrigin, point);
+                if (direction.sqrMagnitude > 0.0001f)
+                    player.SetLookDir(direction);
+            }
             if (player.StartAttack(character, false))
-                OffensiveShiftAttackFollow.Begin(player, character, weapon.m_shared.m_attack.m_attackRange,
-                    offensiveConfig.AttackMagnetism.Value, config.ShiftVfxEnabled.Value);
+                OffensiveShiftAttackFollow.Begin(player, character, attack.m_attackRange,
+                    offensiveConfig.AttackMagnetism.Value, config.ShiftVfxEnabled.Value,
+                    config.DebugMode.Value || config.EnableDebugLogging.Value ? logger : null);
         }
 
         public AbilityResult Execute(AbilityContext context)

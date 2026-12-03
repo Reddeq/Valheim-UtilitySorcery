@@ -30,10 +30,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (!SelectTarget(geometry, player, camera, range, out var target)) return none;
             var targetCollider = target is Character character ? character.GetCollider() : target.GetComponent<Collider>();
             if (!targetCollider || !targetCollider.enabled) return none;
+            var colliders = OffensiveShiftGeometry.Collect(target);
             var bounds = targetCollider.bounds;
-            foreach (var collider in target.GetComponentsInChildren<Collider>())
-                if (collider.enabled && (!collider.isTrigger || collider.GetComponentInParent<WeakSpot>()) && collider.gameObject.activeInHierarchy
-                    && TargetOf(collider) == target) bounds.Encapsulate(collider.bounds);
+            foreach (var collider in colliders)
+                if (collider && collider.enabled && collider.gameObject.activeInHierarchy)
+                    bounds.Encapsulate(collider.bounds);
             var forward = target.transform.forward;
             forward.y = 0;
             if (forward.sqrMagnitude < 0.0001f) return none;
@@ -55,6 +56,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                     gap, target.transform.position.y);
                 var lateral = side == 0 ? 0 : ((side + 1) / 2) * 0.375f * (side % 2 == 1 ? 1 : -1);
                 var candidate = anchor - facing * (row * 0.375f) + right * lateral;
+                var surfaceRay = anchor + right * lateral + Vector3.up * geometry.CenterOffset.y;
+                var rayDistance = 2 * OffensiveShiftRules.RearExtent(bounds.extents, facing) + gap * 2;
+                var onSurface = OffensiveShiftGeometry.TrySurfaceAlong(colliders, surfaceRay, facing, rayDistance, out var surface);
+                if (onSurface)
+                {
+                    // Radius/skin still bound physical separation. Full capsule
+                    // validation below remains authoritative for irregular bodies.
+                    gap = Mathf.Max(gap, geometry.Radius + geometry.Skin);
+                    candidate = surface - facing * (gap + row * 0.375f);
+                    candidate.y = target.transform.position.y;
+                }
                 ShiftTargetResult result;
                 if (pass == 0)
                 {
@@ -64,9 +76,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 }
                 else result = geometry.Validate(candidate, range, ShiftDestinationType.Air);
                 if (!result.Success || !OffensiveShiftRules.InRange(geometry.Origin, target.transform.position, result.Destination, range)
-                    || !OffensiveShiftRules.BehindBoundary(result.Destination, bounds.center, bounds.extents, facing, gap)
+                    || !(onSurface ? OffensiveShiftRules.SurfaceBoundary(result.Destination, surface, facing, gap)
+                        : OffensiveShiftRules.BehindBoundary(result.Destination, bounds.center, bounds.extents, facing, gap))
                     || !ClearPath(geometry, player, target, bounds.center, result.Destination)) continue;
-                var look = target.transform.position - result.Destination;
+                var strikeOrigin = result.Destination + Vector3.up * geometry.CenterOffset.y;
+                var look = OffensiveShiftGeometry.TryAttackPoint(colliders, strikeOrigin, out var point)
+                    ? point - strikeOrigin : target.transform.position - result.Destination;
                 look.y = 0;
                 if (look.sqrMagnitude < 0.0001f || !Valid(target, player)) continue;
                 return new Solution { Success = true, Destination = result.Destination, Facing = Quaternion.LookRotation(look), Target = target };

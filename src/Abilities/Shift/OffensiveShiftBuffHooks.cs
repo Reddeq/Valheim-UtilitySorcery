@@ -26,6 +26,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             __state = default;
             if (!(___m_character is Player player) || !PlayerAuthority.IsLocalOwner(player) || player.IsDead()
                 || !OffensiveShiftRules.Melee(__instance.m_attackType, ___m_weapon?.m_shared?.m_skillType ?? global::Skills.SkillType.None)) return;
+            OffensiveShiftAttackFollow.AlignAtHit(__instance, player);
             var manager = player.GetSEMan();
             var buff = manager.GetStatusEffect(OffensiveShiftBuffService.EffectHash) as OffensiveShiftBuff;
             if (!buff || buff.IsDone()) return;
