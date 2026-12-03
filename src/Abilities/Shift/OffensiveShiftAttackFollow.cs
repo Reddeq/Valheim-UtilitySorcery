@@ -22,6 +22,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         private Character target;
         private float reach;
         private bool magnet;
+        private Vector3 assist;
         private bool active;
         private bool seenAttack;
         private float started;
@@ -46,6 +47,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             target = victim;
             reach = attackRange;
             magnet = magnetism;
+            assist = Vector3.zero;
             active = true;
             seenAttack = false;
             started = Time.unscaledTime;
@@ -92,9 +94,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 || player.InDodge() || player.IsStaggering() || Time.unscaledTime - started > MaxDuration
                 || input.Interrupted(ReadHeldButtons(), ZInput.GetJoyLeftStick()))
             { End(); return; }
-            if (!player.InAttack()) return;
-            // Teleport clears the cached ground contact; wait for native grounding.
-            if (!player.IsOnGround()) return;
+            if (!player.InAttack() && (seenAttack || Time.unscaledTime - started > StartGrace)) return;
+            // Teleport clears the cached ground contact. Assist only after native
+            // grounding, including the short pre-animation windup window.
+            if (!player.IsOnGround()) { assist = Vector3.zero; return; }
             var rigidbody = body(player);
             var capsule = player.GetCollider();
             var targetCollider = target.GetCollider();
@@ -105,18 +108,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             var surface = targetCollider.ClosestPoint(center);
             if (!OffensiveShiftFollowRules.WithinFollowReach(center, surface, reach))
             { magnet = false; return; }
-            var desired = OffensiveShiftFollowRules.PullVelocity(center, surface, reach);
+            assist = OffensiveShiftFollowRules.RampSurfacePull(assist, center, surface, reach, geometry.Radius, Time.fixedDeltaTime);
             var current = rigidbody.linearVelocity;
-            var next = OffensiveShiftFollowRules.AssistedVelocity(current, desired, Time.fixedDeltaTime);
+            var next = OffensiveShiftFollowRules.ApplyRampedAssist(current, assist);
             if ((next - current).sqrMagnitude <= 0.000001f) return;
             var travel = new Vector3(next.x, 0f, next.z) * Time.fixedDeltaTime;
             // Both the world-space step and relative movement of the target must
-            // be clear. A blocked correction ends magnetism, not the native attack.
+            // be clear. A blocked correction resets the ramp; the next tick may retry.
             if (!ClearStep(geometry, capsule, travel, null))
-            { magnet = false; return; }
+            { assist = Vector3.zero; return; }
             var targetBody = body(target);
             if (targetBody && !ClearStep(geometry, capsule, travel - targetBody.linearVelocity * Time.fixedDeltaTime, target))
-            { magnet = false; return; }
+            { assist = Vector3.zero; return; }
             rigidbody.linearVelocity = next;
         }
 
@@ -125,7 +128,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             var center = geometry.Origin + geometry.CenterOffset;
             var top = center + Vector3.up * geometry.HalfSegment;
             var bottom = center - Vector3.up * geometry.HalfSegment;
-            var radius = Mathf.Max(0.01f, geometry.Radius - geometry.Skin);
+            var radius = onlyTarget ? geometry.Radius : Mathf.Max(0.01f, geometry.Radius - geometry.Skin);
             bool Blocks(Collider other) => !geometry.IsSelf(other) && !Physics.GetIgnoreCollision(capsule, other)
                 && (!onlyTarget || other.GetComponentInParent<Character>() == onlyTarget);
             if (travel.sqrMagnitude > 0.000001f)
@@ -154,6 +157,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         private void End()
         {
             active = false;
+            assist = Vector3.zero;
             player = null;
             target = null;
             if (trail) trail.End();

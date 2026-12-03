@@ -21,6 +21,9 @@ internal static class DefensiveShiftChecks
         check(DefensiveShiftRules.SearchStep == 0.125f && DefensiveShiftRules.SearchAngle(1, false) == 15f
             && DefensiveShiftRules.SearchAngle(2, false) == -15f && DefensiveShiftRules.SearchAngle(7, true) == 180f,
             "confined escape searches short steps and deterministic angular alternatives");
+        check(DefensiveShiftRules.HorizontalEscapeAllowed(0.25f * 0.25f)
+            && !DefensiveShiftRules.HorizontalEscapeAllowed(0.1f * 0.1f),
+            "defensive fallback permits a short horizontal escape but never a stationary lift");
         var window = new DefensiveDodgeClock();
         for (var attempt = 0; attempt < 20; attempt++)
         {

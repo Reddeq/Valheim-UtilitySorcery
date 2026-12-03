@@ -9,6 +9,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         // Keep the target comfortably inside reach rather than pinned to the exact
         // rear point: a moving target is pulled only once it drifts past this fraction.
         internal const float ComfortFactor = 0.7f;
+        internal const float SurfaceComfortFactor = 0.35f;
         internal const float MinComfort = 0.6f;
         internal const float MaxSpeed = 6f;
         internal const float Gain = 10f;
@@ -27,6 +28,27 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             float speed = Mathf.Min(MaxSpeed, (distance - comfort) * Gain);
             return delta * (speed / distance);
         }
+
+        // The native attack movement can zero rigidbody velocity each tick.
+        // Keep the correction ramp independently of that native reset.
+        internal static Vector3 RampSurfacePull(Vector3 previous, Vector3 center, Vector3 surface, float reach, float radius, float dt)
+        {
+            var delta = surface - center;
+            delta.y = 0f;
+            var distance = delta.magnitude;
+            var comfort = Mathf.Max(radius + 0.12f, reach * SurfaceComfortFactor);
+            var desired = distance > comfort && distance > 0.0001f
+                ? delta * (Mathf.Min(MaxSpeed, (distance - comfort) * Gain) / distance) : Vector3.zero;
+            if (desired.sqrMagnitude < 0.0001f) return Vector3.zero;
+            // Never retain an old correction toward a target that has moved away.
+            if (Vector3.Dot(previous, desired) < 0f) previous = Vector3.zero;
+            return Vector3.MoveTowards(previous, desired, MaxAcceleration * Mathf.Max(0f, dt));
+        }
+
+        // Compose a ramped assist with native movement without adding the assist
+        // repeatedly or writing any vertical velocity.
+        internal static Vector3 ApplyRampedAssist(Vector3 current, Vector3 assist)
+            => AssistedVelocity(current, assist, MaxSpeed / MaxAcceleration);
 
         // One bounded horizontal boost per physics step. Never modify vertical
         // motion, accumulate root motion, slow native movement or oppose knockback.

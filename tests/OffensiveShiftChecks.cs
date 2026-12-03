@@ -157,6 +157,14 @@ internal static class OffensiveShiftChecks
         for (var i = 0; i < 100; i++)
             assisted = OffensiveShiftFollowRules.AssistedVelocity(assisted, Vector3.right * 6f, 0.02f);
         check(Mathf.Abs(assisted.x - 6f) < 1e-5f && assisted.y == -4f, "repeated fixed ticks cannot accumulate unlimited velocity");
+        var ramp = Vector3.zero;
+        for (int i = 0; i < 12; i++)
+            ramp = OffensiveShiftFollowRules.RampSurfacePull(ramp, Vector3.zero, Vector3.right * 4f, 3f, 0.4f, 0.02f);
+        var nativeReset = OffensiveShiftFollowRules.ApplyRampedAssist(new Vector3(0, -2f, 0), ramp);
+        check(nativeReset.x > 5.9f && nativeReset.x <= 6.001f && nativeReset.y == -2f,
+            "surface follow ramps independently of native attack velocity resets");
+        check(OffensiveShiftFollowRules.RampSurfacePull(ramp, Vector3.zero, Vector3.right * 0.4f, 3f, 0.4f, 0.02f) == Vector3.zero,
+            "surface follow stops before moving into the target");
         var knockback = new Vector3(-3f, 5f, 0);
         check(OffensiveShiftFollowRules.AssistedVelocity(knockback, Vector3.right * 6f, 0.02f) == knockback,
             "follow does not counter native knockback");
