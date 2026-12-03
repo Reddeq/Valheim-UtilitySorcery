@@ -7,6 +7,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
     internal sealed class DefensiveShiftTargetResolver
     {
         internal string LastFailure { get; private set; }
+        internal bool CanFlashInPlace { get; private set; }
 
         internal bool TryResolve(Player player, Vector3 direction, float distance, float slope, out Vector3 destination)
             => TryResolveVolume(player, direction, distance, slope, false, out destination);
@@ -14,10 +15,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         private bool TryResolveVolume(Player player, Vector3 direction, float distance, float slope, bool passive, out Vector3 destination)
         {
             destination = default;
-            LastFailure = "invalid direction or collider";
+            CanFlashInPlace = false;
+            LastFailure = "invalid direction, range or collider";
             direction.y = 0;
             var capsule = player.GetCollider();
-            if (direction.sqrMagnitude < 0.0001f || !capsule || !capsule.enabled) return false;
+            if (!capsule || !capsule.enabled || !DefensiveShiftRules.ValidActiveRange(distance)
+                || float.IsNaN(slope) || float.IsInfinity(slope)
+                || float.IsNaN(direction.sqrMagnitude) || float.IsInfinity(direction.sqrMagnitude)) return false;
+            // Only a valid active search may offer stationary protection.
+            // Passive escape still requires a genuine safe destination.
+            CanFlashInPlace = !passive;
+            if (direction.sqrMagnitude < 0.0001f) return false;
             direction.Normalize();
             var validator = new ShiftDestinationValidator(player, slope);
             var minimumDistance = DefensiveShiftRules.MinimumEscapeDistance;

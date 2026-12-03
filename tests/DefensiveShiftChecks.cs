@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 using ReddeqsUtilitySorcery.Abilities.Shift;
 using ReddeqsUtilitySorcery.Progression;
 
@@ -14,7 +15,7 @@ internal static class DefensiveShiftChecks
             && DefensiveShiftRules.ActiveDestinationAllowed(4, -1, 0.35f, 3), "active landing permits one metre above or below the source");
         check(!DefensiveShiftRules.ActiveDestinationAllowed(4, 1.001f, 0.35f, 3)
             && !DefensiveShiftRules.ActiveDestinationAllowed(4, -1.001f, 0.35f, 3), "active landing rejects an excessive height change");
-        check(!DefensiveShiftRules.ActiveDestinationAllowed(0.01f, 0, 0.35f, 3), "active search cannot spend Concentration for an effectively stationary result");
+        check(!DefensiveShiftRules.ActiveDestinationAllowed(0.01f, 0, 0.35f, 3), "geometric landing search still rejects an effectively stationary teleport");
         check(!DefensiveShiftRules.ActiveDestinationAllowed(float.NaN, 0, 0.35f, 3)
             && !DefensiveShiftRules.ActiveDestinationAllowed(float.PositiveInfinity, 0, 0.35f, 3), "invalid destination distances are rejected");
         check(!DefensiveShiftRules.ActiveDestinationAllowed(4, float.NaN, 0.35f, 3), "invalid destination heights are rejected");
@@ -24,6 +25,12 @@ internal static class DefensiveShiftChecks
         check(DefensiveShiftRules.HorizontalEscapeAllowed(0.25f * 0.25f)
             && !DefensiveShiftRules.HorizontalEscapeAllowed(0.1f * 0.1f),
             "defensive fallback permits a short horizontal escape but never a stationary lift");
+        check(DefensiveShiftRules.ValidActiveRange(3f) && !DefensiveShiftRules.ValidActiveRange(float.NaN)
+            && !DefensiveShiftRules.ValidActiveRange(float.PositiveInfinity) && !DefensiveShiftRules.ValidActiveRange(0f),
+            "stationary fallback requires a valid configured search range");
+        // A stationary activation must not dereference a teleport or player.
+        check(DefensiveShiftController.ExecuteActiveMovement(false, null, null, Vector3.zero, Vector3.zero),
+            "stationary active phase succeeds without calling teleport or changing physics");
         var window = new DefensiveDodgeClock();
         for (var attempt = 0; attempt < 20; attempt++)
         {

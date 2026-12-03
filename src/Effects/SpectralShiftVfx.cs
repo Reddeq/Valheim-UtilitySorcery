@@ -21,6 +21,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private Player owner;
         private Material departure, arrival;
         private float started;
+        private bool stationary;
 
         internal static void Play(Player player, Vector3 origin, Vector3 destination)
         {
@@ -40,6 +41,7 @@ namespace ReddeqsUtilitySorcery.Effects
             {
                 fx = root.AddComponent<SpectralShiftVfx>();
                 fx.owner = player;
+                fx.stationary = (destination - origin).sqrMagnitude <= 0.0001f;
                 Active.Add(fx);
                 fx.departure = CreateTint(shader, new Color(.76f,.80f,.96f));
                 fx.arrival = CreateTint(shader, new Color(.77f,.61f,.98f));
@@ -75,7 +77,7 @@ namespace ReddeqsUtilitySorcery.Effects
                         renderer.lightProbeUsage = LightProbeUsage.Off; renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
                         renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
                     }
-                    Copy(origin, 1f, fx.departure);
+                    if (!fx.stationary) Copy(origin, 1f, fx.departure);
                     fx.AttachArrival(source, mesh.subMeshCount);
                     return true;
                 }
@@ -219,13 +221,22 @@ namespace ReddeqsUtilitySorcery.Effects
         }
         private void SetOpacity(float elapsed)
         {
+            if (stationary)
+            {
+                // A bright, short spectral flicker on the live model. No duplicate
+                // snapshot at exactly the same coordinates and no renderer toggles.
+                departure.SetFloat("_Opacity", 0f);
+                arrival.SetFloat("_Opacity", .6f * (1f - Mathf.SmoothStep(0f, 1f,
+                    Mathf.InverseLerp(.08f, DepartureDuration, elapsed))));
+                return;
+            }
             departure.SetFloat("_Opacity", .28f * Mathf.Clamp01(1f - elapsed / DepartureDuration));
             arrival.SetFloat("_Opacity", .39f * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ArrivalHold, ArrivalDuration, elapsed))));
         }
         private void LateUpdate()
         {
             float elapsed = Time.unscaledTime - started;
-            if (elapsed >= ArrivalDuration) { Stop(); return; }
+            if (elapsed >= (stationary ? DepartureDuration : ArrivalDuration)) { Stop(); return; }
             SetOpacity(elapsed);
             foreach (var part in live) if (part.shell) part.shell.enabled = part.source && part.source.enabled && !part.source.forceRenderingOff;
         }

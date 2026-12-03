@@ -84,19 +84,31 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             var resource = Concentration.ConcentrationService.Current;
             if (resource?.CanSpend(player, cost) != true)
             { DiagnoseActive("insufficient Concentration"); return false; }
-            if (!resolver.TryResolve(player, QueueDirection(player),
-                    service.Config.ActiveDefensiveShiftDistance.Value, service.Balance.ShiftMaxSlope.Value, out var destination))
-            { DiagnoseActive(resolver.LastFailure); return false; }
+            var hasDestination = resolver.TryResolve(player, QueueDirection(player),
+                service.Config.ActiveDefensiveShiftDistance.Value, service.Balance.ShiftMaxSlope.Value, out var destination);
             var origin = player.transform.position;
+            if (!hasDestination)
+            {
+                // A failed search is not a failed dodge if we can safely phase
+                // in the current position. Never bypass authority or world readiness.
+                var collider = player.GetCollider();
+                if (!resolver.CanFlashInPlace || !collider || !collider.enabled
+                    || !view || !view.IsValid() || !view.IsOwner()
+                    || !ZNetScene.instance || !ZNetScene.instance.IsAreaReady(origin))
+                { DiagnoseActive(resolver.LastFailure); return false; }
+                destination = origin;
+            }
             if (!resource.TrySpend(player, cost)) return false;
-            var moved = false;
+            var activated = false;
             try
             {
-                moved = teleport.Execute(player, origin, destination).Success;
-                if (!moved) { dodge.Cancel(); return false; }
+                // A stationary phase must NOT invoke ShiftTeleport: it would
+                // reset native movement/ground contacts and notify travel listeners.
+                activated = ExecuteActiveMovement(hasDestination, teleport, player, origin, destination);
+                if (!activated) { dodge.Cancel(); return false; }
             }
             catch (Exception error) { dodge.Cancel(); service.Log.LogError("Active Defensive Shift execution failed: " + error); return false; }
-            finally { if (!moved) resource.Refund(player, cost); }
+            finally { if (!activated) resource.Refund(player, cost); }
             QueueTimer(player) = 0;
             ClearActions(player);
             dodge.Begin(values.AdditionalInvulnerability);
@@ -105,6 +117,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             service.Effects.EmitDefensive(player, origin, destination, false);
             return true;
         }
+        internal static bool ExecuteActiveMovement(bool hasDestination, ShiftTeleport teleport, Player player, Vector3 origin, Vector3 destination) =>
+            !hasDestination || teleport.Execute(player, origin, destination).Success;
+
         private void SetImmunity(bool value)
         {
             if (!value && player) InvincibleCached(player) = false;
