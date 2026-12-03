@@ -19,7 +19,7 @@ foreach ($dir in @($steam, $game, $mods)) {
 $steamExe = Join-Path $steam 'steamcmd.exe'
 if (-not (Test-Path -LiteralPath $steamExe)) {
     $zip = Join-Path $work 'steamcmd.zip'
-    Invoke-WebRequest -Uri 'https://client-update.steamstatic.com/steamcmd/steamcmd.zip' -OutFile $zip
+    Invoke-WebRequest -Uri 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip' -OutFile $zip
     Expand-Archive -LiteralPath $zip -DestinationPath $steam -Force
 }
 
