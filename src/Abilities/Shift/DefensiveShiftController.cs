@@ -25,6 +25,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         private bool stopped, ownsImmunity;
         private float nextPassiveDiagnostic;
         private string lastPassiveDiagnostic;
+        private float nextActiveDiagnostic;
         internal bool ReserveAvailable;
         internal void PublishReserveState(bool selected)
         {
@@ -72,13 +73,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             // state on takeover, before vanilla compares its own cached dodge flag.
             if (view.GetZDO().GetLong(SorceryZdoKeys.DefensiveShift.ImmunityUntil, 0) != 0) SetImmunity(false);
             if (QueueTimer(player) - dt <= 0 || !service.Config.ActiveDefensiveShiftEnabled.Value
-                || !service.ModifierEnabled(player, ModifierIds.ActiveDefensiveShift) || SorceryUI.GameplayBlocked
-                || !player.IsOnGround() || player.InAttack() || player.IsEncumbered() || player.InDodge() || player.IsStaggering()) return false;
+                || !service.ModifierEnabled(player, ModifierIds.ActiveDefensiveShift) || SorceryUI.GameplayBlocked) return false;
+            if (!player.IsOnGround() || player.InAttack() || player.IsEncumbered() || player.InDodge() || player.IsStaggering())
+            {
+                DiagnoseActive($"native dodge gate: grounded={player.IsOnGround()}, attack={player.InAttack()}, encumbered={player.IsEncumbered()}, dodge={player.InDodge()}, stagger={player.IsStaggering()}");
+                return false;
+            }
             var values = AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.ActiveDefensiveShift);
             var cost = values.Cost;
             var resource = Concentration.ConcentrationService.Current;
-            if (resource?.CanSpend(player, cost) != true || !resolver.TryResolve(player, QueueDirection(player),
-                    service.Config.ActiveDefensiveShiftDistance.Value, service.Balance.ShiftMaxSlope.Value, out var destination)) return false;
+            if (resource?.CanSpend(player, cost) != true)
+            { DiagnoseActive("insufficient Concentration"); return false; }
+            if (!resolver.TryResolve(player, QueueDirection(player),
+                    service.Config.ActiveDefensiveShiftDistance.Value, service.Balance.ShiftMaxSlope.Value, out var destination))
+            { DiagnoseActive(resolver.LastFailure); return false; }
             var origin = player.transform.position;
             if (!resource.TrySpend(player, cost)) return false;
             var moved = false;
@@ -136,7 +144,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (!DefensiveShiftDamagePolicy.WouldDamage(player, preview))
             { DiagnosePassive("hit is absorbed by native block, shield or resistance"); return false; }
             if (!resolver.TryEscape(player, hit, service.Config, service.Balance.ShiftMaxSlope.Value, out var destination))
-            { DiagnosePassive("no safe supported escape destination/path"); return false; }
+            { DiagnosePassive("no safe supported escape destination/path: " + resolver.LastFailure); return false; }
             var origin = player.transform.position;
             try { if (!teleport.Execute(player, origin, destination).Success) return false; }
             catch (Exception error) { service.Log.LogError("Passive Defensive Shift execution failed: " + error); return false; }
@@ -159,6 +167,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (gain > 0f && !service.Skills.AddExperience(player, AbilityIds.Shift, gain))
                 service.Log.LogWarning("Successful defensive Shift could not award native skill XP.");
         }
+        private void DiagnoseActive(string reason)
+        {
+            if ((!service.Balance.DebugMode.Value && !service.Balance.EnableDebugLogging.Value)
+                || Time.unscaledTime < nextActiveDiagnostic) return;
+            nextActiveDiagnostic = Time.unscaledTime + 1f;
+            service.Log.LogInfo("[Defensive Shift] Active skipped: " + reason);
+        }
+
         private void DiagnosePassive(string reason)
         {
             if (!service.Balance.DebugMode.Value && !service.Balance.EnableDebugLogging.Value
