@@ -8,6 +8,8 @@ internal static class EffectsChecks
     {
         var origin = new Vector3(100f, 2f, -30f);
         var arrival = new Vector3(112f, 8f, -30f);
+        check(ShiftEffectsValidation.Accept(10, 10, origin, origin, origin, 20f),
+            "stationary defensive flicker is accepted by the existing owner-validated effects event");
         check(ShiftEffectsValidation.Accept(10, 10, origin, arrival, arrival, 20f),
             "combined Shift effects accept owner and actual ground/air positions");
         check(ShiftEffectsValidation.Accept(10, 10, origin, arrival, origin, 20f),

@@ -8,6 +8,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         internal const float MinimumEscapeDistance = 0.2f;
         internal static bool HorizontalEscapeAllowed(float distanceSquared) =>
             distanceSquared >= MinimumEscapeDistance * MinimumEscapeDistance;
+        internal static bool ValidActiveRange(float range) =>
+            !float.IsNaN(range) && !float.IsInfinity(range) && range >= MinimumEscapeDistance;
         internal const float SearchStep = 0.125f;
         internal static float SearchAngle(int index, bool passive) =>
             index == 0 ? 0 : ((index + 1) / 2) * (passive ? 45 : 15) * (index % 2 == 1 ? 1 : -1);
