@@ -32,7 +32,17 @@ try {
             foreach ($name in $targets) {
                 $tokenName = if ($name -eq 'Thunderstore') { 'THUNDERSTORE_TOKEN' } else { 'HEXIUM_TOKEN' }
                 $token = [Environment]::GetEnvironmentVariable($tokenName)
-                if ([string]::IsNullOrWhiteSpace($token) -or $token.Trim() -notmatch '^[\x21-\x7E]{20,256}
+                if ([string]::IsNullOrWhiteSpace($token) -or $token.Trim() -notmatch '^[\x21-\x7E]{20,256}$') { throw "Missing or invalid $tokenName." }
+                $credentials[$name] = ConvertTo-SecureString -String $token.Trim() -AsPlainText -Force
+                $token = $null
+                [Environment]::SetEnvironmentVariable($tokenName, $null)
+            }
+        } else {
+            if (-not $IsWindows) { throw 'Local credentials require Windows DPAPI.' }
+            $credentialsPath = Join-Path $PSScriptRoot '.tools/publishing/credentials.clixml'
+            if (-not (Test-Path -LiteralPath $credentialsPath)) { throw 'Run setup-publishing.ps1 to import the tokens first.' }
+            $credentials = Import-Clixml -LiteralPath $credentialsPath
+        }
         # Preflight BOTH targets before performing any publication.
         foreach ($name in $targets) {
             if ($credentials[$name] -isnot [Security.SecureString]) { throw "Missing $name credential." }
