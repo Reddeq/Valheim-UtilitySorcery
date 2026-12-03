@@ -12,6 +12,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal readonly ConfigEntry<float> WeaponMinimumDamage,AmmoDamageMultiplier,MiscBaseDamage,MiscMassDamageScale,MiscMaximumDamage,QuickDamageMultiplier;
         internal readonly ConfigEntry<string> AllowedResourcePrefabs;
         internal readonly ConfigEntry<float> XPPerSecond, MaximumHoldXPPerSession;
+        internal readonly ConfigEntry<float> VerticalHoldMaximumGain, VerticalHoldFullGainDegrees;
         internal readonly ConfigEntry<float> MinimumHoldDistance, ScrollDistanceStep, BaseControlForce,
             MassInfluence, MassReference, MaximumMovementSpeed,
             MaximumAcceleration, Damping, CargoMassMultiplier, PassengerMassMultiplier;
@@ -44,6 +45,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             MaximumHoldXPPerSession = Bind(file, "MaximumHoldXpPerSession", 3, 0, 100, "Maximum holding XP per session.");
             MinimumHoldDistance = Bind(file, "MinimumHoldDistance", 2, 0.5f, 20, "Minimum target distance; clamped to current range.");
             ScrollDistanceStep = Bind(file, "ScrollDistanceStep", 1, 0.1f, 10, "Metres per wheel step.");
+            VerticalHoldMaximumGain = Bind(file, "VerticalHoldMaximumGain", 3, 1, 6, "Maximum relative pitch sensitivity multiplier for newly captured objects.");
+            VerticalHoldFullGainDegrees = Bind(file, "VerticalHoldFullGainDegrees", 20, 1, 90, "Pitch change in degrees at which the maximum vertical hold sensitivity is reached.");
             BaseControlForce = Bind(file, "BaseControlForce", 12, 0.1f, 100, "Position gain at reference mass (acceleration per metre).");
             MassInfluence = Bind(file, "MassInfluence", 0.65f, 0.1f, 2, "Exponent reducing response as effective mass increases.");
             MassReference = Bind(file, "MassReference", 20, 0.1f, 1000, "Reference mass in kilograms.");

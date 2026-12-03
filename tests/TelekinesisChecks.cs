@@ -16,6 +16,21 @@ internal static class TelekinesisChecks
         check(TelekinesisBalance.HoldDistance(3, 10, 1, 2, 15) == 2
             && TelekinesisBalance.HoldDistance(14, -10, 1, 2, 15) == 15, "Telekinesis wheel clamps both ends");
         check(TelekinesisBalance.HoldDistance(30, 0, 1, 20, 10) == 10, "Reduced range takes precedence over configured minimum");
+        float Height(float angle, float gain = 3, float threshold = 20) =>
+            TelekinesisBalance.RelativeHoldHeight(-1.25f, 5f, angle, gain, threshold);
+        check(Height(0) == -1.25f, "Relative hold keeps the captured height at the initial pitch");
+        check(Math.Abs(Height(10) - (-1.25f + 10f * Math.Sin(Math.PI / 18))) < 0.0001f,
+            "Relative hold reaches double sensitivity at ten degrees");
+        check(Math.Abs(Height(20) - (-1.25f + 15f * Math.Sin(Math.PI / 9))) < 0.0001f,
+            "Relative hold reaches triple sensitivity at twenty degrees");
+        check(Math.Abs(Height(20) + Height(-20) + 2.5f) < 0.0001f,
+            "Relative hold raises and lowers symmetrically");
+        check(Height(1) > Height(0) && Height(10) > Height(1) && Height(20) > Height(10)
+            && Height(60) > Height(20) && Height(90) == Height(150),
+            "Relative hold is monotonic and saturates at vertical");
+        check(Math.Abs(Height(20, 1) - (-1.25f + 5f * Math.Sin(Math.PI / 9))) < 0.0001f
+            && Math.Abs(Height(10, 3, 10) - (-1.25f + 15f * Math.Sin(Math.PI / 18))) < 0.0001f,
+            "Relative hold honors configurable gain and threshold");
         check(TelekinesisBalance.HoldExperience(0.5, 0.1f, 3) == 0.05f
             && TelekinesisBalance.HoldExperience(100000, 0.1f, 3) == 3, "Hold XP preserves fractions and caps a long session");
         check(TelekinesisBalance.TransportMass(140, 400, 0.1f, 1, 0, 1) == 500,

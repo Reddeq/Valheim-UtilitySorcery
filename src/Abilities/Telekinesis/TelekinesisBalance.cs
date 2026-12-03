@@ -15,6 +15,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         public static float HoldDistance(float current, float wheelSteps, float step, float minimum, float range) =>
             Math.Max(Math.Min(minimum, range), Math.Min(range, current - wheelSteps * step));
 
+        // Relative pitch is monotonic even if the player crosses the vertical pole.
+        // Capture distance is fixed so scrolling changes depth, not commanded height.
+        public static float RelativeHoldHeight(float initialHeight, float captureDistance,
+            float pitchDeltaDegrees, float maximumGain, float fullGainDegrees)
+        {
+            var angle = Math.Max(-90f, Math.Min(90f, pitchDeltaDegrees));
+            var gain = 1f + (maximumGain - 1f) * Math.Min(Math.Abs(angle) / fullGainDegrees, 1f);
+            return initialHeight + captureDistance * (float)Math.Sin(angle * Math.PI / 180d) * gain;
+        }
+
         // Implicit damping keeps the response stable at different fixed timesteps.
         // Return the coefficient for (desiredVelocity - velocity), before vector magnitude limiting.
         public static float DampingGain(float damping, float response, float deltaTime) =>

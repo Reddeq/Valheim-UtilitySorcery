@@ -28,6 +28,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         }
         internal static bool BehindBoundary(Vector3 point, Vector3 center, Vector3 extents, Vector3 forward, float gap) =>
             Vector3.Dot(point - center, forward) <= -RearExtent(extents, forward) - gap + 0.001f;
+        // Rear, rear diagonals, flanks, front diagonals, front.
+        internal static float LandingAngle(int sector) =>
+            sector == 0 ? 0 : ((sector + 1) / 2) * 45 * (sector % 2 == 1 ? 1 : -1);
         internal static bool InRange(Vector3 origin, Vector3 target, Vector3 destination, float range) =>
             (target - origin).sqrMagnitude <= range * range && (destination - origin).sqrMagnitude <= range * range;
     }

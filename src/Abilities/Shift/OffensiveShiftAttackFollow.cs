@@ -7,11 +7,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
 {
     // Local-only follow window opened right after the offensive-shift auto attack starts.
     // While the native attack animation plays it (1) gently pulls the player toward a
-    // moving target through Character.AddRootMotion so the target stays in melee reach
+    // moving target through bounded horizontal physics assistance so the target stays in melee reach
     // until the hit lands, and (2) drives a spectral motion trail. The pull is interrupted
     // by player input; the window closes when the attack animation ends or the target is
-    // lost. Movement uses the native root-motion channel and vanilla ZSyncTransform, so no
+    // lost. Movement uses the local rigidbody and vanilla ZSyncTransform, so no
     // custom RPC is needed and only the local owner is moved.
+    [DefaultExecutionOrder(1000)]
     internal sealed class OffensiveShiftAttackFollow : MonoBehaviour
     {
         private static OffensiveShiftAttackFollow instance;
@@ -80,12 +81,61 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 End();
                 return;
             }
-            if (!inAttack || !magnet) return;
-            var velocity = OffensiveShiftFollowRules.PullVelocity(player.transform.position, target.transform.position, reach);
-            if (velocity.sqrMagnitude <= 0.0001f) return;
+        }
+
+        private void FixedUpdate()
+        {
+            if (!active || !magnet) return;
+            if (!PlayerAuthority.IsLocalOwner(player) || !PlayerAuthority.IsWorldReady
+                || !target || target.IsDead() || target.IsTeleporting() || player.IsDead()
+                || player.IsTeleporting() || player.IsAttached() || player.InCutscene()
+                || player.InDodge() || player.IsStaggering() || Time.unscaledTime - started > MaxDuration
+                || input.Interrupted(ReadHeldButtons(), ZInput.GetJoyLeftStick()))
+            { End(); return; }
+            if (!player.InAttack()) return;
+            // Teleport clears the cached ground contact; wait for native grounding.
+            if (!player.IsOnGround()) return;
             var rigidbody = body(player);
-            float vertical = rigidbody ? rigidbody.linearVelocity.y : 0f;
-            player.AddRootMotion(OffensiveShiftFollowRules.RootMotionDelta(velocity, vertical));
+            var capsule = player.GetCollider();
+            var targetCollider = target.GetCollider();
+            if (!rigidbody || !capsule || !capsule.enabled || !targetCollider || !targetCollider.enabled)
+            { magnet = false; return; }
+            var geometry = new ShiftDestinationValidator(player, 45f);
+            var center = geometry.Origin + geometry.CenterOffset;
+            var surface = targetCollider.ClosestPoint(center);
+            if (!OffensiveShiftFollowRules.WithinFollowReach(center, surface, reach))
+            { magnet = false; return; }
+            var desired = OffensiveShiftFollowRules.PullVelocity(center, surface, reach);
+            var current = rigidbody.linearVelocity;
+            var next = OffensiveShiftFollowRules.AssistedVelocity(current, desired, Time.fixedDeltaTime);
+            if ((next - current).sqrMagnitude <= 0.000001f) return;
+            var travel = new Vector3(next.x, 0f, next.z) * Time.fixedDeltaTime;
+            // Both the world-space step and relative movement of the target must
+            // be clear. A blocked correction ends magnetism, not the native attack.
+            if (!ClearStep(geometry, capsule, travel, null))
+            { magnet = false; return; }
+            var targetBody = body(target);
+            if (targetBody && !ClearStep(geometry, capsule, travel - targetBody.linearVelocity * Time.fixedDeltaTime, target))
+            { magnet = false; return; }
+            rigidbody.linearVelocity = next;
+        }
+
+        private static bool ClearStep(ShiftDestinationValidator geometry, CapsuleCollider capsule, Vector3 travel, Character onlyTarget)
+        {
+            var center = geometry.Origin + geometry.CenterOffset;
+            var top = center + Vector3.up * geometry.HalfSegment;
+            var bottom = center - Vector3.up * geometry.HalfSegment;
+            var radius = Mathf.Max(0.01f, geometry.Radius - geometry.Skin);
+            bool Blocks(Collider other) => !geometry.IsSelf(other) && !Physics.GetIgnoreCollision(capsule, other)
+                && (!onlyTarget || other.GetComponentInParent<Character>() == onlyTarget);
+            if (travel.sqrMagnitude > 0.000001f)
+                foreach (var hit in Physics.CapsuleCastAll(top, bottom, radius, travel.normalized, travel.magnitude,
+                             geometry.BlockingMask, QueryTriggerInteraction.Ignore))
+                    if (Blocks(hit.collider)) return false;
+            foreach (var other in Physics.OverlapCapsule(top + travel, bottom + travel, radius,
+                         geometry.BlockingMask, QueryTriggerInteraction.Ignore))
+                if (Blocks(other)) return false;
+            return true;
         }
 
         // These are native bindings, not world-space movement (which also includes autorun
