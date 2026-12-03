@@ -24,10 +24,18 @@ if (-not (Test-Path -LiteralPath $steamExe)) {
 }
 
 # Public Windows dedicated-server app; no personal Steam account is needed.
-$process = Start-Process -FilePath $steamExe -WorkingDirectory $steam -ArgumentList (
-    '+force_install_dir "{0}" +login anonymous +app_update 896660 validate +quit' -f $game
-) -Wait -PassThru -NoNewWindow
-if ($process.ExitCode -ne 0) { throw "SteamCMD failed: exit $($process.ExitCode)." }
+# Bootstrap the client separately so its initial self-update does not race app installation.
+$bootstrap = Start-Process -FilePath $steamExe -WorkingDirectory $steam -ArgumentList '+quit' -Wait -PassThru -NoNewWindow
+if ($bootstrap.ExitCode -ne 0) { throw "SteamCMD bootstrap failed: exit $($bootstrap.ExitCode)." }
+for ($attempt = 1; $attempt -le 3; $attempt++) {
+    Write-Output "Installing dedicated server (attempt $attempt/3)."
+    $process = Start-Process -FilePath $steamExe -WorkingDirectory $steam -ArgumentList (
+        '+@ShutdownOnFailedCommand 1 +@NoPromptForPassword 1 +@sSteamCmdForcePlatformType windows +force_install_dir "{0}" +login anonymous +app_info_update 1 +app_update 896660 validate +quit' -f $game
+    ) -Wait -PassThru -NoNewWindow
+    if ($process.ExitCode -eq 0 -and (Test-Path (Join-Path $game 'valheim_server_Data/Managed/assembly_valheim.dll'))) { break }
+    if ($attempt -eq 3) { throw "SteamCMD did not install the dedicated-server assemblies after three attempts (exit $($process.ExitCode))." }
+    Start-Sleep -Seconds (10 * $attempt)
+}
 
 # Existing build scripts expect the client directory name. Use the actual
 # server assemblies without altering the installed files or committing them.
