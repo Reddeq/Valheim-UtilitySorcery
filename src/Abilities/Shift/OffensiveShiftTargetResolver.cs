@@ -38,17 +38,23 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             forward.y = 0;
             if (forward.sqrMagnitude < 0.0001f) return none;
             forward.Normalize();
-            var right = Vector3.Cross(Vector3.up, forward);
-            var anchor = OffensiveShiftRules.BehindPoint(bounds.center, bounds.extents, forward,
-                config.BehindDistance.Value, target.transform.position.y);
-            // Exhaust the grounded pass before considering Air Shift. Every neighbour
-            // stays behind the same rear boundary, never orbiting around the target.
+            // Grounded rear points first, then diagonals, flanks and front.
+            // Compact fallback gaps still require full native capsule clearance.
+            var preferredGap = config.BehindDistance.Value;
+            var compactGap = Mathf.Min(preferredGap, geometry.Radius + geometry.Skin);
             for (var pass = 0; pass < (allowAir ? 2 : 1); pass++)
+            for (var sector = 0; sector < 8; sector++)
+            for (var gapIndex = 0; gapIndex < (compactGap < preferredGap - 0.001f ? 2 : 1); gapIndex++)
             for (var row = 0; row < 2; row++)
-            for (var side = 0; side < 5; side++)
+            for (var side = 0; side < (sector == 0 ? 5 : 1); side++)
             {
+                var gap = gapIndex == 0 ? preferredGap : compactGap;
+                var facing = Quaternion.AngleAxis(OffensiveShiftRules.LandingAngle(sector), Vector3.up) * forward;
+                var right = Vector3.Cross(Vector3.up, facing);
+                var anchor = OffensiveShiftRules.BehindPoint(bounds.center, bounds.extents, facing,
+                    gap, target.transform.position.y);
                 var lateral = side == 0 ? 0 : ((side + 1) / 2) * 0.375f * (side % 2 == 1 ? 1 : -1);
-                var candidate = anchor - forward * (row * 0.375f) + right * lateral;
+                var candidate = anchor - facing * (row * 0.375f) + right * lateral;
                 ShiftTargetResult result;
                 if (pass == 0)
                 {
@@ -58,7 +64,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 }
                 else result = geometry.Validate(candidate, range, ShiftDestinationType.Air);
                 if (!result.Success || !OffensiveShiftRules.InRange(geometry.Origin, target.transform.position, result.Destination, range)
-                    || !OffensiveShiftRules.BehindBoundary(result.Destination, bounds.center, bounds.extents, forward, config.BehindDistance.Value)
+                    || !OffensiveShiftRules.BehindBoundary(result.Destination, bounds.center, bounds.extents, facing, gap)
                     || !ClearPath(geometry, player, target, bounds.center, result.Destination)) continue;
                 var look = target.transform.position - result.Destination;
                 look.y = 0;

@@ -18,6 +18,9 @@ internal static class DefensiveShiftChecks
         check(!DefensiveShiftRules.ActiveDestinationAllowed(float.NaN, 0, 0.35f, 3)
             && !DefensiveShiftRules.ActiveDestinationAllowed(float.PositiveInfinity, 0, 0.35f, 3), "invalid destination distances are rejected");
         check(!DefensiveShiftRules.ActiveDestinationAllowed(4, float.NaN, 0.35f, 3), "invalid destination heights are rejected");
+        check(DefensiveShiftRules.SearchStep == 0.125f && DefensiveShiftRules.SearchAngle(1, false) == 15f
+            && DefensiveShiftRules.SearchAngle(2, false) == -15f && DefensiveShiftRules.SearchAngle(7, true) == 180f,
+            "confined escape searches short steps and deterministic angular alternatives");
         var window = new DefensiveDodgeClock();
         for (var attempt = 0; attempt < 20; attempt++)
         {

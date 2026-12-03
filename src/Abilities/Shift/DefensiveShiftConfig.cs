@@ -20,7 +20,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             ActiveDefensiveShiftDistance = Float(config, nameof(ActiveDefensiveShiftDistance), 3, 0.5f, 10, "Maximum active defensive Shift range in metres. Searches for a safe landing within this range, with +/-1 metre lateral and height tolerance; does not scale with skill.");
             ActiveDefensiveShiftUnlockCost = Cost(config, nameof(ActiveDefensiveShiftUnlockCost));
             PassiveDefensiveShiftEnabled = ConfigBindings.Server(config, SorceryConfigSections.Shift, nameof(PassiveDefensiveShiftEnabled), true, new ConfigDescription("Enable the learned passive defensive modifier."));
-            PassiveDefensiveShiftMinDistance = Float(config, nameof(PassiveDefensiveShiftMinDistance), 2, 0.5f, 10, "Minimum passive escape distance in metres.");
+            PassiveDefensiveShiftMinDistance = Float(config, nameof(PassiveDefensiveShiftMinDistance), 2, 0.5f, 10, "Preferred minimum passive escape distance in metres; shorter safe escapes are allowed when confined.");
             PassiveDefensiveShiftMaxDistance = Float(config, nameof(PassiveDefensiveShiftMaxDistance), 3, 0.5f, 10, "Maximum passive escape distance, at least the minimum.");
             PassiveDefensiveShiftUnlockCost = Cost(config, nameof(PassiveDefensiveShiftUnlockCost));
         }
