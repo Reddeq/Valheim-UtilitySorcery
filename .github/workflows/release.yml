@@ -1,0 +1,373 @@
+name: Publish Utility Sorcery
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: build and validate only; never publish'
+        type: boolean
+        default: true
+      confirm_version:
+        description: 'For a live release, enter the exact manifest version (e.g. 0.15.3)'
+        type: string
+        required: false
+      github_release:
+        description: 'GitHub Releases'
+        type: boolean
+        default: true
+      thunderstore:
+        description: 'Thunderstore'
+        type: boolean
+        default: true
+      hexium:
+        description: 'Hexium'
+        type: boolean
+        default: true
+      nexus:
+        description: 'Nexus Mods'
+        type: boolean
+        default: true
+      discord:
+        description: 'Discord announcement after all selected destinations succeed'
+        type: boolean
+        default: true
+  # Temporary automatic dry-run on the development branch only.
+  push:
+    branches: [feature/release-pipeline]
+    paths:
+      - '.github/workflows/release.yml'
+      - 'tools/Prepare-CiRelease.ps1'
+      - 'tools/Test-NexusRelease.ps1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: utility-sorcery-release
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: windows-2022
+    outputs:
+      live: ${{ steps.gate.outputs.live }}
+      version: ${{ steps.gate.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Enforce manual release guard
+        id: gate
+        shell: pwsh
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          CONFIRM_VERSION: ${{ inputs.confirm_version }}
+          TARGETS: ${{ toJSON(inputs) }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifest = Get-Content manifest.json -Raw | ConvertFrom-Json
+          $version = $manifest.version_number
+          if ($version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Invalid release version.' }
+          $live = $env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $env:DRY_RUN -eq 'false'
+          if ($live) {
+            if ($env:GITHUB_REF -cne 'refs/heads/main') { throw 'Live releases are allowed from main only.' }
+            if ($env:CONFIRM_VERSION -cne $version) { throw 'Confirmation must match manifest version exactly.' }
+            $selection = $env:TARGETS | ConvertFrom-Json
+            if (-not ($selection.github_release -or $selection.thunderstore -or $selection.hexium -or $selection.nexus)) { throw 'Select at least one publication destination.' }
+          }
+          "live=$($live.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Output "Version $version; live release: $live."
+
+  package:
+    needs: gate
+    uses: ./.github/workflows/build.yml
+
+  prepare:
+    needs: [gate, package]
+    runs-on: windows-2022
+    outputs:
+      sha: ${{ steps.archive.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: utility-sorcery-package
+          path: release
+      - name: Validate release ZIP and changelog
+        id: archive
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+        run: ./tools/Prepare-CiRelease.ps1 -ArchiveDirectory release -Version $env:RELEASE_VERSION
+
+  preflight:
+    needs: [gate, prepare]
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Thunderstore access
+        if: ${{ github.event_name == 'push' || inputs.thunderstore }}
+        shell: pwsh
+        env:
+          THUNDERSTORE_TOKEN: ${{ secrets.THUNDERSTORE_TOKEN }}
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+        run: ./publish.ps1 -Target Thunderstore -Check -UseEnvironmentCredentials -Version $env:RELEASE_VERSION
+      - name: Check Hexium access (live release only)
+        if: ${{ needs.gate.outputs.live == 'true' && inputs.hexium }}
+        shell: pwsh
+        env:
+          HEXIUM_TOKEN: ${{ secrets.HEXIUM_TOKEN }}
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+        run: ./publish.ps1 -Target Hexium -Check -UseEnvironmentCredentials -Version $env:RELEASE_VERSION
+      - name: Check Hexium configuration without uploads (dry run)
+        if: ${{ needs.gate.outputs.live != 'true' && (github.event_name == 'push' || inputs.hexium) }}
+        shell: pwsh
+        env:
+          HEXIUM_TOKEN: ${{ secrets.HEXIUM_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:HEXIUM_TOKEN)) { throw 'Missing HEXIUM_TOKEN.' }
+          . ./tools/Publishing.ps1
+          $config = Get-Content publish.config.json -Raw | ConvertFrom-Json
+          $client = New-PublishingClient
+          try {
+            $categories = Invoke-PublishingApi -Client $client -Repository $config.Hexium.repository -Path "/api/experimental/community/$($config.community)/category/"
+            Assert-PublishingResponse $categories 'Hexium category lookup'
+            foreach ($category in $config.Hexium.categories) {
+              if ($category -cnotin @($categories.Data.results.slug)) { throw "Unknown Hexium category: $category" }
+            }
+          } finally { $client.Dispose() }
+      - name: Verify Nexus mod, file and version via GET
+        if: ${{ github.event_name == 'push' || inputs.nexus }}
+        shell: pwsh
+        env:
+          NEXUSMODS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
+          NEXUSMODS_MOD_ID: ${{ vars.NEXUSMODS_MOD_ID }}
+          NEXUSMODS_FILE_ID: ${{ vars.NEXUSMODS_FILE_ID }}
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+          LIVE: ${{ needs.gate.outputs.live }}
+        run: ./tools/Test-NexusRelease.ps1 -Version $env:RELEASE_VERSION -AllowExisting:($env:LIVE -ne 'true')
+      - name: Check Discord webhook configuration without posting
+        if: ${{ github.event_name == 'push' || inputs.discord }}
+        shell: pwsh
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if ($env:DISCORD_WEBHOOK_URL -notmatch '^https://(?:discord\.com|discordapp\.com)/api/webhooks/\d+/[A-Za-z0-9_-]+$') {
+            throw 'Missing or invalid Discord webhook URL.'
+          }
+
+  github_release:
+    needs: [gate, prepare, preflight]
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.gate.outputs.live == 'true' && inputs.github_release }}
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: utility-sorcery-package
+          path: release
+      - name: Verify the original build artifact
+        id: archive
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+          RELEASE_HASH: ${{ needs.prepare.outputs.sha }}
+        run: ./tools/Prepare-CiRelease.ps1 -ArchiveDirectory release -Version $env:RELEASE_VERSION -ExpectedHash $env:RELEASE_HASH
+      - name: Create GitHub release without overwriting existing releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+          ZIP_NAME: ${{ steps.archive.outputs.zip_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "v$env:RELEASE_VERSION"
+          $tagRefs = @(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")
+          if ($LASTEXITCODE -ne 0) { throw 'Could not verify existing tag.' }
+          if ($tagRefs.Count -gt 0 -and -not ($tagRefs | Where-Object { $_ -match "^$env:GITHUB_SHA\s" })) {
+            throw 'Existing release tag targets another commit.'
+          }
+          gh release create $tag "release/$env:ZIP_NAME" "release/$env:ZIP_NAME.sha256" --target $env:GITHUB_SHA --title "Utility Sorcery $env:RELEASE_VERSION" --notes-file release/release-notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release failed. Check existing release before retrying.' }
+
+  mod_stores:
+    name: Publish to ${{ matrix.target }}
+    needs: [gate, prepare, preflight]
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.gate.outputs.live == 'true' && (inputs.thunderstore || inputs.hexium) }}
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: Thunderstore
+            enabled: ${{ inputs.thunderstore }}
+          - target: Hexium
+            enabled: ${{ inputs.hexium }}
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Skip unselected destination
+        if: ${{ !matrix.enabled }}
+        run: echo 'Destination not selected.'
+      - uses: actions/checkout@v4
+        if: ${{ matrix.enabled }}
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: ${{ matrix.enabled }}
+        with:
+          name: utility-sorcery-package
+          path: release
+      - name: Verify the original build artifact
+        if: ${{ matrix.enabled }}
+        id: archive
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+          RELEASE_HASH: ${{ needs.prepare.outputs.sha }}
+        run: ./tools/Prepare-CiRelease.ps1 -ArchiveDirectory release -Version $env:RELEASE_VERSION -ExpectedHash $env:RELEASE_HASH
+      - name: Restore publication receipt before retry
+        if: ${{ matrix.enabled && github.run_attempt > 1 }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force bin/Publishing | Out-Null
+          $found = $false
+          for ($attempt = [int]$env:GITHUB_RUN_ATTEMPT - 1; $attempt -ge 1; $attempt--) {
+            gh run download $env:GITHUB_RUN_ID --name "receipt-$env:TARGET-$attempt" --dir bin/Publishing
+            if ($LASTEXITCODE -eq 0) { $found = $true; break }
+          }
+          if (-not $found) { throw 'No saved receipt for this retry. Inspect remote publication before trying again.' }
+      - name: Publish validated package
+        if: ${{ matrix.enabled }}
+        shell: pwsh
+        env:
+          TARGET: ${{ matrix.target }}
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+          ZIP_NAME: ${{ steps.archive.outputs.zip_name }}
+          THUNDERSTORE_TOKEN: ${{ matrix.target == 'Thunderstore' && secrets.THUNDERSTORE_TOKEN || '' }}
+          HEXIUM_TOKEN: ${{ matrix.target == 'Hexium' && secrets.HEXIUM_TOKEN || '' }}
+        run: ./publish.ps1 -Target $env:TARGET -UseEnvironmentCredentials -Version $env:RELEASE_VERSION -PackagePath "release/$env:ZIP_NAME"
+      - name: Preserve publication receipt
+        if: ${{ always() && matrix.enabled }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: receipt-${{ matrix.target }}-${{ github.run_attempt }}
+          path: bin/Publishing/*.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  nexus:
+    needs: [gate, prepare, preflight]
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.gate.outputs.live == 'true' && inputs.nexus }}
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: utility-sorcery-package
+          path: release
+      - name: Verify the original build artifact
+        id: archive
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+          RELEASE_HASH: ${{ needs.prepare.outputs.sha }}
+        run: ./tools/Prepare-CiRelease.ps1 -ArchiveDirectory release -Version $env:RELEASE_VERSION -ExpectedHash $env:RELEASE_HASH
+      - name: Prevent blind retry of a Nexus submission
+        shell: pwsh
+        run: |
+          if ([int]$env:GITHUB_RUN_ATTEMPT -gt 1) {
+            throw 'Nexus upload is not transactional. Inspect the file and changelog on Nexus before starting a new upload.'
+          }
+      - name: Recheck Nexus mod and file identity
+        id: nexus
+        shell: pwsh
+        env:
+          NEXUSMODS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
+          NEXUSMODS_MOD_ID: ${{ vars.NEXUSMODS_MOD_ID }}
+          NEXUSMODS_FILE_ID: ${{ vars.NEXUSMODS_FILE_ID }}
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+        run: ./tools/Test-NexusRelease.ps1 -Version $env:RELEASE_VERSION
+      - name: Upload to Nexus Mods
+        id: upload
+        uses: Nexus-Mods/upload-action@63b8e77630af2d367f4c5bb27a5f5f926485d427
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          file_id: ${{ vars.NEXUSMODS_FILE_ID }}
+          filename: release/${{ steps.archive.outputs.zip_name }}
+          version: ${{ needs.gate.outputs.version }}
+          display_name: Utility Sorcery ${{ needs.gate.outputs.version }}
+          description: Utility Sorcery ${{ needs.gate.outputs.version }} release. See the changelog for details.
+          category: main
+          archive_existing_version: false
+          primary_mod_manager_download: true
+          allow_mod_manager_download: true
+          update_mod_version: true
+          mod_id: ${{ steps.nexus.outputs.mod_id }}
+          changelog: ${{ steps.archive.outputs.notes }}
+
+  discord:
+    needs: [gate, prepare, preflight, github_release, mod_stores, nexus]
+    if: >-
+      ${{ always() && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && needs.gate.outputs.live == 'true' &&
+      inputs.discord && needs.prepare.result == 'success' && needs.preflight.result == 'success' &&
+      (!inputs.github_release || needs.github_release.result == 'success') &&
+      (!(inputs.thunderstore || inputs.hexium) || needs.mod_stores.result == 'success') &&
+      (!inputs.nexus || needs.nexus.result == 'success') }}
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: utility-sorcery-package
+          path: release
+      - name: Verify the original build artifact
+        id: archive
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+          RELEASE_HASH: ${{ needs.prepare.outputs.sha }}
+        run: ./tools/Prepare-CiRelease.ps1 -ArchiveDirectory release -Version $env:RELEASE_VERSION -ExpectedHash $env:RELEASE_HASH
+      - name: Announce release in Discord
+        shell: pwsh
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+          TARGET_GITHUB: ${{ inputs.github_release }}
+          TARGET_TS: ${{ inputs.thunderstore }}
+          TARGET_HEX: ${{ inputs.hexium }}
+          TARGET_NEXUS: ${{ inputs.nexus }}
+        run: |
+          if ([int]$env:GITHUB_RUN_ATTEMPT -gt 1) { throw 'Check Discord before retrying an announcement to avoid duplicate posts.' }
+          $version = $env:RELEASE_VERSION
+          $links = @()
+          if ($env:TARGET_GITHUB -eq 'true') { $links += "https://github.com/Reddeq/Valheim-UtilitySorcery/releases/tag/v$version" }
+          if ($env:TARGET_TS -eq 'true') { $links += 'https://thunderstore.io/c/valheim/p/isekaiheim/Utility_Sorcery/' }
+          if ($env:TARGET_HEX -eq 'true') { $links += 'https://valheim.hexium.gg/mods/Isekaiheim/Utility_Sorcery' }
+          if ($env:TARGET_NEXUS -eq 'true') { $links += 'https://www.nexusmods.com/valheim/mods/5088' }
+          $notes = (Get-Content release/release-notes.md -Raw).Trim()
+          if ($notes.Length -gt 1400) { $notes = $notes.Substring(0, 1397) + '...' }
+          $message = "**Utility Sorcery $version**" + "`n`n" + $notes + "`n`n" + ($links -join "`n")
+          $payload = @{ content = $message; allowed_mentions = @{ parse = @() } } | ConvertTo-Json -Depth 4 -Compress
+          try {
+            Invoke-RestMethod -Uri $env:DISCORD_WEBHOOK_URL -Method Post -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($payload)) -MaximumRedirection 0 -TimeoutSec 60 | Out-Null
+          } catch { throw 'Discord announcement request failed; check the channel before retrying.' }
