@@ -1,5 +1,17 @@
 # Changelog / Изменения
 
+## 0.15.2 — Shift Reliability
+
+- Improved both Defensive Shift modifiers in confined spaces, including dungeons. The destination search now tries shorter distances and alternative directions, with improved floor recognition and clearance checks.
+- If no safe destination exists, Active Defensive Shift now phases in place with a brief spectral flash, retaining its normal Concentration cost and dodge invulnerability window.
+- Passive Defensive Shift can also phase in place to negate the triggering hit. Its existing Concentration reservation and cooldown remain unchanged; no additional invulnerability window is granted.
+- Offensive Shift still prefers a rear landing, but can now use diagonal, side or frontal positions when the preferred route is blocked. Landing distance accounts for actual collider surfaces rather than only their bounding box.
+- Reworked automatic melee attack assistance to track nearby hitboxes at strike height, with a bounded facing correction immediately before the native swing. This reduces misses against large or moving creatures, particularly when approaching from the side.
+- Replaced accumulated root motion with bounded horizontal physics assistance, preserving vertical velocity and collision checks to prevent unintended launches. Pulling stops after the swing resolves; native hit detection, damage and player interruption rules are preserved.
+- Added defensive destination and offensive strike diagnostics for debug logging.
+
+**Multiplayer:** Update the server and all clients together for consistent Shift behavior. Existing network message formats are unchanged.
+
 ## 0.15.1 — Anomaly Implosion & Repulsion
 
 - Both hidden and spatial anomalies now repel nearby creatures within 30 metres, even when the anomaly is not visible. The effect also applies to animals and tamed creatures, but bosses retain their normal combat behavior.
