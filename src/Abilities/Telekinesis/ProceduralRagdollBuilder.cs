@@ -638,7 +638,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
                 // Child capsule aligned with the authored segment. It has no
                 // independent rigidbody and therefore follows the bone.
-                var colliderObject = new GameObject("US_ProceduralCollider");
+                var colliderObject = new GameObject("UtilitySorcery_ProceduralCollider");
                 colliderObject.layer = layer;
                 colliderObject.transform.SetParent(bone, false);
                 if (segment.Core)
