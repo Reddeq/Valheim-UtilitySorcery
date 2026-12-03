@@ -20,6 +20,10 @@ Magic uses its own resource — **Concentration**.
 
 I'd love to hear your feedback and bug reports on [Discord](https://discord.gg/DUbQYMvcnf).
 
+### Support development
+
+If you enjoy Utility Sorcery and would like to support its continued development, you can do so on [Boosty](https://boosty.to/reddeq). Any support is greatly appreciated and helps me spend more time improving the mod.
+
 ### Getting started
 
 Explore the Meadows. Follow the raven when it appears.
@@ -53,6 +57,10 @@ Found a bug or have an idea? Join the [Discord](https://discord.gg/DUbQYMvcnf).
 ### ⚠️ Ранний релиз
 
 Буду рад вашим отзывам и сообщениям об ошибках в [Discord](https://discord.gg/DUbQYMvcnf).
+
+### Поддержка разработки
+
+Если вам нравится Utility Sorcery и вы хотите поддержать его дальнейшее развитие, это можно сделать на [Boosty](https://boosty.to/reddeq). Буду благодарен за любую поддержку — она помогает мне уделять больше времени работе над модом.
 
 ### Как начать
 
