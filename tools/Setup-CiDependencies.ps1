@@ -41,8 +41,8 @@ if (-not (Test-Path -LiteralPath $clientData)) {
 }
 
 function Get-ModArchive([string]$Prefix) {
-    $matches = @($manifest.dependencies | Where-Object { $_.StartsWith("$Prefix-") })
-    if ($matches.Count -ne 1 -or $matches[0] -notmatch '^([A-Za-z0-9_]+)-([A-Za-z0-9_]+)-(\d+\.\d+\.\d+)$') {
+    $dependencies = @($manifest.dependencies | Where-Object { $_.StartsWith("$Prefix-") })
+    if ($dependencies.Count -ne 1 -or $dependencies[0] -notmatch '^([A-Za-z0-9_]+)-([A-Za-z0-9_]+)-(\d+\.\d+\.\d+)$') {
         throw "Expected one pinned dependency for $Prefix."
     }
     $owner, $name, $version = $Matches[1], $Matches[2], $Matches[3]
