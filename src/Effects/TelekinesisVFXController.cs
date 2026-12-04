@@ -13,6 +13,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private readonly SorcerersMarkVisualController mark;
         private readonly ParticleSystem stream, trail;
         private readonly TelekinesisEnergyTether tether;
+        private readonly TelekinesisObjectWrap wrap;
         private readonly ParticleSystem.Particle[] buffer = new ParticleSystem.Particle[128];
         private readonly Rigidbody body;
         private SurfaceGlowSystem.Handle overlay;
@@ -34,6 +35,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 {
                     stream = particles.Create(root, "TelekinesisStream");
                     tether = new TelekinesisEnergyTether(particles, root, palette);
+                    wrap = new TelekinesisObjectWrap(body, particles, root, palette);
                 }
                 trail = particles.Create(root, "TelekinesisThrowTrail");
                 overlay = SurfaceGlowSystem.Current?.Begin(body.gameObject);
@@ -55,6 +57,8 @@ namespace ReddeqsUtilitySorcery.Effects
                         palette.Primary, particles.RandomFloat(0.18f, 0.35f), particles.RandomFloat(0.035f, 0.075f));
                 }
             }
+            if (wasThrown && config.TelekinesisObjectWrapEnabled.Value && config.Particles.Value > 0f)
+                wrap?.Burst(trail);
             emission = 0f;
         }
         internal void QuickEnd()
@@ -75,6 +79,8 @@ namespace ReddeqsUtilitySorcery.Effects
             if (ending)
             {
                 tether?.Retire(Time.time - endedAt, thrown, amount, width);
+                if (config.TelekinesisObjectWrapEnabled.Value) wrap?.Retire(Time.time - endedAt, thrown, amount);
+                else wrap?.Hide();
                 if (thrown && trail && body && Time.time < endedAt + 0.45f)
                 {
                     emission += Time.deltaTime * 35f * amount;
@@ -99,7 +105,13 @@ namespace ReddeqsUtilitySorcery.Effects
             var origin = anchor ? anchor.position : player.GetCenterPoint();
             var destination = body.worldCenterOfMass;
             var dt = Mathf.Min(Time.deltaTime, 0.1f);
-            tether.Hold(origin, destination, dt, Time.time - started, amount, width);
+            var elapsed = Time.time - started;
+            var wrapping = config.TelekinesisObjectWrapEnabled.Value && amount > 0f
+                && TelekinesisTetherMotion.Valid(origin, destination);
+            if (wrapping) destination = wrap.Anchor(origin, Time.time);
+            tether.Hold(origin, destination, dt, elapsed, amount, width);
+            if (wrapping && tether.HasCurve) wrap.Hold(elapsed, amount, width);
+            else wrap.Hide();
             if (!tether.HasCurve || amount <= 0f)
             {
                 if (stream) stream.Clear();
@@ -139,6 +151,7 @@ namespace ReddeqsUtilitySorcery.Effects
             if (disposed) return;
             disposed = true;
             overlay?.Dispose(); overlay = null;
+            wrap?.Dispose();
             tether?.Dispose();
             particles.Release(stream);
             particles.Release(trail);

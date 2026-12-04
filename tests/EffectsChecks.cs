@@ -51,9 +51,42 @@ internal static class EffectsChecks
             "Energy tether: invalid or distant endpoints hide and reset");
     }
 
+    private static void CheckWrap(Action<bool, string> check)
+    {
+        var radii = TelekinesisWrapGeometry.Radii(new Vector3(3f, 0.25f, 0.06f));
+        var axis = TelekinesisWrapGeometry.LongAxis(radii);
+        var contact = TelekinesisWrapGeometry.ContactDirection(new Vector3(5, 2, 1), radii);
+        var anchor = TelekinesisWrapGeometry.Surface(contact, radii);
+        check(axis == Vector3.right && radii.x > radii.y && radii.y > radii.z,
+            "Object wrap: long, thin geometry keeps distinct radii and chooses its long axis");
+        var common = true; var onSurface = true;
+        for (var s = 0; s < TelekinesisWrapGeometry.StrandCount; s++)
+        {
+            common &= (TelekinesisWrapGeometry.Surface(TelekinesisWrapGeometry.StrandDirection(contact, axis, s, 0, 7), radii) - anchor).magnitude < 0.0001f;
+            for (var i = 0; i < TelekinesisWrapGeometry.PointCount; i++)
+            {
+                var d = TelekinesisWrapGeometry.StrandDirection(contact, axis, s, i / (float)(TelekinesisWrapGeometry.PointCount - 1), 3);
+                var p = TelekinesisWrapGeometry.Surface(d, radii);
+                var norm = System.Math.Pow(p.x / radii.x, 4) + System.Math.Pow(p.y / radii.y, 4) + System.Math.Pow(p.z / radii.z, 4);
+                onSurface &= System.Math.Abs(norm - 1) < 0.001;
+            }
+        }
+        check(common, "Object wrap: all three strands start at the same tether anchor");
+        check(onSurface, "Object wrap: strands remain on the rounded envelope, including animation");
+        var first = TelekinesisWrapGeometry.StrandDirection(contact, axis, 0, 1, 0);
+        var second = TelekinesisWrapGeometry.StrandDirection(contact, axis, 1, 1, 0);
+        check(Vector3.Dot(first, axis) > 0.8f && Vector3.Dot(second, axis) < -0.8f,
+            "Object wrap: counter-wound strands reach opposite ends of elongated targets");
+        var tiny = TelekinesisWrapGeometry.Radii(Vector3.zero);
+        var pole = TelekinesisWrapGeometry.StrandDirection(Vector3.up, Vector3.up, 2, 0.5f, 0);
+        check(tiny.x >= 0.065f && TelekinesisTetherMotion.Valid(Vector3.zero, pole) && pole.sqrMagnitude > 0.9f,
+            "Object wrap: degenerate bounds and pole contact remain finite");
+    }
+
     internal static void Run(Action<bool, string> check)
     {
         CheckTether(check);
+        CheckWrap(check);
         var origin = new Vector3(100f, 2f, -30f);
         var arrival = new Vector3(112f, 8f, -30f);
         check(ShiftEffectsValidation.Accept(10, 10, origin, origin, origin, 20f),
