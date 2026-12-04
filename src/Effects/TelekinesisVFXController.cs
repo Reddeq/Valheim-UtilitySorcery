@@ -12,25 +12,29 @@ namespace ReddeqsUtilitySorcery.Effects
         private readonly Player player;
         private readonly SorcerersMarkVisualController mark;
         private readonly ParticleSystem stream, trail;
+        private readonly TelekinesisEnergyTether tether;
         private readonly ParticleSystem.Particle[] buffer = new ParticleSystem.Particle[128];
         private readonly Rigidbody body;
         private SurfaceGlowSystem.Handle overlay;
-        private float started, endedAt, emission;
+        private float started, endedAt, emission, sparks;
         private bool ending, thrown, disposed;
         private readonly bool preparing;
         internal Rigidbody Body => body;
         internal bool Finished => ending && Time.time >= endedAt + 0.9f;
         internal TelekinesisVFXController(Player player, Rigidbody body, SorceryParticles particles,
-            SorceryEffectConfig config, AbilityEffectDefinition palette, Transform root,bool preparing=false)
+            SorceryEffectConfig config, AbilityEffectDefinition palette, Transform root, bool preparing = false)
         {
             this.particles = particles; this.body = body; this.config = config; this.palette = palette;
-            this.player = player;
-            this.preparing=preparing;
+            this.player = player; this.preparing = preparing;
             mark = player.GetComponent<SorcerersMarkVisualController>();
             started = Time.time;
             try
             {
-                stream = particles.Create(root, "TelekinesisStream");
+                if (!preparing)
+                {
+                    stream = particles.Create(root, "TelekinesisStream");
+                    tether = new TelekinesisEnergyTether(particles, root, palette);
+                }
                 trail = particles.Create(root, "TelekinesisThrowTrail");
                 overlay = SurfaceGlowSystem.Current?.Begin(body.gameObject);
             }
@@ -41,68 +45,93 @@ namespace ReddeqsUtilitySorcery.Effects
             if (ending) return;
             ending = true; thrown = wasThrown; endedAt = Time.time;
             overlay?.End(wasThrown); overlay = null;
-            if (stream)
+            if (stream) stream.Clear();
+            if (wasThrown && tether != null && tether.HasCurve && trail && config.Particles.Value > 0f)
             {
-                if (thrown) stream.Clear();
-                else
+                for (var i = 0; i < 16; i++)
                 {
-                    var count = stream.GetParticles(buffer);
-                    for (var i = 0; i < count; i++) buffer[i].remainingLifetime = Mathf.Min(0.25f, buffer[i].remainingLifetime);
-                    stream.SetParticles(buffer, count);
+                    var t = (i + 1f) / 17f * tether.VisibleFraction;
+                    SorceryParticles.Emit(trail, tether.Sample(t), particles.RandomDirection() * 1.2f,
+                        palette.Primary, particles.RandomFloat(0.18f, 0.35f), particles.RandomFloat(0.035f, 0.075f));
                 }
             }
+            emission = 0f;
         }
         internal void QuickEnd()
         {
             overlay?.End(true, true); overlay = null;
             End(true);
-            if(trail&&body)
-                for(var i=0;i<12;i++)SorceryParticles.Emit(trail,body.worldCenterOfMass,Vector3.zero,palette.Primary,0.2f,0.08f);
+            if (trail && body)
+                for (var i = 0; i < 12; i++) SorceryParticles.Emit(trail, body.worldCenterOfMass, Vector3.zero, palette.Primary, 0.2f, 0.08f);
         }
         internal void Tick()
         {
-            if (!body) { End(false); return; }
-            if (!player || player.IsDead()) End(false);
-            var fade = ending ? 1f - Mathf.Clamp01((Time.time - endedAt) / 0.25f) : Mathf.Clamp01((Time.time - started) / 0.3f);
-            if(preparing&&!ending&&trail)
+            if (!body || !player || player.IsDead() || player.IsTeleporting()) End(false);
+            var amount = config.Particles.Value;
+            var width = config.TelekinesisTetherWidth.Value;
+            if (float.IsNaN(amount) || float.IsInfinity(amount)) amount = 0f;
+            if (float.IsNaN(width) || float.IsInfinity(width)) width = 1f;
+            amount = Mathf.Clamp(amount, 0f, 2f); width = Mathf.Clamp(width, 0.25f, 2.5f);
+            if (ending)
             {
-                emission+=Time.deltaTime*25f*config.Particles.Value;
-                var count=Mathf.Min(8,Mathf.FloorToInt(emission));emission-=count;
-                for(var i=0;i<count;i++)SorceryParticles.Emit(trail,body.worldCenterOfMass,Vector3.up*0.2f,palette.Primary,0.15f,0.035f);
+                tether?.Retire(Time.time - endedAt, thrown, amount, width);
+                if (thrown && trail && body && Time.time < endedAt + 0.45f)
+                {
+                    emission += Time.deltaTime * 35f * amount;
+                    var count = Mathf.Min(8, Mathf.FloorToInt(emission)); emission -= count;
+                    var velocity = -body.linearVelocity * 0.12f;
+                    for (var i = 0; i < count; i++)
+                        SorceryParticles.Emit(trail, body.worldCenterOfMass, velocity, palette.Primary, 0.35f, 0.04f);
+                }
+                return;
             }
-            if (!preparing&&!ending && stream && player)
+            if (preparing)
             {
-                var anchor = mark ? mark.EffectAnchor : null;
-                var origin = anchor ? anchor.position : player.GetCenterPoint();
-                var destination = body.worldCenterOfMass;
-                var distance = Vector3.Distance(origin, destination);
-                if (distance > 80f) return; // Cosmetic bound, never a gameplay constraint.
-                emission += Time.deltaTime * 28f * config.Particles.Value * fade;
+                if (!trail) return;
+                emission += Time.deltaTime * 25f * amount;
                 var count = Mathf.Min(8, Mathf.FloorToInt(emission)); emission -= count;
                 for (var i = 0; i < count; i++)
-                    SorceryParticles.Emit(stream, origin, Vector3.zero, Color.Lerp(palette.Primary, palette.Secondary, particles.RandomFloat() * 0.35f),
-                        0.55f, particles.RandomFloat(0.025f, 0.045f));
-                // Recompute the curve using live endpoints; particles remain thin even when
-                // either endpoint moves. The Rigidbody is read, never written by presentation.
+                    SorceryParticles.Emit(trail, body.worldCenterOfMass, Vector3.up * 0.2f, palette.Primary, 0.15f, 0.035f);
+                return;
+            }
+
+            var anchor = mark ? mark.EffectAnchor : null;
+            var origin = anchor ? anchor.position : player.GetCenterPoint();
+            var destination = body.worldCenterOfMass;
+            var dt = Mathf.Min(Time.deltaTime, 0.1f);
+            tether.Hold(origin, destination, dt, Time.time - started, amount, width);
+            if (!tether.HasCurve || amount <= 0f)
+            {
+                if (stream) stream.Clear();
+                if (trail) trail.Clear();
+                emission = sparks = 0f;
+                return;
+            }
+            // Dense flowing highlights along the simulated curve, not the straight chord.
+            if (stream)
+            {
+                emission += dt * 48f * amount;
+                var count = Mathf.Min(12, Mathf.FloorToInt(emission)); emission -= count;
+                for (var i = 0; i < count; i++)
+                    SorceryParticles.Emit(stream, origin, Vector3.zero,
+                        Color.Lerp(palette.Primary, Color.white, particles.RandomFloat(0.25f, 0.85f)),
+                        particles.RandomFloat(0.35f, 0.65f), particles.RandomFloat(0.035f, 0.075f) * width);
                 var n = stream.GetParticles(buffer);
-                var direction = destination - origin;
-                var side = Vector3.Cross(direction.normalized, Vector3.up).normalized;
                 for (var i = 0; i < n; i++)
                 {
                     var t = 1f - buffer[i].remainingLifetime / buffer[i].startLifetime;
-                    var angle = t * 12f + buffer[i].randomSeed % 100;
-                    buffer[i].position = Vector3.Lerp(origin, destination, t)
-                        + (side * Mathf.Sin(angle) + Vector3.up * Mathf.Cos(angle)) * (0.045f * Mathf.Sin(t * Mathf.PI));
+                    buffer[i].position = tether.Sample(t * tether.VisibleFraction);
                 }
                 stream.SetParticles(buffer, n);
             }
-            if (ending && thrown && trail && Time.time < endedAt + 0.45f)
+            if (trail)
             {
-                emission += Time.deltaTime * 35f * config.Particles.Value;
-                var count = Mathf.Min(8, Mathf.FloorToInt(emission)); emission -= count;
-                var velocity = -body.linearVelocity * 0.12f;
+                sparks += dt * 10f * amount;
+                var count = Mathf.Min(4, Mathf.FloorToInt(sparks)); sparks -= count;
                 for (var i = 0; i < count; i++)
-                    SorceryParticles.Emit(trail, body.worldCenterOfMass, velocity, palette.Primary, 0.35f, 0.04f);
+                    SorceryParticles.Emit(trail, tether.Sample(particles.RandomFloat(0.05f, 0.95f) * tether.VisibleFraction),
+                        particles.RandomDirection() * particles.RandomFloat(0.15f, 0.8f), palette.Primary,
+                        particles.RandomFloat(0.18f, 0.40f), particles.RandomFloat(0.025f, 0.06f) * width);
             }
         }
         public void Dispose()
@@ -110,6 +139,7 @@ namespace ReddeqsUtilitySorcery.Effects
             if (disposed) return;
             disposed = true;
             overlay?.Dispose(); overlay = null;
+            tether?.Dispose();
             particles.Release(stream);
             particles.Release(trail);
         }

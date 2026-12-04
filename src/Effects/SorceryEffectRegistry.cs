@@ -24,6 +24,7 @@ namespace ReddeqsUtilitySorcery.Effects
     internal sealed class SorceryEffectConfig
     {
         internal ConfigEntry<float> Particles, BaseBrightness, HoldBrightness, Volume;
+        internal ConfigEntry<float> TelekinesisTetherWidth;
         internal ConfigEntry<float> HoldVolume, ImpulseVolume, RecallVolume, RecallCatchVolume;
         internal ConfigEntry<bool> ObjectOverlayEnabled;
         internal ConfigEntry<float> ObjectOverlayIntensity, ObjectOverlayOpacity, ObjectOverlayPulse;
@@ -38,6 +39,7 @@ namespace ReddeqsUtilitySorcery.Effects
             ShockwaveQuality = file.Bind(SorceryConfigSections.SorceryEffects, "ShockwaveQuality", Effects.ShockwaveQuality.High,
                 "Client-local: High uses native distortion if supported (otherwise Low); Low imitates a wave without refraction; Off disables. Applied live.");
             Particles = Number(file, "ParticleIntensity", 1f, 0f, 2f);
+            TelekinesisTetherWidth = Number(file, "TelekinesisTetherWidth", 1f, 0.25f, 2.5f);
             BaseBrightness = Number(file, "BaseMarkBrightness", 1f, 0f, 3f);
             HoldBrightness = Number(file, "MaximumHoldBrightness", 2f, 1f, 4f);
             // Read old configurations once; explicit new keys always win in ConfigFile.Bind.

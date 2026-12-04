@@ -16,6 +16,39 @@ namespace ReddeqsUtilitySorcery.Effects
         internal SorceryParticles(ManualLogSource log) { this.log = log; }
         private Material material;
         private Texture2D texture;
+        private Material tetherMaterial;
+        private Texture2D tetherTexture;
+        private bool tetherUnavailable;
+
+        // Shared, soft cross-section (UV.y is across the LineRenderer ribbon).
+        // Use the same native transparent shader as the existing world-space particles.
+        internal Material TetherMaterial()
+        {
+            if (tetherMaterial || tetherUnavailable) return tetherMaterial;
+            var native = Canvas.GetDefaultCanvasMaterial();
+            if (!native || !native.shader || !native.shader.isSupported)
+            {
+                tetherUnavailable = true;
+                log.LogWarning("Telekinesis energy tether unavailable: native transparent shader missing.");
+                return null;
+            }
+            tetherTexture = new Texture2D(2, 64, TextureFormat.RGBA32, false)
+            { name = "UtilitySorcery Energy Ribbon", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var pixels = new Color[128];
+            for (var y = 0; y < 64; y++)
+            {
+                var edge = 1f - Mathf.Abs((y / 63f) * 2f - 1f);
+                var color = new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, edge));
+                pixels[y * 2] = pixels[y * 2 + 1] = color;
+            }
+            tetherTexture.SetPixels(pixels); tetherTexture.Apply(false, true);
+            tetherMaterial = new Material(native)
+            { name = "UtilitySorcery Energy Tether", mainTexture = tetherTexture, color = Color.white, renderQueue = 3000 };
+            tetherMaterial.SetInt("unity_GUIZTestMode", (int)CompareFunction.LessEqual);
+            tetherMaterial.DisableKeyword("UNITY_UI_CLIP_RECT");
+            tetherMaterial.DisableKeyword("UNITY_UI_ALPHACLIP");
+            return tetherMaterial;
+        }
         internal ParticleSystem Create(Transform parent, string name)
         {
             if (unavailable) return null;
@@ -100,6 +133,9 @@ namespace ReddeqsUtilitySorcery.Effects
             pool.Clear();
             if (material) UnityEngine.Object.Destroy(material);
             if (texture) UnityEngine.Object.Destroy(texture);
+            if (tetherMaterial) UnityEngine.Object.Destroy(tetherMaterial);
+            if (tetherTexture) UnityEngine.Object.Destroy(tetherTexture);
+            tetherMaterial = null; tetherTexture = null;
             material = null; texture = null;
         }
     }
