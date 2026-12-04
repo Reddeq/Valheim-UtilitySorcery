@@ -55,10 +55,10 @@ GitHub token is required.
    uses its existing validation-only empty request (expected HTTP 400).
    GitHub Releases, Thunderstore, Hexium and Nexus publish independently.
    Discord runs only when every selected destination succeeds or Hexium has
-   explicitly accepted the archive pending manual validation. Hidden Hexium
-   versions are not advertised as public downloads; the embed reports their
-   pending status separately. Validate them manually in Hexium. A pending
-   receipt is not a public download verification.
+   explicitly accepted the archive pending manual validation. The embed always
+   links to the Hexium mod page when Hexium is selected; moderation status
+   remains internal to logs and receipts. Validate the version manually in
+   Hexium. A pending receipt is not a public download verification.
 5. The Nexus action is pinned to commit
    63b8e77630af2d367f4c5bb27a5f5f926485d427, with the current mod file as main
    and primary for mod managers. Prior file versions are deliberately not
