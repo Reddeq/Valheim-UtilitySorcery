@@ -331,9 +331,22 @@ function Publish-ReleaseArchive {
     if (Test-Path -LiteralPath $ReceiptPath) {
         $saved = Get-Content -LiteralPath $ReceiptPath -Raw | ConvertFrom-Json
         if ($saved.sha256 -cne $Archive.Hash) { throw "$Name already has a receipt for different ZIP bytes at this version. Use a new version." }
-        if ($saved.status -in @('submitting','submitted','uncertain')) {
+        if ($saved.status -in @('submitting','submitted','uncertain','pending_validation')) {
             $remote = Get-PublishedVersion $Client $Platform $Archive.Name $Archive.Version
-            if (-not $remote) { throw "$Name submission outcome is still uncertain. Check the website before manually clearing its receipt." }
+            if (-not $remote) {
+                if ($Name -eq 'Hexium' -and $saved.status -in @('submitted','pending_validation') -and
+                    $saved.target -ceq $Name -and $saved.namespace -ceq $Platform.namespace -and
+                    $saved.package -ceq $Archive.Name -and $saved.version -ceq $Archive.Version) {
+                    $receipt.status = 'pending_validation'
+                    $receipt.uploadUuid = $saved.uploadUuid
+                    $receipt.downloadUrl = $saved.downloadUrl
+                    $receipt.hidden = $saved.hidden
+                    Write-PublishingReceipt $ReceiptPath $receipt
+                    Write-Warning 'Hexium already accepted this exact archive; public visibility is pending manual validation. No duplicate upload.'
+                    return
+                }
+                throw "$Name submission outcome is still uncertain. Check the website before manually clearing its receipt."
+            }
         }
     }
     $existing = Get-PublishedVersion $Client $Platform $Archive.Name $Archive.Version
@@ -395,6 +408,12 @@ function Publish-ReleaseArchive {
         $hiddenProperty = $result.Data.PSObject.Properties['hidden']
         if ($hiddenProperty) { $receipt.hidden = $hiddenProperty.Value }
         Write-PublishingReceipt $ReceiptPath $receipt
+        if ($Name -eq 'Hexium' -and $receipt.hidden -eq $true) {
+            $receipt.status = 'pending_validation'
+            Write-PublishingReceipt $ReceiptPath $receipt
+            Write-Warning 'Hexium accepted the archive as hidden. Manual validation is required before public download verification.'
+            return
+        }
         Write-Output "$Name submission accepted; checking repository processing and download."
         $remote = $null
         for ($attempt = 0; $attempt -lt 12; $attempt++) {
@@ -402,7 +421,15 @@ function Publish-ReleaseArchive {
             if ($remote) { break }
             Start-Sleep -Seconds 5
         }
-        if (-not $remote) { throw 'Submission accepted but version not yet readable. Retry later after repository processing.' }
+        if (-not $remote) {
+            if ($Name -eq 'Hexium') {
+                $receipt.status = 'pending_validation'
+                Write-PublishingReceipt $ReceiptPath $receipt
+                Write-Warning 'Hexium accepted the archive, but the version is not public yet. Check manual validation in Hexium; no public download verification performed.'
+                return
+            }
+            throw 'Submission accepted but version not yet readable. Retry later after repository processing.'
+        }
         Test-RemoteArchive $Client $remote.download_url $Archive.Hash -LocalArchivePath $Archive.Path -AllowHexiumRepack:($Name -eq 'Hexium')
         $receipt.status = 'verified'
         Write-PublishingReceipt $ReceiptPath $receipt
