@@ -70,7 +70,7 @@ try {
     '- Mock release note.' | Set-Content $notes
     & (Join-Path $PSScriptRoot 'Send-DiscordRelease.ps1') -Version '0.15.2' -NotesPath $notes -Preview
     $embed = (Get-Content (Join-Path $dir 'discord-preview.json') -Raw | ConvertFrom-Json).embeds[0]
-    Assert-True (@($embed.fields | Where-Object name -eq 'Hexium — pending validation').Count -eq 1) 'Discord must show pending validation.'
-    Assert-True (@($embed.fields | Where-Object { $_.name -eq 'Download' -and $_.value -like '*Hexium*' }).Count -eq 0) 'Discord must not advertise hidden download.'
+    Assert-True (@($embed.fields | Where-Object { $_.name -like '*pending*' -or $_.value -like '*manual validation*' }).Count -eq 0) 'Discord must not expose internal moderation status.'
+    Assert-True (@($embed.fields | Where-Object { $_.name -eq 'Download' -and $_.value.Contains('[Hexium](https://valheim.hexium.gg/mods/Isekaiheim/Utility_Sorcery)') }).Count -eq 1) 'Discord must include the Hexium mod-page link even while moderation is pending.'
     Write-Output 'PASS: Hexium moderation, retry safety and Discord preview.'
 } finally { Remove-Item -LiteralPath $dir -Recurse -Force }
