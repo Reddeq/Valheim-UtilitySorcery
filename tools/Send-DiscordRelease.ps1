@@ -11,10 +11,9 @@ $notes = (Get-Content -LiteralPath $NotesPath -Raw).Trim()
 $links = @()
 if ($env:TARGET_GITHUB -eq 'true') { $links += "[GitHub Releases](https://github.com/Reddeq/Valheim-UtilitySorcery/releases/tag/v$Version)" }
 if ($env:TARGET_TS -eq 'true') { $links += '[Thunderstore](https://thunderstore.io/c/valheim/p/isekaiheim/Utility_Sorcery/)' }
-$hexiumPending = $env:TARGET_HEX -eq 'true' -and $env:HEXIUM_PENDING -eq 'true'
-if ($env:TARGET_HEX -eq 'true' -and -not $hexiumPending) { $links += '[Hexium](https://valheim.hexium.gg/mods/Isekaiheim/Utility_Sorcery)' }
+if ($env:TARGET_HEX -eq 'true') { $links += '[Hexium](https://valheim.hexium.gg/mods/Isekaiheim/Utility_Sorcery)' }
 if ($env:TARGET_NEXUS -eq 'true') { $links += '[Nexus Mods](https://www.nexusmods.com/valheim/mods/5088)' }
-if (-not $links.Count -and -not $hexiumPending) { throw 'No successful publication destinations selected.' }
+if (-not $links.Count) { throw 'No successful publication destinations selected.' }
 
 $multiplayer = [regex]::Match($notes, '(?im)^\s*\*\*Multiplayer:\*\*\s*(.+)$')
 $body = [regex]::Replace($notes, '(?im)^\s*\*\*Multiplayer:\*\*\s*.+$', '').Trim()
@@ -29,9 +28,6 @@ if ($body.Length -gt $limit) {
 }
 $fields = @()
 if ($links.Count) { $fields += @{ name = 'Download'; value = ($links -join '  •  '); inline = $false } }
-if ($hexiumPending) {
-    $fields += @{ name = 'Hexium — pending validation'; value = 'The archive has been submitted. This version will become available after manual validation on Hexium.'; inline = $false }
-}
 if ($multiplayer.Success) {
     $warning = $multiplayer.Groups[1].Value.Trim()
     if ($warning.Length -gt 1000) { $warning = $warning.Substring(0, 997) + '...' }
