@@ -25,6 +25,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Test release moderation handling without network
+        shell: pwsh
+        run: ./tools/Test-HexiumPendingValidation.ps1
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
