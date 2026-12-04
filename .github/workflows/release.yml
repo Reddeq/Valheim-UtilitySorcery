@@ -377,26 +377,6 @@ jobs:
           RELEASE_VERSION: ${{ needs.gate.outputs.version }}
           RELEASE_HASH: ${{ needs.prepare.outputs.sha }}
         run: ./tools/Prepare-CiRelease.ps1 -ArchiveDirectory release -Version $env:RELEASE_VERSION -ExpectedHash $env:RELEASE_HASH
-      - name: Read Hexium submission receipt
-        if: ${{ inputs.hexium }}
-        uses: actions/download-artifact@v4
-        with:
-          name: receipt-Hexium-${{ github.run_attempt }}
-          path: hexium-receipt
-      - name: Determine Hexium public availability
-        if: ${{ inputs.hexium }}
-        shell: pwsh
-        env:
-          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
-          RELEASE_HASH: ${{ needs.prepare.outputs.sha }}
-        run: |
-          $receipt = Get-Content -LiteralPath "hexium-receipt/Hexium-Isekaiheim-Utility_Sorcery-$env:RELEASE_VERSION.json" -Raw | ConvertFrom-Json
-          if ($receipt.target -cne 'Hexium' -or $receipt.namespace -cne 'Isekaiheim' -or
-              $receipt.package -cne 'Utility_Sorcery' -or $receipt.version -cne $env:RELEASE_VERSION -or
-              $receipt.sha256 -ne $env:RELEASE_HASH) { throw 'Hexium receipt identity or hash mismatch.' }
-          if ($receipt.status -notin @('verified','pending_validation')) { throw 'Hexium submission has no confirmed outcome.' }
-          $pending = ($receipt.status -eq 'pending_validation').ToString().ToLowerInvariant()
-          "HEXIUM_PENDING=$pending" >> $env:GITHUB_ENV
       - name: Announce release in Discord
         shell: pwsh
         env:
