@@ -54,7 +54,11 @@ GitHub token is required.
    only via manual dispatch from main. The Hexium authentication preflight
    uses its existing validation-only empty request (expected HTTP 400).
    GitHub Releases, Thunderstore, Hexium and Nexus publish independently.
-   Discord runs only when every selected destination succeeds.
+   Discord runs only when every selected destination succeeds or Hexium has
+   explicitly accepted the archive pending manual validation. Hidden Hexium
+   versions are not advertised as public downloads; the embed reports their
+   pending status separately. Validate them manually in Hexium. A pending
+   receipt is not a public download verification.
 5. The Nexus action is pinned to commit
    63b8e77630af2d367f4c5bb27a5f5f926485d427, with the current mod file as main
    and primary for mod managers. Prior file versions are deliberately not
@@ -68,7 +72,10 @@ Publishing across separate services cannot be atomic. Never rerun all jobs
 blindly or rebuild a partially published version. Inspect the failed job and
 the corresponding website first. For Thunderstore/Hexium, the existing
 publisher records receipts, verifies the remote archive, and refuses uncertain
-submissions; receipts are saved per destination and attempt. A failed-job
+submissions; receipts are saved per destination and attempt. An accepted but
+hidden/unreadable Hexium version records pending_validation and never uploads
+again when that receipt is restored. A later readable version is verified
+against the original ZIP. A failed-job
 rerun restores the earlier receipt and uses the original package artifact.
 Missing receipts cause a conservative stop. Nexus's official Action creates
 the file and changelog in separate requests, so it blocks blind reruns and
