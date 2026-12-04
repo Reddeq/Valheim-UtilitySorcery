@@ -1,5 +1,21 @@
 # Changelog / Изменения
 
+## 0.15.3 — Telekinesis Reimagined
+
+Telekinesis now feels like a living extension of the Sorcerer's Mark, from the rune itself to the object held in its grasp.
+
+- Replaced the thin particle stream with a layered white-blue energy tether. Its flexible, inertial curve bends in response to movement and settles with damped waves instead of following a rigid straight line.
+- Added a luminous core, soft halo, intertwined energy strands, traveling light pulses and sparks that flow along the actual curve.
+- Added energy bindings around actively held objects: three glowing strands branch from the tether and wind around the target, adapting to its dimensions and rotating with it. Existing surface glow remains independent.
+- Added three animated threads that emerge directly from the visible strokes of the Telekinesis rune, intertwine and merge into the main tether. Their roots follow the Mark's live orientation, scale and movement.
+- Added distinct visual transitions for grabbing, releasing, throwing and transferring an object to Suspension. Quick Throw retains its existing preparation and projectile trail.
+- Added client-local `TelekinesisTetherWidth` and `TelekinesisObjectWrapEnabled` settings in `[SorceryEffects]`. The existing `ParticleIntensity` setting also controls the new tether and bindings.
+- Previously introduced but not documented in 0.15.2: improved vertical Telekinesis control with nonlinear sensitivity relative to the capture angle, separate horizontal distance adjustment, bounded range and the actual captured height as the starting point. Throw direction remains tied to the real aim; transferring an actively held object to Suspension no longer requires exact crosshair alignment, but still requires visibility.
+- Added regression checks for tether dynamics, object-wrap geometry and rune attachment, and improved regression coverage for the existing Recall and living-ragdoll attack integrations.
+- Added a GitHub Actions build and release pipeline with validated packages and publication guards, and a development support link in the README.
+
+**Multiplayer:** Update the server and all clients together. The new visual effects are calculated locally using existing telekinesis events; no new network messages are required.
+
 ## 0.15.2 — Shift Reliability
 
 - Improved both Defensive Shift modifiers in confined spaces, including dungeons. The destination search now tries shorter distances and alternative directions, with improved floor recognition and clearance checks.
