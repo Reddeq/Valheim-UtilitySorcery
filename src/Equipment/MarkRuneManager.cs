@@ -70,7 +70,10 @@ namespace ReddeqsUtilitySorcery.Equipment
                         {
                             name = resource, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
                         };
-                        if (!ImageConversion.LoadImage(texture, buffer.ToArray(), !outlined))
+                        // Only the active Telekinesis rune needs a readable alpha mask
+                        // for the three source threads. Other textures retain their old policy.
+                        var readable = outlined || resource == SorceryAssets.Textures.TelekinesisRune;
+                        if (!ImageConversion.LoadImage(texture, buffer.ToArray(), !readable))
                             throw new InvalidOperationException("Embedded PNG could not be decoded.");
                         if (outlined)
                         {

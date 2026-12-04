@@ -25,6 +25,20 @@ namespace ReddeqsUtilitySorcery.Equipment
         private MarkVisualController state;
         private SorceryEffectConfig effects;
         private Texture2D activeTexture;
+        private readonly Vector3[] tetherRoots = new Vector3[TelekinesisRuneBraidGeometry.StrandCount];
+        private bool tetherRootsValid;
+
+        internal bool TryGetTetherRoots(Vector3[] worldRoots, out float runeSize)
+        {
+            runeSize = 0f;
+            if (!visible || !rune || !rune.enabled || !tetherRootsValid
+                || worldRoots == null || worldRoots.Length < tetherRoots.Length) return false;
+            var plane = rune.transform;
+            for (var i = 0; i < tetherRoots.Length; i++)
+                worldRoots[i] = plane.TransformPoint(tetherRoots[i] + Vector3.back * 0.002f);
+            runeSize = Mathf.Max(plane.TransformVector(Vector3.right).magnitude, plane.TransformVector(Vector3.up).magnitude);
+            return true;
+        }
         private Renderer rune;
         private Renderer glow;
         private Transform glowTransform;
@@ -136,6 +150,15 @@ namespace ReddeqsUtilitySorcery.Equipment
         internal void SetRune(Texture2D texture)
         {
             if (activeTexture == texture && rune.enabled == (visible && texture != null)) return;
+            if (activeTexture != texture)
+            {
+                tetherRootsValid = false;
+                if (texture && texture.isReadable && texture.name == ReddeqsUtilitySorcery.Core.SorceryAssets.Textures.TelekinesisRune)
+                {
+                    try { tetherRootsValid = TelekinesisRuneBraidGeometry.FindRoots(texture.GetPixels32(), texture.width, texture.height, tetherRoots); }
+                    catch (System.Exception) { tetherRootsValid = false; } // Cosmetic fallback to center.
+                }
+            }
             activeTexture = texture;
             rune.enabled = glow.enabled = visible && texture != null;
             if (texture) properties.SetTexture(TextureId, texture);

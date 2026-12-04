@@ -14,6 +14,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private readonly ParticleSystem stream, trail;
         private readonly TelekinesisEnergyTether tether;
         private readonly TelekinesisObjectWrap wrap;
+        private readonly TelekinesisRuneBraid braid;
         private readonly ParticleSystem.Particle[] buffer = new ParticleSystem.Particle[128];
         private readonly Rigidbody body;
         private SurfaceGlowSystem.Handle overlay;
@@ -36,6 +37,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     stream = particles.Create(root, "TelekinesisStream");
                     tether = new TelekinesisEnergyTether(particles, root, palette);
                     wrap = new TelekinesisObjectWrap(body, particles, root, palette);
+                    braid = new TelekinesisRuneBraid(particles, root, palette);
                 }
                 trail = particles.Create(root, "TelekinesisThrowTrail");
                 overlay = SurfaceGlowSystem.Current?.Begin(body.gameObject);
@@ -79,6 +81,7 @@ namespace ReddeqsUtilitySorcery.Effects
             if (ending)
             {
                 tether?.Retire(Time.time - endedAt, thrown, amount, width);
+                braid?.Retire(Time.time - endedAt, thrown, amount);
                 if (config.TelekinesisObjectWrapEnabled.Value) wrap?.Retire(Time.time - endedAt, thrown, amount);
                 else wrap?.Hide();
                 if (thrown && trail && body && Time.time < endedAt + 0.45f)
@@ -109,11 +112,17 @@ namespace ReddeqsUtilitySorcery.Effects
             var wrapping = config.TelekinesisObjectWrapEnabled.Value && amount > 0f
                 && TelekinesisTetherMotion.Valid(origin, destination);
             if (wrapping) destination = wrap.Anchor(origin, Time.time);
+            // Use the rune's live, camera-facing plane after its LateUpdate.
+            // If hidden/unavailable, retain the original center-origin effect.
+            if (mark && mark.TryGetTetherRoots(braid.Roots, out var runeSize))
+                origin = braid.Hold(origin, destination, runeSize, elapsed, amount, width);
+            else braid.Hide();
             tether.Hold(origin, destination, dt, elapsed, amount, width);
             if (wrapping && tether.HasCurve) wrap.Hold(elapsed, amount, width);
             else wrap.Hide();
             if (!tether.HasCurve || amount <= 0f)
             {
+                braid.Hide();
                 if (stream) stream.Clear();
                 if (trail) trail.Clear();
                 emission = sparks = 0f;
@@ -151,6 +160,7 @@ namespace ReddeqsUtilitySorcery.Effects
             if (disposed) return;
             disposed = true;
             overlay?.Dispose(); overlay = null;
+            braid?.Dispose();
             wrap?.Dispose();
             tether?.Dispose();
             particles.Release(stream);

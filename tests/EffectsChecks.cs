@@ -83,10 +83,41 @@ internal static class EffectsChecks
             "Object wrap: degenerate bounds and pole contact remain finite");
     }
 
+    private static void CheckRuneBraid(Action<bool, string> check)
+    {
+        var roots = new Vector3[TelekinesisRuneBraidGeometry.StrandCount];
+        var mask = new Color32[100];
+        mask[2 * 10 + 1] = mask[8 * 10 + 5] = mask[2 * 10 + 8] = new Color32(255, 255, 255, 255);
+        check(TelekinesisRuneBraidGeometry.FindRoots(mask, 10, 10, roots)
+            && roots[0].x < 0 && roots[1].y > 0 && roots[2].x > 0,
+            "Rune braid: source anchors are selected on actual opaque rune texels");
+        check(!TelekinesisRuneBraidGeometry.FindRoots(new Color32[100], 10, 10, roots),
+            "Rune braid: transparent texture falls back to original center");
+        var center = Vector3.zero;
+        var merge = TelekinesisRuneBraidGeometry.Merge(center, Vector3.forward * 10f, 0.25f);
+        check(merge.z > 0.2f && merge.z < 0.85f
+            && TelekinesisRuneBraidGeometry.Merge(center, Vector3.forward * 0.1f, 0.25f).z <= 0.031f,
+            "Rune braid: junction scales with rune size and never overshoots a close object");
+        var pinned = true; var finite = true;
+        for (var s = 0; s < roots.Length; s++)
+        {
+            pinned &= TelekinesisRuneBraidGeometry.Point(roots[s], center, merge, Vector3.right, Vector3.up, 0.25f, s, 0f, 3f) == roots[s]
+                && TelekinesisRuneBraidGeometry.Point(roots[s], center, merge, Vector3.right, Vector3.up, 0.25f, s, 1f, 3f) == merge;
+            for (var i = 0; i < 24; i++)
+                finite &= TelekinesisTetherMotion.Valid(center, TelekinesisRuneBraidGeometry.Point(roots[s], center, merge,
+                    Vector3.right, Vector3.up, 0.25f, s, i / 23f, 3f));
+        }
+        check(pinned && finite, "Rune braid: all animated strands pin to their glyph roots and a shared junction");
+        check((TelekinesisRuneBraidGeometry.Point(roots[0], center, merge, Vector3.right, Vector3.up, 0.25f, 0, 0.5f, 0f)
+            - TelekinesisRuneBraidGeometry.Point(roots[0], center, merge, Vector3.right, Vector3.up, 0.25f, 0, 0.5f, 0.5f)).sqrMagnitude > 0.0001f,
+            "Rune braid: animated interior winds while endpoints stay fixed");
+    }
+
     internal static void Run(Action<bool, string> check)
     {
         CheckTether(check);
         CheckWrap(check);
+        CheckRuneBraid(check);
         var origin = new Vector3(100f, 2f, -30f);
         var arrival = new Vector3(112f, 8f, -30f);
         check(ShiftEffectsValidation.Accept(10, 10, origin, origin, origin, 20f),
