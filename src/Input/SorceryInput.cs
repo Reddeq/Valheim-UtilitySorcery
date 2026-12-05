@@ -68,7 +68,7 @@ namespace ReddeqsUtilitySorcery.Input
             if (!current || input == null) return GamepadAbilityButton.None;
             var held = GamepadAbilityInput.ReadHeld(input);
             var block = GamepadAbilityInput.IsHeld(input, GamepadAbilityInput.Block);
-            var enabled = ZInput.IsGamepadActive() && current.AllowsCastGestures(current.attachedPlayer)
+            var enabled = InputHooks.GamepadEnabled && ZInput.IsGamepadActive() && current.AllowsCastGestures(current.attachedPlayer)
                 && !current.attachedPlayer.IsSitting() && !current.HasGestureFrom(gamepad: false);
             current.gamepadGesture.Sample(held, block, enabled, enabled ? current.controller.SelectedAbilityId : null);
             return current.gamepadGesture.Captured;

@@ -9,6 +9,7 @@ namespace ReddeqsUtilitySorcery.Core
         public ConfigEntry<float> AwakeningDelaySeconds { get; }
         public ConfigEntry<KeyboardShortcut> UseAbility { get; }
         public ConfigEntry<KeyboardShortcut> SwitchAbility { get; }
+        public ConfigEntry<bool> EnableGamepadGestures { get; }
         public ConfigEntry<int> DebugAbilityCount { get; }
         public ConfigEntry<bool> EnableDebugCommands { get; }
 
@@ -68,6 +69,8 @@ namespace ReddeqsUtilitySorcery.Core
                 new KeyboardShortcut(KeyCode.G), "Use the selected Utility Sorcery ability.");
             SwitchAbility = config.Bind(SorceryConfigSections.Input, ModConstants.SwitchAbility,
                 new KeyboardShortcut(KeyCode.H), "Select the next Utility Sorcery ability.");
+            EnableGamepadGestures = config.Bind(SorceryConfigSections.Input, "EnableGamepadGestures", true,
+                "Enable gamepad casting chords and their native input filters. Disable for controller-remapping conflicts. Local setting; restart required.");
             DebugAbilityCount = config.Bind(SorceryConfigSections.Debug, "AbilityCount", 0,
                 new ConfigDescription("Test-only abilities: 0 = none, 1 = successful no-op, 2 = add rejected no-op. Restart required.",
                     new AcceptableValueRange<int>(0, 2)));

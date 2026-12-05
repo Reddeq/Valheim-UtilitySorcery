@@ -5,7 +5,7 @@ namespace ReddeqsUtilitySorcery.Core
         public const string PluginGuid = "reddeq.utilitysorcery";
         public const string ConfigCommand = "sorcery";
         public const string PluginName = "Utility Sorcery";
-        public const string PluginVersion = "0.15.3";
+        public const string PluginVersion = "0.15.4";
 
         public const string UseAbility = "UseAbility";
         public const string SwitchAbility = "SwitchAbility";

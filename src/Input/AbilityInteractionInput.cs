@@ -13,23 +13,31 @@ namespace ReddeqsUtilitySorcery.Input
     {
         internal const string Use = "Use", JoyUse = "JoyUse";
         private static readonly InteractionPressLatch press = new InteractionPressLatch();
+        [HarmonyPriority(Priority.Last)]
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var down = AccessTools.Method(typeof(ZInput), nameof(ZInput.GetButtonDown));
             var held = AccessTools.Method(typeof(ZInput), nameof(ZInput.GetButton));
             var list = new List<CodeInstruction>(instructions);
-            var replacements = 0;
+            var sites = new List<int>(4);
             for (var i = 1; i < list.Count; i++)
                 if (list[i - 1].opcode == OpCodes.Ldstr && list[i - 1].operand is string name
                     && (name == Use || name == JoyUse) && (list[i].Calls(down) || list[i].Calls(held)))
-                {
-                    list[i].operand = AccessTools.Method(typeof(AbilityInteractionInput),
-                        list[i].Calls(down) ? nameof(ReadDown) : nameof(ReadHeld));
-                    list[i].opcode = OpCodes.Call;
-                    replacements++;
-                }
-            if (replacements != 4)
-                throw new System.InvalidOperationException("Ability interaction interception expected four Use/JoyUse reads; got " + replacements);
+                    sites.Add(i);
+
+            // Validate before touching any instruction: another transpiler may have
+            // replaced some reads. Keep its IL intact rather than aborting Harmony.
+            if (sites.Count != 4)
+            {
+                InputHooks.Warn("Utility Sorcery: interaction filter skipped for Player.Update: expected four Use/JoyUse reads, got " + sites.Count);
+                return list;
+            }
+            foreach (var i in sites)
+            {
+                list[i].operand = AccessTools.Method(typeof(AbilityInteractionInput),
+                    list[i].Calls(down) ? nameof(ReadDown) : nameof(ReadHeld));
+                list[i].opcode = OpCodes.Call;
+            }
             return list;
         }
 

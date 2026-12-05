@@ -4,6 +4,7 @@ using HarmonyLib;
 using ReddeqsUtilitySorcery.Abilities;
 using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Equipment;
+using ReddeqsUtilitySorcery.Input;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -15,18 +16,20 @@ namespace ReddeqsUtilitySorcery.Progression
         private static SorceryAwakeningService awakening;
         private static SorcerersMarkVisualAssets assets;
         private static ManualLogSource logger;
-        internal static void Install(SorceryAwakeningService service, SorcerersMarkVisualAssets visuals, ManualLogSource log)
+        internal static void Install(SorceryAwakeningService service, SorcerersMarkVisualAssets visuals, ManualLogSource log, bool enableGamepadGestures)
         {
             awakening = service; assets = visuals; logger = log;
             harmony = new Harmony(ModConstants.PluginGuid);
             // Match Harmony's assembly-wide patch discovery, but do not install
             // any hooks belonging to the dormant legacy creature subsystem.
             foreach (var type in AccessTools.GetTypesFromAssembly(typeof(SorceryPlayerHooks).Assembly))
-                if (Creatures.RunicCreatureFeature.ShouldPatch(type))
+                if (Creatures.RunicCreatureFeature.ShouldPatch(type) && !InputHooks.IsOptionalPatchType(type))
                     harmony.CreateClassProcessor(type).Patch();
+            InputHooks.Install(harmony, log, enableGamepadGestures);
         }
         internal static void Uninstall()
         {
+            InputHooks.Reset();
             harmony?.UnpatchSelf(); harmony = null;
             foreach (var visual in UnityEngine.Object.FindObjectsByType<SorcerersMarkVisualController>(
                 FindObjectsInactive.Include, FindObjectsSortMode.None))

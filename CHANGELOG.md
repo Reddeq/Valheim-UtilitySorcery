@@ -1,5 +1,14 @@
 # Changelog / Изменения
 
+## 0.15.4 — Input Compatibility
+
+- Avoid rewriting `Player.HandleRadialInput` when Zen.ModLib is installed. Other gamepad filters remain available; Zen's sit binding takes precedence.
+- Run the optional input transpilers at low priority, install them separately from core sorcery hooks, and leave existing IL unchanged when the expected input reads do not match.
+- Added a local, restart-required `EnableGamepadGestures` setting under `[Input]` to disable gamepad chords and their native input filters without disabling keyboard casting.
+- Added regression checks for Zen's radial-input exclusion and for foreign or unexpected IL in the gamepad and interaction filters.
+
+**Multiplayer:** Update the server and all clients together (patch-version compatibility). No network formats changed.
+
 ## 0.15.3 — Telekinesis Reimagined
 
 Telekinesis now feels like a living extension of the Sorcerer's Mark, from the rune itself to the object held in its grasp.

@@ -114,6 +114,13 @@ internal static class GamepadAbilityChecks
         VerifyNativeReads(check, inputType, targets[0], "GetButtonDown", "ReadDown", "JoyButtonY", "JoyButtonY");
         VerifyNativeReads(check, inputType, targets[1], "GetButtonDown", "ReadDown", "JoyJump", "JoyDodge");
         VerifyNativeReads(check, inputType, targets[2], "GetButtonUp", "ReadUp", "JoySit");
+        check(targets.All(t => InputHooks.ShouldPatchGamepadTarget(t, false))
+            && targets.Take(2).All(t => InputHooks.ShouldPatchGamepadTarget(t, true))
+            && !InputHooks.ShouldPatchGamepadTarget(targets[2], true),
+            "Gamepad: Zen.ModLib compatibility skips only the radial JoySit hook");
+        check(InputHooks.IsOptionalPatchType(inputType) && InputHooks.IsOptionalPatchType(typeof(AbilityInteractionInput)),
+            "Input: both fragile transpilers are isolated from the main patch discovery");
+        VerifyForeignInputReads(check, inputType, targets[2]);
         bool Calls(TypeDefinition type, string method, string destination) => type.Methods.Single(m => m.Name == method)
             .Body.Instructions.Any(i => i.Operand is MethodReference call && call.Name == destination);
         check(Calls(hook, "IsHeld", "IsPressed") && !Calls(hook, "IsHeld", "get_Held"),
@@ -134,6 +141,40 @@ internal static class GamepadAbilityChecks
             && Calls(shift, "Validate", "get_VerticalShiftRequested"),
             "Gamepad: explicit directional intent flows through the normal Shift transaction");
     }
+
+    private static void VerifyForeignInputReads(Action<bool, string> check, Type hook, MethodBase radial)
+    {
+        var ldstr = System.Reflection.Emit.OpCodes.Ldstr;
+        var call = System.Reflection.Emit.OpCodes.Call;
+        var gamepad = hook.GetMethod("Transpiler", BindingFlags.NonPublic | BindingFlags.Static);
+        var interaction = typeof(AbilityInteractionInput).GetMethod("Transpiler", BindingFlags.NonPublic | BindingFlags.Static);
+        var nativeDown = AccessTools.Method(typeof(ZInput), "GetButtonDown", new[] { typeof(string) });
+        var nativeHeld = AccessTools.Method(typeof(ZInput), "GetButton", new[] { typeof(string) });
+        var foreign = typeof(GamepadAbilityChecks).GetMethod(nameof(ForeignRead), BindingFlags.NonPublic | BindingFlags.Static);
+        CodeInstruction[] Pair(string name, MethodInfo reader) => new[] { new CodeInstruction(ldstr, name), new CodeInstruction(call, reader) };
+        var radialIl = Pair("JoySit", foreign);
+        var radialResult = ((System.Collections.Generic.IEnumerable<CodeInstruction>)gamepad.Invoke(null, new object[] { radialIl, radial })).ToArray();
+        check(radialResult.Length == 2 && Equals(radialResult[1].operand, foreign),
+            "Gamepad: a previous JoySit rewrite is preserved without throwing");
+        var vanilla = Pair("Use", nativeDown).Concat(Pair("JoyUse", nativeDown))
+            .Concat(Pair("Use", nativeHeld)).Concat(Pair("JoyUse", nativeHeld)).ToArray();
+        var output = ((System.Collections.Generic.IEnumerable<CodeInstruction>)interaction.Invoke(null, new object[] { vanilla })).ToArray();
+        check(output.Where((x, i) => i % 2 == 1).All(x => x.operand is MethodInfo m && m.DeclaringType == typeof(AbilityInteractionInput)),
+            "Interaction: all four native reads are filtered");
+        foreach (var changed in new[]
+        {
+            Pair("Use", nativeDown).Concat(Pair("JoyUse", foreign)).Concat(Pair("Use", nativeHeld)).Concat(Pair("JoyUse", nativeHeld)).ToArray(),
+            Pair("Use", nativeDown).Concat(Pair("JoyUse", nativeDown)).Concat(Pair("Use", nativeHeld)).Concat(Pair("JoyUse", nativeHeld)).Concat(Pair("Use", nativeDown)).ToArray()
+        })
+        {
+            var before = changed.Select(x => x.operand).ToArray();
+            var after = ((System.Collections.Generic.IEnumerable<CodeInstruction>)interaction.Invoke(null, new object[] { changed })).ToArray();
+            check(after.Select(x => x.operand).SequenceEqual(before) && changed.Select(x => x.operand).SequenceEqual(before),
+                "Interaction: unexpected IL remains entirely unchanged");
+        }
+    }
+
+    private static bool ForeignRead(string name) => false;
 
     private static void VerifyNativeReads(Action<bool, string> check, Type hook, MethodBase target,
         string getterName, string wrapperName, params string[] expected)

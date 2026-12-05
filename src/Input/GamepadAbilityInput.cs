@@ -4,7 +4,6 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
-using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Input
 {
@@ -48,7 +47,7 @@ namespace ReddeqsUtilitySorcery.Input
             }
         }
 
-        private static IEnumerable<MethodBase> TargetMethods()
+        internal static IEnumerable<MethodBase> TargetMethods()
         {
             const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
             foreach (var (type, name) in new[]
@@ -58,10 +57,11 @@ namespace ReddeqsUtilitySorcery.Input
             {
                 var method = type.GetMethod(name, instance, null, Type.EmptyTypes, null);
                 if (method != null) yield return method;
-                else Debug.LogWarning($"Utility Sorcery: gamepad filter skipped for {type.Name}.{name}: method not found.");
+                else InputHooks.Warn($"Utility Sorcery: gamepad filter skipped for {type.Name}.{name}: method not found.");
             }
         }
 
+        [HarmonyPriority(Priority.Last)]
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var radial = original.DeclaringType == typeof(Player);
@@ -79,7 +79,7 @@ namespace ReddeqsUtilitySorcery.Input
             // Leave vanilla intact if a game update or another transpiler changes the expected reads.
             if (!sites.Select(i => (string)list[i - 1].operand).SequenceEqual(expected))
             {
-                Debug.LogWarning($"Utility Sorcery: gamepad filter skipped for {original.DeclaringType.Name}.{original.Name}: unexpected button reads.");
+                InputHooks.Warn($"Utility Sorcery: gamepad filter skipped for {original.DeclaringType.Name}.{original.Name}: unexpected button reads.");
                 return list;
             }
             foreach (var i in sites) list[i].operand = wrapper;

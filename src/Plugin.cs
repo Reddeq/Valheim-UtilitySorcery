@@ -24,6 +24,7 @@ namespace ReddeqsUtilitySorcery
 {
     [BepInPlugin(ModConstants.PluginGuid, ModConstants.PluginName, ModConstants.PluginVersion)]
     [BepInDependency(Jotunn.Main.ModGuid, "2.30.2")]
+    [BepInDependency(InputHooks.ZenModLibGuid, BepInDependency.DependencyFlags.SoftDependency)]
     [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Patch)]
     public sealed class Plugin : BaseUnityPlugin
     {
@@ -102,7 +103,7 @@ namespace ReddeqsUtilitySorcery
                 markVisualAssets.Runes.Register(AbilityIds.Clairvoyance, effectRegistry.Resolve(AbilityIds.Clairvoyance).RuneResource);
                 markVisualAssets.Runes.Register(AbilityIds.Shift, effectRegistry.Resolve(AbilityIds.Shift).RuneResource);
                 markVisualAssets.Runes.Register(AbilityIds.Telekinesis, effectRegistry.Resolve(AbilityIds.Telekinesis).RuneResource);
-                SorceryPlayerHooks.Install(awakening, markVisualAssets, Logger);
+                SorceryPlayerHooks.Install(awakening, markVisualAssets, Logger, config.EnableGamepadGestures.Value);
 
                 var offensiveConfig = new OffensiveShiftConfig(Config);
                 offensiveBuff = new OffensiveShiftBuffService(offensiveConfig,
