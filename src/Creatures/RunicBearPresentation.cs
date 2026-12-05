@@ -113,15 +113,15 @@ namespace ReddeqsUtilitySorcery.Creatures
             var content = RunicBearContent.Current;
             if (content?.Particles == null || !bear || bear.IsDead() || !view || !view.IsValid()) { Shutdown(); return; }
             UpdateAmbient(content);
-            if (ring != null && (!content.Config.StoneRingEnabled.Value || bear.IsStaggering())) ClearRing();
+            if (ring != null && (!content.Config.StoneRingEnabled || bear.IsStaggering())) ClearRing();
             if (ring != null && (RunicBearCombat.Now - ring.Began > StoneRingRules.MaxPresentationAge || !view || !view.IsValid())) ClearRing();
             var flying = ring != null && ring.Phase == 2 && RunicBearCombat.Now >= ring.Launch;
             LaunchFeedback();
-            if (sound) sound.volume = content.Config.RingSoundVolume.Value;
+            if (sound) sound.volume = content.Config.RingSoundVolume;
             if (loop)
             {
                 loopEnvelope = Mathf.MoveTowards(loopEnvelope, fadingLoop ? 0 : 1, Time.deltaTime / 0.18f);
-                loop.volume = loopEnvelope * content.Config.RingSoundVolume.Value;
+                loop.volume = loopEnvelope * content.Config.RingSoundVolume;
                 if (fadingLoop && loopEnvelope <= 0) { loop.Stop(); Destroy(loop); loop = null; }
             }
             if (finishingAudio && !loop && (!sound || !sound.isPlaying)) ReleaseRingAudio();
@@ -137,7 +137,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                     stones[i].transform.Rotate(Vector3.up, 25 * Time.deltaTime, Space.World);
                 }
             if (Time.time < nextEmission) return; nextEmission = Time.time + 0.05f;
-            if (content.Config.PassiveVFXEnabled.Value || ring != null)
+            if (content.Config.PassiveVFXEnabled || ring != null)
             {
                 foreach (var paw in paws)
                     if (paw)
@@ -159,12 +159,12 @@ namespace ReddeqsUtilitySorcery.Creatures
         {
             var content = RunicBearContent.Current;
             var clip = content?.Audio?.Resolve(id);
-            if (clip && sound) { sound.volume = content.Config.RingSoundVolume.Value; sound.PlayOneShot(clip); }
+            if (clip && sound) { sound.volume = content.Config.RingSoundVolume; sound.PlayOneShot(clip); }
         }
         private void UpdateAmbient(RunicBearContent content)
         {
             if (!bear || bear.IsDead() || !view || !view.IsValid()) return;
-            if (!content.Config.AmbientSoundEnabled.Value)
+            if (!content.Config.AmbientSoundEnabled)
             {
                 if (ambient) { ambient.Stop(); Destroy(ambient); ambient = null; }
                 Ambiences.Remove(this);
@@ -187,12 +187,12 @@ namespace ReddeqsUtilitySorcery.Creatures
                 var audible = 0;
                 foreach (var other in Ambiences)
                     if (other && other.ambient && other.ambient.volume > 0 && Vector3.Distance(other.transform.position, listener)
-                        < content.Config.AmbientSoundDistance.Value) audible++;
+                        < content.Config.AmbientSoundDistance) audible++;
                 // Bound the combined ambient power while preserving directional voices.
                 ambientGain = 1f / Mathf.Sqrt(Mathf.Max(1, audible));
             }
-            ambient.maxDistance = content.Config.AmbientSoundDistance.Value;
-            ambient.volume = content.Config.AmbientSoundVolume.Value * ambientGain;
+            ambient.maxDistance = content.Config.AmbientSoundDistance;
+            ambient.volume = content.Config.AmbientSoundVolume * ambientGain;
         }
         internal void ClearRing() => ClearRing(true);
         private void ClearRing(bool close, bool finish = false)

@@ -72,8 +72,8 @@ namespace ReddeqsUtilitySorcery
             {
                 var config = new ModConfig(Config);
                 var earlyConfig = new EarlyProgressionConfig(Config);
-                var deerConfig = new RunicDeerConfig(Config);
-                var bearConfig = new RunicBearConfig(Config);
+                var deerConfig = new RunicDeerConfig();
+                var bearConfig = new RunicBearConfig();
                 AbilityEffectEvents.Log = Logger;
                 var effectSettings = new SorceryEffectConfig(Config);
                 var effectRegistry = new SorceryEffectRegistry();
@@ -158,7 +158,7 @@ namespace ReddeqsUtilitySorcery
                 progressionDebug = gameObject.AddComponent<ProgressionDebugNetwork>();
                 progressionDebug.Initialize(config, progressionService, Logger);
                 CommandManager.Instance.AddConsoleCommand(new DebugSkillCommand(skills, Logger, progression, progressionService,
-                    () => config.EnableDebugCommands.Value, upgrades));
+                    () => config.DebugMode.Value, upgrades));
 
                 // Headless servers register content/hooks, but never initialize local input.
                 if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null
@@ -201,8 +201,6 @@ namespace ReddeqsUtilitySorcery
                     if (sorceryUI) sorceryUI.RefreshConfiguration();
                     if (changed.Any(key => key.Section == SorceryConfigSections.SorcerersMarkVisual)) markVisualAssets.ApplyConfiguration();
                     if (changed.Any(key => key.Section == SorceryConfigSections.Food)) earlyItems.ApplyConfiguration();
-                    if (changed.Any(key => key.Section == SorceryConfigSections.RunicDeer)) runicDeer?.ApplyConfiguration();
-                    if (changed.Any(key => key.Section == SorceryConfigSections.RunicBear)) runicBear?.ApplyConfiguration();
                 });
                 CommandManager.Instance.AddConsoleCommand(new ConfigReloadCommand(configReload, deerDebug, bearDebug, progressionService));
                 CommandManager.Instance.AddConsoleCommand(new CreatureDumpCommand(Logger));

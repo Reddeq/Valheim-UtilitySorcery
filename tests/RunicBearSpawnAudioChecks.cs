@@ -121,14 +121,15 @@ internal static class RunicBearSpawnAudioChecks
         var fallback = RunicBearAmbient.CreateSamples();
         check(fallback.All(v => float.IsFinite(v) && Math.Abs(v) < 0.5) && Math.Abs(fallback[0] - fallback[^1]) < 0.02,
             "bear audio: emergency procedural fallback stays quiet, finite and seamless");
-        var file = new ConfigFile(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".cfg"), false) { SaveOnConfigSet = false };
-        var config = new RunicBearConfig(file);
-        check(config.SpawnChance.Value == 25 && config.AmbientSoundEnabled.Value && config.AmbientSoundDistance.Value == 30
-            && config.AmbientSoundVolume.Value == 0.35f && config.RingSoundVolume.Value == 0.4f, "bear config: requested defaults are registered");
-        foreach (var entry in new ConfigEntryBase[] { config.AmbientSoundEnabled, config.AmbientSoundDistance, config.AmbientSoundVolume, config.RingSoundVolume })
-            check(entry.Definition.Section == SorceryConfigSections.RunicBearVisual && entry.Description.Tags.Length == 0
-                && ConfigReloadValidation.Timing(entry.Definition) == ConfigApplyTiming.Immediate, "bear config: local audio applies immediately: " + entry.Definition.Key);
-        var parsed = ConfigReloadValidation.Parse("[RunicBearVisual]\nAmbientSoundDistance = 18\nAmbientSoundVolume = 0.2\nRingSoundVolume = 0.1", file, _ => true);
-        check(parsed.Count == 3 && (float)parsed[config.AmbientSoundVolume.Definition] == 0.2f, "bear config: actual hot reload preflight accepts audio settings");
+        var config = new RunicBearConfig();
+        check(config.SpawnChance == 25 && config.AmbientSoundEnabled && config.AmbientSoundDistance == 30
+            && config.AmbientSoundVolume == 0.35f && config.RingSoundVolume == 0.4f, "bear internal defaults preserved");
+        check(config.ValidAttack && config.SlowPercent == 90 && config.Damage == 35 && config.Count == 6,
+            "bear authored combat settings remain valid");
+        var deer = new RunicDeerConfig();
+        check(deer.Enabled && deer.SpawnChance == 5 && deer.SpawnInterval == 600 && deer.MaxSpawned == 2
+            && deer.GroupSize == 1 && deer.ShiftDistance == 10 && deer.MeleeCooldown == 5
+            && deer.ParticleIntensity == 1 && deer.SoundDistance == 25 && deer.SoundVolume == 0.35f,
+            "deer internal defaults preserved");
     }
 }

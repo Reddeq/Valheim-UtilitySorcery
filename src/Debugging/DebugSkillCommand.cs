@@ -40,6 +40,9 @@ namespace ReddeqsUtilitySorcery.Debugging
                 return;
             }
 
+            // DebugMode is server-synced; local ownership alone is not admin permission.
+            if (!service.CanDebug(player)) return;
+
             if (args.Length == 2 && args[0] == "fragments" && long.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out var fragments))
             {
                 logger.LogInfo("[DEBUG] Test fragments granted=" + (upgrades?.GrantDebugFragments(player, fragments) == true));

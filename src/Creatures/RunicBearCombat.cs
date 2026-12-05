@@ -58,7 +58,7 @@ namespace ReddeqsUtilitySorcery.Creatures
             {
                 // Unloading/saving never resumes an unfinished damaging volley.
                 view.GetZDO().Set(SorceryZdoKeys.RunicBear.RingState, Array.Empty<byte>());
-                SetCooldown(Now + RunicBearContent.Current.Config.Cooldown.Value);
+                SetCooldown(Now + RunicBearContent.Current.Config.Cooldown);
             }
             else Receive(lastOwner, new ZPackage(bytes));
         }
@@ -74,7 +74,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                 ring = null; GetComponent<RunicBearPresentation>()?.ClearRing(); lastOwner = owner;
                 seenId = 0; seenRevision = -1;
                 awaitingSlam = false;
-                if (view.IsOwner()) { view.GetZDO().Set(SorceryZdoKeys.RunicBear.RingState, Array.Empty<byte>()); SetCooldown(Now + content.Config.Cooldown.Value); }
+                if (view.IsOwner()) { view.GetZDO().Set(SorceryZdoKeys.RunicBear.RingState, Array.Empty<byte>()); SetCooldown(Now + content.Config.Cooldown); }
             }
             if (!view.IsOwner())
             {
@@ -98,7 +98,7 @@ namespace ReddeqsUtilitySorcery.Creatures
             if (bear.IsDead()) { Cancel("death"); return; }
             if (ring != null && ring.Phase != 0)
             {
-                if (!content.Config.StoneRingEnabled.Value || bear.IsStaggering() || !isActiveAndEnabled) { Cancel("disabled/stagger"); return; }
+                if (!content.Config.StoneRingEnabled || bear.IsStaggering() || !isActiveAndEnabled) { Cancel("disabled/stagger"); return; }
                 ai.StopMoving(); bear.SetMoveDir(Vector3.zero); bear.SetVelocity(Vector3.zero);
                 var targetZdo = ZDOMan.instance.GetZDO(ring.Target);
                 var targetObject = ZNetScene.instance.FindInstance(ring.Target);
@@ -120,7 +120,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                 Fly(); return;
             }
             if (Time.time < nextCheck) return; nextCheck = Time.time + 0.25f;
-            if (!content.Config.StoneRingEnabled.Value || !content.Config.ValidAttack || ai.IsSleeping() || !ai.IsAlerted()
+            if (!content.Config.StoneRingEnabled || !content.Config.ValidAttack || ai.IsSleeping() || !ai.IsAlerted()
                 || bear.InAttack() || bear.IsStaggering() || bear.IsTeleporting()) return;
             var ready = view.GetZDO().GetLong(SorceryZdoKeys.RunicBear.Cooldown, 0) / (double)TimeSpan.TicksPerSecond;
             if (Now < ready) return;
@@ -128,7 +128,7 @@ namespace ReddeqsUtilitySorcery.Creatures
             var target = ai.GetTargetCreature() as Player;
             if (!target || target.IsDead() || target.IsTeleporting() || !ai.CanSenseTarget(target)) return;
             var distance = Vector3.Distance(bear.transform.position, target.transform.position);
-            if (distance < content.Config.MinDistance.Value || distance > content.Config.MaxDistance.Value) return;
+            if (distance < content.Config.MinDistance || distance > content.Config.MaxDistance) return;
             Begin(target, distance);
         }
         private bool PeerPresent(long peer) => peer == ZNet.GetUID() || ZNet.instance.GetPeer(peer) != null
@@ -140,21 +140,21 @@ namespace ReddeqsUtilitySorcery.Creatures
             var targetView = target.GetComponent<ZNetView>(); if (!targetView || !targetView.IsValid()) return;
             var center = target.GetCenterPoint();
             var positions = new List<Vector3>(); var rotation = UnityEngine.Random.Range(0f, 360f);
-            for (var i = 0; i < c.Count.Value; i++)
+            for (var i = 0; i < c.Count; i++)
             for (var attempt = 0; attempt < 3; attempt++)
             {
-                var candidate = StoneRingRules.Candidate(center, i, c.Count.Value, c.Radius.Value * (1 - attempt * 0.15f), rotation);
+                var candidate = StoneRingRules.Candidate(center, i, c.Count, c.Radius * (1 - attempt * 0.15f), rotation);
                 candidate.y += UnityEngine.Random.Range(-0.15f, 0.15f) + attempt * 0.25f;
                 if (!ZNetScene.instance.IsAreaReady(candidate) || Physics.CheckSphere(candidate, StoneRingRules.StoneRadius, Geometry, QueryTriggerInteraction.Ignore)
                     || Physics.Linecast(center, candidate, Geometry, QueryTriggerInteraction.Ignore)) continue;
                 positions.Add(candidate); break;
             }
-            if (positions.Count == 0) { SetCooldown(Now + c.Cooldown.Value); RunicBearContent.Current.Trace("cancel: no stone clearance"); return; }
+            if (positions.Count == 0) { SetCooldown(Now + c.Cooldown); RunicBearContent.Current.Trace("cancel: no stone clearance"); return; }
             ring = new StoneRingState { Id = ZNet.instance.GetTime().Ticks, Owner = ZNet.GetUID(), Target = targetView.GetZDO().m_uid,
-                Phase = 1, Center = center, Starts = positions.ToArray(), Ends = new Vector3[positions.Count], Speed = c.Speed.Value, Damage = c.Damage.Value,
-                CastTime = c.CastTime.Value, Lifetime = c.MaxFlightTime.Value, Began = Now,
-                SlowPercent = c.SlowEnabled.Value && RunicBearConfig.Finite(c.SlowPercent.Value) ? c.SlowPercent.Value : 0,
-                SlowVfx = c.SlowVFXEnabled.Value };
+                Phase = 1, Center = center, Starts = positions.ToArray(), Ends = new Vector3[positions.Count], Speed = c.Speed, Damage = c.Damage,
+                CastTime = c.CastTime, Lifetime = c.MaxFlightTime, Began = Now,
+                SlowPercent = c.SlowEnabled && RunicBearConfig.Finite(c.SlowPercent) ? c.SlowPercent : 0,
+                SlowVfx = c.SlowVFXEnabled };
             launchLogged = false;
             awaitingSlam = false;
             ai.StopMoving(); bear.SetMoveDir(Vector3.zero); bear.SetVelocity(Vector3.zero);
@@ -303,7 +303,7 @@ namespace ReddeqsUtilitySorcery.Creatures
             if (ring == null || ring.Phase == 0) return;
             if (view && view.IsValid() && view.IsOwner())
             {
-                ring.Phase = 0; SetCooldown(Now + RunicBearContent.Current.Config.Cooldown.Value); Publish();
+                ring.Phase = 0; SetCooldown(Now + RunicBearContent.Current.Config.Cooldown); Publish();
                 // Completed state is delivered by RPC, but is not an active attack in saved ZDOs.
                 view.GetZDO().Set(SorceryZdoKeys.RunicBear.RingState, Array.Empty<byte>());
                 RunicBearContent.Current.Trace($"cancel/end {ring.Id}: {reason}; hitPlayers={ring.HitPlayers.Count}; rawTotalRequested={ring.HitPlayers.Count * ring.Damage}");

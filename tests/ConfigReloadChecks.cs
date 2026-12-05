@@ -43,28 +43,9 @@ internal static class ConfigReloadChecks
             check(obsolete.Count == 0, "obsolete config entries retain compatibility");
             check(ConfigReloadValidation.Timing(balance.Definition) == ConfigApplyTiming.NextAction, "Shift balance applies on next cast");
             check(ConfigReloadValidation.Timing(count.Definition) == ConfigApplyTiming.Restart, "debug ability registration requires restart");
-            check(ConfigReloadValidation.Timing(new ConfigDefinition("RunicDeer", "SpawnChance")) == ConfigApplyTiming.Immediate, "RunicDeer spawn settings refresh without a second watcher");
-            check(ConfigReloadValidation.Timing(new ConfigDefinition("RunicBear", "StoneRingDamage")) == ConfigApplyTiming.NextAction, "bear balance is snapshotted per cast through the existing reload service");
-            check(ConfigReloadValidation.Timing(new ConfigDefinition("RunicBear", "StoneRingSlowEnabled")) == ConfigApplyTiming.Immediate, "bindings can be disabled during an active volley");
-            check(ConfigReloadValidation.Timing(new ConfigDefinition("RunicBear", "StoneRingSlowPercent")) == ConfigApplyTiming.NextAction, "binding percentage is snapshotted for the next cast");
-            file.Bind("RunicBear", "StoneRingSlowPercent", 90f, new ConfigDescription("", new AcceptableValueRange<float>(0, 99)));
-            foreach (var invalid in new[] { "-1", "100", "NaN", "Infinity" })
-            {
-                var failed = false;
-                try { ConfigReloadValidation.Parse("[RunicBear]\nStoneRingSlowPercent = " + invalid, file, _ => true); }
-                catch (InvalidDataException) { failed = true; }
-                check(failed, "invalid binding percentage is rejected before reload: " + invalid);
-            }
-            file.Bind("RunicBear", "StoneRingMinDistance", 5f);
-            file.Bind("RunicBear", "StoneRingMaxDistance", 20f);
-            foreach (var invalid in new[] { "[RunicBear]\nStoneRingMaxDistance = 5", "[RunicBear]\nStoneRingMinDistance = 25" })
-            {
-                var failed = false;
-                try { ConfigReloadValidation.Parse(invalid, file, _ => true); }
-                catch (InvalidDataException) { failed = true; }
-                check(failed, "bear minimum and maximum distances are validated together before live reload");
-            }
-            check(ConfigReloadValidation.Timing(new ConfigDefinition("Debug", "EnableCommands")) == ConfigApplyTiming.Immediate, "debug command gate changes live");
+            var oldCreatures = ConfigReloadValidation.Parse("[RunicBear]\nStoneRingDamage = 999\n[RunicDeer]\nSpawnChance = 100", file, _ => true);
+            check(oldCreatures.Count == 0, "obsolete runic creature settings are ignored");
+            check(ConfigReloadValidation.Timing(new ConfigDefinition("Progression", "DebugMode")) == ConfigApplyTiming.Immediate, "debug command gate changes live");
             File.WriteAllText(path, "[Shift]\nProbeDepth = 16\n");
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {

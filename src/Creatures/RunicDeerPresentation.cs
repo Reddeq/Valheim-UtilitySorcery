@@ -41,11 +41,11 @@ namespace ReddeqsUtilitySorcery.Creatures
             audioSource = gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false; audioSource.loop = true; audioSource.spatialBlend = 1;
             audioSource.dopplerLevel = 0; audioSource.rolloffMode = AudioRolloffMode.Linear;
-            audioSource.minDistance = 1; audioSource.maxDistance = content.Config.SoundDistance.Value;
-            audioSource.volume = content.Config.SoundVolume.Value;
+            audioSource.minDistance = 1; audioSource.maxDistance = content.Config.SoundDistance;
+            audioSource.volume = content.Config.SoundVolume;
             audioSource.clip = clip;
             audioSource.Play();
-            try { SoundRequested?.Invoke(SorceryAudioIds.RunicDeerAmbient, transform.position, content.Config.SoundDistance.Value); }
+            try { SoundRequested?.Invoke(SorceryAudioIds.RunicDeerAmbient, transform.position, content.Config.SoundDistance); }
             catch (Exception error) { content.Log.LogWarning("Runic Deer audio subscriber failed: " + error.Message); }
         }
         private void Update()
@@ -55,7 +55,7 @@ namespace ReddeqsUtilitySorcery.Creatures
             if (content.Particles != null && Time.time >= nextParticles)
             {
                 nextParticles = Time.time + 0.2f;
-                var intensity = content.Config.ParticleIntensity.Value;
+                var intensity = content.Config.ParticleIntensity;
                 if (content.Particles.RandomFloat() < intensity * 0.4f)
                 {
                     SorceryParticles.Emit(particles, deer.GetCenterPoint() + content.Particles.RandomDirection() * deer.GetRadius(),
@@ -67,8 +67,8 @@ namespace ReddeqsUtilitySorcery.Creatures
             }
             if (audioSource)
             {
-                audioSource.maxDistance = content.Config.SoundDistance.Value;
-                audioSource.volume = content.Config.SoundVolume.Value;
+                audioSource.maxDistance = content.Config.SoundDistance;
+                audioSource.volume = content.Config.SoundVolume;
             }
         }
         private void ReceiveShift(long sender, Vector3 origin, Vector3 destination)

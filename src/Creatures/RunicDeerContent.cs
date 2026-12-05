@@ -47,8 +47,8 @@ namespace ReddeqsUtilitySorcery.Creatures
                 if (!antler || !PrefabManager.Instance.GetPrefab("Deer")) return;
                 var creatureConfig = new CreatureConfig { Name = SorceryLocalizationKeys.Creatures.RunicDeerName };
                 creatureConfig.AddSpawnConfig(new SpawnConfig { Name = SorceryPrefabIds.Creatures.RunicDeer, Biome = Heightmap.Biome.BlackForest | Heightmap.Biome.Meadows,
-                    WorldSpawnEnabled = Config.Enabled.Value, SpawnChance = Config.SpawnChance.Value, SpawnInterval = Config.SpawnInterval.Value,
-                    MaxSpawned = Config.MaxSpawned.Value, MinGroupSize = 1, MaxGroupSize = Config.GroupSize.Value,
+                    WorldSpawnEnabled = Config.Enabled, SpawnChance = Config.SpawnChance, SpawnInterval = Config.SpawnInterval,
+                    MaxSpawned = Config.MaxSpawned, MinGroupSize = 1, MaxGroupSize = Config.GroupSize,
                     MinLevel = 1, MaxLevel = 1, HuntPlayer = false, MinAltitude = 0.5f, MaxTilt = 35 });
                 var creature = new CustomCreature(SorceryPrefabIds.Creatures.RunicDeer, "Deer", creatureConfig);
                 // Jotunn's cloning constructor replaces CreatureConfig.Name with the prefab ID.
@@ -72,9 +72,9 @@ namespace ReddeqsUtilitySorcery.Creatures
             if (Creature == null) return;
             foreach (var spawn in Creature.Spawns)
             {
-                spawn.m_enabled = Config.Enabled.Value; spawn.m_spawnChance = Config.SpawnChance.Value;
-                spawn.m_spawnInterval = Config.SpawnInterval.Value; spawn.m_maxSpawned = Config.MaxSpawned.Value;
-                spawn.m_groupSizeMax = Config.GroupSize.Value;
+                spawn.m_enabled = Config.Enabled; spawn.m_spawnChance = Config.SpawnChance;
+                spawn.m_spawnInterval = Config.SpawnInterval; spawn.m_maxSpawned = Config.MaxSpawned;
+                spawn.m_groupSizeMax = Config.GroupSize;
             }
         }
         public void Dispose()

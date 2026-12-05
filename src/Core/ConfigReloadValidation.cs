@@ -19,8 +19,6 @@ namespace ReddeqsUtilitySorcery.Core
                 || definition.Section==SorceryConfigSections.QuickThrow&&definition.Key!="Enabled"&&definition.Key!="EnableVfx"
                 || definition.Section == SorceryConfigSections.Impulse
                 || definition.Section == SorceryConfigSections.Shift || definition.Section == SorceryConfigSections.Vfx || definition.Section == SorceryConfigSections.Audio
-                || definition.Section == SorceryConfigSections.RunicBear && definition.Key != "PassiveVfxEnabled"
-                    && definition.Key != "StoneRingSlowEnabled" && definition.Key != "StoneRingSlowVfxEnabled"
                 || definition.Section == SorceryConfigSections.MarkAbilityReaction && (definition.Key == "InstantDuration"
                 || definition.Key == "ActiveColor")) return ConfigApplyTiming.NextAction;
             return ConfigApplyTiming.Immediate;
@@ -69,14 +67,6 @@ namespace ReddeqsUtilitySorcery.Core
                     if (!Valid(entry, value)) throw new InvalidDataException("Invalid/out-of-range setting: " + definition);
                     result.Add(definition, value);
                 }
-            }
-            var minKey = new ConfigDefinition(SorceryConfigSections.RunicBear, "StoneRingMinDistance");
-            var maxKey = new ConfigDefinition(SorceryConfigSections.RunicBear, "StoneRingMaxDistance");
-            if (file.ContainsKey(minKey) && file.ContainsKey(maxKey))
-            {
-                var min = (float)(result.TryGetValue(minKey, out var minValue) ? minValue : file[minKey].BoxedValue);
-                var max = (float)(result.TryGetValue(maxKey, out var maxValue) ? maxValue : file[maxKey].BoxedValue);
-                if (max <= min) throw new InvalidDataException("RunicBear StoneRingMaxDistance must exceed StoneRingMinDistance.");
             }
             return result;
         }

@@ -42,14 +42,14 @@ namespace ReddeqsUtilitySorcery.Creatures
         internal static GameObject SelectPrefab(GameObject original, SpawnSystem system, SpawnSystem.SpawnData row, Vector3 point, bool events)
         {
             var content = RunicBearContent.Current;
-            if (content?.Creature == null || !content.Config.Enabled.Value || content.Config.SpawnChance.Value <= 0 || row == null || original != row.m_prefab
+            if (content?.Creature == null || !content.Config.Enabled || content.Config.SpawnChance <= 0 || row == null || original != row.m_prefab
                 || !Eligible(system, row, events)) return original;
             var view = system.GetComponent<ZNetView>();
             // Natural spawning runs on the zone owner (often a remote client, not the
             // dedicated server). Observers only instantiate the replicated chosen prefab.
             if (!view || !view.IsValid() || !view.IsOwner() || WorldGenerator.instance == null
                 || WorldGenerator.instance.GetBiome(point) != Heightmap.Biome.BlackForest) return original;
-            return Roll(content.Config.SpawnChance.Value, UnityEngine.Random.value * 100f) ? content.Creature.Prefab : original;
+            return Roll(content.Config.SpawnChance, UnityEngine.Random.value * 100f) ? content.Creature.Prefab : original;
         }
         internal static int Count(GameObject prefab, List<ZDO> zdos, bool eventOnly,
             SpawnSystem system, List<SpawnSystem.SpawnData> rows, bool events, string salt)

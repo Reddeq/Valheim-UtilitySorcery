@@ -11,7 +11,6 @@ namespace ReddeqsUtilitySorcery.Core
         public ConfigEntry<KeyboardShortcut> SwitchAbility { get; }
         public ConfigEntry<bool> EnableGamepadGestures { get; }
         public ConfigEntry<int> DebugAbilityCount { get; }
-        public ConfigEntry<bool> EnableDebugCommands { get; }
 
         public ConfigEntry<bool> ShiftVfxEnabled { get; }
         public ConfigEntry<bool> UseLegacyShiftEffects { get; }
@@ -39,7 +38,7 @@ namespace ReddeqsUtilitySorcery.Core
         public ModConfig(ConfigFile config)
         {
             DebugMode = config.Bind(SorceryConfigSections.Progression, "DebugMode", false,
-                new ConfigDescription("Allow seated trance access for everyone and progression tools for administrators. Does not grant progress automatically.",
+                new ConfigDescription("Allow seated trance access for everyone and progression tools and rus_debug commands for administrators. Does not grant progress automatically.",
                     null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
             AwakeningDelaySeconds = ConfigBindings.Server(config, SorceryConfigSections.Progression,
                 "AwakeningDelaySeconds", 300f, new ConfigDescription("Active play seconds before a private awakening encounter can begin.",
@@ -74,8 +73,6 @@ namespace ReddeqsUtilitySorcery.Core
             DebugAbilityCount = config.Bind(SorceryConfigSections.Debug, "AbilityCount", 0,
                 new ConfigDescription("Test-only abilities: 0 = none, 1 = successful no-op, 2 = add rejected no-op. Restart required.",
                     new AcceptableValueRange<int>(0, 2)));
-            EnableDebugCommands = config.Bind(SorceryConfigSections.Debug, "EnableCommands", false,
-                "Enable the rus_debug console command. Debug-only; applies immediately.");
         }
     }
 }

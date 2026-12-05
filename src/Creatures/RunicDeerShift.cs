@@ -31,7 +31,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                 || !body || !sync || lastFrame == Time.frameCount || Time.time < nextTechnical
                 || ordinaryPlayerMelee && Time.time < nextMelee) return false;
             lastFrame = Time.frameCount; nextTechnical = Time.time + 0.2f;
-            if (!RunicDeerDestination.Find(deer, transform.position, threat, content.Config.ShiftDistance.Value, out var destination)) return false;
+            if (!RunicDeerDestination.Find(deer, transform.position, threat, content.Config.ShiftDistance, out var destination)) return false;
             var origin = transform.position;
             var previousVelocity = body.linearVelocity;
             var previousAngularVelocity = body.angularVelocity;
@@ -55,7 +55,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                 catch (Exception rollbackError) { content.Log.LogError("Runic Deer movement rollback sync failed: " + rollbackError); }
                 return false;
             }
-            if (ordinaryPlayerMelee) nextMelee = Time.time + content.Config.MeleeCooldown.Value;
+            if (ordinaryPlayerMelee) nextMelee = Time.time + content.Config.MeleeCooldown;
             nextFlee = Time.time + 8f;
             if (ai) ai.Alert();
             try { view.InvokeRPC(ZNetView.Everybody, SorceryRpcIds.RunicDeer.Shift, origin, destination); }
