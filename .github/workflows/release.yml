@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Dry run: build and validate only; never publish'
+        description: 'Dry run: validate selected package only; never publish'
         type: boolean
         default: true
       confirm_version:
@@ -203,6 +203,7 @@ jobs:
 
   preflight:
     needs: [gate, prepare]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.prepare.result == 'success' }}
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -271,7 +272,7 @@ jobs:
 
   github_release:
     needs: [gate, prepare, preflight]
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.gate.outputs.live == 'true' && inputs.github_release }}
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.prepare.result == 'success' && needs.preflight.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.gate.outputs.live == 'true' && inputs.github_release }}
     runs-on: windows-2022
     permissions:
       contents: write
@@ -312,7 +313,7 @@ jobs:
   mod_stores:
     name: Publish to ${{ matrix.target }}
     needs: [gate, prepare, preflight]
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.gate.outputs.live == 'true' && (inputs.thunderstore || inputs.hexium) }}
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.prepare.result == 'success' && needs.preflight.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.gate.outputs.live == 'true' && (inputs.thunderstore || inputs.hexium) }}
     runs-on: windows-2022
     strategy:
       fail-fast: false
@@ -383,7 +384,7 @@ jobs:
 
   nexus:
     needs: [gate, prepare, preflight]
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.gate.outputs.live == 'true' && inputs.nexus }}
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.prepare.result == 'success' && needs.preflight.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.gate.outputs.live == 'true' && inputs.nexus }}
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
