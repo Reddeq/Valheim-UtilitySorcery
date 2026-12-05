@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection.Emit;
 using HarmonyLib;
@@ -16,13 +17,18 @@ namespace ReddeqsUtilitySorcery.Input
         [HarmonyPriority(Priority.Last)]
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
-            var down = AccessTools.Method(typeof(ZInput), nameof(ZInput.GetButtonDown));
-            var held = AccessTools.Method(typeof(ZInput), nameof(ZInput.GetButton));
+            // Exact typed delegates resolve the same native overload without
+            // initializing Harmony's runtime reflection helpers in FrameworkChecks.
+            var down = ((Func<string, bool>)ZInput.GetButtonDown).Method;
+            var held = ((Func<string, bool>)ZInput.GetButton).Method;
+            var readDown = ((Func<string, bool>)ReadDown).Method;
+            var readHeld = ((Func<string, bool>)ReadHeld).Method;
             var list = new List<CodeInstruction>(instructions);
             var sites = new List<int>(4);
             for (var i = 1; i < list.Count; i++)
                 if (list[i - 1].opcode == OpCodes.Ldstr && list[i - 1].operand is string name
-                    && (name == Use || name == JoyUse) && (list[i].Calls(down) || list[i].Calls(held)))
+                    && (name == Use || name == JoyUse) && list[i].opcode == OpCodes.Call
+                    && (Equals(list[i].operand, down) || Equals(list[i].operand, held)))
                     sites.Add(i);
 
             // Validate before touching any instruction: another transpiler may have
@@ -34,8 +40,7 @@ namespace ReddeqsUtilitySorcery.Input
             }
             foreach (var i in sites)
             {
-                list[i].operand = AccessTools.Method(typeof(AbilityInteractionInput),
-                    list[i].Calls(down) ? nameof(ReadDown) : nameof(ReadHeld));
+                list[i].operand = Equals(list[i].operand, down) ? readDown : readHeld;
                 list[i].opcode = OpCodes.Call;
             }
             return list;

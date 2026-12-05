@@ -186,8 +186,8 @@ internal static class GamepadAbilityChecks
         var call = System.Reflection.Emit.OpCodes.Call;
         var gamepad = hook.GetMethod("Transpiler", BindingFlags.NonPublic | BindingFlags.Static);
         var interaction = typeof(AbilityInteractionInput).GetMethod("Transpiler", BindingFlags.NonPublic | BindingFlags.Static);
-        var nativeDown = AccessTools.Method(typeof(ZInput), "GetButtonDown", new[] { typeof(string) });
-        var nativeHeld = AccessTools.Method(typeof(ZInput), "GetButton", new[] { typeof(string) });
+        var nativeDown = typeof(ZInput).GetMethod("GetButtonDown", new[] { typeof(string) });
+        var nativeHeld = typeof(ZInput).GetMethod("GetButton", new[] { typeof(string) });
         var foreign = typeof(GamepadAbilityChecks).GetMethod(nameof(ForeignRead), BindingFlags.NonPublic | BindingFlags.Static);
         CodeInstruction[] Pair(string name, MethodInfo reader) => new[] { new CodeInstruction(ldstr, name), new CodeInstruction(call, reader) };
         var radialIl = Pair("JoySit", foreign);
