@@ -19,7 +19,8 @@ namespace ReddeqsUtilitySorcery.UI
         {
             var number = Number(row.Value, CultureInfo.CurrentCulture, row.Unit == AbilityStatUnit.PercentBonus);
             // Rune colors already communicate availability; the numeric value needs no status suffix.
-            return SorceryLocalization.Format(UnitToken(row.Unit), number);
+            var value = SorceryLocalization.Format(UnitToken(row.Unit), number);
+            return string.IsNullOrEmpty(row.ValueFormat) ? value : SorceryLocalization.Format(row.ValueFormat, value);
         }
         internal static string UnitToken(AbilityStatUnit unit)
         {

@@ -25,6 +25,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         private bool stopped, ownsImmunity;
         private float nextPassiveDiagnostic;
         private string lastPassiveDiagnostic;
+        private float nextActiveDiagnostic;
         internal bool ReserveAvailable;
         internal void PublishReserveState(bool selected)
         {
@@ -72,23 +73,39 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             // state on takeover, before vanilla compares its own cached dodge flag.
             if (view.GetZDO().GetLong(SorceryZdoKeys.DefensiveShift.ImmunityUntil, 0) != 0) SetImmunity(false);
             if (QueueTimer(player) - dt <= 0 || !service.Config.ActiveDefensiveShiftEnabled.Value
-                || !service.ModifierEnabled(player, ModifierIds.ActiveDefensiveShift) || SorceryUI.GameplayBlocked
-                || !player.IsOnGround() || player.InAttack() || player.IsEncumbered() || player.InDodge() || player.IsStaggering()) return false;
+                || !service.ModifierEnabled(player, ModifierIds.ActiveDefensiveShift) || SorceryUI.GameplayBlocked) return false;
+            if (!player.IsOnGround() || player.InAttack() || player.IsEncumbered() || player.InDodge() || player.IsStaggering())
+            {
+                DiagnoseActive($"native dodge gate: grounded={player.IsOnGround()}, attack={player.InAttack()}, encumbered={player.IsEncumbered()}, dodge={player.InDodge()}, stagger={player.IsStaggering()}");
+                return false;
+            }
             var values = AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.ActiveDefensiveShift);
             var cost = values.Cost;
             var resource = Concentration.ConcentrationService.Current;
-            if (resource?.CanSpend(player, cost) != true || !resolver.TryResolve(player, QueueDirection(player),
-                    service.Config.ActiveDefensiveShiftDistance.Value, service.Balance.ShiftMaxSlope.Value, out var destination)) return false;
+            if (resource?.CanSpend(player, cost) != true)
+            { DiagnoseActive("insufficient Concentration"); return false; }
+            var hasDestination = resolver.TryResolve(player, QueueDirection(player),
+                service.Config.ActiveDefensiveShiftDistance.Value, service.Balance.ShiftMaxSlope.Value, out var destination);
             var origin = player.transform.position;
+            if (!hasDestination)
+            {
+                // A failed search is not a failed dodge if we can safely phase
+                // in the current position. Never bypass authority or world readiness.
+                if (!CanFlashAt(origin))
+                { DiagnoseActive(resolver.LastFailure); return false; }
+                destination = origin;
+            }
             if (!resource.TrySpend(player, cost)) return false;
-            var moved = false;
+            var activated = false;
             try
             {
-                moved = teleport.Execute(player, origin, destination).Success;
-                if (!moved) { dodge.Cancel(); return false; }
+                // A stationary phase must NOT invoke ShiftTeleport: it would
+                // reset native movement/ground contacts and notify travel listeners.
+                activated = ExecuteDefensiveMovement(hasDestination, teleport, player, origin, destination);
+                if (!activated) { dodge.Cancel(); return false; }
             }
             catch (Exception error) { dodge.Cancel(); service.Log.LogError("Active Defensive Shift execution failed: " + error); return false; }
-            finally { if (!moved) resource.Refund(player, cost); }
+            finally { if (!activated) resource.Refund(player, cost); }
             QueueTimer(player) = 0;
             ClearActions(player);
             dodge.Begin(values.AdditionalInvulnerability);
@@ -97,6 +114,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             service.Effects.EmitDefensive(player, origin, destination, false);
             return true;
         }
+        private bool CanFlashAt(Vector3 origin)
+        {
+            if (!resolver.CanFlashInPlace || !service.Eligible(player)
+                || !view || !view.IsValid() || !view.IsOwner()
+                || !ZNetScene.instance || !ZNetScene.instance.IsAreaReady(origin)) return false;
+            var collider = player.GetCollider();
+            return collider && collider.enabled;
+        }
+
+        internal static bool ExecuteDefensiveMovement(bool hasDestination, ShiftTeleport teleport, Player player, Vector3 origin, Vector3 destination) =>
+            !hasDestination || teleport.Execute(player, origin, destination).Success;
+
         private void SetImmunity(bool value)
         {
             if (!value && player) InvincibleCached(player) = false;
@@ -135,10 +164,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 preview.ApplyModifier(Game.instance.GetDifficultyDamageScalePlayer(player.transform.position) * Game.m_enemyDamageRate);
             if (!DefensiveShiftDamagePolicy.WouldDamage(player, preview))
             { DiagnosePassive("hit is absorbed by native block, shield or resistance"); return false; }
-            if (!resolver.TryEscape(player, hit, service.Config, service.Balance.ShiftMaxSlope.Value, out var destination))
-            { DiagnosePassive("no safe supported escape destination/path"); return false; }
+            var hasDestination = resolver.TryEscape(player, hit, service.Config, service.Balance.ShiftMaxSlope.Value, out var destination);
             var origin = player.transform.position;
-            try { if (!teleport.Execute(player, origin, destination).Success) return false; }
+            if (!hasDestination)
+            {
+                if (!CanFlashAt(origin))
+                { DiagnosePassive("no safe supported escape destination/path: " + resolver.LastFailure); return false; }
+                destination = origin;
+            }
+            // Both escape and stationary phase consume the very same passive
+            // cooldown and cancel only this incoming hit. Never start the active
+            // dodge clock or grant an extra immunity window here.
+            try { if (!ExecuteDefensiveMovement(hasDestination, teleport, player, origin, destination)) return false; }
             catch (Exception error) { service.Log.LogError("Passive Defensive Shift execution failed: " + error); return false; }
             lastPassiveFrame = Time.frameCount;
             ready = Now + AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.PassiveDefensiveShift).Cooldown;
@@ -154,11 +191,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         private void AwardShiftExperience()
         {
             // Defensive activations bypass AbilityController; use ordinary Shift's XP setting
-            // only after teleport success and after committing the activation guards.
+            // only after successful movement or stationary phase and committing activation guards.
             var gain = service.Balance.ShiftSkillGain.Value;
             if (gain > 0f && !service.Skills.AddExperience(player, AbilityIds.Shift, gain))
                 service.Log.LogWarning("Successful defensive Shift could not award native skill XP.");
         }
+        private void DiagnoseActive(string reason)
+        {
+            if ((!service.Balance.DebugMode.Value && !service.Balance.EnableDebugLogging.Value)
+                || Time.unscaledTime < nextActiveDiagnostic) return;
+            nextActiveDiagnostic = Time.unscaledTime + 1f;
+            service.Log.LogInfo("[Defensive Shift] Active skipped: " + reason);
+        }
+
         private void DiagnosePassive(string reason)
         {
             if (!service.Balance.DebugMode.Value && !service.Balance.EnableDebugLogging.Value

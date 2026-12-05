@@ -43,10 +43,20 @@ namespace ReddeqsUtilitySorcery.Equipment
             return Load(SorceryAssets.Textures.SorcerersMarkRune);
         }
 
-        private Texture2D Load(string resource)
+        internal Texture2D ResolveModifier(string id)
         {
+            if (string.IsNullOrEmpty(id)) return null;
+            var group = id == ModifierIds.AirShift || id == ModifierIds.OffensiveShift || id == ModifierIds.ActiveDefensiveShift
+                || id == ModifierIds.PassiveDefensiveShift ? "shift" : "telekinesis";
+            return Load("ReddeqsUtilitySorcery.Trance.modifiers." + group + "." + SorceryAssets.ModifierTextureFile(id), outlined: true);
+        }
+
+        private Texture2D Load(string resource, bool outlined = false)
+        {
+            // Keep the world-space high-contrast version separate from original assets.
             // Cache failures too, so a missing optional PNG never logs/reloads every refresh.
-            if (textures.TryGetValue(resource, out var cached)) return cached;
+            var key = outlined ? resource + "#mark-context" : resource;
+            if (textures.TryGetValue(key, out var cached)) return cached;
             Texture2D texture = null;
             try
             {
@@ -60,8 +70,19 @@ namespace ReddeqsUtilitySorcery.Equipment
                         {
                             name = resource, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
                         };
-                        if (!ImageConversion.LoadImage(texture, buffer.ToArray(), true))
+                        // Only the active Telekinesis rune needs a readable alpha mask
+                        // for the three source threads. Other textures retain their old policy.
+                        var readable = outlined || resource == SorceryAssets.Textures.TelekinesisRune;
+                        if (!ImageConversion.LoadImage(texture, buffer.ToArray(), !readable))
                             throw new InvalidOperationException("Embedded PNG could not be decoded.");
+                        if (outlined)
+                        {
+                            var width = texture.width;
+                            var height = texture.height;
+                            texture.SetPixels32(MarkContextOutline.Build(texture.GetPixels32(), width, height,
+                                Math.Max(1, (int)Math.Round(Math.Min(width, height) * .025))));
+                            texture.Apply(false, true);
+                        }
                     }
                 }
             }
@@ -71,7 +92,7 @@ namespace ReddeqsUtilitySorcery.Equipment
                 texture = null;
                 logger.LogWarning("Mark rune unavailable: " + resource + "; no substitute rune displayed. " + exception);
             }
-            textures.Add(resource, texture);
+            textures.Add(key, texture);
             return texture;
         }
 

@@ -29,6 +29,14 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--creature-dump")
+        { CreatureDumpChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--contextual-mark")
+        { ContextualMarkChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--gamepad")
+        { GamepadAbilityChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--anomalies")
+        { AnomalyChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--trance-fragments")
         { TranceInfoPanelChecks.Fragments(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--trance-ui")
@@ -110,6 +118,7 @@ internal static class Program
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
+        GamepadAbilityChecks.Run(Check);
         ConcentrationChecks.Run(Check);
         ZeroLevelProgressionChecks.Run(Check);
         VerticalShiftChecks.Run(Check);
@@ -151,6 +160,8 @@ internal static class Program
         TelekinesisSfxChecks.Run(Check);
         EffectsChecks.Run(Check);
         ShockwaveChecks.Run(Check);
+        ContextualMarkChecks.Run(Check);
+        CreatureDumpChecks.Run(Check);
         MarkReactionChecks.Run(Check);
         SorceryVisualChecks.Run(Check);
         TelekinesisChecks.Run(Check);

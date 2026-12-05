@@ -13,6 +13,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
         // paid for by ShiftTeleport before the owning client reports it.
         internal const float ReplicationTolerance=8f, MaximumShift=13f;
         private Vector3 offset,lastShiftDestination;
+        private Vector3 repulsionInitialOffset, repulsionLastPoint;
+        private float repulsionTravel;
         private float expires;
         internal bool Bound {get;private set;}
         internal int Shifts {get;private set;}
@@ -24,6 +26,23 @@ namespace ReddeqsUtilitySorcery.Anomalies
             return true;
         }
         internal Vector3 Position(Vector3 player)=>player+offset;
+        internal void BeginRepulsion(Vector3 replicated)
+        {
+            repulsionInitialOffset = offset;
+            repulsionLastPoint = replicated;
+            repulsionTravel = 0f;
+        }
+        internal Vector3 RepulsionPosition(Vector3 replicated)
+        {
+            // Shift reports can be chained before ZDO replication catches up. Don't
+            // let that unverified displacement move a zone shared with other players.
+            repulsionTravel += Vector3.Distance(replicated, repulsionLastPoint);
+            repulsionLastPoint = replicated;
+            var adjustment = offset - repulsionInitialOffset;
+            var distance = adjustment.magnitude;
+            if (distance > repulsionTravel) adjustment *= repulsionTravel / distance;
+            return replicated + repulsionInitialOffset + adjustment;
+        }
         internal bool Expired(float now)=>Bound && now>=expires;
         internal float Remaining(float now)=>Bound?Mathf.Max(0f,expires-now):Lifetime;
         internal static bool NearReportedPoint(Vector3 replicated,Vector3 reported)=>

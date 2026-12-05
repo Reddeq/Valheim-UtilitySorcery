@@ -25,6 +25,25 @@ namespace ReddeqsUtilitySorcery.Abilities
         private ManualLogSource logger;
         private SorceryPersistence progression;
         private IAbilitySession session;
+        private readonly SorceryActivityTracker contextActivity = new SorceryActivityTracker();
+        private readonly AbilityContextPreviewService contextPreview = new AbilityContextPreviewService();
+        internal void NoteContextActivity() => contextActivity.Touch(Time.unscaledTime);
+        internal bool ContextActivityAvailable(float duration, bool useActivityTimer)
+        {
+            if (!player || player != Player.m_localPlayer || player.IsDead() || !PlayerAuthority.IsWorldReady)
+            { contextActivity.Reset(); contextPreview.Reset(); return false; }
+            var active = contextActivity.IsActive(Time.unscaledTime, duration, session != null, useActivityTimer);
+            var allowed = active && ValidatePlayer().Success && awakening.IsAwakened(player)
+                && Input.SorceryInput.AllowsGameplayInput && Application.isFocused && !player.IsSitting()
+                && !player.InAttack();
+            if (!allowed) contextPreview.Reset();
+            return allowed;
+        }
+        internal AbilityContextPreview PreviewContext()
+        {
+            if (registry == null || string.IsNullOrEmpty(SelectedAbilityId) || !registry.TryGet(SelectedAbilityId, out var ability)) return default;
+            return contextPreview.Resolve(player, ability, session, cooldowns.IsReady(SelectedAbilityId, Time.time));
+        }
         private bool commitOffensiveAim;
         internal bool HasSession => session != null;
         internal IAbilitySession ActiveSession => session;
@@ -178,6 +197,7 @@ namespace ReddeqsUtilitySorcery.Abilities
         {
             var state = ValidatePlayer();
             if (!state.Success) return state;
+            NoteContextActivity();
             if (!progression.Update(player, SorceryProgression.Switch))
                 return AbilityResult.Failed(AbilityFailure.NoAbilitySelected);
             return SelectedAbilityId == null
@@ -185,13 +205,18 @@ namespace ReddeqsUtilitySorcery.Abilities
                 : AbilityResult.Succeeded();
         }
 
-        public AbilityResult UseSelectedAbility()
+        public AbilityResult UseSelectedAbility() => CastSelectedAbility(null);
+
+        internal AbilityResult UseGamepadAbility(bool verticalShift = false) => CastSelectedAbility(verticalShift);
+
+        private AbilityResult CastSelectedAbility(bool? verticalShift)
         {
-            var result = UseSelectedAbilityCore();
+            if (ValidatePlayer().Success) NoteContextActivity();
+            var result = UseSelectedAbilityCore(verticalShift);
             AbilityEffectEvents.Failure(player, SelectedAbilityId, result);
             return result;
         }
-        private AbilityResult UseSelectedAbilityCore()
+        private AbilityResult UseSelectedAbilityCore(bool? verticalShift)
         {
             var state = ValidatePlayer();
             if (!state.Success) return state;
@@ -215,7 +240,10 @@ namespace ReddeqsUtilitySorcery.Abilities
             {
                 if (!cooldowns.IsReady(SelectedAbilityId, Time.time))
                     return AbilityResult.Failed(AbilityFailure.OnCooldown);
-                var context = new AbilityContext(player, skills, ability.Definition.Id) { StartSession = BeginSession, OffensiveAimCommit = commitOffensiveAim };
+                var context = new AbilityContext(player, skills, ability.Definition.Id)
+                {
+                    StartSession = BeginSession, OffensiveAimCommit = commitOffensiveAim, VerticalShiftRequested = verticalShift
+                };
                 var validation = ability.Validate(context);
                 if (!validation.Success) return validation;
                 var settings = ability is IAbilityCastSettings policy ? policy.GetCastSettings(context) : default;
@@ -268,11 +296,14 @@ namespace ReddeqsUtilitySorcery.Abilities
             if (value == null || value.AbilityId != SelectedAbilityId || session != null)
                 throw new InvalidOperationException("Invalid ability session transition.");
             session = value;
+            NoteContextActivity();
         }
 
         private void OnSelectionChanged(Player changed)
         {
-            if (changed == player && session != null && session.AbilityId != SelectedAbilityId) EndSession();
+            if (changed != player) return;
+            contextPreview.Reset();
+            if (session != null && session.AbilityId != SelectedAbilityId) EndSession();
         }
 
         private void FixedUpdate()
@@ -299,6 +330,7 @@ namespace ReddeqsUtilitySorcery.Abilities
         {
             var previous = session;
             session = null;
+            if (previous != null) NoteContextActivity();
             try
             {
                 if (previous is IAbilitySessionEndReason reasonAware) reasonAware.End(interrupted);
@@ -308,7 +340,7 @@ namespace ReddeqsUtilitySorcery.Abilities
             catch (Exception exception) { logger?.LogError("Ability session cleanup failed: " + exception); }
         }
 
-        private void OnDisable() => EndSession();
+        private void OnDisable() { EndSession(); contextActivity.Reset(); contextPreview.Reset(); }
 
         private void OnDestroy()
         {

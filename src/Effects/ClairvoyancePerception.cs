@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using ReddeqsUtilitySorcery.Abilities;
 using ReddeqsUtilitySorcery.Abilities.Clairvoyance;
 using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Progression;
@@ -50,7 +51,8 @@ namespace ReddeqsUtilitySorcery.Effects
         private Player owner;
         private ZNetScene scene;
         private float nextScan, nextResourceRefresh, blend;
-        private bool warnedResources;
+        private bool warnedResources, wasRealSight;
+        private float afterimageUntil, afterimageInitialBlend;
         private Vector3 origin;
 
         private sealed class CreatureVisual
@@ -120,9 +122,34 @@ namespace ReddeqsUtilitySorcery.Effects
                     categoriesDirty = false;
                     nextScan = 0f;
                 }
-                bool active = (ClairvoyanceSession.IsActive(player) || OdinRitual.Preview(player)) && (creatureEnabled.Value || resourceEnabled.Value);
+                bool realSight = ClairvoyanceSession.IsActive(player);
+                bool preview = OdinRitual.Preview(player);
+                bool active = (realSight || preview) && (creatureEnabled.Value || resourceEnabled.Value);
+                float now = Time.unscaledTime;
+                if (active)
+                {
+                    if (realSight && !wasRealSight) nextScan = 0f;
+                    afterimageUntil = 0f;
+                }
+                else if (wasRealSight && !realSight && !preview && blend > 0f
+                    && (creatureEnabled.Value || resourceEnabled.Value)
+                    && persistence.ModifierEnabled(player, AbilityIds.Clairvoyance, ModifierIds.Afterimage))
+                {
+                    afterimageUntil = now + AbilityBalance.AfterimageDuration;
+                    afterimageInitialBlend = blend;
+                }
+                wasRealSight = realSight && active;
+                if (afterimageUntil > 0f && (!persistence.ModifierEnabled(player, AbilityIds.Clairvoyance, ModifierIds.Afterimage)
+                    || !(creatureEnabled.Value || resourceEnabled.Value)))
+                    afterimageUntil = 0f;
                 if (!active && blend <= 0f) return;
-                blend = Mathf.MoveTowards(blend, active ? 1f : 0f, Time.unscaledDeltaTime / FadeSeconds);
+                if (!active && afterimageUntil > 0f)
+                {
+                    blend = AfterimageBlend(afterimageInitialBlend, afterimageUntil - now);
+                    if (blend > 0f) PruneAfterimage(player);
+                }
+                else
+                    blend = Mathf.MoveTowards(blend, active ? 1f : 0f, Time.unscaledDeltaTime / FadeSeconds);
                 if (blend <= 0f) { Reset(); return; }
                 if (!EnsureAssets()) { enabled = false; return; }
                 var main = Utils.GetMainCamera();
@@ -148,6 +175,34 @@ namespace ReddeqsUtilitySorcery.Effects
                 }
             }
             catch (Exception e) { Fail(e); }
+        }
+
+        internal static float AfterimageBlend(float initial, float remaining) =>
+            initial * Mathf.Clamp01(remaining / AbilityBalance.AfterimageFadeDuration);
+
+        // Only existing targets can survive the session; never repopulate these
+        // lists until paid sight or the independent ritual preview scans again.
+        private void PruneAfterimage(Player player)
+        {
+            var position = player.transform.position;
+            removedCreatures.Clear();
+            foreach (var pair in creatures)
+                if (!creatureEnabled.Value || !CreatureEligible(pair.Key, player)
+                    || !InRange(position, pair.Key.transform.position, creatureRadius.Value)
+                    || !ClairvoyanceCategories.Includes(categoryMask, pair.Value.Enemy ? PerceptionCategory.Hostile : PerceptionCategory.Friendly))
+                    removedCreatures.Add(pair.Key);
+            foreach (var character in removedCreatures) creatures.Remove(character);
+            removedResources.Clear();
+            foreach (var pair in resources)
+                if (!resourceEnabled.Value || !ResourceEligible(pair.Key, pair.Value.Pickable)
+                    || !InRange(position, pair.Key.transform.position, resourceRadius.Value)
+                    || !ClairvoyanceCategories.Includes(categoryMask, pair.Value.Category))
+                    removedResources.Add(pair.Key);
+            foreach (var resource in removedResources)
+            {
+                ReturnHalo(resources[resource]);
+                resources.Remove(resource);
+            }
         }
 
         private bool EnsureAssets()
@@ -547,6 +602,7 @@ namespace ReddeqsUtilitySorcery.Effects
             seenCreatures.Clear(); seenResources.Clear(); removedCreatures.Clear(); removedResources.Clear();
             loadedResources.Clear(); resourceTypes.Clear(); owner = null; scene = null;
             nextScan = nextResourceRefresh = blend = nextReport = 0f; categoriesDirty = true;
+            afterimageUntil = afterimageInitialBlend = 0f; wasRealSight = false;
             visibleHalos = fallbackBounds = 0;
         }
         private void ReleaseAssets()

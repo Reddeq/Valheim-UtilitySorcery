@@ -1,5 +1,96 @@
 # Changelog / Изменения
 
+## 0.15.3 — Telekinesis Reimagined
+
+Telekinesis now feels like a living extension of the Sorcerer's Mark, from the rune itself to the object held in its grasp.
+
+- Replaced the thin particle stream with a layered white-blue energy tether. Its flexible, inertial curve bends in response to movement and settles with damped waves instead of following a rigid straight line.
+- Added a luminous core, soft halo, intertwined energy strands, traveling light pulses and sparks that flow along the actual curve.
+- Added energy bindings around actively held objects: three glowing strands branch from the tether and wind around the target, adapting to its dimensions and rotating with it. Existing surface glow remains independent.
+- Added three animated threads that emerge directly from the visible strokes of the Telekinesis rune, intertwine and merge into the main tether. Their roots follow the Mark's live orientation, scale and movement.
+- Added distinct visual transitions for grabbing, releasing, throwing and transferring an object to Suspension. Quick Throw retains its existing preparation and projectile trail.
+- Added client-local `TelekinesisTetherWidth` and `TelekinesisObjectWrapEnabled` settings in `[SorceryEffects]`. The existing `ParticleIntensity` setting also controls the new tether and bindings.
+- Previously introduced but not documented in 0.15.2: improved vertical Telekinesis control with nonlinear sensitivity relative to the capture angle, separate horizontal distance adjustment, bounded range and the actual captured height as the starting point. Throw direction remains tied to the real aim; transferring an actively held object to Suspension no longer requires exact crosshair alignment, but still requires visibility.
+- Added regression checks for tether dynamics, object-wrap geometry and rune attachment, and improved regression coverage for the existing Recall and living-ragdoll attack integrations.
+- Added a GitHub Actions build and release pipeline with validated packages and publication guards, and a development support link in the README.
+
+**Multiplayer:** Update the server and all clients together. The new visual effects are calculated locally using existing telekinesis events; no new network messages are required.
+
+## 0.15.2 — Shift Reliability
+
+- Improved both Defensive Shift modifiers in confined spaces, including dungeons. The destination search now tries shorter distances and alternative directions, with improved floor recognition and clearance checks.
+- If no safe destination exists, Active Defensive Shift now phases in place with a brief spectral flash, retaining its normal Concentration cost and dodge invulnerability window.
+- Passive Defensive Shift can also phase in place to negate the triggering hit. Its existing Concentration reservation and cooldown remain unchanged; no additional invulnerability window is granted.
+- Offensive Shift still prefers a rear landing, but can now use diagonal, side or frontal positions when the preferred route is blocked. Landing distance accounts for actual collider surfaces rather than only their bounding box.
+- Reworked automatic melee attack assistance to track nearby hitboxes at strike height, with a bounded facing correction immediately before the native swing. This reduces misses against large or moving creatures, particularly when approaching from the side.
+- Replaced accumulated root motion with bounded horizontal physics assistance, preserving vertical velocity and collision checks to prevent unintended launches. Pulling stops after the swing resolves; native hit detection, damage and player interruption rules are preserved.
+- Added defensive destination and offensive strike diagnostics for debug logging.
+
+**Multiplayer:** Update the server and all clients together for consistent Shift behavior. Existing network message formats are unchanged.
+
+## 0.15.1 — Anomaly Implosion & Repulsion
+
+- Both hidden and spatial anomalies now repel nearby creatures within 30 metres, even when the anomaly is not visible. The effect also applies to animals and tamed creatures, but bosses retain their normal combat behavior.
+- Reworked spatial anomaly visuals: removed side-to-side rocking and introduced progressively stronger and faster whole-rift pulses, with a restrained final frequency to keep the motion readable.
+- Replaced the abrupt expiry with an implosion: the rift expands, briefly freezes, then collapses to a point as a terrain-following dust shockwave travels inward.
+- Added a louder reversed version of the absorption impact sound, synchronized with the implosion. The original absorption and awakening sounds remain unchanged.
+- Preserved the 60-second binding deadline, reward rules and private anomaly presentation. Creature avoidance is synchronized through server-published anomaly centers and runs on the creature owner.
+
+**Multiplayer:** Update the server and all clients together for consistent creature avoidance and boss immunity.
+
+## 0.15.0 — Living Ragdolls
+
+Push and Pull now physically knock creatures down without killing them.
+
+- Added living ragdolls to Telekinesis Push and Pull. Creatures retain their native health, damage handling and loot while temporarily losing control of their bodies.
+- Added automatic discovery of native ragdolls and procedural physics rigs for creatures without suitable native ragdolls. The development test catalogue registered 115 of 128 candidate prefabs (57 native and 58 procedural), including humanoids, insects, flying creatures, serpents, blobs, Frost Trolls and Gjall. Unsupported creatures use the original force behavior; existing targeting restrictions remain in effect.
+- Added smooth recovery from the physical pose into the creature's normal animated state, with support for equipped weapons and creature-specific visual effects.
+- Added interruption of ongoing attacks and projectile bursts during knockdown and recovery. Already launched projectiles are unaffected.
+- Added owner-authoritative ragdoll physics and server-validated pose synchronization for nearby multiplayer observers.
+- Added bounded physics and network budgets, reusable pose buffers and defensive cleanup on death, unload, ownership changes, configuration changes and world exit.
+- Preserved mass-dependent Concentration costs, travel distances, native stagger feedback and existing immunity rules from 0.14.5.
+
+**Configuration:** The admin-controlled `ExperimentalLivingRagdoll` setting can disable ragdolls and restore the original Push/Pull movement.
+
+**Multiplayer:** Update the server and all clients together. The creature force protocol now includes ragdoll authorization and pose messages.
+
+## 0.14.5 — Contextual Mark & Telekinesis
+
+Cumulative update since 0.14.3, including the creature force balance introduced in 0.14.4.
+
+- Added experimental gamepad support for sorcery, including ability selection, primary/alternate actions and tap/hold gestures.
+- Added contextual feedback to the Sorcerer's Mark: available actions appear around the rune, with primary actions above, alternate actions below and hold actions on the left. Alternate symbols appear only while the corresponding input modifiers are held.
+- Improved contextual icon readability, contrast and fade transitions. Feedback is available by default during eligible gameplay; the optional activity timer remains configurable.
+- Fixed the conflict between Push and Quick Throw: a short release performs Push, while holding the ability key activates Quick Throw without triggering an extra Push on release.
+- Reworked Push and Pull audiovisual feedback, with distinct shockwave profiles, sounds and native stagger feedback.
+- Rebalanced Push and Pull: Concentration costs scale with target mass, capped at 32 and 40 respectively before skill discounts. Heavy creatures can be moved farther than before. Contextual availability now checks the actual mass-dependent cost.
+- Added server and creature-owner mass validation, preserved refunds for rejected casts and excluded training dummies from creature force.
+- Clarified Push and Pull descriptions in English and Russian, including temporary target immunity, configurable shortcuts and a note beside the reference cost explaining its dependence on target mass.
+- Added Afterimage for Clairvoyance: detected objects remain highlighted for 10 seconds after deactivation, then fade. The modifier can be discovered through anomalies.
+- Added the local `us_dump_creatures` console command for exporting creature prefab masses, combat data, theoretical Push/Pull distances and costs to CSV.
+- Updated the mod icon.
+
+**Multiplayer:** Update the server and all clients together. The creature force packet layout changed in 0.14.4.
+
+## 0.14.4 — Creature force balance
+
+- Push and Pull costs now scale with creature Rigidbody mass (up to 32/40 Concentration before skill discounts); heavy creatures travel farther than under the old square-root resistance rule.
+- Contextual Mark availability checks the mass-scaled cost. Server and creature owner verify the mass snapshot; rejected effects refund the original payment.
+- Excluded the two training dummy prefabs. Creature CSV diagnostics now include skill-zero costs.
+
+**Multiplayer:** Update the server and all clients together (creature force packet layout changed).
+
+## 0.14.3 — New Shift FX
+
+- Reworked player Shift visual and sound effects: a spectral silhouette at departure, a violet aura at arrival and a new rustling sound. The original effects can be restored locally with `UseLegacyShiftEffects`.
+- Reworked Offensive Shift: tap the ability key for a normal Shift, or hold it to aim and release to teleport behind a valid target and automatically perform a melee attack with a damage bonus. Releasing without a valid target cancels the cast without consuming Concentration.
+- Added a targeting phantom, aim assistance, a charging sound and a pulsing Sorcerer's Mark during Offensive Shift targeting.
+- Added attack magnetism to help keep moving targets within melee reach during the automatic attack, with a spectral trail during movement.
+- Updated the Offensive Shift description in English and Russian to display the configured ability shortcut.
+- Fixed anomaly position validation and updated regression checks for the current ability balance, Trance and awakening systems.
+
+**Multiplayer:** Update the server and all clients together.
+
 ## 0.14.0 — Awakening
 
 A major rework of Utility Sorcery. Magic is discovered through exploration rather than dreams.

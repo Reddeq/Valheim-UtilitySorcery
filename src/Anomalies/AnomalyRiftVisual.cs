@@ -52,7 +52,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             return t*t*(3f-2f*t);
         }
 
-        internal bool Tick(Vector3 center,float distance,float instability=0f,float drain=0f)
+        internal bool Tick(Vector3 center,float distance,float instability=0f,float drain=0f,
+            float? presentationScale=null,float? animationTime=null)
         {
             if (unavailable) return false;
             var camera = Utils.GetMainCamera();
@@ -61,9 +62,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
             {
                 if (!actor) Build();
                 if (!actor) return false;
-                float t = Time.unscaledTime;
+                float t = animationTime ?? Time.unscaledTime;
+                bool steady = presentationScale.HasValue;
                 float far = DistanceWeight(distance);
-                float breath = .98f+.04f*Mathf.Sin(t*1.65f)+.024f*Mathf.Sin(t*3.17f+.8f);
+                float breath = steady ? 1f : .98f+.04f*Mathf.Sin(t*1.65f)+.024f*Mathf.Sin(t*3.17f+.8f);
                 float surge = Mathf.Max(Surge(t), instability);
                 instability=Mathf.Clamp01(instability); drain=Mathf.Clamp01(drain);
                 // Keep the pivot at the authoritative interaction point.
@@ -79,11 +81,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 // anomaly is drained, displaced and torn by the departure cue.
                 var jitter=new Vector3(Fracture(0f,t*7f,1f),Fracture(.3f,t*6f,4f),
                     Fracture(-.3f,t*8f,8f))*(.24f*instability);
-                actor.transform.position=center+jitter;
-                actor.transform.localScale = new Vector3(scale*(1f-.42f*drain),
-                    scale*(1f-.22f*drain),scale*(1f-.42f*drain));
+                actor.transform.position=steady?center:center+jitter;
+                actor.transform.localScale = steady ? Vector3.one*(scale*Mathf.Max(.001f,presentationScale.Value))
+                    : new Vector3(scale*(1f-.42f*drain),scale*(1f-.22f*drain),scale*(1f-.42f*drain));
                 core.localPosition = Vector3.up*.12f;
-                core.localRotation = Quaternion.Euler(0,0,5.4f*Mathf.Sin(t*.73f)+2.1f*Mathf.Sin(t*2.13f)
+                core.localRotation = steady ? Quaternion.identity : Quaternion.Euler(0,0,5.4f*Mathf.Sin(t*.73f)+2.1f*Mathf.Sin(t*2.13f)
                     +14f*instability*Fracture(.5f,t*8f,3f));
                 core.localScale = new Vector3(Width*breath,Height*breath,1f);
                 if(spatial)
@@ -101,25 +103,25 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     echoB.localPosition=new Vector3(.35f,.16f,-.12f)-local*1.25f;
                     echoA.localScale=new Vector3(Width*.94f,Height*.96f,1f);
                     echoB.localScale=new Vector3(Width*.82f,Height*.88f,1f);
-                    echoA.localRotation=Quaternion.Euler(0,0,-6f+6f*Fracture(.3f,t*2f,2f));
-                    echoB.localRotation=Quaternion.Euler(0,0,9f+6f*Fracture(-.3f,t*2f,5f));
+                    echoA.localRotation=Quaternion.Euler(0,0,steady?-6f:-6f+6f*Fracture(.3f,t*2f,2f));
+                    echoB.localRotation=Quaternion.Euler(0,0,steady?9f:9f+6f*Fracture(-.3f,t*2f,5f));
                     echoMatA.color=new Color(.9f,.83f,1f,(.23f+.16f*instability)*(1f-drain*.55f));
                     echoMatB.color=new Color(.78f,.68f,1f,(.16f+.15f*instability)*(1f-drain*.55f));
                 }
                 coreMat.color = new Color(1f,1f,1f,.94f+.06f*far);
                 UpdateTear(t+instability*Fracture(.1f,t*5f,9f)*.16f,surge);
                 aura.localPosition = new Vector3(0,.12f,-.09f);
-                aura.localRotation = Quaternion.Euler(0,0,11f*Mathf.Sin(t*.45f)+5f*Mathf.Sin(t*1.13f));
+                aura.localRotation = steady ? Quaternion.identity : Quaternion.Euler(0,0,11f*Mathf.Sin(t*.45f)+5f*Mathf.Sin(t*1.13f));
                 aura.localScale = new Vector3(Width*(1.20f*breath+.08f*surge),Height*1.06f,1f);
                 auraMat.color = Tint(new Color(.86f,.69f,.44f,.53f+.17f*far));
                 // Low drifting wisps deliberately use upright quads so uneven
                 // terrain does not bury a single horizontal ground decal.
-                groundA.localPosition = new Vector3(Mathf.Sin(t*.46f)*.24f,-.91f,-.12f);
-                groundB.localPosition = new Vector3(Mathf.Cos(t*.41f)*.28f,-.78f,.07f);
+                groundA.localPosition = new Vector3(steady?0f:Mathf.Sin(t*.46f)*.24f,-.91f,-.12f);
+                groundB.localPosition = new Vector3(steady?0f:Mathf.Cos(t*.41f)*.28f,-.78f,.07f);
                 groundA.localScale = new Vector3(2.2f,.58f,1f);
                 groundB.localScale = new Vector3(1.7f,.45f,1f);
-                groundA.localRotation = Quaternion.Euler(0,0,4f*Mathf.Sin(t*.5f));
-                groundB.localRotation = Quaternion.Euler(0,0,-6f*Mathf.Sin(t*.37f));
+                groundA.localRotation = steady ? Quaternion.identity : Quaternion.Euler(0,0,4f*Mathf.Sin(t*.5f));
+                groundB.localRotation = steady ? Quaternion.identity : Quaternion.Euler(0,0,-6f*Mathf.Sin(t*.37f));
                 fogMat.color = Tint(new Color(.62f,.57f,.44f,.38f+.10f*far));
 
                 UpdateThreads(t+instability*Fracture(.4f,t*6f,2f)*.22f,far,surge,actor.transform.InverseTransformPoint(camera.transform.position));

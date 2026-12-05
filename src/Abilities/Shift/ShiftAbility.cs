@@ -50,12 +50,24 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             return AbilityResult.Succeeded();
         }
 
+        private bool CanPay(Player player, bool offensiveCast = false) => Concentration.ConcentrationService.Current?.CanSpend(player,
+            (offensiveCast ? AbilityBalanceRuntime.Offensive(player) : AbilityBalanceRuntime.Get(player, AbilityIds.Shift)).Cost) == true;
+        internal bool PreviewOrdinary(Player player) => CanPay(player) && resolver.Resolve(player,
+            AbilityBalanceRuntime.Get(player, AbilityIds.Shift).Range, progression.AllowsAirShift(player)).Success;
+        internal bool VerticalEnabled(Player player) => progression.AllowsAirShift(player);
+        internal bool PreviewVertical(Player player) => VerticalEnabled(player) && CanPay(player)
+            && resolver.ResolveVertical(player, AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.AirShift).VerticalHeight).Success;
+        internal bool PreviewOffensive(Player player) => AimAvailable(player) && CanPay(player, true)
+            && offensive.ResolveAim(player, AbilityBalanceRuntime.Get(player, AbilityIds.Shift).Range, progression.AllowsAirShift(player)).Success;
+
         public AbilityResult Validate(AbilityContext context)
         {
             var player = context.Player;
             var range = AbilityBalanceRuntime.Get(player, AbilityIds.Shift).Range;
             var allowAir = progression.AllowsAirShift(player);
-            var vertical = VerticalShiftRules.Enabled(allowAir, ZInput.GetButton("Crouch") || ZInput.GetButton("JoyCrouch"));
+            if (context.VerticalShiftRequested == true && !allowAir) return AbilityResult.Failed(AbilityFailure.Rejected);
+            var vertical = VerticalShiftRules.Enabled(allowAir,
+                context.VerticalShiftRequested ?? Input.SorceryInput.VerticalModifierHeld);
             var height = vertical ? AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.AirShift).VerticalHeight : 0;
             var target = ShiftTargetResult.Failed(ShiftFailure.NoSurface);
             Quaternion? facing = null;
@@ -132,12 +144,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (!OffensiveShiftRules.Melee(weapon.m_shared.m_attack.m_attackType, weapon.m_shared.m_skillType)) return;
             if (player.IsDead() || player.InAttack() || player.IsBlocking() || player.IsStaggering()) return;
             if (player.GetStamina() < weapon.m_shared.m_attack.m_attackStamina) return;
-            var direction = character.transform.position - player.transform.position;
-            direction.y = 0;
-            if (direction.sqrMagnitude > 0.0001f) player.SetLookDir(direction.normalized);
+            var attack = weapon.m_shared.m_attack;
+            var strikeOrigin = player.transform.position + Vector3.up * attack.m_attackHeight;
+            var colliders = OffensiveShiftGeometry.Collect(character);
+            if (OffensiveShiftGeometry.TryAttackPoint(colliders, strikeOrigin, out var point))
+            {
+                var direction = OffensiveShiftRules.HorizontalAim(strikeOrigin, point);
+                if (direction.sqrMagnitude > 0.0001f)
+                    player.SetLookDir(direction);
+            }
             if (player.StartAttack(character, false))
-                OffensiveShiftAttackFollow.Begin(player, character, weapon.m_shared.m_attack.m_attackRange,
-                    offensiveConfig.AttackMagnetism.Value, config.ShiftVfxEnabled.Value);
+                OffensiveShiftAttackFollow.Begin(player, character, attack.m_attackRange,
+                    offensiveConfig.AttackMagnetism.Value, config.ShiftVfxEnabled.Value,
+                    config.DebugMode.Value || config.EnableDebugLogging.Value ? logger : null);
         }
 
         public AbilityResult Execute(AbilityContext context)

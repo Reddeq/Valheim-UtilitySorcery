@@ -15,6 +15,11 @@ namespace ReddeqsUtilitySorcery.Equipment
         private readonly AbilityVisualReactionState reaction = new AbilityVisualReactionState();
         internal readonly MarkVisualController MarkState = new MarkVisualController();
         internal Transform EffectAnchor => markVisual ? markVisual.transform : null;
+        internal bool TryGetTetherRoots(Vector3[] roots, out float runeSize)
+        {
+            runeSize = 0f;
+            return markVisual && markVisual.TryGetTetherRoots(roots, out runeSize);
+        }
         private PassiveShiftIndicatorAdapter passiveShift;
         private string selectedVisual;
         private bool selectionInitialized;

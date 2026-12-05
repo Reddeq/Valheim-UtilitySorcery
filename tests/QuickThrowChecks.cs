@@ -114,6 +114,17 @@ internal static class QuickThrowChecks
                 &&Method("TelekinesisLease","Read").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name==field),"Quick Throw: server-approved lease field roundtrip wired in compiled protocol: "+field);
         check(Calls(Method("SorceryInput","Update"),"AbilityHoldGesture","Tick")&&Calls(Method("SorceryInput","Update"),"AbilityController","UseSelectedAbility")
             &&Calls(Method("SorceryInput","Update"),"AbilityController","UseQuickThrow"),"Quick Throw: actual global input routes short/long actions without a keyboard patch");
+        var inputInstructions = Method("SorceryInput", "Update").Body.Instructions;
+        var creatureCasts = inputInstructions.Where(i => i.Operand is MethodReference m
+            && m.DeclaringType.Name == "AbilityController" && m.Name == "TryCreatureForce").ToArray();
+        var primaryTick = inputInstructions.Last(i => i.Operand is MethodReference m
+            && m.DeclaringType.Name == "AbilityHoldGesture" && m.Name == "Tick");
+        check(creatureCasts.Length == 2
+            && creatureCasts[0].Previous.OpCode.Code == Mono.Cecil.Cil.Code.Ldc_I4_1
+            && creatureCasts[0].Offset < primaryTick.Offset
+            && creatureCasts[1].Previous.OpCode.Code == Mono.Cecil.Cil.Code.Ldc_I4_0
+            && creatureCasts[1].Offset > primaryTick.Offset,
+            "Creature Force: only Pull may cast before tap/hold classification; Push is routed after the primary gesture");
         var root=new DirectoryInfo(AppContext.BaseDirectory);while(root!=null&&!File.Exists(Path.Combine(root.FullName,"ReddeqsUtilitySorcery.csproj")))root=root.Parent;
         var file=new ConfigFile(Path.Combine(root.FullName,".tools/quick-throw-check.cfg"),false){SaveOnConfigSet=false};
         Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.QuickThrowConfig",true),BindingFlags.Instance|BindingFlags.NonPublic,null,new object[]{file},null);

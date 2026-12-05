@@ -29,6 +29,12 @@ internal static class AbilityStatsChecks
             check(sight.Rows.Count == 2 && Near(Value(sight, K.StatsCost), expected.Cost)
                 && Near(Value(sight, K.StatsDrain), expected.Drain),
                 "Clairvoyance trance card shows live activation cost and drain only");
+            var afterimage = provider.Calculate(AbilityIds.Clairvoyance, ModifierIds.Afterimage, skill);
+            var afterimageValues = AbilityBalance.Calculate(AbilityIds.Clairvoyance, ModifierIds.Afterimage, 0, skill);
+            check(afterimage.Rows.Count == 1 && Near(Value(afterimage, K.StatsDuration), 10f)
+                && afterimage.Rows[0].Unit == AbilityStatUnit.Seconds && afterimageValues.Cost == 0f
+                && afterimageValues.Drain == 0f && afterimageValues.Reserve == 0f,
+                "Afterimage displays only its fixed free ten-second duration");
         }
         foreach (var skill in new[] { 0f, 50, 100 })
         foreach (var power in new[] { 0, 1, 9, 10, 11, 19, 20, 50, 99, 100 })
@@ -73,6 +79,18 @@ internal static class AbilityStatsChecks
                     "Stats: vertical height uses gameplay balance and metre units");
             }
         }
+        foreach (var modifier in new[] { ModifierIds.Push, ModifierIds.Pull })
+        {
+            var stats = provider.Calculate(AbilityIds.Telekinesis, modifier, 50f);
+            var cost = stats.Rows.Single(row => row.Label == K.StatsCost);
+            check(stats.Rows.Count == 3 && cost.ValueFormat == K.StatsMassCost
+                && Near(cost.Value, modifier == ModifierIds.Push ? 7.2f : 9f)
+                && Near(Value(stats, K.StatsRange), 22f) && Near(Value(stats, K.StatsCooldown), 3f)
+                && stats.Rows.Where(row => row.Label != K.StatsCost).All(row => row.ValueFormat == null),
+                "Stats: creature force adds mass note only to skill-adjusted reference cost");
+        }
+        check(provider.Calculate(AbilityIds.Telekinesis, ModifierIds.QuickThrow, 50f).Rows.All(row => row.ValueFormat == null),
+            "Stats: Quick Throw does not show the creature mass cost note");
         check(provider.Get(null, AbilityIds.Shift, null).Rows.Count == 0, "Stats: no fictional player skill");
         check(provider.Calculate("unknown", null, 0).Rows.Count == 0
             && provider.Calculate(AbilityIds.Telekinesis, ModifierIds.AirShift, 0).Rows.Count == 0, "Stats: unknown definitions omitted");

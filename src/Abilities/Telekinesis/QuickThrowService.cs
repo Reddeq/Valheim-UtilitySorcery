@@ -40,6 +40,21 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if(failed)return;failed=true;
             log.LogError("Quick Throw disabled after state publication failure; ordinary Telekinesis remains available: "+error);
         }
+        internal bool CanPreview(Player player)
+        {
+            var network = TelekinesisNetworkManager.Current;
+            if (!Available(player) || !network || !network.Ready || network.InventoryPending
+                || Concentration.ConcentrationService.Current?.CanSpend(player, AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, ModifierIds.QuickThrow).Cost) != true) return false;
+            var result = QuickThrowTargeting.Resolve(player, Config.SearchRadius.Value, out _, out _, out var noTarget, QuickThrowCombatSettings.Capture(Config));
+            if (result.Success) return true;
+            if (!InventoryQuickThrowRules.UseInventory(result.Success, noTarget, Config.InventoryFallbackEnabled.Value)) return false;
+            var inventory = player.GetInventory();
+            var slot = InventoryQuickThrowRules.SourceSlot(inventory);
+            var item = slot.x >= 0 ? inventory.GetItemAt(slot.x, slot.y) : null;
+            return RecallService.Current?.Ready == true && Utils.GetMainCamera() && InventoryQuickThrowExtraction.Eligible(item)
+                && InventoryQuickThrowExtraction.Position(player, item.m_dropPrefab, out _, diagnostics: false);
+        }
+
         internal AbilityResult Begin(AbilityContext context,TelekinesisConfig telekinesis)
         {
             if(!Available(context.Player)||!telekinesis.Enabled.Value||!TelekinesisNetworkManager.Current.Ready)return AbilityResult.Failed(AbilityFailure.Rejected);

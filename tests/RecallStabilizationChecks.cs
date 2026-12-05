@@ -56,9 +56,31 @@ internal static class RecallStabilizationChecks
         check(!readiness.Body.Instructions.Any(i=>i.Operand is MemberReference r&&r.DeclaringType?.Name=="ImpulseService")
             &&readiness.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="WeaponProjectileLaunch"),
             "Recall stabilization: Recall readiness depends on shared launch, not mutable Impulse service");
-        check(all.Where(t=>t.FullName.StartsWith(typeof(RecallRules).Namespace+".",StringComparison.Ordinal))
-            .SelectMany(t=>t.Methods).Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Count(i=>i.Operand is string s&&s=="FireProjectileBurst")==1,
-            "Recall stabilization: exactly one shared FireProjectileBurst integration point");
+        // Weapon launch owns the shared Impulse/Recall transpiler; living ragdoll
+        // independently installs an attack-cancellation prefix on the same native method.
+        var burstSites=all.Where(t=>t.FullName.StartsWith(typeof(RecallRules).Namespace+".",StringComparison.Ordinal))
+            .SelectMany(t=>t.Methods).Where(m=>m.HasBody)
+            .SelectMany(m=>m.Body.Instructions.Where(i=>i.Operand is string s&&s=="FireProjectileBurst").Select(_=>m))
+            .ToArray();
+        check(burstSites.Count(m=>m.DeclaringType.Name=="WeaponProjectileLaunch"&&m.Name==".ctor")==1,
+            "Recall stabilization: exactly one shared weapon-launch FireProjectileBurst integration point");
+        check(burstSites.Count(m=>m.DeclaringType.Name=="LivingRagdollAttackHooks"&&m.Name=="Install")==1
+            &&burstSites.Length==2,
+            "Recall stabilization: only the shared weapon launch and independent ragdoll cancellation reference FireProjectileBurst");
+        var launch=all.Single(t=>t.Name=="WeaponProjectileLaunch");
+        var launchHook=burstSites.Single(m=>m.DeclaringType.Name=="WeaponProjectileLaunch");
+        var cancelHook=burstSites.Single(m=>m.DeclaringType.Name=="LivingRagdollAttackHooks");
+        check(launchHook.Body.Instructions.Any(i=>i.Operand is string s&&s=="Transpiler")
+            &&launchHook.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="Harmony"&&m.Name=="Patch"),
+            "Recall stabilization: weapon launch installs its explicit transpiler");
+        check(cancelHook.Body.Instructions.Any(i=>i.Operand is string s&&s=="AllowAttack")
+            &&cancelHook.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="Harmony"&&m.Name=="Patch"),
+            "Recall stabilization: ragdoll installs its separate attack guard");
+        var dispatch=launch.Methods.Single(m=>m.Name=="SetupWeaponProjectile");
+        var dispatchCalls=dispatch.Body.Instructions.Select(i=>i.Operand).OfType<MethodReference>().ToArray();
+        check(dispatchCalls.Count(m=>m.DeclaringType.Name=="ImpulseService"&&m.Name=="TryEnhance")==1
+            &&dispatchCalls.Count(m=>m.DeclaringType.Name=="RecallService"&&m.Name=="Observe")==1,
+            "Recall stabilization: one shared projectile dispatch calls Impulse and Recall once each");
         var transferType=all.Single(t=>t.Name=="RecallTransfer");
         var transferCalls=Flatten(transferType).SelectMany(t=>t.Methods).Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions)
             .Select(i=>i.Operand).OfType<MethodReference>().ToArray();

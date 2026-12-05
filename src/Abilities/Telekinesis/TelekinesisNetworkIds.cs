@@ -9,5 +9,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         Welcome, Lease, Prepare, ApplyDamage, Result, Reject, QuickAcquire, QuickPrepare, NearImpact, NearResult, Suspend, Resume, ResumeResult,
         InventoryRequest, InventoryPermit, InventoryAcquire, InventoryResolved, InventoryCancel,
         LaunchCharge, LaunchCharged, SplitPrepare, SplitPrepared,
-        CreatureForceRequest, CreatureForceApply, CreatureForceReceipt, CreatureForceResult, CreatureForceVfx }
+        CreatureForceRequest, CreatureForceApply, CreatureForceReceipt, CreatureForceResult, CreatureForceVfx,
+        LivingRagdollFrame, LivingRagdollEnd, LivingRagdollRecover }
 }

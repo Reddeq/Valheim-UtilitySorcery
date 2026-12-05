@@ -25,6 +25,20 @@ namespace ReddeqsUtilitySorcery.Equipment
         private MarkVisualController state;
         private SorceryEffectConfig effects;
         private Texture2D activeTexture;
+        private readonly Vector3[] tetherRoots = new Vector3[TelekinesisRuneBraidGeometry.StrandCount];
+        private bool tetherRootsValid;
+
+        internal bool TryGetTetherRoots(Vector3[] worldRoots, out float runeSize)
+        {
+            runeSize = 0f;
+            if (!visible || !rune || !rune.enabled || !tetherRootsValid
+                || worldRoots == null || worldRoots.Length < tetherRoots.Length) return false;
+            var plane = rune.transform;
+            for (var i = 0; i < tetherRoots.Length; i++)
+                worldRoots[i] = plane.TransformPoint(tetherRoots[i] + Vector3.back * 0.002f);
+            runeSize = Mathf.Max(plane.TransformVector(Vector3.right).magnitude, plane.TransformVector(Vector3.up).magnitude);
+            return true;
+        }
         private Renderer rune;
         private Renderer glow;
         private Transform glowTransform;
@@ -34,6 +48,68 @@ namespace ReddeqsUtilitySorcery.Equipment
         private Quaternion baseRotation;
         private bool visible = true;
         private AbilityController aimController;
+        private MarkContextSymbol primaryContext, alternativeContext, holdContext;
+        private AbilityContextPreview contextPreview;
+        private string contextAbility;
+        private float nextContext, contextBrightness = 1f;
+        private float contextBrightnessFrom = 1f, contextBrightnessTarget = 1f, contextBrightnessStart;
+        private bool contextFailed;
+        internal void InitializeContext(MarkRuneManager runes)
+        {
+            if (!owner || owner != Player.m_localPlayer) return;
+            primaryContext = new MarkContextSymbol(transform.Find("ContextPrimary").GetComponent<Renderer>(), runes, MarkContextSlot.Primary);
+            alternativeContext = new MarkContextSymbol(transform.Find("ContextAlternative").GetComponent<Renderer>(), runes, MarkContextSlot.Alternative);
+            holdContext = new MarkContextSymbol(transform.Find("ContextHold").GetComponent<Renderer>(), runes, MarkContextSlot.Hold);
+        }
+
+        private float UpdateContext()
+        {
+            if (primaryContext == null || reactionConfig == null) return 1f;
+            if (!aimController && owner) aimController = owner.GetComponent<AbilityController>();
+            bool allowed = false;
+            try
+            {
+                allowed = !contextFailed && visible && owner == Player.m_localPlayer && aimController
+                    && reactionConfig.ContextEnabled.Value && aimController.ContextActivityAvailable(reactionConfig.ContextSeconds.Value, reactionConfig.ContextUseActivityTimer.Value);
+                var now = Time.unscaledTime;
+                if (!allowed) { contextPreview = default; contextAbility = null; nextContext = 0f; }
+                else if (now >= nextContext || contextAbility != aimController.SelectedAbilityId)
+                {
+                    if (contextAbility != aimController.SelectedAbilityId)
+                    { primaryContext.Hide(); alternativeContext.Hide(); holdContext.Hide(); }
+                    contextAbility = aimController.SelectedAbilityId;
+                    nextContext = now + 1f / reactionConfig.ContextHz.Value;
+                    contextPreview = aimController.PreviewContext();
+                }
+            }
+            catch (System.Exception exception)
+            {
+                // Optional cosmetic feature must never break the existing Mark or casts.
+                contextFailed = true; allowed = false; contextPreview = default;
+                Debug.LogWarning("Utility Sorcery context preview disabled for this Mark: " + exception);
+            }
+            // A held ability may have a nonzero reaction weight for its entire lifetime.
+            // Only a short flash/error suppresses the symbols; sustained use must show suspension.
+            var transient = state?.HasTransient(Time.time) == true;
+            // Losing activity requests a normal fade-out rather than abruptly hiding the slots.
+            // Hidden marks, disable, and explicit error/flash still hide immediately.
+            var canRender = !contextFailed && visible && owner == Player.m_localPlayer
+                && reactionConfig.ContextEnabled.Value && !transient;
+            primaryContext.Render(contextPreview.Primary, reactionConfig, canRender);
+            alternativeContext.Render(contextPreview.Alternative, reactionConfig, canRender);
+            holdContext.Render(contextPreview.Hold, reactionConfig, canRender);
+            var target = !allowed ? 1f : contextPreview.Active ? reactionConfig.ActiveBrightness.Value
+                : contextPreview.Ready ? reactionConfig.ReadyBrightness.Value : 1f;
+            if (contextBrightnessTarget != target)
+            {
+                contextBrightnessFrom = contextBrightness;
+                contextBrightnessTarget = target;
+                contextBrightnessStart = Time.unscaledTime;
+            }
+            contextBrightness = Mathf.Lerp(contextBrightnessFrom, contextBrightnessTarget,
+                Mathf.Clamp01((Time.unscaledTime - contextBrightnessStart) / reactionConfig.ContextFade.Value));
+            return transient ? 1f : contextBrightness;
+        }
         internal void SetVisible(bool value)
         {
             visible = value;
@@ -41,6 +117,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             if (glow) glow.enabled = visible && activeTexture != null;
             // Hide or restore orbits in this callback, without waiting for LateUpdate.
             PassiveIndicators?.Render(visible);
+            if (!visible) { primaryContext?.Hide(); alternativeContext?.Hide(); holdContext?.Hide(); }
         }
         internal PassiveEffectOrbitController PassiveIndicators { get; private set; }
         internal void InitializePassiveIndicators(PassiveIndicatorConfig settings, SorceryParticles particles)
@@ -73,6 +150,15 @@ namespace ReddeqsUtilitySorcery.Equipment
         internal void SetRune(Texture2D texture)
         {
             if (activeTexture == texture && rune.enabled == (visible && texture != null)) return;
+            if (activeTexture != texture)
+            {
+                tetherRootsValid = false;
+                if (texture && texture.isReadable && texture.name == ReddeqsUtilitySorcery.Core.SorceryAssets.Textures.TelekinesisRune)
+                {
+                    try { tetherRootsValid = TelekinesisRuneBraidGeometry.FindRoots(texture.GetPixels32(), texture.width, texture.height, tetherRoots); }
+                    catch (System.Exception) { tetherRootsValid = false; } // Cosmetic fallback to center.
+                }
+            }
             activeTexture = texture;
             rune.enabled = glow.enabled = visible && texture != null;
             if (texture) properties.SetTexture(TextureId, texture);
@@ -127,6 +213,9 @@ namespace ReddeqsUtilitySorcery.Equipment
 
             var tint = state != null ? state.Color(Time.time) : Color.Lerp(config.Color.Value, reactionFrame.ActiveColor, weight);
             var brightness = effects == null ? 1f : effects.BaseBrightness.Value * (state?.VisualBrightness(Time.time, effects.HoldBrightness.Value) ?? 1f);
+            // Take the maximum rather than stacking with the existing hold/flash timeline.
+            var context = UpdateContext();
+            if (context > 1f) brightness = Mathf.Max(brightness, (effects?.BaseBrightness.Value ?? 1f) * context);
             brightness *= Anomalies.AnomalyManager.Resonance(owner, Time.time);
             brightness *= Progression.OdinRitual.MarkGlow(owner);
             tint *= brightness;

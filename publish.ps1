@@ -5,11 +5,13 @@ param(
     [ValidatePattern('^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$')][string]$Version,
     [Parameter(ParameterSetName='Check')][switch]$Check,
     [Parameter(ParameterSetName='Prepare')][switch]$Prepare,
-    [Parameter(ParameterSetName='Publish')][string]$PackagePath
+    [Parameter(ParameterSetName='Publish')][string]$PackagePath,
+    [switch]$UseEnvironmentCredentials
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'tools/Publishing.ps1')
-if ($Version -and -not $Check) { Set-PublishingVersion $PSScriptRoot $Version }
+if ($UseEnvironmentCredentials -and -not $Check -and -not $PackagePath) { throw 'CI publishing requires a prebuilt archive.' }
+if ($Version -and -not $Check -and -not $UseEnvironmentCredentials) { Set-PublishingVersion $PSScriptRoot $Version }
 $config = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'publish.config.json') -Raw | ConvertFrom-Json
 $manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'manifest.json') -Raw | ConvertFrom-Json
 [xml]$project = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'ReddeqsUtilitySorcery.csproj') -Raw
@@ -25,13 +27,25 @@ $targets = if ($Target -eq 'Both') { @('Thunderstore','Hexium') } else { @($Targ
 $client = New-PublishingClient
 try {
     if (-not $Prepare) {
-        if (-not $IsWindows) { throw 'Local credentials require Windows DPAPI.' }
-        $credentialsPath = Join-Path $PSScriptRoot '.tools/publishing/credentials.clixml'
-        if (-not (Test-Path -LiteralPath $credentialsPath)) { throw 'Run setup-publishing.ps1 to import the tokens first.' }
-        $credentials = Import-Clixml -LiteralPath $credentialsPath
+        if ($UseEnvironmentCredentials) {
+            $credentials = @{}
+            foreach ($name in $targets) {
+                $tokenName = if ($name -eq 'Thunderstore') { 'THUNDERSTORE_TOKEN' } else { 'HEXIUM_TOKEN' }
+                $token = [Environment]::GetEnvironmentVariable($tokenName)
+                if ([string]::IsNullOrWhiteSpace($token) -or $token.Trim() -notmatch '^[\x21-\x7E]{20,256}$') { throw "Missing or invalid $tokenName." }
+                $credentials[$name] = ConvertTo-SecureString -String $token.Trim() -AsPlainText -Force
+                $token = $null
+                [Environment]::SetEnvironmentVariable($tokenName, $null)
+            }
+        } else {
+            if (-not $IsWindows) { throw 'Local credentials require Windows DPAPI.' }
+            $credentialsPath = Join-Path $PSScriptRoot '.tools/publishing/credentials.clixml'
+            if (-not (Test-Path -LiteralPath $credentialsPath)) { throw 'Run setup-publishing.ps1 to import the tokens first.' }
+            $credentials = Import-Clixml -LiteralPath $credentialsPath
+        }
         # Preflight BOTH targets before performing any publication.
         foreach ($name in $targets) {
-            if ($credentials[$name] -isnot [Security.SecureString]) { throw "Missing encrypted $name credential." }
+            if ($credentials[$name] -isnot [Security.SecureString]) { throw "Missing $name credential." }
             Test-PublishingAccess $client $name $config.$name $config.community $credentials[$name]
             $remote = Get-PublishedVersion $client $config.$name $config.packageName $Version
             Write-Output "$name version ${Version}: $(if ($remote) { 'already exists' } else { 'not published' })"

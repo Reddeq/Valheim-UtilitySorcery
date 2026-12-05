@@ -16,7 +16,7 @@ internal static class InternalIdentifierChecks
     private static string[] GroupedConstants(Type type) => type.GetNestedTypes(BindingFlags.Public).SelectMany(Constants).ToArray();
     private static string ModifierOwner(string modifier) => modifier switch
     {
-        ModifierIds.CatsEye => AbilityIds.Clairvoyance,
+        ModifierIds.Afterimage or ModifierIds.CatsEye => AbilityIds.Clairvoyance,
         ModifierIds.Impulse or ModifierIds.Recall or ModifierIds.QuickThrow or ModifierIds.Suspension
             or ModifierIds.Push or ModifierIds.Pull => AbilityIds.Telekinesis,
         _ => AbilityIds.Shift

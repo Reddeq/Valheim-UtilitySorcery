@@ -1,10 +1,19 @@
 using System;
+using ReddeqsUtilitySorcery.Abilities;
 using ReddeqsUtilitySorcery.Effects;
 
 internal static class ClairvoyancePerceptionChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        check(AbilityBalance.AfterimageDuration == 10f && AbilityBalance.AfterimageFadeDuration == 2f
+            && ClairvoyancePerception.AfterimageBlend(1f,10f)==1f
+            && ClairvoyancePerception.AfterimageBlend(1f,2f)==1f
+            && ClairvoyancePerception.AfterimageBlend(1f,1f)==.5f
+            && ClairvoyancePerception.AfterimageBlend(.5f,5f)==.5f
+            && ClairvoyancePerception.AfterimageBlend(1f,0f)==0f
+            && ClairvoyancePerception.AfterimageBlend(1f,-1f)==0f,
+            "Afterimage retains the last highlight strength for eight seconds and fades during the final two");
         check(ClairvoyanceEyesFx.Advance(0f,1f,.09f)>.45f
             && ClairvoyanceEyesFx.Advance(0f,1f,.2f)==1f
             && ClairvoyanceEyesFx.Advance(1f,0f,.3f)==0f

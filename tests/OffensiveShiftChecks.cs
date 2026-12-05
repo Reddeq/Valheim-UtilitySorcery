@@ -28,6 +28,11 @@ internal static class OffensiveShiftChecks
             "small lateral search remains behind the same rear boundary");
         check(!OffensiveShiftRules.BehindBoundary(new Vector3(0, 0, -1), Vector3.zero, small, Vector3.forward, 1.5f),
             "a point inside the required rear separation is rejected");
+        check(OffensiveShiftRules.SurfaceBoundary(new Vector3(0, 0, -1.6f), new Vector3(0, 1, -1f), Vector3.forward, 0.6f)
+            && !OffensiveShiftRules.SurfaceBoundary(new Vector3(0, 0, -1.4f), new Vector3(0, 1, -1f), Vector3.forward, 0.6f),
+            "real sector surface determines minimum safe standoff independently of inflated bounds");
+        check(OffensiveShiftRules.HorizontalAim(Vector3.zero, new Vector3(2f, 4f, 0)) == Vector3.right,
+            "hitbox aiming is horizontal and does not aim at an offset character pivot");
         check(!OffensiveShiftRules.InRange(Vector3.zero, new Vector3(0, 0, 11), Vector3.forward, 10),
             "large target cannot bypass target range using its near collider face");
         check(!OffensiveShiftRules.InRange(Vector3.zero, Vector3.forward * 9, Vector3.forward * 11, 10),
@@ -100,6 +105,9 @@ internal static class OffensiveShiftChecks
         check(typeof(Player).GetMethod("IsBlocking", pub) != null && typeof(Player).GetMethod("IsStaggering", pub) != null
             && typeof(Player).GetMethod("GetStamina", pub) != null,
             "auto-attack gates on native block/stagger/stamina state");
+        check(typeof(Attack).GetField("m_attackHeight")?.FieldType == typeof(float)
+            && typeof(Humanoid).GetField("m_currentAttack", flags)?.FieldType == typeof(Attack),
+            "strike correction reads verified native attack height and exact attack instance");
         check(typeof(Attack).GetField("m_attackStamina")?.FieldType == typeof(float) && typeof(Attack).GetField("m_attackType") != null,
             "auto-attack reads the native attack stamina cost and attack type");
         check(typeof(ReddeqsUtilitySorcery.Abilities.IAbilitySession).IsAssignableFrom(typeof(OffensiveShiftAimSession))
@@ -151,13 +159,31 @@ internal static class OffensiveShiftChecks
             "follow ignores target height and never exceeds the speed cap");
         check(OffensiveShiftFollowRules.PullVelocity(Vector3.zero, Vector3.zero, followRange) == Vector3.zero,
             "follow does not pull a coincident target");
-        var rootDelta = OffensiveShiftFollowRules.RootMotionDelta(new Vector3(2f, 0, 3f), -4f);
-        check(Mathf.Abs(rootDelta.x - 2f / 55f) < 1e-5f && Mathf.Abs(rootDelta.z - 3f / 55f) < 1e-5f && Mathf.Abs(rootDelta.y + 4f / 55f) < 1e-5f,
-            "follow feeds root motion at the native scale while preserving vertical velocity");
+        var assisted = OffensiveShiftFollowRules.AssistedVelocity(new Vector3(0, -4f, 0), new Vector3(6f, 100f, 0), 0.02f);
+        check(Mathf.Abs(assisted.x - 0.5f) < 1e-5f && assisted.y == -4f,
+            "fixed follow limits acceleration and never injects vertical velocity");
+        for (var i = 0; i < 100; i++)
+            assisted = OffensiveShiftFollowRules.AssistedVelocity(assisted, Vector3.right * 6f, 0.02f);
+        check(Mathf.Abs(assisted.x - 6f) < 1e-5f && assisted.y == -4f, "repeated fixed ticks cannot accumulate unlimited velocity");
+        var ramp = Vector3.zero;
+        for (int i = 0; i < 12; i++)
+            ramp = OffensiveShiftFollowRules.RampSurfacePull(ramp, Vector3.zero, Vector3.right * 4f, 3f, 0.4f, 0.02f);
+        var nativeReset = OffensiveShiftFollowRules.ApplyRampedAssist(new Vector3(0, -2f, 0), ramp);
+        check(nativeReset.x > 5.9f && nativeReset.x <= 6.001f && nativeReset.y == -2f,
+            "surface follow ramps independently of native attack velocity resets");
+        check(OffensiveShiftFollowRules.RampSurfacePull(ramp, Vector3.zero, Vector3.right * 0.4f, 3f, 0.4f, 0.02f) == Vector3.zero,
+            "surface follow stops before moving into the target");
+        var knockback = new Vector3(-3f, 5f, 0);
+        check(OffensiveShiftFollowRules.AssistedVelocity(knockback, Vector3.right * 6f, 0.02f) == knockback,
+            "follow does not counter native knockback");
+        check(!OffensiveShiftFollowRules.WithinFollowReach(Vector3.zero, Vector3.right * 7f, 3f),
+            "follow releases an escaping target outside bounded reach");
+        check(Enumerable.Range(0, 8).Select(OffensiveShiftRules.LandingAngle).SequenceEqual(
+            new[] { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f }),
+            "landing search prefers rear then flanks before frontal fallback");
         FollowInput(check);
-        check(typeof(Character).GetMethod("AddRootMotion", pub, null, new[] { typeof(Vector3) }, null) != null
-            && typeof(Character).GetMethod("InDodge", pub) != null && typeof(Character).GetMethod("IsStaggering", pub) != null,
-            "follow uses the native root-motion channel and dodge/stagger state");
+        check(typeof(Character).GetMethod("InDodge", pub) != null && typeof(Character).GetMethod("IsStaggering", pub) != null,
+            "follow respects native dodge/stagger state");
         check(typeof(Player).GetMethod("IsAttached", pub) != null && typeof(Player).GetMethod("InCutscene", pub) != null
             && typeof(Player).GetMethod("IsTeleporting", pub) != null,
             "follow closes on attached/cutscene/teleporting states");
@@ -204,11 +230,15 @@ internal static class OffensiveShiftChecks
         var update = Calls("Update");
         check(!update.Contains("GetMoveDir"), "attack follow does not treat movement carried over from before the cast as fresh input");
         var begin = Calls("BeginInternal");
-        int interrupted = Array.IndexOf(update, "Interrupted");
+        var fixedTick = Calls("FixedUpdate");
+        int interrupted = Array.IndexOf(fixedTick, "Interrupted");
         check(begin.Contains("ReadHeldButtons") && begin.Contains("GetJoyLeftStick") && update.Contains("ReadHeldButtons")
-            && update.Contains("GetJoyLeftStick")
-            && interrupted >= 0 && interrupted < Array.IndexOf(update, "AddRootMotion"),
-            "attack follow compares input sampled at cast with live input before applying pull");
+            && update.Contains("GetJoyLeftStick") && fixedTick.Contains("ReadHeldButtons")
+            && interrupted >= 0 && interrupted < Array.IndexOf(fixedTick, "set_linearVelocity")
+            && Array.IndexOf(fixedTick, "ClearStep") >= 0
+            && Array.IndexOf(fixedTick, "ClearStep") < Array.IndexOf(fixedTick, "set_linearVelocity")
+            && !update.Contains("AddRootMotion") && !fixedTick.Contains("AddRootMotion"),
+            "follow checks input and geometry before one fixed physics write, never accumulating root motion");
         var readButtons = follow.Methods.Single(m => m.Name == "ReadHeldButtons").Body.Instructions;
         check(Calls("ReadHeldButtons").All(name => name == "GetButton")
             && readButtons.Where(i => i.OpCode == Mono.Cecil.Cil.OpCodes.Ldstr).Select(i => (string)i.Operand).SequenceEqual(buttons),

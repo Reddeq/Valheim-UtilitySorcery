@@ -43,7 +43,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             var found = false;
             foreach (var hit in Physics.RaycastAll(origin, direction, distance, BlockingMask, QueryTriggerInteraction.Ignore))
             {
-                if (IsSelf(hit.collider)) continue;
+                if (IsSelf(hit.collider) || Physics.GetIgnoreCollision(capsule, hit.collider)) continue;
                 if (!found || hit.distance < closest.distance) { closest = hit; found = true; }
             }
             return found;
@@ -71,10 +71,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             return nearest;
         }
 
-        public ShiftTargetResult Surface(RaycastHit hit, float range)
+        public ShiftTargetResult Surface(RaycastHit hit, float range, float minimumTravel = -1f)
         {
             var support = hit.collider;
-            if ((supportMask & (1 << support.gameObject.layer)) == 0
+            // The Default layer can contain solid authored dungeon floors; only
+            // the defensive search opts in, and all static/support checks remain.
+            var allowedSupport = supportMask | (minimumTravel >= 0f ? LayerMask.GetMask("Default") : 0);
+            if ((allowedSupport & (1 << support.gameObject.layer)) == 0
                 || support.GetComponentInParent<Character>()
                 || support.GetComponentInParent<ItemDrop>()
                 || support.GetComponentInParent<Projectile>()
@@ -86,15 +89,27 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             // Subtract the real capsule center/pivot offset; do not bury the feet in the floor.
             var destination = hit.point - CenterOffset;
             destination.y += HalfSegment + (Radius + Skin) / hit.normal.y;
-            return Validate(destination, range, ShiftDestinationType.Surface);
+            var result = Validate(destination, range, ShiftDestinationType.Surface, minimumTravel);
+            // A dungeon room mesh may contain both floor and wall faces. Never
+            // discard the room collider itself; retry a tiny lift with the full
+            // capsule instead of treating touching the floor as an obstruction.
+            if (minimumTravel >= 0f && result.FailureReason == ShiftFailure.NoClearance)
+                for (int i = 1; i <= 3; i++)
+                {
+                    var lifted = Validate(destination + Vector3.up * (i * 0.02f), range,
+                        ShiftDestinationType.Surface, minimumTravel);
+                    if (lifted.Success) return lifted;
+                }
+            return result;
         }
 
-        public ShiftTargetResult Validate(Vector3 destination, float range, ShiftDestinationType type)
+        public ShiftTargetResult Validate(Vector3 destination, float range, ShiftDestinationType type, float minimumTravel = -1f)
         {
             if ((destination - Origin).sqrMagnitude > range * range)
                 return ShiftTargetResult.Failed(ShiftFailure.OutOfRange);
             // Reject effectively stationary casts, including the floor under the caster.
-            if ((destination - Origin).sqrMagnitude < Radius * Radius)
+            var minimum = minimumTravel < 0f ? Radius : minimumTravel;
+            if ((destination - Origin).sqrMagnitude < minimum * minimum)
                 return ShiftTargetResult.Failed(ShiftFailure.NoClearance);
             if (!ZNetScene.instance || !ZNetScene.instance.IsAreaReady(destination))
                 return ShiftTargetResult.Failed(ShiftFailure.AreaNotReady);

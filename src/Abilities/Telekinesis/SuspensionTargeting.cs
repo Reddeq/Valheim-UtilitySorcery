@@ -29,6 +29,22 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return !float.IsPositiveInfinity(angle);
         }
 
+        // The active lease identifies the target unambiguously, even when amplified
+        // lift moves it away from the crosshair. Keep the obstruction check.
+        internal static bool VisibleHeld(Player player, TelekinesisTargetAdapter target)
+        {
+            if (!target.Body) return false;
+            var origin = player.GetEyePoint();
+            foreach (var collider in target.ShapeColliders)
+            {
+                if (!collider || !collider.enabled || collider.isTrigger || !collider.gameObject.activeInHierarchy
+                    || System.Array.IndexOf(target.Bodies, collider.attachedRigidbody) < 0
+                    || !TelekinesisGeometry.SupportsClosest(collider)) continue;
+                if (Visible(player, target, origin, collider.ClosestPoint(origin))) return true;
+            }
+            return false;
+        }
+
         private static bool Visible(Player player, TelekinesisTargetAdapter target, Vector3 origin, Vector3 point)
         {
             var offset = point - origin;

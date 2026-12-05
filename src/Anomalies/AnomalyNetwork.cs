@@ -14,12 +14,15 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private const int DebugSpawn = 6, DebugClear = 7, DebugStatus = 8, DebugReply = 9;
         private const int BindSpatial = 10, ShiftSpatial = 11, DebugSpatial = 12, SpatialAck = 13, RewardAck = 14;
         internal const float ReceiptLifetime = 120f;
+        private const float RepulsionInterval = .25f, RepulsionHeartbeatLimit = 3f;
+        private static AnomalyNetwork current;
         private sealed class State
         {
             internal ZDOID Character;
             internal readonly ExplorationTracker Travel = new ExplorationTracker();
             internal float LastSample, NextAttempt, LastSeen, NextClaim, NextDebug;
             internal bool HasSample;
+            internal bool RepulsionCapable, SiteConfirmed;
             internal Vector3 RecentSamplePoint;
             internal float RecentSampleAt=-100f;
             internal string Ticket, Receipt;
@@ -33,13 +36,17 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private readonly Dictionary<long, State> peers = new Dictionary<long, State>();
         private readonly Dictionary<long, float> nextPacket = new Dictionary<long, float>();
         private readonly List<long> stale = new List<long>();
+        private readonly List<Vector3> repulsionCenters = new List<Vector3>();
+        private readonly AnomalyRepulsionZones repulsion = new AnomalyRepulsionZones();
         private ZRoutedRpc router;
+        private ZRpc repulsionServerRpc;
+        private bool publishedRepulsion;
         private ManualLogSource log;
         private AnomalySpawnService sites;
         private ConfigEntry<bool> enabledConfig;
         private ModConfig modConfig;
         private ConfigEntry<float> minimum, maximum, separation;
-        private float pruneAt;
+        private float pruneAt, repulsionAt;
         private long world;
         internal event Action<string, Vector3, AnomalyKind> Spawned;
         internal event Action<string> Cleared;
@@ -50,27 +57,36 @@ namespace ReddeqsUtilitySorcery.Anomalies
         internal void Initialize(ConfigFile config, ModConfig settings, ManualLogSource logger)
         {
             modConfig = settings; log = logger; sites = new AnomalySpawnService(log);
+            current = this;
             var section = SorceryConfigSections.Anomalies;
             enabledConfig = ConfigBindings.Server(config, section, "Enabled", true, new ConfigDescription("Enable exploration anomalies."));
-            minimum = ConfigBindings.Server(config, section, "TravelMin", 400f, new ConfigDescription("Minimum credited travel before an anomaly.", new AcceptableValueRange<float>(20f, 3000f)));
-            maximum = ConfigBindings.Server(config, section, "TravelMax", 800f, new ConfigDescription("Maximum credited travel before an anomaly.", new AcceptableValueRange<float>(20f, 3000f)));
+            minimum = ConfigBindings.Server(config, section, "TravelMin", 1000f, new ConfigDescription("Minimum credited travel before an anomaly.", new AcceptableValueRange<float>(20f, 3000f)));
+            maximum = ConfigBindings.Server(config, section, "TravelMax", 3000f, new ConfigDescription("Maximum credited travel before an anomaly.", new AcceptableValueRange<float>(20f, 3000f)));
             separation = ConfigBindings.Server(config, section, "MinimumDisplacement", 200f, new ConfigDescription("Minimum distance from the exploration cycle origin.", new AcceptableValueRange<float>(0f, 1000f)));
         }
         private void Update()
         {
             if (sites == null) return;
             if (!ZNet.instance || !ZNetScene.instance || ZRoutedRpc.instance == null)
-            { router = null; peers.Clear(); nextPacket.Clear(); return; }
+            {
+                if (router != null) { router = null; ClearWorldState(); }
+                SetRepulsionServer(null);
+                return;
+            }
             var uid = ZNet.instance.GetWorldUID();
             if (router != ZRoutedRpc.instance)
             {
-                peers.Clear(); nextPacket.Clear(); router = ZRoutedRpc.instance;
+                ClearWorldState(); router = ZRoutedRpc.instance;
                 router.Register<ZPackage>(SorceryRpcIds.Anomaly.Request, Receive);
                 router.Register<ZPackage>(SorceryRpcIds.Anomaly.Reply, ReceiveReply);
             }
-            if (world != uid) { world = uid; peers.Clear(); nextPacket.Clear(); }
-            if (!ZNet.instance.IsServer() || Time.realtimeSinceStartup < pruneAt) return;
-            pruneAt = Time.realtimeSinceStartup + 5f;
+            if (world != uid) { world = uid; ClearWorldState(); }
+            if (!ZNet.instance.IsServer()) { SetRepulsionServer(ZNet.instance.GetServerPeer()?.m_rpc); return; }
+            SetRepulsionServer(null);
+            float now = Time.realtimeSinceStartup;
+            PublishRepulsion(now);
+            if (now < pruneAt) return;
+            pruneAt = now + 5f;
             stale.Clear();
             foreach (var pair in peers)
                 if ((pair.Value.Receipt == null || Time.realtimeSinceStartup > pair.Value.ReceiptUntil)
@@ -79,11 +95,73 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     || ZDOMan.instance?.GetZDO(pair.Value.Character)?.GetBool(ZDOVars.s_dead, false) == true)) stale.Add(pair.Key);
             foreach (var id in stale) { peers.Remove(id); nextPacket.Remove(id); }
         }
+        private void ClearWorldState()
+        {
+            peers.Clear(); nextPacket.Clear(); repulsion.Clear();
+            publishedRepulsion = false; repulsionAt = pruneAt = 0f;
+        }
+        internal static bool TryRepulsionThreat(BaseAI creature, out Vector3 threat)
+        {
+            threat = default;
+            if (!current || !current.isActiveAndEnabled || !current.repulsion.HasCenters) return false;
+            return current.repulsion.TryThreat(creature.transform.position, Time.realtimeSinceStartup, out threat);
+        }
+        private void SetRepulsionServer(ZRpc rpc)
+        {
+            if (repulsionServerRpc == rpc) return;
+            repulsionServerRpc?.Unregister(SorceryRpcIds.Anomaly.Repulsion);
+            repulsion.Clear();
+            repulsionServerRpc = rpc;
+            repulsionServerRpc?.Register<ZPackage>(SorceryRpcIds.Anomaly.Repulsion, ReceiveRepulsion);
+        }
+        private void ReceiveRepulsion(ZRpc rpc, ZPackage packet)
+        {
+            if (!this || !isActiveAndEnabled || !ZNet.instance || ZNet.instance.IsServer()
+                || rpc != ZNet.instance.GetServerPeer()?.m_rpc) return;
+            repulsion.ApplySnapshot(packet, ZNet.instance.GetWorldUID(), Time.realtimeSinceStartup);
+        }
+        private void PublishRepulsion(float now)
+        {
+            if (now < repulsionAt) return;
+            repulsionAt = now + RepulsionInterval;
+            repulsionCenters.Clear();
+            if (enabledConfig.Value)
+            {
+                foreach (var pair in peers)
+                {
+                    var state = pair.Value;
+                    if (state.Ticket == null || !state.SiteConfirmed || now - state.RecentSampleAt > RepulsionHeartbeatLimit
+                        || state.Link.Expired(now) || (pair.Key != ZNet.GetUID() && ZNet.instance.GetPeer(pair.Key) == null)) continue;
+                    var zdo = ZDOMan.instance?.GetZDO(state.Character);
+                    if (zdo == null || zdo.GetOwner() != pair.Key || zdo.GetBool(ZDOVars.s_dead, false)
+                        || !SorceryAwakeningService.IsPublishedAwakened(zdo)) continue;
+                    var point = zdo.GetPosition();
+                    if (!state.Link.Bound && OdinCircleSelection.Distance(point, state.Position) > 200f) continue;
+                    if (!OdinCircleSelection.Finite(point)) continue;
+                    var center = state.Link.Bound ? state.Link.RepulsionPosition(point) : state.Position;
+                    if (OdinCircleSelection.Finite(center)) repulsionCenters.Add(center);
+                }
+            }
+            bool active = repulsionCenters.Count != 0;
+            if (!active && !publishedRepulsion) return;
+            publishedRepulsion = active;
+            repulsion.Refresh(repulsionCenters, now);
+
+            // Mobs are simulated by their current owner. Send only the zone centers,
+            // directly over the server connection; private encounter tickets never leave their owner.
+            ZPackage packet = null;
+            foreach (var peer in ZNet.instance.GetPeers())
+            {
+                if (!peer.IsReady() || !peers.TryGetValue(peer.m_uid, out var state) || !state.RepulsionCapable) continue;
+                packet ??= AnomalyRepulsionZones.Snapshot(world, repulsionCenters);
+                peer.m_rpc.Invoke(SorceryRpcIds.Anomaly.Repulsion, packet);
+            }
+        }
         private float Required() => UnityEngine.Random.Range(Mathf.Min(minimum.Value, maximum.Value), Mathf.Max(minimum.Value, maximum.Value));
-        internal void Heartbeat(Player player, int learned, bool travel, bool sight, bool eligible, string clientTicket)
+        internal void Heartbeat(Player player, int learned, bool travel, bool sight, bool eligible, string clientTicket, bool siteConfirmed)
         {
             var p = Packet(player, Sample);
-            p.Write(learned); p.Write(travel); p.Write(sight); p.Write(eligible); p.Write(clientTicket);
+            p.Write(learned); p.Write(travel); p.Write(sight); p.Write(eligible); p.Write(clientTicket); p.Write(siteConfirmed);
             Send(p);
         }
         internal void RequestClaim(Player player, string ticket)
@@ -234,6 +312,9 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     bool travel = p.ReadBool(), sight = p.ReadBool(), eligible = p.ReadBool();
                     var clientTicket = p.ReadString();
                     if (clientTicket.Length != 0 && clientTicket.Length != 32) return;
+                    // Older v3 samples have no final byte. They keep the old encounter behavior.
+                    state.RepulsionCapable = p.GetPos() < p.Size();
+                    state.SiteConfirmed = state.RepulsionCapable && p.ReadBool() && state.Ticket == clientTicket;
                     state.RecentSamplePoint=point;state.RecentSampleAt=now;
                     valid &= AnomalyRegistry.SupportsAny(learned) && eligible
                         && (state.Ticket==null || AnomalyRegistry.Supports(state.Kind,learned));
@@ -311,6 +392,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         !SpatialAnomalyLink.NearRecentPoint(state.RecentSamplePoint,state.RecentSampleAt,origin,now)) ||
                         !state.Link.TryBind(state.Position,origin,now))
                     { log.LogDebug("[AnomalySpatial] Binding rejected: replicated position or radius."); return; }
+                    state.Link.BeginRepulsion(point);
                     Reply(sender,character,SpatialAck,ticket,seed:0);
                     return;
                 }
@@ -330,6 +412,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         !SpatialAnomalyLink.NearRecentPoint(state.RecentSamplePoint,state.RecentSampleAt,destination,now) &&
                         !state.Link.NearLastShift(origin))
                     { log.LogDebug("[AnomalySpatial] Shift rejected: replicated position."); return; }
+                    if(OdinCircleSelection.Finite(point)) state.Link.RepulsionPosition(point);
                     if(!state.Link.TryShift(origin,destination,ordinal,now))
                         log.LogDebug("[AnomalySpatial] Shift rejected: sequence, range or deadline.");
                     else Reply(sender,character,SpatialAck,ticket,seed:state.Link.Shifts);
@@ -349,7 +432,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         || Vector3.Distance(point + Vector3.up, state.Position) > 4.5f) return;
                     if (!sites.StillClear(state.Position)) { Cancel(sender, state, point); return; }
                 }
-                state.Ticket = null; state.Link.Reset(); state.Receipt = ticket;
+                state.Ticket = null; state.SiteConfirmed = false; state.Link.Reset(); state.Receipt = ticket;
                 state.Seed = UnityEngine.Random.Range(0, int.MaxValue);
                 state.ReceiptUntil = now + ReceiptLifetime;
                 state.Travel.Reset(point, Required()); state.HasSample = false;
@@ -359,7 +442,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         }
         private void Cancel(long sender, State state, Vector3 point, bool invalidSite = false)
         {
-            var ticket = state.Ticket; state.Ticket = null; state.Link.Reset();
+            var ticket = state.Ticket; state.Ticket = null; state.SiteConfirmed = false; state.Link.Reset();
             // A failed terrain probe is not a player's fault. Retry after more
             // eligible exploration without discarding the earned distance.
             if (!invalidSite) state.Travel.Reset(point, Required());
@@ -401,6 +484,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
             }
             catch (Exception e) { log?.LogWarning("Anomaly reply failed: " + e.Message); }
         }
-        private void OnDisable() { peers.Clear(); nextPacket.Clear(); }
+        private void OnDisable()
+        {
+            SetRepulsionServer(null);
+            ClearWorldState();
+        }
     }
 }

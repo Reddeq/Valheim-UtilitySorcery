@@ -74,6 +74,7 @@
   "reddequs_ui_stats_row": "{0}: {1}",
   "reddequs_ui_stats_value_state": "{0} ({1})",
   "reddequs_ui_stats_cost": "Cost",
+  "reddequs_ui_stats_mass_cost": "{0} (base, depends on target mass)",
   "reddequs_ui_stats_drain": "Concentration drain",
   "reddequs_ui_stats_reserve": "Maximum Concentration reserved",
   "reddequs_ui_stats_reserve_active": "reserved",

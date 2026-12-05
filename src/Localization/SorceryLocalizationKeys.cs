@@ -31,6 +31,8 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string PushDescription = "$reddequs_modifier_push_description";
             public const string PullName = "$reddequs_modifier_pull_name";
             public const string PullDescription = "$reddequs_modifier_pull_description";
+            public const string AfterimageName = "$reddequs_modifier_afterimage_name";
+            public const string AfterimageDescription = "$reddequs_modifier_afterimage_description";
             public const string QuickThrowName = "$reddequs_modifier_quick_throw_name";
             public const string SuspensionName = "$reddequs_modifier_suspension_name";
             public const string SuspensionDescription = "$reddequs_modifier_suspension_description";
@@ -170,6 +172,7 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string StatsRow = "$reddequs_ui_stats_row";
             public const string StatsValueState = "$reddequs_ui_stats_value_state";
             public const string StatsCost = "$reddequs_ui_stats_cost";
+            public const string StatsMassCost = "$reddequs_ui_stats_mass_cost";
             public const string StatsDrain = "$reddequs_ui_stats_drain";
             public const string StatsReserve = "$reddequs_ui_stats_reserve";
             public const string StatsReserveActive = "$reddequs_ui_stats_reserve_active";

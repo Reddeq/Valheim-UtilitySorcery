@@ -104,8 +104,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (!TelekinesisPermissions.Allowed(player.GetPlayerID(), previousPosition, target.Body.position, lease.Radius))
                 return AbilityResult.Failed(AbilityFailure.Rejected);
             previousPosition = target.Body.position;
-            if (!TelekinesisPermissions.Allowed(player.GetPlayerID(), previousPosition,
-                player.GetEyePoint() + player.GetLookDir().normalized * physics.HoldDistance, lease.Radius))
+            var level = AbilityBalanceRuntime.Power(player, AbilityId);
+            if (!physics.TryGetDestination(player, level, out var destination)
+                || !TelekinesisPermissions.Allowed(player.GetPlayerID(), previousPosition, destination, lease.Radius))
                 return AbilityResult.Failed(AbilityFailure.Rejected);
             if (launchRequested && lease.Phase == TelekinesisPhase.Launching)
             {
@@ -116,7 +117,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 network.Launched(networkId);
                 return AbilityResult.Failed(AbilityFailure.Pending); // Ends holding without releasing the launched lease.
             }
-            var level = AbilityBalanceRuntime.Power(player, AbilityId);
             // Bounded geometric tolerance, never an unbounded network grace period.
             if (target.DistanceTo(player.transform.position) > config.Range(level) + 0.5f)
                 return AbilityResult.Failed(AbilityFailure.InvalidTarget);
@@ -124,7 +124,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var resource = Concentration.ConcentrationService.Current;
             if (resource?.CanSpend(player, actualCost) != true)
                 return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
-            if (!physics.TryApply(player, level, deltaTime))
+            if (!physics.TryApplyAt(destination, level, deltaTime))
                 return AbilityResult.Failed(AbilityFailure.Rejected);
             if (!resource.TrySpend(player, actualCost)) return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
             ConcentrationSpent += actualCost;
@@ -151,15 +151,23 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return AbilityResult.Failed(AbilityFailure.Pending); // Keep session while the server authorizes launch.
         }
 
+        private bool ValidSuspendTarget()
+        {
+            var service = SuspensionService.Current;
+            var network = TelekinesisNetworkManager.Current;
+            return !(ended || physics == null || launchRequested || suspendRequested
+                || !service || !network || !network.Ready || network.Get(networkId)?.Phase != TelekinesisPhase.Held
+                || !target.CanControl(player) || target.View.GetZDO().m_uid != ObjectId || target.View.GetZDO().GetOwner() != Owner
+                || !SuspensionTargeting.VisibleHeld(player, target));
+        }
+
+        internal bool CanPreviewSuspend() => ValidSuspendTarget() && SuspensionService.Current.HasPreviewCapacity(player);
+
         internal AbilityResult Suspend()
         {
             var service = SuspensionService.Current;
             var network = TelekinesisNetworkManager.Current;
-            if (ended || physics == null || launchRequested || suspendRequested
-                || !service || !network || !network.Ready || network.Get(networkId)?.Phase != TelekinesisPhase.Held
-                || !target.CanControl(player) || target.View.GetZDO().m_uid != ObjectId || target.View.GetZDO().GetOwner() != Owner
-                || !SuspensionTargeting.Score(player, target, service.Config.AimToleranceDegrees.Value, out _, out _))
-                return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+            if (!ValidSuspendTarget()) return AbilityResult.Failed(AbilityFailure.InvalidTarget);
             if (!service.Prepare(player)) return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
             suspendRequested = true; suspendRequestedAt = Time.realtimeSinceStartup;
             network.Suspend(networkId);

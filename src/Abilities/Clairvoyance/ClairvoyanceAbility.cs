@@ -12,6 +12,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Clairvoyance
         public AbilityDefinition Definition { get; } = new AbilityDefinition(
             AbilityIds.Clairvoyance, SorceryLocalizationKeys.Abilities.ClairvoyanceName,
             SorceryLocalizationKeys.Abilities.ClairvoyanceDescription, new Color(1f, 210f/255f, 120f/255f),
+            new AbilityParameterDefinition(ModifierIds.Afterimage, SorceryLocalizationKeys.Modifiers.AfterimageName,
+                SorceryLocalizationKeys.Modifiers.AfterimageDescription),
             new AbilityParameterDefinition(ModifierIds.CatsEye, SorceryLocalizationKeys.Modifiers.CatsEyeName,
                 SorceryLocalizationKeys.Modifiers.CatsEyeDescription));
 

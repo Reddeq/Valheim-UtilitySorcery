@@ -38,11 +38,14 @@ namespace ReddeqsUtilitySorcery.Input
         private static bool Read(string name, bool down)
         {
             if (Progression.OdinRitual.BlocksInput) return false;
-            var value = down ? ZInput.GetButtonDown(name) : ZInput.GetButton(name);
+            var value = ReadNative(name, down);
             var consume = press.Consume(SorceryInput.AllowsGameplayInput, SorceryInput.CapturesInteraction,
-                down, value, ZInput.GetButton(Use) || ZInput.GetButton(JoyUse), Time.frameCount, out var invoke);
+                down, value, ReadNative(Use, false) || ReadNative(JoyUse, false), Time.frameCount, out var invoke);
             if (invoke) SorceryInput.UseInteraction();
             return value && !consume;
         }
+
+        private static bool ReadNative(string name, bool down) => (down ? ZInput.GetButtonDown(name) : ZInput.GetButton(name))
+            && !GamepadAbilityInput.SuppressesNative(name);
     }
 }

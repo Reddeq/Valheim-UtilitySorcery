@@ -8,6 +8,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly TelekinesisConfig config;
         private float effectiveMass;
         private float massRefresh;
+        private readonly float initialHeight, initialPitch, captureDistance, maximumGain, fullGainDegrees;
+        private Vector3 heading;
         internal float HoldDistance { get; private set; }
 
         internal TelekinesisPhysicsController(Player player, TelekinesisTargetAdapter target, TelekinesisConfig config, float range)
@@ -16,21 +18,47 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             this.config = config;
             var eye = player.GetEyePoint();
             var direction = player.GetLookDir().normalized;
-            // Only the desired point is clamped. Even a large off-centre target moves
-            // towards it gradually through bounded forces, never by snapping its transform.
-            HoldDistance = TelekinesisBalance.HoldDistance(Vector3.Dot(target.Body.worldCenterOfMass - eye, direction),
+            var offset = target.Body.worldCenterOfMass - eye;
+            initialHeight = offset.y;
+            initialPitch = Pitch(direction);
+            heading = Horizontal(direction);
+            if (heading.sqrMagnitude < 0.0001f) heading = Horizontal(player.transform.forward);
+            if (heading.sqrMagnitude < 0.0001f) heading = Vector3.forward;
+            HoldDistance = TelekinesisBalance.HoldDistance(Horizontal(offset).magnitude,
                 0, 0, config.MinimumHoldDistance.Value, range);
+            heading = heading.normalized;
+            captureDistance = HoldDistance;
+            maximumGain = config.VerticalHoldMaximumGain.Value;
+            fullGainDegrees = config.VerticalHoldFullGainDegrees.Value;
         }
 
         internal void Scroll(float steps, float range) => HoldDistance = TelekinesisBalance.HoldDistance(
             HoldDistance, steps, config.ScrollDistanceStep.Value, config.MinimumHoldDistance.Value, range);
 
-        internal bool TryApply(Player player, int level, float deltaTime)
+        private static Vector3 Horizontal(Vector3 value) => new Vector3(value.x, 0f, value.z);
+
+        private static float Pitch(Vector3 direction) =>
+            Mathf.Atan2(direction.y, Horizontal(direction).magnitude) * Mathf.Rad2Deg;
+
+        internal bool TryGetDestination(Player player, int level, out Vector3 destination)
         {
+            destination = Vector3.zero;
             var direction = player.GetLookDir().normalized;
-            if (direction.sqrMagnitude < 0.9f) return false;
-            HoldDistance = TelekinesisBalance.HoldDistance(HoldDistance, 0, 0, config.MinimumHoldDistance.Value, config.Range(level));
-            return TryApplyAt(player.GetEyePoint() + direction * HoldDistance, level, deltaTime);
+            if (!Finite(direction) || direction.sqrMagnitude < 0.9f) return false;
+            var horizontal = Horizontal(direction);
+            // Keep the last valid heading when looking straight up or down.
+            if (horizontal.sqrMagnitude >= 0.0001f) heading = horizontal.normalized;
+            else heading = heading.normalized;
+            var range = config.Range(level);
+            HoldDistance = TelekinesisBalance.HoldDistance(HoldDistance, 0, 0, config.MinimumHoldDistance.Value, range);
+            var height = TelekinesisBalance.RelativeHoldHeight(initialHeight, captureDistance,
+                Pitch(direction) - initialPitch, maximumGain, fullGainDegrees);
+            var desired = player.GetEyePoint() + heading * HoldDistance + Vector3.up * height;
+            // Keep the commanded centre inside the existing three-dimensional caster range.
+            // At the range boundary height and depth compete; never extend the lease radius.
+            var origin = player.transform.position;
+            destination = origin + Vector3.ClampMagnitude(desired - origin, range);
+            return Finite(destination);
         }
 
         internal bool TryApplyAt(Vector3 destination, int power, float deltaTime)

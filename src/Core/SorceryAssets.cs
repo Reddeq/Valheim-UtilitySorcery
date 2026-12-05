@@ -58,6 +58,7 @@ namespace ReddeqsUtilitySorcery.Core
             public const string Impulse = "impulse.png";
             public const string Recall = "recall.png";
             public const string QuickThrow = "quick_throw.png";
+            public const string Afterimage = "afterimage.png";
             public const string Suspension = "suspension.png";
             public const string Push = "push.png";
             public const string Pull = "pull.png";
@@ -75,6 +76,7 @@ namespace ReddeqsUtilitySorcery.Core
                 case ModifierIds.Impulse: return Modifiers.Impulse;
                 case ModifierIds.Recall: return Modifiers.Recall;
                 case ModifierIds.QuickThrow: return Modifiers.QuickThrow;
+                case ModifierIds.Afterimage: return Modifiers.Afterimage;
                 case ModifierIds.Suspension: return Modifiers.Suspension;
                 case ModifierIds.Push: return Modifiers.Push;
                 case ModifierIds.Pull: return Modifiers.Pull;

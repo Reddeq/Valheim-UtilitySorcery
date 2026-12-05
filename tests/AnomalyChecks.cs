@@ -1,4 +1,8 @@
 using System;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+using Mono.Cecil;
 using ReddeqsUtilitySorcery.Anomalies;
 using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Progression;
@@ -6,8 +10,118 @@ using UnityEngine;
 
 internal static class AnomalyChecks
 {
+    private static void Repulsion(Action<bool, string> check)
+    {
+        check(!AnomalyRepulsionAI.CanRepel(Character.Faction.Boss)
+            && Enum.GetValues(typeof(Character.Faction)).Cast<Character.Faction>()
+                .Where(faction => faction != Character.Faction.Boss).All(AnomalyRepulsionAI.CanRepel),
+            "anomaly repulsion excludes the native boss faction only");
+        var zones = new AnomalyRepulsionZones();
+        var origin = Vector3.zero;
+        var east = new Vector3(40f, 0f, 0f);
+        zones.Refresh(new[] { origin }, 10f);
+        check(zones.TryThreat(new Vector3(18f, 24f, 0f), 10f, out var threat) && threat == origin
+            && !zones.TryThreat(new Vector3(18f, 24.01f, 0f), 10f, out _),
+            "repulsion includes 30 metres but not greater 3D distances");
+        check(!zones.TryThreat(new Vector3(1f, 0f, 0f), 12f, out _),
+            "repulsion expires without a fresh server snapshot");
+        check(zones.TryThreat(new Vector3(0f, 1f, 0f), 10f, out threat)
+            && (threat.x != 0f || threat.z != 0f),
+            "a creature directly above or on an anomaly still has a horizontal direction to flee");
+
+        var snapshot = AnomalyRepulsionZones.Snapshot(123L, new[] { origin, east });
+        snapshot.SetPos(0);
+        check(!zones.ApplySnapshot(snapshot, 124L, 12f), "repulsion ignores snapshots for another world");
+        snapshot.SetPos(0);
+        check(zones.ApplySnapshot(snapshot, 123L, 12f), "repulsion accepts a snapshot with overlapping zones");
+        foreach (float x in new[] { 19f, 21f })
+        {
+            var point = new Vector3(x, 0f, 0f);
+            check(zones.TryThreat(point, 12f, out threat) && point - threat == Vector3.forward,
+                "repulsion steers out of both zones without reversing across their midpoint: " + x);
+        }
+
+        var invalid = AnomalyRepulsionZones.Snapshot(123L, new[] { new Vector3(float.NaN, 0f, 0f) });
+        invalid.SetPos(0);
+        check(!zones.ApplySnapshot(invalid, 123L, 12f)
+            && zones.TryThreat(new Vector3(50f, 0f, 0f), 12f, out threat) && threat == east,
+            "malformed snapshots do not replace valid zone centers");
+
+        var moved = AnomalyRepulsionZones.Snapshot(123L, new[] { east });
+        moved.SetPos(0);
+        check(zones.ApplySnapshot(moved, 123L, 12.25f)
+            && !zones.TryThreat(origin, 12.25f, out _)
+            && zones.TryThreat(new Vector3(39f, 0f, 0f), 12.25f, out threat) && threat == east,
+            "a moved or removed anomaly leaves no zone at its previous location");
+        var empty = AnomalyRepulsionZones.Snapshot(123L, Array.Empty<Vector3>());
+        empty.SetPos(0);
+        check(zones.ApplySnapshot(empty, 123L, 12.5f) && !zones.TryThreat(east, 12.5f, out _),
+            "an empty authoritative snapshot ends repulsion immediately");
+
+        var link = new SpatialAnomalyLink();
+        var rift = new Vector3(3f, 1f, 0f);
+        var firstJump = new Vector3(10f, 0f, 0f);
+        var secondJump = firstJump * 2f;
+        check(link.TryBind(rift, origin, 0f), "spatial repulsion test binds the rift");
+        link.BeginRepulsion(origin);
+        check(link.TryShift(origin, firstJump, 1, 1f) && link.TryShift(firstJump, secondJump, 2, 2f)
+            && link.RepulsionPosition(origin) == rift, "unreplicated Shift reports cannot move the shared zone");
+        check(link.RepulsionPosition(firstJump) == rift && link.RepulsionPosition(secondJump) == rift
+            && link.RepulsionPosition(secondJump + Vector3.right) == rift + Vector3.right,
+            "the bound zone follows walking but stays in place through replicated Shifts");
+
+        RuntimeHelpers.RunClassConstructor(typeof(AnomalyRepulsionAI).TypeHandle);
+        var patch = typeof(AnomalyRepulsionAI).GetCustomAttributes(typeof(HarmonyPatch), false).OfType<HarmonyPatch>().Single();
+        check(patch.info.declaringType == typeof(BaseAI) && patch.info.methodName == nameof(BaseAI.UpdateAI)
+            && ReddeqsUtilitySorcery.Creatures.RunicCreatureFeature.ShouldPatch(typeof(AnomalyRepulsionAI)),
+            "repulsion installs the shared AI hook and binds the installed flee and wake methods");
+        using var native = ModuleDefinition.ReadModule(typeof(BaseAI).Assembly.Location);
+        foreach (var type in new[] { nameof(MonsterAI), nameof(AnimalAI) })
+        {
+            var update = native.Types.Single(t => t.Name == type).Methods.Single(m => m.Name == "UpdateAI");
+            check(update.Body.Instructions.Any(i => i.Operand is MethodReference method
+                && method.DeclaringType.Name == nameof(BaseAI) && method.Name == nameof(BaseAI.UpdateAI)),
+                "installed " + type + " uses the shared repulsion hook");
+        }
+    }
+
     internal static void Run(Action<bool, string> check)
     {
+        Repulsion(check);
+        check(AnomalyCollapse.PulseFrequency(60f)<AnomalyCollapse.PulseFrequency(10f)
+            && AnomalyCollapse.PulseFrequency(10f)<AnomalyCollapse.PulseFrequency(1f)
+            && Math.Abs(AnomalyCollapse.PulseFrequency(0f)-.8f)<.001f
+            && AnomalyCollapse.PulseAmplitude(60f)<AnomalyCollapse.PulseAmplitude(1f),
+            "spatial expiry pulses grow faster and deeper");
+        bool validPulses=true;
+        for(int i=0;i<=600;i++)
+        {
+            float remaining=i*.1f,scale=AnomalyCollapse.PulseScale(remaining);
+            validPulses &= scale>=.64f && scale<=1.36f && scale==AnomalyCollapse.PulseScale(remaining);
+        }
+        check(validPulses,"spatial pulse is bounded and deterministic");
+        var stereo=new float[2000];
+        for(int i=0;i<1000;i++){stereo[i*2]=i;stereo[i*2+1]=-i;}
+        var reverse=AnomalyCollapse.ReverseImpact(stereo,2,1000);
+        check(reverse.Length==1700 && reverse[200]==749f && reverse[201]==-749f
+            && reverse[0]==0f && reverse[reverse.Length-1]==0f && stereo[1498]==749f,
+            "implosion reverses complete PCM frames without changing channel order or original samples");
+        var quietImpact=new[]{-.2f,.2f,-1f,1f};
+        var louderImpact=OdinRitual.BoostCue(quietImpact,AnomalyCollapse.ImpactPcmGain);
+        check(Math.Abs(louderImpact[0]+.5f)<.001f && Math.Abs(louderImpact[1]-.5f)<.001f
+            && Math.Abs(louderImpact[2])<.96f && Math.Abs(louderImpact[3])<.96f
+            && quietImpact[0]==-.2f && quietImpact[3]==1f,
+            "implosion PCM boost raises quiet samples and soft limits peaks without mutating the source");
+        check(AnomalyCollapse.ScaleAt(0f,.8f)==.8f
+            && AnomalyCollapse.ScaleAt(AnomalyCollapse.ExpandTime,.8f)==AnomalyCollapse.PeakScale
+            && AnomalyCollapse.ScaleAt(AnomalyCollapse.ImpactAt,.8f)==AnomalyCollapse.PeakScale
+            && AnomalyCollapse.ScaleAt(AnomalyCollapse.EndAt,.8f)==0f,
+            "collapse expands, holds and shrinks to zero");
+        check(OdinAwakeningShockwave.InwardFrontRadius(0f)==OdinAwakeningShockwave.MaxRadius
+            && OdinAwakeningShockwave.InwardFrontRadius(.2f)<OdinAwakeningShockwave.MaxRadius
+            && OdinAwakeningShockwave.InwardFrontRadius(OdinAwakeningShockwave.ImplosionTravelTime)==0f
+            && OdinAwakeningShockwave.FrontRadius(0f)==0f,
+            "implosion contracts while existing awakening shockwave still expands");
         check(AnomalyAbsorption.PressureAt(0f,false)==1f
             && AnomalyAbsorption.PressureAt(1.5f,false)>1f
             && AnomalyAbsorption.PressureAt(AnomalyAbsorption.ImpactAt,false)>1f
@@ -199,8 +313,11 @@ internal static class AnomalyChecks
         long slotSpend=data.slotFragmentsSpent;
         for (int i = 0; i < 500; i++)
             check(AnomalyRewardService.Apply(data, "receipt" + i, i, out _), "eligible reward or knowledge fallback " + i);
-        check(data.learnedAbilities.Count == 3 && data.learnedModifiers.Count == 11 && data.fragments > 0,
-            "anomalies unlock all three abilities and eleven modifiers and continue with knowledge");
+        check(data.learnedAbilities.Count == 3 && data.learnedModifiers.Count == 12 && data.fragments > 0,
+            "anomalies unlock all three abilities and twelve modifiers and continue with knowledge");
+        check(SorceryProgression.ModifierLearned(data, AbilityIds.Clairvoyance, ModifierIds.Afterimage)
+            && !SorceryProgression.Parameter(data, AbilityIds.Clairvoyance, ModifierIds.Afterimage),
+            "Afterimage is discoverable through anomalies but must be enabled in Trance");
         check(data.learnedModifiers.TrueForAll(m => m.fragmentsSpent == 0),
             "anomaly modifier discoveries never spend Arcane Knowledge");
         check(data.slots.Count==purchasedSlots && data.slotFragmentsSpent==slotSpend,
