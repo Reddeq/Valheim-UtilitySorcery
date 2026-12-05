@@ -209,7 +209,7 @@ internal static class GamepadAbilityChecks
         {
             var before = changed.Select(x => x.operand).ToArray();
             var after = ((System.Collections.Generic.IEnumerable<CodeInstruction>)interaction.Invoke(null, new object[] { changed })).ToArray();
-            var intact = before.Count(x => Equals(x, nativeDown)) == 2 ? "Use" : "JoyUse";
+            var intact = before.Count(x => Equals(x, "Use")) == 2 ? "Use" : "JoyUse";
             check(after.Where((x, i) => i % 2 == 1 && Equals(before[i - 1], intact))
                 .All(x => x.operand is MethodInfo m && m.DeclaringType == typeof(AbilityInteractionInput)),
                 "Interaction: an intact device remains filtered independently");
