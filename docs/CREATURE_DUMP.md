@@ -1,6 +1,6 @@
 # Creature prefab diagnostics
 
-Enter a world with the desired mod profile, open the F5 console, and run `us_dump_creatures` (no arguments). This local read-only command does not require devcommands, admin privileges, or DebugMode. It does not instantiate creatures, change their stats, or send RPCs.
+Enable `[Debug] DebugMode`, enter a world with the desired mod profile as host or server administrator, open the F5 console, and run `us_dump_creatures` (no arguments). This local read-only command shares the administrative debug gate. It does not instantiate creatures, change their stats, or send RPCs.
 
 The console and BepInEx log report the number of exported and skipped prefabs and the full output path. Each run creates a timestamped `creatures_YYYYMMDD_HHMMSS_mmm.csv` in `BepInEx/config/UtilitySorcery/`. CSV uses UTF-8 with BOM, comma separators, quoted fields and invariant decimal points.
 

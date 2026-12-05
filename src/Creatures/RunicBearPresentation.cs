@@ -117,11 +117,11 @@ namespace ReddeqsUtilitySorcery.Creatures
             if (ring != null && (RunicBearCombat.Now - ring.Began > StoneRingRules.MaxPresentationAge || !view || !view.IsValid())) ClearRing();
             var flying = ring != null && ring.Phase == 2 && RunicBearCombat.Now >= ring.Launch;
             LaunchFeedback();
-            if (sound) sound.volume = content.Config.RingSoundVolume;
+            if (sound) sound.volume = LocalPresentationSettings.Volume(content.Config.RingSoundVolume);
             if (loop)
             {
                 loopEnvelope = Mathf.MoveTowards(loopEnvelope, fadingLoop ? 0 : 1, Time.deltaTime / 0.18f);
-                loop.volume = loopEnvelope * content.Config.RingSoundVolume;
+                loop.volume = loopEnvelope * LocalPresentationSettings.Volume(content.Config.RingSoundVolume);
                 if (fadingLoop && loopEnvelope <= 0) { loop.Stop(); Destroy(loop); loop = null; }
             }
             if (finishingAudio && !loop && (!sound || !sound.isPlaying)) ReleaseRingAudio();
@@ -159,7 +159,7 @@ namespace ReddeqsUtilitySorcery.Creatures
         {
             var content = RunicBearContent.Current;
             var clip = content?.Audio?.Resolve(id);
-            if (clip && sound) { sound.volume = content.Config.RingSoundVolume; sound.PlayOneShot(clip); }
+            if (clip && sound) { sound.volume = LocalPresentationSettings.Volume(content.Config.RingSoundVolume); sound.PlayOneShot(clip); }
         }
         private void UpdateAmbient(RunicBearContent content)
         {
@@ -192,7 +192,7 @@ namespace ReddeqsUtilitySorcery.Creatures
                 ambientGain = 1f / Mathf.Sqrt(Mathf.Max(1, audible));
             }
             ambient.maxDistance = content.Config.AmbientSoundDistance;
-            ambient.volume = content.Config.AmbientSoundVolume * ambientGain;
+            ambient.volume = LocalPresentationSettings.Volume(content.Config.AmbientSoundVolume) * ambientGain;
         }
         internal void ClearRing() => ClearRing(true);
         private void ClearRing(bool close, bool finish = false)

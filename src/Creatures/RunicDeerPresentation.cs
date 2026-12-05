@@ -42,7 +42,7 @@ namespace ReddeqsUtilitySorcery.Creatures
             audioSource.playOnAwake = false; audioSource.loop = true; audioSource.spatialBlend = 1;
             audioSource.dopplerLevel = 0; audioSource.rolloffMode = AudioRolloffMode.Linear;
             audioSource.minDistance = 1; audioSource.maxDistance = content.Config.SoundDistance;
-            audioSource.volume = content.Config.SoundVolume;
+            audioSource.volume = LocalPresentationSettings.Volume(content.Config.SoundVolume);
             audioSource.clip = clip;
             audioSource.Play();
             try { SoundRequested?.Invoke(SorceryAudioIds.RunicDeerAmbient, transform.position, content.Config.SoundDistance); }
@@ -68,7 +68,7 @@ namespace ReddeqsUtilitySorcery.Creatures
             if (audioSource)
             {
                 audioSource.maxDistance = content.Config.SoundDistance;
-                audioSource.volume = content.Config.SoundVolume;
+                audioSource.volume = LocalPresentationSettings.Volume(content.Config.SoundVolume);
             }
         }
         private void ReceiveShift(long sender, Vector3 origin, Vector3 destination)

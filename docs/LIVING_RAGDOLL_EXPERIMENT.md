@@ -1,6 +1,6 @@
 # Living ragdoll experiment
 
-Branch only; not a production feature. Current iteration v6 includes experimental network replication (see below). The following initial design notes describe the historical solo-only prototype. Toggle `ExperimentalLivingRagdoll` in the Telekinesis config (true in this branch). Supports Greyling, Greydwarf, Greydwarf_Elite and Greydwarf_Shaman, selected from the actual native prefab, not display name.
+Branch only; not a production feature. Current iteration v6 includes experimental network replication (see below). The following initial design notes describe the historical solo-only prototype. Toggle `[Compatibility] ExperimentalLivingRagdoll` in the server configuration (true by default; historical builds used `[Telekinesis]`). Supports Greyling, Greydwarf, Greydwarf_Elite and Greydwarf_Shaman, selected from the actual native prefab, not display name.
 
 * On confirmed Push/Pull, reuse the corresponding native corpse's physics skeleton as a local visual proxy. Clone under inactive parent and remove all scripts, including ZNetView and Ragdoll, before activation. Never call death or spawn a networked corpse. If validation/setup fails, restore and fall back.
 * Match starting limb transforms by unique names, launch with a bounded mass-adjusted horizontal velocity and small upward component. Temporarily hide original renderers and suspend MonsterAI. Original health, ZDO, damage handling, equipment, status effects and death remain intact; no collision damage is added.

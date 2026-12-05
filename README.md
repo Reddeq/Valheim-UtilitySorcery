@@ -42,7 +42,11 @@ Requires [BepInExPack Valheim](https://thunderstore.io/c/valheim/p/denikson/BepI
 
 Install through a mod manager or manually extract the contents of the archive's `BepInEx` folder into your Valheim directory.
 
-**Multiplayer:** The mod must be installed on both the server and all clients.
+**Multiplayer:** The mod must be installed on both the server and all clients. Use the same build on all peers.
+
+### Configuration
+
+The config contains only controls, global progression multipliers, accessibility, compatibility and diagnostics. See the [complete configuration example](docs/config_example.cfg) and [migration / reload guide](docs/CONFIG_HOT_RELOAD.md). Ability balance and visual design are authored by the mod.
 
 Found a bug or have an idea? Join the [Discord](https://discord.gg/DUbQYMvcnf).
 
@@ -78,7 +82,11 @@ Found a bug or have an idea? Join the [Discord](https://discord.gg/DUbQYMvcnf).
 
 Установите мод через менеджер модов или скопируйте содержимое папки `BepInEx` из архива в каталог Valheim.
 
-**Мультиплеер:** Мод должен быть установлен на сервере и у всех игроков.
+**Мультиплеер:** Мод должен быть установлен на сервере и у всех игроков. Используйте одинаковую сборку.
+
+### Конфигурация
+
+В конфиге остаются управление, общие множители прогрессии, доступность, совместимость и диагностика. См. [полный пример](docs/config_example.cfg) и [руководство по миграции и перезагрузке](docs/CONFIG_HOT_RELOAD.md). Баланс отдельных способностей и визуальный стиль задаются самим модом.
 
 Нашли ошибку или хотите предложить идею? Присоединяйтесь к [Discord](https://discord.gg/DUbQYMvcnf).
 
