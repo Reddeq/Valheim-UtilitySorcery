@@ -136,7 +136,7 @@ internal static class InternalIdentifierChecks
     {
         var path = Path.Combine(root, ".tools", "identifier-config-check-" + Guid.NewGuid().ToString("N") + ".cfg");
         var config = new ConfigFile(path, false) { SaveOnConfigSet = false };
-        foreach (var name in new[] { "Core.ModConfig", "Anomalies.AnomalyConfig", "Progression.EarlyProgressionConfig", "Creatures.RunicDeerConfig", "Creatures.RunicBearConfig",
+        foreach (var name in new[] { "Core.ModConfig", "Anomalies.AnomalyConfig", "Progression.EarlyProgressionConfig",
             "Equipment.SorcerersMarkVisualConfig", "Equipment.MarkAbilityReactionConfig", "Equipment.PassiveIndicatorConfig",
             "Abilities.Shift.DefensiveShiftConfig", "Abilities.Shift.OffensiveShiftConfig", "Abilities.Telekinesis.TelekinesisConfig", "Abilities.Telekinesis.ImpulseConfig", "Abilities.Telekinesis.QuickThrowConfig", "Abilities.Telekinesis.RecallConfig", "Abilities.Telekinesis.SuspensionConfig", "Effects.SorceryEffectConfig" })
             Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery." + name, true), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
@@ -147,14 +147,17 @@ internal static class InternalIdentifierChecks
                 "actual bound config definition follows PascalCase: " + pair.Key);
             check(ConfigReloadValidation.Valid(pair.Value, pair.Value.DefaultValue), "real config default lies in its unchanged acceptable range: " + pair.Key);
         }
-        check(config[new ConfigDefinition(SorceryConfigSections.RunicDeer, "SpawnChance")].DefaultValue.Equals(5f), "actual RunicDeer SpawnChance default is preserved");
+        check(!config.Keys.Any(key => key.Section == SorceryConfigSections.RunicDeer || key.Section == SorceryConfigSections.RunicDeerVisual
+            || key.Section == SorceryConfigSections.RunicBear || key.Section == SorceryConfigSections.RunicBearVisual),
+            "runic creature settings are no longer public config definitions");
         check(config[new ConfigDefinition(SorceryConfigSections.Shift, "Cooldown")].DefaultValue.Equals(0f), "actual Shift cooldown default is preserved");
         bool AdminOnly(ConfigEntryBase entry) => entry.Description.Tags.Any(tag => tag != null
             && (tag.GetType().GetField("IsAdminOnly")?.GetValue(tag) ?? tag.GetType().GetProperty("IsAdminOnly")?.GetValue(tag)) is true);
-        check(AdminOnly(config[new ConfigDefinition(SorceryConfigSections.RunicDeer, "SpawnChance")])
-            && AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Shift, "Cooldown")]), "server balance retains its admin-only synchronization tags");
-        check(!AdminOnly(config[new ConfigDefinition(SorceryConfigSections.RunicDeerVisual, "ParticleIntensity")])
-            && !AdminOnly(config[new ConfigDefinition(SorceryConfigSections.SorcerersMarkVisual, "OffsetX")]), "client-local visual settings remain separate from server balance");
+        check(AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Shift, "Cooldown")]), "server balance retains its admin-only synchronization tags");
+        check(AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Progression, "DebugMode")])
+            && !config.ContainsKey(new ConfigDefinition(SorceryConfigSections.Debug, "EnableCommands")),
+            "debug commands share the synchronized admin-only DebugMode setting");
+        check(!AdminOnly(config[new ConfigDefinition(SorceryConfigSections.SorcerersMarkVisual, "OffsetX")]), "client-local visual settings remain separate from server balance");
         check(AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Anomalies, "Enabled")])
             && AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Anomalies, "TravelMin")])
             && AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Anomalies, "TravelMax")])
@@ -165,9 +168,8 @@ internal static class InternalIdentifierChecks
             "gamepad gestures remain a local restart-required setting");
         check(!config.Keys.Any(key => key.Section == "DreamSystem"), "removed DreamSystem settings are never registered");
         check(ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.MarkAbilityReaction, "InstantDuration")) == ConfigApplyTiming.NextAction
-            && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.MarkAbilityReaction, "ActiveColor")) == ConfigApplyTiming.NextAction
-            && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.RunicDeerVisual, "ParticleIntensity")) == ConfigApplyTiming.Immediate,
-            "reaction timing and local visual reload policies survive renamed definitions");
+            && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.MarkAbilityReaction, "ActiveColor")) == ConfigApplyTiming.NextAction,
+            "reaction timing survives renamed definitions");
         var exampleText = File.ReadAllText(Path.Combine(root, "docs", "config_example.cfg"));
         var example = ConfigReloadValidation.Parse(exampleText, config, _ => true);
         var section = "";

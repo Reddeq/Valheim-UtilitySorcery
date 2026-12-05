@@ -17,11 +17,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             MassInfluence, MassReference, MaximumMovementSpeed,
             MaximumAcceleration, Damping, CargoMassMultiplier, PassengerMassMultiplier;
         internal readonly ConfigEntry<float> BaseThrowPower,
-            ThrowMassInfluence, ThrowVelocityLimit, BaseDamageMultiplier,
-            DamageMassExponent, MinimumImpactSpeed, MaximumImpactDamage, CharacterDamageMultiplier,
-            StructureDamageMultiplier, ResourceDamageMultiplier, EquipmentDurabilityMultiplier,
-            DurabilityLossMinimumPercent, DurabilityLossMaximumPercent, DurabilityLossPercentPerDamage,
-            StackLossMinimumFraction, StackLossMaximumFraction, StackLossReferenceDamage, XPPerThrow,
+            ThrowMassInfluence, ThrowVelocityLimit, MinimumImpactSpeed, CharacterDamageMultiplier,
+            StructureDamageMultiplier, ResourceDamageMultiplier, XPPerThrow,
             ProjectileLifetime, RepeatImpactInterval;
 
         internal TelekinesisConfig(ConfigFile file)
@@ -58,20 +55,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             BaseThrowPower = Bind(file, "BaseThrowPower", 25, 0.1f, 100, "Impulse velocity gain at reference mass in metres per second.");
             ThrowMassInfluence = Bind(file, "ThrowMassInfluence", 0.65f, 0.1f, 2, "Mass response exponent for throwing only.");
             ThrowVelocityLimit = Bind(file, "ThrowVelocityLimit", 40, 1, 100, "Maximum resulting speed from the launch impulse.");
-            BaseDamageMultiplier = Bind(file, "BaseDamageMultiplier", 0.15f, 0, 10, "Legacy compatibility setting; unused by the current throw damage and launch expenditure model.");
-            DamageMassExponent = Bind(file, "DamageMassExponent", 0.5f, 0, 1, "Legacy compatibility setting; unused by the current throw damage and launch expenditure model.");
+
             MinimumImpactSpeed = Bind(file, "MinimumImpactSpeed", 2, 0.1f, 30, "Minimum normal relative contact speed for damage.");
-            MaximumImpactDamage = Bind(file, "MaximumImpactDamage", 250, 0, 10000, "Legacy compatibility setting; unused by the current throw damage and launch expenditure model.");
+
             CharacterDamageMultiplier = Bind(file, "CharacterDamageMultiplier", 1, 0, 10, "Damage multiplier against characters, including permitted PvP targets.");
             StructureDamageMultiplier = Bind(file, "StructureDamageMultiplier", 0.5f, 0, 10, "Damage multiplier against permitted structures.");
             ResourceDamageMultiplier = Bind(file, "ResourceDamageMultiplier", 1, 0, 10, "Damage multiplier against permitted natural targets.");
-            EquipmentDurabilityMultiplier = Bind(file, "EquipmentDurabilityMultiplier", 1, 0, 10, "Legacy compatibility setting; unused by the current throw damage and launch expenditure model.");
-            DurabilityLossMinimumPercent = Bind(file, "DurabilityLossMinimumPercent", 4, 0, 100, "Legacy compatibility setting; unused by the current throw damage and launch expenditure model.");
-            DurabilityLossMaximumPercent = Bind(file, "DurabilityLossMaximumPercent", 25, 0, 100, "Legacy compatibility setting; unused by the current throw damage and launch expenditure model.");
-            DurabilityLossPercentPerDamage = Bind(file, "DurabilityLossPercentPerDamage", 0.1f, 0, 10, "Legacy compatibility setting; unused by the current throw damage and launch expenditure model.");
-            StackLossMinimumFraction = Bind(file, "StackLossMinimumFraction", 0.05f, 0, 1, "Legacy compatibility setting; unused by the current throw damage and launch expenditure model.");
-            StackLossMaximumFraction = Bind(file, "StackLossMaximumFraction", 0.5f, 0, 1, "Legacy compatibility setting; unused by the current throw damage and launch expenditure model.");
-            StackLossReferenceDamage = Bind(file, "StackLossReferenceDamage", 60, 0.1f, 10000, "Legacy compatibility setting; unused by the current throw damage and launch expenditure model.");
+
             XPPerThrow = Bind(file, "XpPerThrow", 0.5f, 0, 100, "Native skill XP per successful launch, including a miss.");
             ProjectileLifetime = Bind(file, "ProjectileLifetime", 10, 0.5f, 30, "Maximum seconds with additional projectile damage.");
             RepeatImpactInterval = Bind(file, "RepeatImpactInterval", 0.25f, 0.05f, 5, "Minimum separation time before a large projectile may hit the same non-character target again. Characters can be hit only once per throw.");

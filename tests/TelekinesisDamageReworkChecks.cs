@@ -11,7 +11,8 @@ internal static class TelekinesisDamageReworkChecks
 {
     internal static void Run(Action<bool,string> check)
     {
-        var config=new TelekinesisConfig(new ConfigFile(Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".cfg"),false));
+        var file=new ConfigFile(Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".cfg"),false) { SaveOnConfigSet=false };
+        var config=new TelekinesisConfig(file);
         foreach(var entry in new[]{config.WeaponMinimumDamage,config.AmmoDamageMultiplier,config.MiscBaseDamage,
             config.MiscMassDamageScale,config.MiscMaximumDamage,config.QuickDamageMultiplier})
             check(!entry.Description.AcceptableValues.IsValid(float.NaN)&&!entry.Description.AcceptableValues.IsValid(float.PositiveInfinity),
@@ -40,9 +41,13 @@ internal static class TelekinesisDamageReworkChecks
         var one=TelekinesisThrowDamage.Calculate(stone,2,false,0,config);
         var stack=TelekinesisThrowDamage.Calculate(stone,100,false,0,config);
         check(Near(one.m_blunt,5+3*(float)Math.Sqrt(2))&&Near(one.m_blunt,stack.m_blunt),"Damage rework: resource damage uses one unit, independent of stack body mass");
-        config.BaseDamageMultiplier.Value=0;config.MaximumImpactDamage.Value=0;config.DamageMassExponent.Value=1;
-        config.StackLossMaximumFraction.Value=1;config.EquipmentDurabilityMultiplier.Value=0;
-        check(TelekinesisThrowDamage.Calculate(stone,100,false,0,config).Equals(one),"Damage config: legacy speed/cap/expense settings do not stack on the new formula");
+        var legacyKeys=new[]{"BaseDamageMultiplier","DamageMassExponent","MaximumImpactDamage","EquipmentDurabilityMultiplier","DurabilityLossMinimumPercent","DurabilityLossMaximumPercent","DurabilityLossPercentPerDamage","StackLossMinimumFraction","StackLossMaximumFraction","StackLossReferenceDamage"};
+        check(legacyKeys.All(key=>!file.ContainsKey(new ConfigDefinition(SorceryConfigSections.Telekinesis,key))),
+            "Damage config: obsolete damage and launch expenditure settings are no longer registered");
+        var oldText="[Telekinesis]\n"+string.Join("\n",legacyKeys.Select(key=>key+" = 0"));
+        check(ConfigReloadValidation.Parse(oldText,file,_=>true).Count==0
+            && TelekinesisThrowDamage.Calculate(stone,100,false,0,config).Equals(one),
+            "Damage config: legacy keys are ignored and cannot alter the fixed launch formula");
         var shield=Item(ItemDrop.ItemData.ItemType.Shield,1,true);shield.m_shared.m_weight=5;
         check(Near(TelekinesisThrowDamage.Calculate(shield,100,false,0,config).m_blunt,5+3*(float)Math.Sqrt(5)),"Damage rework: non-offensive shield uses physical damage");
         check(TelekinesisThrowDamage.Physical(float.NaN)==0&&TelekinesisThrowDamage.Physical(-1)==0
