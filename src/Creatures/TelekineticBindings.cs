@@ -31,7 +31,7 @@ namespace ReddeqsUtilitySorcery.Creatures
         internal static void Apply(RunicBearCombat source, ZDOID bearId, StoneRingState ring)
         {
             var content = RunicBearContent.Current;
-            if (content == null || !content.Config.SlowEnabled.Value || ring.SlowPercent <= 0
+            if (content == null || !content.Config.SlowEnabled || ring.SlowPercent <= 0
                 || !source.BindingActive(ring.Id, ring.Owner)) { Release(source); return; }
             var obj = ZNetScene.instance ? ZNetScene.instance.FindInstance(ring.Target) : null;
             var target = obj ? obj.GetComponent<Player>() : null;
@@ -65,7 +65,7 @@ namespace ReddeqsUtilitySorcery.Creatures
         {
             if (!Movement.TryGetValue(seman, out var binding) || !binding || binding.stopped || !binding.player
                 || !binding.view || !binding.view.IsValid() || !binding.view.IsOwner() || binding.player.IsDead()
-                || binding.player.InDodge() || binding.player.IsTeleporting() || RunicBearContent.Current?.Config.SlowEnabled.Value != true) return 1;
+                || binding.player.InDodge() || binding.player.IsTeleporting() || RunicBearContent.Current?.Config.SlowEnabled != true) return 1;
             binding.Prune(); return binding.state.Factor(RunicBearCombat.Now);
         }
         private void Update()
@@ -73,9 +73,9 @@ namespace ReddeqsUtilitySorcery.Creatures
             if (stopped) return;
             var content = RunicBearContent.Current;
             if (content == null || !player || !view || !view.IsValid()) { Shutdown(); return; }
-            if (player.IsDead() || !content.Config.SlowEnabled.Value) Clear();
+            if (player.IsDead() || !content.Config.SlowEnabled) Clear();
             Prune();
-            var show = !player.IsDead() && content.Config.SlowVFXEnabled.Value && state.HasVfx(RunicBearCombat.Now);
+            var show = !player.IsDead() && content.Config.SlowVFXEnabled && state.HasVfx(RunicBearCombat.Now);
             if (show && content.Particles != null)
             {
                 if (!particles) particles = content.Particles.Create(transform, "TelekineticBindings");
