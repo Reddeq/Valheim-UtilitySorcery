@@ -58,11 +58,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             modConfig = settings; log = logger; sites = new AnomalySpawnService(log);
             current = this;
-            var section = SorceryConfigSections.Anomalies;
-            enabledConfig = ConfigBindings.Server(config, section, "Enabled", true, new ConfigDescription("Enable exploration anomalies."));
-            minimum = ConfigBindings.Server(config, section, "TravelMin", 1000f, new ConfigDescription("Minimum credited travel before an anomaly.", new AcceptableValueRange<float>(20f, 3000f)));
-            maximum = ConfigBindings.Server(config, section, "TravelMax", 3000f, new ConfigDescription("Maximum credited travel before an anomaly.", new AcceptableValueRange<float>(20f, 3000f)));
-            separation = ConfigBindings.Server(config, section, "MinimumDisplacement", 200f, new ConfigDescription("Minimum distance from the exploration cycle origin.", new AcceptableValueRange<float>(0f, 1000f)));
+            var anomalyConfig = new AnomalyConfig(config);
+            enabledConfig = anomalyConfig.Enabled;
+            minimum = anomalyConfig.TravelMin;
+            maximum = anomalyConfig.TravelMax;
+            separation = anomalyConfig.MinimumDisplacement;
         }
         private void Update()
         {

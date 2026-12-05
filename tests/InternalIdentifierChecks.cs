@@ -136,7 +136,7 @@ internal static class InternalIdentifierChecks
     {
         var path = Path.Combine(root, ".tools", "identifier-config-check-" + Guid.NewGuid().ToString("N") + ".cfg");
         var config = new ConfigFile(path, false) { SaveOnConfigSet = false };
-        foreach (var name in new[] { "Core.ModConfig", "Progression.EarlyProgressionConfig", "Creatures.RunicDeerConfig", "Creatures.RunicBearConfig",
+        foreach (var name in new[] { "Core.ModConfig", "Anomalies.AnomalyConfig", "Progression.EarlyProgressionConfig", "Creatures.RunicDeerConfig", "Creatures.RunicBearConfig",
             "Equipment.SorcerersMarkVisualConfig", "Equipment.MarkAbilityReactionConfig", "Equipment.PassiveIndicatorConfig",
             "Abilities.Shift.DefensiveShiftConfig", "Abilities.Shift.OffensiveShiftConfig", "Abilities.Telekinesis.TelekinesisConfig", "Abilities.Telekinesis.ImpulseConfig", "Abilities.Telekinesis.QuickThrowConfig", "Abilities.Telekinesis.RecallConfig", "Abilities.Telekinesis.SuspensionConfig", "Effects.SorceryEffectConfig" })
             Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery." + name, true), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
@@ -155,6 +155,14 @@ internal static class InternalIdentifierChecks
             && AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Shift, "Cooldown")]), "server balance retains its admin-only synchronization tags");
         check(!AdminOnly(config[new ConfigDefinition(SorceryConfigSections.RunicDeerVisual, "ParticleIntensity")])
             && !AdminOnly(config[new ConfigDefinition(SorceryConfigSections.SorcerersMarkVisual, "OffsetX")]), "client-local visual settings remain separate from server balance");
+        check(AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Anomalies, "Enabled")])
+            && AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Anomalies, "TravelMin")])
+            && AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Anomalies, "TravelMax")])
+            && AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Anomalies, "MinimumDisplacement")]),
+            "anomaly exploration settings retain server synchronization tags");
+        check(!AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Input, "EnableGamepadGestures")])
+            && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.Input, "EnableGamepadGestures")) == ConfigApplyTiming.Restart,
+            "gamepad gestures remain a local restart-required setting");
         check(!config.Keys.Any(key => key.Section == "DreamSystem"), "removed DreamSystem settings are never registered");
         check(ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.MarkAbilityReaction, "InstantDuration")) == ConfigApplyTiming.NextAction
             && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.MarkAbilityReaction, "ActiveColor")) == ConfigApplyTiming.NextAction
