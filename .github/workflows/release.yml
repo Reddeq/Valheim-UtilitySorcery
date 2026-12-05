@@ -219,6 +219,35 @@ jobs:
             [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $file), [ref]$tokens, [ref]$errors)
             if ($errors.Count) { throw "PowerShell syntax errors in ${file}: $($errors -join '; ')" }
           }
+      - name: Check GitHub release token and target without writing
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.github_release }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          RELEASE_VERSION: ${{ needs.gate.outputs.version }}
+          SOURCE_SHA: ${{ needs.gate.outputs.source_sha }}
+          LIVE: ${{ needs.gate.outputs.live }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) {
+            throw 'Missing RELEASE_TOKEN. Configure a repository-scoped token with Contents and Workflows write permissions.'
+          }
+          $login = gh api user --jq .login
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($login)) { throw 'RELEASE_TOKEN authentication failed.' }
+          $repo = gh api "repos/$env:GITHUB_REPOSITORY" --jq .full_name
+          if ($LASTEXITCODE -ne 0 -or $repo -ne $env:GITHUB_REPOSITORY) { throw 'RELEASE_TOKEN cannot access this repository.' }
+          $commit = gh api "repos/$env:GITHUB_REPOSITORY/commits/$env:SOURCE_SHA" --jq .sha
+          if ($LASTEXITCODE -ne 0 -or $commit -cne $env:SOURCE_SHA) { throw 'Release source commit is not accessible.' }
+          $tag = "v$env:RELEASE_VERSION"
+          $tagRefs = @(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")
+          if ($LASTEXITCODE -ne 0) { throw 'Could not verify existing tag.' }
+          if ($tagRefs.Count -gt 0 -and -not ($tagRefs | Where-Object { $_ -match "^$env:SOURCE_SHA\s" })) {
+            throw 'Existing release tag targets another commit.'
+          }
+          $releaseTags = @(gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[].tag_name')
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot check existing GitHub releases.' }
+          if ($env:LIVE -eq 'true' -and $releaseTags -ccontains $tag) { throw 'GitHub release already exists. Disable GitHub Releases when retrying other destinations.' }
+          Write-Output 'GitHub token authentication and read-only checks passed. Write permissions are only confirmed during publication.'
       - name: Check Thunderstore access
         if: ${{ github.event_name == 'push' || inputs.thunderstore }}
         shell: pwsh
@@ -275,7 +304,7 @@ jobs:
     if: ${{ !cancelled() && needs.gate.result == 'success' && needs.prepare.result == 'success' && needs.preflight.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.gate.outputs.live == 'true' && inputs.github_release }}
     runs-on: windows-2022
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -295,12 +324,13 @@ jobs:
       - name: Create GitHub release without overwriting existing releases
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           RELEASE_VERSION: ${{ needs.gate.outputs.version }}
           ZIP_NAME: ${{ steps.archive.outputs.zip_name }}
           SOURCE_SHA: ${{ needs.gate.outputs.source_sha }}
         run: |
           $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) { throw 'Missing RELEASE_TOKEN.' }
           $tag = "v$env:RELEASE_VERSION"
           $tagRefs = @(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")
           if ($LASTEXITCODE -ne 0) { throw 'Could not verify existing tag.' }
