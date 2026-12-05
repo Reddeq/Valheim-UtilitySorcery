@@ -187,11 +187,14 @@ internal static class TelekinesisSfxChecks
             try { registry.Register("test_missing_wav"); } catch(InvalidOperationException) { duplicateRejected=true; }
             check(duplicateRejected,"SFX: failed asset is registered once rather than retried per callback");
         }
-        var config=new SorceryEffectConfig(new ConfigFile(System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid()+".cfg"),false));
-        config.Volume.Value=0;
+        var file=new ConfigFile(System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid()+".cfg"),false) { SaveOnConfigSet=false };
+        var config=new SorceryEffectConfig(file);
+        ConfigBindings.EffectsVolume(file).Value=0.5f;
+        check(Math.Abs(config.Volume.Value-0.35f)<0.001f,"SFX: global volume scales authored mix once");
+        ConfigBindings.EffectsVolume(file).Value=0;
         check(config.Volume.Value*config.HoldVolume.Value==0&&config.Volume.Value*config.ImpulseVolume.Value==0
             &&config.Volume.Value*config.RecallVolume.Value==0&&config.Volume.Value*config.RecallCatchVolume.Value==0,
-            "SFX: SfxVolume zero mutes every supplied sound");
+            "SFX: EffectsVolume zero mutes every supplied ability sound");
     }
     private static void Isolation(Action<bool,string> check)
     {

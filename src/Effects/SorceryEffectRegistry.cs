@@ -23,43 +23,31 @@ namespace ReddeqsUtilitySorcery.Effects
 
     internal sealed class SorceryEffectConfig
     {
-        internal ConfigEntry<float> Particles, BaseBrightness, HoldBrightness, Volume;
-        internal ConfigEntry<float> TelekinesisTetherWidth;
-        internal ConfigEntry<bool> TelekinesisObjectWrapEnabled;
-        internal ConfigEntry<float> HoldVolume, ImpulseVolume, RecallVolume, RecallCatchVolume;
-        internal ConfigEntry<bool> ObjectOverlayEnabled;
-        internal ConfigEntry<float> ObjectOverlayIntensity, ObjectOverlayOpacity, ObjectOverlayPulse;
-        internal ConfigEntry<bool> ShockwaveEnabled;
-        internal ConfigEntry<float> ShockwaveIntensity;
-        internal ConfigEntry<ShockwaveQuality> ShockwaveQuality;
+        internal readonly TuningValue<float> Particles = new TuningValue<float>(1f);
+        internal readonly TuningValue<float> BaseBrightness = new TuningValue<float>(1f);
+        internal readonly TuningValue<float> HoldBrightness = new TuningValue<float>(2f);
+        internal readonly TuningValue<float> TelekinesisTetherWidth = new TuningValue<float>(1f);
+        internal readonly TuningValue<bool> TelekinesisObjectWrapEnabled = new TuningValue<bool>(true);
+        internal readonly TuningValue<bool> ObjectOverlayEnabled = new TuningValue<bool>(true);
+        internal readonly TuningValue<float> ObjectOverlayIntensity = new TuningValue<float>(0.8f);
+        internal readonly TuningValue<float> ObjectOverlayOpacity = new TuningValue<float>(0.16f);
+        internal readonly TuningValue<float> ObjectOverlayPulse = new TuningValue<float>(0.08f);
+        internal readonly TuningValue<float> Volume;
+        internal readonly TuningValue<float> HoldVolume = new TuningValue<float>(0.18f);
+        internal readonly TuningValue<float> ImpulseVolume = new TuningValue<float>(0.9f);
+        internal readonly TuningValue<float> RecallVolume = new TuningValue<float>(0.65f);
+        internal readonly TuningValue<float> RecallCatchVolume = new TuningValue<float>(1f);
+        internal readonly TuningValue<bool> ShockwaveEnabled = new TuningValue<bool>(true);
+        internal readonly TuningValue<float> ShockwaveIntensity = new TuningValue<float>(1f);
+        internal readonly TuningValue<ShockwaveQuality> ShockwaveQuality;
+
         internal SorceryEffectConfig(ConfigFile file)
         {
-            ShockwaveEnabled = file.Bind(SorceryConfigSections.SorceryEffects, "ShockwaveEnabled", true,
-                "Client-local launch shockwaves for Impulse and both throws. Independent of QuickThrow.EnableVfx and SFX volume.");
-            ShockwaveIntensity = Number(file, "ShockwaveIntensity", 1f, 0f, 2f);
-            ShockwaveQuality = file.Bind(SorceryConfigSections.SorceryEffects, "ShockwaveQuality", Effects.ShockwaveQuality.High,
-                "Client-local: High uses native distortion if supported (otherwise Low); Low imitates a wave without refraction; Off disables. Applied live.");
-            Particles = Number(file, "ParticleIntensity", 1f, 0f, 2f);
-            TelekinesisTetherWidth = Number(file, "TelekinesisTetherWidth", 1f, 0.25f, 2.5f);
-            TelekinesisObjectWrapEnabled = file.Bind(SorceryConfigSections.SorceryEffects, "TelekinesisObjectWrapEnabled", true,
-                "Client-local: energy strands winding around actively held objects. Applied live, independent of surface glow.");
-            BaseBrightness = Number(file, "BaseMarkBrightness", 1f, 0f, 3f);
-            HoldBrightness = Number(file, "MaximumHoldBrightness", 2f, 1f, 4f);
-            // Read old configurations once; explicit new keys always win in ConfigFile.Bind.
-            var legacy = Number(file, "ObjectHighlight", 0.15f, 0f, 0.5f).Value;
-            file.Remove(new ConfigDefinition(SorceryConfigSections.SorceryEffects, "ObjectHighlight"));
-            ObjectOverlayEnabled = file.Bind(SorceryConfigSections.SorceryEffects, "ObjectOverlayEnabled", legacy > 0,
-                "Client-local surface glow on held, suspended, quick-thrown and returning objects. Applied live.");
-            ObjectOverlayIntensity = Number(file, "ObjectOverlayIntensity", legacy / 0.15f * 0.8f, 0f, 3f);
-            ObjectOverlayOpacity = Number(file, "ObjectOverlayOpacity", 0.16f, 0f, 0.6f);
-            ObjectOverlayPulse = Number(file, "ObjectOverlayPulse", 0.08f, 0f, 0.5f);
-            Volume = Number(file, "SfxVolume", 0.7f, 0f, 1f);
-            HoldVolume = Number(file, "HoldSfxVolume", 0.18f, 0f, 2f);
-            ImpulseVolume = Number(file, "ImpulseSfxVolume", 0.9f, 0f, 2f);
-            RecallVolume = Number(file, "RecallSfxVolume", 0.65f, 0f, 2f);
-            RecallCatchVolume = Number(file, "RecallCatchSfxVolume", 1f, 0f, 2f);
+            Volume = ConfigBindings.ScaledVolume(file, 0.7f);
+            var reduced = ConfigBindings.ReduceScreenEffects(file);
+            ShockwaveQuality = new TuningValue<ShockwaveQuality>(Effects.ShockwaveQuality.High,
+                quality => reduced.Value && quality == Effects.ShockwaveQuality.High
+                    ? Effects.ShockwaveQuality.Low : quality);
         }
-        private static ConfigEntry<float> Number(ConfigFile file, string key, float value, float min, float max) =>
-            file.Bind(SorceryConfigSections.SorceryEffects, key, value, new ConfigDescription("Client-local cosmetic setting.", new AcceptableValueRange<float>(min, max)));
     }
 }

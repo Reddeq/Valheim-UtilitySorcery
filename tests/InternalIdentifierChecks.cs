@@ -157,7 +157,9 @@ internal static class InternalIdentifierChecks
         check(AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Debug, "DebugMode")])
             && !config.ContainsKey(new ConfigDefinition(SorceryConfigSections.Debug, "EnableCommands")),
             "debug commands share the synchronized admin-only DebugMode setting");
-        check(!AdminOnly(config[new ConfigDefinition(SorceryConfigSections.SorcerersMarkVisual, "OffsetX")]), "client-local visual settings remain separate from server balance");
+        check(!config.Keys.Any(key => key.Section == SorceryConfigSections.SorcerersMarkVisual
+            || key.Section == SorceryConfigSections.MarkAbilityReaction || key.Section == SorceryConfigSections.PassiveIndicators
+            || key.Section == SorceryConfigSections.SorceryEffects), "detailed visual settings are not public");
         check(new[] {"AwakeningDelaySeconds", "SkillGainMultiplier", "AnomalyFrequencyMultiplier"}
             .All(key => AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Gameplay, key)])),
             "global gameplay settings retain server synchronization tags");
@@ -170,9 +172,13 @@ internal static class InternalIdentifierChecks
             "gamepad gestures remain a local restart-required setting");
         check(!config.Keys.Any(key => new[] { "DreamSystem", "ProgressionTestEconomy", "QuickThrow", "Recall", "Impulse", "Suspension" }.Contains(key.Section)),
             "removed ability and progression settings are never registered");
-        check(ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.MarkAbilityReaction, "InstantDuration")) == ConfigApplyTiming.NextAction
-            && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.MarkAbilityReaction, "ActiveColor")) == ConfigApplyTiming.NextAction,
-            "reaction timing survives renamed definitions");
+        var expected = new[] {
+            "Input.UseAbility", "Input.SwitchAbility", "Input.EnableGamepadGestures",
+            "Gameplay.AwakeningDelaySeconds", "Gameplay.SkillGainMultiplier", "Gameplay.AnomalyFrequencyMultiplier",
+            "Accessibility.EffectsVolume", "Accessibility.ReduceScreenEffects", "Compatibility.ExperimentalLivingRagdoll",
+            "Debug.DebugMode", "Debug.EnableLogging", "Debug.NetworkLogging" };
+        check(config.Count == 12 && config.Keys.Select(k => k.Section + "." + k.Key).OrderBy(k => k)
+            .SequenceEqual(expected.OrderBy(k => k)), "public config contract is exactly twelve entries");
         var exampleText = File.ReadAllText(Path.Combine(root, "docs", "config_example.cfg"));
         var example = ConfigReloadValidation.Parse(exampleText, config, _ => true);
         var section = "";

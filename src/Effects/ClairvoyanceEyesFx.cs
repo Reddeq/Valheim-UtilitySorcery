@@ -14,8 +14,8 @@ namespace ReddeqsUtilitySorcery.Effects
     // or post-processing changes. The two depth-tested eye quads follow the rig.
     internal sealed class ClairvoyanceEyesFx : MonoBehaviour
     {
-        private ConfigEntry<bool> effectEnabled;
-        private ConfigEntry<float> eyeHeight, eyeForward, eyeSpacing, eyeSize;
+        private TuningValue<bool> effectEnabled;
+        private TuningValue<float> eyeHeight, eyeForward, eyeSpacing, eyeSize;
         private ManualLogSource log;
         private Player owner;
         private VisEquipment equipment;
@@ -45,16 +45,12 @@ namespace ReddeqsUtilitySorcery.Effects
         internal void Initialize(ConfigFile config,ManualLogSource logger)
         {
             log=logger;
-            string section=SorceryConfigSections.ClairvoyanceEffects;
-            effectEnabled=config.Bind(section,"GlowingEyes",true,"Show cold glowing eyes on the local player while Clairvoyance is active.");
-            eyeHeight=Offset(config,section,"EyeHeight",.12f,0f,.30f,"Fallback eye height above the head bone (world metres).");
-            eyeForward=Offset(config,section,"EyeForward",.115f,.02f,.30f,"Fallback eye distance forward from the head bone (world metres).");
-            eyeSpacing=Offset(config,section,"EyeHalfSpacing",.046f,.02f,.10f,"Fallback half-distance between the eyes (world metres).");
-            eyeSize=Offset(config,section,"EyeGlowSize",.065f,.02f,.12f,"Width of each glow, including the soft outer halo (world metres).");
+            effectEnabled = new TuningValue<bool>(true);
+            eyeHeight = new TuningValue<float>(.12f);
+            eyeForward = new TuningValue<float>(.115f);
+            eyeSpacing = new TuningValue<float>(.046f);
+            eyeSize = new TuningValue<float>(.065f);
         }
-
-        private static ConfigEntry<float> Offset(ConfigFile config,string section,string key,float value,float min,float max,string description)
-            => config.Bind(section,key,value,new ConfigDescription(description,new AcceptableValueRange<float>(min,max)));
 
         // Pure helpers used by framework checks (no Unity native calls).
         internal static float Target(bool enabled,bool active,float preview)

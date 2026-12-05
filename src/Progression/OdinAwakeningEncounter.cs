@@ -119,7 +119,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (wasRunning && ritual?.Running != true && flash) flash.color = Color.clear;
                 if (ritual?.Running == true)
                 {
-                    EnsureOverlay(); flash.color = new Color(.82f,.94f,1f,ritual.Flash); return;
+                    EnsureOverlay(); flash.color = new Color(.82f,.94f,1f,ritual.Flash * (LocalPresentationSettings.Reduced ? .2f : 1f)); return;
                 }
                 if (pendingTutorial && Time.unscaledTime >= tutorialAt)
                 {
@@ -140,7 +140,7 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             float dt = Mathf.Min(Time.deltaTime, 0.25f);
             flashTime = Mathf.Max(0, flashTime - Time.unscaledDeltaTime);
-            if (flash) flash.color = new Color(0.82f, 0.94f, 1f, 0.9f * Mathf.Clamp01(flashTime / 0.7f));
+            if (flash) flash.color = new Color(0.82f, 0.94f, 1f, 0.9f * Mathf.Clamp01(flashTime / 0.7f) * (LocalPresentationSettings.Reduced ? .2f : 1f));
             if (testPath && !TestAllowed())
             { testPath = false; CancelEncounter(); }
             if (!testPath && !awakening.NeedsOdinEncounter(player))

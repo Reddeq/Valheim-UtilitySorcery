@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Core;
 using System.Linq;
 using Jotunn.Managers;
 using UnityEngine;
@@ -30,7 +31,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 source.minDistance = 3f;
                 source.maxDistance = 50f;
                 source.dopplerLevel = 0f;
-                source.volume = 0.85f;
+                source.volume = LocalPresentationSettings.Volume(0.85f);
                 if (template) source.outputAudioMixerGroup = template.outputAudioMixerGroup;
                 source.clip = clip;
                 Debug.Log("[AwakeningPath] Raven call loaded: " + name + "/" + clip.name);
@@ -43,6 +44,7 @@ namespace ReddeqsUtilitySorcery.Progression
         internal static void Play(AudioSource source)
         {
             if (!source || !source.isActiveAndEnabled || !source.clip || source.isPlaying) return;
+            source.volume = LocalPresentationSettings.Volume(0.85f);
             source.pitch = Random.Range(0.94f, 1.06f);
             source.Play();
         }

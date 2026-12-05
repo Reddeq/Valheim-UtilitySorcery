@@ -15,8 +15,8 @@ namespace ReddeqsUtilitySorcery.Effects
     // no permanent camera transform or shared post-processing setting changes.
     internal sealed class AnomalyScreenEffects : MonoBehaviour
     {
-        private ConfigEntry<bool> visualEnabled;
-        private ConfigEntry<float> radius, shake, distortion, chromatic;
+        private TuningValue<bool> visualEnabled;
+        private TuningValue<float> radius, shake, distortion, chromatic;
         private ManualLogSource log;
         private SorceryUI screen;
         private Camera camera, shiftedCamera;
@@ -34,18 +34,13 @@ namespace ReddeqsUtilitySorcery.Effects
         internal void Initialize(ConfigFile config,ManualLogSource logger)
         {
             log=logger;screen=GetComponent<SorceryUI>();
-            var section=SorceryConfigSections.Anomalies;
-            visualEnabled=config.Bind(section,"ScreenEffectsEnabled",true,
-                "Enable local anomaly pressure and camera effects.");
-            radius=config.Bind(section,"ScreenEffectsRadius",18f,new ConfigDescription(
-                "Distance where spatial pressure begins.",new AcceptableValueRange<float>(4f,50f)));
-            shake=Number(config,section,"ScreenShake",.7f,"Rendering-only camera tremor; zero disables shake.");
-            distortion=Number(config,section,"ScreenDistortion",.8f,"Full-screen wave refraction strength; zero disables waves.");
-            chromatic=Number(config,section,"ScreenChromatic",.65f,"Chromatic separation strength; zero disables color separation.");
+            visualEnabled = new TuningValue<bool>(true);
+            radius = new TuningValue<float>(18f);
+            var reduced = ConfigBindings.ReduceScreenEffects(config);
+            shake = new TuningValue<float>(.7f, value => reduced.Value ? 0f : value);
+            distortion = new TuningValue<float>(.8f, value => reduced.Value ? 0f : value);
+            chromatic = new TuningValue<float>(.65f, value => reduced.Value ? 0f : value);
         }
-
-        private static ConfigEntry<float> Number(ConfigFile config,string section,string key,float value,string description) =>
-            config.Bind(section,key,value,new ConfigDescription(description,new AcceptableValueRange<float>(0f,1f)));
 
         internal static float NextPressure(float current,float target,bool hardCut,bool ceremony,float dt)
         {

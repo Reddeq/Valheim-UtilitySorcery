@@ -41,18 +41,9 @@ internal static class PassiveIndicatorChecks
             var config = new PassiveIndicatorConfig(file);
             var parsed = ConfigReloadValidation.Parse("[PassiveIndicators]\nEnabled = false\nOrbitPeriod = 7\nEnableTrail = false",
                 file, _ => true);
-            check(parsed.Count == 3 && !(bool)parsed[config.Enabled.Definition]
-                && (float)parsed[config.OrbitPeriod.Definition] == 7f,
-                "existing config reload accepts local indicator settings");
-            check(ConfigReloadValidation.Timing(config.Enabled.Definition) == ConfigApplyTiming.Immediate,
-                "indicator visuals apply immediately without changing gameplay");
-            foreach (var invalid in new[] { "0", "NaN", "Infinity" })
-            {
-                var rejected = false;
-                try { ConfigReloadValidation.Parse("[PassiveIndicators]\nOrbitPeriod = " + invalid, file, _ => true); }
-                catch (InvalidDataException) { rejected = true; }
-                check(rejected, "invalid orbit period rejected: " + invalid);
-            }
+            check(parsed.Count == 0 && file.Count == 0 && config.Enabled.Value
+                && config.OrbitPeriod.Value == 3.5f && config.EnableTrail.Value,
+                "passive indicator presentation is fixed and old config keys are ignored");
         }
         finally { if (File.Exists(path)) File.Delete(path); }
     }

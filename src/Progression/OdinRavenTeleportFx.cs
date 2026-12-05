@@ -1,3 +1,4 @@
+using ReddeqsUtilitySorcery.Core;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -93,6 +94,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 }
                 clone.transform.SetParent(lifetime, false);
                 clone.transform.SetPositionAndRotation(position, Quaternion.identity);
+                foreach (var audio in clone.GetComponentsInChildren<AudioSource>(true))
+                    audio.volume = LocalPresentationSettings.Volume(audio.volume);
                 clone.SetActive(true);
                 foreach (var p in clone.GetComponentsInChildren<ParticleSystem>(false))
                     p.Play(false);

@@ -30,7 +30,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private AnomalyDetectorMode detectorMode;
         private float pulsePhase;
         private AudioSource detectorSound;
-        private ConfigEntry<float> detectorVolume;
+        private TuningValue<float> detectorVolume;
         private bool dirty = true;
         private SorceryParticles particles;
         private HiddenAnomaly visual;
@@ -50,7 +50,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private AnomalyAbsorption absorption;
         private SorceryAudioRegistry audio;
         private AudioSource sound;
-        private ConfigEntry<float> soundVolume;
+        private TuningValue<float> soundVolume;
         private static readonly int Ground = LayerMask.GetMask("terrain");
         private static readonly int Obstacles = LayerMask.GetMask("terrain", "static_solid", "piece", "Default");
 
@@ -59,10 +59,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             network = transport; persistence = state; abilities = registry; log = logger; Current = this;
             network.Spawned += OnSpawn; network.Cleared += OnClear; network.Rewarded += OnReward; network.SpatialAcknowledged += OnSpatialAck;
             persistence.Changed += Changed;
-            soundVolume = config.Bind(SorceryConfigSections.Anomalies, "ResonanceVolume", .6f,
-                new ConfigDescription("Local anomaly discovery and completion sound volume.", new AcceptableValueRange<float>(0f, 1f)));
-            detectorVolume = config.Bind(SorceryConfigSections.Anomalies, "DetectorVolume", .45f,
-                new ConfigDescription("Local repeated anomaly detector ping volume.", new AcceptableValueRange<float>(0f, 1f)));
+            soundVolume = ConfigBindings.ScaledVolume(config, .6f);
+            detectorVolume = ConfigBindings.ScaledVolume(config, .45f);
             particles = new SorceryParticles(log);
             visual = new HiddenAnomaly(particles, transform, log);
             spatialVisual=new AnomalyRiftVisual(transform,log,true);

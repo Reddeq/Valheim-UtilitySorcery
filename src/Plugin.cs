@@ -70,7 +70,9 @@ namespace ReddeqsUtilitySorcery
             Logger.LogInfo("Initializing " + ModConstants.PluginName + " " + ModConstants.PluginVersion);
             try
             {
+                CompactConfigMigration.Apply(Config, Logger);
                 var config = new ModConfig(Config);
+                LocalPresentationSettings.Initialize(config);
                 var earlyConfig = new EarlyProgressionConfig(Config);
                 var deerConfig = new RunicDeerConfig();
                 var bearConfig = new RunicBearConfig();
@@ -200,10 +202,9 @@ namespace ReddeqsUtilitySorcery
                 configReload = new ConfigReloadService(Config, Logger, changed =>
                 {
                     if (sorceryUI) sorceryUI.RefreshConfiguration();
-                    if (changed.Any(key => key.Section == SorceryConfigSections.SorcerersMarkVisual)) markVisualAssets.ApplyConfiguration();
                 });
                 CommandManager.Instance.AddConsoleCommand(new ConfigReloadCommand(configReload, deerDebug, bearDebug, progressionService));
-                CommandManager.Instance.AddConsoleCommand(new CreatureDumpCommand(Logger));
+                CommandManager.Instance.AddConsoleCommand(new CreatureDumpCommand(Logger, () => progressionService.CanDebug(Player.m_localPlayer)));
                 Logger.LogInfo("Registered native skills " + SkillIds.Clairvoyance + ", " + SkillIds.Shift + ", " + SkillIds.Telekinesis + "; abilities=" + abilities.OrderedIds.Count);
             }
             catch (Exception exception)
@@ -279,6 +280,7 @@ namespace ReddeqsUtilitySorcery
             skillIcons?.Dispose();
             skillIcons = null;
             SorceryLocalization.Shutdown();
+            LocalPresentationSettings.Clear();
         }
     }
 }

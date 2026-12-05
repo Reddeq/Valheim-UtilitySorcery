@@ -17,12 +17,14 @@ namespace ReddeqsUtilitySorcery.Debugging
     internal sealed class CreatureDumpCommand : ConsoleCommand
     {
         private readonly ManualLogSource logger;
+        private readonly Func<bool> enabled;
         public override string Name => "us_dump_creatures";
         public override string Help => "Export registered creature prefab masses and combat data to a local CSV.";
-        internal CreatureDumpCommand(ManualLogSource logger) { this.logger = logger; }
+        internal CreatureDumpCommand(ManualLogSource logger, Func<bool> enabled) { this.logger = logger; this.enabled = enabled; }
 
         public override void Run(string[] args)
         {
+            if (enabled?.Invoke() != true) return;
             if (args.Length != 0) { Print(Help); return; }
             var scene = ZNetScene.instance;
             if (!scene) { Print("Enter a world before exporting creature prefabs."); return; }

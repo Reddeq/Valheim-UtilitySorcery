@@ -110,21 +110,10 @@ internal static class SurfaceGlowChecks
             check(defaults.ObjectOverlayEnabled.Value && Math.Abs(defaults.ObjectOverlayIntensity.Value - 0.8f) < 0.001f
                 && defaults.ObjectOverlayOpacity.Value == 0.16f && defaults.ObjectOverlayPulse.Value == 0.08f,
                 "Surface Glow: moderate independent intensity/opacity/pulse defaults");
-            var disabled = Read("ObjectHighlight = 0");
-            check(!disabled.ObjectOverlayEnabled.Value, "Surface Glow: old highlight-off configuration remains disabled");
-            var old = Read("ObjectHighlight = 0.3");
-            check(Math.Abs(old.ObjectOverlayIntensity.Value - 1.6f) < 0.001f,
-                "Surface Glow: legacy custom brightness migrates to the new intensity");
-            var explicitNew = Read("ObjectHighlight = 0\nObjectOverlayEnabled = true\nObjectOverlayIntensity = 1.2\nObjectOverlayOpacity = 0.1\nObjectOverlayPulse = 0");
-            check(explicitNew.ObjectOverlayEnabled.Value && explicitNew.ObjectOverlayIntensity.Value == 1.2f
-                && explicitNew.ObjectOverlayOpacity.Value == 0.1f && explicitNew.ObjectOverlayPulse.Value == 0,
-                "Surface Glow: explicit new settings win over legacy keys without coupling intensity and opacity");
-            check(ConfigReloadValidation.Timing(defaults.ObjectOverlayEnabled.Definition) == ConfigApplyTiming.Immediate
-                && ConfigReloadValidation.Timing(defaults.ObjectOverlayOpacity.Definition) == ConfigApplyTiming.Immediate,
-                "Surface Glow: client settings apply live");
-            check(!ConfigReloadValidation.Valid(defaults.ObjectOverlayIntensity, float.NaN)
-                && !ConfigReloadValidation.Valid(defaults.ObjectOverlayOpacity, float.PositiveInfinity),
-                "Surface Glow: hot reload rejects invalid numeric settings");
+            var old = Read("ObjectHighlight = 0\nObjectOverlayEnabled = false\nObjectOverlayIntensity = 3");
+            check(old.ObjectOverlayEnabled.Value && old.ObjectOverlayIntensity.Value == 0.8f
+                && old.ObjectOverlayOpacity.Value == 0.16f && old.ObjectOverlayPulse.Value == 0.08f,
+                "Surface Glow: retired config cannot override authored presentation");
         }
         finally { Directory.Delete(directory, true); }
     }

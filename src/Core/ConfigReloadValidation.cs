@@ -14,14 +14,6 @@ namespace ReddeqsUtilitySorcery.Core
         {
             if (definition.Section == SorceryConfigSections.Input && definition.Key == "EnableGamepadGestures") return ConfigApplyTiming.Restart;
             if (definition.Section == SorceryConfigSections.Gameplay && definition.Key == "AnomalyFrequencyMultiplier") return ConfigApplyTiming.NextAction;
-            if (definition.Section == SorceryConfigSections.Debug && definition.Key == "AbilityCount") return ConfigApplyTiming.Restart;
-            if (definition.Section == SorceryConfigSections.Recall && definition.Key != "Enabled"
-                || definition.Section == SorceryConfigSections.Suspension && (definition.Key == "ActivationHoldSeconds" || definition.Key == "UnlockCost")
-                || definition.Section==SorceryConfigSections.QuickThrow&&definition.Key!="Enabled"&&definition.Key!="EnableVfx"
-                || definition.Section == SorceryConfigSections.Impulse
-                || definition.Section == SorceryConfigSections.Shift || definition.Section == SorceryConfigSections.Vfx || definition.Section == SorceryConfigSections.Audio
-                || definition.Section == SorceryConfigSections.MarkAbilityReaction && (definition.Key == "InstantDuration"
-                || definition.Key == "ActiveColor")) return ConfigApplyTiming.NextAction;
             return ConfigApplyTiming.Immediate;
         }
 

@@ -454,7 +454,7 @@ namespace ReddeqsUtilitySorcery.Progression
                     departureDspStart=AudioSettings.dspTime;
                     if(hasSound)
                     {
-                        Route(departureSound); departureSound.volume=.65f;
+                        Route(departureSound); departureSound.volume=LocalPresentationSettings.Volume(.65f);
                         // Schedule against the same DSP clock used by the visuals.
                         departureDspStart+=.06;
                         departureSound.PlayScheduled(departureDspStart);
@@ -572,7 +572,7 @@ namespace ReddeqsUtilitySorcery.Progression
             // choir down and back up rather than changing its level abruptly.
             bool foreground=(riser && riser.isPlaying) || (accent && accent.isPlaying);
             cueDuck=Mathf.MoveTowards(cueDuck,foreground?.7f:1f,Time.unscaledDeltaTime*3f);
-            Route(drone); drone.volume=.35f*strength*(.45f+.55f*proximity)*boost*cueDuck;
+            Route(drone); drone.volume=LocalPresentationSettings.Volume(.35f*strength*(.45f+.55f*proximity)*boost*cueDuck);
         }
         private Vector3 Chest()
         {
@@ -606,7 +606,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private static void PlayOneShot(AudioSource source,float volume)
         {
             if(!source || !source.clip) return;
-            Route(source); source.volume=volume; source.Play();
+            Route(source); source.volume=LocalPresentationSettings.Volume(volume); source.Play();
         }
         private static void Route(AudioSource source)
         { if(AudioMan.instance) source.outputAudioMixerGroup=AudioMan.instance.m_guiMixer; }
@@ -639,9 +639,9 @@ namespace ReddeqsUtilitySorcery.Progression
             if(!running || modifiedCamera) return;
             modifiedCamera=camera; originalFov=camera.fieldOfView;
             float weight=Mathf.SmoothStep(0,1,Mathf.Clamp01(elapsed/1.8f))*Mathf.SmoothStep(0,1,PresentationFade);
-            appliedFov=Mathf.Max(25f,originalFov-9f*weight); camera.fieldOfView=appliedFov;
-            float shake=ShakeStrength(elapsed);
-            float kick=granted?ImpactKick(elapsed):0f;
+            appliedFov=Mathf.Max(25f,originalFov-9f*weight*(LocalPresentationSettings.Reduced ? .25f : 1f)); camera.fieldOfView=appliedFov;
+            float shake=LocalPresentationSettings.Reduced ? 0f : ShakeStrength(elapsed);
+            float kick=granted && !LocalPresentationSettings.Reduced ? ImpactKick(elapsed) : 0f;
             if(shake>0f || kick>0f)
             {
                 var t=camera.transform;

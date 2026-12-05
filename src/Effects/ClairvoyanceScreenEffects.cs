@@ -11,8 +11,9 @@ namespace ReddeqsUtilitySorcery.Effects
     // permanent settings, HUD, render pipeline or other post-processing effects.
     internal sealed class ClairvoyanceScreenEffects : MonoBehaviour
     {
-        private ConfigEntry<bool> effectEnabled;
-        private ConfigEntry<float> saturation, vignette, transition;
+        private TuningValue<bool> effectEnabled;
+        private TuningValue<float> saturation, vignette, transition;
+        private ConfigEntry<bool> reduceEffects;
         private ManualLogSource log;
         private GameCamera cameraOwner;
         private PostProcessingBehaviour post;
@@ -27,16 +28,12 @@ namespace ReddeqsUtilitySorcery.Effects
         internal void Initialize(ConfigFile config, ManualLogSource logger)
         {
             log = logger;
-            var section = SorceryConfigSections.ClairvoyanceEffects;
-            effectEnabled = config.Bind(section, "VisualEnabled", true, "Enable local Clairvoyance camera effects.");
-            saturation = Number(config, section, "Saturation", .65f, "Fraction of the original world color saturation retained.");
-            vignette = Number(config, section, "VignetteIntensity", .25f, "Soft vignette strength at full activation.");
-            transition = config.Bind(section, "TransitionSeconds", 1.5f,
-                new ConfigDescription("Clairvoyance visual and audio transition duration in seconds.", new AcceptableValueRange<float>(.1f, 5f)));
+            effectEnabled = new TuningValue<bool>(true);
+            saturation = new TuningValue<float>(.65f);
+            vignette = new TuningValue<float>(.25f);
+            transition = new TuningValue<float>(1.5f);
+            reduceEffects = ConfigBindings.ReduceScreenEffects(config);
         }
-
-        private static ConfigEntry<float> Number(ConfigFile config, string section, string name, float value, string description) =>
-            config.Bind(section, name, value, new ConfigDescription(description, new AcceptableValueRange<float>(0f, 1f)));
 
         internal static float Saturation(float baseline, float retained, float strength) =>
             baseline * (1f - (1f - retained) * strength);
@@ -65,6 +62,7 @@ namespace ReddeqsUtilitySorcery.Effects
             float sightTarget = effectEnabled.Value
                 ? (ClairvoyanceSession.IsActive(player) ? 1f : Progression.OdinRitual.PreviewVisualStrength(player)) : 0f;
             float ritualTarget = effectEnabled.Value ? Progression.OdinRitual.AtmosphereStrength : 0f;
+            if (reduceEffects.Value) { sightTarget *= .35f; ritualTarget *= .35f; }
             var active = sightTarget > 0f || ritualTarget > 0f;
             blend = Mathf.MoveTowards(blend, sightTarget, Time.unscaledDeltaTime / transition.Value);
             ritualBlend = Mathf.MoveTowards(ritualBlend, ritualTarget, Time.unscaledDeltaTime / 0.65f);

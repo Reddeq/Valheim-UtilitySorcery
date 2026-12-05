@@ -41,8 +41,8 @@ namespace ReddeqsUtilitySorcery.Effects
         private SorceryPersistence persistence;
         private int categoryMask = ClairvoyanceCategories.Default;
         private bool categoriesDirty = true;
-        private ConfigEntry<bool> creatureEnabled, resourceEnabled;
-        private ConfigEntry<float> creatureRadius, resourceRadius, creatureOpacity, resourceOpacity;
+        private TuningValue<bool> creatureEnabled, resourceEnabled;
+        private TuningValue<float> creatureRadius, resourceRadius, creatureOpacity, resourceOpacity;
         private Camera camera;
         private CommandBuffer silhouettes;
         private Material friendly, hostile, halo;
@@ -88,16 +88,13 @@ namespace ReddeqsUtilitySorcery.Effects
         internal void Initialize(ConfigFile config, ManualLogSource logger, SorceryPersistence state)
         {
             log = logger; persistence = state; persistence.Changed += OnProgressionChanged;
-            var section = SorceryConfigSections.ClairvoyanceEffects;
-            creatureEnabled = config.Bind(section, "CreatureHighlights", true, "Show local Clairvoyance creature silhouettes through obstacles.");
-            resourceEnabled = config.Bind(section, "ResourceHighlights", true, "Show local Clairvoyance halos on unharvested gatherable resources.");
-            creatureRadius = Number(config, section, "CreatureRadius", 30f, 5f, 60f, "Creature detection radius in metres.");
-            resourceRadius = Number(config, section, "ResourceRadius", 30f, 5f, 60f, "Gatherable resource detection radius in metres.");
-            creatureOpacity = Number(config, section, "CreatureOpacity", .55f, 0f, 1f, "Creature silhouette opacity.");
-            resourceOpacity = Number(config, section, "ResourceOpacity", .55f, 0f, 1f, "Soft resource halo opacity.");
+            creatureEnabled = new TuningValue<bool>(true);
+            resourceEnabled = new TuningValue<bool>(true);
+            creatureRadius = new TuningValue<float>(30f);
+            resourceRadius = new TuningValue<float>(30f);
+            creatureOpacity = new TuningValue<float>(.55f);
+            resourceOpacity = new TuningValue<float>(.55f);
         }
-        private static ConfigEntry<float> Number(ConfigFile config, string section, string name, float value, float min, float max, string help) =>
-            config.Bind(section, name, value, new ConfigDescription(help, new AcceptableValueRange<float>(min, max)));
 
         private void OnEnable() => Camera.onPreCull += Render;
         private void OnDisable() { Camera.onPreCull -= Render; Reset(); }

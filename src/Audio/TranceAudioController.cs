@@ -19,14 +19,14 @@ namespace ReddeqsUtilitySorcery.Audio
         private SorceryUI screen;
         private SorceryAudioRegistry registry;
         private AudioSource source, anomalyHum;
-        private ConfigEntry<bool> humEnabled;
-        private ConfigEntry<float> humVolume, humRadius, humWorldGain, humMusicGain;
+        private TuningValue<bool> humEnabled;
+        private TuningValue<float> humVolume, humRadius, humWorldGain, humMusicGain;
         private AnomalyAudioMix.Sequence anomalySequence;
-        private ConfigEntry<bool> ambientEnabled, clairvoyanceAudioEnabled;
-        private ConfigEntry<float> clairvoyanceMusic, clairvoyanceWhisper, clairvoyanceTransition;
+        private TuningValue<bool> ambientEnabled, clairvoyanceAudioEnabled;
+        private TuningValue<float> clairvoyanceMusic, clairvoyanceWhisper, clairvoyanceTransition;
         private GainFade whisperFade = new GainFade(0f), musicFade = new GainFade(1f);
         private bool wasClairvoyance;
-        private ConfigEntry<float> volume, transitionSeconds, worldVolume, musicVolume;
+        private TuningValue<float> volume, transitionSeconds, worldVolume, musicVolume;
         private ManualLogSource log;
         private AudioMixer mixer;
         private AudioMan routedAudio;
@@ -42,34 +42,20 @@ namespace ReddeqsUtilitySorcery.Audio
         internal void Initialize(SorceryUI screen, ConfigFile config, ManualLogSource log)
         {
             this.screen = screen; this.log = log;
-            ambientEnabled = config.Bind(SorceryConfigSections.TranceAudio, "Enabled", true, "Enable shared client-local trance, awakening and Clairvoyance whispers and audio attenuation.");
-            volume = config.Bind(SorceryConfigSections.TranceAudio, "Volume", 0.12f,
-                new ConfigDescription("Quiet whisper volume relative to the native GUI sound channel.", new AcceptableValueRange<float>(0f, 1f)));
-            transitionSeconds = config.Bind(SorceryConfigSections.TranceAudio, "TransitionSeconds", 1.5f,
-                new ConfigDescription("Fade-in, fade-out and world/music-volume transition duration.", new AcceptableValueRange<float>(1f, 2f)));
-            worldVolume = config.Bind(SorceryConfigSections.TranceAudio, "WorldVolume", 0.55f,
-                new ConfigDescription("Fraction of world SFX volume retained in trance; GUI sounds are unchanged.", new AcceptableValueRange<float>(0.05f, 1f)));
-            musicVolume = config.Bind(SorceryConfigSections.TranceAudio, "MusicVolume", 0.2f,
-                new ConfigDescription("Fraction of game music volume retained in trance; 1 disables attenuation.", new AcceptableValueRange<float>(0f, 1f)));
-            var sightSection = SorceryConfigSections.ClairvoyanceEffects;
-            clairvoyanceAudioEnabled = config.Bind(sightSection, "AudioEnabled", true, "Enable local Clairvoyance whispers and music attenuation.");
-            clairvoyanceMusic = config.Bind(sightSection, "MusicVolume", .5f,
-                new ConfigDescription("Fraction of music volume retained during Clairvoyance.", new AcceptableValueRange<float>(0f, 1f)));
-            clairvoyanceWhisper = config.Bind(sightSection, "WhisperVolume", .25f,
-                new ConfigDescription("Clairvoyance whisper volume relative to the trance whisper setting.", new AcceptableValueRange<float>(0f, 1f)));
-            clairvoyanceTransition = config.Bind(sightSection, "TransitionSeconds", 1.5f,
-                new ConfigDescription("Clairvoyance visual and audio transition duration in seconds.", new AcceptableValueRange<float>(.1f, 5f)));
-            var anomalySection = SorceryConfigSections.Anomalies;
-            humEnabled = config.Bind(anomalySection, "HumEnabled", true,
-                "Enable local anomaly resonance and distance-based world/music attenuation.");
-            humVolume = config.Bind(anomalySection, "HumVolume", .75f,
-                new ConfigDescription("Maximum anomaly hum volume, independent of world and music attenuation.", new AcceptableValueRange<float>(0f,1f)));
-            humRadius = config.Bind(anomalySection, "HumRadius", 18f,
-                new ConfigDescription("Distance at which the continuous anomaly hum begins.", new AcceptableValueRange<float>(4f,50f)));
-            humWorldGain = config.Bind(anomalySection, "HumWorldGain", .025f,
-                new ConfigDescription("World SFX fraction retained next to an anomaly.", new AcceptableValueRange<float>(.001f,1f)));
-            humMusicGain = config.Bind(anomalySection, "HumMusicGain", .01f,
-                new ConfigDescription("Music fraction retained next to an anomaly.", new AcceptableValueRange<float>(0f,1f)));
+            ambientEnabled = new TuningValue<bool>(true);
+            volume = ConfigBindings.ScaledVolume(config, 0.12f);
+            transitionSeconds = new TuningValue<float>(1.5f);
+            worldVolume = new TuningValue<float>(0.55f);
+            musicVolume = new TuningValue<float>(0.2f);
+            clairvoyanceAudioEnabled = new TuningValue<bool>(true);
+            clairvoyanceMusic = new TuningValue<float>(.5f);
+            clairvoyanceWhisper = new TuningValue<float>(.25f);
+            clairvoyanceTransition = new TuningValue<float>(1.5f);
+            humEnabled = new TuningValue<bool>(true);
+            humVolume = ConfigBindings.ScaledVolume(config, .75f);
+            humRadius = new TuningValue<float>(18f);
+            humWorldGain = new TuningValue<float>(.025f);
+            humMusicGain = new TuningValue<float>(.01f);
             registry = new SorceryAudioRegistry(log);
             registry.Register(SorceryAudioIds.TranceAmbient, SorceryAssets.Audio.TranceAmbient,
                 pcm => TranceAudioLoop.Normalize(TranceAudioLoop.Prepare(pcm.Samples, pcm.Channels, pcm.SampleRate, TranceAudioLoop.CrossfadeSeconds)));

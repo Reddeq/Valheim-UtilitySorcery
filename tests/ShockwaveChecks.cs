@@ -117,14 +117,17 @@ internal static class ShockwaveChecks
             check(profile.Expansion(0) < profile.Expansion(profile.Duration / 2) && profile.Expansion(profile.Duration) == 1,
                 "Shockwave: " + action + " expands monotonically to its profile radius");
         }
-        var settings = new SorceryEffectConfig(new ConfigFile(System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid() + ".cfg"), false));
-        settings.Volume.Value = 0; settings.Particles.Value = 0;
+        var file = new ConfigFile(System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid() + ".cfg"), false) { SaveOnConfigSet = false };
+        var settings = new SorceryEffectConfig(file);
+        ConfigBindings.EffectsVolume(file).Value = 0; settings.Particles.Value = 0;
         check(settings.ShockwaveEnabled.Value && settings.ShockwaveIntensity.Value == 1 && settings.ShockwaveQuality.Value == ShockwaveQuality.High
             && ShockwaveState.Enabled(settings.ShockwaveEnabled.Value, settings.ShockwaveQuality.Value, settings.ShockwaveIntensity.Value),
             "Shockwave: defaults enabled/1/High; muted SFX and disabled particles do not disable shockwaves");
+        ConfigBindings.ReduceScreenEffects(file).Value = true;
+        check(settings.ShockwaveQuality.Value == ShockwaveQuality.Low, "Shockwave: reduced screen effects select non-refractive presentation");
         settings.ShockwaveQuality.Value = ShockwaveQuality.Off;
         check(!ShockwaveState.Enabled(settings.ShockwaveEnabled.Value, settings.ShockwaveQuality.Value, settings.ShockwaveIntensity.Value),
-            "Shockwave: changing the client config to Off takes effect without restart");
+            "Shockwave: internal Off remains honored with reduced screen effects");
         Integration(check);
     }
     private static void Integration(Action<bool, string> check)
