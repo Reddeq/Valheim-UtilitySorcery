@@ -131,9 +131,9 @@ internal static class QuickThrowChecks
         check(tuning.HoldThreshold.Value==0.7f && tuning.SearchRadius.Value==10f && tuning.SkillGain.Value==1f
             && tuning.UnlockCost.Value==5,"Quick Throw: approved authored defaults");
         check(!file.Keys.Any(key=>key.Section=="QuickThrow"),"Quick Throw: no public tuning entries");
-        Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisConfig",true),BindingFlags.Instance|BindingFlags.NonPublic,null,new object[]{file},null);
-        var ordinaryPower = file["Telekinesis","BaseThrowPower"].DefaultValue;
-        var ordinaryLimit = file["Telekinesis","ThrowVelocityLimit"].DefaultValue;
+        var physics=new ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisConfig(file);
+        var ordinaryPower = physics.BaseThrowPower.Value;
+        var ordinaryLimit = physics.ThrowVelocityLimit.Value;
         check(ordinaryPower.Equals(25f) && ordinaryLimit.Equals(40f),
             "Quick Throw: ordinary throw retains the fixed balance (power 25, limit 40); actual "
             + ordinaryPower + "/" + ordinaryLimit);

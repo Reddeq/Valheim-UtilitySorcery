@@ -79,7 +79,19 @@ namespace ReddeqsUtilitySorcery.Skills
             return Mathf.Clamp(player.GetSkills().GetSkillLevel(type), 0f, 100f);
         }
 
-        public bool AddExperience(Player player, string abilityId, float amount)
+        internal Func<float> ExperienceMultiplier { get; set; } = () => 1f;
+
+        internal static float ScaleExperience(float amount, float multiplier)
+        {
+            if (float.IsNaN(multiplier) || float.IsInfinity(multiplier) || multiplier <= 0f) multiplier = 1f;
+            return amount * multiplier;
+        }
+
+        public bool AddExperience(Player player, string abilityId, float amount) =>
+            AddRawExperience(player, abilityId, ScaleExperience(amount, ExperienceMultiplier()));
+
+        // Explicit debug XP is an exact amount, independent of gameplay tuning.
+        internal bool AddRawExperience(Player player, string abilityId, float amount)
         {
             var type = GetSkillType(abilityId);
             if (type == global::Skills.SkillType.None || !PlayerAuthority.IsLocalOwner(player)

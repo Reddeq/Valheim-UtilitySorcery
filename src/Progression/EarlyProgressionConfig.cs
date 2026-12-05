@@ -5,20 +5,13 @@ namespace ReddeqsUtilitySorcery.Progression
 {
     internal sealed class EarlyProgressionConfig
     {
-        internal readonly ConfigEntry<bool> ResourceRequirementsEnabled;
-        internal readonly ConfigEntry<int> ShiftCost, AirShiftCost;
-        internal readonly ConfigEntry<float> FoodEitr, FoodHealth, FoodStamina, FoodDuration;
-        internal EarlyProgressionConfig(ConfigFile file)
-        {
-            ResourceRequirementsEnabled = ConfigBindings.Server(file, SorceryConfigSections.Progression, "ResourceRequirementsEnabled", true, "Enable item-based learning. Disabling locks resource unlocks; it never makes them free.");
-            ShiftCost = ConfigBindings.Server(file, SorceryConfigSections.Progression, "ShiftTremblingDustCost", 1, new ConfigDescription("Trembling Dust consumed to learn Shift.", new AcceptableValueRange<int>(1, 100)));
-            AirShiftCost = ConfigBindings.Server(file, SorceryConfigSections.Progression, "AirShiftTremblingDustCost", 3, new ConfigDescription("Trembling Dust consumed to learn Air Shift.", new AcceptableValueRange<int>(1, 100)));
-            FoodEitr = Food(file, "TremblingNeckTailEitr", 25, 0, 30);
-            FoodHealth = Food(file, "TremblingNeckTailHealth", 25, 1, 50);
-            FoodStamina = Food(file, "TremblingNeckTailStamina", 8, 1, 30);
-            FoodDuration = Food(file, "TremblingNeckTailDuration", 1200, 60, 3600);
-        }
-        private static ConfigEntry<float> Food(ConfigFile file, string key, float value, float min, float max) =>
-            ConfigBindings.Server(file, SorceryConfigSections.Food, key, value, new ConfigDescription("Native food stat; refreshes the registered food template on reload.", new AcceptableValueRange<float>(min, max)));
+        internal readonly TuningValue<bool> ResourceRequirementsEnabled = new TuningValue<bool>(true);
+        internal readonly TuningValue<int> ShiftCost = new TuningValue<int>(1);
+        internal readonly TuningValue<int> AirShiftCost = new TuningValue<int>(3);
+        internal readonly TuningValue<float> FoodEitr = new TuningValue<float>(25f);
+        internal readonly TuningValue<float> FoodHealth = new TuningValue<float>(25f);
+        internal readonly TuningValue<float> FoodStamina = new TuningValue<float>(8f);
+        internal readonly TuningValue<float> FoodDuration = new TuningValue<float>(1200f);
+        internal EarlyProgressionConfig(ConfigFile file) { }
     }
 }

@@ -13,6 +13,7 @@ namespace ReddeqsUtilitySorcery.Core
         internal static ConfigApplyTiming Timing(ConfigDefinition definition)
         {
             if (definition.Section == SorceryConfigSections.Input && definition.Key == "EnableGamepadGestures") return ConfigApplyTiming.Restart;
+            if (definition.Section == SorceryConfigSections.Gameplay && definition.Key == "AnomalyFrequencyMultiplier") return ConfigApplyTiming.NextAction;
             if (definition.Section == SorceryConfigSections.Debug && definition.Key == "AbilityCount") return ConfigApplyTiming.Restart;
             if (definition.Section == SorceryConfigSections.Recall && definition.Key != "Enabled"
                 || definition.Section == SorceryConfigSections.Suspension && (definition.Key == "ActivationHoldSeconds" || definition.Key == "UnlockCost")

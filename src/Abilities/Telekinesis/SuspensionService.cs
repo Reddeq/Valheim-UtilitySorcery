@@ -44,7 +44,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             this.awakening = awakening; this.skills = skills; this.log = log; Current = this;
             progression.Changed += Changed;
 
-            telekinesis.Enabled.SettingChanged += ConfigChanged;
         }
 
         internal bool Enabled(Player player) => !stopped && Config.Enabled.Value && telekinesis.Enabled.Value
@@ -83,7 +82,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             awakening.Recalculate(player);
         }
 
-        private void ConfigChanged(object sender, EventArgs args) => Changed(Player.m_localPlayer);
 
         // Runs last in the existing native food-value hook. Prior passive effects
         // determine availability first; Suspension can only evict its own FIFO.
@@ -279,11 +277,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (stopped) return;
             stopped = true; ReleaseAll();
             if (progression != null) progression.Changed -= Changed;
-            if (Config != null)
-            {
-
-                telekinesis.Enabled.SettingChanged -= ConfigChanged;
-            }
             awakening?.Recalculate(Player.m_localPlayer);
             if (Current == this) Current = null;
         }

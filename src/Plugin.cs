@@ -89,6 +89,7 @@ namespace ReddeqsUtilitySorcery
                     && !(ZNet.instance && ZNet.instance.IsDedicated()))
                     skillIcons = new TranceAssetRegistry(Logger, effectRegistry, bakeRuneColors: true);
                 var skills = AbilitySkills.Register(skillIcons != null ? skillIcons.Rune : (Func<string, Sprite>)null);
+                skills.ExperienceMultiplier = () => config.SkillGainMultiplier.Value;
                 var progression = new SorceryPersistence(Logger);
                 var levelRules = new LevelProgressionRules(Config);
                 AbilityBalanceRuntime.Initialize(progression, skills);
@@ -200,7 +201,6 @@ namespace ReddeqsUtilitySorcery
                 {
                     if (sorceryUI) sorceryUI.RefreshConfiguration();
                     if (changed.Any(key => key.Section == SorceryConfigSections.SorcerersMarkVisual)) markVisualAssets.ApplyConfiguration();
-                    if (changed.Any(key => key.Section == SorceryConfigSections.Food)) earlyItems.ApplyConfiguration();
                 });
                 CommandManager.Instance.AddConsoleCommand(new ConfigReloadCommand(configReload, deerDebug, bearDebug, progressionService));
                 CommandManager.Instance.AddConsoleCommand(new CreatureDumpCommand(Logger));

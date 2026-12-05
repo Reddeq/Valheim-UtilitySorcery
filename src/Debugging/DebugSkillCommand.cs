@@ -81,7 +81,7 @@ namespace ReddeqsUtilitySorcery.Debugging
                             + "; accumulator=" + native.m_accumulator.ToString("R", CultureInfo.InvariantCulture)
                             + "; totalProgress=" + skills.GetTotalProgress(native).ToString("R", CultureInfo.InvariantCulture));
                 }
-                else logger.LogInfo("[DEBUG] " + abilityId + " XP applied: " + skills.AddExperience(player, abilityId, amount));
+                else logger.LogInfo("[DEBUG] " + abilityId + " XP applied: " + skills.AddRawExperience(player, abilityId, amount));
                 return;
             }
             logger.LogInfo(Help);

@@ -23,6 +23,9 @@ namespace ReddeqsUtilitySorcery.Core
         public const string Progression = "Progression";
         public const string Food = "Food";
         public const string Equipment = "Equipment";
+        public const string Gameplay = "Gameplay";
+        public const string Accessibility = "Accessibility";
+        public const string Compatibility = "Compatibility";
         public const string Input = "Input";
         public const string Debug = "Debug";
         public const string Vfx = "Vfx";

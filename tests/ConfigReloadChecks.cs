@@ -45,7 +45,11 @@ internal static class ConfigReloadChecks
             check(ConfigReloadValidation.Timing(count.Definition) == ConfigApplyTiming.Restart, "debug ability registration requires restart");
             var oldCreatures = ConfigReloadValidation.Parse("[RunicBear]\nStoneRingDamage = 999\n[RunicDeer]\nSpawnChance = 100", file, _ => true);
             check(oldCreatures.Count == 0, "obsolete runic creature settings are ignored");
-            check(ConfigReloadValidation.Timing(new ConfigDefinition("Progression", "DebugMode")) == ConfigApplyTiming.Immediate, "debug command gate changes live");
+            check(ConfigReloadValidation.Timing(new ConfigDefinition("Debug", "DebugMode")) == ConfigApplyTiming.Immediate, "debug command gate changes live");
+            var compact = new ModConfig(file);
+            foreach (var setting in new[] { compact.SkillGainMultiplier, compact.AnomalyFrequencyMultiplier, compact.EffectsVolume })
+                check(!ConfigReloadValidation.Valid(setting, float.NaN) && !ConfigReloadValidation.Valid(setting, float.PositiveInfinity),
+                    "new multiplier rejects nonfinite values: " + setting.Definition);
             File.WriteAllText(path, "[Shift]\nProbeDepth = 16\n");
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {

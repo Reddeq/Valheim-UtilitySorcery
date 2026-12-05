@@ -43,9 +43,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private bool publishedRepulsion;
         private ManualLogSource log;
         private AnomalySpawnService sites;
-        private ConfigEntry<bool> enabledConfig;
         private ModConfig modConfig;
-        private ConfigEntry<float> minimum, maximum, separation;
         private float pruneAt, repulsionAt;
         private long world;
         internal event Action<string, Vector3, AnomalyKind> Spawned;
@@ -58,11 +56,6 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             modConfig = settings; log = logger; sites = new AnomalySpawnService(log);
             current = this;
-            var anomalyConfig = new AnomalyConfig(config);
-            enabledConfig = anomalyConfig.Enabled;
-            minimum = anomalyConfig.TravelMin;
-            maximum = anomalyConfig.TravelMax;
-            separation = anomalyConfig.MinimumDisplacement;
         }
         private void Update()
         {
@@ -125,7 +118,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if (now < repulsionAt) return;
             repulsionAt = now + RepulsionInterval;
             repulsionCenters.Clear();
-            if (enabledConfig.Value)
+            if (AnomalyConfig.Enabled)
             {
                 foreach (var pair in peers)
                 {
@@ -157,7 +150,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 peer.m_rpc.Invoke(SorceryRpcIds.Anomaly.Repulsion, packet);
             }
         }
-        private float Required() => UnityEngine.Random.Range(Mathf.Min(minimum.Value, maximum.Value), Mathf.Max(minimum.Value, maximum.Value));
+        private float Required() => AnomalyConfig.RequiredTravel(UnityEngine.Random.Range(AnomalyConfig.TravelMin, AnomalyConfig.TravelMax),
+            modConfig.AnomalyFrequencyMultiplier.Value);
         internal void Heartbeat(Player player, int learned, bool travel, bool sight, bool eligible, string clientTicket, bool siteConfirmed)
         {
             var p = Packet(player, Sample);
@@ -263,7 +257,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 state.LastSeen = now;
                 if(state.Receipt != null && now > state.ReceiptUntil)
                 { state.Receipt=null;state.ReceiptUntil=0f; }
-                bool valid = enabledConfig.Value && !zdo.GetBool(ZDOVars.s_dead, false)
+                bool valid = AnomalyConfig.Enabled && !zdo.GetBool(ZDOVars.s_dead, false)
                     && SorceryAwakeningService.IsPublishedAwakened(zdo);
                 if (debug)
                 {
@@ -277,7 +271,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                             + (state.Link.Bound ? "; linked; remaining=" + state.Link.Remaining(now).ToString("F1") + " s; shifts=" + state.Link.Shifts : "");
                         ReportDebug(sender, character, "Travel=" + state.Travel.Distance.ToString("F1")
                             + "/" + state.Travel.Required.ToString("F1") + " m; anomaly=" + active
-                            + "; enabled=" + enabledConfig.Value + "; awakened="
+                            + "; enabled=" + AnomalyConfig.Enabled + "; awakened="
                             + SorceryAwakeningService.IsPublishedAwakened(zdo));
                     }
                     else if (operation == DebugClear)
@@ -356,7 +350,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     if (state.HasSample) state.Travel.Sample(point, now - state.LastSample, travel);
                     else state.Travel.Sample(point, 0f, false);
                     state.HasSample = true; state.LastSample = now;
-                    if (state.Travel.Distance <= before || !state.Travel.Ready(point, separation.Value) || now < state.NextAttempt) return;
+                    if (state.Travel.Distance <= before || !state.Travel.Ready(point, AnomalyConfig.MinimumDisplacement) || now < state.NextAttempt) return;
                     state.NextAttempt = now + 8f;
                     if (!sites.TryFind(point, out var location)) return;
                     state.Ticket = Guid.NewGuid().ToString("N"); state.Position = location;

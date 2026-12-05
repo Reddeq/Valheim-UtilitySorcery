@@ -13,10 +13,11 @@ internal static class TelekinesisDamageReworkChecks
     {
         var file=new ConfigFile(Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".cfg"),false) { SaveOnConfigSet=false };
         var config=new TelekinesisConfig(file);
-        foreach(var entry in new[]{config.WeaponMinimumDamage,config.AmmoDamageMultiplier,config.MiscBaseDamage,
-            config.MiscMassDamageScale,config.MiscMaximumDamage,config.QuickDamageMultiplier})
-            check(!entry.Description.AcceptableValues.IsValid(float.NaN)&&!entry.Description.AcceptableValues.IsValid(float.PositiveInfinity),
-                "Damage config: new balance parameter rejects nonfinite values "+entry.Definition.Key);
+        check(config.WeaponMinimumDamage.Value==40f && config.AmmoDamageMultiplier.Value==0.55f
+            && config.MiscBaseDamage.Value==5f && config.MiscMassDamageScale.Value==3f
+            && config.MiscMaximumDamage.Value==35f && config.QuickDamageMultiplier.Value==1.25f,
+            "Damage config: authored defaults preserved");
+        check(!file.Keys.Any(key=>key.Section=="Telekinesis"),"Damage config: no public physics tuning");
         var weapon=Item(ItemDrop.ItemData.ItemType.OneHandedWeapon,1,true);
         weapon.m_shared.m_damages=new HitData.DamageTypes{m_slash=20,m_fire=10};
         weapon.m_shared.m_damagesPerLevel=new HitData.DamageTypes{m_slash=5,m_fire=2};

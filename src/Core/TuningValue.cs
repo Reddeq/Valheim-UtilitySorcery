@@ -5,7 +5,10 @@ namespace ReddeqsUtilitySorcery.Core
     // snapshot boundaries; production initializes them with authored defaults.
     internal sealed class TuningValue<T>
     {
-        internal T Value { get; set; }
-        internal TuningValue(T value) { Value = value; }
+        private T value;
+        private readonly System.Func<T, T> transform;
+        internal T Value { get => transform == null ? value : transform(value); set => this.value = value; }
+        internal TuningValue(T value, System.Func<T, T> transform = null)
+        { this.value = value; this.transform = transform; }
     }
 }

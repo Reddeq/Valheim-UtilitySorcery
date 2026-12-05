@@ -35,6 +35,9 @@ internal static class AbilitySkillChecks
             "old shared skill is absent from the compiled registration catalog");
         var mappings = definitions.ToDictionary(x => x.Key, x => x.Value.UID);
         var skills = new SkillService(mappings);
+        check(SkillService.ScaleExperience(3f, 1f) == 3f && SkillService.ScaleExperience(3f, 2f) == 6f
+            && SkillService.ScaleExperience(3f, 0.5f) == 1.5f && SkillService.ScaleExperience(3f, float.NaN) == 3f,
+            "global skill multiplier scales exactly once and preserves default XP");
         foreach (var pair in mappings)
             check(skills.GetSkillType(pair.Key) == pair.Value, "registry resolves exact native skill: " + pair.Key);
         mappings.Clear();

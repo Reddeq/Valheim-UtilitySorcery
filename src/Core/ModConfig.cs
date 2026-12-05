@@ -7,72 +7,55 @@ namespace ReddeqsUtilitySorcery.Core
     {
         public ConfigEntry<bool> DebugMode { get; }
         public ConfigEntry<float> AwakeningDelaySeconds { get; }
+        public ConfigEntry<float> SkillGainMultiplier { get; }
+        public ConfigEntry<float> AnomalyFrequencyMultiplier { get; }
         public ConfigEntry<KeyboardShortcut> UseAbility { get; }
         public ConfigEntry<KeyboardShortcut> SwitchAbility { get; }
         public ConfigEntry<bool> EnableGamepadGestures { get; }
-        public ConfigEntry<int> DebugAbilityCount { get; }
-
-        public ConfigEntry<bool> ShiftVfxEnabled { get; }
-        public ConfigEntry<bool> UseLegacyShiftEffects { get; }
-        public ConfigEntry<int> ShiftVfxParticleCount { get; }
-        public ConfigEntry<float> ShiftVfxScale { get; }
-        public ConfigEntry<float> ShiftVfxLifetimeMultiplier { get; }
-        public ConfigEntry<float> ShiftVfxStartSpeedMultiplier { get; }
-        public ConfigEntry<bool> ShiftSoundEnabled { get; }
-        public ConfigEntry<float> ShiftSoundVolume { get; }
-        public ConfigEntry<float> ShiftSoundPitch { get; }
-        public ConfigEntry<float> ShiftSoundMinDistance { get; }
-        public ConfigEntry<float> ShiftSoundMaxDistance { get; }
-
-        public ConfigEntry<float> ShiftCooldown { get; }
-        public ConfigEntry<float> ShiftSkillGain { get; }
-        public ConfigEntry<float> ShiftProbeDepth { get; }
-        public ConfigEntry<float> ShiftMaxSlope { get; }
+        public ConfigEntry<float> EffectsVolume { get; }
+        public ConfigEntry<bool> ReduceScreenEffects { get; }
         public ConfigEntry<bool> EnableDebugLogging { get; }
 
-       
+        // Test-only abilities are never registered in a public release.
+        internal readonly TuningValue<int> DebugAbilityCount = new TuningValue<int>(0);
 
-        private static ConfigEntry<float> Balance(ConfigFile config, string key, float value, float min, float max, string description) =>
-            ConfigBindings.Server(config, SorceryConfigSections.Shift, key, value, new ConfigDescription(description, new AcceptableValueRange<float>(min, max)));
+        internal readonly TuningValue<bool> ShiftVfxEnabled = new TuningValue<bool>(true);
+        internal readonly TuningValue<bool> UseLegacyShiftEffects = new TuningValue<bool>(false);
+        internal readonly TuningValue<int> ShiftVfxParticleCount = new TuningValue<int>(24);
+        internal readonly TuningValue<float> ShiftVfxScale = new TuningValue<float>(1f);
+        internal readonly TuningValue<float> ShiftVfxLifetimeMultiplier = new TuningValue<float>(1f);
+        internal readonly TuningValue<float> ShiftVfxStartSpeedMultiplier = new TuningValue<float>(1f);
+        internal readonly TuningValue<bool> ShiftSoundEnabled = new TuningValue<bool>(true);
+        internal readonly TuningValue<float> ShiftSoundVolume;
+        internal readonly TuningValue<float> ShiftSoundPitch = new TuningValue<float>(1f);
+        internal readonly TuningValue<float> ShiftSoundMinDistance = new TuningValue<float>(2f);
+        internal readonly TuningValue<float> ShiftSoundMaxDistance = new TuningValue<float>(25f);
+
+        internal readonly TuningValue<float> ShiftCooldown = new TuningValue<float>(0f);
+        internal readonly TuningValue<float> ShiftSkillGain = new TuningValue<float>(1f);
+        internal readonly TuningValue<float> ShiftProbeDepth = new TuningValue<float>(4f);
+        internal readonly TuningValue<float> ShiftMaxSlope = new TuningValue<float>(45f);
 
         public ModConfig(ConfigFile config)
         {
-            DebugMode = config.Bind(SorceryConfigSections.Progression, "DebugMode", false,
-                new ConfigDescription("Allow seated trance access for everyone and progression tools and rus_debug commands for administrators. Does not grant progress automatically.",
-                    null, new ConfigurationManagerAttributes { IsAdminOnly = true }));
-            AwakeningDelaySeconds = ConfigBindings.Server(config, SorceryConfigSections.Progression,
-                "AwakeningDelaySeconds", 300f, new ConfigDescription("Active play seconds before a private awakening encounter can begin.",
-                    new AcceptableValueRange<float>(0f, 3600f)));
-            UseLegacyShiftEffects = config.Bind(SorceryConfigSections.Vfx, "UseLegacyShiftEffects", false,
-                "Use the original particles and sound for all player Shifts instead of the spectral double and rustle. Local preference; does not affect creatures.");
-            ShiftVfxEnabled = config.Bind(SorceryConfigSections.Vfx, "ShiftVfxEnabled", true, "Show Shift visuals locally. Other clients retain their own preference.");
-            ShiftVfxParticleCount = config.Bind(SorceryConfigSections.Vfx, "ShiftVfxParticleCount", 24,
-                new ConfigDescription("Particles per departure/arrival burst.", new AcceptableValueRange<int>(4, 80)));
-            ShiftVfxScale = config.Bind(SorceryConfigSections.Vfx, "ShiftVfxScale", 1f,
-                new ConfigDescription("Particle size and burst radius multiplier.", new AcceptableValueRange<float>(0.25f, 3f)));
-            ShiftVfxLifetimeMultiplier = config.Bind(SorceryConfigSections.Vfx, "ShiftVfxLifetimeMultiplier", 1f,
-                new ConfigDescription("Particle lifetime multiplier.", new AcceptableValueRange<float>(0.25f, 3f)));
-            ShiftVfxStartSpeedMultiplier = config.Bind(SorceryConfigSections.Vfx, "ShiftVfxStartSpeedMultiplier", 1f,
-                new ConfigDescription("Particle start speed multiplier.", new AcceptableValueRange<float>(0.25f, 3f)));
-            ShiftSoundEnabled = config.Bind(SorceryConfigSections.Audio, "ShiftSoundEnabled", true, "Play Shift events locally. Other clients retain their own sound preference.");
-            ShiftSoundVolume = config.Bind(SorceryConfigSections.Audio, "ShiftSoundVolume", 0.7f, new ConfigDescription("Shift sound volume.", new AcceptableValueRange<float>(0f, 1f)));
-            ShiftSoundPitch = config.Bind(SorceryConfigSections.Audio, "ShiftSoundPitch", 1f, new ConfigDescription("Shift sound pitch.", new AcceptableValueRange<float>(0.25f, 3f)));
-            ShiftSoundMinDistance = config.Bind(SorceryConfigSections.Audio, "ShiftSoundMinDistance", 2f, new ConfigDescription("Full-volume distance in metres.", new AcceptableValueRange<float>(0.1f, 100f)));
-            ShiftSoundMaxDistance = config.Bind(SorceryConfigSections.Audio, "ShiftSoundMaxDistance", 25f, new ConfigDescription("Linear falloff limit in metres; clamped to at least min distance.", new AcceptableValueRange<float>(0.1f, 100f)));
-            ShiftCooldown = Balance(config, "Cooldown", 0f, 0f, 600f, "Cooldown in seconds after success.");
-            ShiftSkillGain = Balance(config, "SkillGain", 1f, 0f, 100f, "Temporary native skill gain per successful Shift.");
-            ShiftProbeDepth = Balance(config, "ProbeDepth", 4f, 0.1f, 10f, "Maximum downward surface search in metres.");
-            ShiftMaxSlope = Balance(config, "MaxSlope", 45f, 0f, 60f, "Maximum support slope in degrees; conservative standing limit.");
+            DebugMode = ConfigBindings.Server(config, SorceryConfigSections.Debug, "DebugMode", false,
+                "Allow seated trance access and administrator-only progression tools and debug commands. Does not grant progress automatically.");
+            AwakeningDelaySeconds = ConfigBindings.Server(config, SorceryConfigSections.Gameplay, "AwakeningDelaySeconds", 300f,
+                new ConfigDescription("Active play seconds before a private awakening encounter can begin.", new FiniteConfigRange(0f, 3600f, 300f)));
+            SkillGainMultiplier = ConfigBindings.Server(config, SorceryConfigSections.Gameplay, "SkillGainMultiplier", 1f,
+                new ConfigDescription("Multiplier for native Sorcery skill XP from gameplay.", new FiniteConfigRange(0.1f, 10f, 1f)));
+            AnomalyFrequencyMultiplier = ConfigBindings.Server(config, SorceryConfigSections.Gameplay, "AnomalyFrequencyMultiplier", 1f,
+                new ConfigDescription("Multiplier for exploration anomaly frequency. Applies to the next exploration cycle; 2 halves required travel.", new FiniteConfigRange(0.25f, 4f, 1f)));
             EnableDebugLogging = ConfigBindings.DebugLogging(config);
+            EffectsVolume = ConfigBindings.EffectsVolume(config);
+            ReduceScreenEffects = ConfigBindings.ReduceScreenEffects(config);
+            ShiftSoundVolume = ConfigBindings.ScaledVolume(config, 0.7f);
             UseAbility = config.Bind(SorceryConfigSections.Input, ModConstants.UseAbility,
                 new KeyboardShortcut(KeyCode.G), "Use the selected Utility Sorcery ability.");
             SwitchAbility = config.Bind(SorceryConfigSections.Input, ModConstants.SwitchAbility,
                 new KeyboardShortcut(KeyCode.H), "Select the next Utility Sorcery ability.");
             EnableGamepadGestures = config.Bind(SorceryConfigSections.Input, "EnableGamepadGestures", true,
                 "Enable gamepad casting chords and their native input filters. Disable for controller-remapping conflicts. Local setting; restart required.");
-            DebugAbilityCount = config.Bind(SorceryConfigSections.Debug, "AbilityCount", 0,
-                new ConfigDescription("Test-only abilities: 0 = none, 1 = successful no-op, 2 = add rejected no-op. Restart required.",
-                    new AcceptableValueRange<int>(0, 2)));
         }
     }
 }

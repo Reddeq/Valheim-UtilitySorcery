@@ -136,7 +136,7 @@ internal static class InternalIdentifierChecks
     {
         var path = Path.Combine(root, ".tools", "identifier-config-check-" + Guid.NewGuid().ToString("N") + ".cfg");
         var config = new ConfigFile(path, false) { SaveOnConfigSet = false };
-        foreach (var name in new[] { "Core.ModConfig", "Anomalies.AnomalyConfig", "Progression.EarlyProgressionConfig",
+        foreach (var name in new[] { "Core.ModConfig", "Progression.EarlyProgressionConfig",
             "Equipment.SorcerersMarkVisualConfig", "Equipment.MarkAbilityReactionConfig", "Equipment.PassiveIndicatorConfig",
             "Abilities.Shift.DefensiveShiftConfig", "Abilities.Shift.OffensiveShiftConfig", "Abilities.Telekinesis.TelekinesisConfig", "Abilities.Telekinesis.ImpulseConfig", "Abilities.Telekinesis.QuickThrowConfig", "Abilities.Telekinesis.RecallConfig", "Abilities.Telekinesis.SuspensionConfig", "Effects.SorceryEffectConfig" })
             Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery." + name, true), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
@@ -150,19 +150,21 @@ internal static class InternalIdentifierChecks
         check(!config.Keys.Any(key => key.Section == SorceryConfigSections.RunicDeer || key.Section == SorceryConfigSections.RunicDeerVisual
             || key.Section == SorceryConfigSections.RunicBear || key.Section == SorceryConfigSections.RunicBearVisual),
             "runic creature settings are no longer public config definitions");
-        check(config[new ConfigDefinition(SorceryConfigSections.Shift, "Cooldown")].DefaultValue.Equals(0f), "actual Shift cooldown default is preserved");
+        check(new ModConfig(config).ShiftCooldown.Value == 0f, "actual Shift cooldown default is preserved");
         bool AdminOnly(ConfigEntryBase entry) => entry.Description.Tags.Any(tag => tag != null
             && (tag.GetType().GetField("IsAdminOnly")?.GetValue(tag) ?? tag.GetType().GetProperty("IsAdminOnly")?.GetValue(tag)) is true);
-        check(AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Shift, "Cooldown")]), "server balance retains its admin-only synchronization tags");
-        check(AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Progression, "DebugMode")])
+        check(AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Compatibility, "ExperimentalLivingRagdoll")]), "ragdoll compatibility retains its admin-only synchronization tags");
+        check(AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Debug, "DebugMode")])
             && !config.ContainsKey(new ConfigDefinition(SorceryConfigSections.Debug, "EnableCommands")),
             "debug commands share the synchronized admin-only DebugMode setting");
         check(!AdminOnly(config[new ConfigDefinition(SorceryConfigSections.SorcerersMarkVisual, "OffsetX")]), "client-local visual settings remain separate from server balance");
-        check(AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Anomalies, "Enabled")])
-            && AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Anomalies, "TravelMin")])
-            && AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Anomalies, "TravelMax")])
-            && AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Anomalies, "MinimumDisplacement")]),
-            "anomaly exploration settings retain server synchronization tags");
+        check(new[] {"AwakeningDelaySeconds", "SkillGainMultiplier", "AnomalyFrequencyMultiplier"}
+            .All(key => AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Gameplay, key)])),
+            "global gameplay settings retain server synchronization tags");
+        check(!AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Accessibility, "EffectsVolume")])
+            && !AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Accessibility, "ReduceScreenEffects")])
+            && !AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Debug, "NetworkLogging")]),
+            "accessibility and diagnostic logging are local");
         check(!AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Input, "EnableGamepadGestures")])
             && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.Input, "EnableGamepadGestures")) == ConfigApplyTiming.Restart,
             "gamepad gestures remain a local restart-required setting");

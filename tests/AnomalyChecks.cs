@@ -87,6 +87,9 @@ internal static class AnomalyChecks
 
     internal static void Run(Action<bool, string> check)
     {
+        check(AnomalyConfig.RequiredTravel(1000f, 1f) == 1000f && AnomalyConfig.RequiredTravel(3000f, 2f) == 1500f
+            && AnomalyConfig.RequiredTravel(1000f, 0.5f) == 2000f && AnomalyConfig.RequiredTravel(1000f, float.NaN) == 1000f,
+            "anomaly frequency changes new travel budgets without changing default balance");
         Repulsion(check);
         check(AnomalyCollapse.PulseFrequency(60f)<AnomalyCollapse.PulseFrequency(10f)
             && AnomalyCollapse.PulseFrequency(10f)<AnomalyCollapse.PulseFrequency(1f)
