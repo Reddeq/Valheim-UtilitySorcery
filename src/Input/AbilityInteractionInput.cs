@@ -31,28 +31,44 @@ namespace ReddeqsUtilitySorcery.Input
                     && (Equals(list[i].operand, down) || Equals(list[i].operand, held)))
                     sites.Add(i);
 
-            // Validate before touching any instruction: another transpiler may have
-            // replaced some reads. Keep its IL intact rather than aborting Harmony.
-            if (sites.Count != 4)
+            // Validate each device separately. A foreign JoyUse rewrite must
+            // not disable an otherwise intact keyboard Use pair (or vice versa).
+            foreach (var name in new[] { Use, JoyUse })
             {
-                InputHooks.Warn("Utility Sorcery: interaction filter skipped for Player.Update: expected four Use/JoyUse reads, got " + sites.Count);
-                return list;
-            }
-            foreach (var i in sites)
-            {
-                list[i].operand = Equals(list[i].operand, down) ? readDown : readHeld;
-                list[i].opcode = OpCodes.Call;
+                var pair = sites.FindAll(i => Equals(list[i - 1].operand, name));
+                if (pair.Count != 2 || !pair.Exists(i => Equals(list[i].operand, down))
+                    || !pair.Exists(i => Equals(list[i].operand, held)))
+                {
+                    InputHooks.Warn("Utility Sorcery: interaction filter skipped for " + name
+                        + " in Player.Update: expected one down and one held read, got " + pair.Count);
+                    continue;
+                }
+                foreach (var i in pair)
+                {
+                    list[i].operand = Equals(list[i].operand, down) ? readDown : readHeld;
+                    list[i].opcode = OpCodes.Call;
+                }
             }
             return list;
         }
 
+        // The keyboard action is also sampled by our own Update. The shared
+        // press latch makes either execution order safe and catches presses
+        // when vanilla skips its interaction block (e.g. no hover target).
+        internal static void PollKeyboard()
+        {
+            if (ZInput.instance == null) return;
+            Read(Use, true, heldSessionOnly: true);
+        }
+
         private static bool ReadDown(string name) => Read(name, true);
         private static bool ReadHeld(string name) => Read(name, false);
-        private static bool Read(string name, bool down)
+        private static bool Read(string name, bool down, bool heldSessionOnly = false)
         {
             if (Progression.OdinRitual.BlocksInput) return false;
             var value = ReadNative(name, down);
-            var consume = press.Consume(SorceryInput.AllowsAbilityInput, SorceryInput.CapturesInteraction,
+            var captures = heldSessionOnly ? SorceryInput.CapturesHeldInteraction : SorceryInput.CapturesInteraction;
+            var consume = press.Consume(SorceryInput.AllowsAbilityInput, captures,
                 down, value, ReadNative(Use, false) || ReadNative(JoyUse, false), Time.frameCount, out var invoke);
             if (invoke) SorceryInput.UseInteraction();
             return value && !consume;

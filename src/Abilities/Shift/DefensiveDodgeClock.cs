@@ -16,6 +16,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (float.IsNaN(dt) || float.IsInfinity(dt) || dt < 0) { Cancel(); return; }
             remaining = Math.Max(0, remaining - dt);
         }
+        // The defensive phase owns the whole native dodge queue until it ends.
+        // Do not preserve a delayed second cast from input during the window.
+        internal float ConsumeQueuedDodge(float dt)
+        {
+            Tick(dt);
+            return 0f;
+        }
         internal void Cancel() => remaining = 0;
     }
 }

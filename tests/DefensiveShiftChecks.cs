@@ -32,6 +32,11 @@ internal static class DefensiveShiftChecks
         check(DefensiveShiftController.ExecuteDefensiveMovement(false, null, null, Vector3.zero, Vector3.zero),
             "shared stationary defensive phase succeeds without calling teleport or changing physics");
         var window = new DefensiveDodgeClock();
+        window.Begin();
+        check(window.ConsumeQueuedDodge(0.1f) == 0f && window.Running,
+            "defensive dodge discards repeated native requests while active");
+        check(window.ConsumeQueuedDodge(0.3f) == 0f && !window.Running,
+            "final defensive tick discards the queued second dodge instead of replaying it");
         for (var attempt = 0; attempt < 20; attempt++)
         {
             window.Begin();

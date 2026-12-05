@@ -168,6 +168,8 @@ internal static class GamepadAbilityChecks
         var interaction = mod.MainModule.GetType(typeof(AbilityInteractionInput).FullName);
         check(Calls(interaction, "Read", "ReadNative") && Calls(interaction, "ReadNative", "SuppressesNative"),
             "Gamepad: captured interaction is filtered before the existing Telekinesis interaction latch");
+        check(Calls(input, "Update", "PollKeyboard") && Calls(interaction, "PollKeyboard", "Read"),
+            "Interaction: held-session keyboard polling does not depend on vanilla reaching the interaction block");
         check(Calls(input, "Update", "TakeCommands") && Calls(input, "Update", "RouteGamepadAlternate")
             && Calls(input, "Update", "UseGamepadAbility") && Calls(input, "Update", "UseSelectedAbility"),
             "Gamepad: the real input loop dispatches the pad intents without replacing the keyboard path");
@@ -207,8 +209,13 @@ internal static class GamepadAbilityChecks
         {
             var before = changed.Select(x => x.operand).ToArray();
             var after = ((System.Collections.Generic.IEnumerable<CodeInstruction>)interaction.Invoke(null, new object[] { changed })).ToArray();
-            check(after.Select(x => x.operand).SequenceEqual(before) && changed.Select(x => x.operand).SequenceEqual(before),
-                "Interaction: unexpected IL remains entirely unchanged");
+            var intact = before.Count(x => Equals(x, nativeDown)) == 2 ? "Use" : "JoyUse";
+            check(after.Where((x, i) => i % 2 == 1 && Equals(before[i - 1], intact))
+                .All(x => x.operand is MethodInfo m && m.DeclaringType == typeof(AbilityInteractionInput)),
+                "Interaction: an intact device remains filtered independently");
+            check(after.Where((x, i) => i % 2 == 1 && !Equals(before[i - 1], intact))
+                .Select(x => x.operand).SequenceEqual(before.Where((x, i) => i % 2 == 1 && !Equals(before[i - 1], intact))),
+                "Interaction: ambiguous or foreign device reads remain untouched");
         }
     }
 

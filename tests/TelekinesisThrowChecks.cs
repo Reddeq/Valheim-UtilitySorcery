@@ -80,6 +80,13 @@ internal static class TelekinesisThrowChecks
         contacts.Exit(1001, 1.3f);
         check(contacts.Enter(10, 1001, 1.6f, 0.25f), "All contacts separated long enough permits a new large impact");
 
+        var shared = new InteractionPressLatch();
+        check(shared.Consume(true, true, true, true, true, 1, out var first) && first
+            && shared.Consume(true, true, true, true, true, 1, out var repeated) && !repeated,
+            "Keyboard fallback and native read in either order share one throw");
+        check(!shared.Consume(true, false, true, false, false, 2, out _)
+            && shared.Consume(true, true, true, true, true, 3, out var next) && next,
+            "Polling observes release even if vanilla skips interaction; next press throws");
         var press = new InteractionPressLatch();
         check(!press.Consume(true, false, true, true, true, 1, out var invoke) && !invoke,
             "Vanilla interaction passes through with no active ability session");

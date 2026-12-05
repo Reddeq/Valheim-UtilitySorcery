@@ -63,8 +63,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (stopped || !service.Eligible(player)) { CancelDodge(); return false; }
             if (dodge.Running)
             {
-                dodge.Tick(dt);
-                QueueTimer(player) = Mathf.Max(0, QueueTimer(player) - dt);
+                // Native dedicated Dodge can enqueue again while our custom
+                // phase is running. Drop that buffer even on the final tick.
+                QueueTimer(player) = dodge.ConsumeQueuedDodge(dt);
                 SetImmunity(dodge.Invincible);
                 return true;
             }

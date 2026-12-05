@@ -63,6 +63,7 @@ namespace ReddeqsUtilitySorcery.Input
         internal static bool GamepadContext => ZInput.instance != null && ZInput.IsGamepadActive();
         internal static bool GamepadAlternateAvailable => current && current.gamepadGesture.AlternateAvailable;
         internal static bool CapturesScroll => AllowsAbilityInput && current.controller.CapturesScroll;
+        internal static bool CapturesHeldInteraction => AllowsAbilityInput && current.controller.CapturesInteraction;
         internal static bool CapturesInteraction => AllowsAbilityInput && (OdinAwakeningEncounter.CapturesInteraction(current.attachedPlayer) || Anomalies.AnomalyManager.CapturesInteraction(current.attachedPlayer) || current.controller.CapturesInteraction);
         internal static GamepadAbilityButton SampleGamepad()
         {
@@ -78,6 +79,9 @@ namespace ReddeqsUtilitySorcery.Input
         internal static void UseInteraction()
         {
             if (!CapturesInteraction) return;
+            // A held object owns the interaction press until launch/release.
+            // Nearby anomaly/awakening prompts must not steal a throw.
+            if (CapturesHeldInteraction) { current.controller.Interact(); return; }
             if (OdinAwakeningEncounter.TryInteract(current.attachedPlayer)) return;
             if (Anomalies.AnomalyManager.TryInteract(current.attachedPlayer)) return;
             current.controller.Interact();
@@ -129,6 +133,7 @@ namespace ReddeqsUtilitySorcery.Input
 
             // Dedicated servers, menus and transitions have no usable local player/HUD.
             SampleGamepad();
+            AbilityInteractionInput.PollKeyboard();
             if (!gamepadGesture.ModifierHeld) CancelGamepadUse();
             if (!AllowsGameplayInput || !Application.isFocused)
             { CancelPendingInput(); return; }
