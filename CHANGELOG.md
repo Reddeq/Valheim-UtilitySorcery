@@ -6,6 +6,7 @@
 - Run the optional input transpilers at low priority, install them separately from core sorcery hooks, and leave existing IL unchanged when the expected input reads do not match.
 - Added a local, restart-required `EnableGamepadGestures` setting under `[Input]` to disable gamepad chords and their native input filters without disabling keyboard casting.
 - Added regression checks for Zen's radial-input exclusion and for foreign or unexpected IL in the gamepad and interaction filters.
+- Deliberate ability input and sustained casting now respect character state: sitting, stagger, attack, dodge, attachment, death, teleport and cutscenes block casting. Pending gestures and active casting sessions are interrupted without committing a release-to-cast action. Seated Trance access remains available; passive effects and independently suspended objects are not governed by the new input gate.
 
 **Multiplayer:** Update the server and all clients together (patch-version compatibility). No network formats changed.
 

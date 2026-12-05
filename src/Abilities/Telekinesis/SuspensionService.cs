@@ -173,6 +173,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         internal bool ReleaseAimed(Player player)
         {
+            if (!AbilityInputState.CanCast(player)) return false;
             var index = FindAimed(player);
             if (index < 0) return false;
             ReleaseAt(index); awakening.Recalculate(player); return true;

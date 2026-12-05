@@ -47,7 +47,7 @@ namespace ReddeqsUtilitySorcery.Input
         {
             if (Progression.OdinRitual.BlocksInput) return false;
             var value = ReadNative(name, down);
-            var consume = press.Consume(SorceryInput.AllowsGameplayInput, SorceryInput.CapturesInteraction,
+            var consume = press.Consume(SorceryInput.AllowsAbilityInput, SorceryInput.CapturesInteraction,
                 down, value, ReadNative(Use, false) || ReadNative(JoyUse, false), Time.frameCount, out var invoke);
             if (invoke) SorceryInput.UseInteraction();
             return value && !consume;

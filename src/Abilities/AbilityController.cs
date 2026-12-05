@@ -34,8 +34,7 @@ namespace ReddeqsUtilitySorcery.Abilities
             { contextActivity.Reset(); contextPreview.Reset(); return false; }
             var active = contextActivity.IsActive(Time.unscaledTime, duration, session != null, useActivityTimer);
             var allowed = active && ValidatePlayer().Success && awakening.IsAwakened(player)
-                && Input.SorceryInput.AllowsGameplayInput && Application.isFocused && !player.IsSitting()
-                && !player.InAttack();
+                && Input.SorceryInput.AllowsAbilityInput;
             if (!allowed) contextPreview.Reset();
             return allowed;
         }
@@ -110,6 +109,7 @@ namespace ReddeqsUtilitySorcery.Abilities
         internal void ReleaseOffensiveAim()
         {
             if (!(session is Shift.OffensiveShiftAimSession aim)) return;
+            if (!ValidatePlayer().Success || !Input.SorceryInput.AllowsAbilityInput) { EndSession(); return; }
             var commit = aim.HasValidTarget;
             EndSession(false);
             if (commit) CommitOffensiveAim();
@@ -135,7 +135,12 @@ namespace ReddeqsUtilitySorcery.Abilities
         }
         internal bool CapturesScroll => session?.CapturesScroll == true;
         internal bool CapturesInteraction => session is IAbilityInteractionSession;
-        internal void Scroll(float direction) => session?.Scroll(direction);
+        internal void Scroll(float direction)
+        {
+            if (ValidatePlayer().Success && Input.SorceryInput.AllowsAbilityInput) session?.Scroll(direction);
+        }
+        // Incapacitation cancels aim/preparation and releases held objects without committing a cast.
+        internal void InterruptInput() => EndSession();
         // Use the existing ordinary release path: never interact/launch a held object.
         internal void ReleaseForTrance() => EndSession(false);
         internal AbilityResult Interact()
@@ -188,7 +193,7 @@ namespace ReddeqsUtilitySorcery.Abilities
                 return AbilityResult.Failed(AbilityFailure.NoLocalPlayer);
             if (!isActiveAndEnabled || registry == null || !PlayerAuthority.IsLocalOwner(player)
                 || !PlayerAuthority.IsWorldReady
-                || SorceryUI.GameplayBlocked || player.IsDead() || player.IsTeleporting() || player.InCutscene() || player.IsAttached())
+                || SorceryUI.GameplayBlocked || OdinRitual.BlocksInput || !AbilityInputState.CanCast(player))
                 return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
             return AbilityResult.Succeeded();
         }
@@ -311,7 +316,7 @@ namespace ReddeqsUtilitySorcery.Abilities
             if (session == null) return;
             try
             {
-                if (!ValidatePlayer().Success || !Input.SorceryInput.AllowsGameplayInput
+                if (!ValidatePlayer().Success || !Input.SorceryInput.AllowsAbilityInput
                     || !awakening.IsAwakened(player) || SelectedAbilityId != session.AbilityId)
                 { EndSession(); return; }
                 var result = session.FixedTick(Time.fixedDeltaTime);

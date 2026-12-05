@@ -74,7 +74,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
             if (view.GetZDO().GetLong(SorceryZdoKeys.DefensiveShift.ImmunityUntil, 0) != 0) SetImmunity(false);
             if (QueueTimer(player) - dt <= 0 || !service.Config.ActiveDefensiveShiftEnabled.Value
                 || !service.ModifierEnabled(player, ModifierIds.ActiveDefensiveShift) || SorceryUI.GameplayBlocked) return false;
-            if (!player.IsOnGround() || player.InAttack() || player.IsEncumbered() || player.InDodge() || player.IsStaggering())
+            if (!AbilityInputState.CanCast(player) || !player.IsOnGround() || player.IsEncumbered())
             {
                 DiagnoseActive($"native dodge gate: grounded={player.IsOnGround()}, attack={player.InAttack()}, encumbered={player.IsEncumbered()}, dodge={player.InDodge()}, stagger={player.IsStaggering()}");
                 return false;

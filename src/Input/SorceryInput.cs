@@ -54,22 +54,24 @@ namespace ReddeqsUtilitySorcery.Input
             && ZInput.instance != null && Hud.instance && GameCamera.instance && !SorceryUI.GameplayBlocked && !OdinRitual.BlocksInput
             && !current.attachedPlayer.InPlaceMode() && !Hud.IsPieceSelectionVisible() && !Hud.InRadial()
             && TakeInput(InputManager.Instance, current.useButton);
+        internal static bool AllowsAbilityInput => AllowsGameplayInput && Application.isFocused
+            && AbilityInputState.CanCast(current.attachedPlayer);
         // The preview reads the same physical modifiers as the input routes; no commands are consumed.
         internal static bool PullModifierHeld => KeyHeld(KeyCode.LeftShift) || KeyHeld(KeyCode.RightShift);
         internal static bool VerticalModifierHeld => ZInput.instance != null
             && (ZInput.GetButton("Crouch") || ZInput.GetButton("JoyCrouch"));
         internal static bool GamepadContext => ZInput.instance != null && ZInput.IsGamepadActive();
         internal static bool GamepadAlternateAvailable => current && current.gamepadGesture.AlternateAvailable;
-        internal static bool CapturesScroll => AllowsGameplayInput && current.controller.CapturesScroll;
-        internal static bool CapturesInteraction => AllowsGameplayInput && (OdinAwakeningEncounter.CapturesInteraction(current.attachedPlayer) || Anomalies.AnomalyManager.CapturesInteraction(current.attachedPlayer) || current.controller.CapturesInteraction);
+        internal static bool CapturesScroll => AllowsAbilityInput && current.controller.CapturesScroll;
+        internal static bool CapturesInteraction => AllowsAbilityInput && (OdinAwakeningEncounter.CapturesInteraction(current.attachedPlayer) || Anomalies.AnomalyManager.CapturesInteraction(current.attachedPlayer) || current.controller.CapturesInteraction);
         internal static GamepadAbilityButton SampleGamepad()
         {
             var input = ZInput.instance;
             if (!current || input == null) return GamepadAbilityButton.None;
             var held = GamepadAbilityInput.ReadHeld(input);
             var block = GamepadAbilityInput.IsHeld(input, GamepadAbilityInput.Block);
-            var enabled = InputHooks.GamepadEnabled && ZInput.IsGamepadActive() && current.AllowsCastGestures(current.attachedPlayer)
-                && !current.attachedPlayer.IsSitting() && !current.HasGestureFrom(gamepad: false);
+            var enabled = InputHooks.GamepadEnabled && ZInput.IsGamepadActive() && AllowsAbilityInput
+                && !current.HasGestureFrom(gamepad: false);
             current.gamepadGesture.Sample(held, block, enabled, enabled ? current.controller.SelectedAbilityId : null);
             return current.gamepadGesture.Captured;
         }
@@ -128,19 +130,23 @@ namespace ReddeqsUtilitySorcery.Input
             // Dedicated servers, menus and transitions have no usable local player/HUD.
             SampleGamepad();
             if (!gamepadGesture.ModifierHeld) CancelGamepadUse();
-            if (OdinRitual.BlocksInput || SorceryUI.GameplayBlocked || !localPlayer || !controller || !PlayerAuthority.IsWorldReady
-                || ZInput.instance == null || !Hud.instance || !GameCamera.instance)
-            { gesture.Cancel();controller?.CancelQuickThrow();return; }
+            if (!AllowsGameplayInput || !Application.isFocused)
+            { CancelPendingInput(); return; }
 
             var usePressed = IsGameplayButtonDown(useButton, config.UseAbility.Value);
-            // Route before selection/focus/resource checks, including an uninitiated player.
-            // IsSitting uses Valheim's animation tag for both ground and furniture seats.
-            if (usePressed && localPlayer.IsSitting())
+            // IsSitting covers ground and furniture seats. G is reserved for Trance
+            // while seated; no cast, ability selection or queued gesture may follow.
+            if (localPlayer.IsSitting())
             {
-                gesture.Cancel();
-                if (trance) trance.Open(localPlayer);
-                return; // A rejected trance attempt must never fall through to casting.
+                CancelPendingInput();
+                if (usePressed && trance && AbilityInputState.CanEnterTrance(localPlayer)) trance.Open(localPlayer);
+                return;
             }
+
+            // Gate the entire dispatch, not just hold gestures. Never replay a
+            // tap/release/alternate command after an incapacitating animation.
+            var quickInputAllowed = AllowsAbilityInput;
+            if (!quickInputAllowed) { CancelPendingInput(); return; }
 
             var gamepadCommands = gamepadGesture.TakeCommands();
             if (IsGameplayButtonDown(switchButton, config.SwitchAbility.Value) || (gamepadCommands & GamepadAbilityButton.Switch) != 0)
@@ -151,8 +157,6 @@ namespace ReddeqsUtilitySorcery.Input
                 var result = controller.SelectNextAbility();
                 if (debug) logger.LogInfo("[DEBUG] Switch: " + result.Failure + "; selected=" + controller.SelectedAbilityId);
             }
-            var quickInputAllowed = AllowsCastGestures(localPlayer);
-            if(!quickInputAllowed){gesture.Cancel();controller.CancelQuickThrow();}
             if ((gamepadCommands & GamepadAbilityButton.Alternate) != 0 && quickInputAllowed)
             {
                 CancelGamepadUse();
@@ -272,9 +276,6 @@ namespace ReddeqsUtilitySorcery.Input
         private static bool IsGameplayButtonDown(ButtonConfig button, KeyboardShortcut shortcut) =>
             GameplayShortcut.IsDown(shortcut, KeyDown, KeyHeld) && TakeInput(InputManager.Instance, button);
 
-        private bool AllowsCastGestures(Player player) => AllowsGameplayInput && Application.isFocused && !player.IsDead()
-            && !player.IsTeleporting() && !player.InCutscene() && !player.IsAttached();
-
         private bool HasGestureFrom(bool gamepad) => gesture.Active && gestureGamepad == gamepad
             || (shiftGesture.Active || controller.OffensiveAimActive) && shiftGestureGamepad == gamepad;
 
@@ -297,12 +298,19 @@ namespace ReddeqsUtilitySorcery.Input
             if (shiftGestureGamepad) { shiftGesture.Reset(); if (controller) controller.CancelOffensiveAim(); }
         }
 
-        private void DetachController()
+        private void CancelPendingInput()
         {
             CancelGamepadUse();
             gamepadGesture.TakeCommands();
             gesture.Reset();
-            gestureSession=null;
+            shiftGesture.Reset();
+            gestureSession = null;
+            if (controller) controller.InterruptInput();
+        }
+
+        private void DetachController()
+        {
+            CancelPendingInput();
             if (controller)
             {
                 controller.enabled = false;
@@ -315,7 +323,7 @@ namespace ReddeqsUtilitySorcery.Input
 
         private void OnDisable() => DetachController();
         private void OnApplicationFocus(bool focused)
-        { if (!focused) { CancelGamepadUse(); gamepadGesture.TakeCommands(); gesture.Cancel(); controller?.CancelQuickThrow(); } }
+        { if (!focused) CancelPendingInput(); }
         private void OnDestroy() { if (current == this) current = null; }
     }
 }

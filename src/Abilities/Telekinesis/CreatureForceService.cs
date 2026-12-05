@@ -76,6 +76,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         // cooldown or rejection; it must not fall through to Quick Throw.
         internal bool TryCast(Player player, SkillService skills, bool pull)
         {
+            if (!AbilityInputState.CanCast(player)) return false;
             if (!network.Ready || !network.Config.Enabled.Value || !AbilityBalanceRuntime.CreatureForceAvailable(player, Modifier(pull))) return false;
             var target = AimTarget(player, out var ray);
             if (!target) return false;

@@ -81,7 +81,45 @@ internal static class GamepadAbilityChecks
         Sample(Use | Alternate, ability: AbilityIds.Clairvoyance);
         check(gesture.TakeCommands() == Use && (gesture.Captured & Alternate) == None,
             "Gamepad: abilities without an alternative use Square without capturing Cross");
+        VerifyCharacterInputGate(check);
         Wiring(check);
+    }
+
+    private static void VerifyCharacterInputGate(Action<bool, string> check)
+    {
+        bool Permits(bool[] state) => AbilityInputState.PermitsCast(state[0], state[1], state[2], state[3], state[4], state[5], state[6], state[7]);
+        var clear = new bool[8];
+        check(Permits(clear), "Ability input: free character state allows a deliberate cast");
+        var names = new[] { "death", "teleport", "cutscene", "attachment", "sitting", "stagger", "attack", "dodge" };
+        for (var i = 0; i < names.Length; i++)
+        {
+            var blocked = new bool[8]; blocked[i] = true;
+            check(!Permits(blocked), "Ability input: " + names[i] + " blocks deliberate casts");
+        }
+        var hold = new AbilityHoldGesture();
+        hold.Press(0, .5f);
+        hold.Reset(); // interruption discards pending tap/hold
+        check(hold.Tick(false, true, 1) == AbilityGestureAction.None, "Ability input: interrupted hold never casts on release");
+        var pad = new GamepadAbilityGesture();
+        pad.Sample(Use, true, true, AbilityIds.Telekinesis);
+        pad.Sample(Use, true, false, null);
+        check(pad.TakeCommands() == None, "Ability input: blocked gamepad drops pending commands");
+        pad.Sample(Use, true, true, AbilityIds.Telekinesis);
+        check(pad.TakeCommands() == None, "Ability input: held gamepad key does not cast after recovery");
+        pad.Sample(None, true, true, AbilityIds.Telekinesis);
+        pad.Sample(Use, true, true, AbilityIds.Telekinesis);
+        check(pad.TakeCommands() == Use, "Ability input: fresh gamepad press works after recovery");
+        using var mod = AssemblyDefinition.ReadAssembly(typeof(SorceryInput).Assembly.Location);
+        bool Calls(Type type, string method, string target) => mod.MainModule.GetType(type.FullName)
+            .Methods.Single(m => m.Name == method).Body.Instructions.Any(i => i.Operand is MethodReference call && call.Name == target);
+        check(Calls(typeof(SorceryInput), "get_AllowsAbilityInput", "CanCast")
+            && Calls(typeof(SorceryInput), "Update", "get_AllowsAbilityInput")
+            && Calls(typeof(SorceryInput), "Update", "CancelPendingInput")
+            && Calls(typeof(SorceryInput), "CancelPendingInput", "InterruptInput")
+            && Calls(typeof(AbilityController), "ValidatePlayer", "CanCast")
+            && Calls(typeof(AbilityController), "FixedUpdate", "get_AllowsAbilityInput")
+            && Calls(typeof(AbilityController), "InterruptInput", "EndSession"),
+            "Ability input: live dispatch, controller validation and sustained ticks use the common gate");
     }
 
     private static void Wiring(Action<bool, string> check)

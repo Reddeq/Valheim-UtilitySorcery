@@ -10,8 +10,7 @@ namespace ReddeqsUtilitySorcery.Progression
         { this.persistence = persistence; this.config = config; }
         internal bool IsTranceUnlocked(Player player) => persistence.IsTranceUnlocked(player);
         internal bool CanOpenTrance(Player player) => PlayerAuthority.IsLocalOwner(player)
-            && PlayerAuthority.IsWorldReady && !player.IsDead() && !player.IsTeleporting()
-            && !player.InCutscene() && player.IsSitting() && persistence.CanWrite(player)
+            && PlayerAuthority.IsWorldReady && AbilityInputState.CanEnterTrance(player) && persistence.CanWrite(player)
             && (config.DebugMode.Value || IsTranceUnlocked(player));
         // Trusted assembly-only entry point. No RPC accepts an unlock source or a trance reward.
         internal bool UnlockTrance(Player player) => persistence.Update(player, data =>
