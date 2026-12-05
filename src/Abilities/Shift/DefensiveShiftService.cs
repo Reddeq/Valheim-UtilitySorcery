@@ -23,10 +23,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         {
             Config = config; Balance = balance; Skills = skills; Awakening = awakening;
             Progression = progression; Effects = effects; Log = log; Current = this;
-            config.PassiveDefensiveShiftEnabled.SettingChanged += ConfigChanged;
 
         }
-        private void ConfigChanged(object sender, EventArgs args) => Recalculate(Player.m_localPlayer);
         internal void Recalculate(Player player) => Awakening.Recalculate(player);
         internal bool ModifierEnabled(Player player, string id) => Progression.ModifierEnabled(player, AbilityIds.Shift, id)
             && Progression.AbilityAssigned(player, AbilityIds.Shift);
@@ -54,7 +52,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         public void Dispose()
         {
             if (Current == this) Current = null;
-            Config.PassiveDefensiveShiftEnabled.SettingChanged -= ConfigChanged;
 
             foreach (var controller in UnityEngine.Object.FindObjectsByType<DefensiveShiftController>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             { controller.Shutdown(); UnityEngine.Object.Destroy(controller); }

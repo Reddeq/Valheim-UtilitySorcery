@@ -166,7 +166,8 @@ internal static class InternalIdentifierChecks
         check(!AdminOnly(config[new ConfigDefinition(SorceryConfigSections.Input, "EnableGamepadGestures")])
             && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.Input, "EnableGamepadGestures")) == ConfigApplyTiming.Restart,
             "gamepad gestures remain a local restart-required setting");
-        check(!config.Keys.Any(key => key.Section == "DreamSystem"), "removed DreamSystem settings are never registered");
+        check(!config.Keys.Any(key => new[] { "DreamSystem", "ProgressionTestEconomy", "QuickThrow", "Recall", "Impulse", "Suspension" }.Contains(key.Section)),
+            "removed ability and progression settings are never registered");
         check(ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.MarkAbilityReaction, "InstantDuration")) == ConfigApplyTiming.NextAction
             && ConfigReloadValidation.Timing(new ConfigDefinition(SorceryConfigSections.MarkAbilityReaction, "ActiveColor")) == ConfigApplyTiming.NextAction,
             "reaction timing survives renamed definitions");

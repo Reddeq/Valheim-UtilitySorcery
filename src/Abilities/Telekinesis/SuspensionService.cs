@@ -43,7 +43,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             Config = config; telekinesis = physicsConfig; progression = persistence;
             this.awakening = awakening; this.skills = skills; this.log = log; Current = this;
             progression.Changed += Changed;
-            config.Enabled.SettingChanged += ConfigChanged;
 
             telekinesis.Enabled.SettingChanged += ConfigChanged;
         }
@@ -282,7 +281,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (progression != null) progression.Changed -= Changed;
             if (Config != null)
             {
-                Config.Enabled.SettingChanged -= ConfigChanged;
 
                 telekinesis.Enabled.SettingChanged -= ConfigChanged;
             }

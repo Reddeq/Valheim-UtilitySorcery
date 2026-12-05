@@ -63,7 +63,7 @@ namespace ReddeqsUtilitySorcery.Core
             ShiftSkillGain = Balance(config, "SkillGain", 1f, 0f, 100f, "Temporary native skill gain per successful Shift.");
             ShiftProbeDepth = Balance(config, "ProbeDepth", 4f, 0.1f, 10f, "Maximum downward surface search in metres.");
             ShiftMaxSlope = Balance(config, "MaxSlope", 45f, 0f, 60f, "Maximum support slope in degrees; conservative standing limit.");
-            EnableDebugLogging = config.Bind(SorceryConfigSections.Debug, "EnableLogging", false, "Log cast/target failures and successful cast ownership/resource/XP counters at Debug level; enable BepInEx Debug logging to see them.");
+            EnableDebugLogging = ConfigBindings.DebugLogging(config);
             UseAbility = config.Bind(SorceryConfigSections.Input, ModConstants.UseAbility,
                 new KeyboardShortcut(KeyCode.G), "Use the selected Utility Sorcery ability.");
             SwitchAbility = config.Bind(SorceryConfigSections.Input, ModConstants.SwitchAbility,

@@ -208,10 +208,10 @@ internal static class RecallChecks
         var root=new DirectoryInfo(AppContext.BaseDirectory); while(root!=null&&!File.Exists(Path.Combine(root.FullName,"ReddeqsUtilitySorcery.csproj"))) root=root.Parent;
         if(root==null)throw new InvalidOperationException("Repository root missing");
         var config=new ConfigFile(Path.Combine(root.FullName,".tools","recall-check.cfg"),false){SaveOnConfigSet=false};
-        Activator.CreateInstance(assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.RecallConfig",true),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,new object[]{config},null);
-        check(config["Recall","UnlockCost"].DefaultValue.Equals(5)
-            &&config["Recall","ReturnDelay"].DefaultValue.Equals(0.5f)
-            &&config["Recall","CatchDistance"].DefaultValue.Equals(1.5f), "Recall: approved balance is bound in real config");
+        var tuning=new ReddeqsUtilitySorcery.Abilities.Telekinesis.RecallConfig(config);
+        check(tuning.UnlockCost.Value==5 && tuning.ReturnDelay.Value==0.5f && tuning.CatchDistance.Value==1.5f,
+            "Recall: approved internal balance is preserved");
+        check(!config.Keys.Any(key=>key.Section=="Recall"),"Recall: internal tuning is not registered in the CFG");
         var loader=assembly.GetType("ReddeqsUtilitySorcery.UI.TranceAssetRegistry",true).GetMethod("ReadAssetBytes",BindingFlags.Static|BindingFlags.NonPublic);
         var png=File.ReadAllBytes(Path.Combine(root.FullName,"assets/ui/trance/modifiers/telekinesis/recall.png"));
         foreach(var folder in new[]{"assets/ui/trance",".tools/missing-recall-assets"})

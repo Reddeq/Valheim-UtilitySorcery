@@ -171,10 +171,7 @@ internal static class SuspensionChecks
         check(config.Enabled.Value && config.UnlockCost.Value == 5
             && config.ActivationHoldSeconds.Value == 0.7f && config.OutOfRangeTimeoutSeconds.Value == 10
             && config.OutOfRangeWarningInterval.Value == 1, "Suspension: actual configuration defaults match specification");
-        check(file.All(entry => entry.Value.IsSyncable()), "Suspension: every balance setting uses standard server synchronization");
-        check(ConfigReloadValidation.Timing(config.ActivationHoldSeconds.Definition) == ConfigApplyTiming.NextAction
-            && ConfigReloadValidation.Timing(config.Enabled.Definition) == ConfigApplyTiming.Immediate,
-            "Suspension: reload timing distinguishes the next gesture from immediate reserve/disable");
+        check(!file.Keys.Any(key => key.Section == "Suspension"), "Suspension: internal tuning is not registered in the CFG");
         using var icon = assembly.GetManifestResourceStream("ReddeqsUtilitySorcery.Trance.modifiers.telekinesis.suspension.png");
         check(icon != null, "Suspension: menu icon is embedded in the delivered DLL");
     }

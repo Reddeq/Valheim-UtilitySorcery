@@ -57,9 +57,8 @@ internal static class ConcentrationPurchaseChecks
             && !rules.Quote(data, UpgradeKind.Modifier, "shift", "airShift").CanPurchase
             && SorceryDataCodec.Serialize(data) == fixedSnapshot,
             "Ability and modifier power purchases are unavailable, with no currency mutation");
-        rules.TestEconomyEnabled.Value = false;
-        check(rules.Quote(data, UpgradeKind.Capacity).CanPurchase, "Purchase: legacy test economy switch cannot disable sorcery progression");
-        rules.TestEconomyEnabled.Value = true;
+        check(!file.ContainsKey(new ConfigDefinition("ProgressionTestEconomy", "Enabled"))
+            && rules.Quote(data, UpgradeKind.Capacity).CanPurchase, "Purchase: obsolete test economy switch is not bound");
         data.capacityFragmentsSpent = long.MaxValue;
         original = SorceryDataCodec.Serialize(data);
         check(!rules.Purchase(data, UpgradeKind.Capacity, null, null, 3) && SorceryDataCodec.Serialize(data) == original,

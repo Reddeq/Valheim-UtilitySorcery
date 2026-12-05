@@ -267,15 +267,11 @@ internal static class InventoryQuickThrowChecks
         while(directory!=null&&!File.Exists(Path.Combine(directory.FullName,"ReddeqsUtilitySorcery.csproj")))directory=directory.Parent;
         var file=new ConfigFile(Path.Combine(directory.FullName,".tools/inventory-quick-throw-check.cfg"),false){SaveOnConfigSet=false};
         var quick=new QuickThrowConfig(file);var recall=new RecallConfig(file);
-        foreach(var entry in new[]{quick.InventoryFallbackEnabled,recall.InventoryQuickThrowRecallEnabled})
-        {
-            check(entry.Value&&entry.DefaultValue.Equals(true),"Inventory Quick Throw: enabled-by-default config "+entry.Definition);
-            check(entry.Description.Tags.OfType<ConfigurationManagerAttributes>().Any(t=>t.IsAdminOnly==true),"Inventory Quick Throw: server-synchronized configuration "+entry.Definition);
-            check(ConfigReloadValidation.Timing(entry.Definition)==ConfigApplyTiming.NextAction,"Inventory Quick Throw: hot reload applies to new operations "+entry.Definition);
-        }
+        check(quick.InventoryFallbackEnabled.Value && recall.InventoryQuickThrowRecallEnabled.Value,
+            "Inventory Quick Throw: authored defaults retain inventory fallback and equipment Recall");
         var parsed=ConfigReloadValidation.Parse("[QuickThrow]\nInventoryFallbackEnabled = false\n[Recall]\nInventoryQuickThrowRecallEnabled = false",file,_=>true);
-        check(parsed.Count==2&&parsed.Values.All(v=>v.Equals(false))&&quick.InventoryFallbackEnabled.Value&&recall.InventoryQuickThrowRecallEnabled.Value,
-            "Inventory Quick Throw: hot-reload preflight parses flags without altering an in-flight snapshot");
+        check(parsed.Count==0&&quick.InventoryFallbackEnabled.Value&&recall.InventoryQuickThrowRecallEnabled.Value,
+            "Inventory Quick Throw: old config flags cannot disable fixed mechanics");
     }
     private static void MainInventoryLayout(Action<bool,string> check)
     {

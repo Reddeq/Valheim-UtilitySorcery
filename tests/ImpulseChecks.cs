@@ -168,18 +168,11 @@ internal static class ImpulseChecks
         while (root != null && !File.Exists(Path.Combine(root.FullName, "ReddeqsUtilitySorcery.csproj"))) root = root.Parent;
         if (root == null) throw new InvalidOperationException("Repository root missing.");
         var config = new ConfigFile(Path.Combine(root.FullName, ".tools", "impulse-check.cfg"), false) { SaveOnConfigSet = false };
-        Activator.CreateInstance(Mod.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.ImpulseConfig", true),
-            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { config }, null);
-        check(config["Impulse", "SkillGain"].DefaultValue.Equals(1f) && config["Impulse", "UnlockCost"].DefaultValue.Equals(5)
-            && config["Impulse", "Enabled"].DefaultValue.Equals(true) && config["Impulse", "DebugLogging"].DefaultValue.Equals(false),
-            "Impulse: current configuration defaults preserve XP, learning and availability");
-        foreach (var pair in config.Where(pair => pair.Key.Key != "DebugLogging"))
-            check(pair.Value.Description.Tags.Any(tag => tag != null && (tag.GetType().GetField("IsAdminOnly")?.GetValue(tag)
-                ?? tag.GetType().GetProperty("IsAdminOnly")?.GetValue(tag)) is true),
-                "Impulse: gameplay setting uses existing Jotunn server synchronization: " + pair.Key.Key);
-        check(!ConfigReloadValidation.Valid(config["Impulse", "SkillGain"], float.NaN)
-            && !ConfigReloadValidation.Valid(config["Impulse", "SkillGain"], float.PositiveInfinity)
-            && !ConfigReloadValidation.Valid(config["Impulse", "SkillGain"], -1f), "Impulse: hot reload rejects nonfinite and negative XP");
+        var tuning = new ReddeqsUtilitySorcery.Abilities.Telekinesis.ImpulseConfig(config);
+        check(tuning.SkillGain.Value == 1f && tuning.UnlockCost.Value == 5
+            && tuning.Enabled.Value && !tuning.DebugLogging.Value,
+            "Impulse: authored defaults preserve XP, learning and availability");
+        check(!config.Keys.Any(key => key.Section == "Impulse"), "Impulse: internal tuning is not registered in the CFG");
         var ability = (IUtilityAbility)Activator.CreateInstance(Mod.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisAbility", true),
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { null }, null);
         check(ability.Definition.Parameters.Count(p => p.Id == ModifierIds.Impulse) == 1, "Impulse: actual Telekinesis definition exposes its modifier to trance");

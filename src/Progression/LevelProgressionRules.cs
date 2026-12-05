@@ -17,18 +17,7 @@ namespace ReddeqsUtilitySorcery.Progression
     }
     internal sealed class LevelProgressionRules
     {
-        internal readonly ConfigEntry<bool> TestEconomyEnabled;
-        internal readonly ConfigEntry<int> TestBaseCost, TestCostStep;
-        internal LevelProgressionRules(ConfigFile file)
-        {
-            const string section = SorceryConfigSections.ProgressionTestEconomy;
-            TestEconomyEnabled = ConfigBindings.Server(file, section, "Enabled", true,
-                "Legacy setting retained for config compatibility; sorcery progression ignores this switch.");
-            ConfigEntry<int> Number(string key, int value, int min, int max, string help) =>
-                ConfigBindings.Server(file, section, key, value, new ConfigDescription(help, new AcceptableValueRange<int>(min, max)));
-            TestBaseCost = Number("BaseUpgradeCost", 10, 1, 1000000, "Legacy setting, ignored. Mark upgrades cost 5 + 2 per previous upgrade of the same characteristic.");
-            TestCostStep = Number("UpgradeCostStep", 5, 0, 1000000, "Legacy setting, ignored. Mark upgrades cost 5 + 2 per previous upgrade of the same characteristic.");
-        }
+        internal LevelProgressionRules(ConfigFile file) { }
         internal static long CharacteristicCost(int previousUpgrades) => 5L + 2L * Math.Max(0, previousUpgrades);
 
         // Ability and modifier power levels have been retired. Only the Mark is upgradeable.

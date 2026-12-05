@@ -35,10 +35,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             Config = config; Skills = skills; this.progression = progression; this.awakening = awakening; Log = log; Current = this;
             patches = RecallHooks.Install(log);
-            config.Enabled.SettingChanged += Changed;
             awakening.Recalculate(Player.m_localPlayer);
         }
-        private void Changed(object sender, EventArgs args) => awakening.Recalculate(Player.m_localPlayer);
         internal bool Enabled(Player player) => Ready && Config.Enabled.Value && PlayerAuthority.IsLocalOwner(player)
             && !player.IsDead() && !player.IsTeleporting() && progression.IsAwakened(player)
             && progression.AbilityAssigned(player, AbilityIds.Telekinesis)
@@ -117,7 +115,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if (Current == this) Current = null;
             RecallWorldTracking.Shutdown();
             RecallItemVfx.Shutdown();
-            Config.Enabled.SettingChanged -= Changed;
             foreach (var flight in UnityEngine.Object.FindObjectsByType<RecallFlight>(FindObjectsInactive.Include, FindObjectsSortMode.None)) flight.Cancel();
             try { patches?.UnpatchSelf(); } catch (Exception error) { Log.LogError("Recall hook cleanup failed: " + error); }
             awakening.Recalculate(Player.m_localPlayer);

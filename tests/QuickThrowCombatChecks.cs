@@ -326,23 +326,24 @@ internal static class QuickThrowCombatChecks
         }
         var root=new DirectoryInfo(AppContext.BaseDirectory);while(root!=null&&!File.Exists(Path.Combine(root.FullName,"ReddeqsUtilitySorcery.csproj")))root=root.Parent;
         var config=new ConfigFile(Path.Combine(root.FullName,".tools/quick-combat-check.cfg"),false){SaveOnConfigSet=false};
-        var configType=assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.QuickThrowConfig",true);
-        var instance=Activator.CreateInstance(configType,BindingFlags.Instance|BindingFlags.NonPublic,null,new object[]{config},null);
+        var instance=new ReddeqsUtilitySorcery.Abilities.Telekinesis.QuickThrowConfig(config);
+        var configType=instance.GetType();
+        ReddeqsUtilitySorcery.Core.TuningValue<T> Tuning<T>(string name) =>
+            (ReddeqsUtilitySorcery.Core.TuningValue<T>)configType.GetField(name,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(instance);
+        check(!config.Keys.Any(key=>key.Section=="QuickThrow"),"Quick combat: tuning is not registered in the CFG");
         foreach(var expected in new[]{("TargetAssistAngle",12f),("TargetAssistRange",30f),("MaxPredictionTime",1f),("SteeringDuration",0.7f),
             ("SteeringMaxTurnRate",50f),("SteeringMaxTargetDistance",30f),("PreLaunchLiftHeight",1.2f),("PreLaunchLiftDuration",0.18f),
             ("SteeringMassInfluence",0.35f),("SteeringMaximumTotalAngle",35f),("CloseRangeSteeringDistance",6f),("CloseRangeSteeringMultiplier",1.25f),
             ("TargetOcclusionGrace",0.12f),("NearMissTolerance",0.3f),("NearMissMaxTolerance",0.35f),("SmallTargetMaxRadius",0.7f)})
         {
-            var entry=config["QuickThrow",expected.Item1];
-            check(entry.DefaultValue.Equals(expected.Item2)&&!entry.Description.AcceptableValues.IsValid(float.NaN)
-                &&!entry.Description.AcceptableValues.IsValid(float.PositiveInfinity),"Quick combat: finite server defaults "+expected.Item1);
+            check(Tuning<float>(expected.Item1).Value==expected.Item2,"Quick combat: authored defaults "+expected.Item1);
         }
         foreach(var key in new[]{"TargetAssistEnabled","PredictionEnabled","SteeringEnabled","PreLaunchLiftEnabled","ImprovedLineOfSightEnabled"})
-            check(config["QuickThrow",key].DefaultValue.Equals(true),"Quick combat: independently enabled option "+key);
+            check(Tuning<bool>(key).Value,"Quick combat: authored feature enabled "+key);
         var settingsType=assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.QuickThrowCombatSettings",true);
         const BindingFlags flags=BindingFlags.Instance|BindingFlags.Static|BindingFlags.NonPublic;
         var snapshot=settingsType.GetMethod("Capture",flags).Invoke(null,new[]{instance});
-        config["QuickThrow","PreLaunchLiftHeight"].BoxedValue=0.5f;
+        Tuning<float>("PreLaunchLiftHeight").Value=0.5f;
         check((float)settingsType.GetField("LiftHeight",flags).GetValue(snapshot)==1.2f,"Quick combat: hot reload cannot change already captured preparation");
         var package=new ZPackage();settingsType.GetMethod("Write",flags).Invoke(snapshot,new object[]{package});
         package.SetPos(0);var read=settingsType.GetMethod("Read",flags).Invoke(null,new object[]{package});
@@ -377,7 +378,7 @@ internal static class QuickThrowCombatChecks
         var nearType=assembly.GetType("ReddeqsUtilitySorcery.Abilities.Telekinesis.QuickThrowNearMiss",true);
         for(var mask=0;mask<64;mask++)
         {
-            for(var bit=0;bit<independent.Length;bit++)config["QuickThrow",independent[bit].Item1].BoxedValue=(mask&(1<<bit))!=0;
+            for(var bit=0;bit<independent.Length;bit++)Tuning<bool>(independent[bit].Item1).Value=(mask&(1<<bit))!=0;
             var combination=settingsType.GetMethod("Capture",flags).Invoke(null,new[]{instance});
             check(independent.Select((pair,bit)=>(bool)settingsType.GetField(pair.Item2,flags).GetValue(combination)==((mask&(1<<bit))!=0)).All(v=>v),
                 "Quick combat: independently captured feature combination "+mask);
