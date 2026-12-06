@@ -25,13 +25,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             if (string.IsNullOrEmpty(id)) return true;
             // A replicated ItemDrop can still hold its old unpaired ItemData.
             // Never expose that snapshot after a server pairing commit.
-            if (EntanglementItemPreparation.HasPairIdentity(item.m_itemData, id)) return true;
+            bool ordinary = id == EntanglementRecoveryRules.Ordinary;
+            if (ordinary ? EntanglementItemPreparation.IsOrdinaryWeapon(item.m_itemData, EntanglementDebugOperations.AllowedPrefab)
+                : EntanglementItemPreparation.HasPairIdentity(item.m_itemData, id)) return true;
             try
             {
                 var copy = TelekinesisNetworkObject.Item(zdo);
                 if (copy == null) return false;
                 if (!copy.m_dropPrefab) copy.m_dropPrefab = TelekinesisNetworkObject.Prefab(zdo);
-                if (!EntanglementItemPreparation.HasPairIdentity(copy, id)) return false;
+                if (ordinary ? !EntanglementItemPreparation.IsOrdinaryWeapon(copy, EntanglementDebugOperations.AllowedPrefab)
+                    : !EntanglementItemPreparation.HasPairIdentity(copy, id)) return false;
                 item.m_itemData = copy;
                 return true;
             }
@@ -151,8 +154,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                     () => { b.Save(b.Data); b.Sync(); },
                     () =>
                     {
-                        a.Zdo.Set(SorceryZdoKeys.Entanglement.WorldPayload, "");
+                        // Both originals have been restored. Persist the
+                        // rollback outcome before exposing either world item.
+                        a.Zdo.Set(SorceryZdoKeys.Entanglement.WorldCommitted, EntanglementRecoveryRules.Ordinary);
+                        b.Zdo.Set(SorceryZdoKeys.Entanglement.WorldCommitted, EntanglementRecoveryRules.Ordinary);
+                        a.Sync(); b.Sync();
                         a.Zdo.Set(SorceryZdoKeys.Entanglement.WorldJournal, "");
+                        a.Zdo.Set(SorceryZdoKeys.Entanglement.WorldPayload, "");
                         b.Zdo.Set(SorceryZdoKeys.Entanglement.WorldJournal, "");
                         a.Sync(); b.Sync();
                     },

@@ -21,6 +21,32 @@ internal static class EntanglementItemChecks
         check(EntanglementDebugOperations.PeerContractAvailable,
             "Entanglement solo gate can inspect the native peer collection");
 
+        check(EntanglementWorldRecovery.ContractAvailable,
+            "Entanglement recovery index matches native ZDOMan object storage");
+        var journalId = Guid.NewGuid();
+        var firstId = new ZDOID(17, 1); var secondId = new ZDOID(17, 2);
+        check(EntanglementWorldJournal.TryParse("A|" + journalId.ToString("N") + "|17|2", out var journalA)
+            && EntanglementWorldJournal.TryParse("B|" + journalId.ToString("N") + "|17|1", out var journalB)
+            && journalA.Matches(firstId, secondId, journalB)
+            && !journalA.Matches(firstId, secondId, journalA),
+            "Entanglement recovery requires reciprocal distinct journal IDs");
+        check(EntanglementRecoveryRules.Decide(true, false, true, true, 0, false, false, false)
+            == EntanglementRecoveryAction.CompletePair
+            && EntanglementRecoveryRules.Decide(true, false, true, true, 0, true, true, false)
+            == EntanglementRecoveryAction.CompletePair, "Entanglement recovers a published pair before and after the spent receipt");
+        check(EntanglementRecoveryRules.Decide(true, true, false, true, 0, false, false, false)
+            == EntanglementRecoveryAction.RestoreOriginals
+            && EntanglementRecoveryRules.Decide(true, true, false, true, 1, false, false, false)
+            == EntanglementRecoveryAction.RestoreOriginals, "Entanglement recovers consumed and untouched originals after an aborted publish");
+        check(EntanglementRecoveryRules.Decide(true, true, false, true, 0, true, false, false)
+            == EntanglementRecoveryAction.Hold
+            && EntanglementRecoveryRules.Decide(true, false, true, true, 1, false, false, false)
+            == EntanglementRecoveryAction.Hold
+            && EntanglementRecoveryRules.Decide(false, true, false, true, 0, false, false, false)
+            == EntanglementRecoveryAction.Hold
+            && EntanglementRecoveryRules.Decide(true, true, false, false, 0, false, false, false)
+            == EntanglementRecoveryAction.Hold,
+            "Entanglement never unlocks conflicting or unproved recovery snapshots");
         var leaseId = Guid.NewGuid();
         var lease = new EntanglementPrepareLease(leaseId, 42, 100000000);
         check(EntanglementPrepareLease.TryParse(lease.Encode(), out var parsedLease)

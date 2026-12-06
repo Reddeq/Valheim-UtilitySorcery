@@ -38,6 +38,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             internal Source First, Second;
         }
         private readonly Dictionary<long, Transfer> transfers = new Dictionary<long, Transfer>();
+        private readonly EntanglementWorldRecovery recovery = new EntanglementWorldRecovery();
         private static EntanglementPairNetwork current;
         private ZRoutedRpc router;
         private readonly Dictionary<long, Receipt> receipts = new Dictionary<long, Receipt>();
@@ -71,7 +72,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                     router.Register<ZPackage>(SorceryRpcIds.Entanglement.PairPrepared, ReceivePrepared);
                 }
             }
-            if (Ready && ZNet.instance.IsServer()) TickTransfers();
+            if (Ready && ZNet.instance.IsServer())
+            {
+                TickTransfers();
+                try { recovery.Tick(log); }
+                catch (Exception error) { log.LogError("[Entanglement] Recovery tick failed: " + error.Message); }
+            }
             if (pending != null && Time.realtimeSinceStartup > pending.Deadline)
                 Finish(EntanglementWorldResult.Uncertain);
             if (Time.realtimeSinceStartup < pruneAt) return;
@@ -289,6 +295,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         {
             if (!transfers.TryGetValue(transfer.Peer, out var active) || !ReferenceEquals(active, transfer)) return;
             transfers.Remove(transfer.Peer);
+            if (result == EntanglementWorldResult.Uncertain)
+            { recovery.Track(transfer.First.Id); recovery.Track(transfer.Second.Id); }
             // No gameplay writes are made by Prepare; an expired or rejected
             // prepare can unlock safely. Persistent commit journals are not cleared.
             foreach (var source in new[] { transfer.First, transfer.Second })

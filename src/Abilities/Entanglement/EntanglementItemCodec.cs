@@ -131,6 +131,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             return true;
         }
 
+        internal static bool SameForm(EntanglementForm a, EntanglementForm b)
+        {
+            if (!ValidForm(a) || !ValidForm(b) || a.Prefab != b.Prefab || a.Quality != b.Quality
+                || a.Durability != b.Durability || a.Variant != b.Variant || a.CrafterId != b.CrafterId
+                || a.CrafterName != b.CrafterName || a.WorldLevel != b.WorldLevel
+                || a.CustomData.Count != b.CustomData.Count) return false;
+            foreach (var entry in a.CustomData)
+                if (!b.CustomData.TryGetValue(entry.Key, out var value) || entry.Value != value) return false;
+            return true;
+        }
+
         internal static EntanglementForm Copy(EntanglementForm source) => new EntanglementForm
         {
             Prefab = source.Prefab, Quality = source.Quality, Durability = source.Durability,

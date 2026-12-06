@@ -63,6 +63,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         internal static bool HasPairIdentity(ItemDrop.ItemData item, string id) =>
             TryReadPair(item, out var pair) && string.Equals(pair.Id, id, StringComparison.Ordinal);
 
+        internal static bool IsOrdinaryWeapon(ItemDrop.ItemData item, Func<string, bool> isVanilla) =>
+            Eligible(item, isVanilla) && !item.m_equipped && TryCapture(item, false, out _);
+
+        internal static bool MatchesOriginalReceipt(ItemDrop.ItemData item, EntanglementForm expected)
+        {
+            if (!NativeContractAvailable || item == null || !item.m_dropPrefab || item.m_equipped
+                || (item.m_stack != 0 && item.m_stack != 1)) return false;
+            // Stack is deliberately not part of the stored form: the consumed
+            // zero-count receipt must retain exactly the same weapon metadata.
+            return TryCapture(item, false, out var actual) && EntanglementItemCodec.SameForm(actual, expected);
+        }
+
         private static bool TryCapture(ItemDrop.ItemData item, bool allowPair, out EntanglementForm form)
         {
             form = null;
