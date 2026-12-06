@@ -43,7 +43,14 @@ namespace ReddeqsUtilitySorcery.Effects
                 || !sourceAnimator.transform.IsChildOf(player.transform)
                 || !handAnchor.IsChildOf(player.transform) || clip.length <= 0f
                 || float.IsNaN(clip.length) || float.IsInfinity(clip.length)
-                || clip.legacy) return null;
+                || clip.legacy)
+            {
+                AbilityEffectEvents.Log?.LogWarning("[Entanglement] Phantom inputs invalid: headless=" + ShiftVfxSystem.Headless
+                    + "; animator=" + (sourceAnimator ? sourceAnimator.name : "(missing)")
+                    + "; hand=" + (handAnchor ? handAnchor.name : "(missing)")
+                    + "; model=" + (weaponModel ? weaponModel.name : "(missing)"));
+                return null;
+            }
             var instance = new EntanglementPhantomVisual();
             try
             {
@@ -64,8 +71,18 @@ namespace ReddeqsUtilitySorcery.Effects
             var gear = player.GetComponentInChildren<VisEquipment>(true);
             var body = gear ? gear.m_bodyModel : null;
             var shader = SurfaceGlowSystem.Current?.RimShader;
-            if (!body || !shader || !sourceAnimator.avatar || !sourceAnimator.avatar.isValid
-                || WeaponSlots[0] == null) return false;
+            if (!body || !shader || WeaponSlots[0] == null)
+            {
+                AbilityEffectEvents.Log?.LogWarning("[Entanglement] Phantom body/shader/weapon slot unavailable.");
+                return false;
+            }
+            // Generic transform-based animation can work without a humanoid
+            // Avatar; preserve the source avatar when one actually exists.
+            if (sourceAnimator.avatar && !sourceAnimator.avatar.isValid)
+            {
+                AbilityEffectEvents.Log?.LogWarning("[Entanglement] Source avatar invalid.");
+                return false;
+            }
 
             ownerRoot = player.transform;
             root = new GameObject("Entanglement private animated silhouette");
@@ -87,7 +104,11 @@ namespace ReddeqsUtilitySorcery.Effects
                 if (slot?.GetValue(gear) is GameObject item && item) excluded.Add(item.transform);
             var sources = new List<Renderer>();
             PlayerVisualCollector.Collect(player, gear, body, sources);
-            if (sources.Count == 0 || sources.Count > MaxRenderers || sources[0] != body) return false;
+            if (sources.Count == 0 || sources.Count > MaxRenderers || !sources.Contains(body))
+            {
+                AbilityEffectEvents.Log?.LogWarning("[Entanglement] Phantom body missing from renderer collection; count=" + sources.Count);
+                return false;
+            }
             foreach (var source in sources)
             {
                 bool weapon = false;
@@ -95,7 +116,11 @@ namespace ReddeqsUtilitySorcery.Effects
                     if (source.transform == ancestor || source.transform.IsChildOf(ancestor)) { weapon = true; break; }
                 if (!weapon && !CopyActorRenderer(source) && source == body) return false;
             }
-            if (renderers.Count == 0 || !CopyWeapon(weaponModel, Map(handAnchor))) return false;
+            if (renderers.Count == 0 || !CopyWeapon(weaponModel, Map(handAnchor)))
+            {
+                AbilityEffectEvents.Log?.LogWarning("[Entanglement] Phantom body/weapon mesh copy failed; renderer count=" + renderers.Count);
+                return false;
+            }
 
             // Play a single verified vanilla clip, not the native controller:
             // StateMachineBehaviours and gameplay AnimationEvents cannot execute.

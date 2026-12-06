@@ -110,12 +110,23 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         {
             if (attack == null) return "missing attack";
             if (!MeleeType(attack)) return "attack type " + attack.m_attackType;
-            if (attack.m_consumeItem || attack.m_loopingAttack || attack.m_attach || attack.m_requiresReload
-                || attack.m_bowDraw || attack.m_toggleFlying || attack.m_harvest || attack.m_snowShovel
-                || attack.m_pickaxeSpecial || attack.m_attackKillsSelf || attack.m_selfDamage != 0)
-                return "unsupported special attack";
-            if (attack.m_spawnOnHit || attack.m_spawnOnTrigger || attack.m_attackProjectile)
-                return "spawn/projectile side effects";
+            // Ordinary swords may have the native crop-harvest flag enabled.
+            // DoMeleeAttack itself handles that flag using the scoped origin.
+            // Self damage is applied by OnAttackTrigger only when strictly
+            // positive (native IL ble against zero); -1 is not a self-hit.
+            if (attack.m_consumeItem) return "m_consumeItem";
+            if (attack.m_loopingAttack) return "m_loopingAttack";
+            if (attack.m_attach) return "m_attach";
+            if (attack.m_requiresReload) return "m_requiresReload";
+            if (attack.m_bowDraw) return "m_bowDraw";
+            if (attack.m_toggleFlying) return "m_toggleFlying";
+            if (attack.m_snowShovel) return "m_snowShovel";
+            if (attack.m_pickaxeSpecial) return "m_pickaxeSpecial";
+            if (attack.m_attackKillsSelf) return "m_attackKillsSelf";
+            if (attack.m_selfDamage > 0) return "m_selfDamage=" + attack.m_selfDamage;
+            if (attack.m_spawnOnHit) return "m_spawnOnHit=" + attack.m_spawnOnHit.name;
+            if (attack.m_spawnOnTrigger) return "m_spawnOnTrigger=" + attack.m_spawnOnTrigger.name;
+            if (attack.m_attackProjectile) return "m_attackProjectile=" + attack.m_attackProjectile.name;
             if (attack.m_attackHealth > 0f || attack.m_attackHealthPercentage > 0f
                 || attack.m_attackEitr > 0f || attack.m_attackUseAdrenaline > 0f)
                 return "non-stamina resource cost: health=" + attack.m_attackHealth + "; healthPct=" + attack.m_attackHealthPercentage

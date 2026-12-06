@@ -86,6 +86,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         internal static string Normalize(string name) => new string((name ?? "").Where(char.IsLetterOrDigit)
             .Select(char.ToLowerInvariant).ToArray());
 
+        // Verified live on Valheim 1.0.32: native first-chain trigger names
+        // are not the imported AnimationClip names. Require an exact clip
+        // match and still validate its real hit event below.
+        internal static string VerifiedClipName(string trigger)
+        {
+            switch (trigger)
+            {
+                case "swing_longsword0": return "Attack1";
+                case "greatsword0": return "Greatsword BaseAttack (1)";
+                default: return null;
+            }
+        }
+
         internal static bool IsHit(string name) => name == "Hit" || name == "OnAttackTrigger";
 
         internal static EntanglementAttackTimeline Resolve(Animator animator, Attack attack)
@@ -95,8 +108,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             var key = Trigger(attack);
             var trigger = Normalize(key);
             if (trigger.Length == 0 || ambiguous.Contains(key)) return null;
+            var verified = VerifiedClipName(key);
             var clips = animator.runtimeAnimatorController.animationClips.Where(c => c && !c.legacy && !c.isLooping
-                && Normalize(c.name) == trigger).Distinct().ToArray();
+                && (verified != null ? string.Equals(c.name, verified, StringComparison.Ordinal)
+                    : Normalize(c.name) == trigger)).Distinct().ToArray();
             AnimationClip clip;
             if (!observed.TryGetValue(key, out clip) || !clip)
             {
