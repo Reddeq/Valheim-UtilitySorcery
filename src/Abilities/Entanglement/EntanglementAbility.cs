@@ -45,7 +45,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             {
                 if (context.Player.LeftItem != null) return AbilityResult.Failed(AbilityFailure.Rejected);
             }
-            else if (!EntanglementDebugOperations.Solo(context.Player))
+            else if (!EntanglementDebugOperations.CanSelectPair(context.Player))
                 return AbilityResult.Failed(AbilityFailure.Rejected);
             return AbilityResult.Succeeded();
         }
@@ -97,9 +97,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         public string AbilityId => AbilityIds.Entanglement;
         public bool CapturesScroll => false;
         private bool Available => !ended && enabled() && Time.unscaledTime <= expires
-            && EntanglementDebugOperations.Solo(context.Player)
+            && EntanglementDebugOperations.CanSelectPair(context.Player)
             && (firstData == null || first && ReferenceEquals(first.m_itemData, firstData)
-                && EntanglementDebugOperations.ValidDrop(context.Player, first, out _));
+                && EntanglementDebugOperations.SelectableDrop(context.Player, first, out _));
 
         public AbilityResult FixedTick(float deltaTime) => Available
             ? AbilityResult.Succeeded() : AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
@@ -109,7 +109,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             if (!Available) return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
             var result = TelekinesisTargeting.Resolve(context.Player, EntanglementDebugOperations.Range, out var target);
             var drop = result.Success && target != null ? target.Body.GetComponent<ItemDrop>() : null;
-            if (!EntanglementDebugOperations.ValidDrop(context.Player, drop, out _) || drop == first)
+            if (!EntanglementDebugOperations.SelectableDrop(context.Player, drop, out var secondView) || drop == first)
                 return AbilityResult.Failed(AbilityFailure.InvalidTarget);
             if (!first)
             {
@@ -129,6 +129,37 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             var pool = ConcentrationService.Current;
             if (pool?.TrySpend(context.Player, cost) != true)
                 return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
+            if (!EntanglementDebugOperations.Solo(context.Player))
+            {
+                var player = context.Player;
+                if (!EntanglementDebugOperations.SelectableDrop(player, first, out var firstView)
+                    || !EntanglementPairNetwork.Request(player, firstView, secondView, outcome =>
+                    {
+                        if (outcome == EntanglementWorldResult.Rejected)
+                        {
+                            if (PlayerAuthority.IsLocalOwner(player)) pool.Refund(player, cost);
+                            log.LogInfo("[Entanglement] Server declined pairing; both world items retained.");
+                            AbilityEffectEvents.Failure(player, AbilityId, AbilityResult.Failed(AbilityFailure.Rejected));
+                        }
+                        else if (outcome == EntanglementWorldResult.Committed)
+                        {
+                            if (PlayerAuthority.IsLocalOwner(player))
+                            {
+                                context.AddExperience(.25f);
+                                AbilityEffectEvents.Emit(AbilityEffectKind.Activated, player, AbilityId);
+                            }
+                            log.LogInfo("[Entanglement] Server pair ready; pick up the first weapon.");
+                        }
+                        else log.LogWarning("[Entanglement] Pair outcome unknown; inspect world items before retrying. No automatic refund.");
+                    }))
+                {
+                    pool.Refund(player, cost);
+                    return AbilityResult.Failed(AbilityFailure.Rejected);
+                }
+                // The network callback owns the concentration result after
+                // submission; closing selection cannot cancel a server write.
+                return AbilityResult.Succeeded();
+            }
             var committed = false;
             try
             {

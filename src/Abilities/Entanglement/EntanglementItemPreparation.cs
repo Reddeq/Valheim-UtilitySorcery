@@ -52,6 +52,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                 && string.Equals(pair.ActivePrefab, item.m_dropPrefab.name, StringComparison.Ordinal);
         }
 
+        internal static bool TryPairToken(ItemDrop.ItemData item, out string token, out string id)
+        {
+            token = null; id = null;
+            if (!TryReadPair(item, out var pair)) return false;
+            token = ReadData(item)[EntanglementItemCodec.Key]; id = pair.Id;
+            return true;
+        }
+
+        internal static bool HasPairIdentity(ItemDrop.ItemData item, string id) =>
+            TryReadPair(item, out var pair) && string.Equals(pair.Id, id, StringComparison.Ordinal);
+
         private static bool TryCapture(ItemDrop.ItemData item, bool allowPair, out EntanglementForm form)
         {
             form = null;

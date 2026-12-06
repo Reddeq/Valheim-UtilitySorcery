@@ -113,6 +113,22 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                     drop.transform.position, TelekinesisNetworkObject.Radius(drop.gameObject));
         }
 
+        internal static bool CanSelectPair(Player player) => Solo(player)
+            || CanUsePair(player) && EntanglementPairNetwork.Ready && !EntanglementPairNetwork.Busy;
+
+        internal static bool SelectableDrop(Player player, ItemDrop drop, out ZNetView view)
+        {
+            if (Solo(player)) return ValidDrop(player, drop, out view);
+            view = drop ? drop.GetComponent<ZNetView>() : null;
+            if (!drop || !view || !view.IsValid() || !EntanglementPairNetwork.ServerOwns(view.GetZDO())
+                || drop.m_itemData == null || drop.m_itemData.m_stack != 1 || !drop.m_itemData.m_dropPrefab
+                || !AllowedPrefab(drop.m_itemData.m_dropPrefab.name) || TelekinesisItemLocks.Locked(drop)) return false;
+            var target = TelekinesisTargets.Resolve(drop.GetComponent<Rigidbody>());
+            return target != null && target.CanRequest(player) && target.DistanceTo(player.transform.position) <= Range
+                && TelekinesisPermissions.Allowed(player.GetPlayerID(), player.transform.position,
+                    drop.transform.position, TelekinesisNetworkObject.Radius(drop.gameObject));
+        }
+
         private static void ClearSelection()
         {
             selector = null; selected = null; selectedData = null; expires = 0;

@@ -13,8 +13,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             if(item && item.GetComponent<InventoryQuickThrowFlight>()?.Protects==true)return true;
             if (RecallFlight.Locked(item)) return true;
-            if (item && item.m_itemData.m_stack <= 0) return true;
             var view = item ? item.GetComponent<ZNetView>() : null;
+            if (view && view.IsValid() && !Entanglement.EntanglementWorldPairing.ReadyForPickup(item, view.GetZDO())) return true;
+            if (item && item.m_itemData.m_stack <= 0) return true;
             return view && view.IsValid() && (view.GetZDO().GetBool(Core.SorceryZdoKeys.Telekinesis.Spent,false)
                 ||TelekinesisNetworkManager.Locked(view.GetZDO().m_uid) != null
                 || TelekinesisNetworkManager.PendingItem(view.GetZDO().m_uid));
@@ -91,6 +92,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             private static bool Prefix(ZDO __instance, long uid)
             {
+                if (Entanglement.EntanglementWorldPairing.Locked(__instance) && __instance.GetOwner() != uid) return false;
                 var lease = TelekinesisNetworkManager.Locked(__instance.m_uid);
                 return SorceryOwnershipRules.Allow(__instance.GetOwner(), uid, lease != null,
                     TelekinesisNetworkManager.ChangingOwner, RecallLease.ProtectsOwner(__instance));

@@ -3,6 +3,11 @@ namespace ReddeqsUtilitySorcery.Core
     // Each key identifies one existing packet signature; changing IDs does not change authority or payloads.
     public static class SorceryRpcIds
     {
+        public static class Entanglement
+        {
+            public const string PairRequest = "reddeq.utilitysorcery.rpc.entanglement.pair_request.v1";
+            public const string PairReply = "reddeq.utilitysorcery.rpc.entanglement.pair_reply.v1";
+        }
         public static class Recall
         {
             public const string VisualStart = "reddeq.utilitysorcery.rpc.recall.visual_start.v1";

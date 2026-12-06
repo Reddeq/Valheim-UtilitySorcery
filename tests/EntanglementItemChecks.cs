@@ -21,6 +21,32 @@ internal static class EntanglementItemChecks
         check(EntanglementDebugOperations.PeerContractAvailable,
             "Entanglement solo gate can inspect the native peer collection");
 
+        var order = new List<string>();
+        EntanglementWorldResult Run(string fail)
+        {
+            order.Clear();
+            void Step(string name) { order.Add(name); if (name == fail) throw new InvalidOperationException(name); }
+            return EntanglementWorldTransaction.Execute(() => Step("reserve"), () => Step("consume"),
+                () => Step("publish"), () => Step("finalize"), () => Step("withdraw"), () => Step("restore"),
+                () => Step("release"), () => Step("cleanup"), _ => { });
+        }
+        check(Run(null) == EntanglementWorldResult.Committed
+            && string.Join(",", order) == "reserve,consume,publish,finalize,cleanup",
+            "Entanglement server transaction consumes second before exposing first and cleans up last");
+        check(Run("publish") == EntanglementWorldResult.Rejected
+            && string.Join(",", order) == "reserve,consume,publish,withdraw,restore,release",
+            "Entanglement withdraws uncertain carrier before restoring second item");
+        check(Run("finalize") == EntanglementWorldResult.Uncertain
+            && !order.Contains("restore") && !order.Contains("cleanup"),
+            "Entanglement never resurrects a source after finalization began");
+        check(Run("cleanup") == EntanglementWorldResult.Committed && !order.Contains("restore"),
+            "Entanglement cleanup failure cannot undo a committed pair");
+        order.Clear();
+        var unknown = EntanglementWorldTransaction.Execute(() => {}, () => {},
+            () => throw new InvalidOperationException(), () => {}, () => throw new InvalidOperationException(),
+            () => order.Add("restore"), () => order.Add("release"), () => {}, _ => {});
+        check(unknown == EntanglementWorldResult.Uncertain && order.Count == 0,
+            "Entanglement retains locks and never restores second when carrier withdrawal is uncertain");
         var first = Form("SwordIron", 3, 73.5f);
         var second = Form("THSwordKrom", 2, 19.25f);
         var pair = new EntanglementPair

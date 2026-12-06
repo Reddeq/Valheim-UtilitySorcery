@@ -5,6 +5,9 @@ namespace ReddeqsUtilitySorcery.Core
         public static class Entanglement
         {
             public const string Visual = "reddeq.utilitysorcery.zdo.entanglement.visual.v1";
+            public const string WorldJournal = "reddeq.utilitysorcery.zdo.entanglement.world_journal.v1";
+            public const string WorldPayload = "reddeq.utilitysorcery.zdo.entanglement.world_payload.v1";
+            public const string WorldCommitted = "reddeq.utilitysorcery.zdo.entanglement.world_committed.v1";
         }
         public static class Concentration
         {

@@ -35,6 +35,7 @@ namespace ReddeqsUtilitySorcery
         private WeaponProjectileLaunch weaponLaunch;
         private Abilities.Entanglement.EntanglementNativeMelee entanglementMelee;
         private Abilities.Entanglement.EntanglementVisualNetwork entanglementVisuals;
+        private Abilities.Entanglement.EntanglementPairNetwork entanglementPairs;
         private RecallVfxNotifications recallVfx;
         private RecallService recall;
         private QuickThrowService quickThrow;
@@ -146,6 +147,8 @@ namespace ReddeqsUtilitySorcery
                 Abilities.Entanglement.EntanglementCombatSession.Install(Logger);
                 entanglementVisuals = gameObject.AddComponent<Abilities.Entanglement.EntanglementVisualNetwork>();
                 entanglementVisuals.Initialize(Logger);
+                entanglementPairs = gameObject.AddComponent<Abilities.Entanglement.EntanglementPairNetwork>();
+                entanglementPairs.Initialize(Logger, () => config.DebugMode.Value);
                 abilities.Register(new Abilities.Entanglement.EntanglementAbility(Logger, () => config.DebugMode.Value));
                 if (config.DebugAbilityCount.Value > 0) abilities.Register(new DebugAbility(false, Logger));
                 if (config.DebugAbilityCount.Value > 1) abilities.Register(new DebugAbility(true, Logger));
@@ -267,6 +270,7 @@ namespace ReddeqsUtilitySorcery
             if (suspension) { suspension.Shutdown(); Destroy(suspension); }
             if (recallVfx) { recallVfx.enabled=false; Destroy(recallVfx); }
             Abilities.Entanglement.EntanglementCombatSession.Uninstall();
+            if (entanglementPairs) { entanglementPairs.enabled = false; Destroy(entanglementPairs); entanglementPairs = null; }
             if (entanglementVisuals) { entanglementVisuals.enabled = false; Destroy(entanglementVisuals); entanglementVisuals = null; }
             entanglementMelee?.Dispose(); entanglementMelee = null;
             weaponLaunch?.Dispose();

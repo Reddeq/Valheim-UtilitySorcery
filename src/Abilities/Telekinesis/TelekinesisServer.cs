@@ -340,7 +340,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var zdo = ZDOMan.instance.GetZDO(objectId);
             if(inventory && (zdo==null || zdo.GetOwner()!=peer || zdo.GetPrefab()!=permit.Prefab
                 ||zdo.GetString(SorceryZdoKeys.Telekinesis.InventoryOperation,"")!=id)) {Reject(peer,id);return;}
-            if (RecallLease.Returning(zdo))
+            if (RecallLease.Returning(zdo) || Entanglement.EntanglementWorldPairing.Locked(zdo))
             { Reject(peer, id); return; }
             var prefab = TelekinesisNetworkObject.Prefab(zdo);
             if (!(quick?QuickThrowTargeting.SupportedPrefab(prefab):TelekinesisNetworkObject.Supported(prefab))) { Reject(peer, id); return; }
