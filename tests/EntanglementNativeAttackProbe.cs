@@ -25,15 +25,15 @@ internal static class EntanglementNativeAttackProbe
 
     private static void Dump(TypeDefinition type, params string[] names)
     {
-        Console.WriteLine("[Entanglement/native] TYPE " + type.FullName);
+        System.Console.WriteLine("[Entanglement/native] TYPE " + type.FullName);
         foreach (var field in type.Fields.Where(f => !f.IsStatic
             && (type.Name == "Attack" || f.Name.IndexOf("attack", StringComparison.OrdinalIgnoreCase) >= 0
                 || f.Name.IndexOf("right", StringComparison.OrdinalIgnoreCase) >= 0
                 || f.Name.IndexOf("anim", StringComparison.OrdinalIgnoreCase) >= 0)))
-            Console.WriteLine("[Entanglement/native] FIELD " + field.FullName);
+            System.Console.WriteLine("[Entanglement/native] FIELD " + field.FullName);
         foreach (var method in type.Methods.Where(m => names.Contains(m.Name) && m.HasBody))
         {
-            Console.WriteLine("[Entanglement/native] METHOD " + method.FullName);
+            System.Console.WriteLine("[Entanglement/native] METHOD " + method.FullName);
             // Full IL for the entry/trigger methods shows control flow, resource
             // consumption and when native hit detection is called. For the long
             // damage routines retain the ordered calls and field accesses.
@@ -41,7 +41,7 @@ internal static class EntanglementNativeAttackProbe
                 || method.Name == "OnAttackTrigger" || method.Name == "Stop");
             foreach (var instruction in method.Body.Instructions)
                 if (full || instruction.Operand is MethodReference || instruction.Operand is FieldReference)
-                    Console.WriteLine("[Entanglement/native] " + instruction);
+                    System.Console.WriteLine("[Entanglement/native] " + instruction);
         }
     }
 }

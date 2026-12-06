@@ -7,6 +7,26 @@ internal static class EntanglementChecks
     {
         var values = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate(ReddeqsUtilitySorcery.Core.AbilityIds.Entanglement, null, 0, 100);
         check(Math.Abs(values.Cost - 3.2f) < .001f && values.Range == 5f, "Entanglement uses native skill discount and a bounded selection range");
+        // Inspect the shipped assembly: the visual rig must never construct
+        // a native gameplay actor or invoke Instantiate on a live prefab.
+        using (var module = Mono.Cecil.ModuleDefinition.ReadModule(typeof(EntanglementTransformState).Assembly.Location))
+        {
+            var visual = module.GetType("ReddeqsUtilitySorcery.Effects.EntanglementPhantomVisual");
+            bool forbidden = false;
+            foreach (var method in visual.Methods)
+                if (method.HasBody)
+                    foreach (var instruction in method.Body.Instructions)
+                        if (instruction.Operand is Mono.Cecil.MethodReference call)
+                        {
+                            if (call.Name == "Instantiate") forbidden = true;
+                            if (call.Name == "AddComponent" && call is Mono.Cecil.GenericInstanceMethod generic)
+                                foreach (var type in generic.GenericArguments)
+                                    if (type.FullName != "UnityEngine.Animator" && type.FullName != "UnityEngine.MeshFilter"
+                                        && type.FullName != "UnityEngine.MeshRenderer" && type.FullName != "UnityEngine.SkinnedMeshRenderer")
+                                        forbidden = true;
+                        }
+            check(!forbidden, "Entanglement animated phantom creates only visual components, never a cloned gameplay actor");
+        }
         var state = new EntanglementTransformState();
         check(!state.TryBegin(true, 1, false, out _), "Entanglement rejects an ineligible activation");
         check(!state.TryBegin(true, 0, true, out _), "Entanglement requires a valid native attack serial");
