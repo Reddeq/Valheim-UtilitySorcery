@@ -102,17 +102,26 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             return false;
         }
 
-        internal static bool Supported(Attack attack) => attack != null
-            && (attack.m_attackType == Attack.AttackType.Horizontal || attack.m_attackType == Attack.AttackType.Vertical)
-            && !attack.m_consumeItem && !attack.m_loopingAttack && !attack.m_attach
-            && !attack.m_requiresReload && !attack.m_bowDraw && !attack.m_toggleFlying
-            && !attack.m_harvest && !attack.m_snowShovel && !attack.m_pickaxeSpecial
-            && !attack.m_spawnOnHit && !attack.m_spawnOnTrigger && !attack.m_attackProjectile
-            && !attack.m_attackKillsSelf && attack.m_selfDamage == 0
-            && attack.m_attackHealth == 0f && attack.m_attackHealthPercentage == 0f
-            && attack.m_attackEitr == 0f
-            // m_attackAdrenaline is a native on-hit gain, not a cost.
-            && attack.m_attackUseAdrenaline == 0f;
+        internal static bool MeleeType(Attack attack) => attack != null
+            && (attack.m_attackType == Attack.AttackType.Horizontal || attack.m_attackType == Attack.AttackType.Vertical);
+
+        internal static bool Supported(Attack attack) => UnsupportedReason(attack) == null;
+        internal static string UnsupportedReason(Attack attack)
+        {
+            if (attack == null) return "missing attack";
+            if (!MeleeType(attack)) return "attack type " + attack.m_attackType;
+            if (attack.m_consumeItem || attack.m_loopingAttack || attack.m_attach || attack.m_requiresReload
+                || attack.m_bowDraw || attack.m_toggleFlying || attack.m_harvest || attack.m_snowShovel
+                || attack.m_pickaxeSpecial || attack.m_attackKillsSelf || attack.m_selfDamage != 0)
+                return "unsupported special attack";
+            if (attack.m_spawnOnHit || attack.m_spawnOnTrigger || attack.m_attackProjectile)
+                return "spawn/projectile side effects";
+            if (attack.m_attackHealth > 0f || attack.m_attackHealthPercentage > 0f
+                || attack.m_attackEitr > 0f || attack.m_attackUseAdrenaline > 0f)
+                return "non-stamina resource cost: health=" + attack.m_attackHealth + "; healthPct=" + attack.m_attackHealthPercentage
+                    + "; eitr=" + attack.m_attackEitr + "; adrenaline=" + attack.m_attackUseAdrenaline;
+            return null;
+        }
 
         // A receipt belongs to one native attack clone. Claim BEFORE entering
         // native code: an exception after a hit is never grounds to retry.

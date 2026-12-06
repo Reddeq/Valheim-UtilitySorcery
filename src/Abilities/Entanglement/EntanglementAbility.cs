@@ -35,8 +35,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                 || !EntanglementDebugOperations.InventoryContractAvailable
                 || context.StartSession == null)
                 return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
-            if (context.Player.InAttack() && !EntanglementCombatSession.CanBegin(context.Player))
-                return AbilityResult.Failed(AbilityFailure.Rejected);
+            if (context.Player.InAttack())
+            {
+                var reason = EntanglementCombatSession.Rejection(context.Player);
+                if (reason != null)
+                { log.LogInfo("[Entanglement] Combat rejected: " + reason); return AbilityResult.Failed(AbilityFailure.Rejected); }
+            }
             if (PairedWeapon(context.Player) && context.Player.LeftItem != null)
                 return AbilityResult.Failed(AbilityFailure.Rejected);
             return AbilityResult.Succeeded();

@@ -330,8 +330,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             var item = player.RightItem;
             if (item == null || !item.m_dropPrefab || item.m_shared == null)
             { log.LogInfo("[Entanglement] Equip a supported weapon to inspect it."); return; }
-            var visual = player.GetVisual();
-            var animator = visual ? visual.GetComponentInChildren<Animator>(true) : null;
+            var animator = EntanglementCombatSession.AnimatorFor(player);
+            log.LogInfo("[Entanglement] Native melee ready=" + (EntanglementNativeMelee.Current?.Ready == true)
+                + "; animator=" + (animator ? animator.name : "(missing)"));
             void Describe(ItemDrop.ItemData weapon)
             {
                 var attack = weapon.m_shared.m_attack;
@@ -339,6 +340,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                 log.LogInfo("[Entanglement] prefab=" + weapon.m_dropPrefab.name
                     + "; quality=" + weapon.m_quality + "; wear=" + weapon.m_durability
                     + "; supported=" + EntanglementNativeMelee.Supported(attack)
+                    + "; reason=" + (EntanglementNativeMelee.UnsupportedReason(attack) ?? "none")
                     + "; trigger=" + (attack == null ? "(none)" : EntanglementAttackTimeline.Trigger(attack))
                     + "; clip=" + (timeline == null ? "(unresolved)" : timeline.Clip.name));
             }

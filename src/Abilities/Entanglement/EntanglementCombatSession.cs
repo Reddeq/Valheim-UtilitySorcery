@@ -14,16 +14,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
     internal sealed class EntanglementCombatSession : IAbilitySession
     {
         private const float Delay = .2f, MergeSeconds = .12f, MaxSeconds = 12f;
+        internal const float PostHitWindow = .2f;
         private static readonly BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly FieldInfo CurrentAttack = typeof(Humanoid).GetField("m_currentAttack", Flags);
         private static readonly FieldInfo Chain = typeof(Attack).GetField("m_currentAttackCainLevel", Flags);
+        private static readonly FieldInfo AnimEvent = typeof(Attack).GetField("m_animEvent", Flags);
+        private static readonly FieldInfo NativeAnimator = typeof(CharacterAnimEvent).GetField("m_animator", Flags);
         private static readonly FieldInfo Character = typeof(Attack).GetField("m_character", Flags);
         private static readonly FieldInfo Secondary = typeof(Humanoid).GetField("m_currentAttackIsSecondary", Flags);
         private static readonly FieldInfo Weapon = typeof(Attack).GetField("m_weapon", Flags);
         private static readonly FieldInfo Aborted = typeof(Attack).GetField("m_abortAttack", Flags);
         private static readonly FieldInfo Done = typeof(Attack).GetField("m_attackDone", Flags);
         private static readonly FieldInfo Hand = typeof(VisEquipment).GetField("m_rightHand", Flags);
-        private sealed class Receipt { internal bool Hit, Consumed; }
+        private sealed class Receipt { internal bool Hit, Consumed; internal float FirstHitTime; }
         private static readonly ConditionalWeakTable<Attack, Receipt> Receipts = new ConditionalWeakTable<Attack, Receipt>();
         private static Harmony hooks;
         private static long serial;
@@ -59,6 +62,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             {
                 h.Patch(method, prefix: new HarmonyMethod(typeof(EntanglementCombatSession), nameof(MarkHit)));
                 hooks = h;
+                log.LogInfo("[Entanglement] Native attack window installed.");
             }
             catch (Exception e) { h.UnpatchSelf(); log.LogError("[Entanglement] Attack window unavailable: " + e); }
         }
@@ -69,61 +73,93 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         private static void MarkHit(Attack __instance)
         {
             if (!(Character.GetValue(__instance) is Player player) || !PlayerAuthority.IsLocalOwner(player)) return;
-            Receipts.GetValue(__instance, _ => new Receipt()).Hit = true;
+            var receipt = Receipts.GetValue(__instance, _ => new Receipt());
+            if (!receipt.Hit) { receipt.Hit = true; receipt.FirstHitTime = Time.time; }
             if (!ReferenceEquals(Active(player), __instance) || (bool)Secondary.GetValue(player)) return;
             try
             {
-                var visual = player.GetVisual();
-                var animator = visual ? visual.GetComponentInChildren<Animator>(true) : null;
-                EntanglementAttackTimeline.Observe(animator, __instance, (int)Chain.GetValue(__instance), AbilityEffectEvents.Log);
+                EntanglementAttackTimeline.Observe(AnimatorFor(player, __instance), __instance, (int)Chain.GetValue(__instance), AbilityEffectEvents.Log);
             }
             catch (Exception e) { AbilityEffectEvents.Log?.LogDebug("[Entanglement] Clip observation skipped: " + e.Message); }
         }
         private static Attack Active(Player player) => CurrentAttack?.GetValue(player) as Attack;
         internal static bool CanContinue(Player player) => EntanglementDebugOperations.Solo(player, allowAttack: true)
             && AbilityInputState.CanInteract(player) && !player.InDodge();
-        internal static bool CanBegin(Player player)
+        internal static Animator AnimatorFor(Player player, Attack attack = null)
         {
-            if (hooks == null || EntanglementNativeMelee.Current?.Ready != true
-                || !CanContinue(player) || !player.InAttack() || player.LeftItem != null) return false;
-            var attack = Active(player);
-            return attack != null && !(bool)Secondary.GetValue(player)
-                && !(bool)Aborted.GetValue(attack) && !(bool)Done.GetValue(attack)
-                && ReferenceEquals(Weapon.GetValue(attack), player.RightItem)
-                && EntanglementNativeMelee.Supported(attack)
-                && !Receipts.GetValue(attack, _ => new Receipt()).Hit && !Receipts.GetValue(attack, _ => new Receipt()).Consumed;
+            if (attack != null && AnimEvent?.GetValue(attack) is CharacterAnimEvent events
+                && events && NativeAnimator?.GetValue(events) is Animator animator && animator) return animator;
+            var native = player ? player.GetComponentInChildren<CharacterAnimEvent>(true) : null;
+            if (native && NativeAnimator?.GetValue(native) is Animator fallback && fallback) return fallback;
+            var visual = player ? player.GetVisual() : null;
+            return visual ? visual.GetComponentInChildren<Animator>(true) : null;
         }
+
+        internal static bool WithinWindow(bool hit, float sinceHit, bool consumed) =>
+            !consumed && (!hit || sinceHit >= 0f && sinceHit <= PostHitWindow);
+
+        internal static string Rejection(Player player)
+        {
+            if (hooks == null) return "native attack-window hook unavailable";
+            if (EntanglementNativeMelee.Current?.Ready != true) return "native melee hook unavailable";
+            if (!CanContinue(player)) return "owner/state/solo gate";
+            if (!player.InAttack()) return "not in native attack animation";
+            if (player.LeftItem != null) return "off-hand occupied";
+            var attack = Active(player);
+            if (attack == null) return "no current native attack";
+            if ((bool)Secondary.GetValue(player)) return "secondary attack";
+            if ((bool)Aborted.GetValue(attack)) return "native attack aborted";
+            if ((bool)Done.GetValue(attack)) return "native attack finished";
+            if (!ReferenceEquals(Weapon.GetValue(attack), player.RightItem)) return "native weapon differs from equipped item";
+            // The first attack is executed by Valheim itself, not our adapter.
+            // Only the detached second attack requires the strict side-effect filter.
+            if (!EntanglementNativeMelee.MeleeType(attack)) return "first attack is not a supported melee type";
+            var receipt = Receipts.GetValue(attack, _ => new Receipt());
+            if (!WithinWindow(receipt.Hit, Time.time - receipt.FirstHitTime, receipt.Consumed))
+                return receipt.Consumed ? "this swing was already used" : "post-hit activation window expired";
+            return null;
+        }
+
+        internal static bool CanBegin(Player player) => Rejection(player) == null;
 
         internal static EntanglementCombatSession TryCreate(AbilityContext context, ManualLogSource log, Func<bool> enabled)
         {
             var player = context.Player;
-            if (!enabled() || !CanBegin(player)) return null;
+            if (!enabled()) return null;
+            var rejection = Rejection(player);
+            if (rejection != null) { log.LogInfo("[Entanglement] Combat rejected: " + rejection); return null; }
             var attack = Active(player);
             var carrier = player.RightItem;
             if (!EntanglementItemPreparation.TryPrepareInactive(carrier, EntanglementDebugOperations.ResolvePrefab,
                 EntanglementDebugOperations.AllowedPrefab, out var inactive, out var token)
-                || !EntanglementNativeMelee.Supported(inactive.m_shared.m_attack)
-                || (inactive.m_shared.m_useDurability && inactive.m_durability <= 0f)) return null;
+                ) { log.LogInfo("[Entanglement] Combat rejected: missing or invalid pair metadata"); return null; }
+            var unsupported = EntanglementNativeMelee.UnsupportedReason(inactive.m_shared.m_attack);
+            if (unsupported != null) { log.LogInfo("[Entanglement] Combat rejected: inactive " + inactive.m_dropPrefab.name + ": " + unsupported); return null; }
+            if (inactive.m_shared.m_useDurability && inactive.m_durability <= 0f)
+            { log.LogInfo("[Entanglement] Combat rejected: inactive weapon broken"); return null; }
             var gear = player.GetComponentInChildren<VisEquipment>(true);
-            var nativeVisual = player.GetVisual();
-            var animator = nativeVisual ? nativeVisual.GetComponentInChildren<Animator>(true) : null;
+            var animator = AnimatorFor(player, attack);
             var hand = gear ? Hand.GetValue(gear) as Transform : null;
             var model = inactive.m_dropPrefab.transform.Find("attach");
             var timeline = EntanglementAttackTimeline.Resolve(animator, inactive.m_shared.m_attack);
             if (timeline == null || !hand || !model)
             {
                 log.LogWarning("[Entanglement] Cannot resolve exact clip/model: "
-                    + EntanglementAttackTimeline.Trigger(inactive.m_shared.m_attack) + " / " + inactive.m_dropPrefab.name);
+                    + EntanglementAttackTimeline.Trigger(inactive.m_shared.m_attack) + " / " + inactive.m_dropPrefab.name
+                    + "; animator=" + (animator ? animator.name : "(missing)") + "; hand=" + (hand ? hand.name : "(missing)")
+                    + "; attach=" + (model ? model.name : "(missing)"));
                 EntanglementAttackTimeline.LogCandidates(animator, log);
                 return null;
             }
             var visual = EntanglementPhantomVisual.Create(player, animator, hand, model, timeline.Clip);
-            if (visual == null) return null;
+            if (visual == null) { log.LogInfo("[Entanglement] Combat rejected: isolated visual rig unavailable"); return null; }
             try
             {
                 if (!CanBegin(player) || !ReferenceEquals(Active(player), attack)) { visual.Dispose(); return null; }
                 var session = new EntanglementCombatSession(context, log, enabled, attack, carrier, inactive, token, timeline, visual);
                 Receipts.GetValue(attack, _ => new Receipt()).Consumed = true;
+                log.LogInfo("[Entanglement] Combat started: " + carrier.m_dropPrefab.name + " -> " + inactive.m_dropPrefab.name
+                    + "; clip=" + timeline.Clip.name + "; hit=" + timeline.HitAt);
                 return session;
             }
             catch { visual.Dispose(); throw; }
@@ -195,6 +231,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                         }
                     }
                     if (!applied || !wearSaved || !visual.Sample(time)) return AbilityResult.Failed(AbilityFailure.Rejected);
+                    log.LogInfo("[Entanglement] Phantom strike resolved; inactive wear=" + inactive.m_durability);
                 }
                 if (time >= timeline.Clip.length && strike.Claimed) state.TryFinishPhantomAttack(id);
             }
@@ -223,6 +260,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         {
             if (ended) return;
             ended = true; state.TryCancel(id); visual.Dispose();
+            if (!Finished) log.LogInfo("[Entanglement] Combat cancelled; strike claimed=" + strike.Claimed + "; wear saved=" + wearSaved);
         }
     }
 }

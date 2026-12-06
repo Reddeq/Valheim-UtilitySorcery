@@ -31,6 +31,11 @@ internal static class EntanglementChecks
         check(EntanglementAttackTimeline.IsHit("Hit") && EntanglementAttackTimeline.IsHit("OnAttackTrigger")
             && !EntanglementAttackTimeline.IsHit("TrailOn"), "Entanglement uses native damage animation events, not trail events");
         check(EntanglementAttackTimeline.Normalize("Sword_Swing 0") == "swordswing0", "Entanglement normalizes exact clip identity without fuzzy matching");
+        check(EntanglementCombatSession.WithinWindow(false, 0f, false)
+            && EntanglementCombatSession.WithinWindow(true, .1f, false)
+            && !EntanglementCombatSession.WithinWindow(true, .21f, false)
+            && !EntanglementCombatSession.WithinWindow(false, 0f, true),
+            "Entanglement accepts brief post-hit window but never late recovery or duplicate swing");
         var strike = new EntanglementNativeMelee.Strike();
         check(strike.TryClaim() && strike.Claimed && !strike.TryClaim(), "Entanglement native strike is claimed before execution and cannot be retried");
         var state = new EntanglementTransformState();

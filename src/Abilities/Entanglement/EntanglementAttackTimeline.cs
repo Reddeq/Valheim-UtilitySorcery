@@ -27,7 +27,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         // differ. One controller's observations never apply to another.
         internal static void Observe(Animator animator, Attack attack, int chain, BepInEx.Logging.ManualLogSource log)
         {
-            if (!animator || !animator.runtimeAnimatorController || !EntanglementNativeMelee.Supported(attack)
+            if (!animator || !animator.runtimeAnimatorController || !EntanglementNativeMelee.MeleeType(attack)
                 || chain != 0 || attack.m_attackRandomAnimations > 1) return;
             ResetController(animator.runtimeAnimatorController);
             var key = Trigger(attack);

@@ -218,7 +218,9 @@ namespace ReddeqsUtilitySorcery.Abilities
         private AbilityResult CastSelectedAbility(bool? verticalShift)
         {
             if (ValidatePlayer().Success) NoteContextActivity();
+            var combatAttempt = SelectedAbilityId == AbilityIds.Entanglement && player && player.InAttack();
             var result = UseSelectedAbilityCore(verticalShift);
+            if (combatAttempt && !result.Success) logger?.LogInfo("[Entanglement] Combat cast result: " + result.Failure);
             AbilityEffectEvents.Failure(player, SelectedAbilityId, result);
             return result;
         }

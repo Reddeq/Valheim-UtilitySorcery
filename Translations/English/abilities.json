@@ -1,6 +1,6 @@
 {
   "reddequs_ability_entanglement_name": "Entanglement",
-  "reddequs_ability_entanglement_description": "Experimental ability (solo world, DebugMode). Activate, then interact with two dropped weapons in turn. With a paired weapon equipped, switches its form. Activate before the first hit of a primary attack to summon an attacking double and then switch forms.",
+  "reddequs_ability_entanglement_description": "Experimental ability (solo world, DebugMode). Activate, then interact with two dropped weapons in turn. With a paired weapon equipped, switches its form. Activate during a primary swing or immediately after its hit to summon an attacking double and then switch forms.",
   "reddequs_modifier_afterimage_name": "Afterimage",
   "reddequs_modifier_afterimage_description": "When Clairvoyance is turned off, detected objects remain highlighted for a short time.",
   "reddequs_modifier_suspension_name": "Suspension",
