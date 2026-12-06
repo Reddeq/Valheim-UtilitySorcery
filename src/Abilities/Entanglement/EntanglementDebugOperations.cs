@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using BepInEx.Logging;
-using HarmonyLib;
 using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using UnityEngine;
@@ -17,14 +16,36 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
     {
         internal const float Range = 5f;
         private const float SelectionLifetime = 30f;
-        private static readonly MethodInfo Peers = AccessTools.Method(typeof(ZNet), "GetPeers", Type.EmptyTypes);
-        private static readonly MethodInfo Unequip = AccessTools.Method(typeof(Humanoid), "UnequipItem",
+        // Standard managed reflection also works in FrameworkChecks without
+        // initializing Harmony's Unity/Mono runtime discovery.
+        private const BindingFlags NativeMembers = BindingFlags.Instance | BindingFlags.Static
+            | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        private static MethodInfo FindMethod(Type type, string name, Type[] parameters)
+        {
+            for (; type != null; type = type.BaseType)
+            {
+                var method = type.GetMethod(name, NativeMembers, null, parameters, null);
+                if (method != null) return method;
+            }
+            return null;
+        }
+        private static FieldInfo FindField(Type type, string name)
+        {
+            for (; type != null; type = type.BaseType)
+            {
+                var field = type.GetField(name, NativeMembers);
+                if (field != null) return field;
+            }
+            return null;
+        }
+        private static readonly MethodInfo Peers = FindMethod(typeof(ZNet), "GetPeers", Type.EmptyTypes);
+        private static readonly MethodInfo Unequip = FindMethod(typeof(Humanoid), "UnequipItem",
             new[] { typeof(ItemDrop.ItemData), typeof(bool) });
-        private static readonly MethodInfo Changed = AccessTools.Method(typeof(Inventory), "Changed",
+        private static readonly MethodInfo Changed = FindMethod(typeof(Inventory), "Changed",
             new[] { typeof(bool), typeof(bool) });
-        private static readonly FieldInfo Items = AccessTools.Field(typeof(Inventory), "m_inventory");
-        private static readonly FieldInfo HiddenLeft = AccessTools.Field(typeof(Humanoid), "m_hiddenLeftItem");
-        private static readonly FieldInfo HiddenRight = AccessTools.Field(typeof(Humanoid), "m_hiddenRightItem");
+        private static readonly FieldInfo Items = FindField(typeof(Inventory), "m_inventory");
+        private static readonly FieldInfo HiddenLeft = FindField(typeof(Humanoid), "m_hiddenLeftItem");
+        private static readonly FieldInfo HiddenRight = FindField(typeof(Humanoid), "m_hiddenRightItem");
 
         // Deliberately conservative initial catalog: identity and native melee
         // type must both match. This is not a two-item recipe; any pair from
