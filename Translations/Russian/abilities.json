@@ -1,4 +1,6 @@
 {
+  "reddequs_ability_entanglement_name": "Сплетение",
+  "reddequs_ability_entanglement_description": "Экспериментальная способность (одиночная игра, DebugMode). Активируйте, затем взаимодействуйте с двумя предметами оружия по очереди. С экипированным сопряжённым оружием переключает форму.",
   "reddequs_modifier_afterimage_name": "Остаточное изображение",
   "reddequs_modifier_afterimage_description": "При выключении Ясновидения обнаруженные объекты недолго продолжают подсвечиваться.",
   "reddequs_modifier_suspension_name": "Подвеска",

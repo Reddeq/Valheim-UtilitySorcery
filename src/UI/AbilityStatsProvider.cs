@@ -175,6 +175,11 @@ namespace ReddeqsUtilitySorcery.UI
                 Add(K.StatsCost, values.Cost, AbilityStatUnit.Concentration);
                 Add(K.StatsDrain, values.Drain, AbilityStatUnit.ConcentrationPerSecond);
             }
+            else if (ability == AbilityIds.Entanglement && modifier == null)
+            {
+                Add(K.StatsCost, values.Cost, AbilityStatUnit.Concentration);
+                Add(K.StatsRange, values.Range, AbilityStatUnit.Metres);
+            }
             return rows.Count == 0 ? AbilityStats.Empty : new AbilityStats(level, rows.ToArray());
         }
 

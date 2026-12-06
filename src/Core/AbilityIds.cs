@@ -5,6 +5,7 @@ namespace ReddeqsUtilitySorcery.Core
         public const string Clairvoyance = "clairvoyance";
         public const string Shift = "shift";
         public const string Telekinesis = "telekinesis";
+        public const string Entanglement = "entanglement";
         // Debug-only abilities are registered only when explicitly enabled.
         public const string DebugSuccess = "debug_success";
         public const string DebugRejected = "debug_rejected";

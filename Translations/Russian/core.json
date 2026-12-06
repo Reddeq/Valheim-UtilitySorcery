@@ -1,4 +1,6 @@
 {
+  "reddequs_skill_entanglement_name": "Сплетение",
+  "reddequs_skill_entanglement_description": "Снижает расход концентрации Сплетения.",
   "reddequs_message_ability_discovered": "Что-то чешется внутри головы...",
   "reddequs_command_config_reload_failure": "Не удалось перезагрузить конфигурацию. Прежние настройки сохранены; подробности в журнале BepInEx.",
   "reddequs_command_config_reload_help": "sorcery config reload — перезагрузить настройки; клиент сохраняет серверный баланс. Подробности в журнале BepInEx.",

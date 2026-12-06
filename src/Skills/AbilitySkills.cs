@@ -34,6 +34,13 @@ namespace ReddeqsUtilitySorcery.Skills
                     Name = SorceryLocalizationKeys.Skills.TelekinesisName,
                     Description = SorceryLocalizationKeys.Skills.TelekinesisDescription,
                     IncreaseStep = 1f
+                },
+                [AbilityIds.Entanglement] = new SkillConfig
+                {
+                    Identifier = SkillIds.Entanglement,
+                    Name = SorceryLocalizationKeys.Skills.EntanglementName,
+                    Description = SorceryLocalizationKeys.Skills.EntanglementDescription,
+                    IncreaseStep = 1f
                 }
             };
 

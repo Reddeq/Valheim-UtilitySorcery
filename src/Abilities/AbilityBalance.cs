@@ -22,7 +22,8 @@ namespace ReddeqsUtilitySorcery.Abilities
             : ability == AbilityIds.Telekinesis && (modifier == null || modifier == ModifierIds.Recall || modifier == ModifierIds.Impulse
                 || modifier == ModifierIds.QuickThrow || modifier == ModifierIds.Suspension
                 || modifier == ModifierIds.Push || modifier == ModifierIds.Pull)
-                || ability == AbilityIds.Clairvoyance && (modifier == null || modifier == ModifierIds.Afterimage);
+                || ability == AbilityIds.Clairvoyance && (modifier == null || modifier == ModifierIds.Afterimage)
+                || ability == AbilityIds.Entanglement && modifier == null;
         internal static float SkillMultiplier(float skill)
         {
             if (float.IsNaN(skill) || float.IsInfinity(skill)) throw new ArgumentOutOfRangeException(nameof(skill));
@@ -68,6 +69,8 @@ namespace ReddeqsUtilitySorcery.Abilities
             { result.BaseCost = 2f; result.BaseDrain = 0.5f; result.Range = 30f; }
             else if (ability == AbilityIds.Clairvoyance && modifier == ModifierIds.Afterimage)
             { result.Duration = AfterimageDuration; }
+            else if (ability == AbilityIds.Entanglement && modifier == null)
+            { result.BaseCost = 4f; result.Range = Entanglement.EntanglementDebugOperations.Range; }
             else throw new ArgumentException("Unknown ability.", nameof(ability));
             var discount = SkillMultiplier(skill);
             result.Cost = result.BaseCost * discount;

@@ -20,14 +20,15 @@ internal static class AbilitySkillChecks
         var registration = assembly.GetType("ReddeqsUtilitySorcery.Skills.AbilitySkills", true);
         var definitions = (IReadOnlyDictionary<string, SkillConfig>)registration.GetMethod("CreateConfigs",
             BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
-        check(definitions.Count == 3 && definitions.Keys.OrderBy(x => x).SequenceEqual(new[] { "clairvoyance", "shift", "telekinesis" }),
-            "registration catalog contains exactly the three production ability skills");
+        check(definitions.Count == 4 && definitions.Keys.OrderBy(x => x).SequenceEqual(new[] { "clairvoyance", "entanglement", "shift", "telekinesis" }),
+            "registration catalog contains exactly the four production ability skills");
         check(definitions[AbilityIds.Shift].Identifier == SkillIds.Shift
             && definitions[AbilityIds.Telekinesis].Identifier == SkillIds.Telekinesis
-            && definitions[AbilityIds.Clairvoyance].Identifier == SkillIds.Clairvoyance,
+            && definitions[AbilityIds.Clairvoyance].Identifier == SkillIds.Clairvoyance
+            && definitions[AbilityIds.Entanglement].Identifier == SkillIds.Entanglement,
             "each ability maps to its permanent skill identifier");
-        check(definitions.Values.Select(x => x.Identifier).Distinct().Count() == 3
-            && definitions.Values.Select(x => x.UID).Distinct().Count() == 3
+        check(definitions.Values.Select(x => x.Identifier).Distinct().Count() == 4
+            && definitions.Values.Select(x => x.UID).Distinct().Count() == 4
             && definitions.Values.All(x => x.UID != Skills.SkillType.None && x.IncreaseStep == 1),
             "real Jotunn configs produce distinct native SkillTypes and preserve XP coefficients");
         check(definitions.Values.All(x => x.Identifier != "reddeq.utilitysorcery.skill.utility_sorcery")
@@ -116,7 +117,7 @@ internal static class AbilitySkillChecks
         var repeated = (IReadOnlyDictionary<string, SkillConfig>)registration.GetMethod("CreateConfigs",
             BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
         check(repeated.Count == definitions.Count && repeated.All(pair => definitions[pair.Key].UID == pair.Value.UID),
-            "recreating skill definitions preserves the same three native identities");
+            "recreating skill definitions preserves the same four native identities");
         DebugCommands(check, assembly, skills);
         SourceContracts(check);
         TranslationContracts(check, definitions);

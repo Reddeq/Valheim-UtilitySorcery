@@ -15,7 +15,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
     // and inventory-mod compatibility have been implemented and tested.
     internal static class EntanglementDebugOperations
     {
-        private const float Range = 5f;
+        internal const float Range = 5f;
         private const float SelectionLifetime = 30f;
         private static readonly MethodInfo Peers = AccessTools.Method(typeof(ZNet), "GetPeers", Type.EmptyTypes);
         private static readonly MethodInfo Unequip = AccessTools.Method(typeof(Humanoid), "UnequipItem",
@@ -50,14 +50,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             && HiddenLeft != null && HiddenRight != null;
         internal static bool PeerContractAvailable => Peers != null
             && typeof(ICollection).IsAssignableFrom(Peers.ReturnType);
-        private static bool Solo(Player player) => PlayerAuthority.IsLocalOwner(player)
+        internal static bool Solo(Player player) => PlayerAuthority.IsLocalOwner(player)
             && PlayerAuthority.IsWorldReady && AbilityInputState.CanCast(player)
             && ZNet.instance && ZNet.instance.IsServer() && PeerContractAvailable
             && Peers.Invoke(ZNet.instance, null) is ICollection peers && peers.Count == 0;
 
-        private static bool AllowedPrefab(string prefab) => Vanilla.Contains(prefab);
+        internal static bool AllowedPrefab(string prefab) => Vanilla.Contains(prefab);
 
-        private static ItemDrop.ItemData ResolvePrefab(string name)
+        internal static ItemDrop.ItemData ResolvePrefab(string name)
         {
             if (!AllowedPrefab(name) || !ZNetScene.instance) return null;
             foreach (var prefab in ZNetScene.instance.m_prefabs)
@@ -75,7 +75,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             return null;
         }
 
-        private static bool ValidDrop(Player player, ItemDrop drop, out ZNetView view)
+        internal static bool ValidDrop(Player player, ItemDrop drop, out ZNetView view)
         {
             view = drop ? drop.GetComponent<ZNetView>() : null;
             if (!drop || !view || !view.IsValid() || !view.IsOwner()
@@ -141,20 +141,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             Combine(player, first, drop, log);
         }
 
-        private static void Combine(Player player, ItemDrop first, ItemDrop second, ManualLogSource log)
+        internal static bool Combine(Player player, ItemDrop first, ItemDrop second, ManualLogSource log)
         {
             if (!Solo(player) || first == second || !ValidDrop(player, first, out var a)
                 || !ValidDrop(player, second, out var b)
-                || a.GetZDO().m_uid.Equals(b.GetZDO().m_uid)) return;
+                || a.GetZDO().m_uid.Equals(b.GetZDO().m_uid)) return false;
             var originalA = first.m_itemData;
             var originalB = second.m_itemData;
             if (!EntanglementItemPreparation.TryPreparePair(originalA, originalB, AllowedPrefab, out var carrier))
-            { log.LogInfo("[Entanglement] Incompatible weapon data or already paired."); return; }
+            { log.LogInfo("[Entanglement] Incompatible weapon data or already paired."); return false; }
             var receipt = originalB.Clone();
-            if (receipt == null || ReferenceEquals(receipt, originalB)) return;
+            if (receipt == null || ReferenceEquals(receipt, originalB)) return false;
             receipt.m_stack = 0; receipt.m_equipped = false;
             if (!Solo(player) || !ValidDrop(player, first, out _) || !ValidDrop(player, second, out _)
-                || !ReferenceEquals(first.m_itemData, originalA) || !ReferenceEquals(second.m_itemData, originalB)) return;
+                || !ReferenceEquals(first.m_itemData, originalA) || !ReferenceEquals(second.m_itemData, originalB)) return false;
 
             // Reuse the FIRST native world object: no factory or third object.
             // Zero the second before exposing its metadata on the first. Existing
@@ -180,13 +180,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                     first.m_itemData = carrier;
                     log.LogError("[Entanglement] Pair withdrawal uncertain; second retained as zero-count receipt. "
                         + "Restore a test-world backup rather than retrying. " + rollbackError);
-                    return;
+                    return false;
                 }
                 second.m_itemData = originalB;
                 try { ItemDrop.SaveToZDO(originalB, b.GetZDO()); }
                 catch (Exception rollbackError)
                 { log.LogError("[Entanglement] Original second form retained in memory; persistence uncertain: " + rollbackError); }
-                return;
+                return false;
             }
             // Both native writes returned. Failure to destroy the zero-count
             // receipt must never restore the consumed weapon or undo the pair.
@@ -194,6 +194,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             catch (Exception error)
             { log.LogError("[Entanglement] Pair saved; zero-count cleanup failed: " + error); }
             log.LogInfo("[Entanglement] Paired " + originalA.m_dropPrefab.name + " + " + originalB.m_dropPrefab.name);
+            return true;
         }
 
         private static bool ExactSlot(Player player, Inventory inventory, List<ItemDrop.ItemData> list,
@@ -209,19 +210,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         private static bool Hidden(Player player, ItemDrop.ItemData item) =>
             ReferenceEquals(HiddenLeft.GetValue(player), item) || ReferenceEquals(HiddenRight.GetValue(player), item);
 
-        private static void Swap(Player player, ManualLogSource log)
+        internal static bool Swap(Player player, ManualLogSource log)
         {
-            if (!InventoryContractAvailable) { log.LogWarning("[Entanglement] Native inventory contract unavailable."); return; }
+            if (!InventoryContractAvailable) { log.LogWarning("[Entanglement] Native inventory contract unavailable."); return false; }
             var source = player.RightItem;
             if (source == null || player.LeftItem != null || player.IsEquipActionQueued(source) || Hidden(player, source)
                 || !EntanglementItemPreparation.TryPrepareSwap(source, ResolvePrefab, AllowedPrefab, out var next))
-            { log.LogInfo("[Entanglement] Equip a paired right-hand weapon with an empty off-hand."); return; }
+            { log.LogInfo("[Entanglement] Equip a paired right-hand weapon with an empty off-hand."); return false; }
             var inventory = player.GetInventory();
             var list = inventory.GetAllItems();
             var slot = source.m_gridPos;
             if (!ExactSlot(player, inventory, list, source, slot)
                 || slot.x < 0 || slot.x >= inventory.GetWidth() || slot.y < 0
-                || slot.y >= InventoryLayout.NormalRows(inventory)) return;
+                || slot.y >= InventoryLayout.NormalRows(inventory)) return false;
 
             // Native unequip may invoke other mods. Revalidate exact references
             // and take a fresh snapshot after it returns, before the one list write.
@@ -232,10 +233,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                 || !EntanglementItemPreparation.TryPrepareSwap(source, ResolvePrefab, AllowedPrefab, out next))
             {
                 TryReequip(player, inventory, source, log);
-                return;
+                return false;
             }
             var index = list.FindIndex(item => ReferenceEquals(item, source));
-            if (index < 0) { TryReequip(player, inventory, source, log); return; }
+            if (index < 0) { TryReequip(player, inventory, source, log); return false; }
             // Commit the sole inventory slot in one synchronous write. No
             // AddItem/RemoveItem pair that exposes both forms to callbacks.
             list[index] = next;
@@ -248,6 +249,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             }
             TryReequip(player, inventory, next, log);
             log.LogInfo("[Entanglement] Active form: " + next.m_dropPrefab.name);
+            return true;
         }
 
         private static void TryReequip(Player player, Inventory inventory, ItemDrop.ItemData item, ManualLogSource log)

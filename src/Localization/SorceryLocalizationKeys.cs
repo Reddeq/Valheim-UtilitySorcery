@@ -11,6 +11,8 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string ShiftName = "$reddequs_skill_shift_name";
             public const string TelekinesisDescription = "$reddequs_skill_telekinesis_description";
             public const string TelekinesisName = "$reddequs_skill_telekinesis_name";
+            public const string EntanglementName = "$reddequs_skill_entanglement_name";
+            public const string EntanglementDescription = "$reddequs_skill_entanglement_description";
         }
 
         public static class Abilities
@@ -21,6 +23,8 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string ShiftName = "$reddequs_ability_shift_name";
             public const string TelekinesisDescription = "$reddequs_ability_telekinesis_description";
             public const string TelekinesisName = "$reddequs_ability_telekinesis_name";
+            public const string EntanglementName = "$reddequs_ability_entanglement_name";
+            public const string EntanglementDescription = "$reddequs_ability_entanglement_description";
         }
 
         public static class Modifiers

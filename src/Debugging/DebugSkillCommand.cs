@@ -54,10 +54,10 @@ namespace ReddeqsUtilitySorcery.Debugging
                 logger.LogInfo("[DEBUG] Test fragments granted=" + (upgrades?.GrantDebugFragments(player, fragments) == true));
                 return;
             }
-            if (args.Length == 2 && args[0] == "learn" && args[1] == AbilityIds.Telekinesis)
+            if (args.Length == 2 && args[0] == "learn" && (args[1] == AbilityIds.Telekinesis || args[1] == AbilityIds.Entanglement))
             {
-                var learned = service.RequestDebug(player, DebugProgressionOperation.UnlockAbility, AbilityIds.Telekinesis);
-                logger.LogInfo("[DEBUG] Telekinesis learned=" + learned + "; assign it to a slot in trance.");
+                var learned = service.RequestDebug(player, DebugProgressionOperation.UnlockAbility, args[1]);
+                logger.LogInfo("[DEBUG] " + args[1] + " learned=" + learned + "; assign it to a slot in trance.");
                 return;
             }
             if (args.Length == 1 && args[0] == "progression")

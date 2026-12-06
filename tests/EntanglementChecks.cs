@@ -5,6 +5,8 @@ internal static class EntanglementChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        var values = ReddeqsUtilitySorcery.Abilities.AbilityBalance.Calculate(ReddeqsUtilitySorcery.Core.AbilityIds.Entanglement, null, 0, 100);
+        check(Math.Abs(values.Cost - 3.2f) < .001f && values.Range == 5f, "Entanglement uses native skill discount and a bounded selection range");
         var state = new EntanglementTransformState();
         check(!state.TryBegin(true, 1, false, out _), "Entanglement rejects an ineligible activation");
         check(!state.TryBegin(true, 0, true, out _), "Entanglement requires a valid native attack serial");

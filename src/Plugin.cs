@@ -82,6 +82,7 @@ namespace ReddeqsUtilitySorcery
                 effectRegistry.Register(AbilityIds.Clairvoyance, new AbilityEffectDefinition(new Color(1f,210f/255f,120f/255f), new Color(200f/255f,139f/255f,53f/255f), new Color(1f,241f/255f,201f/255f), SorceryAssets.Textures.ClairvoyanceRune));
                 effectRegistry.Register(AbilityIds.Shift, new AbilityEffectDefinition(new Color(164f/255f,117f/255f,1f), new Color(0.8f,0.65f,1f), new Color(0.9f,0.8f,1f), SorceryAssets.Textures.ShiftRune));
                 effectRegistry.Register(AbilityIds.Telekinesis, new AbilityEffectDefinition(new Color(85f/255f,207f/255f,1f), new Color(0.1f,0.35f,1f), new Color(0.8f,0.95f,1f), SorceryAssets.Textures.TelekinesisRune));
+                effectRegistry.Register(AbilityIds.Entanglement, new AbilityEffectDefinition(new Color(.65f,.85f,1f), new Color(.4f,.7f,1f), Color.white, SorceryAssets.Textures.ShiftRune));
                 SorceryLocalization.Initialize(Logger);
                 var abilities = new AbilityRegistry(message => Logger.LogError(message));
                 shiftEffects = new ShiftEffectsSystem(config, Logger, abilities);
@@ -106,6 +107,7 @@ namespace ReddeqsUtilitySorcery
                 markVisualAssets.Runes.Register(AbilityIds.Clairvoyance, effectRegistry.Resolve(AbilityIds.Clairvoyance).RuneResource);
                 markVisualAssets.Runes.Register(AbilityIds.Shift, effectRegistry.Resolve(AbilityIds.Shift).RuneResource);
                 markVisualAssets.Runes.Register(AbilityIds.Telekinesis, effectRegistry.Resolve(AbilityIds.Telekinesis).RuneResource);
+                markVisualAssets.Runes.Register(AbilityIds.Entanglement, effectRegistry.Resolve(AbilityIds.Entanglement).RuneResource);
                 SorceryPlayerHooks.Install(awakening, markVisualAssets, Logger, config.EnableGamepadGestures.Value);
 
                 var offensiveConfig = new OffensiveShiftConfig(Config);
@@ -138,6 +140,7 @@ namespace ReddeqsUtilitySorcery
                     pool.Configure(total, progression.ConcentrationRegen(player), total - available);
                 };
                 abilities.Register(new TelekinesisAbility(telekinesisConfig));
+                abilities.Register(new Abilities.Entanglement.EntanglementAbility(Logger, () => config.DebugMode.Value));
                 if (config.DebugAbilityCount.Value > 0) abilities.Register(new DebugAbility(false, Logger));
                 if (config.DebugAbilityCount.Value > 1) abilities.Register(new DebugAbility(true, Logger));
                 var access = new TranceAccessService(progression, config);

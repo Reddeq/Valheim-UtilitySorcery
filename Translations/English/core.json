@@ -1,4 +1,6 @@
 {
+  "reddequs_skill_entanglement_name": "Entanglement",
+  "reddequs_skill_entanglement_description": "Reduces the Concentration cost of Entanglement.",
   "reddequs_message_ability_discovered": "Something itches inside your head...",
   "reddequs_command_config_reload_failure": "Configuration reload failed. Previous settings retained; see BepInEx log.",
   "reddequs_command_config_reload_help": "sorcery config reload - reload settings; clients retain server balance. See BepInEx log for details.",
