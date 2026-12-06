@@ -56,6 +56,9 @@ namespace ReddeqsUtilitySorcery.Input
             && TakeInput(InputManager.Instance, current.useButton);
         internal static bool AllowsAbilityInput => AllowsGameplayInput && Application.isFocused
             && AbilityInputState.CanCast(current.attachedPlayer);
+        // Private world encounters are interactions, not deliberate casts.
+        internal static bool AllowsWorldInteraction => AllowsGameplayInput && Application.isFocused
+            && AbilityInputState.CanInteract(current.attachedPlayer);
         // The preview reads the same physical modifiers as the input routes; no commands are consumed.
         internal static bool PullModifierHeld => KeyHeld(KeyCode.LeftShift) || KeyHeld(KeyCode.RightShift);
         internal static bool VerticalModifierHeld => ZInput.instance != null
@@ -64,7 +67,10 @@ namespace ReddeqsUtilitySorcery.Input
         internal static bool GamepadAlternateAvailable => current && current.gamepadGesture.AlternateAvailable;
         internal static bool CapturesScroll => AllowsAbilityInput && current.controller.CapturesScroll;
         internal static bool CapturesHeldInteraction => AllowsAbilityInput && current.controller.CapturesInteraction;
-        internal static bool CapturesInteraction => AllowsAbilityInput && (OdinAwakeningEncounter.CapturesInteraction(current.attachedPlayer) || Anomalies.AnomalyManager.CapturesInteraction(current.attachedPlayer) || current.controller.CapturesInteraction);
+        internal static bool CapturesInteraction => current && current.controller
+            && (current.controller.CapturesInteraction ? CapturesHeldInteraction
+                : AllowsWorldInteraction && (OdinAwakeningEncounter.CapturesInteraction(current.attachedPlayer)
+                    || Anomalies.AnomalyManager.CapturesInteraction(current.attachedPlayer)));
         internal static GamepadAbilityButton SampleGamepad()
         {
             var input = ZInput.instance;
@@ -82,9 +88,9 @@ namespace ReddeqsUtilitySorcery.Input
             // A held object owns the interaction press until launch/release.
             // Nearby anomaly/awakening prompts must not steal a throw.
             if (CapturesHeldInteraction) { current.controller.Interact(); return; }
+            if (!AllowsWorldInteraction) return;
             if (OdinAwakeningEncounter.TryInteract(current.attachedPlayer)) return;
-            if (Anomalies.AnomalyManager.TryInteract(current.attachedPlayer)) return;
-            current.controller.Interact();
+            Anomalies.AnomalyManager.TryInteract(current.attachedPlayer);
         }
 
         public void Initialize(ModConfig config, AbilityRegistry abilities, SkillService skillService, SorceryAwakeningService awakeningService, SorceryPersistence persistence, SorceryUI tranceUI, ManualLogSource log)

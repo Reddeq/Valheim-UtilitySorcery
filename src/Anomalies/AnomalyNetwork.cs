@@ -124,7 +124,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 {
                     var state = pair.Value;
                     if (state.Ticket == null || !state.SiteConfirmed || now - state.RecentSampleAt > RepulsionHeartbeatLimit
-                        || state.Link.Expired(now) || (pair.Key != ZNet.GetUID() && ZNet.instance.GetPeer(pair.Key) == null)) continue;
+                        || state.Link.Expired(SpatialAnomalyLink.GameplayNow) || (pair.Key != ZNet.GetUID() && ZNet.instance.GetPeer(pair.Key) == null)) continue;
                     var zdo = ZDOMan.instance?.GetZDO(state.Character);
                     if (zdo == null || zdo.GetOwner() != pair.Key || zdo.GetBool(ZDOVars.s_dead, false)
                         || !SorceryAwakeningService.IsPublishedAwakened(zdo)) continue;
@@ -268,7 +268,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         string active = state.Ticket == null ? "none" :
                             state.Kind + " " + state.CurrentPosition(point).ToString("F1") + "; distance="
                             + OdinCircleSelection.Distance(point, state.CurrentPosition(point)).ToString("F1") + " m"
-                            + (state.Link.Bound ? "; linked; remaining=" + state.Link.Remaining(now).ToString("F1") + " s; shifts=" + state.Link.Shifts : "");
+                            + (state.Link.Bound ? "; linked; remaining=" + state.Link.Remaining(SpatialAnomalyLink.GameplayNow).ToString("F1") + " s; shifts=" + state.Link.Shifts : "");
                         ReportDebug(sender, character, "Travel=" + state.Travel.Distance.ToString("F1")
                             + "/" + state.Travel.Required.ToString("F1") + " m; anomaly=" + active
                             + "; enabled=" + AnomalyConfig.Enabled + "; awakened="
@@ -328,7 +328,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     }
                     if (state.Ticket != null)
                     {
-                        if (state.Link.Expired(now) || (!state.Link.Bound && OdinCircleSelection.Distance(point, state.Position) > 200f))
+                        if (state.Link.Expired(SpatialAnomalyLink.GameplayNow) || (!state.Link.Bound && OdinCircleSelection.Distance(point, state.Position) > 200f))
                             Cancel(sender,state,point);
                         else if (clientTicket != state.Ticket)
                         {
@@ -375,7 +375,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     Cancel(sender, state, point, invalidSite);
                     return;
                 }
-                if(state.Link.Expired(now)){Cancel(sender,state,point);return;}
+                if(state.Link.Expired(SpatialAnomalyLink.GameplayNow)){Cancel(sender,state,point);return;}
                 if(operation==BindSpatial)
                 {
                     if(state.Kind!=AnomalyKind.Spatial)return;
@@ -384,7 +384,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     var origin=p.ReadVector3();
                     if((!SpatialAnomalyLink.NearReportedPoint(point,origin) &&
                         !SpatialAnomalyLink.NearRecentPoint(state.RecentSamplePoint,state.RecentSampleAt,origin,now)) ||
-                        !state.Link.TryBind(state.Position,origin,now))
+                        !state.Link.TryBind(state.Position,origin,SpatialAnomalyLink.GameplayNow))
                     { log.LogDebug("[AnomalySpatial] Binding rejected: replicated position or radius."); return; }
                     state.Link.BeginRepulsion(point);
                     Reply(sender,character,SpatialAck,ticket,seed:0);
@@ -407,7 +407,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         !state.Link.NearLastShift(origin))
                     { log.LogDebug("[AnomalySpatial] Shift rejected: replicated position."); return; }
                     if(OdinCircleSelection.Finite(point)) state.Link.RepulsionPosition(point);
-                    if(!state.Link.TryShift(origin,destination,ordinal,now))
+                    if(!state.Link.TryShift(origin,destination,ordinal,SpatialAnomalyLink.GameplayNow))
                         log.LogDebug("[AnomalySpatial] Shift rejected: sequence, range or deadline.");
                     else Reply(sender,character,SpatialAck,ticket,seed:state.Link.Shifts);
                     return;
@@ -416,7 +416,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 state.NextClaim = now + .75f;
                 if(state.Kind==AnomalyKind.Spatial)
                 {
-                    if(!state.Link.CanCapture(now,SpatialAnomalyLink.ServerReach))return;
+                    if(!state.Link.CanCapture(SpatialAnomalyLink.GameplayNow,SpatialAnomalyLink.ServerReach))return;
                     // A spatial anomaly is not a solid object and can cross
                     // player buildings after spawning; do not re-run site checks.
                 }

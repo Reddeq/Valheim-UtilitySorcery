@@ -1,5 +1,10 @@
 # Changelog / Изменения
 
+## Unreleased
+
+- Restore keyboard interaction with private anomalies and Odin even when vanilla skips its interaction block or an optional input transpiler is unavailable. Preserve the shared press latch and held-object priority.
+- Freeze the spatial anomaly's 60-second bond lifetime during a real single-player pause on both client and authority. Network retries and reward receipt deadlines remain independent.
+
 ## 0.15.4 — Input Compatibility
 
 - Avoid rewriting `Player.HandleRadialInput` when Zen.ModLib is installed. Other gamepad filters remain available; Zen's sit binding takes precedence.

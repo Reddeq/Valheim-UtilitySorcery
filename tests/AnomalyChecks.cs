@@ -190,6 +190,28 @@ internal static class AnomalyChecks
             "successive Shifts preserve the world-space anomaly and reject out-of-range reports");
         check(!link.Expired(69.99f) && link.Expired(70f) && !link.CanCapture(70f,3f),
             "spatial bond expires after exactly sixty seconds, without reward");
+        // Simulate an arbitrarily long real-time pause: the game clock does not advance.
+        check(!link.Expired(28f) && link.Remaining(28f)==42f
+            && !link.Expired(28f) && link.Remaining(28f)==42f
+            && link.Remaining(38f)==32f,
+            "spatial lifetime retains 42 seconds across a paused simulation and resumes normally");
+        using (var mod=Mono.Cecil.AssemblyDefinition.ReadAssembly(typeof(SpatialAnomalyLink).Assembly.Location))
+        {
+            var clock=mod.MainModule.GetType(typeof(SpatialAnomalyLink).FullName).Methods.Single(m=>m.Name=="get_GameplayNow");
+            check(clock.Body.Instructions.Any(i=>i.Operand is Mono.Cecil.MethodReference call
+                && call.DeclaringType.FullName=="UnityEngine.Time" && call.Name=="get_time"),
+                "spatial lifetime uses scaled Unity gameplay time, not wall time");
+            foreach(var type in new[]{typeof(AnomalyManager),typeof(AnomalyNetwork)})
+            {
+                var methods=mod.MainModule.GetType(type.FullName).Methods.Where(m=>m.HasBody).ToArray();
+                var linkCalls=methods.SelectMany(m=>m.Body.Instructions).Count(i=>i.Operand is Mono.Cecil.MethodReference call
+                    && call.DeclaringType.FullName==typeof(SpatialAnomalyLink).FullName
+                    && (call.Name=="TryBind" || call.Name=="TryShift" || call.Name=="Expired" || call.Name=="Remaining" || call.Name=="CanCapture"));
+                var clockReads=methods.SelectMany(m=>m.Body.Instructions).Count(i=>i.Operand is Mono.Cecil.MethodReference call
+                    && call.DeclaringType.FullName==typeof(SpatialAnomalyLink).FullName && call.Name=="get_GameplayNow");
+                check(linkCalls>0 && linkCalls==clockReads, type.Name+": every spatial lifetime operation samples the gameplay clock");
+            }
+        }
         link.Reset();
         check(!link.Bound && !link.CanCapture(71f,3f)
             && AnomalyRegistry.Supports(AnomalyKind.Spatial,AnomalyRegistry.Shift)

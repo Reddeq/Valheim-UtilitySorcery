@@ -120,7 +120,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             try
             {
                 float now=Time.realtimeSinceStartup;
-                if(c.link.TryShift(origin,destination,c.link.Shifts+1,now))
+                if(c.link.TryShift(origin,destination,c.link.Shifts+1,SpatialAnomalyLink.GameplayNow))
                 {
                     c.position=c.link.Position(destination);
                     c.spatialSync.Enqueue(c.link.Shifts,origin,destination,now);
@@ -130,7 +130,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         }
         private void TryBindSpatial(Player player,Vector3 origin,float now)
         {
-            if(!link.TryBind(position,origin,now))return;
+            if(!link.TryBind(position,origin,SpatialAnomalyLink.GameplayNow))return;
             flashAt=now;
             if(AnomalyDetector.Audio(detectorMode))Play("anomaly_discovered");
             spatialSync.Begin(origin,now);
@@ -220,10 +220,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 Reject();return;
             }
             if (!eligible || !AnomalyRegistry.Supports(kind,learned)
-                || (kind==AnomalyKind.Spatial && (player.IsTeleporting() || player.InCutscene() || link.Expired(now)))
+                || (kind==AnomalyKind.Spatial && (player.IsTeleporting() || player.InCutscene() || link.Expired(SpatialAnomalyLink.GameplayNow)))
                 || (!link.Bound && OdinCircleSelection.Distance(player.transform.position, position) > 200f))
             {
-                if(kind==AnomalyKind.Spatial && link.Expired(now) && eligible && AnomalyRegistry.Supports(kind,learned)
+                if(kind==AnomalyKind.Spatial && link.Expired(SpatialAnomalyLink.GameplayNow) && eligible && AnomalyRegistry.Supports(kind,learned)
                     && !player.IsTeleporting() && !player.InCutscene())
                 {
                     if(pendingReward!=ticket) BeginCollapse(player);
@@ -258,7 +258,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 }
                 if(confirmed && absorption?.Running!=true)
                 {
-                    float remaining=link.Remaining(now);
+                    float remaining=link.Remaining(SpatialAnomalyLink.GameplayNow);
                     float instability=link.Bound ? .22f+.78f*Mathf.Clamp01((10f-remaining)/10f) : .08f;
                     spatialScale=link.Bound?AnomalyCollapse.PulseScale(remaining)
                         : 1f+.04f*Mathf.Sin(Time.unscaledTime*2f*Mathf.PI*.25f);
@@ -302,7 +302,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             }
             if(!c.confirmed || c.ticket==null)return 0f;
             spatial=c.kind==AnomalyKind.Spatial;
-            if(spatial && c.link.Expired(Time.realtimeSinceStartup))return 0f;
+            if(spatial && c.link.Expired(SpatialAnomalyLink.GameplayNow))return 0f;
             var center=spatial && c.link.Bound?c.link.Position(player.transform.position):c.position;
             return AnomalyAudioMix.Proximity(Vector3.Distance(player.transform.position+Vector3.up,center),radius);
         }
@@ -324,7 +324,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             }
             if(c.claiming){phase=AnomalyAudioPhase.Pending;return 0f;}
             if(!c.confirmed || c.ticket==null || (c.kind==AnomalyKind.Spatial
-                && c.link.Expired(Time.realtimeSinceStartup)))return 0f;
+                && c.link.Expired(SpatialAnomalyLink.GameplayNow)))return 0f;
             var center=c.kind==AnomalyKind.Spatial && c.link.Bound
                 ?c.link.Position(player.transform.position):c.position;
             return AnomalyAudioMix.Proximity(Vector3.Distance(player.transform.position+Vector3.up,center),radius);
@@ -337,7 +337,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private bool DetectorActive(Player player,float distance) =>
             AnomalyDetector.Active(detectorMode,distance,announced && ticket!=null,
                 claiming || absorption?.Running==true || player.IsTeleporting() || player.InCutscene()
-                || (kind==AnomalyKind.Spatial && link.Expired(Time.realtimeSinceStartup)));
+                || (kind==AnomalyKind.Spatial && link.Expired(SpatialAnomalyLink.GameplayNow)));
 
         private void TickDetector(Player player)
         {
@@ -382,7 +382,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if (ticket == id)
             {
                 // A server heartbeat may clear an expired ticket before Update reaches its local deadline.
-                if(kind==AnomalyKind.Spatial && link.Expired(Time.realtimeSinceStartup)) BeginCollapse(owner);
+                if(kind==AnomalyKind.Spatial && link.Expired(SpatialAnomalyLink.GameplayNow)) BeginCollapse(owner);
                 Reset();
             }
             if (pendingReward == id) ClearPendingReward();
@@ -424,7 +424,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 || !GameCamera.instance || player.IsTeleporting()) return false;
             if(kind==AnomalyKind.Spatial)
             {
-                if(spatialSync.Pending || !link.CanCapture(Time.realtimeSinceStartup,SpatialAnomalyLink.ClientReach))return false;
+                if(spatialSync.Pending || !link.CanCapture(SpatialAnomalyLink.GameplayNow,SpatialAnomalyLink.ClientReach))return false;
                 position=link.Position(player.transform.position);
             }
             var camera = GameCamera.instance.transform;

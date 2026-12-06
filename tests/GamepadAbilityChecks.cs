@@ -96,6 +96,14 @@ internal static class GamepadAbilityChecks
             var blocked = new bool[8]; blocked[i] = true;
             check(!Permits(blocked), "Ability input: " + names[i] + " blocks deliberate casts");
         }
+        check(AbilityInputState.PermitsInteraction(false, false, false, false, false, false),
+            "World interaction: private encounter has an independent character-state gate");
+        for (var i = 0; i < 6; i++)
+        {
+            var blocked = new bool[6]; blocked[i] = true;
+            check(!AbilityInputState.PermitsInteraction(blocked[0], blocked[1], blocked[2], blocked[3], blocked[4], blocked[5]),
+                "World interaction: " + names[i] + " blocks private encounter interaction");
+        }
         var hold = new AbilityHoldGesture();
         hold.Press(0, .5f);
         hold.Reset(); // interruption discards pending tap/hold
@@ -169,7 +177,20 @@ internal static class GamepadAbilityChecks
         check(Calls(interaction, "Read", "ReadNative") && Calls(interaction, "ReadNative", "SuppressesNative"),
             "Gamepad: captured interaction is filtered before the existing Telekinesis interaction latch");
         check(Calls(input, "Update", "PollKeyboard") && Calls(interaction, "PollKeyboard", "Read"),
-            "Interaction: held-session keyboard polling does not depend on vanilla reaching the interaction block");
+            "Interaction: keyboard polling does not depend on vanilla reaching the interaction block");
+        check(Calls(interaction, "Read", "get_CapturesInteraction")
+            && Calls(interaction, "Read", "get_AllowsWorldInteraction")
+            && Calls(input, "get_CapturesInteraction", "get_AllowsWorldInteraction")
+            && Calls(input, "get_CapturesInteraction", "get_CapturesHeldInteraction")
+            && Calls(input, "get_AllowsWorldInteraction", "CanInteract")
+            && Calls(input, "UseInteraction", "TryInteract"),
+            "Interaction: fallback routes private encounters through the shared latch and independent world gate");
+        var latch = new InteractionPressLatch();
+        check(latch.Consume(true, true, true, true, true, 10, out var first) && first
+            && latch.Consume(true, false, true, true, true, 10, out var second) && !second
+            && !latch.Consume(true, false, false, false, false, 11, out _)
+            && latch.Consume(true, true, true, true, true, 12, out var fresh) && fresh,
+            "Interaction: fallback and native reads cannot claim twice, even if the first claim removes its target");
         check(Calls(input, "Update", "TakeCommands") && Calls(input, "Update", "RouteGamepadAlternate")
             && Calls(input, "Update", "UseGamepadAbility") && Calls(input, "Update", "UseSelectedAbility"),
             "Gamepad: the real input loop dispatches the pad intents without replacing the keyboard path");

@@ -15,6 +15,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private Vector3 offset,lastShiftDestination;
         private Vector3 repulsionInitialOffset, repulsionLastPoint;
         private float repulsionTravel;
+        // Both client and authority use the local simulation clock for the
+        // bond lifetime. A real single-player pause freezes it; network
+        // retransmission/receipt clocks are deliberately independent.
+        internal static float GameplayNow => Time.time;
         private float expires;
         internal bool Bound {get;private set;}
         internal int Shifts {get;private set;}
