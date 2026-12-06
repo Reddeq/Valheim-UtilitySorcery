@@ -72,10 +72,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             && HiddenLeft != null && HiddenRight != null;
         internal static bool PeerContractAvailable => Peers != null
             && typeof(ICollection).IsAssignableFrom(Peers.ReturnType);
-        internal static bool Solo(Player player, bool allowAttack = false) => PlayerAuthority.IsLocalOwner(player)
+        internal static bool CanUsePair(Player player, bool allowAttack = false) => PlayerAuthority.IsLocalOwner(player)
             && PlayerAuthority.IsWorldReady && (allowAttack ? AbilityInputState.CanInteract(player) && !player.InDodge() : AbilityInputState.CanCast(player))
-            && ZNet.instance && ZNet.instance.IsServer() && PeerContractAvailable
+            && ZNet.instance && (SoloWorld() || EntanglementVisualNetwork.Available);
+        private static bool SoloWorld() => ZNet.instance && ZNet.instance.IsServer() && PeerContractAvailable
             && Peers.Invoke(ZNet.instance, null) is ICollection peers && peers.Count == 0;
+        internal static bool Solo(Player player, bool allowAttack = false) => CanUsePair(player, allowAttack) && SoloWorld();
 
         internal static bool AllowedPrefab(string prefab) => Vanilla.Contains(prefab);
 
@@ -270,7 +272,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
 
         internal static bool Swap(Player player, ManualLogSource log, string expectedToken = null)
         {
-            if (!InventoryContractAvailable) { log.LogWarning("[Entanglement] Native inventory contract unavailable."); return false; }
+            if (!CanUsePair(player) || !InventoryContractAvailable) { log.LogWarning("[Entanglement] Owner or native inventory contract unavailable."); return false; }
             var source = player.RightItem;
             if (source == null || player.LeftItem != null || player.IsEquipActionQueued(source) || Hidden(player, source)
                 || (expectedToken != null && !EntanglementItemPreparation.MatchesPairToken(source, expectedToken))
@@ -286,7 +288,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             // Native unequip may invoke other mods. Revalidate exact references
             // and take a fresh snapshot after it returns, before the one list write.
             Unequip.Invoke(player, new object[] { source, false });
-            if (!Solo(player) || player.IsItemEquiped(source) || source.m_equipped
+            if (!CanUsePair(player) || player.IsItemEquiped(source) || source.m_equipped
                 || player.RightItem != null || player.LeftItem != null || Hidden(player, source)
                 || player.IsEquipActionQueued(source) || !ExactSlot(player, inventory, list, source, slot)
                 || (expectedToken != null && !EntanglementItemPreparation.MatchesPairToken(source, expectedToken))
@@ -391,7 +393,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         {
             try
             {
-                if (Solo(player) && ReferenceEquals(player.GetInventory(), inventory)
+                if (CanUsePair(player) && ReferenceEquals(player.GetInventory(), inventory)
                     && inventory.ContainsItem(item) && player.RightItem == null && player.LeftItem == null)
                     player.EquipItem(item, false);
             }

@@ -109,7 +109,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             catch (Exception e) { AbilityEffectEvents.Log?.LogDebug("[Entanglement] Clip observation skipped: " + e.Message); }
         }
         private static Attack Active(Player player) => CurrentAttack?.GetValue(player) as Attack;
-        internal static bool CanContinue(Player player) => EntanglementDebugOperations.Solo(player, allowAttack: true)
+        internal static bool CanContinue(Player player) => EntanglementDebugOperations.CanUsePair(player, allowAttack: true)
             && AbilityInputState.CanInteract(player) && !player.InDodge();
         internal static Animator AnimatorFor(Player player, Attack attack = null)
         {
@@ -211,6 +211,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             var player = context.Player;
             var offset = rotation * Vector3.right * .7f * (1f - merge);
             visual.Place(player.transform.position + offset, rotation, merge);
+            EntanglementVisualNetwork.Publish(player, id, inactive.m_dropPrefab.name, timeline.Clip.name,
+                timeline.Position, merge, rotation.eulerAngles.y);
         }
 
         public AbilityResult FixedTick(float deltaTime)
@@ -302,6 +304,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             if (ended) return;
             ended = true;
             if (ReferenceEquals(running, this)) running = null;
+            EntanglementVisualNetwork.Clear(context.Player, id);
             state.TryCancel(id); visual.Dispose();
             if (!Finished) log.LogInfo("[Entanglement] Combat cancelled; strike claimed=" + strike.Claimed + "; wear saved=" + wearSaved);
         }

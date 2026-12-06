@@ -45,3 +45,7 @@ Start a primary attack, hold attack continuously, then activate Entanglement. Ke
 - CI 66 passed; do not treat headless checks as multiplayer tests.
 - Next live regression: automatic delivery with empty/full inventory; save/reload; interrupt after phantom impact but before merge and verify inactive durability; normal and combat handover flash.
 - The world pairing transaction remains solo-only. Before multiplayer: separate world ownership/consumption receipt from owner-local inventory operations; define server-authorized pair transaction and remote cosmetic-only playback, validate disconnect/reconnect and duplicate requests. Do not remove the solo gate until those are implemented.
+
+## Multiplayer cosmetic experiment
+
+With the same debug branch on server and clients, prepare a pair in a solo backup world first. Existing paired weapons can now be switched and used in combat by the local inventory owner in a shared world. New world pairing and split remain solo-only. Remote spectators within 60 m reconstruct only a visual rig from the owner's character ZDO: no second gameplay actor, no duplicate damage or inventory writes. The snapshot expires after 2 seconds if renewal stops. Verify both directions with another player, held input, disconnect, death, leaving range and reentering. This is an experimental owner-local native melee path, not a fully server-authorized world pairing transaction.

@@ -2,6 +2,10 @@ namespace ReddeqsUtilitySorcery.Core
 {
     public static class SorceryZdoKeys
     {
+        public static class Entanglement
+        {
+            public const string Visual = "reddeq.utilitysorcery.zdo.entanglement.visual.v1";
+        }
         public static class Concentration
         {
             public const string Current = "reddeq.utilitysorcery.zdo.concentration.current";

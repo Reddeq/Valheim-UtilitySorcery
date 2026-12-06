@@ -30,7 +30,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
 
         public AbilityResult Validate(AbilityContext context)
         {
-            if (!enabled() || !EntanglementDebugOperations.Solo(context.Player, allowAttack: context.Player.InAttack())
+            if (!enabled() || !EntanglementDebugOperations.CanUsePair(context.Player, allowAttack: context.Player.InAttack())
                 || !EntanglementItemPreparation.NativeContractAvailable
                 || !EntanglementDebugOperations.InventoryContractAvailable
                 || context.StartSession == null)
@@ -41,7 +41,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                 if (reason != null)
                 { log.LogInfo("[Entanglement] Combat rejected: " + reason); return AbilityResult.Failed(AbilityFailure.Rejected); }
             }
-            if (PairedWeapon(context.Player) && context.Player.LeftItem != null)
+            if (PairedWeapon(context.Player))
+            {
+                if (context.Player.LeftItem != null) return AbilityResult.Failed(AbilityFailure.Rejected);
+            }
+            else if (!EntanglementDebugOperations.Solo(context.Player))
                 return AbilityResult.Failed(AbilityFailure.Rejected);
             return AbilityResult.Succeeded();
         }

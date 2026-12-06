@@ -66,6 +66,19 @@ internal static class EntanglementChecks
         check(independent.TryFinishPlayerAttack(operation) && independent.TryClaimSwitch(operation)
             && independent.TryComplete(operation),
             "Entanglement commits at the next equip-safe gap, regardless of earlier player combo swings");
+        var visualId = Guid.NewGuid();
+        var frame = new EntanglementVisualFrame(visualId, "THSwordKrom", "Greatsword BaseAttack (1)", 100000000, .604f, .25f, 90f);
+        check(EntanglementVisualFrame.TryDecode(frame.Encode(), out var decodedFrame)
+            && decodedFrame.Operation == visualId && decodedFrame.Prefab == frame.Prefab && decodedFrame.Clip == frame.Clip
+            && decodedFrame.Time == frame.Time && decodedFrame.Merge == frame.Merge && decodedFrame.Yaw == frame.Yaw,
+            "Entanglement cosmetic frame round trips independently of culture");
+        check(frame.Fresh(frame.Stamp + EntanglementVisualFrame.Lifetime)
+            && !frame.Fresh(frame.Stamp + EntanglementVisualFrame.Lifetime + 1)
+            && !frame.Fresh(1), "Entanglement cosmetic frames expire and reject excessive clock skew");
+        check(!EntanglementVisualFrame.TryDecode(new string('x', 513), out _)
+            && !EntanglementVisualFrame.TryDecode(frame.Encode().Replace("|0.604|", "|NaN|"), out _)
+            && !new EntanglementVisualFrame(visualId, "bad|name", "clip", 1, 0f, 0f, 0f).Valid,
+            "Entanglement remote frames reject oversized, malformed and nonfinite inputs");
         var strike = new EntanglementNativeMelee.Strike();
         check(strike.TryClaim() && strike.Claimed && !strike.TryClaim(), "Entanglement native strike is claimed before execution and cannot be retried");
         var state = new EntanglementTransformState();
