@@ -28,11 +28,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         private sealed class Receipt { internal bool Hit, Consumed; internal float FirstHitTime; }
         private static readonly ConditionalWeakTable<Attack, Receipt> Receipts = new ConditionalWeakTable<Attack, Receipt>();
         private static Harmony hooks;
+        private static EntanglementCombatSession running;
+        private static readonly MethodInfo NativeStart = typeof(Humanoid).GetMethod("StartAttack", Flags, null,
+            new[] { typeof(Character), typeof(bool) }, null);
         private static long serial;
         private readonly AbilityContext context;
         private readonly ManualLogSource log;
         private readonly Func<bool> enabled;
-        private readonly Attack original;
         private readonly ItemDrop.ItemData carrier, inactive;
         private readonly string token;
         private bool wearSaved;
@@ -43,13 +45,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         private readonly Quaternion rotation;
         private readonly Guid id;
         private float elapsed, merged;
-        private bool started, ended;
+        private bool started, ended, phantomFinished, boundaryLogged;
         internal bool Finished { get; private set; }
 
         internal static bool ContractAvailable => CurrentAttack?.FieldType == typeof(Attack)
             && Secondary?.FieldType == typeof(bool) && Weapon?.FieldType == typeof(ItemDrop.ItemData)
             && Aborted?.FieldType == typeof(bool) && Done?.FieldType == typeof(bool)
-            && Hand?.FieldType == typeof(Transform) && Chain?.FieldType == typeof(int) && Character?.FieldType == typeof(Humanoid);
+            && NativeStart?.ReturnType == typeof(bool) && Hand?.FieldType == typeof(Transform) && Chain?.FieldType == typeof(int) && Character?.FieldType == typeof(Humanoid);
 
         internal static void Install(ManualLogSource log)
         {
@@ -60,15 +62,40 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             try
             {
                 h.Patch(method, prefix: new HarmonyMethod(typeof(EntanglementCombatSession), nameof(MarkHit)));
+                h.Patch(NativeStart, prefix: new HarmonyMethod(typeof(EntanglementCombatSession), nameof(BeforeStartAttack)));
                 hooks = h;
-                log.LogInfo("[Entanglement] Native attack window installed.");
+                log.LogInfo("[Entanglement] Independent phantom and combo handover hooks installed.");
             }
             catch (Exception e) { h.UnpatchSelf(); log.LogError("[Entanglement] Attack window unavailable: " + e); }
         }
         internal static void Uninstall()
         {
+            running?.End(); running = null;
             hooks?.UnpatchSelf(); hooks = null; EntanglementAttackTimeline.ClearObservations();
         }
+        // Allow ordinary chains without interference until the detached
+        // attack is fully over. Reserve the next natural equip-safe gap by
+        // deferring new native attack starts, never stopping the current one.
+        // Held attack input remains entirely native; no release or synthetic
+        // attack is required to resume once the form switch is complete.
+        internal static bool DeferNextAttack(bool phantomDone, bool ended, bool committed) =>
+            phantomDone && !ended && !committed;
+
+        private static bool BeforeStartAttack(Humanoid __instance, ref bool __result)
+        {
+            var session = running;
+            if (session == null || !ReferenceEquals(__instance, session.context.Player)
+                || !DeferNextAttack(session.phantomFinished, session.ended, session.Finished)
+                || !session.enabled() || !CanContinue(session.context.Player) || !session.ItemValid) return true;
+            if (!session.boundaryLogged)
+            {
+                session.boundaryLogged = true;
+                session.log.LogInfo("[Entanglement] Deferring next combo start for pending form handover.");
+            }
+            __result = false;
+            return false;
+        }
+
         private static void MarkHit(Attack __instance)
         {
             if (!(Character.GetValue(__instance) is Player player) || !PlayerAuthority.IsLocalOwner(player)) return;
@@ -120,7 +147,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         internal static EntanglementCombatSession TryCreate(AbilityContext context, ManualLogSource log, Func<bool> enabled)
         {
             var player = context.Player;
-            if (!enabled()) return null;
+            if (!enabled() || (running != null && !running.ended && !running.Finished)) return null;
             var rejection = Rejection(player);
             if (rejection != null) { log.LogInfo("[Entanglement] Combat rejected: " + rejection); return null; }
             var attack = Active(player);
@@ -151,8 +178,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             try
             {
                 if (!CanBegin(player) || !ReferenceEquals(Active(player), attack)) { visual.Dispose(); return null; }
-                var session = new EntanglementCombatSession(context, log, enabled, attack, carrier, inactive, token, timeline, visual);
+                var session = new EntanglementCombatSession(context, log, enabled, carrier, inactive, token, timeline, visual);
                 Receipts.GetValue(attack, _ => new Receipt()).Consumed = true;
+                running = session;
                 log.LogInfo("[Entanglement] Combat started: " + carrier.m_dropPrefab.name + " -> " + inactive.m_dropPrefab.name
                     + "; clip=" + timeline.Clip.name + "; hit=" + timeline.HitAt);
                 return session;
@@ -161,11 +189,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         }
 
         private EntanglementCombatSession(AbilityContext context, ManualLogSource log, Func<bool> enabled,
-            Attack original, ItemDrop.ItemData carrier, ItemDrop.ItemData inactive, string token,
+            ItemDrop.ItemData carrier, ItemDrop.ItemData inactive, string token,
             EntanglementAttackTimeline timeline, EntanglementPhantomVisual visual)
         {
             this.context = context; this.log = log; this.enabled = enabled;
-            this.original = original; this.carrier = carrier; this.inactive = inactive; this.token = token;
+            this.carrier = carrier; this.inactive = inactive; this.token = token;
             this.timeline = timeline; this.visual = visual;
             rotation = context.Player.transform.rotation;
             if (!state.TryBegin(true, ++serial, true, out id)) throw new InvalidOperationException("Invalid combat start");
@@ -187,15 +215,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         public AbilityResult FixedTick(float deltaTime)
         {
             if (ended || !enabled() || !CanContinue(context.Player) || !ItemValid || !visual.Alive
-                || (bool)Aborted.GetValue(original) || elapsed > MaxSeconds)
+                || elapsed > MaxSeconds)
                 return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
-            var active = Active(context.Player);
-            // Do not steal a subsequent player's attack while merging.
-            if (context.Player.InAttack() && active != null && !ReferenceEquals(active, original))
-                return AbilityResult.Failed(AbilityFailure.Rejected);
+            // The initiating Attack instance is only a one-use receipt.
+            // New attacks, combo transitions, or normal Stop() calls on it
+            // are NOT lifetime boundaries for the independent phantom.
             elapsed += deltaTime;
-            if (!context.Player.InAttack() || (bool)Done.GetValue(original)) state.TryFinishPlayerAttack(id);
-            if (state.Phase == EntanglementTransformPhase.PhantomAttack)
+            if (state.Phase == EntanglementTransformPhase.PhantomAttack && !phantomFinished)
             {
                 Place(0);
                 if (elapsed < Delay) return AbilityResult.Succeeded();
@@ -228,7 +254,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                     if (!applied || !wearSaved || !visual.Sample(time)) return AbilityResult.Failed(AbilityFailure.Rejected);
                     log.LogInfo("[Entanglement] Phantom strike resolved; inactive wear=" + inactive.m_durability);
                 }
-                if (time >= timeline.Clip.length && strike.Claimed) state.TryFinishPhantomAttack(id);
+                if (time >= timeline.Clip.length && strike.Claimed)
+                {
+                    phantomFinished = state.TryFinishPhantomAttack(id);
+                    if (phantomFinished) log.LogInfo("[Entanglement] Phantom attack finished; waiting for current player swing to end.");
+                }
+            }
+            if (phantomFinished && state.Phase == EntanglementTransformPhase.PhantomAttack)
+            {
+                Place(0);
+                // Only report the player finished after the phantom is done.
+                // A gap earlier in the combo is not permission to switch.
+                if (!context.Player.InAttack()) state.TryFinishPlayerAttack(id);
             }
             if (state.Phase == EntanglementTransformPhase.Merging)
             {
@@ -243,6 +280,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                         if (!EntanglementDebugOperations.Swap(context.Player, log))
                             return AbilityResult.Failed(AbilityFailure.Rejected);
                         Finished = true;
+                        log.LogInfo("[Entanglement] Combo handover committed; native attack input released.");
                     }
                     finally { state.TryComplete(id); }
                 }
@@ -254,7 +292,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         public void End()
         {
             if (ended) return;
-            ended = true; state.TryCancel(id); visual.Dispose();
+            ended = true;
+            if (ReferenceEquals(running, this)) running = null;
+            state.TryCancel(id); visual.Dispose();
             if (!Finished) log.LogInfo("[Entanglement] Combat cancelled; strike claimed=" + strike.Claimed + "; wear saved=" + wearSaved);
         }
     }

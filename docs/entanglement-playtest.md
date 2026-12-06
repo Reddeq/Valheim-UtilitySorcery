@@ -34,3 +34,7 @@ This deploys the current DLL and translations to the existing Test profile. Do n
 - Visual rig/attachment placement, hit geometry, shader, speed and animation transitions need client validation. Do not treat successful headless CI as a gameplay test.
 - The debug split writes to normal inventory rows; inventory extensions need separate live compatibility tests.
 - No release, version bump or merge to main before the playtest.
+
+## Held-attack combo handover
+
+Start a primary attack, hold attack continuously, then activate Entanglement. Keep holding until after the form changes. The phantom completes one independent attack while the old weapon continues any number of normal combo swings. Once the phantom finishes, only new native attack starts are deferred until the current swing naturally exits its attack animation and the merge commits. The held input then resumes the native combo with the new weapon, normally starting its first chain attack. Test both directions, especially fast sword -> Krom. No input release, forced attack cancellation, or repeat phantom damage is intended.

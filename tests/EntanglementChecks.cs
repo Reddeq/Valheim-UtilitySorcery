@@ -52,6 +52,20 @@ internal static class EntanglementChecks
             "Entanglement isolates only actor attachment on the detached attack and preserves native template flags");
         ordinary.m_attackType = Attack.AttackType.Projectile;
         check(!EntanglementNativeMelee.Supported(ordinary), "Entanglement distinguishes unimplemented attack backend from gameplay restrictions");
+        check(!EntanglementCombatSession.DeferNextAttack(false, false, false)
+            && EntanglementCombatSession.DeferNextAttack(true, false, false)
+            && !EntanglementCombatSession.DeferNextAttack(true, false, true)
+            && !EntanglementCombatSession.DeferNextAttack(true, true, false),
+            "Entanglement allows all combo starts until the phantom finishes, defers only handover, and releases on commit/cancel");
+        var independent = new EntanglementTransformState();
+        independent.TryBegin(true, 1, true, out var operation);
+        independent.TryStartPhantom(operation);
+        check(independent.TryFinishPhantomAttack(operation) && independent.Phase == EntanglementTransformPhase.PhantomAttack
+            && !independent.TryClaimSwitch(operation),
+            "Entanglement waits at the completed phantom pose until the player's current swing ends");
+        check(independent.TryFinishPlayerAttack(operation) && independent.TryClaimSwitch(operation)
+            && independent.TryComplete(operation),
+            "Entanglement commits at the next equip-safe gap, regardless of earlier player combo swings");
         var strike = new EntanglementNativeMelee.Strike();
         check(strike.TryClaim() && strike.Claimed && !strike.TryClaim(), "Entanglement native strike is claimed before execution and cannot be retried");
         var state = new EntanglementTransformState();
