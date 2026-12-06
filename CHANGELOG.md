@@ -1,9 +1,13 @@
 # Changelog / Изменения
 
-## Unreleased
+## 0.15.5 — Anomaly Interaction & Pause Fixes
 
 - Restore keyboard interaction with private anomalies and Odin even when vanilla skips its interaction block or an optional input transpiler is unavailable. Preserve the shared press latch and held-object priority.
 - Freeze the spatial anomaly's 60-second bond lifetime during a real single-player pause on both client and authority. Network retries and reward receipt deadlines remain independent.
+- Separate private encounter interaction from deliberate ability casting while preserving hard character-state restrictions and held-object priority.
+- Added regression checks for the shared interaction latch, the independent world-interaction gate, and the pause-aware spatial anomaly clock on both client and authority.
+
+**Multiplayer:** Update the server and all clients together (patch-version compatibility). No network formats changed.
 
 ## 0.15.4 — Input Compatibility
 
