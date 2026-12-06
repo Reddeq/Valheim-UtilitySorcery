@@ -27,6 +27,10 @@ internal static class EntanglementChecks
                         }
             check(!forbidden, "Entanglement animated phantom creates only visual components, never a cloned gameplay actor");
         }
+        check(EntanglementCombatSession.ContractAvailable, "Entanglement real attack window fields and weapon anchor exist");
+        check(EntanglementAttackTimeline.IsHit("Hit") && EntanglementAttackTimeline.IsHit("OnAttackTrigger")
+            && !EntanglementAttackTimeline.IsHit("TrailOn"), "Entanglement uses native damage animation events, not trail events");
+        check(EntanglementAttackTimeline.Normalize("Sword_Swing 0") == "swordswing0", "Entanglement normalizes exact clip identity without fuzzy matching");
         var strike = new EntanglementNativeMelee.Strike();
         check(strike.TryClaim() && strike.Claimed && !strike.TryClaim(), "Entanglement native strike is claimed before execution and cannot be retried");
         var state = new EntanglementTransformState();

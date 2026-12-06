@@ -33,6 +33,7 @@ namespace ReddeqsUtilitySorcery
         private TelekinesisNetworkManager telekinesisNetwork;
         private ImpulseService impulse;
         private WeaponProjectileLaunch weaponLaunch;
+        private Abilities.Entanglement.EntanglementNativeMelee entanglementMelee;
         private RecallVfxNotifications recallVfx;
         private RecallService recall;
         private QuickThrowService quickThrow;
@@ -140,6 +141,8 @@ namespace ReddeqsUtilitySorcery
                     pool.Configure(total, progression.ConcentrationRegen(player), total - available);
                 };
                 abilities.Register(new TelekinesisAbility(telekinesisConfig));
+                entanglementMelee = new Abilities.Entanglement.EntanglementNativeMelee(Logger);
+                Abilities.Entanglement.EntanglementCombatSession.Install(Logger);
                 abilities.Register(new Abilities.Entanglement.EntanglementAbility(Logger, () => config.DebugMode.Value));
                 if (config.DebugAbilityCount.Value > 0) abilities.Register(new DebugAbility(false, Logger));
                 if (config.DebugAbilityCount.Value > 1) abilities.Register(new DebugAbility(true, Logger));
@@ -260,6 +263,8 @@ namespace ReddeqsUtilitySorcery
             quickThrow?.Dispose();quickThrow=null;
             if (suspension) { suspension.Shutdown(); Destroy(suspension); }
             if (recallVfx) { recallVfx.enabled=false; Destroy(recallVfx); }
+            Abilities.Entanglement.EntanglementCombatSession.Uninstall();
+            entanglementMelee?.Dispose(); entanglementMelee = null;
             weaponLaunch?.Dispose();
             weaponLaunch = null;
             impulse = null;

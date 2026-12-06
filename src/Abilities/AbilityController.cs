@@ -187,13 +187,14 @@ namespace ReddeqsUtilitySorcery.Abilities
             progression.SelectedAbilityChanged += OnSelectionChanged;
         }
 
-        private AbilityResult ValidatePlayer()
+        private AbilityResult ValidatePlayer(bool combat = false)
         {
             if (!player || player != Player.m_localPlayer)
                 return AbilityResult.Failed(AbilityFailure.NoLocalPlayer);
             if (!isActiveAndEnabled || registry == null || !PlayerAuthority.IsLocalOwner(player)
                 || !PlayerAuthority.IsWorldReady
-                || SorceryUI.GameplayBlocked || OdinRitual.BlocksInput || !AbilityInputState.CanCast(player))
+                || SorceryUI.GameplayBlocked || OdinRitual.BlocksInput
+                || !(combat ? AbilityInputState.CanInteract(player) && !player.InDodge() : AbilityInputState.CanCast(player)))
                 return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
             return AbilityResult.Succeeded();
         }
@@ -223,8 +224,11 @@ namespace ReddeqsUtilitySorcery.Abilities
         }
         private AbilityResult UseSelectedAbilityCore(bool? verticalShift)
         {
-            var state = ValidatePlayer();
+            bool combat = SelectedAbilityId == AbilityIds.Entanglement && player && player.InAttack();
+            if (session is Entanglement.EntanglementCombatSession) return AbilityResult.Failed(AbilityFailure.Rejected);
+            var state = ValidatePlayer(combat);
             if (!state.Success) return state;
+            if (combat && session != null) return AbilityResult.Failed(AbilityFailure.Rejected);
             if (!registry.TryGet(SelectedAbilityId, out var ability))
                 return AbilityResult.Failed(AbilityFailure.NoAbilitySelected);
 
@@ -258,7 +262,7 @@ namespace ReddeqsUtilitySorcery.Abilities
                 if (Concentration.ConcentrationService.Current?.CanSpend(player, actualCost) != true)
                     return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
                 // Validation may change state; never execute for a replaced/dead player.
-                state = ValidatePlayer();
+                state = ValidatePlayer(combat);
                 if (!state.Success) return state;
                 if (!awakening.IsAwakened(player))
                     return AbilityResult.Failed(AbilityFailure.Rejected);
@@ -316,11 +320,16 @@ namespace ReddeqsUtilitySorcery.Abilities
             if (session == null) return;
             try
             {
-                if (!ValidatePlayer().Success || !Input.SorceryInput.AllowsAbilityInput
+                bool combat = session is Entanglement.EntanglementCombatSession;
+                if (!ValidatePlayer(combat).Success || !(combat ? Input.SorceryInput.AllowsGameplayInput && Application.isFocused : Input.SorceryInput.AllowsAbilityInput)
                     || !awakening.IsAwakened(player) || SelectedAbilityId != session.AbilityId)
                 { EndSession(); return; }
                 var result = session.FixedTick(Time.fixedDeltaTime);
-                if (result.Success) return;
+                if (result.Success)
+                {
+                    if (session is Entanglement.EntanglementCombatSession transform && transform.Finished) EndSession(false);
+                    return;
+                }
                 EndSession();
                 AbilityEffectEvents.Failure(player, SelectedAbilityId, result);
             }

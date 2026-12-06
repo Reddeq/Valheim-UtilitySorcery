@@ -56,6 +56,10 @@ namespace ReddeqsUtilitySorcery.Input
             && TakeInput(InputManager.Instance, current.useButton);
         internal static bool AllowsAbilityInput => AllowsGameplayInput && Application.isFocused
             && AbilityInputState.CanCast(current.attachedPlayer);
+        private static bool AllowsCombatEntanglement => AllowsGameplayInput && Application.isFocused
+            && current.controller.SelectedAbilityId == AbilityIds.Entanglement
+            && current.attachedPlayer.InAttack() && AbilityInputState.CanInteract(current.attachedPlayer)
+            && !current.attachedPlayer.InDodge();
         // Private world encounters are interactions, not deliberate casts.
         internal static bool AllowsWorldInteraction => AllowsGameplayInput && Application.isFocused
             && AbilityInputState.CanInteract(current.attachedPlayer);
@@ -77,7 +81,7 @@ namespace ReddeqsUtilitySorcery.Input
             if (!current || input == null) return GamepadAbilityButton.None;
             var held = GamepadAbilityInput.ReadHeld(input);
             var block = GamepadAbilityInput.IsHeld(input, GamepadAbilityInput.Block);
-            var enabled = InputHooks.GamepadEnabled && ZInput.IsGamepadActive() && AllowsAbilityInput
+            var enabled = InputHooks.GamepadEnabled && ZInput.IsGamepadActive() && (AllowsAbilityInput || AllowsCombatEntanglement)
                 && !current.HasGestureFrom(gamepad: false);
             current.gamepadGesture.Sample(held, block, enabled, enabled ? current.controller.SelectedAbilityId : null);
             return current.gamepadGesture.Captured;
@@ -157,7 +161,17 @@ namespace ReddeqsUtilitySorcery.Input
             // Gate the entire dispatch, not just hold gestures. Never replay a
             // tap/release/alternate command after an incapacitating animation.
             var quickInputAllowed = AllowsAbilityInput;
+            if (!quickInputAllowed && AllowsCombatEntanglement)
+            {
+                var commands = gamepadGesture.TakeCommands();
+                gesture.Reset(); shiftGesture.Reset(); gestureSession = null;
+                if (usePressed || (commands & GamepadAbilityButton.Use) != 0)
+                    controller.UseSelectedAbility();
+                return;
+            }
             if (!quickInputAllowed) { CancelPendingInput(); return; }
+            if (controller.ActiveSession is Abilities.Entanglement.EntanglementCombatSession)
+            { gamepadGesture.TakeCommands(); return; }
 
             var gamepadCommands = gamepadGesture.TakeCommands();
             if (IsGameplayButtonDown(switchButton, config.SwitchAbility.Value) || (gamepadCommands & GamepadAbilityButton.Switch) != 0)

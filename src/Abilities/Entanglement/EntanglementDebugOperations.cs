@@ -71,8 +71,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             && HiddenLeft != null && HiddenRight != null;
         internal static bool PeerContractAvailable => Peers != null
             && typeof(ICollection).IsAssignableFrom(Peers.ReturnType);
-        internal static bool Solo(Player player) => PlayerAuthority.IsLocalOwner(player)
-            && PlayerAuthority.IsWorldReady && AbilityInputState.CanCast(player)
+        internal static bool Solo(Player player, bool allowAttack = false) => PlayerAuthority.IsLocalOwner(player)
+            && PlayerAuthority.IsWorldReady && (allowAttack ? AbilityInputState.CanInteract(player) && !player.InDodge() : AbilityInputState.CanCast(player))
             && ZNet.instance && ZNet.instance.IsServer() && PeerContractAvailable
             && Peers.Invoke(ZNet.instance, null) is ICollection peers && peers.Count == 0;
 

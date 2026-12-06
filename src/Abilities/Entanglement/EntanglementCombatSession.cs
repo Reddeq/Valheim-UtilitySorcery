@@ -1,0 +1,206 @@
+using System;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using BepInEx.Logging;
+using HarmonyLib;
+using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Effects;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Abilities.Entanglement
+{
+    // Runtime owner-only coordinator. Combat casts are separate from world
+    // selection sessions, but share the ordinary concentration transaction.
+    internal sealed class EntanglementCombatSession : IAbilitySession
+    {
+        private const float Delay = .2f, MergeSeconds = .12f, MaxSeconds = 12f;
+        private static readonly BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        private static readonly FieldInfo CurrentAttack = typeof(Humanoid).GetField("m_currentAttack", Flags);
+        private static readonly FieldInfo Secondary = typeof(Humanoid).GetField("m_currentAttackIsSecondary", Flags);
+        private static readonly FieldInfo Weapon = typeof(Attack).GetField("m_weapon", Flags);
+        private static readonly FieldInfo Aborted = typeof(Attack).GetField("m_abortAttack", Flags);
+        private static readonly FieldInfo Done = typeof(Attack).GetField("m_attackDone", Flags);
+        private static readonly FieldInfo Hand = typeof(VisEquipment).GetField("m_rightHand", Flags);
+        private sealed class Receipt { internal bool Hit, Consumed; }
+        private static readonly ConditionalWeakTable<Attack, Receipt> Receipts = new ConditionalWeakTable<Attack, Receipt>();
+        private static Harmony hooks;
+        private static long serial;
+        private readonly AbilityContext context;
+        private readonly ManualLogSource log;
+        private readonly Func<bool> enabled;
+        private readonly Attack original;
+        private readonly ItemDrop.ItemData carrier, inactive;
+        private readonly string token;
+        private readonly EntanglementAttackTimeline timeline;
+        private readonly EntanglementPhantomVisual visual;
+        private readonly EntanglementNativeMelee.Strike strike = new EntanglementNativeMelee.Strike();
+        private readonly EntanglementTransformState state = new EntanglementTransformState();
+        private readonly Quaternion rotation;
+        private readonly Guid id;
+        private float elapsed, merged;
+        private bool started, ended;
+        internal bool Finished { get; private set; }
+
+        internal static bool ContractAvailable => CurrentAttack?.FieldType == typeof(Attack)
+            && Secondary?.FieldType == typeof(bool) && Weapon?.FieldType == typeof(ItemDrop.ItemData)
+            && Aborted?.FieldType == typeof(bool) && Done?.FieldType == typeof(bool)
+            && Hand?.FieldType == typeof(Transform);
+
+        internal static void Install(ManualLogSource log)
+        {
+            if (hooks != null || !ContractAvailable) return;
+            var method = typeof(Attack).GetMethod("OnAttackTrigger", Flags, null, Type.EmptyTypes, null);
+            if (method == null) return;
+            var h = new Harmony(ModConstants.PluginGuid + ".entanglement.window");
+            try
+            {
+                h.Patch(method, prefix: new HarmonyMethod(typeof(EntanglementCombatSession), nameof(MarkHit)));
+                hooks = h;
+            }
+            catch (Exception e) { h.UnpatchSelf(); log.LogError("[Entanglement] Attack window unavailable: " + e); }
+        }
+        internal static void Uninstall()
+        {
+            hooks?.UnpatchSelf(); hooks = null;
+        }
+        private static void MarkHit(Attack __instance) => Receipts.GetOrCreateValue(__instance).Hit = true;
+        private static Attack Active(Player player) => CurrentAttack?.GetValue(player) as Attack;
+        internal static bool CanContinue(Player player) => EntanglementDebugOperations.Solo(player, allowAttack: true)
+            && AbilityInputState.CanInteract(player) && !player.InDodge();
+        internal static bool CanBegin(Player player)
+        {
+            if (hooks == null || EntanglementNativeMelee.Current?.Ready != true
+                || !CanContinue(player) || !player.InAttack() || player.LeftItem != null) return false;
+            var attack = Active(player);
+            return attack != null && !(bool)Secondary.GetValue(player)
+                && !(bool)Aborted.GetValue(attack) && !(bool)Done.GetValue(attack)
+                && ReferenceEquals(Weapon.GetValue(attack), player.RightItem)
+                && EntanglementNativeMelee.Supported(attack)
+                && !Receipts.GetOrCreateValue(attack).Hit && !Receipts.GetOrCreateValue(attack).Consumed;
+        }
+
+        internal static EntanglementCombatSession TryCreate(AbilityContext context, ManualLogSource log, Func<bool> enabled)
+        {
+            var player = context.Player;
+            if (!enabled() || !CanBegin(player)) return null;
+            var attack = Active(player);
+            var carrier = player.RightItem;
+            if (!EntanglementItemPreparation.TryPrepareInactive(carrier, EntanglementDebugOperations.ResolvePrefab,
+                EntanglementDebugOperations.AllowedPrefab, out var inactive, out var token)
+                || !EntanglementNativeMelee.Supported(inactive.m_shared.m_attack)
+                || (inactive.m_shared.m_useDurability && inactive.m_durability <= 0f)) return null;
+            var gear = player.GetComponentInChildren<VisEquipment>(true);
+            var animator = player.GetComponentInChildren<Animator>(true);
+            var hand = gear ? Hand.GetValue(gear) as Transform : null;
+            var model = inactive.m_dropPrefab.transform.Find("attach");
+            if (!model) model = inactive.m_dropPrefab.transform.Find("attach_" + inactive.m_variant);
+            var timeline = EntanglementAttackTimeline.Resolve(animator, inactive.m_shared.m_attack);
+            if (timeline == null || !hand || !model)
+            {
+                log.LogWarning("[Entanglement] Cannot resolve exact clip/model: "
+                    + EntanglementAttackTimeline.Trigger(inactive.m_shared.m_attack) + " / " + inactive.m_dropPrefab.name);
+                return null;
+            }
+            var visual = EntanglementPhantomVisual.Create(player, animator, hand, model, timeline.Clip);
+            if (visual == null) return null;
+            try
+            {
+                if (!CanBegin(player) || !ReferenceEquals(Active(player), attack)) { visual.Dispose(); return null; }
+                var session = new EntanglementCombatSession(context, log, enabled, attack, carrier, inactive, token, timeline, visual);
+                Receipts.GetOrCreateValue(attack).Consumed = true;
+                return session;
+            }
+            catch { visual.Dispose(); throw; }
+        }
+
+        private EntanglementCombatSession(AbilityContext context, ManualLogSource log, Func<bool> enabled,
+            Attack original, ItemDrop.ItemData carrier, ItemDrop.ItemData inactive, string token,
+            EntanglementAttackTimeline timeline, EntanglementPhantomVisual visual)
+        {
+            this.context = context; this.log = log; this.enabled = enabled;
+            this.original = original; this.carrier = carrier; this.inactive = inactive; this.token = token;
+            this.timeline = timeline; this.visual = visual;
+            rotation = context.Player.transform.rotation;
+            if (!state.TryBegin(true, ++serial, true, out id)) throw new InvalidOperationException("Invalid combat start");
+            Place(0);
+        }
+
+        public string AbilityId => AbilityIds.Entanglement;
+        public bool CapturesScroll => false;
+        private bool ItemValid => ReferenceEquals(context.Player.RightItem, carrier)
+            && context.Player.LeftItem == null && context.Player.GetInventory().ContainsItem(carrier)
+            && (!carrier.m_shared.m_useDurability || carrier.m_durability > 0f);
+        private void Place(float merge)
+        {
+            var player = context.Player;
+            var offset = rotation * Vector3.right * .7f * (1f - merge);
+            visual.Place(player.transform.position + offset, rotation, merge);
+        }
+
+        public AbilityResult FixedTick(float deltaTime)
+        {
+            if (ended || !enabled() || !CanContinue(context.Player) || !ItemValid || !visual.Alive
+                || (bool)Aborted.GetValue(original) || elapsed > MaxSeconds)
+                return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
+            var active = Active(context.Player);
+            // Do not steal a subsequent player's attack while merging.
+            if (context.Player.InAttack() && active != null && !ReferenceEquals(active, original))
+                return AbilityResult.Failed(AbilityFailure.Rejected);
+            elapsed += deltaTime;
+            if (!context.Player.InAttack() || (bool)Done.GetValue(original)) state.TryFinishPlayerAttack(id);
+            if (state.Phase == EntanglementTransformPhase.PhantomAttack)
+            {
+                Place(0);
+                if (elapsed < Delay) return AbilityResult.Succeeded();
+                if (!started) { started = state.TryStartPhantom(id); if (!started) return AbilityResult.Failed(AbilityFailure.Rejected); }
+                var time = timeline.Advance(Math.Min(deltaTime, elapsed - Delay));
+                if (!visual.Sample(time)) return AbilityResult.Failed(AbilityFailure.Rejected);
+                if (!strike.Claimed && time >= timeline.HitAt)
+                {
+                    var template = inactive.m_shared.m_attack;
+                    var origin = visual.Geometry;
+                    if (!string.IsNullOrEmpty(template.m_attackOriginJoint))
+                    {
+                        var originalOrigin = Utils.FindChild(context.Player.GetVisual().transform, template.m_attackOriginJoint);
+                        if (originalOrigin) origin = visual.Bone(originalOrigin);
+                        if (!origin) return AbilityResult.Failed(AbilityFailure.Rejected);
+                    }
+                    var applied = false;
+                    try { applied = EntanglementNativeMelee.Current?.Execute(strike, context.Player, inactive, visual.Geometry, origin) == true; }
+                    finally
+                    {
+                        if (strike.Claimed && !EntanglementItemPreparation.TryRecordInactiveWear(carrier, inactive, token))
+                            log.LogError("[Entanglement] Native strike claimed but inactive wear receipt could not be persisted.");
+                    }
+                    if (!applied) return AbilityResult.Failed(AbilityFailure.Rejected);
+                }
+                if (time >= timeline.Clip.length && strike.Claimed) state.TryFinishPhantomAttack(id);
+            }
+            if (state.Phase == EntanglementTransformPhase.Merging)
+            {
+                if (context.Player.InAttack()) return AbilityResult.Succeeded();
+                merged = Math.Min(MergeSeconds, merged + deltaTime);
+                Place(merged / MergeSeconds);
+                if (merged >= MergeSeconds)
+                {
+                    if (!state.TryClaimSwitch(id)) return AbilityResult.Failed(AbilityFailure.Rejected);
+                    try
+                    {
+                        if (!EntanglementDebugOperations.Swap(context.Player, log))
+                            return AbilityResult.Failed(AbilityFailure.Rejected);
+                        Finished = true;
+                    }
+                    finally { state.TryComplete(id); }
+                }
+            }
+            return AbilityResult.Succeeded();
+        }
+
+        public void Scroll(float direction) { }
+        public void End()
+        {
+            if (ended) return;
+            ended = true; state.TryCancel(id); visual.Dispose();
+        }
+    }
+}

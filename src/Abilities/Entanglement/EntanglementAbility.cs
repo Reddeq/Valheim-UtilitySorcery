@@ -9,8 +9,7 @@ using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Abilities.Entanglement
 {
-    // Experimental ordinary transformation and pairing. Combat activation
-    // stays disabled until the native second-attack adapter is available.
+    // Experimental local pairing, ordinary transformation and combat casts.
     internal sealed class EntanglementAbility : IUtilityAbility, IAbilityCastSettings
     {
         private readonly ManualLogSource log;
@@ -31,11 +30,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
 
         public AbilityResult Validate(AbilityContext context)
         {
-            if (!enabled() || !EntanglementDebugOperations.Solo(context.Player)
+            if (!enabled() || !EntanglementDebugOperations.Solo(context.Player, allowAttack: context.Player.InAttack())
                 || !EntanglementItemPreparation.NativeContractAvailable
                 || !EntanglementDebugOperations.InventoryContractAvailable
                 || context.StartSession == null)
                 return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
+            if (context.Player.InAttack() && !EntanglementCombatSession.CanBegin(context.Player))
+                return AbilityResult.Failed(AbilityFailure.Rejected);
             if (PairedWeapon(context.Player) && context.Player.LeftItem != null)
                 return AbilityResult.Failed(AbilityFailure.Rejected);
             return AbilityResult.Succeeded();
@@ -45,7 +46,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         {
             // Opening a selection session is free; the interaction pays only
             // when it is ready to commit the pair.
-            var swap = PairedWeapon(context.Player);
+            var swap = context.Player.InAttack() || PairedWeapon(context.Player);
             return new AbilityCastSettings(swap
                 ? AbilityBalance.Calculate(AbilityIds.Entanglement, null, 0, context.SkillLevel).Cost : 0f,
                 0f, swap ? .25f : 0f);
@@ -53,6 +54,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
 
         public AbilityResult Execute(AbilityContext context)
         {
+            if (context.Player.InAttack())
+            {
+                var combat = EntanglementCombatSession.TryCreate(context, log, enabled);
+                if (combat == null) return AbilityResult.Failed(AbilityFailure.Rejected);
+                try { context.StartSession(combat); }
+                catch { combat.End(); throw; }
+                return AbilityResult.Succeeded();
+            }
             if (PairedWeapon(context.Player))
                 return EntanglementDebugOperations.Swap(context.Player, log)
                     ? AbilityResult.Succeeded() : AbilityResult.Failed(AbilityFailure.Rejected);
