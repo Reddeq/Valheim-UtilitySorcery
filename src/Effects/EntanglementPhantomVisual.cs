@@ -33,6 +33,8 @@ namespace ReddeqsUtilitySorcery.Effects
 
         internal bool Alive => !disposed && root && graph.IsValid();
         internal float Duration => duration;
+        internal Transform Geometry => Alive ? root.transform : null;
+        internal Transform Bone(Transform source) => Alive && source && map.TryGetValue(source, out var bone) ? bone : null;
 
         internal static EntanglementPhantomVisual Create(Player player, Animator sourceAnimator,
             Transform handAnchor, Transform weaponModel, AnimationClip clip)

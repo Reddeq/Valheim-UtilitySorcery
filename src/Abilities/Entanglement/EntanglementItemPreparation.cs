@@ -124,6 +124,35 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             return true;
         }
 
+        // Capture the exact metadata token before executing the detached
+        // weapon. Persist its native wear immediately, including when a
+        // later merge is cancelled. Never overwrite another operation's pair.
+        internal static bool TryPrepareInactive(ItemDrop.ItemData carrier,
+            Func<string, ItemDrop.ItemData> resolvePrefab, Func<string, bool> isVanilla,
+            out ItemDrop.ItemData inactive, out string token)
+        {
+            inactive = null; token = null;
+            if (!Eligible(carrier, isVanilla) || !TryReadPair(carrier, out var pair)) return false;
+            inactive = Materialize(pair.Inactive, resolvePrefab, isVanilla);
+            if (inactive == null) return false;
+            token = ReadData(carrier)[EntanglementItemCodec.Key];
+            return true;
+        }
+
+        internal static bool TryRecordInactiveWear(ItemDrop.ItemData carrier, ItemDrop.ItemData inactive, string token)
+        {
+            if (!TryReadPair(carrier, out var pair) || inactive == null || !inactive.m_dropPrefab
+                || !string.Equals(pair.Inactive.Prefab, inactive.m_dropPrefab.name, StringComparison.Ordinal)
+                || !string.Equals(ReadData(carrier)[EntanglementItemCodec.Key], token, StringComparison.Ordinal)
+                || float.IsNaN(inactive.m_durability) || float.IsInfinity(inactive.m_durability)) return false;
+            pair.Inactive.Durability = Math.Max(0f, inactive.m_durability);
+            if (!EntanglementItemCodec.TryEncode(pair, out var payload)) return false;
+            var data = new Dictionary<string, string>(ReadData(carrier), StringComparer.Ordinal);
+            data[EntanglementItemCodec.Key] = payload;
+            CustomData.SetValue(carrier, data);
+            return true;
+        }
+
         internal static bool TryPrepareSwap(ItemDrop.ItemData carrier, Func<string, ItemDrop.ItemData> resolvePrefab,
             Func<string, bool> isVanilla, out ItemDrop.ItemData replacement)
         {

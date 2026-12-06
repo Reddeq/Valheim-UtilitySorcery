@@ -27,6 +27,8 @@ internal static class EntanglementChecks
                         }
             check(!forbidden, "Entanglement animated phantom creates only visual components, never a cloned gameplay actor");
         }
+        var strike = new EntanglementNativeMelee.Strike();
+        check(strike.TryClaim() && strike.Claimed && !strike.TryClaim(), "Entanglement native strike is claimed before execution and cannot be retried");
         var state = new EntanglementTransformState();
         check(!state.TryBegin(true, 1, false, out _), "Entanglement rejects an ineligible activation");
         check(!state.TryBegin(true, 0, true, out _), "Entanglement requires a valid native attack serial");

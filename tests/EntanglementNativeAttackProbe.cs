@@ -17,10 +17,20 @@ internal static class EntanglementNativeAttackProbe
         foreach (var name in new[] { "Start", "Update", "OnAttackTrigger", "DoMeleeAttack", "DoAreaAttack", "Stop" })
             check(attack.Methods.Any(m => m.Name == name && m.HasBody),
                 "Entanglement actual native Attack." + name + " implementation is available");
+        check(ReddeqsUtilitySorcery.Abilities.Entanglement.EntanglementNativeMelee.NativeContractAvailable,
+            "Entanglement detached melee method and field contracts match the real game assembly");
+        var melee = attack.Methods.Single(m => m.Name == "DoMeleeAttack" && m.Parameters.Count == 0);
+        var instructions = melee.Body.Instructions;
+        check(instructions.Count(i => i.Operand is MethodReference call && call.Name == "get_transform"
+            && i.Previous?.Operand is FieldReference field && field.Name == "m_character") == 4,
+            "Entanglement geometry patch targets exactly four verified native attacker transforms");
         Dump(attack, "Start", "Update", "OnAttackTrigger", "DoMeleeAttack", "DoAreaAttack", "Stop", "Clone",
-            "GetAttackOrigin", "GetAttackDir", "UseAmmo", "HaveAmmo", "OnTrailStart");
+            "GetAttackOrigin", "GetMeleeAttackDir", "GetAttackDir", "UseAmmo", "HaveAmmo", "OnTrailStart");
         Dump(humanoid, "StartAttack", "UpdateAttack", "OnAttackTrigger", "IsInAttack", "InAttack", "EquipItem", "UnequipItem");
         Dump(visual, "SetRightItem", "SetLeftItem", "AttachItem", "UpdateEquipmentVisuals");
+        var animEvent = module.GetType(typeof(CharacterAnimEvent).FullName);
+        System.Console.WriteLine("[Entanglement/native] Animation event methods: " + string.Join(", ", animEvent.Methods.Select(m => m.FullName)));
+        Dump(animEvent, animEvent.Methods.Where(m => m.HasBody).Select(m => m.Name).ToArray());
     }
 
     private static void Dump(TypeDefinition type, params string[] names)
