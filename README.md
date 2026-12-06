@@ -30,11 +30,65 @@ Explore the Meadows. Follow the raven when it appears.
 
 ### Features
 
-**3 unique abilities** — Clairvoyance, Shift and Telekinesis. Each ability has a set of modifiers that expand its uses, such as replacing dodge rolls with teleportation for Shift or automatically recalling thrown weapons with Telekinesis.
+#### Telekinesis
 
-**Dedicated Sorcery Trance interface** — ability descriptions and slot assignments, sorcery progression, and mod settings.
+![Telekinesis](https://raw.githubusercontent.com/Reddeq/Valheim-UtilitySorcery/main/docs/media/telekinesis.gif)
 
-**Sorcery anomalies** — explore the world, discover and absorb anomalies to grow stronger. Your Sorcerer's Mark will let you know when something interesting is nearby.
+Move and throw anything, from a simple stone to an entire ship.
+
+##### Push
+
+Push enemies away and stagger them.
+
+##### Pull
+
+Pull enemies towards you and stagger them.
+
+##### Quick Throw
+
+Throw an item from your inventory with automatic targeting.
+
+##### Suspension
+
+Suspend objects in midair — they will follow you at a set distance.
+
+##### Recall
+
+Automatically retrieve reusable throwing weapons, such as spears.
+
+#### Shift
+
+![Shift](https://raw.githubusercontent.com/Reddeq/Valheim-UtilitySorcery/main/docs/media/shift.gif)
+
+Teleport instantly over short distances.
+
+##### Offensive Shift
+
+Teleport to your target and automatically attack with a damage bonus.
+
+##### Air Shift
+
+Teleport straight upwards. Don't forget to equip your Feather Cape!
+
+##### Active Defensive Shift
+
+Replace your dodge roll with a teleport!
+
+##### Passive Defensive Shift
+
+Automatically evade attacks!
+
+#### Clairvoyance
+
+Spot resources from afar, track prey through obstacles, and discover things hidden from ordinary sight.
+
+#### Sorcery anomalies
+
+Explore the world, discover and absorb anomalies to grow stronger. Your Sorcerer's Mark will let you know when something interesting is nearby.
+
+#### Dedicated Sorcery Trance interface
+
+Ability descriptions and slot assignments, sorcery progression, and mod settings.
 
 ### Installation
 
@@ -46,7 +100,7 @@ Install through a mod manager or manually extract the contents of the archive's 
 
 ### Configuration
 
-The config contains only controls, global progression multipliers, accessibility, compatibility and diagnostics. See the [complete configuration example](docs/config_example.cfg) and [migration / reload guide](docs/CONFIG_HOT_RELOAD.md). Ability balance and visual design are authored by the mod.
+The config includes controls, global progression multipliers, accessibility, compatibility, and diagnostics.
 
 Found a bug or have an idea? Join the [Discord](https://discord.gg/DUbQYMvcnf).
 
