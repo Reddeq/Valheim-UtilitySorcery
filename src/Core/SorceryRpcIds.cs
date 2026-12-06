@@ -6,6 +6,8 @@ namespace ReddeqsUtilitySorcery.Core
         public static class Entanglement
         {
             public const string PairRequest = "reddeq.utilitysorcery.rpc.entanglement.pair_request.v1";
+            public const string PairPrepare = "reddeq.utilitysorcery.rpc.entanglement.pair_prepare.v1";
+            public const string PairPrepared = "reddeq.utilitysorcery.rpc.entanglement.pair_prepared.v1";
             public const string PairReply = "reddeq.utilitysorcery.rpc.entanglement.pair_reply.v1";
         }
         public static class Recall

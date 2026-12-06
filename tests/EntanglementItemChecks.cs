@@ -21,6 +21,20 @@ internal static class EntanglementItemChecks
         check(EntanglementDebugOperations.PeerContractAvailable,
             "Entanglement solo gate can inspect the native peer collection");
 
+        var leaseId = Guid.NewGuid();
+        var lease = new EntanglementPrepareLease(leaseId, 42, 100000000);
+        check(EntanglementPrepareLease.TryParse(lease.Encode(), out var parsedLease)
+            && parsedLease.Operation == leaseId && parsedLease.Server == 42 && parsedLease.Until == lease.Until
+            && parsedLease.Fresh(1) && !parsedLease.Fresh(lease.Until),
+            "Entanglement prepare reservations carry an exact operation and expire before any commit");
+        check(!EntanglementPrepareLease.TryParse(new string('x', 97), out _)
+            && !new EntanglementPrepareLease(leaseId, 42, long.MaxValue).Fresh(1),
+            "Entanglement rejects malformed and excessive prepare reservations");
+        check(EntanglementPrepareLease.RevisionReady(42, 42, 100, 99)
+            && !EntanglementPrepareLease.RevisionReady(41, 42, 100, 99)
+            && !EntanglementPrepareLease.RevisionReady(42, 42, 98, 99)
+            && !EntanglementPrepareLease.RevisionReady(42, 42, 100, -1),
+            "Entanglement waits for both old-owner acknowledgement and the exact native ownership/revision barrier");
         var order = new List<string>();
         EntanglementWorldResult Run(string fail)
         {

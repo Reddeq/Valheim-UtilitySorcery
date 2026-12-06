@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Abilities.Entanglement
@@ -23,6 +24,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             internal EntanglementWorldResult Result;
             internal float At;
         }
+        private sealed class Source
+        {
+            internal ZDOID Id;
+            internal long Owner, Observed, Prepared = -1;
+        }
+        private sealed class Transfer
+        {
+            internal Guid Id;
+            internal long Peer;
+            internal float Deadline;
+            internal long Until;
+            internal Source First, Second;
+        }
+        private readonly Dictionary<long, Transfer> transfers = new Dictionary<long, Transfer>();
         private static EntanglementPairNetwork current;
         private ZRoutedRpc router;
         private readonly Dictionary<long, Receipt> receipts = new Dictionary<long, Receipt>();
@@ -36,7 +51,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         internal static bool Ready => current && current.isActiveAndEnabled && current.router != null
             && ZNet.instance && ZNetScene.instance && Server != 0;
         internal static bool Busy => current && current.pending != null;
-        internal static bool ServerOwns(ZDO zdo) => Ready && zdo != null && zdo.GetOwner() == Server;
+        internal static bool CanPrepare(ZDO zdo) => Ready && zdo != null && zdo.IsValid()
+            && zdo.GetOwner() != 0 && !EntanglementWorldPairing.Locked(zdo);
         internal void Initialize(ManualLogSource logger, Func<bool> debugEnabled)
         { current = this; log = logger; enabled = debugEnabled; }
 
@@ -46,13 +62,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             if (router != next)
             {
                 Finish(EntanglementWorldResult.Uncertain);
-                receipts.Clear(); router = next;
+                receipts.Clear(); transfers.Clear(); router = next;
                 if (router != null)
                 {
                     router.Register<ZPackage>(SorceryRpcIds.Entanglement.PairRequest, ReceiveRequest);
                     router.Register<ZPackage>(SorceryRpcIds.Entanglement.PairReply, ReceiveReply);
+                    router.Register<ZPackage>(SorceryRpcIds.Entanglement.PairPrepare, ReceivePrepare);
+                    router.Register<ZPackage>(SorceryRpcIds.Entanglement.PairPrepared, ReceivePrepared);
                 }
             }
+            if (Ready && ZNet.instance.IsServer()) TickTransfers();
             if (pending != null && Time.realtimeSinceStartup > pending.Deadline)
                 Finish(EntanglementWorldResult.Uncertain);
             if (Time.realtimeSinceStartup < pruneAt) return;
@@ -69,14 +88,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         {
             if (!Ready || Busy || current.enabled?.Invoke() != true || !PlayerAuthority.IsLocalOwner(player)
                 || !a || !b || !a.IsValid() || !b.IsValid() || a == b
-                || !ServerOwns(a.GetZDO()) || !ServerOwns(b.GetZDO())) return false;
+                || !CanPrepare(a.GetZDO()) || !CanPrepare(b.GetZDO())) return false;
             var id = Guid.NewGuid();
             var server = Server;
             var packet = new ZPackage();
             packet.Write(id.ToString("N")); packet.Write(a.GetZDO().m_uid); packet.Write((long)a.GetZDO().DataRevision);
             packet.Write(b.GetZDO().m_uid); packet.Write((long)b.GetZDO().DataRevision);
             current.pending = new Pending { Id = id, Server = server,
-                Deadline = Time.realtimeSinceStartup + 8f, Completed = completed };
+                Deadline = Time.realtimeSinceStartup + 12f, Completed = completed };
             try
             {
                 if (ZNet.instance.IsServer()) { packet.SetPos(0); current.ReceiveRequest(ZNet.GetUID(), packet); }
@@ -110,19 +129,179 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                 if (old.Id == id) { Reply(sender, id, old.Result); return; }
                 if (Time.realtimeSinceStartup - old.At < .5f) { Reply(sender, id, EntanglementWorldResult.Rejected); return; }
             }
-            var result = EntanglementWorldResult.Rejected;
+            if (transfers.TryGetValue(sender, out var active))
+            {
+                if (active.Id != id) Reply(sender, id, EntanglementWorldResult.Rejected);
+                return;
+            }
+            if (enabled?.Invoke() != true || transfers.Count >= 24 || a == b || a == ZDOID.None || b == ZDOID.None
+                || ar < 0 || br < 0 || !EntanglementWorldPairing.Identity(sender, out var character, out var playerId))
+            { Remember(sender, id, EntanglementWorldResult.Rejected); return; }
+            var za = ZDOMan.instance.GetZDO(a); var zb = ZDOMan.instance.GetZDO(b);
+            if (!EntanglementWorldPairing.EligibleSource(za, character, playerId)
+                || !EntanglementWorldPairing.EligibleSource(zb, character, playerId)
+                || za.DataRevision < ar || zb.DataRevision < br || Reserved(a) || Reserved(b)
+                || !ConnectedOwner(za.GetOwner()) || !ConnectedOwner(zb.GetOwner()))
+            { Remember(sender, id, EntanglementWorldResult.Rejected); return; }
+            var transfer = new Transfer { Id = id, Peer = sender, Deadline = Time.realtimeSinceStartup + 6f,
+                Until = EntanglementPrepareLease.Now + EntanglementPrepareLease.Lifetime,
+                First = new Source { Id = a, Owner = za.GetOwner(), Observed = ar },
+                Second = new Source { Id = b, Owner = zb.GetOwner(), Observed = br } };
+            transfers.Add(sender, transfer);
             try
             {
-                if (enabled?.Invoke() == true)
-                    result = EntanglementWorldPairing.Commit(sender, id, a, ar, b, br, log);
+                Prepare(transfer, transfer.First);
+                if (transfers.ContainsKey(sender)) Prepare(transfer, transfer.Second);
             }
             catch (Exception error)
             {
-                log.LogError("[Entanglement] Server request uncertain: " + error);
-                result = EntanglementWorldResult.Uncertain;
+                log.LogWarning("[Entanglement] Prepare dispatch failed: " + error);
+                Complete(transfer, EntanglementWorldResult.Rejected);
             }
-            receipts[sender] = new Receipt { Id = id, Result = result, At = Time.realtimeSinceStartup };
-            Reply(sender, id, result);
+        }
+
+        private bool Reserved(ZDOID id)
+        {
+            foreach (var transfer in transfers.Values)
+                if (transfer.First.Id == id || transfer.Second.Id == id) return true;
+            return false;
+        }
+
+        private static bool ConnectedOwner(long owner) => owner == ZNet.GetUID()
+            || ZNet.instance.GetPeer(owner)?.IsReady() == true;
+
+        private void Prepare(Transfer transfer, Source source)
+        {
+            var packet = new ZPackage();
+            packet.Write(transfer.Id.ToString("N")); packet.Write(source.Id);
+            packet.Write(source.Observed); packet.Write(transfer.Until);
+            if (source.Owner == ZNet.GetUID())
+            { packet.SetPos(0); ReceivePrepare(ZNet.GetUID(), packet); }
+            else router.InvokeRoutedRPC(source.Owner, SorceryRpcIds.Entanglement.PairPrepare, packet);
+        }
+
+        private void ReceivePrepare(long sender, ZPackage packet)
+        {
+            if (!Ready || sender != Server || packet.Size() > 160) return;
+            Guid id; ZDOID objectId; long observed, until;
+            try
+            {
+                if (!Guid.TryParseExact(packet.ReadString(), "N", out id) || id == Guid.Empty) return;
+                objectId = packet.ReadZDOID(); observed = packet.ReadLong(); until = packet.ReadLong();
+            }
+            catch { return; }
+            var lease = new EntanglementPrepareLease(id, sender, until);
+            if (!lease.Fresh(EntanglementPrepareLease.Now)) return;
+            var zdo = ZDOMan.instance.GetZDO(objectId);
+            long revision = -1;
+            try
+            {
+                if (zdo != null && zdo.IsValid() && zdo.IsOwner() && zdo.DataRevision >= observed
+                    && !EntanglementWorldPairing.Locked(zdo)
+                    && !zdo.GetBool(SorceryZdoKeys.Telekinesis.Spent, false)
+                    && TelekinesisNetworkManager.Locked(objectId) == null && !RecallLease.ProtectsOwner(zdo))
+                {
+                    var prefab = TelekinesisNetworkObject.Prefab(zdo);
+                    var obj = ZNetScene.instance.FindInstance(objectId);
+                    var drop = obj ? obj.GetComponent<ItemDrop>() : null;
+                    var data = drop ? drop.m_itemData : TelekinesisNetworkObject.Item(zdo);
+                    // A remote owner must acknowledge its actual loaded drop.
+                    // An unsimulated object is accepted only from the server.
+                    if (prefab && EntanglementDebugOperations.AllowedPrefab(prefab.name)
+                        && (drop || !obj && ZNet.instance.IsServer()) && data != null
+                        && data.m_stack == 1 && !data.m_equipped
+                        && (!drop || !TelekinesisItemLocks.Locked(drop)))
+                    {
+                        if (drop) ItemDrop.SaveToZDO(data, zdo);
+                        zdo.Set(SorceryZdoKeys.Entanglement.WorldPrepare, lease.Encode());
+                        revision = zdo.DataRevision;
+                        if (zdo.GetOwner() != sender) EntanglementPrepareLease.Yield(zdo, sender);
+                        else ZDOMan.instance.ForceSendZDO(objectId);
+                        if (zdo.GetOwner() != sender) revision = -1;
+                    }
+                }
+            }
+            catch (Exception error)
+            {
+                revision = -1;
+                log.LogWarning("[Entanglement] Old owner prepare failed: " + error);
+            }
+            var reply = new ZPackage(); reply.Write(id.ToString("N")); reply.Write(objectId); reply.Write(revision);
+            if (ZNet.instance.IsServer()) { reply.SetPos(0); ReceivePrepared(ZNet.GetUID(), reply); }
+            else router.InvokeRoutedRPC(sender, SorceryRpcIds.Entanglement.PairPrepared, reply);
+        }
+
+        private void ReceivePrepared(long sender, ZPackage packet)
+        {
+            if (!Ready || !ZNet.instance.IsServer() || packet.Size() > 128) return;
+            Guid id; ZDOID objectId; long revision;
+            try
+            {
+                if (!Guid.TryParseExact(packet.ReadString(), "N", out id)) return;
+                objectId = packet.ReadZDOID(); revision = packet.ReadLong();
+            }
+            catch { return; }
+            Transfer transfer = null;
+            foreach (var candidate in transfers.Values)
+                if (candidate.Id == id) { transfer = candidate; break; }
+            if (transfer == null) return;
+            var source = transfer.First.Id == objectId ? transfer.First : transfer.Second.Id == objectId ? transfer.Second : null;
+            if (source == null || source.Owner != sender || source.Prepared >= 0) return;
+            if (revision < source.Observed || revision > uint.MaxValue)
+            { Complete(transfer, EntanglementWorldResult.Rejected); return; }
+            source.Prepared = revision;
+            ZDOMan.instance.RequestZDO(objectId);
+        }
+
+        private void TickTransfers()
+        {
+            foreach (var transfer in new List<Transfer>(transfers.Values))
+            {
+                if (!transfers.ContainsKey(transfer.Peer)) continue;
+                if (Time.realtimeSinceStartup > transfer.Deadline || enabled?.Invoke() != true
+                    || !EntanglementWorldPairing.Identity(transfer.Peer, out _, out _))
+                { Complete(transfer, EntanglementWorldResult.Rejected); continue; }
+                if (!Prepared(transfer, transfer.First) || !Prepared(transfer, transfer.Second)) continue;
+                EntanglementWorldResult result;
+                try
+                {
+                    result = EntanglementWorldPairing.Commit(transfer.Peer, transfer.Id, transfer.First.Id,
+                        transfer.First.Prepared, transfer.Second.Id, transfer.Second.Prepared, log);
+                }
+                catch (Exception error)
+                {
+                    log.LogError("[Entanglement] Server pair uncertain: " + error);
+                    result = EntanglementWorldResult.Uncertain;
+                }
+                Complete(transfer, result);
+            }
+        }
+
+        private static bool Prepared(Transfer transfer, Source source)
+        {
+            var zdo = ZDOMan.instance.GetZDO(source.Id);
+            return zdo != null && zdo.IsValid()
+                && EntanglementPrepareLease.RevisionReady(zdo.GetOwner(), ZNet.GetUID(), zdo.DataRevision, source.Prepared)
+                && EntanglementPrepareLease.Matches(zdo, transfer.Id, ZNet.GetUID());
+        }
+
+        private void Complete(Transfer transfer, EntanglementWorldResult result)
+        {
+            if (!transfers.TryGetValue(transfer.Peer, out var active) || !ReferenceEquals(active, transfer)) return;
+            transfers.Remove(transfer.Peer);
+            // No gameplay writes are made by Prepare; an expired or rejected
+            // prepare can unlock safely. Persistent commit journals are not cleared.
+            foreach (var source in new[] { transfer.First, transfer.Second })
+                try { EntanglementPrepareLease.Release(ZDOMan.instance.GetZDO(source.Id), transfer.Id); }
+                catch (Exception error) { log.LogWarning("[Entanglement] Prepare release deferred to expiry: " + error.Message); }
+            Remember(transfer.Peer, transfer.Id, result);
+        }
+
+        private void Remember(long peer, Guid id, EntanglementWorldResult result)
+        {
+            receipts[peer] = new Receipt { Id = id, Result = result, At = Time.realtimeSinceStartup };
+            try { Reply(peer, id, result); }
+            catch (Exception error) { log.LogWarning("[Entanglement] Pair reply unavailable: " + error.Message); }
         }
 
         private void Reply(long peer, Guid id, EntanglementWorldResult result)

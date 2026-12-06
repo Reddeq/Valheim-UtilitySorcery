@@ -120,7 +120,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         {
             if (Solo(player)) return ValidDrop(player, drop, out view);
             view = drop ? drop.GetComponent<ZNetView>() : null;
-            if (!drop || !view || !view.IsValid() || !EntanglementPairNetwork.ServerOwns(view.GetZDO())
+            if (!drop || !view || !view.IsValid() || !EntanglementPairNetwork.CanPrepare(view.GetZDO())
                 || drop.m_itemData == null || drop.m_itemData.m_stack != 1 || !drop.m_itemData.m_dropPrefab
                 || !AllowedPrefab(drop.m_itemData.m_dropPrefab.name) || TelekinesisItemLocks.Locked(drop)) return false;
             var target = TelekinesisTargets.Resolve(drop.GetComponent<Rigidbody>());

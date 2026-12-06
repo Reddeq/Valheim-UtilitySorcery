@@ -8,13 +8,14 @@ using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Abilities.Entanglement
 {
-    // Server-owned source objects only. No forced ownership acquisition or
-    // client-supplied item bytes. Remote-owner prepare/ack is a separate stage.
+    // Commit only after native ownership and the old owner's saved revision
+    // have reached the server. No client-supplied item bytes.
     internal static class EntanglementWorldPairing
     {
         private static bool busy;
-        internal static bool Locked(ZDO zdo) => zdo != null
+        internal static bool JournalLocked(ZDO zdo) => zdo != null
             && !string.IsNullOrEmpty(zdo.GetString(SorceryZdoKeys.Entanglement.WorldJournal, ""));
+        internal static bool Locked(ZDO zdo) => JournalLocked(zdo) || EntanglementPrepareLease.Read(zdo, out _);
 
         internal static bool ReadyForPickup(ItemDrop item, ZDO zdo)
         {
@@ -28,7 +29,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             try
             {
                 var copy = TelekinesisNetworkObject.Item(zdo);
-                if (copy == null || !EntanglementItemPreparation.HasPairIdentity(copy, id)) return false;
+                if (copy == null) return false;
+                if (!copy.m_dropPrefab) copy.m_dropPrefab = TelekinesisNetworkObject.Prefab(zdo);
+                if (!EntanglementItemPreparation.HasPairIdentity(copy, id)) return false;
                 item.m_itemData = copy;
                 return true;
             }
@@ -53,31 +56,50 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             internal void Sync() => ZDOMan.instance.ForceSendZDO(Zdo.m_uid);
         }
 
-        private static Source Read(ZDOID id, long revision, ZDO character, long playerId)
+        internal static bool Identity(long peer, out ZDO character, out long playerId)
         {
-            var zdo = ZDOMan.instance.GetZDO(id);
-            if (zdo == null || !zdo.IsValid() || zdo.GetOwner() != ZNet.GetUID()
-                || zdo.DataRevision != revision || Locked(zdo)
+            character = null; playerId = 0;
+            if (!ZNet.instance || !ZNet.instance.IsServer() || ZDOMan.instance == null) return false;
+            var remote = ZNet.instance.GetPeer(peer);
+            if (peer != ZNet.GetUID() && (remote == null || !remote.IsReady())) return false;
+            var characterId = peer == ZNet.GetUID() ? ZNet.instance.LocalPlayerCharacterID : remote.m_characterID;
+            character = ZDOMan.instance.GetZDO(characterId);
+            playerId = character?.GetLong(ZDOVars.s_playerID, 0) ?? 0;
+            return character != null && character.IsValid() && character.GetOwner() == peer && playerId != 0
+                && character.GetFloat(ZDOVars.s_health, 0) > 0 && SorceryAwakeningService.IsPublishedAwakened(character)
+                && (remote == null || remote.m_playerID == 0 || remote.m_playerID == playerId);
+        }
+
+        internal static bool EligibleSource(ZDO zdo, ZDO character, long playerId, Guid operation = default)
+        {
+            if (zdo == null || !zdo.IsValid() || zdo.GetOwner() == 0 || JournalLocked(zdo)
+                || EntanglementPrepareLease.Read(zdo, out var lease) && lease.Operation != operation
                 || zdo.GetBool(SorceryZdoKeys.Telekinesis.Spent, false)
-                || TelekinesisNetworkManager.Locked(id) != null || RecallLease.ProtectsOwner(zdo)) return null;
+                || TelekinesisNetworkManager.Locked(zdo.m_uid) != null || RecallLease.ProtectsOwner(zdo)) return false;
             var prefab = TelekinesisNetworkObject.Prefab(zdo);
-            if (!prefab || !EntanglementDebugOperations.AllowedPrefab(prefab.name) || !prefab.GetComponent<ItemDrop>()) return null;
+            if (!prefab || !EntanglementDebugOperations.AllowedPrefab(prefab.name) || !prefab.GetComponent<ItemDrop>()) return false;
             var radius = TelekinesisNetworkObject.Radius(prefab);
             var position = zdo.GetPosition();
-            if (!TelekinesisThrowMath.Finite(position) || !TelekinesisThrowMath.Finite(character.GetPosition())
-                || Vector3.Distance(position, character.GetPosition()) > EntanglementDebugOperations.Range + radius
-                || !TelekinesisPermissions.Allowed(playerId, character.GetPosition(), position, radius)) return null;
+            return character != null && TelekinesisThrowMath.Finite(position) && TelekinesisThrowMath.Finite(character.GetPosition())
+                && Vector3.Distance(position, character.GetPosition()) <= EntanglementDebugOperations.Range + radius
+                && TelekinesisPermissions.Allowed(playerId, character.GetPosition(), position, radius);
+        }
+
+        private static Source Read(ZDOID id, long revision, ZDO character, long playerId, Guid operation)
+        {
+            var zdo = ZDOMan.instance.GetZDO(id);
+            if (!EligibleSource(zdo, character, playerId, operation)
+                || !EntanglementPrepareLease.RevisionReady(zdo.GetOwner(), ZNet.GetUID(), zdo.DataRevision, revision)
+                || !EntanglementPrepareLease.Matches(zdo, operation, ZNet.GetUID())) return null;
+            var prefab = TelekinesisNetworkObject.Prefab(zdo);
             var obj = ZNetScene.instance.FindInstance(id);
             var drop = obj ? obj.GetComponent<ItemDrop>() : null;
-            if (obj && !drop || drop && TelekinesisItemLocks.Locked(drop)) return null;
-            var data = drop ? drop.m_itemData : TelekinesisNetworkObject.Item(zdo);
+            if (obj && !drop) return null;
+            // A server-side loaded replica may still contain the old owner's
+            // pre-transfer snapshot. The acknowledged native ZDO is authoritative.
+            var data = TelekinesisNetworkObject.Item(zdo);
             if (data == null || data.m_stack != 1 || data.m_equipped) return null;
-            if (!data.m_dropPrefab)
-            {
-                if (drop) return null;
-                data.m_dropPrefab = prefab;
-            }
-            if (!ReferenceEquals(data.m_dropPrefab, prefab)) return null;
+            data.m_dropPrefab = prefab;
             return new Source { Zdo = zdo, Drop = drop, Data = data };
         }
 
@@ -87,19 +109,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             if (busy || !ZNet.instance || !ZNet.instance.IsServer() || !ZNetScene.instance
                 || ZDOMan.instance == null || operation == Guid.Empty || first == second
                 || first == ZDOID.None || second == ZDOID.None) return EntanglementWorldResult.Rejected;
-            var remote = ZNet.instance.GetPeer(peer);
-            if (peer != ZNet.GetUID() && (remote == null || !remote.IsReady())) return EntanglementWorldResult.Rejected;
-            var characterId = peer == ZNet.GetUID() ? ZNet.instance.LocalPlayerCharacterID : remote.m_characterID;
-            var character = ZDOMan.instance.GetZDO(characterId);
-            var playerId = character?.GetLong(ZDOVars.s_playerID, 0) ?? 0;
-            if (character == null || !character.IsValid() || character.GetOwner() != peer || playerId == 0
-                || character.GetFloat(ZDOVars.s_health, 0) <= 0 || !SorceryAwakeningService.IsPublishedAwakened(character)
-                || remote != null && remote.m_playerID != 0 && remote.m_playerID != playerId) return EntanglementWorldResult.Rejected;
+            if (!Identity(peer, out var character, out var playerId)) return EntanglementWorldResult.Rejected;
             busy = true;
             try
             {
-                var a = Read(first, firstRevision, character, playerId);
-                var b = Read(second, secondRevision, character, playerId);
+                var a = Read(first, firstRevision, character, playerId, operation);
+                var b = Read(second, secondRevision, character, playerId, operation);
                 if (a == null || b == null || !EntanglementItemPreparation.TryPreparePair(a.Data, b.Data,
                     EntanglementDebugOperations.AllowedPrefab, out var carrier)
                     || !EntanglementItemPreparation.TryPairToken(carrier, out var payload, out var pairId))

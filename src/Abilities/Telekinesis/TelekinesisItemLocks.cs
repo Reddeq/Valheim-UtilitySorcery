@@ -92,7 +92,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             private static bool Prefix(ZDO __instance, long uid)
             {
-                if (Entanglement.EntanglementWorldPairing.Locked(__instance) && __instance.GetOwner() != uid) return false;
+                if (Entanglement.EntanglementWorldPairing.JournalLocked(__instance) && __instance.GetOwner() != uid) return false;
+                if (Entanglement.EntanglementPrepareLease.Read(__instance, out _) && __instance.GetOwner() != uid
+                    && !Entanglement.EntanglementPrepareLease.AuthorizedTransfer(__instance, uid)) return false;
                 var lease = TelekinesisNetworkManager.Locked(__instance.m_uid);
                 return SorceryOwnershipRules.Allow(__instance.GetOwner(), uid, lease != null,
                     TelekinesisNetworkManager.ChangingOwner, RecallLease.ProtectsOwner(__instance));
