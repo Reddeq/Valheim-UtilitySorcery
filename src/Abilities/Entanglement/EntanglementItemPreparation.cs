@@ -139,6 +139,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             return true;
         }
 
+        internal static bool MatchesPairToken(ItemDrop.ItemData carrier, string token) =>
+            TryReadPair(carrier, out _) && string.Equals(ReadData(carrier)[EntanglementItemCodec.Key], token, StringComparison.Ordinal);
+
         internal static bool TryRecordInactiveWear(ItemDrop.ItemData carrier, ItemDrop.ItemData inactive, string token)
         {
             if (!TryReadPair(carrier, out var pair) || inactive == null || !inactive.m_dropPrefab

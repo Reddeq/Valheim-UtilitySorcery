@@ -31,6 +31,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         private readonly Attack original;
         private readonly ItemDrop.ItemData carrier, inactive;
         private readonly string token;
+        private bool wearSaved;
         private readonly EntanglementAttackTimeline timeline;
         private readonly EntanglementPhantomVisual visual;
         private readonly EntanglementNativeMelee.Strike strike = new EntanglementNativeMelee.Strike();
@@ -63,7 +64,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         {
             hooks?.UnpatchSelf(); hooks = null;
         }
-        private static void MarkHit(Attack __instance) => Receipts.GetOrCreateValue(__instance).Hit = true;
+        private static void MarkHit(Attack __instance) => Receipts.GetValue(__instance, _ => new Receipt()).Hit = true;
         private static Attack Active(Player player) => CurrentAttack?.GetValue(player) as Attack;
         internal static bool CanContinue(Player player) => EntanglementDebugOperations.Solo(player, allowAttack: true)
             && AbilityInputState.CanInteract(player) && !player.InDodge();
@@ -76,7 +77,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                 && !(bool)Aborted.GetValue(attack) && !(bool)Done.GetValue(attack)
                 && ReferenceEquals(Weapon.GetValue(attack), player.RightItem)
                 && EntanglementNativeMelee.Supported(attack)
-                && !Receipts.GetOrCreateValue(attack).Hit && !Receipts.GetOrCreateValue(attack).Consumed;
+                && !Receipts.GetValue(attack, _ => new Receipt()).Hit && !Receipts.GetValue(attack, _ => new Receipt()).Consumed;
         }
 
         internal static EntanglementCombatSession TryCreate(AbilityContext context, ManualLogSource log, Func<bool> enabled)
@@ -90,15 +91,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                 || !EntanglementNativeMelee.Supported(inactive.m_shared.m_attack)
                 || (inactive.m_shared.m_useDurability && inactive.m_durability <= 0f)) return null;
             var gear = player.GetComponentInChildren<VisEquipment>(true);
-            var animator = player.GetComponentInChildren<Animator>(true);
+            var nativeVisual = player.GetVisual();
+            var animator = nativeVisual ? nativeVisual.GetComponentInChildren<Animator>(true) : null;
             var hand = gear ? Hand.GetValue(gear) as Transform : null;
             var model = inactive.m_dropPrefab.transform.Find("attach");
-            if (!model) model = inactive.m_dropPrefab.transform.Find("attach_" + inactive.m_variant);
             var timeline = EntanglementAttackTimeline.Resolve(animator, inactive.m_shared.m_attack);
             if (timeline == null || !hand || !model)
             {
                 log.LogWarning("[Entanglement] Cannot resolve exact clip/model: "
                     + EntanglementAttackTimeline.Trigger(inactive.m_shared.m_attack) + " / " + inactive.m_dropPrefab.name);
+                EntanglementAttackTimeline.LogCandidates(animator, log);
                 return null;
             }
             var visual = EntanglementPhantomVisual.Create(player, animator, hand, model, timeline.Clip);
@@ -107,7 +109,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             {
                 if (!CanBegin(player) || !ReferenceEquals(Active(player), attack)) { visual.Dispose(); return null; }
                 var session = new EntanglementCombatSession(context, log, enabled, attack, carrier, inactive, token, timeline, visual);
-                Receipts.GetOrCreateValue(attack).Consumed = true;
+                Receipts.GetValue(attack, _ => new Receipt()).Consumed = true;
                 return session;
             }
             catch { visual.Dispose(); throw; }
@@ -157,22 +159,28 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                 if (!visual.Sample(time)) return AbilityResult.Failed(AbilityFailure.Rejected);
                 if (!strike.Claimed && time >= timeline.HitAt)
                 {
+                    if (!EntanglementItemPreparation.MatchesPairToken(carrier, token) || !visual.Sample(timeline.HitAt))
+                        return AbilityResult.Failed(AbilityFailure.Rejected);
                     var template = inactive.m_shared.m_attack;
                     var origin = visual.Geometry;
                     if (!string.IsNullOrEmpty(template.m_attackOriginJoint))
                     {
                         var originalOrigin = Utils.FindChild(context.Player.GetVisual().transform, template.m_attackOriginJoint);
                         if (originalOrigin) origin = visual.Bone(originalOrigin);
+                        else origin = null;
                         if (!origin) return AbilityResult.Failed(AbilityFailure.Rejected);
                     }
                     var applied = false;
                     try { applied = EntanglementNativeMelee.Current?.Execute(strike, context.Player, inactive, visual.Geometry, origin) == true; }
                     finally
                     {
-                        if (strike.Claimed && !EntanglementItemPreparation.TryRecordInactiveWear(carrier, inactive, token))
-                            log.LogError("[Entanglement] Native strike claimed but inactive wear receipt could not be persisted.");
+                        if (strike.Claimed)
+                        {
+                            wearSaved = EntanglementItemPreparation.TryRecordInactiveWear(carrier, inactive, token);
+                            if (!wearSaved) log.LogError("[Entanglement] Native strike claimed but inactive wear receipt could not be persisted.");
+                        }
                     }
-                    if (!applied) return AbilityResult.Failed(AbilityFailure.Rejected);
+                    if (!applied || !wearSaved || !visual.Sample(time)) return AbilityResult.Failed(AbilityFailure.Rejected);
                 }
                 if (time >= timeline.Clip.length && strike.Claimed) state.TryFinishPhantomAttack(id);
             }

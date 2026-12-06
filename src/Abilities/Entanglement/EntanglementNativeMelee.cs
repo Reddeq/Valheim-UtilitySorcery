@@ -109,7 +109,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             && !attack.m_spawnOnHit && !attack.m_spawnOnTrigger && !attack.m_attackProjectile
             && !attack.m_attackKillsSelf && attack.m_selfDamage == 0
             && attack.m_attackHealth == 0f && attack.m_attackHealthPercentage == 0f
-            && attack.m_attackEitr == 0f && attack.m_attackAdrenaline == 0f
+            && attack.m_attackEitr == 0f
+            // m_attackAdrenaline is a native on-hit gain, not a cost.
             && attack.m_attackUseAdrenaline == 0f;
 
         // A receipt belongs to one native attack clone. Claim BEFORE entering

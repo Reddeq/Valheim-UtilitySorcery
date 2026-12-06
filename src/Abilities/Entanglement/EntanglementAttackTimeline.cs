@@ -45,6 +45,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             return new EntanglementAttackTimeline(clip, hits[0].time, speeds);
         }
 
+        // One compact diagnostic per rejected cast, for live asset inspection.
+        // Dedicated-server CI lacks the player's AnimatorController assets.
+        internal static void LogCandidates(Animator animator, BepInEx.Logging.ManualLogSource log)
+        {
+            if (!animator || !animator.runtimeAnimatorController) return;
+            var clips = animator.runtimeAnimatorController.animationClips.Where(c => c && !c.legacy)
+                .Distinct().Where(c => c.events.Any(e => IsHit(e.functionName))).Take(120)
+                .Select(c => c.name + " (" + string.Join(",", c.events.Where(e => IsHit(e.functionName))
+                    .Select(e => e.time.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))) + ")");
+            log.LogInfo("[Entanglement] Native hit clips: " + string.Join("; ", clips));
+        }
+
         internal float Advance(float seconds)
         {
             if (seconds <= 0 || float.IsNaN(seconds) || float.IsInfinity(seconds)) return Position;
