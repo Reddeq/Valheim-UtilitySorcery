@@ -104,6 +104,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             catch (ArgumentException) { return false; }
         }
 
+        // Compare-and-update the exact inactive snapshot that was used for
+        // the detached attack. Return a new receipt for subsequent handover.
+        internal static bool TryUpdateWear(string token, string activePrefab, string inactivePrefab,
+            float wear, out string updated)
+        {
+            updated = null;
+            if (!TryDecode(token, out var pair)
+                || !string.Equals(pair.ActivePrefab, activePrefab, StringComparison.Ordinal)
+                || !string.Equals(pair.Inactive.Prefab, inactivePrefab, StringComparison.Ordinal)
+                || float.IsNaN(wear) || float.IsInfinity(wear)) return false;
+            pair.Inactive.Durability = Math.Max(0f, wear);
+            return TryEncode(pair, out updated);
+        }
+
         internal static bool TryReverse(EntanglementPair pair, EntanglementForm active, out EntanglementPair next)
         {
             next = null;

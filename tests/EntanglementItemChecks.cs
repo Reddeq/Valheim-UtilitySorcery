@@ -35,6 +35,17 @@ internal static class EntanglementItemChecks
             && loaded.Inactive.CrafterId == 42 && loaded.Inactive.CrafterName == "Кузнец"
             && loaded.Inactive.WorldLevel == 1 && loaded.Inactive.CustomData["third-party"] == "данные",
             "Entanglement retains the distinct inactive weapon and custom data");
+        check(EntanglementItemCodec.TryUpdateWear(encoded, first.Prefab, second.Prefab, 12.5f, out var updated)
+            && EntanglementItemCodec.TryDecode(updated, out var worn) && worn.Id == pair.Id
+            && worn.Active == pair.Active && worn.Inactive.Durability == 12.5f
+            && worn.Inactive.Quality == second.Quality && worn.Inactive.CustomData["third-party"] == "данные",
+            "Entanglement inactive wear receipt preserves pair identity, quality and metadata");
+        check(!EntanglementItemCodec.TryUpdateWear(encoded, second.Prefab, first.Prefab, 12f, out _)
+            && !EntanglementItemCodec.TryUpdateWear(encoded, first.Prefab, second.Prefab, float.NaN, out _),
+            "Entanglement rejects incorrect form identity or invalid wear");
+        check(EntanglementItemCodec.TryUpdateWear(encoded, first.Prefab, second.Prefab, -2f, out var broken)
+            && EntanglementItemCodec.TryDecode(broken, out var brokenPair) && brokenPair.Inactive.Durability == 0f,
+            "Entanglement records broken inactive form without negative durability");
         first.Durability = 61.5f; // Native wear since the last transformation.
         check(EntanglementItemCodec.TryReverse(loaded, first, out var reverse)
             && reverse.Id == pair.Id && reverse.Active == 1 && reverse.ActivePrefab == second.Prefab

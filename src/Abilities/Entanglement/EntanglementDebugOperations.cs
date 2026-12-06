@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Effects;
 using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using UnityEngine;
 
@@ -219,6 +220,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             catch (Exception error)
             { log.LogError("[Entanglement] Pair saved; zero-count cleanup failed: " + error); }
             log.LogInfo("[Entanglement] Paired " + originalA.m_dropPrefab.name + " + " + originalB.m_dropPrefab.name);
+            // The pair is already committed to the first world object.
+            // Reuse the established recall transaction for optional delivery;
+            // inventory failure must never undo a successful pairing.
+            try
+            {
+                if (RecallTransfer.TryTransfer(player, first, new Vector2i(-1, -1), log, inventoryQuickThrow: true))
+                    log.LogInfo("[Entanglement] Paired weapon delivered to inventory.");
+                else log.LogInfo("[Entanglement] Automatic inventory delivery unavailable; check the first world item.");
+            }
+            catch (Exception error)
+            { log.LogError("[Entanglement] Pair committed; inventory delivery interrupted: " + error); }
             return true;
         }
 
@@ -235,11 +247,33 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         private static bool Hidden(Player player, ItemDrop.ItemData item) =>
             ReferenceEquals(HiddenLeft.GetValue(player), item) || ReferenceEquals(HiddenRight.GetValue(player), item);
 
-        internal static bool Swap(Player player, ManualLogSource log)
+        internal static void NotifyInventory(Player player, ItemDrop.ItemData item, ManualLogSource log)
+        {
+            if (!InventoryContractAvailable || !PlayerAuthority.IsLocalOwner(player)) return;
+            var inventory = player.GetInventory();
+            if (inventory == null || !inventory.ContainsItem(item)) return;
+            try { Changed.Invoke(inventory, new object[] { true, true }); }
+            catch (Exception error) { log.LogError("[Entanglement] Inactive wear persisted; inventory notification failed: " + error); }
+        }
+
+        private static void FlashEquippedWeapon(Player player, ManualLogSource log)
+        {
+            try
+            {
+                var gear = player.GetComponentInChildren<VisEquipment>(true);
+                var slot = FindField(typeof(VisEquipment), "m_rightItemInstance");
+                var instance = gear ? slot?.GetValue(gear) as GameObject : null;
+                if (instance) SurfaceGlowSystem.Current?.Begin(instance)?.End(fast: true, flash: true);
+            }
+            catch (Exception error) { log.LogDebug("[Entanglement] Optional form flash unavailable: " + error.Message); }
+        }
+
+        internal static bool Swap(Player player, ManualLogSource log, string expectedToken = null)
         {
             if (!InventoryContractAvailable) { log.LogWarning("[Entanglement] Native inventory contract unavailable."); return false; }
             var source = player.RightItem;
             if (source == null || player.LeftItem != null || player.IsEquipActionQueued(source) || Hidden(player, source)
+                || (expectedToken != null && !EntanglementItemPreparation.MatchesPairToken(source, expectedToken))
                 || !EntanglementItemPreparation.TryPrepareSwap(source, ResolvePrefab, AllowedPrefab, out var next))
             { log.LogInfo("[Entanglement] Equip a paired right-hand weapon with an empty off-hand."); return false; }
             var inventory = player.GetInventory();
@@ -255,6 +289,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             if (!Solo(player) || player.IsItemEquiped(source) || source.m_equipped
                 || player.RightItem != null || player.LeftItem != null || Hidden(player, source)
                 || player.IsEquipActionQueued(source) || !ExactSlot(player, inventory, list, source, slot)
+                || (expectedToken != null && !EntanglementItemPreparation.MatchesPairToken(source, expectedToken))
                 || !EntanglementItemPreparation.TryPrepareSwap(source, ResolvePrefab, AllowedPrefab, out next))
             {
                 TryReequip(player, inventory, source, log);
@@ -273,6 +308,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                 log.LogError("[Entanglement] Form committed; native inventory notification failed: " + error);
             }
             TryReequip(player, inventory, next, log);
+            if (ReferenceEquals(player.RightItem, next)) FlashEquippedWeapon(player, log);
+            else log.LogWarning("[Entanglement] New form committed to inventory but native equip did not complete.");
             log.LogInfo("[Entanglement] Active form: " + next.m_dropPrefab.name);
             return true;
         }

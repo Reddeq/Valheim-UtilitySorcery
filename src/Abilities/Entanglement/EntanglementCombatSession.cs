@@ -36,7 +36,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         private readonly ManualLogSource log;
         private readonly Func<bool> enabled;
         private readonly ItemDrop.ItemData carrier, inactive;
-        private readonly string token;
+        private string token;
         private bool wearSaved;
         private readonly EntanglementAttackTimeline timeline;
         private readonly EntanglementPhantomVisual visual;
@@ -204,6 +204,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         public bool CapturesScroll => false;
         private bool ItemValid => ReferenceEquals(context.Player.RightItem, carrier)
             && context.Player.LeftItem == null && context.Player.GetInventory().ContainsItem(carrier)
+            && EntanglementItemPreparation.MatchesPairToken(carrier, token)
             && (!carrier.m_shared.m_useDurability || carrier.m_durability > 0f);
         private void Place(float merge)
         {
@@ -247,7 +248,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                     {
                         if (strike.Claimed)
                         {
-                            wearSaved = EntanglementItemPreparation.TryRecordInactiveWear(carrier, inactive, token);
+                            wearSaved = EntanglementItemPreparation.TryRecordInactiveWear(carrier, inactive, token, out var updated);
+                            if (wearSaved)
+                            {
+                                token = updated;
+                                // A hit can change the inactive form even when a
+                                // later interruption prevents the weapon swap.
+                                EntanglementDebugOperations.NotifyInventory(context.Player, carrier, log);
+                            }
                             if (!wearSaved) log.LogError("[Entanglement] Native strike claimed but inactive wear receipt could not be persisted.");
                         }
                     }
@@ -277,7 +285,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                     if (!state.TryClaimSwitch(id)) return AbilityResult.Failed(AbilityFailure.Rejected);
                     try
                     {
-                        if (!EntanglementDebugOperations.Swap(context.Player, log))
+                        if (!ItemValid || !EntanglementDebugOperations.Swap(context.Player, log, expectedToken: token))
                             return AbilityResult.Failed(AbilityFailure.Rejected);
                         Finished = true;
                         log.LogInfo("[Entanglement] Combo handover committed; native attack input released.");

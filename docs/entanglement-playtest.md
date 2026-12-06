@@ -20,7 +20,7 @@ This deploys the current DLL and translations to the existing Test profile. Do n
 1. Enable DebugMode in the existing configuration. Awaken the Mark if necessary.
 2. Run `rus_debug learn entanglement`, sit, open Trance and assign Entanglement to a slot.
 3. Obtain Iron Sword and Krom. Before pairing, equip each individually and perform a first primary swing (no combo), allowing it to reach the hit event. This can teach the runtime the real clip corresponding to its native attack trigger. No enemy is required.
-4. Unequip and drop both weapons, standing within 5 metres. Activate Entanglement and use the interaction key on the first and then second item. Or, for transaction isolation, aim at each in turn and run `rus_debug entanglement select`. Pick up the paired weapon.
+4. Unequip and drop both weapons, standing within 5 metres. Activate Entanglement and use the interaction key on the first and then second item. Or, for transaction isolation, aim at each in turn and run `rus_debug entanglement select`. The paired weapon should enter the inventory automatically when a normal slot is free. If delivery is unavailable, inspect the first world item and pick it up manually.
 5. Equip it. `rus_debug entanglement inspect` logs both forms, native trigger names and resolved clips. Test normal transformation in both directions. Each must preserve quality and independent durability.
 6. Start the primary attack and activate Entanglement at any point during the active native attack. Expected: independent translucent double, 0.2 s start delay, native hit event, merge after both attacks finish, new weapon equipped. Test both directions. Record a clip and BepInEx log if anything differs.
 7. Test a miss, multiple enemies, an interruption after the phantom strike, repeated activation, death, item switching, and focus loss. No duplicate damage or items; the inactive wear must persist even if merge is cancelled.
@@ -38,3 +38,10 @@ This deploys the current DLL and translations to the existing Test profile. Do n
 ## Held-attack combo handover
 
 Start a primary attack, hold attack continuously, then activate Entanglement. Keep holding until after the form changes. The phantom completes one independent attack while the old weapon continues any number of normal combo swings. Once the phantom finishes, only new native attack starts are deferred until the current swing naturally exits its attack animation and the merge commits. The held input then resumes the native combo with the new weapon, normally starting its first chain attack. Test both directions, especially fast sword -> Krom. No input release, forced attack cancellation, or repeat phantom damage is intended.
+
+## Current milestone (7 December 2026)
+
+- Live tester confirmed pairing, both idle forms, independent phantom attack and held-attack combo handover, including a stationary final phantom pose until a safe equip gap.
+- CI 66 passed; do not treat headless checks as multiplayer tests.
+- Next live regression: automatic delivery with empty/full inventory; save/reload; interrupt after phantom impact but before merge and verify inactive durability; normal and combat handover flash.
+- The world pairing transaction remains solo-only. Before multiplayer: separate world ownership/consumption receipt from owner-local inventory operations; define server-authorized pair transaction and remote cosmetic-only playback, validate disconnect/reconnect and duplicate requests. Do not remove the solo gate until those are implemented.

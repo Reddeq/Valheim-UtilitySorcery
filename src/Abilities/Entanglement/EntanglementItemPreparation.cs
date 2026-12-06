@@ -142,17 +142,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         internal static bool MatchesPairToken(ItemDrop.ItemData carrier, string token) =>
             TryReadPair(carrier, out _) && string.Equals(ReadData(carrier)[EntanglementItemCodec.Key], token, StringComparison.Ordinal);
 
-        internal static bool TryRecordInactiveWear(ItemDrop.ItemData carrier, ItemDrop.ItemData inactive, string token)
+        internal static bool TryRecordInactiveWear(ItemDrop.ItemData carrier, ItemDrop.ItemData inactive,
+            string token, out string updated)
         {
-            if (!TryReadPair(carrier, out var pair) || inactive == null || !inactive.m_dropPrefab
-                || !string.Equals(pair.Inactive.Prefab, inactive.m_dropPrefab.name, StringComparison.Ordinal)
-                || !string.Equals(ReadData(carrier)[EntanglementItemCodec.Key], token, StringComparison.Ordinal)
-                || float.IsNaN(inactive.m_durability) || float.IsInfinity(inactive.m_durability)) return false;
-            pair.Inactive.Durability = Math.Max(0f, inactive.m_durability);
-            if (!EntanglementItemCodec.TryEncode(pair, out var payload)) return false;
+            updated = null;
+            if (!MatchesPairToken(carrier, token) || inactive == null || !inactive.m_dropPrefab
+                || !EntanglementItemCodec.TryUpdateWear(token, carrier.m_dropPrefab.name,
+                    inactive.m_dropPrefab.name, inactive.m_durability, out var payload)) return false;
             var data = new Dictionary<string, string>(ReadData(carrier), StringComparer.Ordinal);
             data[EntanglementItemCodec.Key] = payload;
             CustomData.SetValue(carrier, data);
+            updated = payload;
             return true;
         }
 
