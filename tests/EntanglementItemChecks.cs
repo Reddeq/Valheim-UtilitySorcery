@@ -16,6 +16,11 @@ internal static class EntanglementItemChecks
         check(EntanglementItemPreparation.NativeContractAvailable,
             "Entanglement required ItemData fields match the actual installed game assembly");
 
+        check(EntanglementDebugOperations.InventoryContractAvailable,
+            "Entanglement native inventory list, Changed and unequip contracts exist");
+        check(EntanglementDebugOperations.PeerContractAvailable,
+            "Entanglement solo gate can inspect the native peer collection");
+
         var first = Form("SwordIron", 3, 73.5f);
         var second = Form("THSwordKrom", 2, 19.25f);
         var pair = new EntanglementPair

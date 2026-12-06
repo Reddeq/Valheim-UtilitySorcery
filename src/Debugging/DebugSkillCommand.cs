@@ -43,6 +43,12 @@ namespace ReddeqsUtilitySorcery.Debugging
             // DebugMode is server-synced; local ownership alone is not admin permission.
             if (!service.CanDebug(player)) return;
 
+            if (args.Length == 2 && args[0] == "entanglement")
+            {
+                Abilities.Entanglement.EntanglementDebugOperations.Run(player, args[1], logger);
+                return;
+            }
+
             if (args.Length == 2 && args[0] == "fragments" && long.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out var fragments))
             {
                 logger.LogInfo("[DEBUG] Test fragments granted=" + (upgrades?.GrantDebugFragments(player, fragments) == true));
