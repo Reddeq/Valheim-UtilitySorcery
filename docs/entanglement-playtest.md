@@ -1,0 +1,36 @@
+# Entanglement — local playtest / Сплетение — локальный тест
+
+**Experimental branch, not for production servers.** Back up the character and world. Use a single-player world with no connected peers, empty off-hand, DebugMode enabled and an awakened Mark.
+
+## Install
+
+From the repository on Windows:
+
+```powershell
+git fetch origin
+git switch feature/entanglement
+git pull --ff-only
+pwsh -File .\build-test.ps1
+```
+
+This deploys the current DLL and translations to the existing Test profile. Do not mix it with the production server or release 0.15.5 profile. The CI package is also available on successful branch workflow runs.
+
+## First test
+
+1. Enable DebugMode in the existing configuration. Awaken the Mark if necessary.
+2. Run `rus_debug learn entanglement`, sit, open Trance and assign Entanglement to a slot.
+3. Obtain Iron Sword and Krom. Before pairing, equip each individually and perform a first primary swing (no combo), allowing it to reach the hit event. This can teach the runtime the real clip corresponding to its native attack trigger. No enemy is required.
+4. Unequip and drop both weapons, standing within 5 metres. Activate Entanglement and use the interaction key on the first and then second item. Or, for transaction isolation, aim at each in turn and run `rus_debug entanglement select`. Pick up the paired weapon.
+5. Equip it. `rus_debug entanglement inspect` logs both forms, native trigger names and resolved clips. Test normal transformation in both directions. Each must preserve quality and independent durability.
+6. Start the primary attack and activate Entanglement **before** its first hit. Expected: independent translucent double, 0.2 s start delay, native hit event, merge after both attacks finish, new weapon equipped. Test both directions. Record a clip and BepInEx log if anything differs.
+7. Test a miss, multiple enemies, an interruption after the phantom strike, repeated activation, death, item switching, and focus loss. No duplicate damage or items; the inactive wear must persist even if merge is cancelled.
+8. Save, exit, reload; verify both forms. Equip paired weapon and run `rus_debug entanglement split` with a free normal inventory slot; then test a full inventory (must reject without changes).
+
+## Known limits
+
+- Solo and DebugMode only. No cross-ZDO crash recovery or multiplayer authorization/phantom replication yet.
+- Only simple native horizontal/vertical primary attacks. No off-hand, secondary attacks, unsupported special mechanics or clips with multiple hit events.
+- Clip mapping is deliberately conservative; exact normalized name or unambiguous runtime observation of a first-chain hit. If unresolved, send the log lines beginning `[Entanglement]`, including `Native hit clips` and `Observed native trigger`.
+- Visual rig/attachment placement, hit geometry, shader, speed and animation transitions need client validation. Do not treat successful headless CI as a gameplay test.
+- The debug split writes to normal inventory rows; inventory extensions need separate live compatibility tests.
+- No release, version bump or merge to main before the playtest.

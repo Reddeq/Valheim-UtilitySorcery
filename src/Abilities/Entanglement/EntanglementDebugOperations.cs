@@ -118,6 +118,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         internal static void Run(Player player, string action, ManualLogSource log)
         {
             if (action == "cancel") { ClearSelection(); log.LogInfo("[Entanglement] Selection cancelled."); return; }
+            if (player && player.GetComponent<AbilityController>()?.HasSession == true)
+            { log.LogWarning("[Entanglement] Finish the active ability session before debug operations."); return; }
             if (busy) { log.LogWarning("[Entanglement] An operation is already in progress."); return; }
             busy = true;
             try
@@ -130,7 +132,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                 }
                 if (action == "select") Select(player, log);
                 else if (action == "swap") { ClearSelection(); Swap(player, log); }
-                else log.LogInfo("[Entanglement] Use select twice, swap, or cancel.");
+                else if (action == "split") { ClearSelection(); Split(player, log); }
+                else if (action == "inspect") Inspect(player, log);
+                else log.LogInfo("[Entanglement] Use select twice, swap, split, inspect, or cancel.");
             }
             catch (Exception error)
             {
@@ -271,6 +275,77 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             TryReequip(player, inventory, next, log);
             log.LogInfo("[Entanglement] Active form: " + next.m_dropPrefab.name);
             return true;
+        }
+
+        // Split only into a verified empty normal inventory slot. Both
+        // detached results are prepared before the live list is touched.
+        // Never drop a fallback object when the inventory is full.
+        internal static bool Split(Player player, ManualLogSource log)
+        {
+            if (!Solo(player) || !InventoryContractAvailable) return false;
+            var source = player.RightItem;
+            if (source == null || player.LeftItem != null || player.IsEquipActionQueued(source) || Hidden(player, source)
+                || !EntanglementItemPreparation.TryPrepareSplit(source, ResolvePrefab, AllowedPrefab, out _, out _))
+            { log.LogInfo("[Entanglement] Equip a paired weapon with an empty off-hand."); return false; }
+            var inventory = player.GetInventory();
+            var list = inventory.GetAllItems();
+            var slot = source.m_gridPos;
+            if (!ExactSlot(player, inventory, list, source, slot)
+                || slot.x < 0 || slot.x >= inventory.GetWidth() || slot.y < 0
+                || slot.y >= InventoryLayout.NormalRows(inventory)) return false;
+            var free = InventoryQuickThrowRules.InventoryRecoverySlot(inventory, new Vector2i(-1, -1));
+            if (free.x < 0) { log.LogInfo("[Entanglement] Split needs one free normal inventory slot; no changes made."); return false; }
+
+            Unequip.Invoke(player, new object[] { source, false });
+            if (!Solo(player) || player.IsItemEquiped(source) || source.m_equipped
+                || player.RightItem != null || player.LeftItem != null || Hidden(player, source)
+                || player.IsEquipActionQueued(source) || !ExactSlot(player, inventory, list, source, slot)
+                || free.x >= inventory.GetWidth() || free.y >= InventoryLayout.NormalRows(inventory)
+                || inventory.GetItemAt(free.x, free.y) != null
+                || !EntanglementItemPreparation.TryPrepareSplit(source, ResolvePrefab, AllowedPrefab, out var first, out var second))
+            {
+                TryReequip(player, inventory, source, log);
+                return false;
+            }
+            var index = list.FindIndex(item => ReferenceEquals(item, source));
+            if (index < 0) { TryReequip(player, inventory, source, log); return false; }
+            first.m_gridPos = slot;
+            second.m_gridPos = free;
+            // Allocate capacity before committing. No callbacks between the
+            // two managed list writes; the old pair is no longer present when
+            // inventory observers are notified. Never restore after Changed.
+            try { if (list.Capacity < list.Count + 1) list.Capacity = list.Count + 1; }
+            catch (Exception e) { log.LogError("[Entanglement] Split preparation failed: " + e); TryReequip(player, inventory, source, log); return false; }
+            list[index] = first;
+            list.Add(second);
+            try { Changed.Invoke(inventory, new object[] { true, true }); }
+            catch (Exception error) { log.LogError("[Entanglement] Split committed; inventory notification failed: " + error); }
+            TryReequip(player, inventory, first, log);
+            log.LogInfo("[Entanglement] Split: " + first.m_dropPrefab.name + " + " + second.m_dropPrefab.name);
+            return true;
+        }
+
+        private static void Inspect(Player player, ManualLogSource log)
+        {
+            var item = player.RightItem;
+            if (item == null || !item.m_dropPrefab || item.m_shared == null)
+            { log.LogInfo("[Entanglement] Equip a supported weapon to inspect it."); return; }
+            var visual = player.GetVisual();
+            var animator = visual ? visual.GetComponentInChildren<Animator>(true) : null;
+            void Describe(ItemDrop.ItemData weapon)
+            {
+                var attack = weapon.m_shared.m_attack;
+                var timeline = EntanglementAttackTimeline.Resolve(animator, attack);
+                log.LogInfo("[Entanglement] prefab=" + weapon.m_dropPrefab.name
+                    + "; quality=" + weapon.m_quality + "; wear=" + weapon.m_durability
+                    + "; supported=" + EntanglementNativeMelee.Supported(attack)
+                    + "; trigger=" + (attack == null ? "(none)" : EntanglementAttackTimeline.Trigger(attack))
+                    + "; clip=" + (timeline == null ? "(unresolved)" : timeline.Clip.name));
+            }
+            Describe(item);
+            if (EntanglementItemPreparation.TryPrepareInactive(item, ResolvePrefab, AllowedPrefab, out var inactive, out _))
+                Describe(inactive);
+            EntanglementAttackTimeline.LogCandidates(animator, log);
         }
 
         private static void TryReequip(Player player, Inventory inventory, ItemDrop.ItemData item, ManualLogSource log)

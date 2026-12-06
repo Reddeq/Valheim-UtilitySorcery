@@ -24,6 +24,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
         private static void Prefix(Attack __instance, Humanoid ___m_character, ItemDrop.ItemData ___m_weapon, out AttackState __state)
         {
             __state = default;
+            if (Entanglement.EntanglementNativeMelee.IsPhantom(__instance)) return;
             if (!(___m_character is Player player) || !PlayerAuthority.IsLocalOwner(player) || player.IsDead()
                 || !OffensiveShiftRules.Melee(__instance.m_attackType, ___m_weapon?.m_shared?.m_skillType ?? global::Skills.SkillType.None)) return;
             OffensiveShiftAttackFollow.AlignAtHit(__instance, player);

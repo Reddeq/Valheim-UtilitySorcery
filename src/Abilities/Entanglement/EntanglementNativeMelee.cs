@@ -33,6 +33,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         private static Transform origin;
         internal static EntanglementNativeMelee Current { get; private set; }
         internal bool Ready => harmony != null;
+        internal static bool IsPhantom(Attack attack) => attack != null && ReferenceEquals(attack, executing);
         internal static bool NativeContractAvailable => CharacterField?.FieldType == typeof(Humanoid)
             && WeaponField?.FieldType == typeof(ItemDrop.ItemData) && ChainField?.FieldType == typeof(int)
             && Melee?.ReturnType == typeof(void) && Direction?.ReturnType == typeof(void)

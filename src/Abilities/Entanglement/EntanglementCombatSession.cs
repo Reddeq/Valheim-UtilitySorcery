@@ -16,6 +16,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         private const float Delay = .2f, MergeSeconds = .12f, MaxSeconds = 12f;
         private static readonly BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly FieldInfo CurrentAttack = typeof(Humanoid).GetField("m_currentAttack", Flags);
+        private static readonly FieldInfo Chain = typeof(Attack).GetField("m_currentAttackCainLevel", Flags);
+        private static readonly FieldInfo Character = typeof(Attack).GetField("m_character", Flags);
         private static readonly FieldInfo Secondary = typeof(Humanoid).GetField("m_currentAttackIsSecondary", Flags);
         private static readonly FieldInfo Weapon = typeof(Attack).GetField("m_weapon", Flags);
         private static readonly FieldInfo Aborted = typeof(Attack).GetField("m_abortAttack", Flags);
@@ -45,7 +47,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         internal static bool ContractAvailable => CurrentAttack?.FieldType == typeof(Attack)
             && Secondary?.FieldType == typeof(bool) && Weapon?.FieldType == typeof(ItemDrop.ItemData)
             && Aborted?.FieldType == typeof(bool) && Done?.FieldType == typeof(bool)
-            && Hand?.FieldType == typeof(Transform);
+            && Hand?.FieldType == typeof(Transform) && Chain?.FieldType == typeof(int) && Character?.FieldType == typeof(Humanoid);
 
         internal static void Install(ManualLogSource log)
         {
@@ -62,9 +64,21 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         }
         internal static void Uninstall()
         {
-            hooks?.UnpatchSelf(); hooks = null;
+            hooks?.UnpatchSelf(); hooks = null; EntanglementAttackTimeline.ClearObservations();
         }
-        private static void MarkHit(Attack __instance) => Receipts.GetValue(__instance, _ => new Receipt()).Hit = true;
+        private static void MarkHit(Attack __instance)
+        {
+            if (!(Character.GetValue(__instance) is Player player) || !PlayerAuthority.IsLocalOwner(player)) return;
+            Receipts.GetValue(__instance, _ => new Receipt()).Hit = true;
+            if (!ReferenceEquals(Active(player), __instance) || (bool)Secondary.GetValue(player)) return;
+            try
+            {
+                var visual = player.GetVisual();
+                var animator = visual ? visual.GetComponentInChildren<Animator>(true) : null;
+                EntanglementAttackTimeline.Observe(animator, __instance, (int)Chain.GetValue(__instance), AbilityEffectEvents.Log);
+            }
+            catch (Exception e) { AbilityEffectEvents.Log?.LogDebug("[Entanglement] Clip observation skipped: " + e.Message); }
+        }
         private static Attack Active(Player player) => CurrentAttack?.GetValue(player) as Attack;
         internal static bool CanContinue(Player player) => EntanglementDebugOperations.Solo(player, allowAttack: true)
             && AbilityInputState.CanInteract(player) && !player.InDodge();

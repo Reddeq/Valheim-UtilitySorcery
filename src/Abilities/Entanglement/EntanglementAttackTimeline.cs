@@ -18,6 +18,68 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         private EntanglementAttackTimeline(AnimationClip clip, float hit, AnimationEvent[] speeds)
         { Clip = clip; HitAt = hit; this.speeds = speeds; }
 
+        private static RuntimeAnimatorController observedController;
+        private static readonly Dictionary<string, AnimationClip> observed = new Dictionary<string, AnimationClip>(StringComparer.Ordinal);
+        private static readonly HashSet<string> ambiguous = new HashSet<string>(StringComparer.Ordinal);
+
+        // Learn from actual first-chain native hits, not from a guessed clip
+        // suffix. This also handles controllers whose trigger and clip names
+        // differ. One controller's observations never apply to another.
+        internal static void Observe(Animator animator, Attack attack, int chain, BepInEx.Logging.ManualLogSource log)
+        {
+            if (!animator || !animator.runtimeAnimatorController || !EntanglementNativeMelee.Supported(attack)
+                || chain != 0 || attack.m_attackRandomAnimations > 1) return;
+            ResetController(animator.runtimeAnimatorController);
+            var key = Trigger(attack);
+            if (string.IsNullOrEmpty(key) || ambiguous.Contains(key) || observed.Count >= 128 && !observed.ContainsKey(key)) return;
+            var candidates = new HashSet<AnimationClip>();
+            for (int layer = 0; layer < animator.layerCount; layer++)
+            {
+                if (layer > 0 && animator.GetLayerWeight(layer) < .6f) continue;
+                Collect(animator.GetCurrentAnimatorClipInfo(layer), animator.GetCurrentAnimatorStateInfo(layer), candidates);
+                if (animator.IsInTransition(layer))
+                    Collect(animator.GetNextAnimatorClipInfo(layer), animator.GetNextAnimatorStateInfo(layer), candidates);
+            }
+            if (candidates.Count != 1) return;
+            var candidate = candidates.First();
+            if (observed.TryGetValue(key, out var previous))
+            {
+                if (previous != candidate)
+                {
+                    observed.Remove(key);
+                    if (ambiguous.Count < 128) ambiguous.Add(key);
+                    log?.LogWarning("[Entanglement] Conflicting native clip observations for " + key);
+                }
+                return;
+            }
+            observed.Add(key, candidate);
+            log?.LogInfo("[Entanglement] Observed native trigger " + key + " => " + candidate.name);
+        }
+
+        private static void Collect(AnimatorClipInfo[] clips, AnimatorStateInfo state, HashSet<AnimationClip> candidates)
+        {
+            foreach (var info in clips)
+            {
+                var clip = info.clip;
+                if (!clip || clip.legacy || clip.isLooping || info.weight < .6f) continue;
+                var hits = clip.events.Where(e => IsHit(e.functionName)).ToArray();
+                if (hits.Length == 1 && Math.Abs(state.normalizedTime * clip.length - hits[0].time) <= .12f)
+                    candidates.Add(clip);
+            }
+        }
+
+        private static void ResetController(RuntimeAnimatorController controller)
+        {
+            if (observedController == controller) return;
+            observedController = controller;
+            observed.Clear(); ambiguous.Clear();
+        }
+
+        internal static void ClearObservations()
+        {
+            observedController = null; observed.Clear(); ambiguous.Clear();
+        }
+
         internal static string Trigger(Attack attack) => attack.m_attackChainLevels > 1 || attack.m_attackRandomAnimations > 1
             ? attack.m_attackAnimation + "0" : attack.m_attackAnimation;
 
@@ -29,12 +91,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         internal static EntanglementAttackTimeline Resolve(Animator animator, Attack attack)
         {
             if (!animator || !animator.runtimeAnimatorController || !EntanglementNativeMelee.Supported(attack)) return null;
-            var trigger = Normalize(Trigger(attack));
-            if (trigger.Length == 0) return null;
+            ResetController(animator.runtimeAnimatorController);
+            var key = Trigger(attack);
+            var trigger = Normalize(key);
+            if (trigger.Length == 0 || ambiguous.Contains(key)) return null;
             var clips = animator.runtimeAnimatorController.animationClips.Where(c => c && !c.legacy && !c.isLooping
                 && Normalize(c.name) == trigger).Distinct().ToArray();
-            if (clips.Length != 1) return null;
-            var clip = clips[0];
+            AnimationClip clip;
+            if (!observed.TryGetValue(key, out clip) || !clip)
+            {
+                if (clips.Length != 1) return null;
+                clip = clips[0];
+            }
             var events = clip.events.OrderBy(e => e.time).ToArray();
             var hits = events.Where(e => IsHit(e.functionName)).ToArray();
             // The one-strike receipt cannot represent a multi-event combo.
