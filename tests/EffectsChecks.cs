@@ -124,6 +124,16 @@ internal static class EffectsChecks
             && !PlayerVisualCollector.IsEffectShaderName("Standard")
             && !PlayerVisualCollector.IsEffectShaderName(null),
             "Shift visuals: exclude effect shaders without discarding ordinary armor materials");
+        check(PlayerVisualCollector.AcceptSourceBounds(true, float.PositiveInfinity)
+            && !PlayerVisualCollector.AcceptSourceBounds(false, float.PositiveInfinity)
+            && PlayerVisualCollector.AcceptSourceBounds(false, 0f),
+            "Shift visuals: actor-rigged garments are not rejected by stale culling bounds");
+        var actorCenter = Vector3.up;
+        check(ShiftPoseBaker.ValidEquipmentPose(new Bounds(new Vector3(0f, .4f, 0f), new Vector3(.8f, 1.2f, .4f)), actorCenter)
+            && ShiftPoseBaker.ValidEquipmentPose(new Bounds(new Vector3(0f, 1.1f, -.3f), new Vector3(1.2f, 1.6f, .4f)), actorCenter)
+            && !ShiftPoseBaker.ValidEquipmentPose(new Bounds(Vector3.one * 100f, Vector3.one), actorCenter)
+            && !ShiftPoseBaker.ValidEquipmentPose(new Bounds(actorCenter, Vector3.one * 20f), actorCenter),
+            "Shift visuals: partial leg and cape poses are accepted, remote or huge poses are rejected");
         using var mod = AssemblyDefinition.ReadAssembly(typeof(SpectralShiftVfx).Assembly.Location);
         bool Calls(Type type, string method, string target, string declaring = null) =>
             mod.MainModule.GetType(type.FullName).Methods.Single(m => m.Name == method)
@@ -138,7 +148,9 @@ internal static class EffectsChecks
             && Calls(typeof(PlayerVisualCollector), "Collect", "GetLODs")
             && Calls(typeof(PlayerVisualCollector), "Collect", "OwnedVisual")
             && Calls(typeof(PlayerVisualCollector), "Collect", "SourceMesh")
-            && Calls(typeof(PlayerVisualCollector), "Collect", "IsEffect"),
+            && Calls(typeof(PlayerVisualCollector), "Collect", "IsEffect")
+            && Calls(typeof(PlayerVisualCollector), "Collect", "AcceptSourceBounds")
+            && Calls(typeof(PlayerVisualCollector), "Collect", "FirstVisibleLod"),
             "Shift visuals: nested geometry, LODs, ownership and effect exclusions are wired into the live collector");
         check(Calls(typeof(SpectralShiftVfx), "LateUpdate", "Visible", collector),
             "Shift visuals: moving shells follow the source visibility");

@@ -56,7 +56,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 if (source is SkinnedMeshRenderer skin && skin.sharedMesh)
                 {
                     var mesh = new Mesh();
-                    if (!OdinSpectralPresence.BakeSkinPose(skin, mesh, actor, vertices, normals, tangents, out _, out _))
+                    if (!ShiftPoseBaker.Bake(skin, mesh, actor, source == body, vertices, normals, tangents))
                     { Release(mesh); return false; }
                     mesh.colors32 = null; // Skin shaders can use vertex alpha for data rather than visibility.
                     baked.Add(mesh);

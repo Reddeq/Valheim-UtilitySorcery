@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Include nested visible equipment geometry in spectral Shift departure echoes, arrival contours, stationary flickers, Offensive Shift targeting phantoms and motion trails. Share one player visual collector with LOD, ownership and effect filtering; original equipment materials are unchanged.
+- Fix missing rigged leg armor and capes in Shift phantoms by validating the baked equipment pose instead of rejecting padded culling bounds. Use the first available mesh LOD and add bounded per-mesh diagnostic messages.
 
 ## 0.15.5 — Anomaly Interaction & Pause Fixes
 

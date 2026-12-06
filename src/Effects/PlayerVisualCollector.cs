@@ -19,6 +19,17 @@ namespace ReddeqsUtilitySorcery.Effects
             "m_leftItemInstance", "m_rightItemInstance", "m_leftBackItemInstance", "m_rightBackItemInstance"
         }, name => typeof(VisEquipment).GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic));
 
+        private static readonly HashSet<string> Diagnostics = new HashSet<string>();
+
+        // Bounded per mesh/reason diagnostics, not one message per phantom refresh.
+        internal static void Report(Renderer source, string reason)
+        {
+            if (!source || Diagnostics.Count >= 128) return;
+            var mesh = SourceMesh(source);
+            string key = source.name + "/" + (mesh ? mesh.name : "no mesh") + ": " + reason;
+            if (Diagnostics.Add(key)) AbilityEffectEvents.Log?.LogInfo("[ShiftVisual] " + key);
+        }
+
         internal static bool Visible(Renderer source) => source && source.enabled
             && !source.forceRenderingOff && source.gameObject.activeInHierarchy;
 
@@ -63,6 +74,28 @@ namespace ReddeqsUtilitySorcery.Effects
             return false;
         }
 
+        private static int FirstVisibleLod(LOD[] lods)
+        {
+            for (int i = 0; i < lods.Length; i++)
+                foreach (var renderer in lods[i].renderers)
+                    if (Visible(renderer) && SourceMesh(renderer)) return i;
+            return -1;
+        }
+
+        private static bool UsesActorRig(SkinnedMeshRenderer skin, Transform actor)
+        {
+            if (skin.rootBone && skin.rootBone.IsChildOf(actor)) return true;
+            foreach (var bone in skin.bones)
+                if (bone && bone.IsChildOf(actor)) return true;
+            return false;
+        }
+
+        // Culling bounds on armor/cloth may be padded, in root-bone space, or
+        // stale until its first render. Never use them to reject a rigged
+        // garment: validate the actual baked vertices instead.
+        internal static bool AcceptSourceBounds(bool rigged, float score)
+            => rigged || (!float.IsNaN(score) && !float.IsInfinity(score));
+
         internal static void Collect(Player player, VisEquipment gear, SkinnedMeshRenderer body, List<Renderer> output)
         {
             output.Clear();
@@ -102,10 +135,13 @@ namespace ReddeqsUtilitySorcery.Effects
                     if (!group || !groups.Add(group)) continue;
                     var lods = group.GetLODs();
                     if (lods.Length == 0) continue;
-                    var first = new HashSet<Renderer>(lods[0].renderers);
-                    for (int i = 1; i < lods.Length; i++)
-                        foreach (var renderer in lods[i].renderers)
-                            if (renderer && !first.Contains(renderer)) lower.Add(renderer);
+                    int selected = FirstVisibleLod(lods);
+                    if (selected < 0) continue;
+                    var first = new HashSet<Renderer>(lods[selected].renderers);
+                    for (int i = 0; i < lods.Length; i++)
+                        if (i != selected)
+                            foreach (var renderer in lods[i].renderers)
+                                if (renderer && !first.Contains(renderer)) lower.Add(renderer);
                 }
 
             // Body first; retain the existing failure behavior if its pose
@@ -115,13 +151,20 @@ namespace ReddeqsUtilitySorcery.Effects
             foreach (var root in roots)
                 foreach (var source in root.GetComponentsInChildren<Renderer>(false))
                 {
-                    if (!Visible(source) || lower.Contains(source) || seen.Contains(source)
+                    if (!Visible(source) || seen.Contains(source)
                         || !OwnedVisual(root, source.transform, mark)) continue;
                     var mesh = SourceMesh(source);
-                    if (!mesh || mesh.vertexCount == 0 || mesh.subMeshCount == 0 || IsEffect(source)) continue;
-                    if (float.IsInfinity(OdinSpectralPresence.PoseScore(source.bounds, source.bounds,
-                        player.transform.position + Vector3.up))) continue;
-                    if (seen.Add(source)) output.Add(source);
+                    if (!mesh || mesh.vertexCount == 0 || mesh.subMeshCount == 0) continue;
+                    if (lower.Contains(source)) { Report(source, "excluded lower LOD"); continue; }
+                    bool rigged = source is SkinnedMeshRenderer skin && UsesActorRig(skin, player.transform);
+                    // An actual actor-bound skinned garment is stronger evidence
+                    // of equipment than the original material's shader name.
+                    // Our own shell is excluded structurally in OwnedVisual.
+                    if (!rigged && IsEffect(source)) { Report(source, "excluded effect material"); continue; }
+                    float score = rigged ? 0f : OdinSpectralPresence.PoseScore(source.bounds, source.bounds,
+                        player.transform.position + Vector3.up);
+                    if (!AcceptSourceBounds(rigged, score)) { Report(source, "excluded source bounds"); continue; }
+                    if (seen.Add(source)) { output.Add(source); Report(source, "collected"); }
                 }
         }
     }

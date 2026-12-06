@@ -48,7 +48,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     if (source is SkinnedMeshRenderer skin && skin.sharedMesh)
                     {
                         mesh = new Mesh(); fx.baked.Add(mesh);
-                        if (!OdinSpectralPresence.BakeSkinPose(skin, mesh, actor, vertices, normals, tangents, out _, out _))
+                        if (!ShiftPoseBaker.Bake(skin, mesh, actor, source == body, vertices, normals, tangents))
                         {
                             fx.baked.Remove(mesh); Release(mesh);
                             if (source == body) return false;
@@ -113,7 +113,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     if (source is SkinnedMeshRenderer skin && skin.sharedMesh)
                     {
                         mesh = new Mesh(); baked.Add(mesh);
-                        if (!OdinSpectralPresence.BakeSkinPose(skin, mesh, actor, vertices, normals, tangents, out _, out _))
+                        if (!ShiftPoseBaker.Bake(skin, mesh, actor, source == body, vertices, normals, tangents))
                     { baked.Remove(mesh); Release(mesh); return false; }
                         mesh.colors32 = null; basis = actor;
                     }
@@ -212,9 +212,14 @@ namespace ReddeqsUtilitySorcery.Effects
             {
                 part.shell.enabled = PlayerVisualCollector.Visible(part.source);
                 if (part.shell.enabled && part.source is SkinnedMeshRenderer sourceSkin
-                    && part.shell is SkinnedMeshRenderer shellSkin && sourceSkin.sharedMesh == shellSkin.sharedMesh)
+                    && part.shell is SkinnedMeshRenderer shellSkin)
+                {
+                    // Cloth/modded outfits can replace the display mesh.
+                    if (!sourceSkin.sharedMesh || sourceSkin.sharedMesh != shellSkin.sharedMesh)
+                    { part.shell.enabled = false; continue; }
                     for (int i = 0; i < sourceSkin.sharedMesh.blendShapeCount; i++)
                         shellSkin.SetBlendShapeWeight(i, sourceSkin.GetBlendShapeWeight(i));
+                }
             }
         }
         private static void Release(Object owned)
