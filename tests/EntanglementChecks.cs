@@ -31,25 +31,27 @@ internal static class EntanglementChecks
         check(EntanglementAttackTimeline.IsHit("Hit") && EntanglementAttackTimeline.IsHit("OnAttackTrigger")
             && !EntanglementAttackTimeline.IsHit("TrailOn"), "Entanglement uses native damage animation events, not trail events");
         check(EntanglementAttackTimeline.Normalize("Sword_Swing 0") == "swordswing0", "Entanglement normalizes exact clip identity without fuzzy matching");
-        check(EntanglementCombatSession.WithinWindow(false, 0f, false)
-            && EntanglementCombatSession.WithinWindow(true, .1f, false)
-            && !EntanglementCombatSession.WithinWindow(true, .21f, false)
-            && !EntanglementCombatSession.WithinWindow(false, 0f, true),
-            "Entanglement accepts brief post-hit window but never late recovery or duplicate swing");
+        check(EntanglementCombatSession.WithinWindow(false)
+            && !EntanglementCombatSession.WithinWindow(true),
+            "Entanglement accepts the whole live native attack but never a consumed swing");
         check(EntanglementAttackTimeline.VerifiedClipName("swing_longsword0") == "Attack1"
             && EntanglementAttackTimeline.VerifiedClipName("greatsword0") == "Greatsword BaseAttack (1)"
             && EntanglementAttackTimeline.VerifiedClipName("unknown0") == null,
             "Entanglement resolves the exact live-verified sword clips without arbitrary fuzzy matches");
         var ordinary = (Attack)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Attack));
         ordinary.m_attackType = Attack.AttackType.Horizontal;
-        ordinary.m_selfDamage = -1;
-        ordinary.m_harvest = true;
-        check(EntanglementNativeMelee.Supported(ordinary), "Entanglement accepts nonpositive native self-damage and ordinary crop harvest");
         ordinary.m_selfDamage = 1;
-        check(EntanglementNativeMelee.UnsupportedReason(ordinary) == "m_selfDamage=1", "Entanglement rejects positive native self damage explicitly");
-        ordinary.m_selfDamage = 0;
+        ordinary.m_harvest = true;
+        ordinary.m_snowShovel = true;
+        ordinary.m_consumeItem = true;
         ordinary.m_attach = true;
-        check(EntanglementNativeMelee.UnsupportedReason(ordinary) == "m_attach", "Entanglement continues rejecting attacks which attach the player");
+        check(EntanglementNativeMelee.Supported(ordinary), "Entanglement does not reject native melee attacks because of gameplay flags");
+        var detached = ordinary.Clone();
+        EntanglementNativeMelee.IsolateActorSideEffects(detached);
+        check(ordinary.m_attach && !detached.m_attach && detached.m_snowShovel && detached.m_harvest,
+            "Entanglement isolates only actor attachment on the detached attack and preserves native template flags");
+        ordinary.m_attackType = Attack.AttackType.Projectile;
+        check(!EntanglementNativeMelee.Supported(ordinary), "Entanglement distinguishes unimplemented attack backend from gameplay restrictions");
         var strike = new EntanglementNativeMelee.Strike();
         check(strike.TryClaim() && strike.Claimed && !strike.TryClaim(), "Entanglement native strike is claimed before execution and cannot be retried");
         var state = new EntanglementTransformState();

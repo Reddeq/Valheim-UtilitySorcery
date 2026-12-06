@@ -14,7 +14,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
     internal sealed class EntanglementCombatSession : IAbilitySession
     {
         private const float Delay = .2f, MergeSeconds = .12f, MaxSeconds = 12f;
-        internal const float PostHitWindow = .2f;
         private static readonly BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly FieldInfo CurrentAttack = typeof(Humanoid).GetField("m_currentAttack", Flags);
         private static readonly FieldInfo Chain = typeof(Attack).GetField("m_currentAttackCainLevel", Flags);
@@ -95,8 +94,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             return visual ? visual.GetComponentInChildren<Animator>(true) : null;
         }
 
-        internal static bool WithinWindow(bool hit, float sinceHit, bool consumed) =>
-            !consumed && (!hit || sinceHit >= 0f && sinceHit <= PostHitWindow);
+        internal static bool WithinWindow(bool consumed) => !consumed;
 
         internal static string Rejection(Player player)
         {
@@ -107,16 +105,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             if (player.LeftItem != null) return "off-hand occupied";
             var attack = Active(player);
             if (attack == null) return "no current native attack";
-            if ((bool)Secondary.GetValue(player)) return "secondary attack";
             if ((bool)Aborted.GetValue(attack)) return "native attack aborted";
             if ((bool)Done.GetValue(attack)) return "native attack finished";
             if (!ReferenceEquals(Weapon.GetValue(attack), player.RightItem)) return "native weapon differs from equipped item";
-            // The first attack is executed by Valheim itself, not our adapter.
-            // Only the detached second attack requires the strict side-effect filter.
-            if (!EntanglementNativeMelee.MeleeType(attack)) return "first attack is not a supported melee type";
+            // The real player executes their attack normally. Permit any
+            // ongoing native attack, including recovery and secondary swings.
             var receipt = Receipts.GetValue(attack, _ => new Receipt());
-            if (!WithinWindow(receipt.Hit, Time.time - receipt.FirstHitTime, receipt.Consumed))
-                return receipt.Consumed ? "this swing was already used" : "post-hit activation window expired";
+            if (!WithinWindow(receipt.Consumed)) return "this swing was already used";
             return null;
         }
 

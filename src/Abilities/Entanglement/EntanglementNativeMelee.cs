@@ -106,32 +106,24 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             && (attack.m_attackType == Attack.AttackType.Horizontal || attack.m_attackType == Attack.AttackType.Vertical);
 
         internal static bool Supported(Attack attack) => UnsupportedReason(attack) == null;
+        // Prototype policy: native melee geometry is the only capability gate.
+        // Attack flags describe vanilla mechanics, not Entanglement eligibility.
+        // Start, Update and OnAttackTrigger are not invoked on the real player,
+        // so their stamina, self damage, reload and consume-item paths do not run.
         internal static string UnsupportedReason(Attack attack)
         {
             if (attack == null) return "missing attack";
-            if (!MeleeType(attack)) return "attack type " + attack.m_attackType;
-            // Ordinary swords may have the native crop-harvest flag enabled.
-            // DoMeleeAttack itself handles that flag using the scoped origin.
-            // Self damage is applied by OnAttackTrigger only when strictly
-            // positive (native IL ble against zero); -1 is not a self-hit.
-            if (attack.m_consumeItem) return "m_consumeItem";
-            if (attack.m_loopingAttack) return "m_loopingAttack";
-            if (attack.m_attach) return "m_attach";
-            if (attack.m_requiresReload) return "m_requiresReload";
-            if (attack.m_bowDraw) return "m_bowDraw";
-            if (attack.m_toggleFlying) return "m_toggleFlying";
-            if (attack.m_snowShovel) return "m_snowShovel";
-            if (attack.m_pickaxeSpecial) return "m_pickaxeSpecial";
-            if (attack.m_attackKillsSelf) return "m_attackKillsSelf";
-            if (attack.m_selfDamage > 0) return "m_selfDamage=" + attack.m_selfDamage;
-            if (attack.m_spawnOnHit) return "m_spawnOnHit=" + attack.m_spawnOnHit.name;
-            if (attack.m_spawnOnTrigger) return "m_spawnOnTrigger=" + attack.m_spawnOnTrigger.name;
-            if (attack.m_attackProjectile) return "m_attackProjectile=" + attack.m_attackProjectile.name;
-            if (attack.m_attackHealth > 0f || attack.m_attackHealthPercentage > 0f
-                || attack.m_attackEitr > 0f || attack.m_attackUseAdrenaline > 0f)
-                return "non-stamina resource cost: health=" + attack.m_attackHealth + "; healthPct=" + attack.m_attackHealthPercentage
-                    + "; eitr=" + attack.m_attackEitr + "; adrenaline=" + attack.m_attackUseAdrenaline;
+            if (!MeleeType(attack)) return "native backend not implemented for " + attack.m_attackType;
             return null;
+        }
+
+        // DoMeleeAttack may attach its Humanoid to a hit target. The detached
+        // clone uses the real player for attribution, not an actual character
+        // double, so suppress only this direct movement/attachment side effect.
+        // Never mutate the shared attack template.
+        internal static void IsolateActorSideEffects(Attack attack)
+        {
+            attack.m_attach = false;
         }
 
         // A receipt belongs to one native attack clone. Claim BEFORE entering
@@ -159,6 +151,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             if (!Supported(template)) return false;
             var attack = template.Clone();
             if (attack == null || ReferenceEquals(attack, template)) return false;
+            IsolateActorSideEffects(attack);
             CharacterField.SetValue(attack, player);
             WeaponField.SetValue(attack, inactive);
             ChainField.SetValue(attack, 0);

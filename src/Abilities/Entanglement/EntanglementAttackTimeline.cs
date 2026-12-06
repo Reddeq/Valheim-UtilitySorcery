@@ -122,9 +122,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             var hits = events.Where(e => IsHit(e.functionName)).ToArray();
             // The one-strike receipt cannot represent a multi-event combo.
             if (hits.Length != 1 || hits[0].time < 0 || hits[0].time >= clip.length) return null;
-            var speeds = events.Where(e => e.functionName == "Speed").ToArray();
-            if (speeds.Any(e => e.floatParameter <= 0f || float.IsNaN(e.floatParameter)
-                || float.IsInfinity(e.floatParameter))) return null;
+            // Ignore nonpositive/nonfinite speed commands in the detached
+            // prototype rather than rejecting an otherwise valid melee clip.
+            // The visual timeline must keep progressing to its native hit.
+            var speeds = events.Where(e => e.functionName == "Speed" && e.floatParameter > 0f
+                && !float.IsNaN(e.floatParameter) && !float.IsInfinity(e.floatParameter)).ToArray();
             return new EntanglementAttackTimeline(clip, hits[0].time, speeds);
         }
 
