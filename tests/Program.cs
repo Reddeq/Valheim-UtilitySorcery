@@ -29,8 +29,10 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--entanglement-native")
+        { EntanglementNativeAttackProbe.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--entanglement")
-        { EntanglementChecks.Run(Check); EntanglementItemChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        { EntanglementChecks.Run(Check); EntanglementItemChecks.Run(Check); EntanglementNativeAttackProbe.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--creature-dump")
         { CreatureDumpChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--contextual-mark")
@@ -118,7 +120,7 @@ internal static class Program
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
-        EntanglementChecks.Run(Check); EntanglementItemChecks.Run(Check);
+        EntanglementChecks.Run(Check); EntanglementItemChecks.Run(Check); EntanglementNativeAttackProbe.Run(Check);
         GamepadAbilityChecks.Run(Check);
         ConcentrationChecks.Run(Check);
         ZeroLevelProgressionChecks.Run(Check);

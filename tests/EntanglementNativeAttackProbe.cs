@@ -1,0 +1,47 @@
+using System;
+using System.Linq;
+using Mono.Cecil;
+
+internal static class EntanglementNativeAttackProbe
+{
+    // Diagnostic only. Read the actual installed game assembly, not API stubs.
+    // The resulting CI log is the evidence for designing a detached Attack
+    // execution adapter. Do not initialize a Unity character in FrameworkChecks.
+    internal static void Run(Action<bool, string> check)
+    {
+        using var module = ModuleDefinition.ReadModule(typeof(Attack).Assembly.Location);
+        var attack = module.GetType(typeof(Attack).FullName);
+        var humanoid = module.GetType(typeof(Humanoid).FullName);
+        var visual = module.GetType(typeof(VisEquipment).FullName);
+        check(attack != null && humanoid != null && visual != null, "Entanglement native attack and visual metadata can be inspected");
+        foreach (var name in new[] { "Start", "Update", "OnAttackTrigger", "DoMeleeAttack", "DoAreaAttack", "Stop" })
+            check(attack.Methods.Any(m => m.Name == name && m.HasBody),
+                "Entanglement actual native Attack." + name + " implementation is available");
+        Dump(attack, "Start", "Update", "OnAttackTrigger", "DoMeleeAttack", "DoAreaAttack", "Stop", "Clone",
+            "GetAttackOrigin", "GetAttackDir", "UseAmmo", "HaveAmmo", "OnTrailStart");
+        Dump(humanoid, "StartAttack", "UpdateAttack", "OnAttackTrigger", "IsInAttack", "InAttack", "EquipItem", "UnequipItem");
+        Dump(visual, "SetRightItem", "SetLeftItem", "AttachItem", "UpdateEquipmentVisuals");
+    }
+
+    private static void Dump(TypeDefinition type, params string[] names)
+    {
+        Console.WriteLine("[Entanglement/native] TYPE " + type.FullName);
+        foreach (var field in type.Fields.Where(f => !f.IsStatic
+            && (type.Name == "Attack" || f.Name.IndexOf("attack", StringComparison.OrdinalIgnoreCase) >= 0
+                || f.Name.IndexOf("right", StringComparison.OrdinalIgnoreCase) >= 0
+                || f.Name.IndexOf("anim", StringComparison.OrdinalIgnoreCase) >= 0)))
+            Console.WriteLine("[Entanglement/native] FIELD " + field.FullName);
+        foreach (var method in type.Methods.Where(m => names.Contains(m.Name) && m.HasBody))
+        {
+            Console.WriteLine("[Entanglement/native] METHOD " + method.FullName);
+            // Full IL for the entry/trigger methods shows control flow, resource
+            // consumption and when native hit detection is called. For the long
+            // damage routines retain the ordered calls and field accesses.
+            var full = type.Name == "Attack" && (method.Name == "Start" || method.Name == "Update"
+                || method.Name == "OnAttackTrigger" || method.Name == "Stop");
+            foreach (var instruction in method.Body.Instructions)
+                if (full || instruction.Operand is MethodReference || instruction.Operand is FieldReference)
+                    Console.WriteLine("[Entanglement/native] " + instruction);
+        }
+    }
+}
