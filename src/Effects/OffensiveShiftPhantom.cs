@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Reflection;
 using ReddeqsUtilitySorcery.Progression;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -14,12 +13,6 @@ namespace ReddeqsUtilitySorcery.Effects
         private const float Opacity = .4f;
         private const float RefreshInterval = .5f;
         private static readonly HashSet<OffensiveShiftPhantom> Active = new HashSet<OffensiveShiftPhantom>();
-        // Read only the native equipped instances; never walk the player's skeleton.
-        private static readonly FieldInfo[] Slots = System.Array.ConvertAll(new[] {
-            "m_helmetItemInstance", "m_hairItemInstance", "m_beardItemInstance", "m_chestItemInstances",
-            "m_legItemInstances", "m_shoulderItemInstances", "m_utilityItemInstances", "m_trinketItemInstances",
-            "m_leftItemInstance", "m_rightItemInstance", "m_leftBackItemInstance", "m_rightBackItemInstance"
-        }, name => typeof(VisEquipment).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic));
         private readonly List<Mesh> baked = new List<Mesh>();
         private Player owner;
         private Material tint;
@@ -79,25 +72,10 @@ namespace ReddeqsUtilitySorcery.Effects
                 else return false;
                 return true;
             }
-            if (!Capture(body)) return;
-            var seen = new HashSet<Renderer> { body };
-            void AddGear(GameObject item)
-            {
-                if (!item || !item.activeInHierarchy) return;
-                // Prefer the authored first LOD; otherwise the slot's own root mesh only.
-                var lod = item.GetComponent<LODGroup>();
-                var levels = lod ? lod.GetLODs() : null;
-                var sources = levels != null && levels.Length > 0 ? levels[0].renderers : item.GetComponents<Renderer>();
-                foreach (var source in sources)
-                    if (source && source.enabled && !source.forceRenderingOff && source.gameObject.activeInHierarchy
-                        && source.transform.IsChildOf(item.transform) && seen.Add(source)) Capture(source);
-            }
-            foreach (var slot in Slots)
-            {
-                var value = slot?.GetValue(gear);
-                if (value is GameObject one) AddGear(one);
-                else if (value is List<GameObject> many) foreach (var item in many) AddGear(item);
-            }
+            var sources = new List<Renderer>();
+            PlayerVisualCollector.Collect(owner, gear, body, sources);
+            if (sources.Count == 0 || !Capture(sources[0])) return;
+            for (int i = 1; i < sources.Count; i++) Capture(sources[i]);
             built = true;
             lastBake = Time.unscaledTime;
         }

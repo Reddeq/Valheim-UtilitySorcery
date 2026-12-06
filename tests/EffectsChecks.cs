@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using Mono.Cecil;
 using ReddeqsUtilitySorcery.Effects;
 using UnityEngine;
 
@@ -113,8 +115,38 @@ internal static class EffectsChecks
             "Rune braid: animated interior winds while endpoints stay fixed");
     }
 
+    private static void CheckShiftVisualCollector(Action<bool, string> check)
+    {
+        check(PlayerVisualCollector.IsEffectShaderName("Particles/Standard Unlit")
+            && PlayerVisualCollector.IsEffectShaderName("Custom/Trail")
+            && PlayerVisualCollector.IsEffectShaderName("Custom/Additive")
+            && !PlayerVisualCollector.IsEffectShaderName("Custom/Armor")
+            && !PlayerVisualCollector.IsEffectShaderName("Standard")
+            && !PlayerVisualCollector.IsEffectShaderName(null),
+            "Shift visuals: exclude effect shaders without discarding ordinary armor materials");
+        using var mod = AssemblyDefinition.ReadAssembly(typeof(SpectralShiftVfx).Assembly.Location);
+        bool Calls(Type type, string method, string target, string declaring = null) =>
+            mod.MainModule.GetType(type.FullName).Methods.Single(m => m.Name == method)
+                .Body.Instructions.Any(i => i.Operand is MethodReference call && call.Name == target
+                    && (declaring == null || call.DeclaringType.FullName == declaring));
+        string collector = typeof(PlayerVisualCollector).FullName;
+        check(Calls(typeof(SpectralShiftVfx), "Play", "Collect", collector)
+            && Calls(typeof(SpectralShiftVfx), "BakeDepartureEcho", "Collect", collector)
+            && Calls(typeof(OffensiveShiftPhantom), "Rebuild", "Collect", collector),
+            "Shift visuals: departure/arrival, motion trail and targeting phantom use the same equipment collector");
+        check(Calls(typeof(PlayerVisualCollector), "Collect", "GetComponentsInChildren")
+            && Calls(typeof(PlayerVisualCollector), "Collect", "GetLODs")
+            && Calls(typeof(PlayerVisualCollector), "Collect", "OwnedVisual")
+            && Calls(typeof(PlayerVisualCollector), "Collect", "SourceMesh")
+            && Calls(typeof(PlayerVisualCollector), "Collect", "IsEffect"),
+            "Shift visuals: nested geometry, LODs, ownership and effect exclusions are wired into the live collector");
+        check(Calls(typeof(SpectralShiftVfx), "LateUpdate", "Visible", collector),
+            "Shift visuals: moving shells follow the source visibility");
+    }
+
     internal static void Run(Action<bool, string> check)
     {
+        CheckShiftVisualCollector(check);
         CheckTether(check);
         CheckWrap(check);
         CheckRuneBraid(check);

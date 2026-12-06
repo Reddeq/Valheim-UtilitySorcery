@@ -1,0 +1,128 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using ReddeqsUtilitySorcery.Equipment;
+using ReddeqsUtilitySorcery.Progression;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Effects
+{
+    // Discover the actual equipped geometry, not just the root renderer of a
+    // prefab. The visual-subtree fallback also covers nested modded equipment
+    // and native slot field changes without scanning the entire player object.
+    internal static class PlayerVisualCollector
+    {
+        private static readonly FieldInfo[] Slots = Array.ConvertAll(new[] {
+            "m_helmetItemInstance", "m_hairItemInstance", "m_beardItemInstance", "m_chestItemInstances",
+            "m_legItemInstances", "m_shoulderItemInstances", "m_utilityItemInstances", "m_trinketItemInstances",
+            "m_leftItemInstance", "m_rightItemInstance", "m_leftBackItemInstance", "m_rightBackItemInstance"
+        }, name => typeof(VisEquipment).GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic));
+
+        internal static bool Visible(Renderer source) => source && source.enabled
+            && !source.forceRenderingOff && source.gameObject.activeInHierarchy;
+
+        internal static Mesh SourceMesh(Renderer source)
+        {
+            if (source is SkinnedMeshRenderer skin) return skin.sharedMesh;
+            if (source is MeshRenderer && source.TryGetComponent<MeshFilter>(out var filter)) return filter.sharedMesh;
+            return null;
+        }
+
+        // Mesh-based particles and enchantment effects can be MeshRenderers,
+        // too. Do not copy materials that are exclusively effect shaders.
+        internal static bool IsEffectShaderName(string name) =>
+            !string.IsNullOrEmpty(name) && (name.IndexOf("particle", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("trail", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("distortion", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("additive", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("decal", StringComparison.OrdinalIgnoreCase) >= 0);
+
+        private static bool IsEffect(Renderer source)
+        {
+            var rim = SurfaceGlowSystem.Current?.RimShader;
+            var materials = source.sharedMaterials;
+            if (materials.Length == 0) return true;
+            foreach (var material in materials)
+                if (material && material.shader && material.shader != rim && !IsEffectShaderName(material.shader.name))
+                    return false;
+            return true;
+        }
+
+        private static bool OwnedVisual(Transform root, Transform child, Transform mark)
+        {
+            for (var node = child; node; node = node.parent)
+            {
+                if (node == mark || node.name == "Shift moving contour") return false;
+                if (node == root) return true;
+                // Do not copy an independently owned world item, creature or
+                // networked attachment nested beneath the player's model.
+                if (node.GetComponent<Character>() || node.GetComponent<ItemDrop>()
+                    || node.GetComponent<ZNetView>()) return false;
+            }
+            return false;
+        }
+
+        internal static void Collect(Player player, VisEquipment gear, SkinnedMeshRenderer body, List<Renderer> output)
+        {
+            output.Clear();
+            if (!player || !gear || !Visible(body) || !body.sharedMesh) return;
+            var mark = player.GetComponent<SorcerersMarkVisualController>()?.EffectAnchor;
+            var roots = new List<Transform>();
+            var rootSet = new HashSet<Transform>();
+            void AddRoot(GameObject item)
+            {
+                if (item && item.activeInHierarchy && item.transform != player.transform
+                    && item.transform.IsChildOf(player.transform) && rootSet.Add(item.transform))
+                    roots.Add(item.transform);
+            }
+
+            // Explicit slots may live outside the body model's branch.
+            foreach (var slot in Slots)
+            {
+                var value = slot?.GetValue(gear);
+                if (value is GameObject item) AddRoot(item);
+                else if (value is IEnumerable items)
+                    foreach (var entry in items) if (entry is GameObject part) AddRoot(part);
+            }
+
+            // Same actor visual boundary used by the anomaly player echoes.
+            // Never fall back to the full player hierarchy.
+            var visual = body.transform;
+            while (visual.parent && visual.parent != player.transform) visual = visual.parent;
+            if (visual.parent == player.transform) AddRoot(visual.gameObject);
+
+            // Compute exclusions across all roots before enumerating meshes:
+            // a renderer in a nested slot may also belong to a parent LOD.
+            var lower = new HashSet<Renderer>();
+            var groups = new HashSet<LODGroup>();
+            foreach (var root in roots)
+                foreach (var group in root.GetComponentsInChildren<LODGroup>(true))
+                {
+                    if (!group || !groups.Add(group)) continue;
+                    var lods = group.GetLODs();
+                    if (lods.Length == 0) continue;
+                    var first = new HashSet<Renderer>(lods[0].renderers);
+                    for (int i = 1; i < lods.Length; i++)
+                        foreach (var renderer in lods[i].renderers)
+                            if (renderer && !first.Contains(renderer)) lower.Add(renderer);
+                }
+
+            // Body first; retain the existing failure behavior if its pose
+            // cannot be baked. Overlapping slot and visual roots are deduped.
+            output.Add(body);
+            var seen = new HashSet<Renderer> { body };
+            foreach (var root in roots)
+                foreach (var source in root.GetComponentsInChildren<Renderer>(false))
+                {
+                    if (!Visible(source) || lower.Contains(source) || seen.Contains(source)
+                        || !OwnedVisual(root, source.transform, mark)) continue;
+                    var mesh = SourceMesh(source);
+                    if (!mesh || mesh.vertexCount == 0 || mesh.subMeshCount == 0 || IsEffect(source)) continue;
+                    if (float.IsInfinity(OdinSpectralPresence.PoseScore(source.bounds, source.bounds,
+                        player.transform.position + Vector3.up))) continue;
+                    if (seen.Add(source)) output.Add(source);
+                }
+        }
+    }
+}

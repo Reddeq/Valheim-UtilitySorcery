@@ -1,5 +1,9 @@
 # Changelog / Изменения
 
+## Unreleased
+
+- Include nested visible equipment geometry in spectral Shift departure echoes, arrival contours, stationary flickers, Offensive Shift targeting phantoms and motion trails. Share one player visual collector with LOD, ownership and effect filtering; original equipment materials are unchanged.
+
 ## 0.15.5 — Anomaly Interaction & Pause Fixes
 
 - Restore keyboard interaction with private anomalies and Odin even when vanilla skips its interaction block or an optional input transpiler is unavailable. Preserve the shared press latch and held-object priority.

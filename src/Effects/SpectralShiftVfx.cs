@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Reflection;
 using ReddeqsUtilitySorcery.Progression;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -10,12 +9,6 @@ namespace ReddeqsUtilitySorcery.Effects
     {
         private const float DepartureDuration = .32f, ArrivalHold = .2f, ArrivalDuration = .5f;
         private static readonly HashSet<SpectralShiftVfx> Active = new HashSet<SpectralShiftVfx>();
-        // Read only the native equipped instances; never walk the player's skeleton for effects.
-        private static readonly FieldInfo[] Slots = System.Array.ConvertAll(new[] {
-            "m_helmetItemInstance", "m_hairItemInstance", "m_beardItemInstance", "m_chestItemInstances",
-            "m_legItemInstances", "m_shoulderItemInstances", "m_utilityItemInstances", "m_trinketItemInstances",
-            "m_leftItemInstance", "m_rightItemInstance", "m_leftBackItemInstance", "m_rightBackItemInstance"
-        }, name => typeof(VisEquipment).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic));
         private readonly List<Mesh> baked = new List<Mesh>();
         private readonly List<(Renderer source, Renderer shell)> live = new List<(Renderer, Renderer)>();
         private Player owner;
@@ -55,7 +48,13 @@ namespace ReddeqsUtilitySorcery.Effects
                     if (source is SkinnedMeshRenderer skin && skin.sharedMesh)
                     {
                         mesh = new Mesh(); fx.baked.Add(mesh);
-                        if (!OdinSpectralPresence.BakeSkinPose(skin, mesh, actor, vertices, normals, tangents, out _, out _)) return false;
+                        if (!OdinSpectralPresence.BakeSkinPose(skin, mesh, actor, vertices, normals, tangents, out _, out _))
+                        {
+                            fx.baked.Remove(mesh); Release(mesh);
+                            if (source == body) return false;
+                            fx.AttachArrival(source, skin.sharedMesh.subMeshCount);
+                            return true;
+                        }
                         mesh.colors32 = null; // Skin shaders can use vertex alpha for data rather than visibility.
                         basis = actor;
                     }
@@ -81,26 +80,10 @@ namespace ReddeqsUtilitySorcery.Effects
                     fx.AttachArrival(source, mesh.subMeshCount);
                     return true;
                 }
-                if (!Capture(body)) return;
-                var seen = new HashSet<Renderer> { body };
-                void AddGear(GameObject item)
-                {
-                    if (!item || !item.activeInHierarchy) return;
-                    // Prefer the authored first LOD. Otherwise admit the slot's own root mesh only:
-                    // unrelated child renderers (enchants, particles, mod attachments) are not gear.
-                    var lod = item.GetComponent<LODGroup>();
-                    var levels = lod ? lod.GetLODs() : null;
-                    var sources = levels != null && levels.Length > 0 ? levels[0].renderers : item.GetComponents<Renderer>();
-                    foreach (var source in sources)
-                        if (source && source.enabled && !source.forceRenderingOff && source.gameObject.activeInHierarchy
-                            && source.transform.IsChildOf(item.transform) && seen.Add(source)) Capture(source);
-                }
-                foreach (var slot in Slots)
-                {
-                    var value = slot?.GetValue(gear);
-                    if (value is GameObject one) AddGear(one);
-                    else if (value is List<GameObject> many) foreach (var item in many) AddGear(item);
-                }
+                var sources = new List<Renderer>();
+                PlayerVisualCollector.Collect(player, gear, body, sources);
+                if (sources.Count == 0 || !Capture(sources[0])) return;
+                for (int i = 1; i < sources.Count; i++) Capture(sources[i]);
                 fx.started = Time.unscaledTime;
                 keep = true;
             }
@@ -130,7 +113,8 @@ namespace ReddeqsUtilitySorcery.Effects
                     if (source is SkinnedMeshRenderer skin && skin.sharedMesh)
                     {
                         mesh = new Mesh(); baked.Add(mesh);
-                        if (!OdinSpectralPresence.BakeSkinPose(skin, mesh, actor, vertices, normals, tangents, out _, out _)) return false;
+                        if (!OdinSpectralPresence.BakeSkinPose(skin, mesh, actor, vertices, normals, tangents, out _, out _))
+                    { baked.Remove(mesh); Release(mesh); return false; }
                         mesh.colors32 = null; basis = actor;
                     }
                     else if (source is MeshRenderer && source.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh)
@@ -150,24 +134,10 @@ namespace ReddeqsUtilitySorcery.Effects
                     renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
                     return true;
                 }
-                if (!Capture(body)) return null;
-                var seen = new HashSet<Renderer> { body };
-                void AddGear(GameObject item)
-                {
-                    if (!item || !item.activeInHierarchy) return;
-                    var lod = item.GetComponent<LODGroup>();
-                    var levels = lod ? lod.GetLODs() : null;
-                    var sources = levels != null && levels.Length > 0 ? levels[0].renderers : item.GetComponents<Renderer>();
-                    foreach (var source in sources)
-                        if (source && source.enabled && !source.forceRenderingOff && source.gameObject.activeInHierarchy
-                            && source.transform.IsChildOf(item.transform) && seen.Add(source)) Capture(source);
-                }
-                foreach (var slot in Slots)
-                {
-                    var value = slot?.GetValue(gear);
-                    if (value is GameObject one) AddGear(one);
-                    else if (value is List<GameObject> many) foreach (var item in many) AddGear(item);
-                }
+                var sources = new List<Renderer>();
+                PlayerVisualCollector.Collect(player, gear, body, sources);
+                if (sources.Count == 0 || !Capture(sources[0])) return null;
+                for (int i = 1; i < sources.Count; i++) Capture(sources[i]);
                 keep = true;
                 return root;
             }
@@ -216,7 +186,7 @@ namespace ReddeqsUtilitySorcery.Effects
         }
         private void ClearArrival()
         {
-            foreach (var part in live) if (part.shell) { part.shell.enabled=false; Release(part.shell.gameObject); }
+            foreach (var part in live) if (part.shell) { part.shell.enabled=false; part.shell.gameObject.SetActive(false); Release(part.shell.gameObject); }
             live.Clear();
         }
         private void SetOpacity(float elapsed)
@@ -238,7 +208,14 @@ namespace ReddeqsUtilitySorcery.Effects
             float elapsed = Time.unscaledTime - started;
             if (elapsed >= (stationary ? DepartureDuration : ArrivalDuration)) { Stop(); return; }
             SetOpacity(elapsed);
-            foreach (var part in live) if (part.shell) part.shell.enabled = part.source && part.source.enabled && !part.source.forceRenderingOff;
+            foreach (var part in live) if (part.shell)
+            {
+                part.shell.enabled = PlayerVisualCollector.Visible(part.source);
+                if (part.shell.enabled && part.source is SkinnedMeshRenderer sourceSkin
+                    && part.shell is SkinnedMeshRenderer shellSkin && sourceSkin.sharedMesh == shellSkin.sharedMesh)
+                    for (int i = 0; i < sourceSkin.sharedMesh.blendShapeCount; i++)
+                        shellSkin.SetBlendShapeWeight(i, sourceSkin.GetBlendShapeWeight(i));
+            }
         }
         private static void Release(Object owned)
         {
