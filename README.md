@@ -73,10 +73,12 @@ Found a bug or have an idea? Join the [Discord](https://discord.gg/DUbQYMvcnf).
 ### Особенности
 
 **Телекинез**
+
 ![Telekinesis](https://raw.githubusercontent.com/Reddeq/Valheim-UtilitySorcery/main/docs/media/telekinesis.gif)
 Перемещайте и бросайте любые объекты - от обычного камня до целого корабля.
 
 **Сдвиг**
+
 ![Shift](https://raw.githubusercontent.com/Reddeq/Valheim-UtilitySorcery/main/docs/media/shift.gif)
 Мгновенно перемещайтесь на короткие дистанции.
 
