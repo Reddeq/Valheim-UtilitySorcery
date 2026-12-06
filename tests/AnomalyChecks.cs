@@ -260,9 +260,27 @@ internal static class AnomalyChecks
             && AnomalyAbsorption.FlowStrength(AnomalyAbsorption.ImpactAt)==0f
             && AnomalyAbsorption.ImpactAt<AnomalyAbsorption.DepartureAt,
             "absorption energy rises before impact and stops before departure");
-        check(AnomalyAbsorption.Drain(0f)==0f && AnomalyAbsorption.Drain(AnomalyAbsorption.ImpactAt)>.7f
+        check(AnomalyAbsorption.Drain(0f)==0f
+            && AnomalyAbsorption.Drain(AnomalyAbsorption.ImpactAt-.1f)<1f
+            && AnomalyAbsorption.Drain(AnomalyAbsorption.ImpactAt)==1f
             && AnomalyAbsorption.Drain(AnomalyAbsorption.DepartureAt)==1f,
-            "anomaly drains progressively while awaiting synchronized departure");
+            "anomaly finishes draining at the first impact, not the later departure cue");
+        check(AnomalyAbsorption.RiftVisible(false) && !AnomalyAbsorption.RiftVisible(true),
+            "anomaly rift is visible before impact and cannot reactivate during the departure tail");
+        using(var absorptionMod=AssemblyDefinition.ReadAssembly(typeof(AnomalyAbsorption).Assembly.Location))
+        {
+            var instructions=absorptionMod.MainModule.GetType(typeof(AnomalyAbsorption).FullName)
+                .Methods.Single(m=>m.Name=="Tick").Body.Instructions.ToList();
+            int hide=instructions.FindIndex(i=>i.Operand is MethodReference call
+                && call.DeclaringType.FullName==typeof(AnomalyRiftVisual).FullName && call.Name=="Hide");
+            int wave=instructions.FindIndex(i=>i.Operand is MethodReference call
+                && call.DeclaringType.FullName==typeof(OdinAwakeningShockwave).FullName && call.Name=="Start");
+            int visible=instructions.FindIndex(i=>i.Operand is MethodReference call && call.Name=="RiftVisible");
+            int tick=instructions.FindIndex(i=>i.Operand is MethodReference call
+                && call.DeclaringType.FullName==typeof(AnomalyRiftVisual).FullName && call.Name=="Tick");
+            check(hide>=0 && wave>hide && visible>wave && tick>visible,
+                "absorption hides the rift before launching the wave and gates every later visual tick");
+        }
         float hit=OdinRitual.DepartureImpactOffset;
         check(!AnomalyAbsorption.GlitchActive(false,false,0f,hit)
             && !AnomalyAbsorption.GlitchActive(true,false,-.06f,hit)

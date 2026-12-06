@@ -68,7 +68,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             float fade=1f-Mathf.SmoothStep(0f,1f,Mathf.Clamp01((age-2.15f)/(ImpactAt-2.15f)));
             return rise*fade;
         }
-        internal static float Drain(float age) => Mathf.SmoothStep(0f,1f,Mathf.Clamp01(age/DepartureAt));
+        internal static float Drain(float age) => Mathf.SmoothStep(0f,1f,Mathf.Clamp01(age/ImpactAt));
+        internal static bool RiftVisible(bool struck) => !struck;
         // The entire glitch is confined to the actual audible pre-impact
         // portion of departure, excluding the DSP scheduling lead and tail.
         internal static bool GlitchActive(bool leaving,bool departed,float played,float hit)
@@ -159,8 +160,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if(!struck && age>=ImpactAt)
                 {
                     struck=true;Play(impact,1.5f);
-                    // The first audible impact releases the pressure front.
-                    // Departure only ends the spectral glitch and the rift.
+                    // Hide the ritual rift in the same frame that starts the
+                    // outward pressure front. The later departure cue still
+                    // controls the player glitch, screen pressure and audio.
+                    ActiveRift.Hide();
                     shockwave=new OdinAwakeningShockwave(particles,root,player.transform.position);
                     shockwave.Start(null);waveTick=now;shockUntil=now+3.1f;
                     var chest=Chest();
@@ -193,12 +196,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     ?(float)(AudioSettings.dspTime-departureDsp):now-departureStarted):0f;
                 if(leaving && !departed && (played>=impactTime || now-departureStarted>1.5f))
                 {
-                    departed=true;ActiveRift.Hide();
+                    departed=true;
                     ShowRewardNotice();
                     echoStrength=echoSplit=0f;
                     echoes.Hide();
                     // No spectral recovery or final inward particle shower.
-                    // The departure hit cuts the rift and echoes, without
+                    // The departure hit cuts the player echoes, without
                     // restarting the pressure front from the first impact.
                     // Let its remaining dust and the audio tail finish.
                     if(energy)energy.Clear();
@@ -214,7 +217,9 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 bool glitch=GlitchActive(leaving,departed,played,impactTime);
                 echoStrength=glitch?1f:0f;
                 echoSplit=glitch?GlitchSplit(played,impactTime):0f;
-                ActiveRift.Tick(center,Vector3.Distance(player.transform.position,center),0f,Drain(age));
+                // Tick would reactivate the rift after Hide, so only update
+                // it before the first impact, even while the ceremony continues.
+                if(RiftVisible(struck)) ActiveRift.Tick(center,Vector3.Distance(player.transform.position,center),0f,Drain(age));
                 if(now<nextEmit)return;
                 nextEmit=now+.045f;
                 float strength=FlowStrength(age);
