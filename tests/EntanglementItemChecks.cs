@@ -1,0 +1,60 @@
+using System;
+using System.Collections.Generic;
+using ReddeqsUtilitySorcery.Abilities.Entanglement;
+
+internal static class EntanglementItemChecks
+{
+    private static EntanglementForm Form(string prefab, int quality, float durability) => new EntanglementForm
+    {
+        Prefab = prefab, Quality = quality, Durability = durability, Variant = 0,
+        CrafterId = 42, CrafterName = "Кузнец", WorldLevel = 1,
+        CustomData = new Dictionary<string, string> { ["third-party"] = "данные" }
+    };
+
+    internal static void Run(Action<bool, string> check)
+    {
+        check(EntanglementItemPreparation.NativeContractAvailable,
+            "Entanglement required ItemData fields match the actual installed game assembly");
+
+        var first = Form("SwordIron", 3, 73.5f);
+        var second = Form("THSwordKrom", 2, 19.25f);
+        var pair = new EntanglementPair
+        {
+            Id = Guid.NewGuid().ToString("N"), Active = 0, ActivePrefab = first.Prefab, Inactive = second
+        };
+        check(EntanglementItemCodec.TryEncode(pair, out var encoded)
+            && EntanglementItemCodec.TryDecode(encoded, out _), "Entanglement metadata round-trips");
+        check(EntanglementItemCodec.TryDecode(encoded, out var loaded)
+            && loaded.Id == pair.Id && loaded.Active == 0 && loaded.ActivePrefab == first.Prefab
+            && loaded.Inactive.Quality == 2 && loaded.Inactive.Durability == 19.25f
+            && loaded.Inactive.CrafterId == 42 && loaded.Inactive.CrafterName == "Кузнец"
+            && loaded.Inactive.WorldLevel == 1 && loaded.Inactive.CustomData["third-party"] == "данные",
+            "Entanglement retains the distinct inactive weapon and custom data");
+        first.Durability = 61.5f; // Native wear since the last transformation.
+        check(EntanglementItemCodec.TryReverse(loaded, first, out var reverse)
+            && reverse.Id == pair.Id && reverse.Active == 1 && reverse.ActivePrefab == second.Prefab
+            && reverse.Inactive.Prefab == first.Prefab && reverse.Inactive.Durability == 61.5f
+            && reverse.Inactive.Quality == 3, "Entanglement switches forms without averaging stats or reverting active wear");
+        first.CustomData["third-party"] = "changed";
+        check(reverse.Inactive.CustomData["third-party"] == "данные", "Entanglement snapshots do not alias live custom data");
+        check(EntanglementItemCodec.TryReverse(reverse, second, out var back) && back.Active == 0
+            && back.Id == pair.Id && back.Inactive.Durability == 19.25f, "Entanglement can return to the original form");
+        check(!EntanglementItemCodec.TryReverse(pair, Form("WrongPrefab", 1, 1), out _),
+            "Entanglement refuses a mismatched active prefab");
+        check(!EntanglementItemCodec.TryDecode("{", out _) && !EntanglementItemCodec.TryDecode("{}", out _)
+            && !EntanglementItemCodec.TryDecode(new string('x', EntanglementItemCodec.MaxPayload + 1), out _),
+            "Entanglement rejects corrupt and oversized metadata");
+        second.CustomData[EntanglementItemCodec.Key] = encoded;
+        check(!EntanglementItemCodec.TryEncode(pair, out _), "Entanglement rejects nested weapon pairs");
+        second.CustomData.Remove(EntanglementItemCodec.Key);
+        second.Durability = float.NaN;
+        check(!EntanglementItemCodec.TryEncode(pair, out _), "Entanglement rejects invalid durability");
+        second.Durability = 0;
+        check(EntanglementItemCodec.TryEncode(pair, out _), "Entanglement preserves broken inactive weapons");
+        pair.Version = 2;
+        check(!EntanglementItemCodec.TryEncode(pair, out _), "Entanglement refuses unknown payload versions");
+        pair.Version = 1;
+        pair.Active = 2;
+        check(!EntanglementItemCodec.TryEncode(pair, out _), "Entanglement rejects an invalid active index");
+    }
+}
