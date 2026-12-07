@@ -148,8 +148,8 @@ namespace ReddeqsUtilitySorcery
                 entanglementVisuals = gameObject.AddComponent<Abilities.Entanglement.EntanglementVisualNetwork>();
                 entanglementVisuals.Initialize(Logger);
                 entanglementPairs = gameObject.AddComponent<Abilities.Entanglement.EntanglementPairNetwork>();
-                entanglementPairs.Initialize(Logger, () => config.DebugMode.Value);
-                abilities.Register(new Abilities.Entanglement.EntanglementAbility(Logger, () => config.DebugMode.Value));
+                entanglementPairs.Initialize(Logger, progression);
+                abilities.Register(new Abilities.Entanglement.EntanglementAbility(Logger, progression));
                 if (config.DebugAbilityCount.Value > 0) abilities.Register(new DebugAbility(false, Logger));
                 if (config.DebugAbilityCount.Value > 1) abilities.Register(new DebugAbility(true, Logger));
                 var access = new TranceAccessService(progression, config);

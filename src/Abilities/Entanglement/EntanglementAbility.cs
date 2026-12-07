@@ -5,17 +5,20 @@ using ReddeqsUtilitySorcery.Concentration;
 using ReddeqsUtilitySorcery.Effects;
 using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using ReddeqsUtilitySorcery.Localization;
+using ReddeqsUtilitySorcery.Progression;
 using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Abilities.Entanglement
 {
-    // Experimental local pairing, ordinary transformation and combat casts.
+    // Ordinary learned ability; debug commands are separate from the cast path.
     internal sealed class EntanglementAbility : IUtilityAbility, IAbilityCastSettings
     {
         private readonly ManualLogSource log;
-        private readonly Func<bool> enabled;
-        internal EntanglementAbility(ManualLogSource log, Func<bool> enabled)
-        { this.log = log; this.enabled = enabled; }
+        private readonly SorceryPersistence progression;
+        internal EntanglementAbility(ManualLogSource log, SorceryPersistence progression)
+        { this.log = log; this.progression = progression; }
+        private bool Learned(Player player) => progression.IsAwakened(player)
+            && progression.LearnedLevel(player, AbilityIds.Entanglement) >= 0;
 
         public AbilityDefinition Definition { get; } = new AbilityDefinition(
             AbilityIds.Entanglement, SorceryLocalizationKeys.Abilities.EntanglementName,
@@ -30,7 +33,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
 
         public AbilityResult Validate(AbilityContext context)
         {
-            if (!enabled() || !EntanglementDebugOperations.CanUsePair(context.Player, allowAttack: context.Player.InAttack())
+            if (!Learned(context.Player) || !EntanglementDebugOperations.CanUsePair(context.Player, allowAttack: context.Player.InAttack())
                 || !EntanglementItemPreparation.NativeContractAvailable
                 || !EntanglementDebugOperations.InventoryContractAvailable
                 || context.StartSession == null)
@@ -62,6 +65,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
 
         public AbilityResult Execute(AbilityContext context)
         {
+            if (!Learned(context.Player)) return AbilityResult.Failed(AbilityFailure.Rejected);
+            Func<bool> enabled = () => Learned(context.Player);
             if (context.Player.InAttack())
             {
                 var combat = EntanglementCombatSession.TryCreate(context, log, enabled);

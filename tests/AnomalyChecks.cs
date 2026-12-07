@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -343,6 +344,35 @@ internal static class AnomalyChecks
                 ?AnomalyRewardKind.Modifier:AnomalyRewardKind.Knowledge),
                 "missing ability pool cannot inflate modifier chance "+roll);
         }
+        // Entanglement is a normal candidate, not an Odin gift or a
+        // debug-only reward. The percentile table above is unchanged.
+        var candidates = new HashSet<string>();
+        var fresh = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
+        SorceryProgression.AwakenFromOdin(fresh);
+        for (int seed = 0; seed < 100; seed++)
+        {
+            var choice = AnomalyRewardService.Choose(fresh, seed);
+            if (choice.Kind == AnomalyRewardKind.Ability) candidates.Add(choice.Ability);
+        }
+        check(candidates.SetEquals(new[] { AbilityIds.Shift, AbilityIds.Telekinesis, AbilityIds.Entanglement }),
+            "first anomaly randomly grants one of the three undiscovered abilities");
+        var veteran = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
+        SorceryProgression.AwakenFromOdin(veteran);
+        SorceryProgression.Learn(veteran, AbilityIds.Shift);
+        SorceryProgression.Learn(veteran, AbilityIds.Telekinesis);
+        veteran.anomaliesCompleted = 20;
+        var found = false;
+        for (int seed = 0; seed < 1000 && !found; seed++)
+        {
+            var choice = AnomalyRewardService.Choose(veteran, seed);
+            if (choice.Kind != AnomalyRewardKind.Ability) continue;
+            found = choice.Ability == AbilityIds.Entanglement
+                && AnomalyRewardService.Apply(veteran, "entanglement-discovery", seed, out _);
+        }
+        check(found && SorceryProgression.FindAbility(SorceryDataCodec.Copy(veteran), AbilityIds.Entanglement) != null,
+            "existing awakened characters discover Entanglement normally and persist it");
+        check(Enumerable.Range(0, 100).All(seed => AnomalyRewardService.Choose(veteran, seed).Kind != AnomalyRewardKind.Ability),
+            "already learned Entanglement cannot be granted again");
         var data = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
         SorceryProgression.AwakenFromOdin(data);
         check(AnomalyRegistry.Supports(AnomalyKind.Hidden, AnomalyRegistry.Learned(data)), "Odin's gift enables hidden anomaly independent of slots");
@@ -356,8 +386,8 @@ internal static class AnomalyChecks
         long slotSpend=data.slotFragmentsSpent;
         for (int i = 0; i < 500; i++)
             check(AnomalyRewardService.Apply(data, "receipt" + i, i, out _), "eligible reward or knowledge fallback " + i);
-        check(data.learnedAbilities.Count == 3 && data.learnedModifiers.Count == 11 && data.fragments > 0,
-            "anomalies unlock all three abilities and eleven modifiers and continue with knowledge");
+        check(data.learnedAbilities.Count == 4 && data.learnedModifiers.Count == 11 && data.fragments > 0,
+            "anomalies unlock all four abilities and eleven modifiers and continue with knowledge");
         check(SorceryProgression.ModifierLearned(data, AbilityIds.Clairvoyance, ModifierIds.Afterimage)
             && !SorceryProgression.Parameter(data, AbilityIds.Clairvoyance, ModifierIds.Afterimage),
             "Afterimage is discoverable through anomalies but must be enabled in Trance");

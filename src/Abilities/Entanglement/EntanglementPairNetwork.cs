@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Progression;
 using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using UnityEngine;
 
@@ -49,7 +50,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         private readonly List<long> stale = new List<long>();
         private Pending pending;
         private ManualLogSource log;
-        private Func<bool> enabled;
+        private SorceryPersistence progression;
         private float pruneAt;
         private static long Server => !ZNet.instance ? 0 : ZNet.instance.IsServer()
             ? ZNet.GetUID() : ZNet.instance.GetServerPeer()?.m_uid ?? 0;
@@ -58,8 +59,21 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         internal static bool Busy => current && (current.pending != null || current.delivery.Pending);
         internal static bool CanPrepare(ZDO zdo) => Ready && zdo != null && zdo.IsValid()
             && zdo.GetOwner() != 0 && !EntanglementWorldPairing.Locked(zdo);
-        internal void Initialize(ManualLogSource logger, Func<bool> debugEnabled)
-        { current = this; log = logger; enabled = debugEnabled; }
+        internal void Initialize(ManualLogSource logger, SorceryPersistence state)
+        { current = this; log = logger; progression = state; }
+
+        private bool Learned(Player player) => progression != null && PlayerAuthority.IsLocalOwner(player)
+            && progression.IsAwakened(player) && progression.LearnedLevel(player, AbilityIds.Entanglement) >= 0;
+
+        private void PublishLearned(Player player)
+        {
+            if (!PlayerAuthority.IsLocalOwner(player)) return;
+            var zdo = player.GetComponent<ZNetView>().GetZDO();
+            bool learned = Learned(player);
+            if (zdo.GetBool(SorceryZdoKeys.Entanglement.Learned, false) == learned) return;
+            zdo.Set(SorceryZdoKeys.Entanglement.Learned, learned);
+            ZDOMan.instance?.ForceSendZDO(zdo.m_uid);
+        }
 
         private void Update()
         {
@@ -77,6 +91,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                     router.Register<ZPackage>(SorceryRpcIds.Entanglement.PairPrepared, ReceivePrepared);
                 }
             }
+            if (Ready) PublishLearned(Player.m_localPlayer);
             if (Ready && ZNet.instance.IsServer())
             {
                 TickTransfers();
@@ -99,9 +114,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
 
         internal static bool Request(Player player, ZNetView a, ZNetView b, Action<EntanglementWorldResult> completed)
         {
-            if (!Ready || Busy || current.enabled?.Invoke() != true || !PlayerAuthority.IsLocalOwner(player)
+            if (!Ready || Busy || !current.Learned(player)
                 || !a || !b || !a.IsValid() || !b.IsValid() || a == b
                 || !CanPrepare(a.GetZDO()) || !CanPrepare(b.GetZDO())) return false;
+            current.PublishLearned(player);
             var id = Guid.NewGuid();
             var server = Server;
             var packet = new ZPackage();
@@ -147,7 +163,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                 if (active.Id != id) Reply(sender, id, EntanglementWorldResult.Rejected);
                 return;
             }
-            if (enabled?.Invoke() != true || transfers.Count >= 24 || a == b || a == ZDOID.None || b == ZDOID.None
+            if (transfers.Count >= 24 || a == b || a == ZDOID.None || b == ZDOID.None
                 || ar < 0 || br < 0 || !EntanglementWorldPairing.Identity(sender, out var character, out var playerId))
             { Remember(sender, id, EntanglementWorldResult.Rejected); return; }
             var za = ZDOMan.instance.GetZDO(a); var zb = ZDOMan.instance.GetZDO(b);
@@ -271,7 +287,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             foreach (var transfer in new List<Transfer>(transfers.Values))
             {
                 if (!transfers.ContainsKey(transfer.Peer)) continue;
-                if (Time.realtimeSinceStartup > transfer.Deadline || enabled?.Invoke() != true
+                if (Time.realtimeSinceStartup > transfer.Deadline
                     || !EntanglementWorldPairing.Identity(transfer.Peer, out _, out _))
                 { Complete(transfer, EntanglementWorldResult.Rejected); continue; }
                 if (!Prepared(transfer, transfer.First) || !Prepared(transfer, transfer.Second)) continue;

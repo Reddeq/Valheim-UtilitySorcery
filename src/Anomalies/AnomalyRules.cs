@@ -92,7 +92,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             var random = new System.Random(seed);
             var abilities = new List<string>();
-            foreach (var id in new[] { AbilityIds.Shift, AbilityIds.Telekinesis })
+            foreach (var id in new[] { AbilityIds.Shift, AbilityIds.Telekinesis, AbilityIds.Entanglement })
                 if (SorceryProgression.FindAbility(data, id) == null) abilities.Add(id);
             var modifiers = new List<(string Ability, string Modifier)>();
             foreach (var entry in Modifiers)

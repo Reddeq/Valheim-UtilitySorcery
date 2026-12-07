@@ -4,6 +4,7 @@ namespace ReddeqsUtilitySorcery.Core
     {
         public static class Entanglement
         {
+            public const string Learned = "reddeq.utilitysorcery.zdo.entanglement.learned.v1";
             public const string Visual = "reddeq.utilitysorcery.zdo.entanglement.visual.v1";
             public const string WorldPrepare = "reddeq.utilitysorcery.zdo.entanglement.world_prepare.v1";
             public const string WorldJournal = "reddeq.utilitysorcery.zdo.entanglement.world_journal.v1";

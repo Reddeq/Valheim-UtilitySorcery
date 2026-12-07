@@ -71,6 +71,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             playerId = character?.GetLong(ZDOVars.s_playerID, 0) ?? 0;
             return character != null && character.IsValid() && character.GetOwner() == peer && playerId != 0
                 && character.GetFloat(ZDOVars.s_health, 0) > 0 && SorceryAwakeningService.IsPublishedAwakened(character)
+                && character.GetBool(SorceryZdoKeys.Entanglement.Learned, false)
                 && (remote == null || remote.m_playerID == 0 || remote.m_playerID == playerId);
         }
 
