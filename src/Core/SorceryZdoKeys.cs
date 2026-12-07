@@ -8,6 +8,7 @@ namespace ReddeqsUtilitySorcery.Core
             public const string WorldPrepare = "reddeq.utilitysorcery.zdo.entanglement.world_prepare.v1";
             public const string WorldJournal = "reddeq.utilitysorcery.zdo.entanglement.world_journal.v1";
             public const string WorldPayload = "reddeq.utilitysorcery.zdo.entanglement.world_payload.v1";
+            public const string WorldDeliveryConsumed = "reddeq.utilitysorcery.zdo.entanglement.world_delivery_consumed.v1";
             public const string WorldCommitted = "reddeq.utilitysorcery.zdo.entanglement.world_committed.v1";
         }
         public static class Concentration

@@ -15,7 +15,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         private static bool busy;
         internal static bool JournalLocked(ZDO zdo) => zdo != null
             && !string.IsNullOrEmpty(zdo.GetString(SorceryZdoKeys.Entanglement.WorldJournal, ""));
-        internal static bool Locked(ZDO zdo) => JournalLocked(zdo) || EntanglementPrepareLease.Read(zdo, out _);
+        internal static bool Locked(ZDO zdo) => JournalLocked(zdo) || EntanglementPairDelivery.ConsumedReceipt(zdo)
+            || EntanglementPrepareLease.Read(zdo, out _);
 
         internal static bool ReadyForPickup(ItemDrop item, ZDO zdo)
         {
@@ -75,7 +76,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
 
         internal static bool EligibleSource(ZDO zdo, ZDO character, long playerId, Guid operation = default)
         {
-            if (zdo == null || !zdo.IsValid() || zdo.GetOwner() == 0 || JournalLocked(zdo)
+            if (zdo == null || !zdo.IsValid() || zdo.GetOwner() == 0 || JournalLocked(zdo) || EntanglementPairDelivery.ConsumedReceipt(zdo)
                 || EntanglementPrepareLease.Read(zdo, out var lease) && lease.Operation != operation
                 || zdo.GetBool(SorceryZdoKeys.Telekinesis.Spent, false)
                 || TelekinesisNetworkManager.Locked(zdo.m_uid) != null || RecallLease.ProtectsOwner(zdo)) return false;

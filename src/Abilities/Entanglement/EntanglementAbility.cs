@@ -148,7 +148,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                                 context.AddExperience(.25f);
                                 AbilityEffectEvents.Emit(AbilityEffectKind.Activated, player, AbilityId);
                             }
-                            log.LogInfo("[Entanglement] Server pair ready; pick up the first weapon.");
+                            log.LogInfo("[Entanglement] Server pair committed; inventory delivery is optional.");
                         }
                         else log.LogWarning("[Entanglement] Pair outcome unknown; inspect world items before retrying. No automatic refund.");
                     }))

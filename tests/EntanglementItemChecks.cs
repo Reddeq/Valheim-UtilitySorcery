@@ -47,6 +47,20 @@ internal static class EntanglementItemChecks
             && EntanglementRecoveryRules.Decide(true, true, false, false, 0, false, false, false)
             == EntanglementRecoveryAction.Hold,
             "Entanglement never unlocks conflicting or unproved recovery snapshots");
+        var offerId = Guid.NewGuid().ToString("N");
+        check(new EntanglementPairDelivery.Offer(offerId, 17).Valid
+            && !new EntanglementPairDelivery.Offer(offerId, -1).Valid
+            && !new EntanglementPairDelivery.Offer("invalid", 17).Valid,
+            "Entanglement delivery requires a valid pair identity and native revision");
+        check(EntanglementPairDelivery.CanAccept(true, true, true, 17, 17, false, false, 1)
+            && !EntanglementPairDelivery.CanAccept(false, true, true, 17, 17, false, false, 1)
+            && !EntanglementPairDelivery.CanAccept(true, false, true, 17, 17, false, false, 1)
+            && !EntanglementPairDelivery.CanAccept(true, true, false, 17, 17, false, false, 1)
+            && !EntanglementPairDelivery.CanAccept(true, true, true, 16, 17, false, false, 1)
+            && !EntanglementPairDelivery.CanAccept(true, true, true, 17, 17, true, false, 1)
+            && !EntanglementPairDelivery.CanAccept(true, true, true, 17, 17, false, true, 1)
+            && !EntanglementPairDelivery.CanAccept(true, true, true, 17, 17, false, false, 0),
+            "Entanglement delivery cannot insert a stale, unrelated, locked or consumed world receipt");
         var leaseId = Guid.NewGuid();
         var lease = new EntanglementPrepareLease(leaseId, 42, 100000000);
         check(EntanglementPrepareLease.TryParse(lease.Encode(), out var parsedLease)

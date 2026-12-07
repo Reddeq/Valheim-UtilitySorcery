@@ -14,6 +14,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         private sealed class Pending
         {
             internal Guid Id;
+            internal Player Player;
+            internal ZDOID First;
             internal long Server;
             internal float Deadline;
             internal Action<EntanglementWorldResult> Completed;
@@ -22,6 +24,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         {
             internal Guid Id;
             internal EntanglementWorldResult Result;
+            internal EntanglementPairDelivery.Offer Delivery;
             internal float At;
         }
         private sealed class Source
@@ -39,6 +42,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
         }
         private readonly Dictionary<long, Transfer> transfers = new Dictionary<long, Transfer>();
         private readonly EntanglementWorldRecovery recovery = new EntanglementWorldRecovery();
+        private readonly EntanglementPairDelivery delivery = new EntanglementPairDelivery();
         private static EntanglementPairNetwork current;
         private ZRoutedRpc router;
         private readonly Dictionary<long, Receipt> receipts = new Dictionary<long, Receipt>();
@@ -51,7 +55,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             ? ZNet.GetUID() : ZNet.instance.GetServerPeer()?.m_uid ?? 0;
         internal static bool Ready => current && current.isActiveAndEnabled && current.router != null
             && ZNet.instance && ZNetScene.instance && Server != 0;
-        internal static bool Busy => current && current.pending != null;
+        internal static bool Busy => current && (current.pending != null || current.delivery.Pending);
         internal static bool CanPrepare(ZDO zdo) => Ready && zdo != null && zdo.IsValid()
             && zdo.GetOwner() != 0 && !EntanglementWorldPairing.Locked(zdo);
         internal void Initialize(ManualLogSource logger, Func<bool> debugEnabled)
@@ -63,6 +67,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             if (router != next)
             {
                 Finish(EntanglementWorldResult.Uncertain);
+                delivery.Reset();
                 receipts.Clear(); transfers.Clear(); router = next;
                 if (router != null)
                 {
@@ -78,6 +83,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                 try { recovery.Tick(log); }
                 catch (Exception error) { log.LogError("[Entanglement] Recovery tick failed: " + error.Message); }
             }
+            try { delivery.Tick(log); }
+            catch (Exception error) { log.LogWarning("[Entanglement] Delivery tick stopped: " + error.Message); delivery.Reset(); }
             if (pending != null && Time.realtimeSinceStartup > pending.Deadline)
                 Finish(EntanglementWorldResult.Uncertain);
             if (Time.realtimeSinceStartup < pruneAt) return;
@@ -100,7 +107,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             var packet = new ZPackage();
             packet.Write(id.ToString("N")); packet.Write(a.GetZDO().m_uid); packet.Write((long)a.GetZDO().DataRevision);
             packet.Write(b.GetZDO().m_uid); packet.Write((long)b.GetZDO().DataRevision);
-            current.pending = new Pending { Id = id, Server = server,
+            current.pending = new Pending { Id = id, Server = server, Player = player, First = a.GetZDO().m_uid,
                 Deadline = Time.realtimeSinceStartup + 12f, Completed = completed };
             try
             {
@@ -132,7 +139,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             if (sender != ZNet.GetUID() && ZNet.instance.GetPeer(sender) == null) return;
             if (receipts.TryGetValue(sender, out var old))
             {
-                if (old.Id == id) { Reply(sender, id, old.Result); return; }
+                if (old.Id == id) { Reply(sender, id, old.Result, old.Delivery); return; }
                 if (Time.realtimeSinceStartup - old.At < .5f) { Reply(sender, id, EntanglementWorldResult.Rejected); return; }
             }
             if (transfers.TryGetValue(sender, out var active))
@@ -297,24 +304,33 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             transfers.Remove(transfer.Peer);
             if (result == EntanglementWorldResult.Uncertain)
             { recovery.Track(transfer.First.Id); recovery.Track(transfer.Second.Id); }
-            // No gameplay writes are made by Prepare; an expired or rejected
-            // prepare can unlock safely. Persistent commit journals are not cleared.
+            // Optional delivery cannot undo a committed pair. Keep the
+            // first reservation only if its exact native handover succeeded.
+            EntanglementPairDelivery.Offer offer = default;
+            if (result == EntanglementWorldResult.Committed)
+                try { offer = EntanglementPairDelivery.TryOffer(transfer.Peer, transfer.Id, transfer.First.Id, log); }
+                catch (Exception error) { log.LogWarning("[Entanglement] Pair committed; delivery offer unavailable: " + error.Message); }
             foreach (var source in new[] { transfer.First, transfer.Second })
+            {
+                if (offer.Valid && source == transfer.First) continue;
                 try { EntanglementPrepareLease.Release(ZDOMan.instance.GetZDO(source.Id), transfer.Id); }
                 catch (Exception error) { log.LogWarning("[Entanglement] Prepare release deferred to expiry: " + error.Message); }
-            Remember(transfer.Peer, transfer.Id, result);
+            }
+            Remember(transfer.Peer, transfer.Id, result, offer);
         }
 
-        private void Remember(long peer, Guid id, EntanglementWorldResult result)
+        private void Remember(long peer, Guid id, EntanglementWorldResult result, EntanglementPairDelivery.Offer offer = default)
         {
-            receipts[peer] = new Receipt { Id = id, Result = result, At = Time.realtimeSinceStartup };
-            try { Reply(peer, id, result); }
+            receipts[peer] = new Receipt { Id = id, Result = result, Delivery = offer, At = Time.realtimeSinceStartup };
+            try { Reply(peer, id, result, offer); }
             catch (Exception error) { log.LogWarning("[Entanglement] Pair reply unavailable: " + error.Message); }
         }
 
-        private void Reply(long peer, Guid id, EntanglementWorldResult result)
+        private void Reply(long peer, Guid id, EntanglementWorldResult result, EntanglementPairDelivery.Offer offer = default)
         {
             var packet = new ZPackage(); packet.Write(id.ToString("N")); packet.Write((int)result);
+            packet.Write(offer.Valid);
+            if (offer.Valid) { packet.Write(offer.Pair); packet.Write(offer.Revision); }
             if (peer == ZNet.GetUID()) { packet.SetPos(0); ReceiveReply(peer, packet); }
             else router.InvokeRoutedRPC(peer, SorceryRpcIds.Entanglement.PairReply, packet);
         }
@@ -327,6 +343,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
                 if (!Guid.TryParseExact(packet.ReadString(), "N", out var id) || id != pending.Id) return;
                 var result = packet.ReadInt();
                 if (result < 0 || result > (int)EntanglementWorldResult.Uncertain) return;
+                var hasDelivery = packet.ReadBool();
+                if (hasDelivery)
+                {
+                    var offer = new EntanglementPairDelivery.Offer(packet.ReadString(), packet.ReadLong());
+                    if (result == (int)EntanglementWorldResult.Committed && offer.Valid)
+                        delivery.Begin(pending.Player, pending.Id, pending.First, pending.Server, offer);
+                }
                 Finish((EntanglementWorldResult)result);
             }
             catch (Exception error) { log.LogWarning("[Entanglement] Invalid pair reply: " + error.Message); }
@@ -339,6 +362,6 @@ namespace ReddeqsUtilitySorcery.Abilities.Entanglement
             try { previous.Completed?.Invoke(result); }
             catch (Exception error) { log?.LogWarning("[Entanglement] Pair completion callback failed: " + error); }
         }
-        private void OnDestroy() { Finish(EntanglementWorldResult.Uncertain); if (current == this) current = null; router = null; }
+        private void OnDestroy() { delivery.Reset(); Finish(EntanglementWorldResult.Uncertain); if (current == this) current = null; router = null; }
     }
 }

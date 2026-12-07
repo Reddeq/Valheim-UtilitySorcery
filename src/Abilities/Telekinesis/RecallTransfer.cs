@@ -38,7 +38,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             try { return receipt.Inventory.AddItem(receipt.Item,slot); }
             finally { activeInsertion=previous; }
         }
-        internal static bool TryTransfer(Player player, ItemDrop drop, Vector2i preferred, ManualLogSource log,bool inventoryQuickThrow=false)
+        internal static bool TryTransfer(Player player, ItemDrop drop, Vector2i preferred, ManualLogSource log,bool inventoryQuickThrow=false,
+            Action beforeConsume=null, Action afterRestore=null, Action beforeDestroy=null)
         {
             if (!PlayerAuthority.IsLocalOwner(player) || player.IsDead() || player.IsTeleporting() || !drop) return false;
             var view = drop.GetComponent<ZNetView>();
@@ -68,6 +69,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 // First consume the world representation, persisting a zero-count
                 // receipt while ownership is still ours. Only then expose the item
                 // to inventory callbacks. No instant allows independent world pickup.
+                beforeConsume?.Invoke();
                 var receipt = item.Clone(); receipt.m_stack = 0;
                 drop.m_itemData = receipt;
                 ItemDrop.SaveToZDO(receipt, view.GetZDO());
@@ -77,8 +79,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 item.m_gridPos=oldPosition; item.m_equipped=wasEquipped;
                 drop.m_itemData=item;
                 ItemDrop.SaveToZDO(item,view.GetZDO());
+                afterRestore?.Invoke();
             }, () =>
             {
+                beforeDestroy?.Invoke();
                 RecallWorldTracking.Release(drop.gameObject);
                 ZNetScene.instance.Destroy(drop.gameObject);
             }, error => log.LogError("Recall inventory transaction for " + objectId + ": " + error),
