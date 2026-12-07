@@ -1,18 +1,14 @@
 # Changelog / Изменения
 
-## Unreleased
-
-- Synchronize the disappearance of both anomaly rift types with the initial absorption shockwave; preserve the later player spectral glitch, audio and reward presentation.
-
-- Include nested visible equipment geometry in spectral Shift departure echoes, arrival contours, stationary flickers, Offensive Shift targeting phantoms and motion trails. Share one player visual collector with LOD, ownership and effect filtering; original equipment materials are unchanged.
-- Fix missing rigged leg armor and capes in Shift phantoms by validating the baked equipment pose instead of rejecting padded culling bounds. Use the first available mesh LOD and add bounded per-mesh diagnostic messages.
-
 ## 0.15.5 — Anomaly Interaction & Pause Fixes
 
 - Restore keyboard interaction with private anomalies and Odin even when vanilla skips its interaction block or an optional input transpiler is unavailable. Preserve the shared press latch and held-object priority.
 - Freeze the spatial anomaly's 60-second bond lifetime during a real single-player pause on both client and authority. Network retries and reward receipt deadlines remain independent.
 - Separate private encounter interaction from deliberate ability casting while preserving hard character-state restrictions and held-object priority.
 - Added regression checks for the shared interaction latch, the independent world-interaction gate, and the pause-aware spatial anomaly clock on both client and authority.
+- Synchronize the disappearance of both anomaly rift types with the initial absorption shockwave; preserve the later player spectral glitch, audio and reward presentation.
+- Include nested visible equipment geometry in spectral Shift departure echoes, arrival contours, stationary flickers, Offensive Shift targeting phantoms and motion trails. Share one player visual collector with LOD, ownership and effect filtering; original equipment materials are unchanged.
+- Fix missing rigged leg armor and capes in Shift phantoms by validating the baked equipment pose instead of rejecting padded culling bounds. Use the first available mesh LOD and add bounded per-mesh diagnostic messages.
 
 **Multiplayer:** Update the server and all clients together (patch-version compatibility). No network formats changed.
 
