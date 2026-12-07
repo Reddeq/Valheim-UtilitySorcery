@@ -1,9 +1,14 @@
 # Changelog / Изменения
 
-## Unreleased
+## 0.15.6 — Clairvoyance Optimization
 
-- Reduce Clairvoyance scene catalogue refresh frequency, cache resource components and skip discovery for disabled resource or creature categories. Preserve both native and modded resource discovery paths and nearby target limits.
-- Move detailed Clairvoyance resource diagnostics behind `[Debug] EnableLogging` at Debug level; warnings remain unconditional.
+- Reduced global resource catalogue searches from once per second to once every two seconds, while keeping nearby target selection at 250 ms and refreshing immediately on activation.
+- Skip resource or creature discovery entirely when all corresponding perception categories are disabled.
+- Cache resource Pickable components and fallback collider lists; reject unrelated network objects before unnecessary component lookups. Preserve native and modded resource discovery, highlight range and target limits.
+- Move detailed Clairvoyance resource diagnostics behind `[Debug] EnableLogging` at Debug level and avoid collecting diagnostic statistics when disabled. Warnings remain unconditional.
+- Added regression checks for disabled categories and catalogue refresh timing.
+
+**Multiplayer:** Update the server and all clients together (patch-version compatibility). No network formats changed.
 
 ## 0.15.5 — Anomaly Interaction & Pause Fixes
 
