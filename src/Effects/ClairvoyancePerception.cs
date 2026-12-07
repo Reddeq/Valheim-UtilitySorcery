@@ -16,7 +16,7 @@ namespace ReddeqsUtilitySorcery.Effects
     // or changes to native renderers/animators. One camera and bounded draw lists.
     internal sealed class ClairvoyancePerception : MonoBehaviour
     {
-        internal const float ScanInterval = .25f, ResourceRefreshInterval = 1f, FadeSeconds = .4f;
+        internal const float ScanInterval = .25f, ResourceRefreshInterval = 2f, FadeSeconds = .4f;
         internal const int MaximumCreatures = 48, MaximumResources = 96;
         private static readonly FieldInfo Picked = typeof(Pickable).GetField("m_picked",
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
@@ -29,7 +29,8 @@ namespace ReddeqsUtilitySorcery.Effects
         private readonly HashSet<GameObject> seenResources = new HashSet<GameObject>();
         private readonly List<Character> removedCreatures = new List<Character>();
         private readonly List<GameObject> removedResources = new List<GameObject>();
-        private readonly Dictionary<GameObject, PerceptionCategory> resourceTypes = new Dictionary<GameObject, PerceptionCategory>();
+        private readonly Dictionary<GameObject, (PerceptionCategory Category, Pickable Pickable)> resourceTypes =
+            new Dictionary<GameObject, (PerceptionCategory Category, Pickable Pickable)>();
         private readonly Dictionary<PerceptionCategory, Material> haloMaterials = new Dictionary<PerceptionCategory, Material>();
         private readonly Stack<MeshRenderer> haloPool = new Stack<MeshRenderer>();
         private Transform haloRoot;
@@ -38,6 +39,8 @@ namespace ReddeqsUtilitySorcery.Effects
         private string resourceSample = "";
         private int cataloguedPieces, nearbyCataloguedPieces, directPickables, extraPickables;
         private ManualLogSource log;
+        private ConfigEntry<bool> debugLogging;
+        private bool collectDiagnostics;
         private SorceryPersistence persistence;
         private int categoryMask = ClairvoyanceCategories.Default;
         private bool categoriesDirty = true;
@@ -71,16 +74,19 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             internal Renderer[] Renderers;
             internal readonly PerceptionCategory Category;
-            internal readonly Pickable Pickable;
+            internal Pickable Pickable;
+            private Collider[] colliders;
+            internal Collider[] Colliders(GameObject resource) => colliders ?? (colliders = resource.GetComponentsInChildren<Collider>(true));
             internal MeshRenderer Halo;
             internal float RefreshAt;
-            internal ResourceVisual(GameObject resource, PerceptionCategory category)
-            { Category = category; Pickable = resource.GetComponent<Pickable>() ?? resource.GetComponentInChildren<Pickable>(true); Refresh(resource); }
+            internal ResourceVisual(GameObject resource, PerceptionCategory category, Pickable pickable)
+            { Category = category; Pickable = pickable; Refresh(resource); }
             internal void Refresh(GameObject resource)
             {
                 // Resource bounds can come from an active lower LOD. Unlike
                 // creature silhouettes, we only measure the geometry here.
                 Renderers = resource.GetComponentsInChildren<Renderer>(true);
+                colliders = null;
                 RefreshAt = Time.unscaledTime + 1f;
             }
         }
@@ -88,6 +94,7 @@ namespace ReddeqsUtilitySorcery.Effects
         internal void Initialize(ConfigFile config, ManualLogSource logger, SorceryPersistence state)
         {
             log = logger; persistence = state; persistence.Changed += OnProgressionChanged;
+            debugLogging = ConfigBindings.DebugLogging(config);
             creatureEnabled = new TuningValue<bool>(true);
             resourceEnabled = new TuningValue<bool>(true);
             creatureRadius = new TuningValue<float>(30f);
@@ -119,13 +126,20 @@ namespace ReddeqsUtilitySorcery.Effects
                     categoriesDirty = false;
                     nextScan = 0f;
                 }
+                // Refresh counters immediately when diagnostics are enabled at runtime.
+                bool diagnostics = debugLogging.Value;
+                if (diagnostics != collectDiagnostics)
+                {
+                    collectDiagnostics = diagnostics;
+                    nextScan = nextResourceRefresh = nextReport = 0f;
+                }
                 bool realSight = ClairvoyanceSession.IsActive(player);
                 bool preview = OdinRitual.Preview(player);
                 bool active = (realSight || preview) && (creatureEnabled.Value || resourceEnabled.Value);
                 float now = Time.unscaledTime;
                 if (active)
                 {
-                    if (realSight && !wasRealSight) nextScan = 0f;
+                    if (realSight && !wasRealSight) nextScan = nextResourceRefresh = 0f;
                     afterimageUntil = 0f;
                 }
                 else if (wasRealSight && !realSight && !preview && blend > 0f
@@ -158,10 +172,10 @@ namespace ReddeqsUtilitySorcery.Effects
                     Scan(player);
                 }
                 UpdateResourceHalos(camera);
-                if (active && Time.unscaledTime >= nextReport)
+                if (collectDiagnostics && active && Time.unscaledTime >= nextReport)
                 {
                     nextReport = Time.unscaledTime + 10f;
-                    log.LogInfo("[ClairvoyanceResources] enabled="+resourceEnabled.Value+
+                    log.LogDebug("[ClairvoyanceResources] enabled="+resourceEnabled.Value+
                         "; opacity="+resourceOpacity.Value+"; mask="+categoryMask+"; views="+scannedViews+
                         "; catalog="+knownResources+"; nearby="+nearbyResources+"; filtered="+maskedResources+
                         "; harvested="+harvestedResources+"; selected="+resources.Count+
@@ -290,16 +304,28 @@ namespace ReddeqsUtilitySorcery.Effects
                 || category == PerceptionCategory.Crops || category == PerceptionCategory.Materials
                 || category == PerceptionCategory.Minerals || category == PerceptionCategory.Special);
 
-        private void AddResource(GameObject obj, PerceptionCategory category)
+        internal static bool ScanResources(bool enabled, int mask) => enabled && ClairvoyanceCategories.Includes(mask,
+            PerceptionCategory.Food | PerceptionCategory.Alchemy | PerceptionCategory.Crops | PerceptionCategory.Materials |
+            PerceptionCategory.Minerals | PerceptionCategory.Special);
+
+        internal static bool ScanCreatures(bool enabled, int mask) => enabled &&
+            ClairvoyanceCategories.Includes(mask, PerceptionCategory.Friendly | PerceptionCategory.Hostile);
+
+        private bool AddResource(GameObject obj, PerceptionCategory category)
         {
-            if (!obj || resourceTypes.ContainsKey(obj)) return;
-            bool piece = obj.GetComponent<Piece>();
-            if (!IsCataloguedResource(category, obj.GetComponent<ItemDrop>(), piece)) return;
-            resourceTypes.Add(obj, category);
+            // Most network objects are not resources. Reject them before component lookups.
+            if (!obj || !IsCataloguedResource(category, false, false) || resourceTypes.ContainsKey(obj)
+                || obj.GetComponent<ItemDrop>()) return false;
+            var pickable = obj.GetComponent<Pickable>() ?? obj.GetComponentInChildren<Pickable>(true);
+            resourceTypes.Add(obj, (category, pickable));
             loadedResources.Add(obj);
-            knownResources++;
-            if (piece) cataloguedPieces++;
-            if (resourceSample.Length < 150) resourceSample += obj.name + " ";
+            if (collectDiagnostics)
+            {
+                knownResources++;
+                if (obj.GetComponent<Piece>()) cataloguedPieces++;
+                if (resourceSample.Length < 150) resourceSample += obj.name + " ";
+            }
+            return true;
         }
 
         private PerceptionCategory ResourceCategory(ZNetView view)
@@ -313,7 +339,7 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             origin = player.transform.position;
             creatureCandidates.Clear(); seenCreatures.Clear();
-            if (creatureEnabled.Value)
+            if (ScanCreatures(creatureEnabled.Value, categoryMask))
             {
                 foreach (var character in Character.GetAllCharacters())
                     if (CreatureEligible(character, player) && InRange(origin, character.transform.position, creatureRadius.Value))
@@ -339,10 +365,10 @@ namespace ReddeqsUtilitySorcery.Effects
             foreach (var character in removedCreatures) creatures.Remove(character);
 
             resourceCandidates.Clear(); seenResources.Clear();
-            if (resourceEnabled.Value)
+            if (ScanResources(resourceEnabled.Value, categoryMask))
             {
-                // Pickables without colliders must also be found. Cache the loaded
-                // scene snapshot, then only range-filter it at the faster scan rate.
+                // Keep both discovery paths for colliderless and modded child Pickables.
+                // Refresh the loaded catalogue less often than the nearby target selection.
                 if (Time.unscaledTime >= nextResourceRefresh)
                 {
                     nextResourceRefresh = Time.unscaledTime + ResourceRefreshInterval;
@@ -354,7 +380,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     foreach (var view in UnityEngine.Object.FindObjectsByType<ZNetView>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
                     {
                         if (!view || !view.IsValid()) continue;
-                        scannedViews++;
+                        if (collectDiagnostics) scannedViews++;
                         AddResource(view.gameObject, ResourceCategory(view));
                     }
                     // Some modded resources have their Pickable on a child
@@ -363,27 +389,29 @@ namespace ReddeqsUtilitySorcery.Effects
                     foreach (var pickable in UnityEngine.Object.FindObjectsByType<Pickable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
                     {
                         if (!pickable || !pickable.isActiveAndEnabled) continue;
-                        directPickables++;
+                        if (collectDiagnostics) directPickables++;
                         var view = pickable.GetComponentInParent<ZNetView>();
                         if (!view || !view.IsValid()) continue;
                         if (resourceTypes.ContainsKey(view.gameObject)) continue;
                         var category = ClairvoyanceCategories.Classify(pickable.gameObject.name);
                         if (category == PerceptionCategory.None) category = ResourceCategory(view);
-                        int before = knownResources;
-                        AddResource(pickable.gameObject, category);
-                        if (knownResources > before) extraPickables++;
+                        if (AddResource(pickable.gameObject, category) && collectDiagnostics) extraPickables++;
                     }
                 }
                 nearbyResources = maskedResources = harvestedResources = nearbyCataloguedPieces = 0;
                 foreach (var resource in loadedResources)
                 {
                     if (!resource || !InRange(origin, resource.transform.position, resourceRadius.Value)) continue;
-                    nearbyResources++;
-                    if (resource.GetComponent<Piece>()) nearbyCataloguedPieces++;
-                    if (!ClairvoyanceCategories.Includes(categoryMask, resourceTypes[resource]))
-                    { maskedResources++; continue; }
-                    if (!ResourceEligible(resource, resource.GetComponent<Pickable>() ?? resource.GetComponentInChildren<Pickable>(true)))
-                    { harvestedResources++; continue; }
+                    if (collectDiagnostics)
+                    {
+                        nearbyResources++;
+                        if (resource.GetComponent<Piece>()) nearbyCataloguedPieces++;
+                    }
+                    var entry = resourceTypes[resource];
+                    if (!ClairvoyanceCategories.Includes(categoryMask, entry.Category))
+                    { if (collectDiagnostics) maskedResources++; continue; }
+                    if (!ResourceEligible(resource, entry.Pickable))
+                    { if (collectDiagnostics) harvestedResources++; continue; }
                     resourceCandidates.Add(resource);
                 }
                 resourceCandidates.Sort((a,b) => (a.transform.position-origin).sqrMagnitude.CompareTo((b.transform.position-origin).sqrMagnitude));
@@ -391,9 +419,17 @@ namespace ReddeqsUtilitySorcery.Effects
                 {
                     var resource = resourceCandidates[i];
                     seenResources.Add(resource);
-                    if (!resources.TryGetValue(resource, out var item))
-                        resources.Add(resource, new ResourceVisual(resource, resourceTypes[resource]));
-                    else if (Time.unscaledTime >= item.RefreshAt) item.Refresh(resource);
+                    var entry = resourceTypes[resource];
+                    if (!resources.TryGetValue(resource, out var item) || item.Category != entry.Category)
+                    {
+                        if (item != null) ReturnHalo(item);
+                        resources[resource] = new ResourceVisual(resource, entry.Category, entry.Pickable);
+                    }
+                    else
+                    {
+                        item.Pickable = entry.Pickable;
+                        if (Time.unscaledTime >= item.RefreshAt) item.Refresh(resource);
+                    }
                 }
             }
             else { loadedResources.Clear(); resourceTypes.Clear(); nextResourceRefresh = 0;
@@ -570,10 +606,10 @@ namespace ReddeqsUtilitySorcery.Effects
                     // GPU-instanced vegetation can disable native renderers.
                     // Prefer its physical bounds; if absent, use a small halo
                     // at the catalogued unharvested resource's own position.
-                    fallbackBounds++;
-                    foreach (var collider in obj.GetComponentsInChildren<Collider>(false))
+                    if (collectDiagnostics) fallbackBounds++;
+                    foreach (var collider in item.Colliders(obj))
                     {
-                        if (!collider || !collider.enabled || collider.isTrigger
+                        if (!collider || !collider.gameObject.activeInHierarchy || !collider.enabled || collider.isTrigger
                             || !OwnsRenderer(obj.transform,collider.transform)) continue;
                         if (!found) { bounds = collider.bounds; found = true; }
                         else bounds.Encapsulate(collider.bounds);
@@ -587,7 +623,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 item.Halo.transform.SetPositionAndRotation(bounds.center,current.transform.rotation);
                 item.Halo.transform.localScale = new Vector3(size,size,1f);
                 item.Halo.gameObject.SetActive(true);
-                visibleHalos++;
+                if (collectDiagnostics) visibleHalos++;
             }
         }
 

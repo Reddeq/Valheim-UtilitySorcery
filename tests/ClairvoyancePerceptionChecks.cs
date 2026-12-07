@@ -67,6 +67,21 @@ internal static class ClairvoyancePerceptionChecks
             "private resource halo uses an available camera layer without changing the source object");
         check(ClairvoyanceCategories.Mask(null) == 247 && ClairvoyanceCategories.Mask(0) == 0
             && ClairvoyanceCategories.Mask(255) == 255, "perception filter defaults, all and none");
+        check(!ClairvoyancePerception.ScanResources(false, ClairvoyanceCategories.All)
+            && !ClairvoyancePerception.ScanResources(true, 0)
+            && !ClairvoyancePerception.ScanResources(true, (int)(PerceptionCategory.Friendly | PerceptionCategory.Hostile))
+            && ClairvoyancePerception.ScanResources(true, (int)PerceptionCategory.Minerals)
+            && ClairvoyancePerception.ScanResources(true, ClairvoyanceCategories.Default),
+            "resource discovery is skipped entirely when all resource categories are disabled");
+        check(!ClairvoyancePerception.ScanCreatures(false, ClairvoyanceCategories.All)
+            && !ClairvoyancePerception.ScanCreatures(true, 0)
+            && !ClairvoyancePerception.ScanCreatures(true, (int)PerceptionCategory.Food)
+            && ClairvoyancePerception.ScanCreatures(true, (int)PerceptionCategory.Friendly)
+            && ClairvoyancePerception.ScanCreatures(true, (int)PerceptionCategory.Hostile),
+            "creature discovery is skipped when both creature categories are disabled");
+        check(ClairvoyancePerception.ResourceRefreshInterval == 2f
+            && ClairvoyancePerception.ScanInterval == .25f,
+            "slower scene catalogue refresh preserves fast nearby target selection");
         check(ClairvoyanceCategories.Opacity(.55f, true) < .25f && ClairvoyanceCategories.Opacity(.55f, false) < .3f,
             "existing installations also receive reduced highlight brightness");
         check(!ClairvoyancePerception.IsThreat(true, false, true), "tamed creatures are friendly even if the native relationship is hostile");

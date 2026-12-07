@@ -1,5 +1,10 @@
 # Changelog / Изменения
 
+## Unreleased
+
+- Reduce Clairvoyance scene catalogue refresh frequency, cache resource components and skip discovery for disabled resource or creature categories. Preserve both native and modded resource discovery paths and nearby target limits.
+- Move detailed Clairvoyance resource diagnostics behind `[Debug] EnableLogging` at Debug level; warnings remain unconditional.
+
 ## 0.15.5 — Anomaly Interaction & Pause Fixes
 
 - Restore keyboard interaction with private anomalies and Odin even when vanilla skips its interaction block or an optional input transpiler is unavailable. Preserve the shared press latch and held-object priority.
