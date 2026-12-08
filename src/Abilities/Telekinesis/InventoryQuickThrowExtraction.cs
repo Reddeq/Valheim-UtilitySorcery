@@ -25,7 +25,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private static readonly FieldInfo HiddenLeft=AccessTools.Field(typeof(Humanoid),"m_hiddenLeftItem"),
             HiddenRight=AccessTools.Field(typeof(Humanoid),"m_hiddenRightItem");
         private static bool Unequipped(Player player,ItemDrop.ItemData source)=>HiddenLeft!=null && HiddenRight!=null
-            &&!player.IsItemEquiped(source) && !player.IsEquipActionQueued(source)
+            &&(InventoryQuickThrowRules.Ammunition(source) || !player.IsItemEquiped(source)) && !player.IsEquipActionQueued(source)
             &&!ReferenceEquals(HiddenLeft.GetValue(player),source)&&!ReferenceEquals(HiddenRight.GetValue(player),source);
 
         // Scoped to ONE native factory invocation. Set zero BEFORE ItemDrop.Awake
@@ -53,7 +53,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             return solid;
         }
         internal static bool Eligible(ItemDrop.ItemData item) => item != null && item.m_shared != null
-            && InventoryQuickThrowRules.Eligible(item.m_stack,item.m_equipped,item.m_shared.m_questItem,
+            && InventoryQuickThrowRules.Eligible(item.m_stack,InventoryQuickThrowRules.BlocksEquippedSource(item),item.m_shared.m_questItem,
                 SupportedPrefab(item.m_dropPrefab),InventoryQuickThrowRules.Equipment(item));
 
         // Inventory.RemoveItem mutates BEFORE Changed. This receipt runs before any
@@ -179,11 +179,20 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         QuickThrowService.Current.Config.SearchRadius.Value,player.GetPlayerID(),combat))
                 {QuickThrowDiagnostics.Inventory("ExtractionRejected operation="+operation+" reason=ShellNotSuitable");return null;}
                 drop.OnPlayerDrop();
-                removal=new Removal{Receipt=new InventoryRemovalReceipt(inventory,source),Drop=drop,State=state};
                 view.GetZDO().Set(SorceryZdoKeys.Telekinesis.InventoryOperation,operation);
                 // Validate again after native object creation and its callbacks.
                 if(!SourceAvailable(player,inventory,source,slot))
                 {QuickThrowDiagnostics.Inventory("ExtractionRejected operation="+operation+" reason=SourceChanged");return null;}
+                // Preserve the selected stack; only deselect its final unit.
+                if(InventoryQuickThrowRules.Ammunition(source) && source.m_stack==1
+                    && (source.m_equipped || player.IsItemEquiped(source)))
+                {
+                    player.UnequipItem(source,false);
+                    if(!SourceAvailable(player,inventory,source,slot) || source.m_equipped
+                        || player.IsItemEquiped(source))
+                    {QuickThrowDiagnostics.Rejected("AmmoSelectionCouldNotClear");return null;}
+                }
+                removal=new Removal{Receipt=new InventoryRemovalReceipt(inventory,source),Drop=drop,State=state};
                 active=removal;
                 inventory.RemoveItem(source,1);
             }
@@ -217,7 +226,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var last=InventoryQuickThrowRules.SourceSlot(inventory);
             return last.x==slot.x && last.y==slot.y && slot.x>=0 && slot.y>=0
                 && ReferenceEquals(inventory.GetItemAt(slot.x,slot.y),source) && source.m_stack>0
-                && !source.m_equipped;
+                && !InventoryQuickThrowRules.BlocksEquippedSource(source);
         }
         internal static bool SourceAvailable(Player player,Inventory inventory,ItemDrop.ItemData source,Vector2i slot)
         {

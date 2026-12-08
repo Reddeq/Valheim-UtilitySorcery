@@ -23,6 +23,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if(!present || Committed || !ReferenceEquals(inventory,current)
                 ||!InventoryQuickThrowRules.Removed(inventory.ContainsItem(source),count,source.m_stack))return false;
             Committed=true;
+            // Selection belongs to the remaining inventory stack, not its world unit.
+            Unit.m_equipped=false;
             publish(Unit);
             return true;
         }

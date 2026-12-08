@@ -46,6 +46,7 @@ internal static class InventoryQuickThrowChecks
         States(check);
         Permits(check);
         NativeRemoval(check);
+        SelectedAmmoRemoval(check);
         Slots(check);
         MainInventoryLayout(check);
         Inspect(check);
@@ -149,6 +150,30 @@ internal static class InventoryQuickThrowChecks
         try { stackInventory.RemoveItem(stack,1); } catch(InvalidOperationException) { }
         check(movedReceipt.Committed&&movedWorld.m_stack==1&&stack.m_stack==49&&!movedReceipt.Confirm(stackInventory,_=>throw new Exception()),
             "Inventory Quick Throw: callback moving remaining stack then throwing does not duplicate removed unit");
+    }
+    private static void SelectedAmmoRemoval(Action<bool,string> check)
+    {
+        foreach(var type in new[]{ItemDrop.ItemData.ItemType.Ammo,ItemDrop.ItemData.ItemType.AmmoNonEquipable})
+        foreach(var count in new[]{1,55})
+        {
+            var inventory=new Inventory("Selected ammo",null,8,4);
+            var source=Item(count);source.m_shared.m_itemType=type;source.m_equipped=true;
+            inventory.GetAllItems().Add(source);
+            check(!InventoryQuickThrowRules.BlocksEquippedSource(source)
+                &&InventoryQuickThrowRules.Eligible(count,InventoryQuickThrowRules.BlocksEquippedSource(source),false,true,
+                    InventoryQuickThrowRules.Equipment(source)),"Inventory Quick Throw: selected ammunition can be thrown "+type);
+            var receipt=new InventoryRemovalReceipt(inventory,source);
+            ItemDrop.ItemData world=null;
+            inventory.m_onChanged=()=>receipt.Confirm(inventory,u=>world=u);
+            inventory.RemoveItem(source,1);
+            check(receipt.Committed&&world!=null&&world.m_stack==1&&!world.m_equipped,
+                "Inventory Quick Throw: extracted ammunition is never equipped in world");
+            check(count==1?!inventory.ContainsItem(source):
+                inventory.ContainsItem(source)&&source.m_stack==count-1&&source.m_equipped,
+                "Inventory Quick Throw: remaining ammunition stack retains selection");
+        }
+        var weapon=Item(1);weapon.m_shared.m_itemType=ItemDrop.ItemData.ItemType.OneHandedWeapon;weapon.m_equipped=true;
+        check(InventoryQuickThrowRules.BlocksEquippedSource(weapon),"Inventory Quick Throw: equipped weapon still blocked");
     }
     private static void Slots(Action<bool,string> check)
     {

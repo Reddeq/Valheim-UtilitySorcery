@@ -7,3 +7,5 @@ Requires in-game verification (keyboard/gamepad, interruption, walls, multiplaye
 ## 2026-12-08 extraction decoupling
 
 The inventory transaction no longer inspects Harmony prefixes on Humanoid.DropItem or calls external mod policies. It retains native item eligibility, unequipped checks, geometry, server permit, zero-count shell and removal receipt. Other mods' actual hooks on ItemDrop.DropItem and Inventory.RemoveItem remain installed and may independently reject a transaction. Aim failures identify item name/type, stack and eligibility reason. Build and live test pending.
+
+Selected ammunition (arrows and bolts) is eligible even when marked equipped. Only one unit is extracted; the remaining stack stays selected. On the final unit, clear native ammunition selection before removal. The published world unit is unequipped. Worn equipment remains blocked. Regression checks cover one-unit and multi-unit ammunition receipts.

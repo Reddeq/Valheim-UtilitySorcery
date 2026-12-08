@@ -36,9 +36,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             count > 0 && !equipped && !quest && supported && (!equipment || count == 1);
         // Native IsEquipable also includes selected ammunition. Selection does not
         // make consumable arrows/bolts eligible for this equipment-only Recall.
+        internal static bool Ammunition(ItemDrop.ItemData item)=>item?.m_shared!=null
+            &&(item.m_shared.m_itemType==ItemDrop.ItemData.ItemType.Ammo
+                ||item.m_shared.m_itemType==ItemDrop.ItemData.ItemType.AmmoNonEquipable);
+        internal static bool BlocksEquippedSource(ItemDrop.ItemData item)=>item!=null && item.m_equipped && !Ammunition(item);
         internal static bool Equipment(ItemDrop.ItemData item)=>item!=null && item.m_shared!=null && item.IsEquipable()
-            &&item.m_shared.m_itemType!=ItemDrop.ItemData.ItemType.Ammo
-            &&item.m_shared.m_itemType!=ItemDrop.ItemData.ItemType.AmmoNonEquipable;
+            &&!Ammunition(item);
         internal static bool Removed(bool present, int before, int after) => before == 1 ? !present : present && after == before - 1;
         internal static bool Resolved(bool settling,bool receipt,bool pending)=>!pending && (!settling || receipt);
         internal static Vector2i RecoverySlot(int width, int height, Vector2i preferred, Func<int,int,bool> empty)

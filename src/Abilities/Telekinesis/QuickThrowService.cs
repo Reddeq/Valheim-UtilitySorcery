@@ -71,7 +71,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {QuickThrowDiagnostics.Rejected("AimHooksOrCameraUnavailable");return AbilityResult.Failed(AbilityFailure.InvalidTarget);}
             if(!InventoryQuickThrowExtraction.Eligible(item))
             {
-                var reason=item==null?"SourceSlotEmpty":item.m_shared==null?"MissingItemData":item.m_equipped?"SourceEquipped":
+                var reason=item==null?"SourceSlotEmpty":item.m_shared==null?"MissingItemData":InventoryQuickThrowRules.BlocksEquippedSource(item)?"SourceEquipped":
                     item.m_shared.m_questItem?"QuestItem":item.m_stack<=0?"EmptyStack":
                     !InventoryQuickThrowExtraction.SupportedPrefab(item.m_dropPrefab)?"UnsupportedPrefab":
                     "UnsupportedStack";
