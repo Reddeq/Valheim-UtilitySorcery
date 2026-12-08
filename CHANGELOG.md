@@ -1,5 +1,20 @@
 # Changelog / Изменения
 
+## 0.15.7 — Quick Throw Reimagined
+
+Quick Throw is now a dedicated inventory-based combat ability: hold the ability key to prepare a projectile above your left shoulder, aim, and release to throw.
+
+- Quick Throw now uses only the marked bottom-right cell of the normal inventory, including compatible extended-inventory layouts. Throwing objects from the ground remains part of ordinary Telekinesis.
+- Added a visual-only preparation stage with the Sorcerer's Mark energy tether, glowing object bindings and the existing Telekinesis hold sound. The real item is extracted only after release and server authorization; Concentration is spent on launch, not while aiming.
+- Weapons and ammunition smoothly turn toward the crosshair's world-space target, including vertical aiming and close-range parallax. Spear orientation is corrected independently of arrows and bolts; non-directional items retain their previous orientation.
+- Replicate the held projectile and its aim to nearby players, with local interpolation, spatial hold audio, rate-limited aim updates and automatic cleanup on cancellation, ownership changes or expired state. No extra physical network item is created during aiming.
+- Improved placement reliability: test the actual rotated colliders and terrain clearance rather than treating the enclosing sphere as a solid obstacle. Try six nearby alternative spawn positions when necessary and revalidate the native item before inventory removal.
+- Allow selected ammunition to be thrown one unit at a time while retaining the remaining selected stack. Clear selection when throwing the final unit. Equipped weapons and armor remain protected.
+- Removed external drop-policy checks from inventory extraction. Preserve native inventory transactions, server authorization, impact settlement and Recall, and add explicit rejection diagnostics.
+- Updated Russian and English Quick Throw descriptions to display the configured ability shortcut; added regression checks for inventory extraction, shoulder presentation, aim replication, orientation and placement.
+
+**Multiplayer:** Update the server and all clients together (patch-version compatibility). This update adds and extends cosmetic player ZDO state for Quick Throw preparation; the existing physical throw and Recall protocol remains in place.
+
 ## 0.15.6 — Clairvoyance Optimization
 
 - Reduced global resource catalogue searches from once per second to once every two seconds, while keeping nearby target selection at 250 ms and refreshing immediately on activation.
