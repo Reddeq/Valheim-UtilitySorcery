@@ -60,7 +60,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         private static bool DropPolicyKnown()
         {
-            if(NativeDrop==null)return false;
+            if(NativeDrop==null){QuickThrowDiagnostics.Rejected("NativeDropUnavailable");return false;}
             var patches=Harmony.GetPatchInfo(NativeDrop);
             if(patches==null)return true;
             // There is no public CanDrop event. Calling an unknown third-party
@@ -68,7 +68,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // extraction instead of bypassing an opaque drop protection.
             foreach(var prefix in patches.Prefixes)
                 if(!IsKnownDropObserver(prefix.PatchMethod))
-                {QuickThrowDiagnostics.Inventory("Rejected reason=DropPolicyUnavailable owner="+prefix.owner);return false;}
+                {QuickThrowDiagnostics.Rejected("DropPolicyUnavailable owner="+prefix.owner+" method="+prefix.PatchMethod);return false;}
             return true;
         }
         internal static bool IsKnownDropObserver(MethodInfo prefix)
@@ -140,7 +140,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if(hit.point.y>position.y-radius)return diagnostics && Blocked("SpawnTerrain");
             return true;
         }
-        private static bool Blocked(string reason) { QuickThrowDiagnostics.Inventory("Rejected reason="+reason);return false; }
+        private static bool Blocked(string reason) { QuickThrowDiagnostics.Inventory("Rejected reason="+reason);QuickThrowDiagnostics.Rejected(reason);return false; }
 
         // Same zero-count native factory as inventory extraction. A split never
         // exposes an extra unit while the original stack still contains it.
@@ -237,12 +237,24 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             return drop;
         }
+        // Presentation must not depend on opaque native DropItem hooks or a
+        // transient queued equip action. Real extraction still checks both.
+        internal static bool PreviewSourceAvailable(Player player,Inventory inventory,ItemDrop.ItemData source,Vector2i slot)
+        {
+            if(!player || inventory==null || source==null || !PlayerAuthority.IsLocalOwner(player)
+                || player.IsDead() || player.IsTeleporting() || !ReferenceEquals(player.GetInventory(),inventory))return false;
+            var last=InventoryQuickThrowRules.SourceSlot(inventory);
+            return last.x==slot.x && last.y==slot.y && slot.x>=0 && slot.y>=0
+                && ReferenceEquals(inventory.GetItemAt(slot.x,slot.y),source) && source.m_stack>0
+                && !source.m_equipped;
+        }
         internal static bool SourceAvailable(Player player,Inventory inventory,ItemDrop.ItemData source,Vector2i slot)
         {
-            var last=InventoryQuickThrowRules.SourceSlot(inventory);
-            return PlayerAuthority.IsLocalOwner(player) && !player.IsDead() && !player.IsTeleporting()
-                &&ReferenceEquals(player.GetInventory(),inventory) && last.x==slot.x && last.y==slot.y
-                &&inventory.GetItemAt(slot.x,slot.y)==source && Eligible(source) && Unequipped(player,source) &&DropPolicyKnown();
+            if(!PreviewSourceAvailable(player,inventory,source,slot))
+            {QuickThrowDiagnostics.Rejected("SourceChanged");return false;}
+            if(!Eligible(source)){QuickThrowDiagnostics.Rejected("UnsupportedSource");return false;}
+            if(!Unequipped(player,source)){QuickThrowDiagnostics.Rejected("EquippedHiddenOrQueued");return false;}
+            return DropPolicyKnown();
         }
     }
 }

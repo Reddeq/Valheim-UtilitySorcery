@@ -52,14 +52,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             preview=QuickThrowShoulderPreview.Create(context.Player,source.m_dropPrefab);
         }
         private bool SourceValid()=>QuickThrowService.Current?.Available(context.Player)==true
-            && InventoryQuickThrowExtraction.SourceAvailable(context.Player,context.Player.GetInventory(),source,operation.Slot);
+            && InventoryQuickThrowExtraction.PreviewSourceAvailable(context.Player,context.Player.GetInventory(),source,operation.Slot);
         internal bool Release()
         {
-            if(!Aiming || !SourceValid() || !Utils.GetMainCamera()
-                || !TelekinesisNetworkManager.Current || !TelekinesisNetworkManager.Current.Ready
-                || TelekinesisNetworkManager.Current.InventoryPending
-                || Concentration.ConcentrationService.Current?.CanSpend(context.Player,
-                    AbilityBalanceRuntime.Get(context.Player,AbilityIds.Telekinesis,ModifierIds.QuickThrow).Cost)!=true
+            if(!Aiming || !SourceValid()){QuickThrowDiagnostics.Rejected("ReleaseSourceOrAbilityChanged");return false;}
+            if(!Utils.GetMainCamera()){QuickThrowDiagnostics.Rejected("CameraUnavailable");return false;}
+            if(!TelekinesisNetworkManager.Current || !TelekinesisNetworkManager.Current.Ready
+                || TelekinesisNetworkManager.Current.InventoryPending)
+            {QuickThrowDiagnostics.Rejected("NetworkUnavailableOrPending");return false;}
+            if(Concentration.ConcentrationService.Current?.CanSpend(context.Player,
+                    AbilityBalanceRuntime.Get(context.Player,AbilityIds.Telekinesis,ModifierIds.QuickThrow).Cost)!=true)
+            {QuickThrowDiagnostics.Rejected("InsufficientConcentration");return false;}
+            if(!InventoryQuickThrowExtraction.SourceAvailable(context.Player,context.Player.GetInventory(),source,operation.Slot)
                 || !InventoryQuickThrowExtraction.Position(context.Player,source.m_dropPrefab,out _,shoulder:true))return false;
             var camera=Utils.GetMainCamera();
             if(!camera)return false;
@@ -73,7 +77,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         public AbilityResult FixedTick(float deltaTime)
         {
             if(ended)return AbilityResult.Failed(AbilityFailure.Rejected);
-            if(!released)return SourceValid() && Utils.GetMainCamera() ? AbilityResult.Succeeded() : AbilityResult.Failed(AbilityFailure.Rejected);
+            if(!released)
+            {
+                if(SourceValid() && Utils.GetMainCamera())return AbilityResult.Succeeded();
+                QuickThrowDiagnostics.Rejected("AimSourceOrAbilityChanged");
+                return AbilityResult.Failed(AbilityFailure.Rejected);
+            }
             if(session!=null)
             {
                 var result=session.FixedTick(deltaTime);
@@ -81,7 +90,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 return result;
             }
             if(operation.Rejected || !config.Enabled.Value || QuickThrowService.Current?.Available(context.Player)!=true
-                || Time.realtimeSinceStartup-started>config.NetworkTimeout.Value || !Utils.GetMainCamera())return AbilityResult.Failed(AbilityFailure.Rejected);
+                || Time.realtimeSinceStartup-started>config.NetworkTimeout.Value || !Utils.GetMainCamera())
+            {
+                QuickThrowDiagnostics.Rejected(operation.Rejected?"InventoryPermitRejected":"InventoryPermitTimeoutOrUnavailable");
+                return AbilityResult.Failed(AbilityFailure.Rejected);
+            }
             if(!operation.Permitted)return AbilityResult.Succeeded();
             var cost=AbilityBalanceRuntime.Get(context.Player,AbilityIds.Telekinesis,ModifierIds.QuickThrow).Cost;
             if(Concentration.ConcentrationService.Current?.CanSpend(context.Player,cost)!=true)
@@ -89,7 +102,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // A permit has one extraction attempt; failure never loops and consumes
             // another unit on the next tick.
             operation.Drop=InventoryQuickThrowExtraction.Extract(context.Player,source,operation.Slot,operation.Id,operation.State,combat);
-            if(!operation.Drop)return AbilityResult.Failed(AbilityFailure.Rejected);
+            if(!operation.Drop){QuickThrowDiagnostics.Rejected("ExtractionFailed");return AbilityResult.Failed(AbilityFailure.Rejected);}
             operation.Recall=operation.Recall && InventoryQuickThrowRules.Equipment(source);
             operation.Drop.gameObject.AddComponent<InventoryQuickThrowFlight>().Initialize(operation,config);
             var target=TelekinesisTargets.Resolve(operation.Drop.GetComponent<Rigidbody>());

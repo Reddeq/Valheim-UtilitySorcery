@@ -181,10 +181,15 @@ internal static class InventoryQuickThrowChecks
         check(Calls(Method("InventoryQuickThrowSession","Release"),"TelekinesisNetworkManager","RequestInventory")
             &&!Calls(Method("InventoryQuickThrowSession",".ctor"),"TelekinesisNetworkManager","RequestInventory")
             &&Calls(Method("SorceryInput","Update"),"AbilityController","ReleaseQuickThrow"),"Inventory Quick Throw: only release requests extraction");
+        check(Calls(Method("InventoryQuickThrowSession","SourceValid"),"InventoryQuickThrowExtraction","PreviewSourceAvailable")
+            &&!Calls(Method("InventoryQuickThrowExtraction","PreviewSourceAvailable"),"InventoryQuickThrowExtraction","DropPolicyKnown")
+            &&Calls(Method("InventoryQuickThrowSession","Release"),"InventoryQuickThrowExtraction","SourceAvailable"),
+            "Inventory Quick Throw: hold is visual-only; native drop policy is verified only on release and extraction");
         check(Calls(Method("InventoryQuickThrowSession","Release"),"QuickThrowTargeting","Aim")
             &&!Calls(Method("InventoryQuickThrowSession","FixedTick"),"QuickThrowTargeting","Aim"),"Inventory Quick Throw: crosshair captured at release, not after permit latency");
         check(Calls(Method("QuickThrowService","Begin"),"InventoryQuickThrowRules","SourceSlot")
-            &&Calls(Method("InventoryQuickThrowExtraction","SourceAvailable"),"InventoryQuickThrowRules","SourceSlot"),
+            &&Calls(Method("InventoryQuickThrowExtraction","PreviewSourceAvailable"),"InventoryQuickThrowRules","SourceSlot")
+            &&Calls(Method("InventoryQuickThrowExtraction","SourceAvailable"),"InventoryQuickThrowExtraction","PreviewSourceAvailable"),
             "Inventory Quick Throw: selection and extraction validate the same ordinary-grid source");
         check(Calls(Method("InventoryQuickThrowRules","SourceSlot"),"InventoryLayout","NormalRows")
             &&Calls(Method("InventoryQuickThrowRules","InventoryRecoverySlot"),"InventoryLayout","NormalRows")

@@ -60,6 +60,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             TelekinesisNetworkManager.Current?.Log?.LogInfo("QuickThrow combat "+lease.Id+" server "+message);}
         internal static void AttemptFailed(string reason)
         {if(QuickThrowService.Current?.Config.CombatDiagnostics.Value==true)new QuickThrowDiagnostics(System.Guid.NewGuid().ToString("N")).Finish(reason);}
+        // One reason per failed deliberate activation, never called from
+        // per-frame HUD availability. Rate-limit repeated failures.
+        private static float nextRejectionLog;
+        internal static void Rejected(string reason)
+        {
+            if(Time.realtimeSinceStartup<nextRejectionLog)return;
+            nextRejectionLog=Time.realtimeSinceStartup+0.5f;
+            TelekinesisNetworkManager.Current?.Log?.LogWarning("QuickThrow rejected: "+reason);
+        }
         internal static void Inventory(string message)
         {
             var config=QuickThrowService.Current?.Config;
