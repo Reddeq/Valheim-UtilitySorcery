@@ -378,7 +378,7 @@ namespace ReddeqsUtilitySorcery.UI
                 info.Label(parameter?.NameToken ?? definition.NameToken, 30);
                 info.Separator();
                 string description = parameter?.DescriptionToken ?? definition.DescriptionToken;
-                if ((abilityId == AbilityIds.Telekinesis && (parameter?.Id == ModifierIds.Pull || parameter?.Id == ModifierIds.Push))
+                if ((abilityId == AbilityIds.Telekinesis && (parameter?.Id == ModifierIds.Pull || parameter?.Id == ModifierIds.Push || parameter?.Id == ModifierIds.QuickThrow))
                     || (abilityId == AbilityIds.Shift && parameter?.Id == ModifierIds.OffensiveShift))
                     description = SorceryLocalization.Format(description, inputConfig.UseAbility.Value.ToString());
                 info.Label(description, 21);
