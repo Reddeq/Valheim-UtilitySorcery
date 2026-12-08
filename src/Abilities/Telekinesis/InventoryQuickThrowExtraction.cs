@@ -76,9 +76,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             });
         }
 
-        internal static bool Position(Player player, GameObject prefab, out Vector3 position, bool diagnostics = true, bool shoulder = false)
+        internal static bool Position(Player player, GameObject prefab, out Vector3 position, bool diagnostics = true, bool shoulder = false, Vector3? aim = null)
         {
-            if(shoulder)return TryShoulderPosition(player,prefab,out position,diagnostics);
+            if(shoulder)return TryShoulderPosition(player,prefab,out position,out _,diagnostics,aim);
             var direction=player.GetLookDir(); direction.y=0;
             if(direction.sqrMagnitude<0.01f)direction=player.transform.forward;
             direction.Normalize();
@@ -94,18 +94,19 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     return diagnostics && Blocked("SpawnPath collider="+hit.collider.name+" layer="+LayerMask.LayerToName(hit.collider.gameObject.layer));
             return Free(position,radius,null,diagnostics);
         }
-        private static bool TryShoulderPosition(Player player,GameObject prefab,out Vector3 position,bool diagnostics)
+        private static bool TryShoulderPosition(Player player,GameObject prefab,out Vector3 position,out Quaternion rotation,bool diagnostics,Vector3? aim)
         {
             position=ShoulderPosition(player,prefab);
             var origin=position;
-            var rotation=QuickThrowSpawnGeometry.Rotation(player,prefab);
+            rotation=QuickThrowSpawnGeometry.Rotation(player,prefab,position,aim);
             var radius=TelekinesisNetworkObject.Radius(prefab)+0.05f;
             string reason=null;
             for(var i=0;i<QuickThrowSpawnGeometry.CandidateCount;i++)
             {
                 var candidate=origin+QuickThrowSpawnGeometry.CandidateOffset(i,player.transform.forward,player.transform.right);
-                if(!QuickThrowSpawnGeometry.Free(player,prefab,candidate,rotation,radius,null,out reason))continue;
-                position=candidate;return true;
+                var pose=QuickThrowSpawnGeometry.Rotation(player,prefab,candidate,aim);
+                if(!QuickThrowSpawnGeometry.Free(player,prefab,candidate,pose,radius,null,out reason))continue;
+                position=candidate;rotation=pose;return true;
             }
             return diagnostics && Blocked("NoFreeShoulderPosition item="+prefab.name+" last="+reason);
         }
@@ -163,11 +164,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
         }
 
-        internal static ItemDrop Extract(Player player,ItemDrop.ItemData source,Vector2i slot,string operation,InventoryThrowState state,QuickThrowCombatSettings combat)
+        internal static ItemDrop Extract(Player player,ItemDrop.ItemData source,Vector2i slot,string operation,InventoryThrowState state,QuickThrowCombatSettings combat,Vector3 aim)
         {
             var inventory=player.GetInventory();
             if(RecallService.Current?.Ready!=true || !SourceAvailable(player,inventory,source,slot)
-                || !Position(player,source.m_dropPrefab,out var position,shoulder:true))
+                || !TryShoulderPosition(player,source.m_dropPrefab,out var position,out var rotation,true,aim))
             {QuickThrowDiagnostics.Inventory("ExtractionRejected operation="+operation+" reason=SourceOrPositionChanged");return null;}
             ItemDrop drop=null;
             Removal removal=null;
@@ -182,7 +183,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var previousCreation=creating;creating=creation;
                 try
                 {
-                    drop=ItemDrop.DropItem(receipt,0,position,QuickThrowSpawnGeometry.Rotation(player,source.m_dropPrefab));
+                    drop=ItemDrop.DropItem(receipt,0,position,rotation);
                     if(!drop || !ReferenceEquals(drop,creation.Shell))
                     {QuickThrowDiagnostics.Inventory("ExtractionRejected operation="+operation+" reason=ShellNotCaptured");return null;}
                 }

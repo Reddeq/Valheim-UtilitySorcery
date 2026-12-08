@@ -35,7 +35,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly QuickThrowCombatSettings combat;
         private readonly ItemDrop.ItemData source;
         private readonly InventoryQuickThrowOperation operation;
-        private float started,nextShoulderRefresh;
+        private float started,nextShoulderRefresh,nextShoulderSample;
+        private Vector3? publishedAim;
         private bool released;
         private Ray releaseRay;
         private Vector3 releaseAim;
@@ -54,9 +55,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         private void RefreshShoulder()
         {
-            if(Time.realtimeSinceStartup<nextShoulderRefresh)return;
-            nextShoulderRefresh=Time.realtimeSinceStartup+QuickThrowShoulderState.RefreshSeconds;
-            QuickThrowShoulderState.Publish(context.Player,operation.Id,source.m_dropPrefab.name.GetStableHashCode());
+            var now=Time.realtimeSinceStartup;
+            if(now<nextShoulderSample)return;
+            nextShoulderSample=now+QuickThrowShoulderState.AimUpdateSeconds;
+            var aim=preview?preview.AimPoint:QuickThrowSpawnGeometry.SampleAim(context.Player,source.m_dropPrefab);
+            if(now<nextShoulderRefresh&&!QuickThrowShoulderState.AimChanged(publishedAim,aim))return;
+            nextShoulderRefresh=now+QuickThrowShoulderState.RefreshSeconds;
+            publishedAim=aim;
+            QuickThrowShoulderState.Publish(context.Player,operation.Id,source.m_dropPrefab.name.GetStableHashCode(),aim);
         }
         private bool SourceValid()=>QuickThrowService.Current?.Available(context.Player)==true
             && InventoryQuickThrowExtraction.PreviewSourceAvailable(context.Player,context.Player.GetInventory(),source,operation.Slot);
@@ -70,12 +76,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if(Concentration.ConcentrationService.Current?.CanSpend(context.Player,
                     AbilityBalanceRuntime.Get(context.Player,AbilityIds.Telekinesis,ModifierIds.QuickThrow).Cost)!=true)
             {QuickThrowDiagnostics.Rejected("InsufficientConcentration");return false;}
-            if(!InventoryQuickThrowExtraction.SourceAvailable(context.Player,context.Player.GetInventory(),source,operation.Slot)
-                || !InventoryQuickThrowExtraction.Position(context.Player,source.m_dropPrefab,out _,shoulder:true))return false;
+            if(!InventoryQuickThrowExtraction.SourceAvailable(context.Player,context.Player.GetInventory(),source,operation.Slot))return false;
             var camera=Utils.GetMainCamera();
             if(!camera)return false;
             releaseRay=camera.ViewportPointToRay(new Vector3(0.5f,0.5f));
             if(!QuickThrowTargeting.Aim(context.Player,null,out releaseAim,releaseRay).Success)return false;
+            if(!InventoryQuickThrowExtraction.Position(context.Player,source.m_dropPrefab,out _,shoulder:true,aim:releaseAim))return false;
             released=true;started=Time.realtimeSinceStartup;
             QuickThrowShoulderState.Clear(context.Player,operation.Id);
             if(preview)preview.Close();preview=null;
@@ -110,7 +116,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);
             // A permit has one extraction attempt; failure never loops and consumes
             // another unit on the next tick.
-            operation.Drop=InventoryQuickThrowExtraction.Extract(context.Player,source,operation.Slot,operation.Id,operation.State,combat);
+            operation.Drop=InventoryQuickThrowExtraction.Extract(context.Player,source,operation.Slot,operation.Id,operation.State,combat,releaseAim);
             if(!operation.Drop){QuickThrowDiagnostics.Rejected("ExtractionFailed");return AbilityResult.Failed(AbilityFailure.Rejected);}
             operation.Recall=operation.Recall && InventoryQuickThrowRules.Equipment(source);
             operation.Drop.gameObject.AddComponent<InventoryQuickThrowFlight>().Initialize(operation,config);

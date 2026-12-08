@@ -73,18 +73,30 @@ internal static class InventoryQuickThrowChecks
     {
         var id=Guid.NewGuid().ToString("N");var other=Guid.NewGuid().ToString("N");
         const long now=100*TimeSpan.TicksPerSecond;
-        var record=QuickThrowShoulderState.Encode(id,-123,42,now);
-        check(QuickThrowShoulderState.TryDecode(record,42,now,out var op,out var hash)&&op==id&&hash==-123,
+        var point=new UnityEngine.Vector3(12.5f,-3.75f,100f);
+        var record=QuickThrowShoulderState.Encode(id,-123,42,now,point);
+        check(QuickThrowShoulderState.TryDecode(record,42,now,out var op,out var hash,out var aim)&&op==id&&hash==-123
+            &&aim.HasValue&&aim.Value==point,
             "Inventory Quick Throw: atomic shoulder state round trips signed prefab hash");
-        check(!QuickThrowShoulderState.TryDecode(record,43,now,out _,out _)
-            &&!QuickThrowShoulderState.TryDecode(record,42,now+QuickThrowShoulderState.Lifetime+1,out _,out _)
-            &&!QuickThrowShoulderState.TryDecode(record,42,now-QuickThrowShoulderState.FutureTolerance-1,out _,out _),
+        check(!QuickThrowShoulderState.TryDecode(record,43,now,out _,out _,out _)
+            &&!QuickThrowShoulderState.TryDecode(record,42,now+QuickThrowShoulderState.Lifetime+1,out _,out _,out _)
+            &&!QuickThrowShoulderState.TryDecode(record,42,now-QuickThrowShoulderState.FutureTolerance-1,out _,out _,out _),
             "Inventory Quick Throw: wrong owner, stale heartbeat and future record rejected");
+        var legacy=QuickThrowShoulderState.Encode(id,-123,42,now);
+        check(QuickThrowShoulderState.TryDecode(legacy,42,now,out _,out _,out var legacyAim)&&!legacyAim.HasValue,
+            "Inventory Quick Throw: legacy shoulder records retain fixed orientation");
+        check(!QuickThrowShoulderState.TryDecode(legacy+"|NaN|1|2",42,now,out _,out _,out _)
+            &&!QuickThrowShoulderState.TryDecode(legacy+"|1|2",42,now,out _,out _,out _),
+            "Inventory Quick Throw: invalid aim coordinates rejected");
+        check(!QuickThrowShoulderState.AimChanged(point,point+new UnityEngine.Vector3(0.01f,0,0))
+            &&QuickThrowShoulderState.AimChanged(point,point+new UnityEngine.Vector3(0.2f,0,0))
+            &&QuickThrowShoulderState.AimChanged(null,point),
+            "Inventory Quick Throw: aim updates ignore tiny changes and detect new direction");
         check(QuickThrowShoulderState.MatchesOperation(record,id)&&!QuickThrowShoulderState.MatchesOperation(record,other),
             "Inventory Quick Throw: old session cannot clear a newer shoulder operation");
         foreach(var bad in new[]{"", "junk", new string('x',101), QuickThrowShoulderState.Encode(id,0,42,now),
             QuickThrowShoulderState.Encode(Guid.Empty.ToString("N"),123,42,now)})
-            check(!QuickThrowShoulderState.TryDecode(bad,42,now,out _,out _),"Inventory Quick Throw: invalid shoulder state rejected");
+            check(!QuickThrowShoulderState.TryDecode(bad,42,now,out _,out _,out _),"Inventory Quick Throw: invalid shoulder state rejected");
     }
     private static void States(Action<bool,string> check)
     {
@@ -318,8 +330,16 @@ internal static class InventoryQuickThrowChecks
             &&Calls(Method("QuickThrowSpawnGeometry","ClearPath"),"Physics","RaycastAll"),
             "Inventory Quick Throw: broadphase is followed by real collider penetration and terrain/path checks");
         check(Calls(Method("QuickThrowShoulderPreview","ShoulderRotation"),"QuickThrowSpawnGeometry","Rotation")
-            &&Calls(Method("InventoryQuickThrowExtraction","Extract"),"QuickThrowSpawnGeometry","Rotation"),
+            &&Calls(Method("InventoryQuickThrowExtraction","TryShoulderPosition"),"QuickThrowSpawnGeometry","Rotation")
+            &&Calls(Method("InventoryQuickThrowExtraction","Extract"),"InventoryQuickThrowExtraction","TryShoulderPosition"),
             "Inventory Quick Throw: visual and physical spawn share the orientation profile");
+        check(Calls(Method("QuickThrowShoulderPreview","LateUpdate"),"QuickThrowSpawnGeometry","SampleAim")
+            &&Calls(Method("QuickThrowShoulderPreview","LateUpdate"),"Quaternion","Slerp")
+            &&Calls(Method("QuickThrowSpawnGeometry","Rotation"),"QuickThrowSpawnGeometry","AimDirection")
+            &&Calls(Method("SorceryEffectSystem","ObserveShoulders"),"QuickThrowShoulderPreview","SetRemoteAim"),
+            "Inventory Quick Throw: owner and observers interpolate aim-aware orientation");
+        check(Calls(Method("InventoryQuickThrowSession","RefreshShoulder"),"QuickThrowShoulderState","AimChanged"),
+            "Inventory Quick Throw: aim publication is rate-limited and change-triggered");
         check(Calls(Method("TelekinesisServer","QueueInventoryAcquire"),"InventoryThrowPermits","Consume")
             &&Calls(Method("TelekinesisServer","CompleteInventoryAcquires"),"ZDO","get_DataRevision"),"Inventory Quick Throw: server consumes once and waits for native creation/data revision");
         check(Calls(Method("TelekinesisServer","Acquire"),"TelekinesisReservationBook","Reserve")

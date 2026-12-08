@@ -10,11 +10,40 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal static float Yaw(string prefab,global::Skills.SkillType skill)
             => skill==global::Skills.SkillType.Spears || (!string.IsNullOrEmpty(prefab)
                 && prefab.StartsWith("Spear",StringComparison.OrdinalIgnoreCase)) ? 0f : 180f;
-        internal static Quaternion Rotation(Player player,GameObject prefab)
+        internal static bool Directed(GameObject prefab)
         {
             var drop=prefab?prefab.GetComponent<ItemDrop>():null;
-            return player.transform.rotation*Quaternion.Euler(0f,Yaw(prefab?prefab.name:"",
+            var item=drop?drop.m_itemData:null;
+            return item?.m_shared!=null && (InventoryQuickThrowRules.Ammunition(item)||item.IsWeapon()
+                ||item.m_shared.m_skillType==global::Skills.SkillType.Spears
+                ||prefab.name.StartsWith("Spear",StringComparison.OrdinalIgnoreCase));
+        }
+        internal static Vector3? SampleAim(Player player,GameObject prefab)
+        {
+            if(!player||player!=Player.m_localPlayer||!Directed(prefab))return null;
+            return QuickThrowTargeting.Aim(player,null,out var aim).Success ? aim : (Vector3?)null;
+        }
+        internal static Vector3 AimDirection(Vector3 origin,Vector3 aim,Vector3 fallback)
+        {
+            var delta=aim-origin;
+            return TelekinesisThrowMath.Finite(delta)&&delta.sqrMagnitude>0.0001f?delta.normalized:fallback;
+        }
+        internal static Quaternion Rotation(Player player,GameObject prefab,Vector3 position,Vector3? aim)
+        {
+            var drop=prefab?prefab.GetComponent<ItemDrop>():null;
+            var offset=Quaternion.Euler(0f,Yaw(prefab?prefab.name:"",
                 drop && drop.m_itemData?.m_shared!=null?drop.m_itemData.m_shared.m_skillType:global::Skills.SkillType.None),0f);
+            var facing=player.transform.rotation;
+            if(aim.HasValue&&Directed(prefab))
+            {
+                var forward=player.transform.forward;
+                var direction=AimDirection(position,aim.Value,forward);
+                // Swing the model's authored forward axis toward the aim point.
+                // Unlike yaw-only orientation this preserves elevation and avoids
+                // a singular LookRotation up vector when aiming straight up/down.
+                facing=Quaternion.FromToRotation(forward,direction)*facing;
+            }
+            return facing*offset;
         }
         // Bounded deterministic alternatives: no arbitrary teleport through walls.
         // Prefer the shoulder, then nearby upward/forward positions.

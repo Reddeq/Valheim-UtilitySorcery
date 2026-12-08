@@ -177,9 +177,9 @@ namespace ReddeqsUtilitySorcery.Effects
                 Shutdown(); enabled = false;
             }
         }
-        private bool ReadShoulder(Player player,TelekinesisNetworkManager network,long now,out string operation,out int prefab,out long peer)
+        private bool ReadShoulder(Player player,TelekinesisNetworkManager network,long now,out string operation,out int prefab,out long peer,out Vector3? aim)
         {
-            operation=null;prefab=0;peer=0;
+            operation=null;prefab=0;peer=0;aim=null;
             var local=Player.m_localPlayer;
             if(!player||!local||player==local||player.IsDead()||player.IsTeleporting()
                 ||(player.transform.position-local.transform.position).sqrMagnitude>ShoulderRange*ShoulderRange)return false;
@@ -187,7 +187,8 @@ namespace ReddeqsUtilitySorcery.Effects
             if(!view||!view.IsValid())return false;
             var zdo=view.GetZDO();peer=zdo.GetOwner();
             if(!zdo.GetBool(SorceryZdoKeys.Telekinesis.QuickThrowAvailable,false))return false;
-            if(!QuickThrowShoulderState.TryDecode(zdo.GetString(SorceryZdoKeys.Telekinesis.ShoulderPreview,""),peer,now,out operation,out prefab))return false;
+            if(!QuickThrowShoulderState.TryDecode(zdo.GetString(SorceryZdoKeys.Telekinesis.ShoulderPreview,""),peer,now,out operation,out prefab,out aim))return false;
+            if(aim.HasValue&&(aim.Value-player.transform.position).sqrMagnitude>2048f*2048f)return false;
             // A real acquire/flight for this operation supersedes its cosmetic preview.
             return network.Get(operation)==null;
         }
@@ -216,22 +217,23 @@ namespace ReddeqsUtilitySorcery.Effects
                 staleShoulders.Clear();
                 foreach(var pair in shoulders)
                 {
-                    if(!ReadShoulder(pair.Key,network,now,out var operation,out var prefab,out var peer)
+                    if(!ReadShoulder(pair.Key,network,now,out var operation,out var prefab,out var peer,out var aim)
                         ||pair.Value.Operation!=operation||pair.Value.Prefab!=prefab||pair.Value.Peer!=peer)
                         staleShoulders.Add(pair.Key);
+                    else if(pair.Value.Preview)pair.Value.Preview.SetRemoteAim(aim);
                 }
                 foreach(var player in staleShoulders)CloseShoulder(player);
                 staleShoulders.Clear();
                 foreach(var player in Player.GetAllPlayers())
                 {
                     if(shoulders.Count>=MaxRemoteShoulders)break;
-                    if(!player||shoulders.ContainsKey(player)||!ReadShoulder(player,network,now,out var operation,out var prefab,out var peer))continue;
+                    if(!player||shoulders.ContainsKey(player)||!ReadShoulder(player,network,now,out var operation,out var prefab,out var peer,out var aim))continue;
                     var source=ZNetScene.instance.GetPrefab(prefab);
                     if(!source||!InventoryQuickThrowExtraction.SupportedPrefab(source))continue;
                     // Keep a record even if cosmetic creation fails: no repeated attempts
                     // each poll for a broken mesh in the same operation.
                     shoulders.Add(player,new RemoteShoulder{Operation=operation,Prefab=prefab,Peer=peer,
-                        Preview=QuickThrowShoulderPreview.Create(player,source)});
+                        Preview=QuickThrowShoulderPreview.Create(player,source,aim)});
                 }
             }
             catch(Exception error)

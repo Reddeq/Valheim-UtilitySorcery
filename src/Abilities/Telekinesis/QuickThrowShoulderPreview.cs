@@ -13,19 +13,27 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private Rigidbody body;
         private TelekinesisVFXController effect;
         private AudioSource remoteHold;
-        private float started;
+        private float started,nextAimSample;
+        private Vector3? aimPoint;
+        internal Vector3? AimPoint=>aimPoint;
+        internal void SetRemoteAim(Vector3? aim)
+        {
+            if(owner&&owner!=Player.m_localPlayer)aimPoint=aim;
+        }
         private bool closed;
-        internal static QuickThrowShoulderPreview Create(Player player,GameObject source)
+        internal static QuickThrowShoulderPreview Create(Player player,GameObject source,Vector3? remoteAim=null)
         {
             GameObject root=null;
             try
             {
                 root=new GameObject("QuickThrowShoulderPreview");
                 root.transform.position=InventoryQuickThrowExtraction.ShoulderPosition(player,source);
-                root.transform.rotation=ShoulderRotation(player,source);
+                var aim=player==Player.m_localPlayer?QuickThrowSpawnGeometry.SampleAim(player,source):remoteAim;
+                root.transform.rotation=ShoulderRotation(player,source,root.transform.position,aim);
                 Copy(source.transform,root.transform);
                 var preview=root.AddComponent<QuickThrowShoulderPreview>();
                 preview.owner=player;preview.prefab=source;preview.started=Time.time;
+                preview.aimPoint=aim;preview.nextAimSample=Time.unscaledTime+1f/30f;
                 preview.body=root.AddComponent<Rigidbody>();
                 preview.body.isKinematic=true;preview.body.useGravity=false;preview.body.detectCollisions=false;
                 preview.effect=SorceryEffectSystem.Current?.CreateShoulderEffect(player,preview.body);
@@ -40,8 +48,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 return null;
             }
         }
-        private static Quaternion ShoulderRotation(Player player,GameObject source)
-            => QuickThrowSpawnGeometry.Rotation(player,source);
+        private static Quaternion ShoulderRotation(Player player,GameObject source,Vector3 position,Vector3? aim)
+            => QuickThrowSpawnGeometry.Rotation(player,source,position,aim);
         private static void Copy(Transform source,Transform target)
         {
             var filter=source.GetComponent<MeshFilter>();
@@ -68,7 +76,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var position=InventoryQuickThrowExtraction.ShoulderPosition(owner,prefab)
                 +Vector3.up*(Mathf.Sin(age*2.5f)*0.035f);
             transform.position=Vector3.Lerp(owner.GetCenterPoint(),position,Mathf.SmoothStep(0,1,Mathf.Clamp01(age/0.18f)));
-            transform.rotation=ShoulderRotation(owner,prefab);
+            if(owner==Player.m_localPlayer&&Time.unscaledTime>=nextAimSample)
+            {
+                nextAimSample=Time.unscaledTime+1f/30f;
+                aimPoint=QuickThrowSpawnGeometry.SampleAim(owner,prefab);
+            }
+            var desired=ShoulderRotation(owner,prefab,transform.position,aimPoint);
+            transform.rotation=Quaternion.Slerp(transform.rotation,desired,1f-Mathf.Exp(-20f*Time.unscaledDeltaTime));
             if(remoteHold)remoteHold.volume=(SorceryEffectSystem.Current?.RemoteShoulderVolume??0f)*Mathf.Clamp01(age/0.12f);
             try { effect?.Tick(); }
             catch(Exception error)
