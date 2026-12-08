@@ -58,7 +58,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             && InventoryQuickThrowRules.Eligible(item.m_stack,item.m_equipped,item.m_shared.m_questItem,
                 SupportedPrefab(item.m_dropPrefab),InventoryQuickThrowRules.Equipment(item));
 
-        private static bool DropPolicyKnown()
+        private static bool DropPolicyKnown(Player player,Inventory inventory,ItemDrop.ItemData source)
         {
             if(NativeDrop==null){QuickThrowDiagnostics.Rejected("NativeDropUnavailable");return false;}
             var patches=Harmony.GetPatchInfo(NativeDrop);
@@ -67,9 +67,59 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             // prefix by reflection could itself unequip/consume an item. Decline
             // extraction instead of bypassing an opaque drop protection.
             foreach(var prefix in patches.Prefixes)
-                if(!IsKnownDropObserver(prefix.PatchMethod))
-                {QuickThrowDiagnostics.Rejected("DropPolicyUnavailable owner="+prefix.owner+" method="+prefix.PatchMethod);return false;}
+            {
+                if(IsKnownDropObserver(prefix.PatchMethod))continue;
+                if(prefix.owner=="reddeq.dreams" && IsDreamDropPrefix(prefix.PatchMethod))
+                {
+                    if(DreamDropAllowed(prefix.PatchMethod,player,inventory,source))continue;
+                    QuickThrowDiagnostics.Rejected("DreamsDropDenied");return false;
+                }
+                QuickThrowDiagnostics.Rejected("DropPolicyUnavailable owner="+prefix.owner+" type="+prefix.PatchMethod?.DeclaringType?.FullName+" method="+prefix.PatchMethod);return false;
+            }
             return true;
+        }
+        // Dreams 0.13.4's native prefix checks scope and CanDrop, then enters a
+        // spawn scope. Never execute that prefix directly. For ordinary-world
+        // items only, ask its actual policy and leave native factory hooks intact.
+        internal static bool IsDreamDropPrefix(MethodInfo prefix)
+        {
+            if(prefix==null || !prefix.IsStatic || prefix.Name!="Prefix" || prefix.ReturnType!=typeof(bool))return false;
+            var boundary=prefix.DeclaringType?.DeclaringType;
+            if(prefix.DeclaringType?.Name!="Drop" || boundary==null ||
+                (boundary.FullName!="ReddeqsDreams.DreamItemBoundary" &&
+                 boundary.FullName!="ReddeqsUtilitySorcery.Dreams.DreamItemBoundary"))return false;
+            var parameters=prefix.GetParameters();
+            if(parameters.Length!=4 || parameters[0].ParameterType!=typeof(Humanoid)
+                || parameters[1].ParameterType!=typeof(Inventory) || parameters[2].ParameterType!=typeof(ItemDrop.ItemData)
+                || !parameters[3].IsOut || !parameters[3].ParameterType.IsByRef)return false;
+            var state=Nullable.GetUnderlyingType(parameters[3].ParameterType.GetElementType());
+            return state!=null && state.Assembly==boundary.Assembly
+                && state.FullName==boundary.Namespace+".DreamSpawnScope+Stamp";
+        }
+        private static bool DreamDropAllowed(MethodInfo prefix,Player player,Inventory inventory,ItemDrop.ItemData source)
+        {
+            try
+            {
+                var boundary=prefix.DeclaringType.DeclaringType;
+                if(!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue("reddeq.dreams",out var plugin)
+                    || !plugin.Instance || plugin.Instance.GetType().Assembly!=boundary.Assembly)return false;
+                const BindingFlags flags=BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic;
+                var run=boundary.GetMethod("Run",flags,null,new[]{typeof(Inventory)},null);
+                var canDrop=boundary.GetMethod("CanDrop",flags,null,new[]{typeof(Humanoid),typeof(ItemDrop.ItemData)},null);
+                var context=boundary.Assembly.GetType(boundary.Namespace+".DreamCharacterContext");
+                var isDream=context?.GetMethod("IsDreamInventory",flags,null,new[]{typeof(Player)},null);
+                if(run?.ReturnType!=typeof(string) || canDrop?.ReturnType!=typeof(bool) || isDream?.ReturnType!=typeof(bool))return false;
+                // Dream-owned inventory requires additional spawn-scope handling.
+                // Fail closed there until that separate integration is implemented.
+                if(!string.IsNullOrEmpty((string)run.Invoke(null,new object[]{inventory}))
+                    || (bool)isDream.Invoke(null,new object[]{player}))return false;
+                return (bool)canDrop.Invoke(null,new object[]{player,source});
+            }
+            catch(Exception error)
+            {
+                QuickThrowDiagnostics.Rejected("DreamsPolicyUnavailable "+error.GetBaseException().Message);
+                return false;
+            }
         }
         internal static bool IsKnownDropObserver(MethodInfo prefix)
         {
@@ -254,7 +304,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {QuickThrowDiagnostics.Rejected("SourceChanged");return false;}
             if(!Eligible(source)){QuickThrowDiagnostics.Rejected("UnsupportedSource");return false;}
             if(!Unequipped(player,source)){QuickThrowDiagnostics.Rejected("EquippedHiddenOrQueued");return false;}
-            return DropPolicyKnown();
+            return DropPolicyKnown(player,inventory,source);
         }
     }
 }

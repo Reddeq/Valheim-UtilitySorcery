@@ -67,8 +67,18 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var slot=InventoryQuickThrowRules.SourceSlot(inventory);
             var item=slot.x>=0?inventory.GetItemAt(slot.x,slot.y):null;
             QuickThrowDiagnostics.Inventory("Source slot="+slot.x+","+slot.y+" item="+(item?.m_dropPrefab?item.m_dropPrefab.name:"empty"));
-            if(RecallService.Current?.Ready!=true || !Utils.GetMainCamera() || !InventoryQuickThrowExtraction.Eligible(item))
+            if(RecallService.Current?.Ready!=true || !Utils.GetMainCamera())
+            {QuickThrowDiagnostics.Rejected("AimHooksOrCameraUnavailable");return AbilityResult.Failed(AbilityFailure.InvalidTarget);}
+            if(!InventoryQuickThrowExtraction.Eligible(item))
+            {
+                var reason=item==null?"SourceSlotEmpty":item.m_shared==null?"MissingItemData":item.m_equipped?"SourceEquipped":
+                    item.m_shared.m_questItem?"QuestItem":item.m_stack<=0?"EmptyStack":
+                    !InventoryQuickThrowExtraction.SupportedPrefab(item.m_dropPrefab)?"UnsupportedPrefab":
+                    "UnsupportedStack";
+                QuickThrowDiagnostics.Rejected("Aim"+reason+" item="+(item?.m_dropPrefab?item.m_dropPrefab.name:"empty")
+                    +" type="+item?.m_shared?.m_itemType+" stack="+item?.m_stack);
                 return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+            }
             settings.Lift=false;
             context.StartSession(new InventoryQuickThrowSession(context,telekinesis,settings,item,slot));
             return AbilityResult.Succeeded();

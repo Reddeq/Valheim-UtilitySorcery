@@ -211,6 +211,9 @@ internal static class InventoryQuickThrowChecks
         check(Calls(Method("InventoryQuickThrowExtraction","SourceAvailable"),"InventoryQuickThrowExtraction","DropPolicyKnown")
             &&Calls(Method("InventoryQuickThrowExtraction","DropPolicyKnown"),"Harmony","GetPatchInfo"),
             "Inventory Quick Throw: unknown third-party native drop veto cannot be silently bypassed");
+        check(Calls(Method("InventoryQuickThrowExtraction","DropPolicyKnown"),"InventoryQuickThrowExtraction","IsDreamDropPrefix")
+            && Calls(Method("InventoryQuickThrowExtraction","DropPolicyKnown"),"InventoryQuickThrowExtraction","DreamDropAllowed"),
+            "Inventory Quick Throw: recognized Dreams veto must still pass its own ordinary-world policy");
         check(Calls(Method("InventoryQuickThrowExtraction","SupportedPrefab"),"TelekinesisGeometry","SupportsClosest"),
             "Inventory Quick Throw: unsupported collider shapes cannot escape conservative spawn bounds");
         check(Calls(Method("InventoryQuickThrowExtraction","SupportedPrefab"),"TelekinesisGeometry","PrefabBody")
@@ -252,6 +255,9 @@ internal static class InventoryQuickThrowChecks
     private static void DropObservers(Action<bool,string> check)
     {
         check(!InventoryQuickThrowExtraction.IsKnownDropObserver(null),"Inventory Quick Throw: missing drop observer is not trusted");
+        check(!InventoryQuickThrowExtraction.IsDreamDropPrefix(null)
+            && !InventoryQuickThrowExtraction.IsDreamDropPrefix(typeof(InventoryQuickThrowChecks).GetMethod(nameof(UnknownDropVeto),BindingFlags.Static|BindingFlags.NonPublic)),
+            "Inventory Quick Throw: unknown veto cannot impersonate Dreams policy");
         foreach(var name in new[]{nameof(UnknownDropVeto),nameof(UnknownDropObserver)})
             check(!InventoryQuickThrowExtraction.IsKnownDropObserver(typeof(InventoryQuickThrowChecks).GetMethod(name,BindingFlags.Static|BindingFlags.NonPublic)),
                 "Inventory Quick Throw: unrelated veto/void prefix remains protected: "+name);
