@@ -46,7 +46,7 @@ Pull enemies towards you and stagger them.
 
 ##### Quick Throw
 
-Throw an item from your inventory with automatic targeting.
+Hold the Telekinesis key to suspend an item from your designated inventory slot above your left shoulder. Aim and release to throw it with targeting assistance.
 
 ##### Suspension
 
@@ -142,7 +142,7 @@ Found a bug or have an idea? Join the [Discord](https://discord.gg/DUbQYMvcnf).
 
 ##### Быстрый бросок
 
-Самонаводящийся бросок предмета из инвентаря.
+Удерживайте клавишу телекинеза, чтобы подготовить предмет из назначенной ячейки инвентаря над левым плечом. Прицельтесь и отпустите клавишу для броска с помощью в наведении.
 
 ##### Подвеска
 

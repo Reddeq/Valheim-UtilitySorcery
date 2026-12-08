@@ -181,6 +181,8 @@ internal static class InventoryQuickThrowChecks
         check(Calls(Method("InventoryQuickThrowSession","Release"),"TelekinesisNetworkManager","RequestInventory")
             &&!Calls(Method("InventoryQuickThrowSession",".ctor"),"TelekinesisNetworkManager","RequestInventory")
             &&Calls(Method("SorceryInput","Update"),"AbilityController","ReleaseQuickThrow"),"Inventory Quick Throw: only release requests extraction");
+        check(Calls(Method("InventoryQuickThrowSession","Release"),"QuickThrowTargeting","Aim")
+            &&!Calls(Method("InventoryQuickThrowSession","FixedTick"),"QuickThrowTargeting","Aim"),"Inventory Quick Throw: crosshair captured at release, not after permit latency");
         check(Calls(Method("QuickThrowService","Begin"),"InventoryQuickThrowRules","SourceSlot")
             &&Calls(Method("InventoryQuickThrowExtraction","SourceAvailable"),"InventoryQuickThrowRules","SourceSlot"),
             "Inventory Quick Throw: selection and extraction validate the same ordinary-grid source");

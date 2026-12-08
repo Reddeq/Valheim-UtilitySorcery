@@ -23,13 +23,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         public string AbilityId=>AbilityIds.Telekinesis;
         public bool CapturesScroll=>false;
         internal bool Launched=>launched;
-        internal QuickThrowSession(AbilityContext context,TelekinesisConfig config,TelekinesisTargetAdapter target,Vector3 aim,QuickThrowCombatSettings settings,string inventoryOperation=null)
+        internal QuickThrowSession(AbilityContext context,TelekinesisConfig config,TelekinesisTargetAdapter target,Vector3 aim,QuickThrowCombatSettings settings,string inventoryOperation=null,Ray? releaseRay=null)
         {
             this.context=context;this.config=config;this.target=target;
             objectId=target.View.GetZDO().m_uid;
             var camera=Utils.GetMainCamera();
             if(!camera)throw new InvalidOperationException("Quick Throw camera became unavailable.");
-            var ray=camera.ViewportPointToRay(new Vector3(0.5f,0.5f));
+            var ray=releaseRay??camera.ViewportPointToRay(new Vector3(0.5f,0.5f));
             var opponent=QuickThrowCombatTargeting.SelectDetailed(context.Player,ray,settings,out var reason,out var distance,out var angle);
             id=TelekinesisNetworkManager.Current.Acquire(context.Player,target,context.SkillLevel,true,aim,opponent,ray.origin,ray.direction,inventoryOperation);
             effectId=Guid.ParseExact(id,"N");

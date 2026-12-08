@@ -9,7 +9,7 @@
   "reddequs_modifier_quick_throw_steering_description": "Briefly adjusts the trajectory toward that same target with limited turning.",
   "reddequs_modifier_quick_throw_near_miss_description": "Can register a server-confirmed close contact within an extra {0:0.##} m of the selected target.",
   "reddequs_modifier_quick_throw_name": "Quick Throw",
-  "reddequs_modifier_quick_throw_description": "While the ability key is held, automatically finds the nearest suitable throwable object and throws it at the target. Throwing consumes Concentration.",
+  "reddequs_modifier_quick_throw_description": "Hold the ability key to prepare one item from the marked inventory slot above your left shoulder. Aim and release to throw it. Only launching consumes Concentration.",
   "reddequs_modifier_recall_name": "Recall",
   "reddequs_modifier_recall_description": "Reserves a portion of maximum Concentration to return thrown weapons.",
   "reddequs_ability_shift_description": "Teleportation in the direction you are looking.",

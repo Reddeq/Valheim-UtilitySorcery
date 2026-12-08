@@ -72,7 +72,8 @@ namespace ReddeqsUtilitySorcery.Abilities
             if(!(session is Telekinesis.InventoryQuickThrowSession aim) || !aim.Aiming)return;
             try
             {
-                if(!ValidatePlayer().Success || !Input.SorceryInput.AllowsAbilityInput || !aim.Release())EndSession();
+                if(!ValidatePlayer().Success || !Input.SorceryInput.AllowsAbilityInput || !aim.Release())
+                { EndSession(); AbilityEffectEvents.Failure(player,AbilityIds.Telekinesis,AbilityResult.Failed(AbilityFailure.Rejected)); }
             }
             catch(Exception error){logger?.LogError("Quick Throw release failed: "+error);EndSession();}
         }

@@ -64,7 +64,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 +Vector3.up*(Mathf.Sin(age*2.5f)*0.035f);
             transform.position=Vector3.Lerp(owner.GetCenterPoint(),position,Mathf.SmoothStep(0,1,Mathf.Clamp01(age/0.18f)));
             transform.rotation=owner.transform.rotation;
-            effect?.Tick();
+            try { effect?.Tick(); }
+            catch(Exception error)
+            {
+                effect?.Dispose();effect=null;
+                TelekinesisNetworkManager.Current?.Log.LogWarning("Quick Throw shoulder effect stopped: "+error.Message);
+            }
         }
         internal void Close()
         {

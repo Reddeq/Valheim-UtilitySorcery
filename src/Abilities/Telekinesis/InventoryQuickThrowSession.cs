@@ -37,6 +37,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly InventoryQuickThrowOperation operation;
         private float started;
         private bool released;
+        private Ray releaseRay;
+        private Vector3 releaseAim;
         private QuickThrowShoulderPreview preview;
         internal bool Aiming=>!ended&&!released;
         private QuickThrowSession session;
@@ -59,6 +61,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 || Concentration.ConcentrationService.Current?.CanSpend(context.Player,
                     AbilityBalanceRuntime.Get(context.Player,AbilityIds.Telekinesis,ModifierIds.QuickThrow).Cost)!=true
                 || !InventoryQuickThrowExtraction.Position(context.Player,source.m_dropPrefab,out _,shoulder:true))return false;
+            var camera=Utils.GetMainCamera();
+            if(!camera)return false;
+            releaseRay=camera.ViewportPointToRay(new Vector3(0.5f,0.5f));
+            if(!QuickThrowTargeting.Aim(context.Player,null,out releaseAim,releaseRay).Success)return false;
             released=true;started=Time.realtimeSinceStartup;
             if(preview)preview.Close();preview=null;
             TelekinesisNetworkManager.Current.RequestInventory(operation,source.m_dropPrefab.name.GetStableHashCode(),context.SkillLevel);
@@ -87,9 +93,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             operation.Recall=operation.Recall && InventoryQuickThrowRules.Equipment(source);
             operation.Drop.gameObject.AddComponent<InventoryQuickThrowFlight>().Initialize(operation,config);
             var target=TelekinesisTargets.Resolve(operation.Drop.GetComponent<Rigidbody>());
-            var aimResult=QuickThrowTargeting.Aim(context.Player,target,out var aim);
-            if(!aimResult.Success)return aimResult;
-            session=new QuickThrowSession(context,config,target,aim,combat,operation.Id);
+            if(target==null)return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+            session=new QuickThrowSession(context,config,target,releaseAim,combat,operation.Id,releaseRay);
             operation.AcquireSent=true;
             return AbilityResult.Succeeded();
         }

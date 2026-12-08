@@ -87,16 +87,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if(target==null){noTarget=true;return AbilityResult.Failed(AbilityFailure.InvalidTarget);}
             return Aim(player,target,out aim);
         }
-        internal static AbilityResult Aim(Player player,TelekinesisTargetAdapter target,out Vector3 aim)
+        internal static AbilityResult Aim(Player player,TelekinesisTargetAdapter target,out Vector3 aim,Ray? releaseRay=null)
         {
             aim=Vector3.zero;
             var camera=Utils.GetMainCamera();if(!camera)return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
-            var ray=camera.ViewportPointToRay(new Vector3(0.5f,0.5f));aim=ray.GetPoint(1000);
+            var ray=releaseRay??camera.ViewportPointToRay(new Vector3(0.5f,0.5f));aim=ray.GetPoint(1000);
             var hits=Physics.RaycastAll(ray.origin,ray.direction,1000,Mask,QueryTriggerInteraction.Collide);
             Array.Sort(hits,(a,b)=>a.distance.CompareTo(b.distance));
             foreach(var hit in hits)
             {
-                if(hit.collider.GetComponentInParent<Player>()==player||hit.rigidbody==target.Body)continue;
+                if(hit.collider.GetComponentInParent<Player>()==player||target!=null&&hit.rigidbody==target.Body)continue;
                 if(hit.collider.isTrigger&&!hit.collider.GetComponentInParent<Character>())continue;
                 aim=hit.point;break;
             }
