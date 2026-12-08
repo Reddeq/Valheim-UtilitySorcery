@@ -48,7 +48,6 @@ internal static class InventoryQuickThrowChecks
         NativeRemoval(check);
         Slots(check);
         MainInventoryLayout(check);
-        DropObservers(check);
         Inspect(check);
         Config(check);
     }
@@ -182,9 +181,8 @@ internal static class InventoryQuickThrowChecks
             &&!Calls(Method("InventoryQuickThrowSession",".ctor"),"TelekinesisNetworkManager","RequestInventory")
             &&Calls(Method("SorceryInput","Update"),"AbilityController","ReleaseQuickThrow"),"Inventory Quick Throw: only release requests extraction");
         check(Calls(Method("InventoryQuickThrowSession","SourceValid"),"InventoryQuickThrowExtraction","PreviewSourceAvailable")
-            &&!Calls(Method("InventoryQuickThrowExtraction","PreviewSourceAvailable"),"InventoryQuickThrowExtraction","DropPolicyKnown")
             &&Calls(Method("InventoryQuickThrowSession","Release"),"InventoryQuickThrowExtraction","SourceAvailable"),
-            "Inventory Quick Throw: hold is visual-only; native drop policy is verified only on release and extraction");
+            "Inventory Quick Throw: hold is visual-only; full source validation runs on release and extraction");
         check(Calls(Method("InventoryQuickThrowSession","Release"),"QuickThrowTargeting","Aim")
             &&!Calls(Method("InventoryQuickThrowSession","FixedTick"),"QuickThrowTargeting","Aim"),"Inventory Quick Throw: crosshair captured at release, not after permit latency");
         check(Calls(Method("QuickThrowService","Begin"),"InventoryQuickThrowRules","SourceSlot")
@@ -208,12 +206,13 @@ internal static class InventoryQuickThrowChecks
         check(Calls(Method("InventoryQuickThrowExtraction","Extract"),"Inventory","RemoveItem")
             &&!Calls(Method("InventoryQuickThrowExtraction","Extract"),"Humanoid","DropItem")
             &&Calls(Method("InventoryQuickThrowExtraction","SourceAvailable"),"InventoryQuickThrowExtraction","Eligible"),"Inventory Quick Throw: native removal preserves item eligibility without unequipping");
-        check(Calls(Method("InventoryQuickThrowExtraction","SourceAvailable"),"InventoryQuickThrowExtraction","DropPolicyKnown")
-            &&Calls(Method("InventoryQuickThrowExtraction","DropPolicyKnown"),"Harmony","GetPatchInfo"),
-            "Inventory Quick Throw: unknown third-party native drop veto cannot be silently bypassed");
-        check(Calls(Method("InventoryQuickThrowExtraction","DropPolicyKnown"),"InventoryQuickThrowExtraction","IsDreamDropPrefix")
-            && Calls(Method("InventoryQuickThrowExtraction","DropPolicyKnown"),"InventoryQuickThrowExtraction","DreamDropAllowed"),
-            "Inventory Quick Throw: recognized Dreams veto must still pass its own ordinary-world policy");
+        var extraction=module.Types.Single(type=>type.Name=="InventoryQuickThrowExtraction");
+        check(!extraction.Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions)
+            .Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="Harmony"&&m.Name=="GetPatchInfo"),
+            "Inventory Quick Throw: extraction is independent of unrelated native drop patches");
+        check(Calls(Method("InventoryQuickThrowExtraction","SourceAvailable"),"InventoryQuickThrowExtraction","Unequipped")
+            &&Calls(Method("InventoryQuickThrowExtraction","Extract"),"ItemDrop","DropItem"),
+            "Inventory Quick Throw: native equipment and item factory validations remain");
         check(Calls(Method("InventoryQuickThrowExtraction","SupportedPrefab"),"TelekinesisGeometry","SupportsClosest"),
             "Inventory Quick Throw: unsupported collider shapes cannot escape conservative spawn bounds");
         check(Calls(Method("InventoryQuickThrowExtraction","SupportedPrefab"),"TelekinesisGeometry","PrefabBody")
@@ -249,34 +248,6 @@ internal static class InventoryQuickThrowChecks
             "Inventory Quick Throw: installed native removal mutates before Changed receipt");
         var drop=native.Types.Single(t=>t.Name=="ItemDrop").Methods.Single(m=>m.Name=="DropItem");
         check(Calls(drop,"ItemData","Clone")&&Calls(drop,"ItemDrop","Save"),"Inventory Quick Throw: verified native factory clones its zero-count receipt then saves it");
-    }
-    private static bool UnknownDropVeto()=>false;
-    private static void UnknownDropObserver() { }
-    private static void DropObservers(Action<bool,string> check)
-    {
-        check(!InventoryQuickThrowExtraction.IsKnownDropObserver(null),"Inventory Quick Throw: missing drop observer is not trusted");
-        check(!InventoryQuickThrowExtraction.IsDreamDropPrefix(null)
-            && !InventoryQuickThrowExtraction.IsDreamDropPrefix(typeof(InventoryQuickThrowChecks).GetMethod(nameof(UnknownDropVeto),BindingFlags.Static|BindingFlags.NonPublic)),
-            "Inventory Quick Throw: unknown veto cannot impersonate Dreams policy");
-        foreach(var name in new[]{nameof(UnknownDropVeto),nameof(UnknownDropObserver)})
-            check(!InventoryQuickThrowExtraction.IsKnownDropObserver(typeof(InventoryQuickThrowChecks).GetMethod(name,BindingFlags.Static|BindingFlags.NonPublic)),
-                "Inventory Quick Throw: unrelated veto/void prefix remains protected: "+name);
-        var root=Environment.GetEnvironmentVariable("BEPINEX_PATH");
-        var path=root==null?null:Path.Combine(root,"plugins","PixlerValheim","PixlerValheim.dll");
-        if(path==null||!File.Exists(path))return;
-        var assembly=Assembly.LoadFrom(path);
-        var scope=assembly.GetType("PixlerValheim.Summoning.DropOwnerScope",true);
-        var prefix=scope.GetMethod("Prefix",BindingFlags.Static|BindingFlags.NonPublic);
-        check(InventoryQuickThrowExtraction.IsKnownDropObserver(prefix),"Inventory Quick Throw: actual installed Pixler owner-scope prefix does not block extraction");
-        check(!InventoryQuickThrowExtraction.IsKnownDropObserver(scope.GetMethod("Finalizer",BindingFlags.Static|BindingFlags.NonPublic)),
-            "Inventory Quick Throw: another method in the same Pixler type is not a trusted prefix");
-        using var module=ModuleDefinition.ReadModule(path);
-        var method=module.Types.Single(t=>t.FullName==scope.FullName).Methods.Single(m=>m.Name=="Prefix");
-        var calls=method.Body.Instructions.Select(i=>i.Operand).OfType<MethodReference>().ToArray();
-        check(method.ReturnType.FullName=="System.Void"&&calls.Length==1&&calls[0].DeclaringType.Name=="Player"&&calls[0].Name=="GetPlayerID"
-            &&!method.Body.Instructions.Any(i=>i.OpCode==Mono.Cecil.Cil.OpCodes.Stfld)
-            &&method.Body.Instructions.Where(i=>i.OpCode==Mono.Cecil.Cil.OpCodes.Stsfld).All(i=>i.Operand is FieldReference f&&f.Name=="Owner"&&f.DeclaringType.FullName==scope.FullName),
-            "Inventory Quick Throw: installed Pixler prefix only captures owner context, without inventory/item mutation or native drop veto");
     }
     private static void Config(Action<bool,string> check)
     {

@@ -4,6 +4,6 @@ Hold the primary Telekinesis input for 0.30 s to prepare one unit from the desig
 
 Requires in-game verification (keyboard/gamepad, interruption, walls, multiplayer, Recall, AzuEPI and preview appearance).
 
-## 2026-12-08 compatibility fix
+## 2026-12-08 extraction decoupling
 
-Game log confirmed `DropPolicyUnavailable owner=reddeq.dreams` on release. Dreams' verified prefix calls its boundary scope and CanDrop checks; Quick Throw now recognizes that exact shape and invokes the ordinary-world policy, not the Harmony prefix. Dream inventories remain fail-closed pending scoped integration. Unknown patches remain rejected. Aim failures now identify item name/type, stack and eligibility reason (including arrows). Build and live test pending.
+The inventory transaction no longer inspects Harmony prefixes on Humanoid.DropItem or calls external mod policies. It retains native item eligibility, unequipped checks, geometry, server permit, zero-count shell and removal receipt. Other mods' actual hooks on ItemDrop.DropItem and Inventory.RemoveItem remain installed and may independently reject a transaction. Aim failures identify item name/type, stack and eligibility reason. Build and live test pending.
