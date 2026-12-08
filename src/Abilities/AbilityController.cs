@@ -66,6 +66,16 @@ namespace ReddeqsUtilitySorcery.Abilities
             return result;
         }
         internal void CancelQuickThrow() { if(session is Telekinesis.QuickThrowSession || session is Telekinesis.InventoryQuickThrowSession)EndSession(); }
+        internal bool QuickThrowAiming=>session is Telekinesis.InventoryQuickThrowSession aim && aim.Aiming;
+        internal void ReleaseQuickThrow()
+        {
+            if(!(session is Telekinesis.InventoryQuickThrowSession aim) || !aim.Aiming)return;
+            try
+            {
+                if(!ValidatePlayer().Success || !Input.SorceryInput.AllowsAbilityInput || !aim.Release())EndSession();
+            }
+            catch(Exception error){logger?.LogError("Quick Throw release failed: "+error);EndSession();}
+        }
         internal AbilityResult UseQuickThrow()
         {
             var state=ValidatePlayer();

@@ -1,0 +1,77 @@
+using System;
+using ReddeqsUtilitySorcery.Effects;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
+{
+    // Presentation only: copy render meshes, NEVER instantiate the item prefab,
+    // its ItemDrop, ZNetView, scripts, collider or networked rigidbody.
+    internal sealed class QuickThrowShoulderPreview : MonoBehaviour
+    {
+        private Player owner;
+        private GameObject prefab;
+        private Rigidbody body;
+        private TelekinesisVFXController effect;
+        private float started;
+        private bool closed;
+        internal static QuickThrowShoulderPreview Create(Player player,GameObject source)
+        {
+            GameObject root=null;
+            try
+            {
+                root=new GameObject("QuickThrowShoulderPreview");
+                root.transform.position=InventoryQuickThrowExtraction.ShoulderPosition(player,source);
+                root.transform.rotation=player.transform.rotation;
+                Copy(source.transform,root.transform);
+                var preview=root.AddComponent<QuickThrowShoulderPreview>();
+                preview.owner=player;preview.prefab=source;preview.started=Time.time;
+                preview.body=root.AddComponent<Rigidbody>();
+                preview.body.isKinematic=true;preview.body.useGravity=false;preview.body.detectCollisions=false;
+                preview.effect=SorceryEffectSystem.Current?.CreateShoulderEffect(player,preview.body);
+                return preview;
+            }
+            catch(Exception error)
+            {
+                if(root)Destroy(root);
+                TelekinesisNetworkManager.Current?.Log.LogWarning("Quick Throw shoulder preview unavailable: "+error.Message);
+                return null;
+            }
+        }
+        private static void Copy(Transform source,Transform target)
+        {
+            var filter=source.GetComponent<MeshFilter>();
+            var renderer=source.GetComponent<MeshRenderer>();
+            if(filter && filter.sharedMesh && renderer && renderer.enabled)
+            {
+                target.gameObject.AddComponent<MeshFilter>().sharedMesh=filter.sharedMesh;
+                target.gameObject.AddComponent<MeshRenderer>().sharedMaterials=renderer.sharedMaterials;
+            }
+            foreach(Transform child in source)
+            {
+                if(!child.gameObject.activeSelf)continue;
+                var node=new GameObject(child.name).transform;
+                node.SetParent(target,false);
+                node.localPosition=child.localPosition;node.localRotation=child.localRotation;node.localScale=child.localScale;
+                Copy(child,node);
+            }
+        }
+        private void LateUpdate()
+        {
+            if(closed)return;
+            if(!owner || !prefab){Close();return;}
+            var age=Time.time-started;
+            var position=InventoryQuickThrowExtraction.ShoulderPosition(owner,prefab)
+                +Vector3.up*(Mathf.Sin(age*2.5f)*0.035f);
+            transform.position=Vector3.Lerp(owner.GetCenterPoint(),position,Mathf.SmoothStep(0,1,Mathf.Clamp01(age/0.18f)));
+            transform.rotation=owner.transform.rotation;
+            effect?.Tick();
+        }
+        internal void Close()
+        {
+            if(closed)return;closed=true;
+            effect?.Dispose();effect=null;
+            gameObject.SetActive(false);Destroy(gameObject);
+        }
+        private void OnDestroy(){effect?.Dispose();effect=null;}
+    }
+}

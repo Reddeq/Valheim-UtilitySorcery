@@ -17,7 +17,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal readonly TuningValue<bool> SteeringEnabled = new TuningValue<bool>(true);
         internal readonly TuningValue<bool> PreLaunchLiftEnabled = new TuningValue<bool>(true);
         internal readonly TuningValue<bool> ImprovedLineOfSightEnabled = new TuningValue<bool>(true);
-        internal readonly TuningValue<float> HoldThreshold = new TuningValue<float>(0.7f);
+        internal readonly TuningValue<float> HoldThreshold = new TuningValue<float>(0.30f);
         internal readonly TuningValue<float> SearchRadius = new TuningValue<float>(10f);
         internal readonly TuningValue<float> SkillGain = new TuningValue<float>(1f);
         internal readonly TuningValue<float> SteeringMassInfluence = new TuningValue<float>(0.35f);

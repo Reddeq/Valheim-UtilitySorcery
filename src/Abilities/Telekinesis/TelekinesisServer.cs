@@ -91,8 +91,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 return;
             }
             if(op==TelekinesisMessage.InventoryAcquire){QueueInventoryAcquire(peer,id,p);return;}
-            if (op == TelekinesisMessage.Acquire||op==TelekinesisMessage.QuickAcquire)
-            { Acquire(peer, id, p,op==TelekinesisMessage.QuickAcquire); return; }
+            if (op == TelekinesisMessage.QuickAcquire) { Reject(peer,id); return; }
+            if (op == TelekinesisMessage.Acquire)
+            { Acquire(peer, id, p,false); return; }
             if (!sessions.TryGetValue(id, out var session)) return;
             if(op==TelekinesisMessage.SplitPrepared)
             {
@@ -369,7 +370,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 lease.Quick=true;lease.QuickLevel=selectedPower;lease.QuickRadius=quickConfig.SearchRadius.Value;lease.QuickPower=values.ThrowSpeed;
                 // The selected speed is also the limit: the old 80 m/s cap must not erase progression.
                 lease.QuickSpeed=values.ThrowSpeed;lease.QuickCost=values.Cost;lease.QuickAim=aim;
-                lease.Combat=QuickThrowCombatSettings.Capture(quickConfig);lease.QuickTarget=opponent;
+                lease.Combat=QuickThrowCombatSettings.Capture(quickConfig);if(inventory)lease.Combat.Lift=false;lease.QuickTarget=opponent;
                 lease.QuickViewOrigin=viewOrigin;lease.QuickViewDirection=viewDirection;
                 if(!TelekinesisThrowMath.Finite(viewOrigin)||!TelekinesisThrowMath.Finite(viewDirection)
                     ||viewDirection.sqrMagnitude<0.9f||viewDirection.sqrMagnitude>1.1f){Reject(peer,id);return;}

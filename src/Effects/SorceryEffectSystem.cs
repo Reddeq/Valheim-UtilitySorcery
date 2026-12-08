@@ -62,6 +62,12 @@ namespace ReddeqsUtilitySorcery.Effects
             try { sfx?.PlayCreatureForce(message); }
             catch (Exception error) { log?.LogWarning("Creature force SFX: " + error.Message); }
         }
+        internal TelekinesisVFXController CreateShoulderEffect(Player player,Rigidbody body)
+        {
+            if(particles==null || config==null || QuickThrowService.Current?.Config.EnableVfx.Value!=true)return null;
+            var palette=registry.Resolve(AbilityIds.Telekinesis);
+            return palette==null?null:new TelekinesisVFXController(player,body,particles,config,palette,transform);
+        }
         private void OnEvent(AbilityEffectEvent message)
         {
             // Do not miss a complete short Quick Throw between the regular 0.1 s polls.

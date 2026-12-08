@@ -222,6 +222,13 @@ namespace ReddeqsUtilitySorcery.Input
                 }
             }
             else shiftGesture.Reset();
+            if(controller.QuickThrowAiming)
+            {
+                if(!UseModifiersHeld(gestureGamepad) || !gestureGamepad&&!gestureShortcut.Equals(config.UseAbility.Value))
+                { controller.CancelQuickThrow(); gesture.Cancel(); }
+                else if(!UseHeld(gestureGamepad))controller.ReleaseQuickThrow();
+                usePressed=false;
+            }
             var quick=Abilities.Telekinesis.QuickThrowService.Current;
             var suspension=Abilities.Telekinesis.SuspensionService.Current;
             var suspensionAvailable=suspension&&suspension.Available(localPlayer);
@@ -305,7 +312,7 @@ namespace ReddeqsUtilitySorcery.Input
         private void CancelGamepadUse()
         {
             gamepadGesture.CancelUse();
-            if (gestureGamepad) { gesture.Reset(); gestureSession = null; }
+            if (gestureGamepad) { if(controller && controller.QuickThrowAiming)controller.CancelQuickThrow(); gesture.Reset(); gestureSession = null; }
             if (shiftGestureGamepad) { shiftGesture.Reset(); if (controller) controller.CancelOffensiveAim(); }
         }
 

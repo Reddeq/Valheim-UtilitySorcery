@@ -105,13 +105,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             });
         }
 
-        internal static bool Position(Player player, GameObject prefab, out Vector3 position, bool diagnostics = true)
+        internal static bool Position(Player player, GameObject prefab, out Vector3 position, bool diagnostics = true, bool shoulder = false)
         {
             var direction=player.GetLookDir(); direction.y=0;
             if(direction.sqrMagnitude<0.01f)direction=player.transform.forward;
             direction.Normalize();
             var radius=TelekinesisNetworkObject.Radius(prefab)+0.05f;
-            position=player.GetCenterPoint()+direction*(radius+0.8f)+Vector3.up*0.15f;
+            position=shoulder?ShoulderPosition(player,prefab):player.GetCenterPoint()+direction*(radius+0.8f)+Vector3.up*0.15f;
             if(!TelekinesisThrowMath.Finite(position)||radius>2
                 ||!TelekinesisPermissions.Allowed(player.GetPlayerID(),player.transform.position,position,radius))return diagnostics && Blocked("SpawnPositionOrPermission");
             // A conservative enclosing sphere is intentional: reject narrow spaces
@@ -121,6 +121,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if(hit.collider.gameObject.layer!=LayerMask.NameToLayer("Water") && hit.collider.GetComponentInParent<Player>()!=player)
                     return diagnostics && Blocked("SpawnPath collider="+hit.collider.name+" layer="+LayerMask.LayerToName(hit.collider.gameObject.layer));
             return Free(position,radius,null,diagnostics);
+        }
+        internal static Vector3 ShoulderPosition(Player player,GameObject prefab)
+        {
+            var radius=TelekinesisNetworkObject.Radius(prefab)+0.05f;
+            return player.GetEyePoint()-player.transform.right*(radius+0.65f)+player.transform.forward*0.20f+Vector3.up*0.12f;
         }
         private static bool Free(Vector3 position,float radius,ItemDrop self,bool diagnostics = true)
         {
@@ -168,7 +173,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             var inventory=player.GetInventory();
             if(RecallService.Current?.Ready!=true || !SourceAvailable(player,inventory,source,slot)
-                || !Position(player,source.m_dropPrefab,out var position))
+                || !Position(player,source.m_dropPrefab,out var position,shoulder:true))
             {QuickThrowDiagnostics.Inventory("ExtractionRejected operation="+operation+" reason=SourceOrPositionChanged");return null;}
             ItemDrop drop=null;
             Removal removal=null;
@@ -232,7 +237,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             return drop;
         }
-        private static bool SourceAvailable(Player player,Inventory inventory,ItemDrop.ItemData source,Vector2i slot)
+        internal static bool SourceAvailable(Player player,Inventory inventory,ItemDrop.ItemData source,Vector2i slot)
         {
             var last=InventoryQuickThrowRules.SourceSlot(inventory);
             return PlayerAuthority.IsLocalOwner(player) && !player.IsDead() && !player.IsTeleporting()

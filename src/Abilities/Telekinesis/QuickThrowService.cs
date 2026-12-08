@@ -45,14 +45,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var network = TelekinesisNetworkManager.Current;
             if (!Available(player) || !network || !network.Ready || network.InventoryPending
                 || Concentration.ConcentrationService.Current?.CanSpend(player, AbilityBalanceRuntime.Get(player, AbilityIds.Telekinesis, ModifierIds.QuickThrow).Cost) != true) return false;
-            var result = QuickThrowTargeting.Resolve(player, Config.SearchRadius.Value, out _, out _, out var noTarget, QuickThrowCombatSettings.Capture(Config));
-            if (result.Success) return true;
-            if (!InventoryQuickThrowRules.UseInventory(result.Success, noTarget, Config.InventoryFallbackEnabled.Value)) return false;
+            if (!Config.InventoryFallbackEnabled.Value) return false;
             var inventory = player.GetInventory();
             var slot = InventoryQuickThrowRules.SourceSlot(inventory);
             var item = slot.x >= 0 ? inventory.GetItemAt(slot.x, slot.y) : null;
             return RecallService.Current?.Ready == true && Utils.GetMainCamera() && InventoryQuickThrowExtraction.Eligible(item)
-                && InventoryQuickThrowExtraction.Position(player, item.m_dropPrefab, out _, diagnostics: false);
+                && InventoryQuickThrowExtraction.Position(player, item.m_dropPrefab, out _, diagnostics: false, shoulder: true);
         }
 
         internal AbilityResult Begin(AbilityContext context,TelekinesisConfig telekinesis)
@@ -64,26 +62,15 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {QuickThrowDiagnostics.AttemptFailed("InsufficientConcentration");return AbilityResult.Failed(AbilityFailure.InsufficientConcentration);}
             var settings=QuickThrowCombatSettings.Capture(Config);
             if(TelekinesisNetworkManager.Current.InventoryPending)return AbilityResult.Failed(AbilityFailure.Rejected);
-            var result=QuickThrowTargeting.Resolve(context.Player,Config.SearchRadius.Value,out var target,out var aim,out var noTarget,settings);
-            if(InventoryQuickThrowRules.UseInventory(result.Success,noTarget,Config.InventoryFallbackEnabled.Value))
-            {
-                var inventory=context.Player.GetInventory();
-                var slot=InventoryQuickThrowRules.SourceSlot(inventory);
-                var item=slot.x>=0?inventory.GetItemAt(slot.x,slot.y):null;
-                QuickThrowDiagnostics.Inventory("Source slot="+slot.x+","+slot.y+" grid="+inventory.GetWidth()+"x"+inventory.GetHeight()
-                    +" mainRows="+(slot.y+1)+" item="+(item?.m_dropPrefab?item.m_dropPrefab.name:"empty")+" stack="+(item?.m_stack??0));
-                var reason=RecallService.Current?.Ready!=true?"HooksUnavailable":!Utils.GetMainCamera()?"CameraUnavailable"
-                    :item==null?"SourceSlotEmpty":!InventoryQuickThrowExtraction.Eligible(item)?"UnsupportedSource"
-                    :!InventoryQuickThrowExtraction.Position(context.Player,item.m_dropPrefab,out _)?"SpawnBlocked":null;
-                if(reason==null)
-                {
-                    context.StartSession(new InventoryQuickThrowSession(context,telekinesis,settings,item,slot));
-                    return AbilityResult.Succeeded();
-                }
-                QuickThrowDiagnostics.Inventory("Rejected reason="+reason);
-            }
-            if(!result.Success){QuickThrowDiagnostics.AttemptFailed("ItemSelectionFailed:"+result.Failure);return result;}
-            context.StartSession(new QuickThrowSession(context,telekinesis,target,aim,settings));
+            if(!Config.InventoryFallbackEnabled.Value)return AbilityResult.Failed(AbilityFailure.Rejected);
+            var inventory=context.Player.GetInventory();
+            var slot=InventoryQuickThrowRules.SourceSlot(inventory);
+            var item=slot.x>=0?inventory.GetItemAt(slot.x,slot.y):null;
+            QuickThrowDiagnostics.Inventory("Source slot="+slot.x+","+slot.y+" item="+(item?.m_dropPrefab?item.m_dropPrefab.name:"empty"));
+            if(RecallService.Current?.Ready!=true || !Utils.GetMainCamera() || !InventoryQuickThrowExtraction.Eligible(item))
+                return AbilityResult.Failed(AbilityFailure.InvalidTarget);
+            settings.Lift=false;
+            context.StartSession(new InventoryQuickThrowSession(context,telekinesis,settings,item,slot));
             return AbilityResult.Succeeded();
         }
         internal void Dispose()

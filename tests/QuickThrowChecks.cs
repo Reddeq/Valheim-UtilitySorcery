@@ -128,7 +128,7 @@ internal static class QuickThrowChecks
         var root=new DirectoryInfo(AppContext.BaseDirectory);while(root!=null&&!File.Exists(Path.Combine(root.FullName,"ReddeqsUtilitySorcery.csproj")))root=root.Parent;
         var file=new ConfigFile(Path.Combine(root.FullName,".tools/quick-throw-check.cfg"),false){SaveOnConfigSet=false};
         var tuning=new ReddeqsUtilitySorcery.Abilities.Telekinesis.QuickThrowConfig(file);
-        check(tuning.HoldThreshold.Value==0.7f && tuning.SearchRadius.Value==10f && tuning.SkillGain.Value==1f
+        check(tuning.HoldThreshold.Value==0.30f && tuning.SearchRadius.Value==10f && tuning.SkillGain.Value==1f
             && tuning.UnlockCost.Value==5,"Quick Throw: approved authored defaults");
         check(!file.Keys.Any(key=>key.Section=="QuickThrow"),"Quick Throw: no public tuning entries");
         var physics=new ReddeqsUtilitySorcery.Abilities.Telekinesis.TelekinesisConfig(file);

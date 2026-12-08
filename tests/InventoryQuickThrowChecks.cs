@@ -175,8 +175,12 @@ internal static class InventoryQuickThrowChecks
         using var module=ModuleDefinition.ReadModule(typeof(InventoryThrowState).Assembly.Location);
         MethodDefinition Method(string type,string name)=>module.Types.Single(t=>t.Name==type).Methods.Single(m=>m.Name==name);
         bool Calls(MethodDefinition method,string type,string name)=>method.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name==type&&m.Name==name);
-        check(Calls(Method("QuickThrowService","Begin"),"QuickThrowTargeting","Resolve")
-            &&Calls(Method("QuickThrowService","Begin"),"InventoryQuickThrowRules","UseInventory"),"Inventory Quick Throw: production entry gates fallback on explicit no-target outcome");
+        check(!Calls(Method("QuickThrowService","Begin"),"QuickThrowTargeting","Resolve")
+            &&!Calls(Method("QuickThrowService","CanPreview"),"QuickThrowTargeting","Resolve")
+            &&Calls(Method("QuickThrowService","Begin"),"InventoryQuickThrowSession",".ctor"),"Inventory Quick Throw: inventory is the only source");
+        check(Calls(Method("InventoryQuickThrowSession","Release"),"TelekinesisNetworkManager","RequestInventory")
+            &&!Calls(Method("InventoryQuickThrowSession",".ctor"),"TelekinesisNetworkManager","RequestInventory")
+            &&Calls(Method("SorceryInput","Update"),"AbilityController","ReleaseQuickThrow"),"Inventory Quick Throw: only release requests extraction");
         check(Calls(Method("QuickThrowService","Begin"),"InventoryQuickThrowRules","SourceSlot")
             &&Calls(Method("InventoryQuickThrowExtraction","SourceAvailable"),"InventoryQuickThrowRules","SourceSlot"),
             "Inventory Quick Throw: selection and extraction validate the same ordinary-grid source");

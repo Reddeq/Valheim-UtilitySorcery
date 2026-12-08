@@ -1,5 +1,6 @@
 using System;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Effects;
 using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
@@ -34,7 +35,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly QuickThrowCombatSettings combat;
         private readonly ItemDrop.ItemData source;
         private readonly InventoryQuickThrowOperation operation;
-        private readonly float started=Time.realtimeSinceStartup;
+        private float started;
+        private bool released;
+        private QuickThrowShoulderPreview preview;
+        internal bool Aiming=>!ended&&!released;
         private QuickThrowSession session;
         private bool ended;
         public string AbilityId=>AbilityIds.Telekinesis;
@@ -43,11 +47,27 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         {
             this.context=context;this.config=config;this.combat=combat;this.source=source;
             operation=new InventoryQuickThrowOperation{Owner=context.Player,Slot=slot};
+            preview=QuickThrowShoulderPreview.Create(context.Player,source.m_dropPrefab);
+        }
+        private bool SourceValid()=>QuickThrowService.Current?.Available(context.Player)==true
+            && InventoryQuickThrowExtraction.SourceAvailable(context.Player,context.Player.GetInventory(),source,operation.Slot);
+        internal bool Release()
+        {
+            if(!Aiming || !SourceValid() || !Utils.GetMainCamera()
+                || !TelekinesisNetworkManager.Current || !TelekinesisNetworkManager.Current.Ready
+                || TelekinesisNetworkManager.Current.InventoryPending
+                || Concentration.ConcentrationService.Current?.CanSpend(context.Player,
+                    AbilityBalanceRuntime.Get(context.Player,AbilityIds.Telekinesis,ModifierIds.QuickThrow).Cost)!=true
+                || !InventoryQuickThrowExtraction.Position(context.Player,source.m_dropPrefab,out _,shoulder:true))return false;
+            released=true;started=Time.realtimeSinceStartup;
+            if(preview)preview.Close();preview=null;
             TelekinesisNetworkManager.Current.RequestInventory(operation,source.m_dropPrefab.name.GetStableHashCode(),context.SkillLevel);
+            return true;
         }
         public AbilityResult FixedTick(float deltaTime)
         {
             if(ended)return AbilityResult.Failed(AbilityFailure.Rejected);
+            if(!released)return SourceValid() && Utils.GetMainCamera() ? AbilityResult.Succeeded() : AbilityResult.Failed(AbilityFailure.Rejected);
             if(session!=null)
             {
                 var result=session.FixedTick(deltaTime);
@@ -77,6 +97,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         public void End()
         {
             if(ended)return;ended=true;
+            if(preview)preview.Close();preview=null;
+            if(!released)return;
             try { session?.End(); }
             finally
             {
