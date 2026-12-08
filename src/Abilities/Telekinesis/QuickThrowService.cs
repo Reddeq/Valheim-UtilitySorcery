@@ -49,8 +49,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var inventory = player.GetInventory();
             var slot = InventoryQuickThrowRules.SourceSlot(inventory);
             var item = slot.x >= 0 ? inventory.GetItemAt(slot.x, slot.y) : null;
-            return RecallService.Current?.Ready == true && Utils.GetMainCamera() && InventoryQuickThrowExtraction.Eligible(item)
-                && InventoryQuickThrowExtraction.Position(player, item.m_dropPrefab, out _, diagnostics: false, shoulder: true);
+            // Aiming is visual-only. The heavier shape/candidate search is
+            // performed on release and after the server permit, not in HUD polling.
+            return RecallService.Current?.Ready == true && Utils.GetMainCamera() && InventoryQuickThrowExtraction.Eligible(item);
         }
 
         internal AbilityResult Begin(AbilityContext context,TelekinesisConfig telekinesis)

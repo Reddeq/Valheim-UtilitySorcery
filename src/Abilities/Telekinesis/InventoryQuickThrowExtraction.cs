@@ -78,11 +78,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         internal static bool Position(Player player, GameObject prefab, out Vector3 position, bool diagnostics = true, bool shoulder = false)
         {
+            if(shoulder)return TryShoulderPosition(player,prefab,out position,diagnostics);
             var direction=player.GetLookDir(); direction.y=0;
             if(direction.sqrMagnitude<0.01f)direction=player.transform.forward;
             direction.Normalize();
             var radius=TelekinesisNetworkObject.Radius(prefab)+0.05f;
-            position=shoulder?ShoulderPosition(player,prefab):player.GetCenterPoint()+direction*(radius+0.8f)+Vector3.up*0.15f;
+            position=player.GetCenterPoint()+direction*(radius+0.8f)+Vector3.up*0.15f;
             if(!TelekinesisThrowMath.Finite(position)||radius>2
                 ||!TelekinesisPermissions.Allowed(player.GetPlayerID(),player.transform.position,position,radius))return diagnostics && Blocked("SpawnPositionOrPermission");
             // A conservative enclosing sphere is intentional: reject narrow spaces
@@ -92,6 +93,28 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if(hit.collider.gameObject.layer!=LayerMask.NameToLayer("Water") && hit.collider.GetComponentInParent<Player>()!=player)
                     return diagnostics && Blocked("SpawnPath collider="+hit.collider.name+" layer="+LayerMask.LayerToName(hit.collider.gameObject.layer));
             return Free(position,radius,null,diagnostics);
+        }
+        private static bool TryShoulderPosition(Player player,GameObject prefab,out Vector3 position,bool diagnostics)
+        {
+            position=ShoulderPosition(player,prefab);
+            var origin=position;
+            var rotation=QuickThrowSpawnGeometry.Rotation(player,prefab);
+            var radius=TelekinesisNetworkObject.Radius(prefab)+0.05f;
+            string reason=null;
+            for(var i=0;i<QuickThrowSpawnGeometry.CandidateCount;i++)
+            {
+                var candidate=origin+QuickThrowSpawnGeometry.CandidateOffset(i,player.transform.forward,player.transform.right);
+                if(!QuickThrowSpawnGeometry.Free(player,prefab,candidate,rotation,radius,null,out reason))continue;
+                position=candidate;return true;
+            }
+            return diagnostics && Blocked("NoFreeShoulderPosition item="+prefab.name+" last="+reason);
+        }
+        private static bool LiveShoulderFree(Player player,GameObject prefab,ItemDrop drop)
+        {
+            if(!drop)return false;
+            if(QuickThrowSpawnGeometry.Free(player,drop.gameObject,drop.transform.position,drop.transform.rotation,
+                TelekinesisNetworkObject.Radius(prefab)+0.05f,drop,out var reason))return true;
+            return Blocked("LiveShoulder item="+prefab.name+" "+reason);
         }
         internal static Vector3 ShoulderPosition(Player player,GameObject prefab)
         {
@@ -159,7 +182,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 var previousCreation=creating;creating=creation;
                 try
                 {
-                    drop=ItemDrop.DropItem(receipt,0,position,Quaternion.identity);
+                    drop=ItemDrop.DropItem(receipt,0,position,QuickThrowSpawnGeometry.Rotation(player,source.m_dropPrefab));
                     if(!drop || !ReferenceEquals(drop,creation.Shell))
                     {QuickThrowDiagnostics.Inventory("ExtractionRejected operation="+operation+" reason=ShellNotCaptured");return null;}
                 }
@@ -171,7 +194,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 }
                 var view=drop?drop.GetComponent<ZNetView>():null;
                 if(!view||!view.IsValid()||!view.IsOwner()||drop.m_itemData.m_stack!=0
-                    ||!Free(position,TelekinesisNetworkObject.Radius(source.m_dropPrefab)+0.05f,drop))return null;
+                    ||!LiveShoulderFree(player,source.m_dropPrefab,drop))return null;
                 var target=TelekinesisTargets.Resolve(drop.GetComponent<Rigidbody>());
                 var sync=drop.GetComponent<ZSyncTransform>();
                 if(target==null || !target.AllowsQuickThrow || !sync || !sync.enabled || !sync.m_syncPosition || !sync.m_syncRotation
@@ -192,6 +215,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                         || player.IsItemEquiped(source))
                     {QuickThrowDiagnostics.Rejected("AmmoSelectionCouldNotClear");return null;}
                 }
+                // Native callbacks may have moved the shell or introduced an
+                // obstacle. Recheck its actual pose before the one-unit commit.
+                if(!LiveShoulderFree(player,source.m_dropPrefab,drop))return null;
                 removal=new Removal{Receipt=new InventoryRemovalReceipt(inventory,source),Drop=drop,State=state};
                 active=removal;
                 inventory.RemoveItem(source,1);

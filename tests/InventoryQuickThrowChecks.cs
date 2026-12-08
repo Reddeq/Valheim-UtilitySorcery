@@ -48,10 +48,26 @@ internal static class InventoryQuickThrowChecks
         NativeRemoval(check);
         SelectedAmmoRemoval(check);
         ShoulderState(check);
+        ShoulderGeometry(check);
         Slots(check);
         MainInventoryLayout(check);
         Inspect(check);
         Config(check);
+    }
+    private static void ShoulderGeometry(Action<bool,string> check)
+    {
+        check(QuickThrowSpawnGeometry.Yaw("ArrowFlint",Skills.SkillType.Bows)==180f
+            &&QuickThrowSpawnGeometry.Yaw("BoltIron",Skills.SkillType.Crossbows)==180f
+            &&QuickThrowSpawnGeometry.Yaw("SpearBronze",Skills.SkillType.Spears)==0f
+            &&QuickThrowSpawnGeometry.Yaw("CustomJavelin",Skills.SkillType.Spears)==0f
+            &&QuickThrowSpawnGeometry.Yaw("SpearCustom",Skills.SkillType.None)==0f,
+            "Inventory Quick Throw: ammunition and spear orientation use distinct profiles");
+        for(var i=0;i<QuickThrowSpawnGeometry.CandidateCount;i++)
+        {
+            var offset=QuickThrowSpawnGeometry.CandidateOffset(i,UnityEngine.Vector3.forward,UnityEngine.Vector3.right);
+            check(i==0?offset==UnityEngine.Vector3.zero:offset.sqrMagnitude>0&&offset.sqrMagnitude<=1,
+                "Inventory Quick Throw: candidate offsets remain near the shoulder "+i);
+        }
     }
     private static void ShoulderState(Action<bool,string> check)
     {
@@ -288,8 +304,22 @@ internal static class InventoryQuickThrowChecks
         check(Method("InventoryQuickThrowExtraction","InitializeShell").Body.Instructions.Any(i=>i.Operand is FieldReference f&&f.Name=="m_itemData")
             &&Method("InventoryQuickThrowExtraction","Extract").Body.ExceptionHandlers.Count(h=>h.HandlerType==Mono.Cecil.Cil.ExceptionHandlerType.Finally)>=2,
             "Inventory Quick Throw: zero shell is initialized before Awake and factory/removal contexts restore on failure");
-        check(Calls(Method("InventoryQuickThrowExtraction","Free"),"Physics","OverlapSphere")
-            &&Calls(Method("InventoryQuickThrowExtraction","Position"),"Physics","RaycastAll"),"Inventory Quick Throw: real spawn checks include obstacles, caster and terrain");
+        check(Calls(Method("InventoryQuickThrowExtraction","Position"),"InventoryQuickThrowExtraction","TryShoulderPosition")
+            &&Calls(Method("InventoryQuickThrowExtraction","TryShoulderPosition"),"QuickThrowSpawnGeometry","CandidateOffset")
+            &&Calls(Method("InventoryQuickThrowExtraction","TryShoulderPosition"),"QuickThrowSpawnGeometry","Free")
+            &&Calls(Method("InventoryQuickThrowExtraction","Extract"),"InventoryQuickThrowExtraction","LiveShoulderFree")
+            &&Calls(Method("InventoryQuickThrowExtraction","LiveShoulderFree"),"QuickThrowSpawnGeometry","Free"),
+            "Inventory Quick Throw: candidate and live-shell checks share precise shape geometry");
+        check(Calls(Method("QuickThrowSpawnGeometry","Free"),"Physics","OverlapSphere")
+            &&Calls(Method("QuickThrowSpawnGeometry","Free"),"Physics","ComputePenetration")
+            &&Calls(Method("QuickThrowSpawnGeometry","Free"),"QuickThrowSpawnGeometry","TerrainClear")
+            &&Calls(Method("QuickThrowSpawnGeometry","Free"),"QuickThrowSpawnGeometry","ClearPath")
+            &&Calls(Method("QuickThrowSpawnGeometry","TerrainClear"),"Physics","ClosestPoint")
+            &&Calls(Method("QuickThrowSpawnGeometry","ClearPath"),"Physics","RaycastAll"),
+            "Inventory Quick Throw: broadphase is followed by real collider penetration and terrain/path checks");
+        check(Calls(Method("QuickThrowShoulderPreview","ShoulderRotation"),"QuickThrowSpawnGeometry","Rotation")
+            &&Calls(Method("InventoryQuickThrowExtraction","Extract"),"QuickThrowSpawnGeometry","Rotation"),
+            "Inventory Quick Throw: visual and physical spawn share the orientation profile");
         check(Calls(Method("TelekinesisServer","QueueInventoryAcquire"),"InventoryThrowPermits","Consume")
             &&Calls(Method("TelekinesisServer","CompleteInventoryAcquires"),"ZDO","get_DataRevision"),"Inventory Quick Throw: server consumes once and waits for native creation/data revision");
         check(Calls(Method("TelekinesisServer","Acquire"),"TelekinesisReservationBook","Reserve")

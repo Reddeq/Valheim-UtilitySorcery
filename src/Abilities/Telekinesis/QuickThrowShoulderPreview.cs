@@ -22,7 +22,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 root=new GameObject("QuickThrowShoulderPreview");
                 root.transform.position=InventoryQuickThrowExtraction.ShoulderPosition(player,source);
-                root.transform.rotation=ShoulderRotation(player);
+                root.transform.rotation=ShoulderRotation(player,source);
                 Copy(source.transform,root.transform);
                 var preview=root.AddComponent<QuickThrowShoulderPreview>();
                 preview.owner=player;preview.prefab=source;preview.started=Time.time;
@@ -40,8 +40,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 return null;
             }
         }
-        private static Quaternion ShoulderRotation(Player player)
-            => player.transform.rotation * Quaternion.Euler(0f,180f,0f);
+        private static Quaternion ShoulderRotation(Player player,GameObject source)
+            => QuickThrowSpawnGeometry.Rotation(player,source);
         private static void Copy(Transform source,Transform target)
         {
             var filter=source.GetComponent<MeshFilter>();
@@ -68,7 +68,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var position=InventoryQuickThrowExtraction.ShoulderPosition(owner,prefab)
                 +Vector3.up*(Mathf.Sin(age*2.5f)*0.035f);
             transform.position=Vector3.Lerp(owner.GetCenterPoint(),position,Mathf.SmoothStep(0,1,Mathf.Clamp01(age/0.18f)));
-            transform.rotation=ShoulderRotation(owner);
+            transform.rotation=ShoulderRotation(owner,prefab);
             if(remoteHold)remoteHold.volume=(SorceryEffectSystem.Current?.RemoteShoulderVolume??0f)*Mathf.Clamp01(age/0.12f);
             try { effect?.Tick(); }
             catch(Exception error)
