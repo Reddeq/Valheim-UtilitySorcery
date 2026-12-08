@@ -62,6 +62,16 @@ namespace ReddeqsUtilitySorcery.Effects
             try { sfx?.PlayCreatureForce(message); }
             catch (Exception error) { log?.LogWarning("Creature force SFX: " + error.Message); }
         }
+        internal void StartShoulderHold(Player player,Rigidbody body)
+        {
+            try { sfx?.StartShoulderHold(player,body); }
+            catch(Exception error) { log?.LogWarning("Quick Throw hold SFX: "+error.Message); }
+        }
+        internal void StopShoulderHold(Rigidbody body)
+        {
+            try { sfx?.StopShoulderHold(body); }
+            catch(Exception error) { log?.LogWarning("Quick Throw hold SFX stop: "+error.Message); }
+        }
         internal TelekinesisVFXController CreateShoulderEffect(Player player,Rigidbody body)
         {
             if(particles==null || config==null || QuickThrowService.Current?.Config.EnableVfx.Value!=true)return null;

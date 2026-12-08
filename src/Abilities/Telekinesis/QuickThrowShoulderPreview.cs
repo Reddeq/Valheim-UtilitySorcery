@@ -21,13 +21,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             {
                 root=new GameObject("QuickThrowShoulderPreview");
                 root.transform.position=InventoryQuickThrowExtraction.ShoulderPosition(player,source);
-                root.transform.rotation=player.transform.rotation;
+                root.transform.rotation=ShoulderRotation(player);
                 Copy(source.transform,root.transform);
                 var preview=root.AddComponent<QuickThrowShoulderPreview>();
                 preview.owner=player;preview.prefab=source;preview.started=Time.time;
                 preview.body=root.AddComponent<Rigidbody>();
                 preview.body.isKinematic=true;preview.body.useGravity=false;preview.body.detectCollisions=false;
                 preview.effect=SorceryEffectSystem.Current?.CreateShoulderEffect(player,preview.body);
+                SorceryEffectSystem.Current?.StartShoulderHold(player,preview.body);
                 return preview;
             }
             catch(Exception error)
@@ -37,6 +38,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 return null;
             }
         }
+        private static Quaternion ShoulderRotation(Player player)
+            => player.transform.rotation * Quaternion.Euler(0f,180f,0f);
         private static void Copy(Transform source,Transform target)
         {
             var filter=source.GetComponent<MeshFilter>();
@@ -63,7 +66,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var position=InventoryQuickThrowExtraction.ShoulderPosition(owner,prefab)
                 +Vector3.up*(Mathf.Sin(age*2.5f)*0.035f);
             transform.position=Vector3.Lerp(owner.GetCenterPoint(),position,Mathf.SmoothStep(0,1,Mathf.Clamp01(age/0.18f)));
-            transform.rotation=owner.transform.rotation;
+            transform.rotation=ShoulderRotation(owner);
             try { effect?.Tick(); }
             catch(Exception error)
             {
@@ -74,9 +77,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal void Close()
         {
             if(closed)return;closed=true;
+            SorceryEffectSystem.Current?.StopShoulderHold(body);
             effect?.Dispose();effect=null;
             gameObject.SetActive(false);Destroy(gameObject);
         }
-        private void OnDestroy(){effect?.Dispose();effect=null;}
+        private void OnDisable(){SorceryEffectSystem.Current?.StopShoulderHold(body);}
+        private void OnDestroy(){SorceryEffectSystem.Current?.StopShoulderHold(body);effect?.Dispose();effect=null;}
     }
 }

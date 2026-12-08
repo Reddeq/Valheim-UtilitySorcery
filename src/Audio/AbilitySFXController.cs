@@ -27,7 +27,7 @@ namespace ReddeqsUtilitySorcery.Audio
         private Rigidbody heldBody;
         private ZNetView heldView;
         private float holdStarted, prepareDuration, nextError;
-        private bool preparing, stoppingHold, disposed, errorLogged;
+        private bool preparing, shoulderHold, stoppingHold, disposed, errorLogged;
 
         private sealed class RecallVoice
         {
@@ -139,17 +139,29 @@ namespace ReddeqsUtilitySorcery.Audio
             source.Stop(); source.clip = clip; source.volume = config.Volume.Value*relativeVolume;
             source.Play();
         }
-        private void StartHolding(AbilityEffectEvent message, bool prepare)
+        // The shoulder preview is deliberately local and has no ZNetView.
+        // Reuse the single normal hold voice, its gain envelope and volume settings.
+        internal void StartShoulderHold(Player player, Rigidbody body)
+        {
+            if(disposed || !player || player!=Player.m_localPlayer || !body || !LocalAlive(player))return;
+            if(localPlayer!=player){Reset();localPlayer=player;}
+            StartHolding(new AbilityEffectEvent(AbilityEffectKind.Grabbed,player,AbilityIds.Telekinesis,body,Guid.Empty,0),false,true);
+        }
+        internal void StopShoulderHold(Rigidbody body)
+        {
+            if(!disposed && shoulderHold && ReferenceEquals(heldBody,body))StopHolding(0.035f);
+        }
+        private void StartHolding(AbilityEffectEvent message, bool prepare, bool preview = false)
         {
             if (!message.Body || !holdSource) return;
-            if (holdingPlayer == message.Player && heldBody == message.Body && preparing == prepare && !stoppingHold) return;
+            if (holdingPlayer == message.Player && heldBody == message.Body && preparing == prepare && shoulderHold == preview && !stoppingHold) return;
             var clip = registry.Resolve(AbilitySfxState.Sound(message.Kind));
             if (!clip) return;
             // One loop for the local player; a new hold replaces the old operation.
             ClearSource(holdSource); holdGain.Clear();
             holdingPlayer = message.Player; heldBody = message.Body;
             heldView = heldBody.GetComponent<ZNetView>();
-            preparing = prepare; stoppingHold = false; holdStarted = Time.unscaledTime;
+            preparing = prepare; shoulderHold = preview; stoppingHold = false; holdStarted = Time.unscaledTime;
             prepareDuration = Mathf.Max(0.08f,message.DurationHint);
             holdGain.To(1,prepare ? 0.08f : 0.12f);
             holdSource.clip = clip; holdSource.volume = 0; holdSource.Play();
@@ -206,13 +218,14 @@ namespace ReddeqsUtilitySorcery.Audio
             UpdateVoices(forceVoices, alive ? master*config.ImpulseVolume.Value : 0);
             if (holdSource && holdSource.clip)
             {
-                if (!alive || !heldBody || !heldView || !heldView.IsValid() || !heldView.IsOwner())
+                if (!alive || !heldBody || !heldBody.gameObject.activeInHierarchy
+                    || (!shoulderHold && (!heldView || !heldView.IsValid() || !heldView.IsOwner())))
                 { if (!stoppingHold) { stoppingHold = true; holdGain.To(0,0.035f); } }
                 var progress = preparing ? Mathf.Clamp01((Time.unscaledTime-holdStarted)/prepareDuration) : 1;
                 holdSource.volume = master*config.HoldVolume.Value*holdGain.Tick(dt)*(preparing ? Mathf.Lerp(0.65f,1.15f,progress) : 1);
                 holdSource.pitch = preparing ? Mathf.Lerp(1,1.04f,progress) : 1;
                 if (stoppingHold && holdGain.Value <= 0)
-                { ClearSource(holdSource); holdingPlayer = null; heldBody = null; heldView = null; }
+                { ClearSource(holdSource); holdingPlayer = null; heldBody = null; heldView = null; shoulderHold = false; }
             }
             foreach (var voice in recalls)
             {
@@ -268,7 +281,7 @@ namespace ReddeqsUtilitySorcery.Audio
         }
         private void Reset()
         {
-            ClearSource(holdSource); holdGain.Clear(); holdingPlayer = null; heldBody = null; heldView = null;
+            ClearSource(holdSource); holdGain.Clear(); holdingPlayer = null; heldBody = null; heldView = null; shoulderHold = false;
             ClearSource(feedback);
             foreach (var source in actions) ClearSource(source);
             foreach (var source in catches) ClearSource(source);

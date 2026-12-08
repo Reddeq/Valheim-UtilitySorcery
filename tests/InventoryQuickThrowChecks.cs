@@ -202,6 +202,16 @@ internal static class InventoryQuickThrowChecks
         check(!Calls(Method("QuickThrowService","Begin"),"QuickThrowTargeting","Resolve")
             &&!Calls(Method("QuickThrowService","CanPreview"),"QuickThrowTargeting","Resolve")
             &&Calls(Method("QuickThrowService","Begin"),"InventoryQuickThrowSession",".ctor"),"Inventory Quick Throw: inventory is the only source");
+        check(Calls(Method("QuickThrowShoulderPreview","Create"),"QuickThrowShoulderPreview","ShoulderRotation")
+            &&Calls(Method("QuickThrowShoulderPreview","LateUpdate"),"QuickThrowShoulderPreview","ShoulderRotation"),
+            "Inventory Quick Throw: shoulder preview uses the same rotation on spawn and update");
+        check(Calls(Method("QuickThrowShoulderPreview","Create"),"SorceryEffectSystem","StartShoulderHold")
+            &&Calls(Method("QuickThrowShoulderPreview","Close"),"SorceryEffectSystem","StopShoulderHold")
+            &&Calls(Method("QuickThrowShoulderPreview","OnDisable"),"SorceryEffectSystem","StopShoulderHold")
+            &&Calls(Method("QuickThrowShoulderPreview","OnDestroy"),"SorceryEffectSystem","StopShoulderHold")
+            &&Calls(Method("AbilitySFXController","StartShoulderHold"),"AbilitySFXController","StartHolding")
+            &&Calls(Method("AbilitySFXController","StopShoulderHold"),"AbilitySFXController","StopHolding"),
+            "Inventory Quick Throw: shoulder preview reuses the normal hold loop and retires it on every exit");
         check(Calls(Method("InventoryQuickThrowSession","Release"),"TelekinesisNetworkManager","RequestInventory")
             &&!Calls(Method("InventoryQuickThrowSession",".ctor"),"TelekinesisNetworkManager","RequestInventory")
             &&Calls(Method("SorceryInput","Update"),"AbilityController","ReleaseQuickThrow"),"Inventory Quick Throw: only release requests extraction");
