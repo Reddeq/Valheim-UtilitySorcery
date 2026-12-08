@@ -7,14 +7,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     {
         // Keep the known arrow orientation; spear drop models face the opposite
         // way in the same frame. Other models retain the previous yaw convention.
-        internal static float Yaw(string prefab,Skills.SkillType skill)
-            => skill==Skills.SkillType.Spears || (!string.IsNullOrEmpty(prefab)
+        internal static float Yaw(string prefab,global::Skills.SkillType skill)
+            => skill==global::Skills.SkillType.Spears || (!string.IsNullOrEmpty(prefab)
                 && prefab.StartsWith("Spear",StringComparison.OrdinalIgnoreCase)) ? 0f : 180f;
         internal static Quaternion Rotation(Player player,GameObject prefab)
         {
             var drop=prefab?prefab.GetComponent<ItemDrop>():null;
             return player.transform.rotation*Quaternion.Euler(0f,Yaw(prefab?prefab.name:"",
-                drop && drop.m_itemData?.m_shared!=null?drop.m_itemData.m_shared.m_skillType:Skills.SkillType.None),0f);
+                drop && drop.m_itemData?.m_shared!=null?drop.m_itemData.m_shared.m_skillType:global::Skills.SkillType.None),0f);
         }
         // Bounded deterministic alternatives: no arbitrary teleport through walls.
         // Prefer the shoulder, then nearby upward/forward positions.

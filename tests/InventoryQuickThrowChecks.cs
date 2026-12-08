@@ -56,11 +56,11 @@ internal static class InventoryQuickThrowChecks
     }
     private static void ShoulderGeometry(Action<bool,string> check)
     {
-        check(QuickThrowSpawnGeometry.Yaw("ArrowFlint",Skills.SkillType.Bows)==180f
-            &&QuickThrowSpawnGeometry.Yaw("BoltIron",Skills.SkillType.Crossbows)==180f
-            &&QuickThrowSpawnGeometry.Yaw("SpearBronze",Skills.SkillType.Spears)==0f
-            &&QuickThrowSpawnGeometry.Yaw("CustomJavelin",Skills.SkillType.Spears)==0f
-            &&QuickThrowSpawnGeometry.Yaw("SpearCustom",Skills.SkillType.None)==0f,
+        check(QuickThrowSpawnGeometry.Yaw("ArrowFlint",global::Skills.SkillType.Bows)==180f
+            &&QuickThrowSpawnGeometry.Yaw("BoltIron",global::Skills.SkillType.Crossbows)==180f
+            &&QuickThrowSpawnGeometry.Yaw("SpearBronze",global::Skills.SkillType.Spears)==0f
+            &&QuickThrowSpawnGeometry.Yaw("CustomJavelin",global::Skills.SkillType.Spears)==0f
+            &&QuickThrowSpawnGeometry.Yaw("SpearCustom",global::Skills.SkillType.None)==0f,
             "Inventory Quick Throw: ammunition and spear orientation use distinct profiles");
         for(var i=0;i<QuickThrowSpawnGeometry.CandidateCount;i++)
         {
