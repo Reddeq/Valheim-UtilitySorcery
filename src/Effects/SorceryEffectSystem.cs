@@ -30,6 +30,17 @@ namespace ReddeqsUtilitySorcery.Effects
         private readonly List<string> removed = new List<string>();
         private readonly HashSet<string> quickShown=new HashSet<string>();
         private float nextRemotePoll;
+        private const int MaxRemoteShoulders=16;
+        private const float ShoulderRange=60f;
+        private sealed class RemoteShoulder
+        {
+            internal string Operation;
+            internal int Prefab;
+            internal long Peer;
+            internal QuickThrowShoulderPreview Preview;
+        }
+        private readonly Dictionary<Player,RemoteShoulder> shoulders=new Dictionary<Player,RemoteShoulder>();
+        private readonly List<Player> staleShoulders=new List<Player>();
         internal void Initialize(SorceryEffectConfig config, SorceryEffectRegistry registry, ManualLogSource log)
         {
             this.config = config; this.registry = registry; this.log = log;
@@ -71,6 +82,23 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             try { sfx?.StopShoulderHold(body); }
             catch(Exception error) { log?.LogWarning("Quick Throw hold SFX stop: "+error.Message); }
+        }
+        internal float RemoteShoulderVolume=>config==null?0f:config.Volume.Value*config.HoldVolume.Value;
+        internal AudioSource CreateRemoteShoulderAudio(GameObject root)
+        {
+            try
+            {
+                var clip=audio?.Resolve(SorceryAudioIds.TelekinesisLoop);
+                if(!root||!clip)return null;
+                var voice=root.AddComponent<AudioSource>();
+                voice.playOnAwake=false;voice.loop=true;voice.spatialBlend=1f;
+                voice.dopplerLevel=0f;voice.pitch=1f;voice.volume=0f;
+                voice.rolloffMode=AudioRolloffMode.Linear;voice.minDistance=2f;voice.maxDistance=35f;
+                voice.outputAudioMixerGroup=null;voice.bypassEffects=true;voice.bypassListenerEffects=true;
+                voice.bypassReverbZones=true;voice.reverbZoneMix=0f;
+                voice.clip=clip;voice.Play();return voice;
+            }
+            catch(Exception error){log?.LogWarning("Remote Quick Throw hold SFX: "+error.Message);return null;}
         }
         internal TelekinesisVFXController CreateShoulderEffect(Player player,Rigidbody body)
         {
@@ -127,7 +155,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 sfx?.Tick();
                 recallHand?.Tick();
                 if (Time.unscaledTime >= nextRemotePoll)
-                { nextRemotePoll = Time.unscaledTime + 0.1f; ObserveRemote(); }
+                { nextRemotePoll = Time.unscaledTime + 0.1f; ObserveRemote(); ObserveShoulders(); }
                 surfaceGlow?.Tick();
                 finishedPlayers.Clear();
                 foreach (var pair in active)
@@ -148,6 +176,66 @@ namespace ReddeqsUtilitySorcery.Effects
                 log.LogWarning("Sorcery effects disabled after presentation failure: " + error);
                 Shutdown(); enabled = false;
             }
+        }
+        private bool ReadShoulder(Player player,TelekinesisNetworkManager network,long now,out string operation,out int prefab,out long peer)
+        {
+            operation=null;prefab=0;peer=0;
+            var local=Player.m_localPlayer;
+            if(!player||!local||player==local||player.IsDead()||player.IsTeleporting()
+                ||(player.transform.position-local.transform.position).sqrMagnitude>ShoulderRange*ShoulderRange)return false;
+            var view=player.GetComponent<ZNetView>();
+            if(!view||!view.IsValid())return false;
+            var zdo=view.GetZDO();peer=zdo.GetOwner();
+            if(!zdo.GetBool(SorceryZdoKeys.Telekinesis.QuickThrowAvailable,false))return false;
+            if(!QuickThrowShoulderState.TryDecode(zdo.GetString(SorceryZdoKeys.Telekinesis.ShoulderPreview,""),peer,now,out operation,out prefab))return false;
+            // A real acquire/flight for this operation supersedes its cosmetic preview.
+            return network.Get(operation)==null;
+        }
+        private void CloseShoulder(Player player)
+        {
+            if(!shoulders.TryGetValue(player,out var old))return;
+            shoulders.Remove(player);
+            try { if(old.Preview)old.Preview.Close(); }
+            catch(Exception error){log?.LogWarning("Remote Quick Throw cleanup: "+error.Message);}
+        }
+        private void ClearShoulders()
+        {
+            staleShoulders.Clear();staleShoulders.AddRange(shoulders.Keys);
+            foreach(var player in staleShoulders)CloseShoulder(player);
+            staleShoulders.Clear();
+        }
+        private void ObserveShoulders()
+        {
+            var network=TelekinesisNetworkManager.Current;
+            if(!network||!network.Ready||!ZNet.instance||!ZNetScene.instance||!Player.m_localPlayer||!PlayerAuthority.IsWorldReady
+                ||QuickThrowService.Current?.Operational!=true)
+            {ClearShoulders();return;}
+            try
+            {
+                var now=ZNet.instance.GetTime().Ticks;
+                staleShoulders.Clear();
+                foreach(var pair in shoulders)
+                {
+                    if(!ReadShoulder(pair.Key,network,now,out var operation,out var prefab,out var peer)
+                        ||pair.Value.Operation!=operation||pair.Value.Prefab!=prefab||pair.Value.Peer!=peer)
+                        staleShoulders.Add(pair.Key);
+                }
+                foreach(var player in staleShoulders)CloseShoulder(player);
+                staleShoulders.Clear();
+                foreach(var player in Player.GetAllPlayers())
+                {
+                    if(shoulders.Count>=MaxRemoteShoulders)break;
+                    if(!player||shoulders.ContainsKey(player)||!ReadShoulder(player,network,now,out var operation,out var prefab,out var peer))continue;
+                    var source=ZNetScene.instance.GetPrefab(prefab);
+                    if(!source||!InventoryQuickThrowExtraction.SupportedPrefab(source))continue;
+                    // Keep a record even if cosmetic creation fails: no repeated attempts
+                    // each poll for a broken mesh in the same operation.
+                    shoulders.Add(player,new RemoteShoulder{Operation=operation,Prefab=prefab,Peer=peer,
+                        Preview=QuickThrowShoulderPreview.Create(player,source)});
+                }
+            }
+            catch(Exception error)
+            {ClearShoulders();log?.LogDebug("Remote Quick Throw observation: "+error.Message);}
         }
         private void ObserveRemote()
         {
@@ -216,6 +304,7 @@ namespace ReddeqsUtilitySorcery.Effects
             foreach (var effect in active.Values) effect.Dispose(); active.Clear();
             foreach (var effect in retiring) effect.Dispose(); retiring.Clear(); remote.Clear(); remoteViews.Clear();
             quickShown.Clear();
+            ClearShoulders();
             surfaceGlow?.Dispose(); surfaceGlow = null;
             sfx?.Dispose(); sfx = null;
             audio?.Dispose(); audio = null;

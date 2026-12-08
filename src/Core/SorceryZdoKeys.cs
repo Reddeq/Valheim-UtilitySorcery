@@ -46,6 +46,7 @@ namespace ReddeqsUtilitySorcery.Core
             public const string CommittedLease = "reddeq.utilitysorcery.zdo.telekinesis.committed_lease";
             public const string Spent = "reddeq.utilitysorcery.zdo.telekinesis.spent";
             public const string InventoryOperation = "reddeq.utilitysorcery.zdo.telekinesis.inventory_operation.v1";
+            public const string ShoulderPreview = "reddeq.utilitysorcery.zdo.telekinesis.shoulder_preview.v1";
         }
         public static class RunicDeer
         {

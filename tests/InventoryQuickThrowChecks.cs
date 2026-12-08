@@ -47,10 +47,28 @@ internal static class InventoryQuickThrowChecks
         Permits(check);
         NativeRemoval(check);
         SelectedAmmoRemoval(check);
+        ShoulderState(check);
         Slots(check);
         MainInventoryLayout(check);
         Inspect(check);
         Config(check);
+    }
+    private static void ShoulderState(Action<bool,string> check)
+    {
+        var id=Guid.NewGuid().ToString("N");var other=Guid.NewGuid().ToString("N");
+        const long now=100*TimeSpan.TicksPerSecond;
+        var record=QuickThrowShoulderState.Encode(id,-123,42,now);
+        check(QuickThrowShoulderState.TryDecode(record,42,now,out var op,out var hash)&&op==id&&hash==-123,
+            "Inventory Quick Throw: atomic shoulder state round trips signed prefab hash");
+        check(!QuickThrowShoulderState.TryDecode(record,43,now,out _,out _)
+            &&!QuickThrowShoulderState.TryDecode(record,42,now+QuickThrowShoulderState.Lifetime+1,out _,out _)
+            &&!QuickThrowShoulderState.TryDecode(record,42,now-QuickThrowShoulderState.FutureTolerance-1,out _,out _),
+            "Inventory Quick Throw: wrong owner, stale heartbeat and future record rejected");
+        check(QuickThrowShoulderState.MatchesOperation(record,id)&&!QuickThrowShoulderState.MatchesOperation(record,other),
+            "Inventory Quick Throw: old session cannot clear a newer shoulder operation");
+        foreach(var bad in new[]{"", "junk", new string('x',101), QuickThrowShoulderState.Encode(id,0,42,now),
+            QuickThrowShoulderState.Encode(Guid.Empty.ToString("N"),123,42,now)})
+            check(!QuickThrowShoulderState.TryDecode(bad,42,now,out _,out _),"Inventory Quick Throw: invalid shoulder state rejected");
     }
     private static void States(Action<bool,string> check)
     {
@@ -212,6 +230,17 @@ internal static class InventoryQuickThrowChecks
             &&Calls(Method("AbilitySFXController","StartShoulderHold"),"AbilitySFXController","StartHolding")
             &&Calls(Method("AbilitySFXController","StopShoulderHold"),"AbilitySFXController","StopHolding"),
             "Inventory Quick Throw: shoulder preview reuses the normal hold loop and retires it on every exit");
+        check(Calls(Method("InventoryQuickThrowSession","RefreshShoulder"),"QuickThrowShoulderState","Publish")
+            &&Calls(Method("InventoryQuickThrowSession","FixedTick"),"InventoryQuickThrowSession","RefreshShoulder")
+            &&Calls(Method("InventoryQuickThrowSession","Release"),"QuickThrowShoulderState","Clear")
+            &&Calls(Method("InventoryQuickThrowSession","End"),"QuickThrowShoulderState","Clear"),
+            "Inventory Quick Throw: shoulder ZDO refreshed only while aiming and cleared at release/cancellation");
+        check(Calls(Method("SorceryEffectSystem","ObserveShoulders"),"QuickThrowShoulderPreview","Create")
+            &&Calls(Method("SorceryEffectSystem","ReadShoulder"),"QuickThrowShoulderState","TryDecode")
+            &&Calls(Method("SorceryEffectSystem","ReadShoulder"),"TelekinesisNetworkManager","Get")
+            &&Calls(Method("QuickThrowShoulderPreview","Create"),"SorceryEffectSystem","CreateRemoteShoulderAudio")
+            &&Calls(Method("SorceryEffectSystem","Shutdown"),"SorceryEffectSystem","ClearShoulders"),
+            "Inventory Quick Throw: remote presentation uses the same preview, expires with state, and stops on shutdown");
         check(Calls(Method("InventoryQuickThrowSession","Release"),"TelekinesisNetworkManager","RequestInventory")
             &&!Calls(Method("InventoryQuickThrowSession",".ctor"),"TelekinesisNetworkManager","RequestInventory")
             &&Calls(Method("SorceryInput","Update"),"AbilityController","ReleaseQuickThrow"),"Inventory Quick Throw: only release requests extraction");

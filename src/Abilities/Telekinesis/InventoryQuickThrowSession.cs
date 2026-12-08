@@ -35,7 +35,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private readonly QuickThrowCombatSettings combat;
         private readonly ItemDrop.ItemData source;
         private readonly InventoryQuickThrowOperation operation;
-        private float started;
+        private float started,nextShoulderRefresh;
         private bool released;
         private Ray releaseRay;
         private Vector3 releaseAim;
@@ -50,6 +50,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             this.context=context;this.config=config;this.combat=combat;this.source=source;
             operation=new InventoryQuickThrowOperation{Owner=context.Player,Slot=slot};
             preview=QuickThrowShoulderPreview.Create(context.Player,source.m_dropPrefab);
+            RefreshShoulder();
+        }
+        private void RefreshShoulder()
+        {
+            if(Time.realtimeSinceStartup<nextShoulderRefresh)return;
+            nextShoulderRefresh=Time.realtimeSinceStartup+QuickThrowShoulderState.RefreshSeconds;
+            QuickThrowShoulderState.Publish(context.Player,operation.Id,source.m_dropPrefab.name.GetStableHashCode());
         }
         private bool SourceValid()=>QuickThrowService.Current?.Available(context.Player)==true
             && InventoryQuickThrowExtraction.PreviewSourceAvailable(context.Player,context.Player.GetInventory(),source,operation.Slot);
@@ -70,6 +77,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             releaseRay=camera.ViewportPointToRay(new Vector3(0.5f,0.5f));
             if(!QuickThrowTargeting.Aim(context.Player,null,out releaseAim,releaseRay).Success)return false;
             released=true;started=Time.realtimeSinceStartup;
+            QuickThrowShoulderState.Clear(context.Player,operation.Id);
             if(preview)preview.Close();preview=null;
             TelekinesisNetworkManager.Current.RequestInventory(operation,source.m_dropPrefab.name.GetStableHashCode(),context.SkillLevel);
             return true;
@@ -79,7 +87,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if(ended)return AbilityResult.Failed(AbilityFailure.Rejected);
             if(!released)
             {
-                if(SourceValid() && Utils.GetMainCamera())return AbilityResult.Succeeded();
+                if(SourceValid() && Utils.GetMainCamera()){RefreshShoulder();return AbilityResult.Succeeded();}
+                QuickThrowShoulderState.Clear(context.Player,operation.Id);
                 QuickThrowDiagnostics.Rejected("AimSourceOrAbilityChanged");
                 return AbilityResult.Failed(AbilityFailure.Rejected);
             }
@@ -115,6 +124,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         public void End()
         {
             if(ended)return;ended=true;
+            QuickThrowShoulderState.Clear(context.Player,operation.Id);
             if(preview)preview.Close();preview=null;
             if(!released)return;
             try { session?.End(); }
