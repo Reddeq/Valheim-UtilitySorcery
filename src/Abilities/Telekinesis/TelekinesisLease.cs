@@ -65,7 +65,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal bool HealthInitialLogged,HealthLaunchLogged;
         internal string HealthLastDecision;
         internal string FlightRejection;
-        internal float SpeedLimit(TelekinesisConfig config)=>Quick?QuickSpeed:config.ThrowSpeedLimit(Power);
+        // Server authorizes these values at the launch transition. Optional
+        // trailing wire fields preserve the original unboosted lease layout.
+        internal bool ImpulseRequested;
+        internal float ImpulseCost,ImpulseSpeed=1f,ImpulseDamage=1f;
+        internal void ClearImpulse(){ImpulseCost=0f;ImpulseSpeed=1f;ImpulseDamage=1f;}
+        internal float EffectiveQuickSpeed=>QuickSpeed*ImpulseSpeed;
+        internal float SpeedLimit(TelekinesisConfig config)=>(Quick?QuickSpeed:config.ThrowSpeedLimit(Power))*ImpulseSpeed;
         internal void Write(ZPackage package)
         {
             package.Write(Id); package.Write(Object); package.Write(Character); package.Write(Peer); package.Write(PlayerId);
@@ -75,6 +81,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             package.Write(LaunchConfirmed);package.Write(LaunchCount);package.Write(LaunchDurability);
             package.Write(Quick);package.Write(QuickRadius);package.Write(QuickPower);package.Write(QuickSpeed);package.Write(QuickCost);package.Write(QuickAim);
             if(Quick){Combat.Write(package);package.Write(QuickTarget);package.Write(QuickPrepareOrigin);package.Write(QuickTargetReason);}
+            package.Write(ImpulseCost);package.Write(ImpulseSpeed);
         }
         internal static TelekinesisLease Read(ZPackage p)
         { var lease=new TelekinesisLease
@@ -88,6 +95,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             Updated = Time.realtimeSinceStartup
         };
             if(lease.Quick){lease.Combat=QuickThrowCombatSettings.Read(p);lease.QuickTarget=p.ReadZDOID();lease.QuickPrepareOrigin=p.ReadVector3();lease.QuickTargetReason=p.ReadString();}
+            if(p.GetPos()<p.Size())
+            {
+                var cost=p.ReadSingle();var speed=p.ReadSingle();
+                if(ImpulseRules.ValidBalance(cost,speed,1f)&&cost>0f&&speed>=1f)
+                {lease.ImpulseCost=cost;lease.ImpulseSpeed=speed;}
+            }
             return lease;
         }
     }

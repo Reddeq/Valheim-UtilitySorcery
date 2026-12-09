@@ -42,7 +42,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal bool IsItem => item?.IsItem == true;
         internal static TelekinesisImpactHandler Find(Rigidbody body) => body && flights.TryGetValue(body, out var flight) ? flight : null;
 
-        internal void Initialize(Player player, TelekinesisTargetAdapter target, TelekinesisConfig config, float mass, Guid sessionId, Vector3 impulse,bool forceSweep=false,TelekinesisLease quick=null)
+        internal void Initialize(Player player, TelekinesisTargetAdapter target, TelekinesisConfig config, float mass, Guid sessionId, Vector3 impulse,bool forceSweep=false,TelekinesisLease quick=null,float authorizedLimit=0f)
         {
             this.player = player;
             this.forceSweep=forceSweep;
@@ -69,7 +69,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             previousModes = new CollisionDetectionMode[target.Bodies.Length];
             previousSpeedLimits = new float[target.Bodies.Length];
             appliedSpeedLimits = new float[target.Bodies.Length];
-            var launchLimit = quick?.QuickSpeed ?? config.ThrowSpeedLimit(AbilityBalanceRuntime.Power(player, AbilityIds.Telekinesis));
+            var launchLimit = authorizedLimit>0f?authorizedLimit:
+                quick?.EffectiveQuickSpeed ?? config.ThrowSpeedLimit(AbilityBalanceRuntime.Power(player, AbilityIds.Telekinesis));
             for (var i = 0; i < relays.Length; i++)
             {
                 var body = target.Bodies[i];

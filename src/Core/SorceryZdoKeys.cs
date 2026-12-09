@@ -27,6 +27,7 @@ namespace ReddeqsUtilitySorcery.Core
         public static class Impulse
         {
             public const string Applied = "reddeq.utilitysorcery.zdo.impulse.applied";
+            public const string ThrowAvailable = "reddeq.utilitysorcery.zdo.impulse.throw_available.v1";
         }
         public static class Telekinesis
         {

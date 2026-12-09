@@ -150,22 +150,27 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     Resume(session, p);
                     break;
                 case TelekinesisMessage.Launch:
+                    var wantsImpulse=p.GetPos()<p.Size()&&p.ReadBool();
                     if(session.Quick)
                     {
-                        if(session.State.Phase==(session.Combat.Lift?TelekinesisPhase.Preparing:TelekinesisPhase.Held))
-                        {session.QuickLaunchPending=true;TryQuickLaunch(session);}
+                        if(!session.QuickLaunchPending&&session.State.Phase==(session.Combat.Lift?TelekinesisPhase.Preparing:TelekinesisPhase.Held))
+                        {session.ImpulseRequested=wantsImpulse;session.QuickLaunchPending=true;TryQuickLaunch(session);}
                         break;
                     }
                     if (Valid(session) && session.State.Transition(TelekinesisPhase.Launching))
                     {
+                        session.ImpulseRequested=wantsImpulse;
+                        TelekinesisThrowImpulse.Authorize(session,ZDOMan.instance.GetZDO(session.Character));
                         var launching=ZDOMan.instance.GetZDO(session.Object);
                         session.LaunchMotionRevision=launching.DataRevision;session.LaunchMotionOrigin=launching.GetPosition();
                         session.LaunchRequestedAt = Now; session.Updated = Now; Broadcast(session);
                     }
                     break;
                 case TelekinesisMessage.Launched:
+                    var appliedImpulse=p.GetPos()<p.Size()&&p.ReadBool();
                     if (Valid(session) && session.State.Transition(TelekinesisPhase.Launched))
                     {
+                        TelekinesisThrowImpulse.Confirm(session,appliedImpulse);
                         var zdo = ZDOMan.instance.GetZDO(session.Object);
                         session.Launched = Now; if(!session.Quick)session.Origin = zdo.GetPosition();
                         session.Mass = TelekinesisNetworkObject.Mass(zdo, Config);
@@ -320,6 +325,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     ||Now-lease.QuickPrepareStarted<lease.Combat.LiftTime-0.02f)return;
             }
             if(!lease.State.Transition(TelekinesisPhase.Launching))return;
+            TelekinesisThrowImpulse.Authorize(lease,character);
             lease.LaunchMotionRevision=zdo.DataRevision;lease.LaunchMotionOrigin=zdo.GetPosition();
             lease.QuickLaunchPending=false;lease.LaunchRequestedAt=Now;lease.Origin=zdo.GetPosition();lease.Updated=Now;
             Broadcast(lease);
@@ -638,7 +644,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if(lease.Quick&&lease.State.Phase==TelekinesisPhase.Launching)
                 {
                     var age=Now-lease.LaunchRequestedAt;
-                    if(Vector3.Distance(point,lease.Origin)>lease.QuickSpeed*age+0.5f*Physics.gravity.magnitude*age*age+2)return false;
+                    if(Vector3.Distance(point,lease.Origin)>lease.EffectiveQuickSpeed*age+0.5f*Physics.gravity.magnitude*age*age+2)return false;
                 }
             }
             if(lease.Quick&&(lease.Combat.Steering||lease.Combat.NearMiss)&&lease.QuickTarget!=ZDOID.None
@@ -662,16 +668,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var velocity=zdo.GetVec3(ZDOVars.s_bodyVelHash,zdo.GetVec3(ZDOVars.s_velHash,Vector3.zero));
             if(!TelekinesisThrowMath.Finite(velocity))return DenyFlight(lease,"NativeVelocityInvalid");
             var age=Now-lease.Launched;
-            if(velocity.magnitude>lease.QuickSpeed+Physics.gravity.magnitude*age+2)return DenyFlight(lease,"NativeSpeedExceeded","velocity="+velocity);
+            if(velocity.magnitude>lease.EffectiveQuickSpeed+Physics.gravity.magnitude*age+2)return DenyFlight(lease,"NativeSpeedExceeded","velocity="+velocity);
             var sampleTime=Now-lease.QuickMotionSampleAt;
             if(sampleTime<0.08f)return true;
             var displacement=zdo.GetPosition()-lease.QuickMotionPosition;
-            if(displacement.magnitude>(lease.QuickSpeed+Physics.gravity.magnitude*age)*sampleTime+1.5f)return DenyFlight(lease,"MotionDisplacementExceeded","delta="+displacement+" sampleTime="+sampleTime);
+            if(displacement.magnitude>(lease.EffectiveQuickSpeed+Physics.gravity.magnitude*age)*sampleTime+1.5f)return DenyFlight(lease,"MotionDisplacementExceeded","delta="+displacement+" sampleTime="+sampleTime);
             lease.QuickMotionPosition=zdo.GetPosition();lease.QuickMotionSampleAt=Now;
             // Direction comes from successive native positions as well as the
             // separate velocity cap. A fake zero velocity cannot hide curvature.
             var observed=displacement/sampleTime;
-            velocity=Vector3.ClampMagnitude(observed,lease.QuickSpeed+Physics.gravity.magnitude*age);
+            velocity=Vector3.ClampMagnitude(observed,lease.EffectiveQuickSpeed+Physics.gravity.magnitude*age);
             // Only fresh native velocity samples, never client acceleration RPCs.
             if(lease.QuickMotionAt>0)
             {
@@ -695,7 +701,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 // completed interval could reach the configured close range.
                 var nearDistance=Mathf.Max(0,close-velocity.magnitude*sampleTime);
                 var rate=lease.Combat.SteeringRate(nearDistance);
-                var speedAllowance=lease.QuickSpeed+Physics.gravity.magnitude*Mathf.Max(0,lease.QuickMotionAt-lease.Launched);
+                var speedAllowance=lease.EffectiveQuickSpeed+Physics.gravity.magnitude*Mathf.Max(0,lease.QuickMotionAt-lease.Launched);
                 if(!QuickThrowPrediction.Motion(lease.QuickMotionVelocity,velocity,Physics.gravity,dt,steered,rate,speedAllowance))return DenyFlight(lease,"MotionEnvelopeRejected",
                     "previous="+lease.QuickMotionVelocity+" observed="+velocity+" dt="+dt+" allowedSeconds="+steered+" rate="+rate);
                 var ballistic=lease.QuickMotionVelocity+Physics.gravity*dt;
@@ -748,7 +754,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                     var from=lease.NearSamples[i-1];var to=lease.NearSamples[i];var dt=to.Time-from.Time;
                     if(dt<=0||dt>0.25f||Now-to.Time>0.3f||to.Time<lease.NearRequestedAt-0.3f
                         ||to.TargetOwner!=QuickThrowCombatTargeting.View(target).GetZDO().GetOwner())continue;
-                    var allowed=lease.QuickSpeed+Physics.gravity.magnitude*(Now-lease.Launched);
+                    var allowed=lease.EffectiveQuickSpeed+Physics.gravity.magnitude*(Now-lease.Launched);
                     if(!TelekinesisThrowMath.Finite(from.Velocity)||!TelekinesisThrowMath.Finite(to.Velocity)
                         ||from.Velocity.magnitude>allowed+2||to.Velocity.magnitude>allowed+2
                         ||Vector3.Distance(from.Source,to.Source)>allowed*dt+0.15f

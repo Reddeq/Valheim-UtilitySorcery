@@ -166,14 +166,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if(!VisibleTarget(source.Body.worldCenterOfMass,player,target,source.Body,out point))return ManualAim(lease,source,power,"TargetOccluded");
             if(!lease.Combat.Prediction){RecordAim(lease,source,power,point,point,0,"PredictionDisabled");return point;}
             var velocity=lease.Motion?.Sample(Center(target),target.GetVelocity(),Time.fixedTime)??target.GetVelocity();
-            var predicted=PredictVisible(source.Body.worldCenterOfMass,source.Body.linearVelocity,power,lease.QuickSpeed,point,velocity,
+            var predicted=PredictVisible(source.Body.worldCenterOfMass,source.Body.linearVelocity,power,lease.EffectiveQuickSpeed,point,velocity,
                 source.Body.useGravity?Physics.gravity:Vector3.zero,lease.Combat.PredictionTime,true,player,target,source.Body,out var time,out var reason);
             RecordAim(lease,source,power,point,predicted,time,reason);
             return predicted;
         }
         private static void RecordAim(TelekinesisLease lease,TelekinesisTargetAdapter source,float power,Vector3 point,Vector3 predicted,float time,string reason)=>
             lease.Diagnostics?.Launch(point,predicted,time,source.Body.linearVelocity+TelekinesisThrowMath.ImpulseVelocity(source.Body.linearVelocity,
-                predicted-source.Body.worldCenterOfMass,power,lease.QuickSpeed),reason);
+                predicted-source.Body.worldCenterOfMass,power,lease.EffectiveQuickSpeed),reason);
         private static Vector3 ManualAim(TelekinesisLease lease,TelekinesisTargetAdapter source,float power,string reason)
         {RecordAim(lease,source,power,lease.QuickAim,lease.QuickAim,0,lease.QuickTarget==ZDOID.None?"NoTarget":reason);return lease.QuickAim;}
         internal static Vector3 PredictVisible(Vector3 origin,Vector3 velocity,float power,float speed,Vector3 point,Vector3 targetVelocity,

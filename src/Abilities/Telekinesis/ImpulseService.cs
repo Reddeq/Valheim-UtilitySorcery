@@ -33,6 +33,13 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             patches = ImpulsePatchInstaller.Install(log);
         }
 
+        // Physical Telekinesis throws do not depend on the optional native
+        // weapon projectile patches being installed.
+        internal bool ThrowAvailable(Player player)
+            => Config.Enabled.Value && PlayerAuthority.IsLocalOwner(player) && PlayerAuthority.IsWorldReady
+                && !player.IsDead() && !player.IsTeleporting() && !player.InCutscene()
+                && progression.CanWrite(player) && ImpulseRules.Available(progression.Snapshot(player));
+
         internal void TryEnhance(Projectile projectile, Character owner, HitData hit, ItemDrop.ItemData item, Attack attack)
         {
             // Network observers never debit Concentration or recalculate shot damage. No

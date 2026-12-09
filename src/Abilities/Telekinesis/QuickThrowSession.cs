@@ -90,9 +90,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 network.Launch(id);
             }
             if(lease.Phase!=TelekinesisPhase.Launching)return AbilityResult.Succeeded();
-            var result=TelekinesisThrowController.Launch(context.Player,context.Skills,config,target,Guid.ParseExact(id,"N"),lease);
+            var result=TelekinesisThrowController.Launch(context.Player,context.Skills,config,target,Guid.ParseExact(id,"N"),out var impulseApplied,lease);
             if(!result.Success)return result;
-            launched=true;network.Launched(id);
+            launched=true;network.Launched(id,impulseApplied);
             AbilityEffectEvents.Emit(AbilityEffectKind.QuickThrown,context.Player,AbilityId,target.Body,effectId);
             return AbilityResult.Failed(AbilityFailure.Pending);
         }

@@ -62,6 +62,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             try
             {
                 TelekinesisPowerState.Publish(Player.m_localPlayer);
+                TelekinesisThrowImpulse.Publish(Player.m_localPlayer);
                 CreatureForce.Publish(Player.m_localPlayer);
                 try { QuickThrowService.Current?.Publish(Player.m_localPlayer); }
                 catch(Exception error) { QuickThrowService.Current?.Disable(error,Log); }
@@ -142,7 +143,14 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if(inventoryOperation!=null)p.Write((long)target.View.GetZDO().DataRevision); }, false);
             return id;
         }
-        internal void Launch(string id) => Send(ServerPeer, TelekinesisMessage.Launch, id, null, false);
+        internal void Launch(string id)
+        {
+            var player=Player.m_localPlayer;
+            var lease=Get(id);
+            var wants=lease!=null&&TelekinesisThrowImpulse.Wants(player,lease.Quick);
+            TelekinesisThrowImpulse.Publish(player);
+            Send(ServerPeer,TelekinesisMessage.Launch,id,p=>p.Write(wants),false);
+        }
         internal void Suspend(string id) => Send(ServerPeer, TelekinesisMessage.Suspend, id, null, false);
         internal void Resume(string id, float skill)
         {
@@ -153,7 +161,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             var order = lease.ResumeOrder;
             Send(ServerPeer, TelekinesisMessage.Resume, id, p => { p.Write(order); p.Write(skill); }, false);
         }
-        internal void Launched(string id) => Send(ServerPeer, TelekinesisMessage.Launched, id, null, false);
+        internal void Launched(string id,bool impulseApplied) => Send(ServerPeer, TelekinesisMessage.Launched, id, p=>p.Write(impulseApplied), false);
         internal void QuickPrepare(string id)=>Send(ServerPeer,TelekinesisMessage.QuickPrepare,id,null,false);
         internal void Release(string id)
         {

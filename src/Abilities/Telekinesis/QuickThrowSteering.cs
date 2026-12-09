@@ -38,7 +38,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             hidden=0;
             if(lease.Combat.Prediction)
             {
-                point=QuickThrowCombatTargeting.PredictVisible(source.Body.worldCenterOfMass,source.Body.linearVelocity,0,lease.QuickSpeed,point,targetVelocity,
+                point=QuickThrowCombatTargeting.PredictVisible(source.Body.worldCenterOfMass,source.Body.linearVelocity,0,lease.EffectiveQuickSpeed,point,targetVelocity,
                     source.Body.useGravity?Physics.gravity:Vector3.zero,lease.Combat.PredictionTime,false,player,target,source.Body,out _,out _);
             }
             var direction=point-source.Body.worldCenterOfMass;
@@ -48,7 +48,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 ||Vector3.Dot(source.Body.linearVelocity,direction)<=0){Stop("TargetPassed");return Vector3.zero;}
             var allowance=QuickThrowPrediction.TurnAllowance(lease.Combat.SteeringRate(distance),dt,remaining,turn,lease.Combat.TotalAngle);
             if(allowance<=0){Stop("SteeringBudgetSpent");return Vector3.zero;}
-            var delta=QuickThrowPrediction.Correction(source.Body.linearVelocity,direction,allowance,lease.QuickSpeed);
+            var delta=QuickThrowPrediction.Correction(source.Body.linearVelocity,direction,allowance,lease.EffectiveQuickSpeed);
             if(delta.sqrMagnitude>0)
             {
                 var angle=Vector3.Angle(source.Body.linearVelocity,source.Body.linearVelocity+delta);

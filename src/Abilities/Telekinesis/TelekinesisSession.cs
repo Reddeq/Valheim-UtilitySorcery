@@ -110,11 +110,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 return AbilityResult.Failed(AbilityFailure.Rejected);
             if (launchRequested && lease.Phase == TelekinesisPhase.Launching)
             {
-                var launch = TelekinesisThrowController.Launch(player, skills, config, target, SessionId);
+                var launch = TelekinesisThrowController.Launch(player, skills, config, target, SessionId,out var impulseApplied);
                 if (!launch.Success) return launch;
                 launched = true;
                 AbilityEffectEvents.Emit(AbilityEffectKind.Thrown, player, AbilityId, target.Body, SessionId);
-                network.Launched(networkId);
+                network.Launched(networkId,impulseApplied);
                 return AbilityResult.Failed(AbilityFailure.Pending); // Ends holding without releasing the launched lease.
             }
             // Bounded geometric tolerance, never an unbounded network grace period.
