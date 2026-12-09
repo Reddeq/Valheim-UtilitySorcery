@@ -1,5 +1,16 @@
 # Changelog / Изменения
 
+## 0.15.8 — Impulse Synergy
+
+- Impulse now enhances both ordinary Telekinesis throws and Quick Throw, including weapons, ammunition, stones and other eligible physical objects.
+- Reuse the existing Impulse balance: +40% launch speed and +25% direct damage for an additional 8 base Concentration, with the normal skill discount. The base combined cost is 15 for ordinary throws and 18 for Quick Throw; the latter's speed cap increases from 45 to 63 m/s.
+- If the modifier is unavailable or the combined cost cannot be paid, the throw proceeds without the bonus as long as its base cost can be paid.
+- Apply the enhancement once at launch, using a combined Concentration debit and rollback on failed pre-launch setup. Preserve item expenditure, Recall and native weapon projectile behavior.
+- Authorize the enhancement on the server and use the authorized speed for trajectory validation, prediction, steering and impact checks. Scale direct damage without amplifying damage-over-time payloads.
+- Updated Russian and English Impulse descriptions and added regression checks for authorization, affordability, fallback, speed limits, damage and payment.
+
+**Multiplayer:** Update the server and all clients together (patch-version compatibility). Throw requests and lease snapshots now carry optional Impulse authorization and confirmation data.
+
 ## 0.15.7 — Quick Throw Reimagined
 
 Quick Throw is now a dedicated inventory-based combat ability: hold the ability key to prepare a projectile above your left shoulder, aim, and release to throw.
