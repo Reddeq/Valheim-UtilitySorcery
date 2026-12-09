@@ -18,6 +18,7 @@ internal static class ImpulseChecks
     private static readonly Assembly Mod = typeof(ImpulseRules).Assembly;
     internal static void Run(Action<bool, string> check)
     {
+        TelekineticThrows(check);
         var data = new PlayerSorceryData { version = 3 };
         check(!ImpulseRules.Available(null) && !ImpulseRules.Available(data), "Impulse: no progression/awakening fails safely");
         SorceryProgression.Initiate(data);
@@ -230,4 +231,49 @@ internal static class ImpulseChecks
         check(service.Methods.Single(m => m.Name == "TryEnhance").Body.Instructions.Any(i => i.Operand is MethodReference m && m.Name == "IsLocalOwner"),
             "Impulse: production payment path includes local character ownership gate");
     }
+    private static void TelekineticThrows(Action<bool,string> check)
+    {
+        foreach(var quick in new[]{false,true})
+        {
+            var cost=AbilityBalance.Calculate(AbilityIds.Telekinesis,quick?ModifierIds.QuickThrow:null,0,0).Cost;
+            var bonus=AbilityBalance.Calculate(AbilityIds.Telekinesis,ModifierIds.Impulse,0,0);
+            check(TelekinesisThrowImpulse.Affordable(cost+bonus.Cost,cost,bonus.Cost)
+                && !TelekinesisThrowImpulse.Affordable(cost+bonus.Cost-0.01f,cost,bonus.Cost)
+                && !TelekinesisThrowImpulse.Affordable(cost,cost,bonus.Cost),
+                "Impulse throw: exact combined cost enhances; base-only resource keeps normal throw "+quick);
+            var l=new TelekinesisLease{Quick=quick,QuickSpeed=45,ImpulseCost=bonus.Cost,
+                ImpulseSpeed=1+bonus.VelocityBonusPercent/100,ImpulseDamage=1+bonus.DamageBonusPercent/100,
+                ThrowDamage=new HitData.DamageTypes{m_blunt=20,m_pierce=40,m_fire=10}};
+            check(Math.Abs(l.EffectiveQuickSpeed-63f)<0.001f,"Impulse throw: quick motion envelope scales with authorized speed");
+            TelekinesisThrowImpulse.Confirm(l,true);
+            check(l.ThrowDamage.m_blunt==25&&l.ThrowDamage.m_pierce==50&&l.ThrowDamage.m_fire==10,
+                "Impulse throw: server scales immediate damage only "+quick);
+            l=new TelekinesisLease{Quick=quick,QuickSpeed=45,ImpulseCost=8,ImpulseSpeed=1.4f,ImpulseDamage=1.25f,
+                ThrowDamage=new HitData.DamageTypes{m_blunt=20}};
+            TelekinesisThrowImpulse.Confirm(l,false);
+            check(l.ImpulseCost==0&&l.ImpulseSpeed==1&&l.EffectiveQuickSpeed==45&&l.ThrowDamage.m_blunt==20,
+                "Impulse throw: declining authorized bonus restores base speed and damage "+quick);
+            TelekinesisThrowImpulse.Confirm(l,true);
+            check(l.ThrowDamage.m_blunt==20,"Impulse throw: no bonus without authorization");
+        }
+        check(!TelekinesisThrowImpulse.Affordable(float.NaN,7,8)
+            && !TelekinesisThrowImpulse.Affordable(20,7,float.PositiveInfinity)
+            && !TelekinesisThrowImpulse.Affordable(20,7,0),
+            "Impulse throw: invalid extra cost or resource never enables enhancement");
+        using var module=ModuleDefinition.ReadModule(Mod.Location);
+        MethodDefinition Method(string type,string name)=>module.Types.Single(t=>t.Name==type).Methods.Single(m=>m.Name==name);
+        bool Calls(MethodDefinition method,string type,string name)=>method.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.DeclaringType.Name==type&&m.Name==name);
+        var launch=Method("TelekinesisThrowController","Launch");
+        check(launch.Body.Instructions.Count(i=>i.Operand is MethodReference m&&m.DeclaringType.Name=="ConcentrationService"&&m.Name=="TrySpend")==1
+            &&Calls(launch,"ConcentrationService","Refund")&&Calls(launch,"TelekinesisLease","SpeedLimit"),
+            "Impulse throw: common launch has one combined debit, rollback and authorized speed cap");
+        check(Calls(Method("TelekinesisSession","FixedTick"),"TelekinesisThrowController","Launch")
+            &&Calls(Method("QuickThrowSession","FixedTick"),"TelekinesisThrowController","Launch"),
+            "Impulse throw: both physical routes share the enhanced launch");
+        check(Calls(Method("TelekinesisNetworkManager","Launch"),"TelekinesisThrowImpulse","Wants")
+            &&Calls(Method("TelekinesisServer","TryQuickLaunch"),"TelekinesisThrowImpulse","Authorize")
+            &&Calls(Method("TelekinesisThrowImpulse","Confirm"),"ImpulseRules","DirectDamage"),
+            "Impulse throw: request is only preference; server authorizes and computes damage");
+    }
+
 }
