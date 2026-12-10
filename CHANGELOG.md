@@ -1,5 +1,17 @@
 # Changelog / Изменения
 
+## 0.15.9 — Telekinesis Reliability & Optimization
+
+- Optimize Quick Throw aiming with a reusable raycast buffer and nearest-valid-hit selection, retaining a complete-query fallback for exceptionally dense scenes.
+- Use weak keys for the Telekinesis object-radius cache so destroyed or unloaded objects can be collected during long world sessions.
+- Reduce Quick Throw diagnostic overhead when logging and debug visuals are disabled; expected rejections now use optional, rate-limited debug logging instead of warnings.
+- Preserve launch completion and network notification if an optional skill-experience callback fails after the physical throw and Concentration payment have committed.
+- Make Impulse projectile trails distance-based rather than frame-based, preventing particle buildup while stationary and bounding emission during long frames.
+- Added regression checks for aim queries, cache lifetime, launch completion, diagnostic logging and Impulse trail sampling.
+- Updated the Russian and English README with a Quick Throw demonstration and clarified that thrown weapon damage depends on weapon stats.
+
+**Multiplayer:** Update the server and all clients together (patch-version compatibility). No network formats changed.
+
 ## 0.15.8 — Impulse Synergy
 
 - Impulse now enhances both ordinary Telekinesis throws and Quick Throw, including weapons, ammunition, stones and other eligible physical objects.
