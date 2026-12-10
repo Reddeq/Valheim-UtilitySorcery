@@ -17,10 +17,12 @@ namespace ReddeqsUtilitySorcery.Debugging
         private readonly ManualLogSource logger;
         private readonly System.Func<bool> enabled;
         private readonly LevelProgressionService upgrades;
+        private readonly System.Func<Effects.CatsEyeScreen> catsEye;
         public override string Name => "rus_debug";
-        public override string Help => Localization.SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.DebugSkillHelp);
+        public override string Help => Localization.SorceryLocalization.Translate(SorceryLocalizationKeys.Commands.DebugSkillHelp)
+            + "\nrus_debug catseye [on|off|toggle|auto|status]";
 
-        public DebugSkillCommand(SkillService skills, ManualLogSource logger, SorceryPersistence progression, ProgressionService service, System.Func<bool> enabled, LevelProgressionService upgrades = null)
+        public DebugSkillCommand(SkillService skills, ManualLogSource logger, SorceryPersistence progression, ProgressionService service, System.Func<bool> enabled, LevelProgressionService upgrades = null, System.Func<Effects.CatsEyeScreen> catsEye = null)
         {
             this.skills = skills;
             this.progression = progression;
@@ -28,10 +30,26 @@ namespace ReddeqsUtilitySorcery.Debugging
             this.logger = logger;
             this.enabled = enabled;
             this.upgrades = upgrades;
+            this.catsEye = catsEye;
         }
 
         public override void Run(string[] args)
         {
+            if (args.Length > 0 && args[0] == "catseye")
+            {
+                string message;
+                if (!enabled()) message = "Cat's Eye: debug commands disabled (Debug/EnableCommands).";
+                else if (args.Length > 2) message = "Usage: rus_debug catseye [on|off|toggle|auto|status]";
+                else
+                {
+                    var screen = catsEye?.Invoke();
+                    message = screen ? screen.DebugCommand(args.Length == 1 ? "toggle" : args[1].ToLowerInvariant())
+                        : "Cat's Eye: local graphics unavailable.";
+                }
+                if (Console.instance) Console.instance.Print(message);
+                logger.LogInfo(message);
+                return;
+            }
             if (!enabled()) return;
             var player = Player.m_localPlayer;
             if (!player || !player.IsOwner())

@@ -161,7 +161,7 @@ namespace ReddeqsUtilitySorcery
                 progressionDebug = gameObject.AddComponent<ProgressionDebugNetwork>();
                 progressionDebug.Initialize(config, progressionService, Logger);
                 CommandManager.Instance.AddConsoleCommand(new DebugSkillCommand(skills, Logger, progression, progressionService,
-                    () => config.EnableDebugCommands.Value, upgrades));
+                    () => config.EnableDebugCommands.Value, upgrades, () => catsEyeScreen));
 
                 // Headless servers register content/hooks, but never initialize local input.
                 if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null
@@ -198,7 +198,7 @@ namespace ReddeqsUtilitySorcery
                     anomalyScreen=gameObject.AddComponent<Effects.AnomalyScreenEffects>();
                     anomalyScreen.Initialize(Config,Logger);
                     catsEyeScreen = gameObject.AddComponent<CatsEyeScreen>();
-                    catsEyeScreen.Initialize(catsEye, sorceryUI, Logger, Config);
+                    catsEyeScreen.Initialize(catsEye, sorceryUI, Logger, Config, () => config.EnableDebugCommands.Value);
                 }
                 sorceryDust = new SorceryDust(Logger);
                 configReload = new ConfigReloadService(Config, Logger, changed =>

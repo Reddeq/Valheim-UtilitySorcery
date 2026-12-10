@@ -23,11 +23,15 @@ namespace ReddeqsUtilitySorcery.Effects
         private AssetBundle bundle;
         private Material material;
         private bool attempted;
+        private Func<bool> debugEnabled;
+        private Player debugOwner;
+        private bool? debugOverride;
         private ConfigEntry<bool> experimental;
         private ConfigEntry<float> dayGain, nightGain, meterHz;
 
-        internal void Initialize(CatsEyeReserve reserve, SorceryUI trance, ManualLogSource log, ConfigFile config)
+        internal void Initialize(CatsEyeReserve reserve, SorceryUI trance, ManualLogSource log, ConfigFile config, Func<bool> debugEnabled)
         {
+            this.debugEnabled = debugEnabled;
             this.reserve = reserve; this.trance = trance; this.log = log;
             const string section = "Cat's Eye (local graphics)";
             experimental = config.Bind(section, "Experimental", true, "Use the experimental shader if the rebuilt bundle supports it.");
@@ -36,11 +40,38 @@ namespace ReddeqsUtilitySorcery.Effects
             meterHz = config.Bind(section, "MeterHz", 12f, new ConfigDescription("Experimental illumination samples per second.", new AcceptableValueRange<float>(10f, 60f)));
         }
 
+        // Session-local visual override; never changes progression or the resource pool.
+        internal string DebugCommand(string action)
+        {
+            var player = Player.m_localPlayer;
+            if (debugEnabled?.Invoke() != true || !PlayerAuthority.IsWorldReady || !PlayerAuthority.IsLocalOwner(player))
+                return "Cat's Eye: debug commands disabled or no owned local player.";
+            if (debugOwner != player) { debugOverride = null; debugOwner = player; }
+            switch (action)
+            {
+                case "on": debugOverride = true; break;
+                case "off": debugOverride = false; break;
+                case "toggle": debugOverride = !(debugOverride ?? reserve.IsReserved(player)); break;
+                case "auto": debugOverride = null; break;
+                case "status": break;
+                default: return "Usage: rus_debug catseye [on|off|toggle|auto|status]";
+            }
+            LateUpdate();
+            var mode = debugOverride.HasValue ? (debugOverride.Value ? "forced on" : "forced off") : "auto";
+            var active = image && image.enabled && weatherFog && weatherFog.enabled;
+            return "Cat's Eye: " + mode + "; visual effect " + (active ? "active" : "inactive")
+                + (active && material && material.HasProperty("_Experimental") && experimental.Value ? " (experimental)" : "")
+                + (active && (!material.HasProperty("_Experimental") || !experimental.Value) ? " (legacy)" : "");
+        }
+
         private void LateUpdate()
         {
             var player = Player.m_localPlayer;
+            if (debugOwner != player || !PlayerAuthority.IsWorldReady || !PlayerAuthority.IsLocalOwner(player)
+                || debugEnabled?.Invoke() != true)
+            { debugOwner = null; debugOverride = null; }
             if (reserve == null || !PlayerAuthority.IsWorldReady || !PlayerAuthority.IsLocalOwner(player)
-                || !reserve.IsReserved(player) || player.IsDead() || player.IsTeleporting() || player.InCutscene()
+                || !(debugOverride ?? reserve.IsReserved(player)) || player.IsDead() || player.IsTeleporting() || player.InCutscene()
                 || (trance && trance.IsOpen) || OdinAwakeningEncounter.IsEncounterActive || OdinRitual.Atmosphere)
             { ResetImage(); return; }
 
