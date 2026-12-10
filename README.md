@@ -72,11 +72,11 @@ Teleport straight upwards. Don't forget to equip your Feather Cape!
 
 ##### Active Defensive Shift
 
-Replace your dodge roll with a teleport!
+Replace your dodge roll with a teleport.
 
 ##### Passive Defensive Shift
 
-Automatically evade attacks!
+Automatically evade attacks.
 
 #### Clairvoyance
 
@@ -142,7 +142,9 @@ Found a bug or have an idea? Join the [Discord](https://discord.gg/DUbQYMvcnf).
 
 ##### Быстрый бросок
 
-Удерживайте клавишу телекинеза, чтобы подготовить предмет из назначенной ячейки инвентаря над левым плечом. Прицельтесь и отпустите клавишу для броска с помощью в наведении.
+![Quick Trhrow](https://raw.githubusercontent.com/Reddeq/Valheim-UtilitySorcery/main/docs/media/quick_throw.gif)
+
+Удерживайте клавишу телекинеза, чтобы подготовить предмет из отмеченной ячейки инвентаря к броску. Отпустите клавишу для броска. При броске оружия нанесённый урон зависит от его характеристик.
 
 ##### Подвеска
 
