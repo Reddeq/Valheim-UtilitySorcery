@@ -1,13 +1,16 @@
 using System;
-using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 {
     internal static class TelekinesisNetworkObject
     {
-        private static readonly Dictionary<GameObject, float> radii = new Dictionary<GameObject, float>();
-        internal static void Clear() => radii.Clear();
+        // Radius lookups also receive live drops, not just registered prefabs.
+        // Weak keys let unloaded/destroyed Unity wrappers be collected during a long world session.
+        private sealed class RadiusEntry { internal readonly float Value; internal RadiusEntry(float value) { Value = value; } }
+        private static ConditionalWeakTable<GameObject, RadiusEntry> radii = new ConditionalWeakTable<GameObject, RadiusEntry>();
+        internal static void Clear() => radii = new ConditionalWeakTable<GameObject, RadiusEntry>();
         internal static GameObject Prefab(ZDO zdo) => zdo != null && zdo.IsValid() && ZNetScene.instance ? ZNetScene.instance.GetPrefab(zdo.GetPrefab()) : null;
         internal static TelekinesisTargetAdapter Instance(ZDOID id)
         {
@@ -25,7 +28,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         }
         internal static float Radius(GameObject prefab)
         {
-            if (radii.TryGetValue(prefab, out var cached)) return cached;
+            if (!prefab) return 0.5f;
+            return radii.GetValue(prefab, MeasureRadius).Value;
+        }
+        private static RadiusEntry MeasureRadius(GameObject prefab)
+        {
             var radius = 0.5f;
             foreach (var collider in prefab.GetComponentsInChildren<Collider>())
             {
@@ -40,8 +47,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 radius = Mathf.Max(radius, Vector3.Distance(prefab.transform.position, collider.transform.TransformPoint(center))
                     + Vector3.Scale(size, collider.transform.lossyScale).magnitude * 0.5f);
             }
-            radii[prefab] = radius;
-            return radius;
+            return new RadiusEntry(radius);
         }
         internal static ItemDrop.ItemData Item(ZDO zdo)
         {

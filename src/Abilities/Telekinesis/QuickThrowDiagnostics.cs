@@ -22,13 +22,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             logging=c?.CombatDiagnostics.Value==true;visuals=c?.CombatDebugVisuals.Value==true;
         }
         internal void Selection(TelekinesisTargetAdapter item,ZDOID target,string reason,float distance,float angle)
-            =>Log("Selection item="+item.Body.name+" mass="+item.Body.mass+" proposed="+target+" reason="+reason+" distance="+distance+" angle="+angle);
+            {if(logging)Log("Selection item="+item.Body.name+" mass="+item.Body.mass+" proposed="+target+" reason="+reason+" distance="+distance+" angle="+angle);}
         internal void Confirm(TelekinesisLease lease)
         {
             if(confirmed||lease.Phase==TelekinesisPhase.Requesting)return;confirmed=true;
-            Log("Authorization target="+lease.QuickTarget+" reason="+lease.QuickTargetReason);
-            var target=QuickThrowCombatTargeting.Find(lease.QuickTarget);
-            if(target)Mark(QuickThrowCombatTargeting.Center(target));
+            if(logging)Log("Authorization target="+lease.QuickTarget+" reason="+lease.QuickTargetReason);
+            if(visuals)
+            {
+                var target=QuickThrowCombatTargeting.Find(lease.QuickTarget);
+                if(target)Mark(QuickThrowCombatTargeting.Center(target));
+            }
         }
         internal void Launch(Vector3 direct,Vector3 predicted,float time,Vector3 speed,string reason)
         {
@@ -38,12 +41,12 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         internal void ActualLaunch(Vector3 velocity,string sample="FirstIntegratedFixedUpdate")
         {
             if(launchLogged||!aimRecorded)return;launchLogged=true;
-            Log("Launch aim="+direct+" lead="+predicted+" flightTime="+flightTime+" expectedVelocity="+expected+" observedVelocity="+velocity+" sample="+sample+" reason="+predictionReason);
+            if(logging)Log("Launch aim="+direct+" lead="+predicted+" flightTime="+flightTime+" expectedVelocity="+expected+" observedVelocity="+velocity+" sample="+sample+" reason="+predictionReason);
         }
         internal void Finish(string reason)
         {
             if(finished)return;finished=true;
-            Log("Result="+reason+" steeringSeconds="+SteeringSeconds+" turn="+Turn+" steeringStop="+SteeringStop
+            if(logging)Log("Result="+reason+" steeringSeconds="+SteeringSeconds+" turn="+Turn+" steeringStop="+SteeringStop
                 +" closestSurfaceGap="+ClosestDistance+" closestPoint="+Closest);
             if(reason=="NearMiss")Mark(Closest);
         }
@@ -65,9 +68,10 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private static float nextRejectionLog;
         internal static void Rejected(string reason)
         {
+            if(QuickThrowService.Current?.Config.DebugLogging.Value!=true)return;
             if(Time.realtimeSinceStartup<nextRejectionLog)return;
             nextRejectionLog=Time.realtimeSinceStartup+0.5f;
-            TelekinesisNetworkManager.Current?.Log?.LogWarning("QuickThrow rejected: "+reason);
+            TelekinesisNetworkManager.Current?.Log?.LogDebug("QuickThrow rejected: "+reason);
         }
         internal static void Inventory(string message)
         {

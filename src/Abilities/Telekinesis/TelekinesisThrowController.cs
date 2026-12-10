@@ -73,8 +73,17 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 }
                 throw; // The common ability controller logs this unexpected failure and ends holding.
             }
-            var skillGain = quick != null ? QuickThrowService.Current.Config.SkillGain.Value : config.XPPerThrow.Value;
-            if (skillGain > 0) skills.AddExperience(player, AbilityIds.Telekinesis, skillGain);
+            // Physical launch and payment have already committed. A skill callback
+            // (including another mod's patch) must not prevent the caller's Launched RPC.
+            try
+            {
+                var skillGain = quick != null ? QuickThrowService.Current.Config.SkillGain.Value : config.XPPerThrow.Value;
+                if (skillGain > 0) skills.AddExperience(player, AbilityIds.Telekinesis, skillGain);
+            }
+            catch (Exception error)
+            {
+                TelekinesisNetworkManager.Current?.Log.LogWarning("Telekinesis throw XP failed after committed launch: " + error);
+            }
             ShockwaveLaunch.Publish(target.View, sessionId, launchPosition, launchVelocity,
                 quick != null ? ShockwaveAction.QuickThrow : ShockwaveAction.TelekinesisThrow);
             return AbilityResult.Succeeded();

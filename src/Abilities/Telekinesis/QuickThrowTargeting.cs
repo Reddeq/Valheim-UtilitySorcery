@@ -12,6 +12,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
     internal static class QuickThrowTargeting
     {
         private static Collider[] buffer=new Collider[128];
+        private static RaycastHit[] aimHits=new RaycastHit[32];
+        private const int MaximumAimBuffer=4096;
         private static readonly HashSet<Rigidbody> seen=new HashSet<Rigidbody>();
         private static readonly int Mask=Physics.DefaultRaycastLayers&~LayerMask.GetMask("Water");
         internal static bool Suitable(TelekinesisTargetAdapter target,Player player) => target!=null&&target.Body&&!target.Body.isKinematic
@@ -92,15 +94,40 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             aim=Vector3.zero;
             var camera=Utils.GetMainCamera();if(!camera)return AbilityResult.Failed(AbilityFailure.PlayerUnavailable);
             var ray=releaseRay??camera.ViewportPointToRay(new Vector3(0.5f,0.5f));aim=ray.GetPoint(1000);
-            var hits=Physics.RaycastAll(ray.origin,ray.direction,1000,Mask,QueryTriggerInteraction.Collide);
-            Array.Sort(hits,(a,b)=>a.distance.CompareTo(b.distance));
-            foreach(var hit in hits)
+            int count;
+            while(true)
             {
-                if(hit.collider.GetComponentInParent<Player>()==player||target!=null&&hit.rigidbody==target.Body)continue;
-                if(hit.collider.isTrigger&&!hit.collider.GetComponentInParent<Character>())continue;
-                aim=hit.point;break;
+                count=Physics.RaycastNonAlloc(ray.origin,ray.direction,aimHits,1000,Mask,QueryTriggerInteraction.Collide);
+                if(count<aimHits.Length)
+                {
+                    try { aim=NearestAim(aimHits,count,player,target,aim); }
+                    finally { Array.Clear(aimHits,0,count); }
+                    break;
+                }
+                // A saturated non-alloc query does not guarantee the nearest hits.
+                // Preserve correctness even in exceptional, densely modded scenes.
+                Array.Clear(aimHits,0,aimHits.Length);
+                if(aimHits.Length>=MaximumAimBuffer)
+                {
+                    var all=Physics.RaycastAll(ray.origin,ray.direction,1000,Mask,QueryTriggerInteraction.Collide);
+                    aim=NearestAim(all,all.Length,player,target,aim);break;
+                }
+                aimHits=new RaycastHit[aimHits.Length*2];
             }
             return TelekinesisThrowMath.Finite(aim)?AbilityResult.Succeeded():AbilityResult.Failed(AbilityFailure.InvalidTarget);
+        }
+        private static Vector3 NearestAim(RaycastHit[] hits,int count,Player player,TelekinesisTargetAdapter target,Vector3 fallback)
+        {
+            var best=float.PositiveInfinity;var aim=fallback;
+            for(var i=0;i<count;i++)
+            {
+                var hit=hits[i];var collider=hit.collider;
+                if(!collider||!TelekinesisBalance.Finite(hit.distance)||hit.distance>=best)continue;
+                if(collider.GetComponentInParent<Player>()==player||target!=null&&hit.rigidbody==target.Body)continue;
+                if(collider.isTrigger&&!collider.GetComponentInParent<Character>())continue;
+                best=hit.distance;aim=hit.point;
+            }
+            return aim;
         }
         internal static bool SupportedPrefab(GameObject prefab)
         {

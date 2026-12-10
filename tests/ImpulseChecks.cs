@@ -19,6 +19,17 @@ internal static class ImpulseChecks
     internal static void Run(Action<bool, string> check)
     {
         TelekineticThrows(check);
+        float carry=0f;
+        var spacing=ReddeqsUtilitySorcery.Effects.ImpulseVfx.TrailSpacing;
+        int Samples(float distance)=>ReddeqsUtilitySorcery.Effects.ImpulseVfx.TrailSamples(distance,ref carry,out _);
+        check(Samples(0)==0&&Samples(spacing*0.5f)==0&&Samples(spacing*0.5f)==1,
+            "Impulse trail: stationary frames emit nothing and fractional travel accumulates");
+        carry=0f;var fine=0;
+        for(var i=0;i<20;i++)fine+=Samples(spacing*0.25f);
+        carry=0f;var coarse=Samples(spacing*5f);
+        check(fine==5&&coarse==5,"Impulse trail: density independent of frame subdivision");
+        check(Samples(100f)==6,"Impulse trail: long frames have bounded emission");
+        check(Samples(float.NaN)==0&&carry==0f,"Impulse trail: nonfinite movement resets safely");
         var data = new PlayerSorceryData { version = 3 };
         check(!ImpulseRules.Available(null) && !ImpulseRules.Available(data), "Impulse: no progression/awakening fails safely");
         SorceryProgression.Initiate(data);

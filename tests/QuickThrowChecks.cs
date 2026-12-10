@@ -75,6 +75,18 @@ internal static class QuickThrowChecks
         var session=Type("QuickThrowSession");
         var allCalls=session.Methods.Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Select(i=>i.Operand).OfType<MethodReference>().ToArray();
         check(!allCalls.Any(m=>m.DeclaringType.Name=="TelekinesisPhysicsController"||m.Name=="UseEitr"||m.Name=="AddExperience"),"Quick Throw: quick session cannot apply holding physics, spend holding Concentration or grant holding XP");
+        check(Calls(Method("QuickThrowTargeting","Aim"),"Physics","RaycastNonAlloc")
+            &&Calls(Method("QuickThrowTargeting","Aim"),"Physics","RaycastAll")
+            &&Calls(Method("QuickThrowTargeting","Aim"),"QuickThrowTargeting","NearestAim"),
+            "Quick Throw: bounded reusable aim buffer with complete overflow fallback and nearest-hit selection");
+        check(typeof(TelekinesisNetworkObject).GetField("radii",BindingFlags.Static|BindingFlags.NonPublic)
+            .FieldType.GetGenericTypeDefinition()==typeof(System.Runtime.CompilerServices.ConditionalWeakTable<,>),
+            "Telekinesis: radius cache cannot strongly retain live objects");
+        check(Method("TelekinesisThrowController","Launch").Body.ExceptionHandlers.Any(h=>h.CatchType?.FullName=="System.Exception"),
+            "Telekinesis: committed launch isolates optional XP callback failures");
+        check(Calls(Method("QuickThrowDiagnostics","Rejected"),"ManualLogSource","LogDebug")
+            &&!Calls(Method("QuickThrowDiagnostics","Rejected"),"ManualLogSource","LogWarning"),
+            "Quick Throw: expected rejections use debug logging, not warnings");
         check(Calls(Method("QuickThrowSession","FixedTick"),"TelekinesisThrowController","Launch"),"Quick Throw: actual execution reuses the existing throw controller");
         check(Calls(Method("QuickThrowTargeting","Resolve"),"Physics","OverlapSphereNonAlloc")
             &&Calls(Method("QuickThrowTargeting","Resolve"),"TelekinesisTargets","Resolve")

@@ -18,7 +18,7 @@ namespace ReddeqsUtilitySorcery.Effects
             internal Projectile Projectile;
             internal ZNetView View;
             internal Vector3 Previous;
-            internal float Deadline, NextPoll;
+            internal float Deadline, NextPoll, TrailCarry;
             internal bool Active, ShockwaveObserved;
         }
         private static readonly AccessTools.FieldRef<Projectile, bool> DidHit = AccessTools.FieldRefAccess<Projectile, bool>("m_didHit");
@@ -46,6 +46,7 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             flight.Active = true;
             flight.Previous = position;
+            flight.TrailCarry = 0f;
             EnsureEmitter();
             for (var j = 0; j < 6; j++) SorceryParticles.Emit(emitter, position, particles.RandomDirection() * 0.3f, color, 0.16f, 0.075f);
         }
@@ -85,12 +86,27 @@ namespace ReddeqsUtilitySorcery.Effects
                 if (++visible <= MaximumVisible)
                 {
                     var distance = Vector3.Distance(flight.Previous, position);
-                    var count = Mathf.Clamp(Mathf.CeilToInt(distance / 0.18f), 1, 6);
-                    for (var j = 1; j <= count; j++)
-                        SorceryParticles.Emit(emitter, Vector3.Lerp(flight.Previous, position, (float)j / count), Vector3.zero, color, 0.14f, 0.035f);
+                    var count = TrailSamples(distance, ref flight.TrailCarry, out var first);
+                    for (var j = 0; j < count; j++)
+                        SorceryParticles.Emit(emitter, Vector3.Lerp(flight.Previous, position, (first + j * TrailSpacing) / distance), Vector3.zero, color, 0.14f, 0.035f);
                 }
+                else flight.TrailCarry = 0f;
                 flight.Previous = position;
             }
+        }
+        internal const float TrailSpacing = 0.18f;
+        internal static int TrailSamples(float distance, ref float carry, out float first)
+        {
+            first = 0f;
+            if (!ImpulseRules.Finite(distance) || distance < 0f) { carry = 0f; return 0; }
+            if (distance == 0f) return 0;
+            var total = (double)carry + distance;
+            var steps = Math.Floor(total / TrailSpacing);
+            carry = (float)(total % TrailSpacing);
+            var count = (int)Math.Min(6d, steps);
+            // On a very long frame keep the latest six samples, not a backlog.
+            if (count > 0) first = Mathf.Max(0f, distance - carry - (count - 1) * TrailSpacing);
+            return count;
         }
         private void EnsureEmitter()
         {
