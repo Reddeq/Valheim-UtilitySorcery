@@ -56,6 +56,7 @@ public static class CatsEyeBuild
             var shader = bundle.LoadAsset<Shader>(Address);
             Require(shader && shader.isSupported && shader.passCount == CatsEyeRender.PassCount, "bundled shader is unsupported");
             CheckImage(shader);
+            CheckExperimental(shader);
             Debug.Log("Cat's Eye bundle and render checks passed on " + SystemInfo.graphicsDeviceType + "/" + QualitySettings.activeColorSpace);
         }
         finally { bundle.Unload(true); }
@@ -207,6 +208,79 @@ public static class CatsEyeBuild
             RenderTexture.active = original;
             Shader.SetGlobalTexture("_CameraDepthTexture", formerDepth);
             foreach (var resource in new UnityEngine.Object[] { material, previous, current, output, source, depth, baseline })
+                UnityEngine.Object.DestroyImmediate(resource);
+        }
+    }
+
+    private static void CheckExperimental(Shader shader)
+    {
+        var material = new Material(shader);
+        var previous = Target(1, 1, RenderTextureFormat.ARGBHalf);
+        var current = Target(1, 1, RenderTextureFormat.ARGBHalf);
+        var output = Target(160, 90, RenderTextureFormat.ARGB32);
+        var baseline = Target(160, 90, RenderTextureFormat.ARGB32);
+        var cache = new RenderTexture(CatsEyeRender.ExperimentalWidth, CatsEyeRender.ExperimentalHeight, 0,
+            RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear)
+        { useMipMap = true, autoGenerateMips = false, filterMode = FilterMode.Bilinear };
+        var source = new Texture2D(160, 90, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Point };
+        var depth = new Texture2D(160, 90, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Point };
+        var formerDepth = Shader.GetGlobalTexture("_CameraDepthTexture");
+        var original = RenderTexture.active;
+        try
+        {
+            Require(material.HasProperty("_Experimental"), "rebuild the experimental shader bundle");
+            material.SetFloat("_Experimental", 1f);
+            material.SetFloat("_DayGain", 1.25f);
+            material.SetFloat("_NightGain", 3.5f);
+            Require(cache.Create(), "experimental cache allocation");
+            Fill(depth, (x,y) => new Color32(128,0,0,255));
+            Shader.SetGlobalTexture("_CameraDepthTexture", depth);
+            Graphics.Blit(Texture2D.blackTexture, previous);
+            Fill(source, (x,y) => x < 80 ? new Color32(220,220,220,255)
+                : x < 120 ? new Color32(10,10,10,255) : new Color32(0,0,0,255));
+            Graphics.Blit(source, baseline);
+            var normal = Read(baseline);
+            Frame(60);
+            var day = Read(output);
+            Require(day[100].r > normal[100].r && day[0].Equals(normal[0]) && day[150].Equals(normal[150]),
+                "day shadows are lifted, highlights and black are unchanged");
+            Require(Read(previous)[0].r < 20, "bright scene settles near minimum adaptation");
+
+            Fill(source, (x,y) => x < 100 ? new Color32(10,10,10,255) : new Color32(0,0,0,255));
+            // Do not refresh on the first frame: the cached bright reading must survive.
+            CatsEyeRender.Frame(source, previous, current, output, material, .016f, cache, false);
+            Require(Read(current)[0].r < 20, "cached illumination remains stable between samples");
+            (previous, current) = (current, previous);
+            Frame(90);
+            var dark = Read(output);
+            Require(Read(previous)[0].r > 220 && dark[0].r > day[100].r && dark[0].r <= 35 && dark[150].r == 0,
+                "night gain increases shadow visibility without lifting black");
+
+            // Test the monotonic transfer at maximum configured gain using a linear ramp.
+            material.SetFloat("_NightGain", 4f);
+            Fill(source, (x,y) => new Color32((byte)x,(byte)x,(byte)x,255));
+            Graphics.Blit(Texture2D.whiteTexture, previous);
+            CatsEyeRender.Frame(source, previous, current, output, material, 0f, cache, false);
+            var ramp = Read(output);
+            for (int x = 1; x < 160; ++x)
+                Require(ramp[x].r >= ramp[x-1].r, "experimental transfer must be monotonic");
+            Require(ramp[0].r == 0 && ramp[159].r == 159, "experimental ramp preserves endpoints");
+            Debug.Log("Cat's Eye experimental render checks passed");
+
+            void Frame(int count)
+            {
+                for (int i = 0; i < count; ++i)
+                {
+                    CatsEyeRender.Frame(source, previous, current, output, material, .016f, cache, i % 6 == 0);
+                    (previous, current) = (current, previous);
+                }
+            }
+        }
+        finally
+        {
+            RenderTexture.active = original;
+            Shader.SetGlobalTexture("_CameraDepthTexture", formerDepth);
+            foreach (var resource in new UnityEngine.Object[] { material, previous, current, output, baseline, cache, source, depth })
                 UnityEngine.Object.DestroyImmediate(resource);
         }
     }

@@ -6,6 +6,9 @@ Shader "Hidden/UtilitySorcery/CatsEye"
         _Previous ("Previous Adaptation", 2D) = "black" {}
         _Adaptation ("Adaptation", 2D) = "black" {}
         _DeltaTime ("Delta Time", Float) = 0
+        _Experimental ("Experimental meter and curve", Float) = 0
+        _DayGain ("Day shadow gain", Float) = 1.25
+        _NightGain ("Night shadow gain", Float) = 3.5
     }
     SubShader
     {
@@ -13,7 +16,7 @@ Shader "Hidden/UtilitySorcery/CatsEye"
         CGINCLUDE
         #include "UnityCG.cginc"
         sampler2D _MainTex, _Previous, _Adaptation;
-        float _DeltaTime;
+        float _DeltaTime, _Experimental, _DayGain, _NightGain;
 
         float3 SceneLinear(float3 rgb)
         {
@@ -50,6 +53,32 @@ Shader "Hidden/UtilitySorcery/CatsEye"
 
             float4 Coverage(v2f_img input) : SV_Target
             {
+                if (_Experimental > 0.5)
+                {
+                    // Four stratified samples per cell of a fixed 160x90 grid.
+                    // Spatial jitter avoids locking onto thin repeating geometry;
+                    // keeping it fixed avoids introducing frame-to-frame noise.
+                    float2 cell = floor(input.uv * _CoverageSize.xy);
+                    if (any(cell >= float2(160, 90))) return 0;
+                    float3 counts = 0;
+                    [unroll] for (int i = 0; i < 4; ++i)
+                    {
+                        float2 quadrant = float2(i % 2, i / 2);
+                        float seed = dot(cell, float2(127.1, 311.7)) + i * 19.19;
+                        float2 jitter = frac(sin(float2(seed, seed + 17.31)) * 43758.5453);
+                        float2 uv = (cell + (quadrant + lerp(0.15, 0.85, jitter)) * 0.5) / float2(160, 90);
+                        float2 centered = uv * 2.0 - 1.0;
+                        float weight = lerp(0.65, 1.0, saturate(1.0 - dot(centered, centered) * 0.5));
+                        counts.b += weight;
+                        if (HasSceneGeometry(uv))
+                        {
+                            counts.g += weight;
+                            float3 scene = SceneLinear(tex2Dlod(_MainTex, float4(uv, 0, 0)).rgb);
+                            counts.r += weight * smoothstep(0.014, 0.085, dot(scene, float3(0.2126, 0.7152, 0.0722)));
+                        }
+                    }
+                    return float4(counts / 4.0, 1);
+                }
                 // One vote per source pixel; padded pixels and sky cast no votes.
                 float2 first = floor(input.uv * _CoverageSize.xy) * 4.0;
                 float2 size = _MainTex_TexelSize.zw;
@@ -92,7 +121,10 @@ Shader "Hidden/UtilitySorcery/CatsEye"
                 // Looking at almost pure sky is not a valid exposure update.
                 float confidence = smoothstep(1.0 / 12.0, 0.25, counts.g / max(counts.b, 0.00001));
                 if (confidence <= 0) return float4(history.r, 0, 0, 1);
-                float target = 1.0 - smoothstep(0.055, 0.23, counts.r / counts.g);
+                float lit = counts.r / max(counts.g, 0.00001);
+                float target = _Experimental > 0.5
+                    ? 1.0 - smoothstep(0.12, 0.55, lit)
+                    : 1.0 - smoothstep(0.055, 0.23, lit);
                 float dt = _DeltaTime * confidence;
                 float delta = target - history.r;
                 // G/B track how long the change has kept the same direction.
@@ -118,10 +150,26 @@ Shader "Hidden/UtilitySorcery/CatsEye"
             {
                 float4 scene = tex2D(_MainTex, input.uv);
                 float strength = tex2D(_Adaptation, float2(0.5, 0.5)).r;
-                if (strength <= 0) return scene;
+                if (_Experimental <= 0.5 && strength <= 0) return scene;
 
                 float3 linearScene = SceneLinear(scene.rgb);
                 float peak = max(linearScene.r, max(linearScene.g, linearScene.b));
+                if (_Experimental > 0.5)
+                {
+                    // f(p)=p*(1+a*(1-p/H)^2). For 0<=a<=3 its
+                    // derivative is >=0, and at H both value and slope match identity.
+                    const float H = 0.22;
+                    if (peak <= 0 || peak >= H) return scene;
+                    float day = clamp(_DayGain, 1.0, 4.0);
+                    float night = clamp(_NightGain, day, 4.0);
+                    float a = lerp(day, night, saturate(strength)) - 1.0;
+                    float t = 1.0 - peak / H;
+                    float3 enhanced = linearScene * (1.0 + a * t * t);
+                    #if defined(UNITY_COLORSPACE_GAMMA)
+                        enhanced = LinearToGammaSpace(enhanced);
+                    #endif
+                    return float4(enhanced, scene.a);
+                }
                 // Preserve highlights and actual black. Multiply rather than
                 // adding a veil; the same gain on all channels preserves hue.
                 if (peak <= 0 || peak >= 0.13) return scene;

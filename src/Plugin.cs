@@ -198,7 +198,7 @@ namespace ReddeqsUtilitySorcery
                     anomalyScreen=gameObject.AddComponent<Effects.AnomalyScreenEffects>();
                     anomalyScreen.Initialize(Config,Logger);
                     catsEyeScreen = gameObject.AddComponent<CatsEyeScreen>();
-                    catsEyeScreen.Initialize(catsEye, sorceryUI, Logger);
+                    catsEyeScreen.Initialize(catsEye, sorceryUI, Logger, Config);
                 }
                 sorceryDust = new SorceryDust(Logger);
                 configReload = new ConfigReloadService(Config, Logger, changed =>
