@@ -1,5 +1,17 @@
 # Changelog / Изменения
 
+## 0.15.10 — Clairvoyance: Spectral Sight
+
+- Reworked creature perception into a per-pixel, depth-aware effect: exposed and occluded portions of the same creature are distinguished using the camera depth texture, instead of classifying the whole creature by raycasts.
+- Exposed creatures retain their native appearance with a subtle surface rim and a stable gold outline. Hidden creatures retain muted translucent faction tints (red for hostile creatures, cool teal for friendly and neutral creatures).
+- Added a readable spectral outline using Clairvoyance's existing golden rune color (#FFD278), with a dark contrast keyline for foliage, fog and bright environments.
+- Hidden silhouettes and their golden contours now drift, bend and soften with animated distortion, brief tremors and gentle opacity modulation. Depth-dependent attenuation is preserved, while exposed portions remain stable and readable.
+- Resolve the nearest animated creature fragments into a private depth mask, then soften and distort only the hidden artwork before compositing. Preserve native scene depth and creature materials.
+- Added separate local activation and deactivation sounds for Clairvoyance while retaining its continuous whisper ambience.
+- Embedded the tested Clairvoyance shader bundle (style revision 6). Added a local Unity bundle builder, stale-bundle checks, optional cyan/magenta depth diagnostics and regression checks for the visual configuration.
+
+**Multiplayer:** Update the server and all clients together (patch-version compatibility). The new visuals and activation/deactivation audio are local; no network formats changed.
+
 ## 0.15.9 — Telekinesis Reliability & Optimization
 
 - Optimize Quick Throw aiming with a reusable raycast buffer and nearest-valid-hit selection, retaining a complete-query fallback for exceptionally dense scenes.
