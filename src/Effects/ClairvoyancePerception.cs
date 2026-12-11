@@ -48,7 +48,8 @@ namespace ReddeqsUtilitySorcery.Effects
         private TuningValue<float> creatureRadius, resourceRadius, creatureOpacity, resourceOpacity;
         private Camera camera;
         private CommandBuffer silhouettes;
-        private Material friendly, hostile, halo;
+        private Material friendly, hostile, friendlyOccluded, hostileOccluded, halo;
+        private bool creatureRim;
         private Mesh quad;
         private Texture2D texture;
         private Player owner;
@@ -218,14 +219,21 @@ namespace ReddeqsUtilitySorcery.Effects
 
         private bool EnsureAssets()
         {
-            if (friendly && hostile && halo && quad && texture) return true;
+            if (friendly && hostile && friendlyOccluded && hostileOccluded && halo && quad && texture) return true;
             var native = Canvas.GetDefaultCanvasMaterial();
             if (!native || !native.shader || !native.shader.isSupported)
             { log.LogWarning("Clairvoyance highlights: native UI shader unavailable."); return false; }
-            friendly = MakeMaterial(native, CompareFunction.Always, "Clairvoyance friendly");
-            hostile = MakeMaterial(native, CompareFunction.Always, "Clairvoyance hostile");
+            // Reuse the already embedded rim shader rather than introduce a new
+            // asset bundle. Visible geometry retains its original material and depth.
+            Shader rim = null;
+            try { rim = SurfaceGlowSystem.Current?.RimShader; }
+            catch (Exception error) { log.LogWarning("Clairvoyance rim unavailable; using faint depth-tested tint: " + error.Message); }
+            creatureRim = rim && rim.isSupported;
+            friendly = MakeCreatureMaterial(native, rim, "Clairvoyance friendly rim");
+            hostile = MakeCreatureMaterial(native, rim, "Clairvoyance hostile rim");
+            friendlyOccluded = MakeMaterial(native, CompareFunction.Greater, "Clairvoyance friendly echo");
+            hostileOccluded = MakeMaterial(native, CompareFunction.Greater, "Clairvoyance hostile echo");
             halo = MakeMaterial(native, CompareFunction.LessEqual, "Clairvoyance resource");
-            friendly.mainTexture = hostile.mainTexture = Texture2D.whiteTexture;
             texture = new Texture2D(64, 64, TextureFormat.RGBA32, false) { name = "Clairvoyance soft halo", wrapMode = TextureWrapMode.Clamp };
             var pixels = new Color[64 * 64];
             for (int y = 0; y < 64; y++)
@@ -236,6 +244,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 pixels[y * 64 + x] = new Color(1f, 1f, 1f, Mathf.Pow(Mathf.Clamp01(1f - r), 1.2f));
             }
             texture.SetPixels(pixels); texture.Apply(false, true); halo.mainTexture = texture;
+            friendlyOccluded.mainTexture = hostileOccluded.mainTexture = texture;
             quad = new Mesh { name = "Clairvoyance halo quad" };
             quad.vertices = new[] { new Vector3(-.5f,-.5f,0), new Vector3(-.5f,.5f,0), new Vector3(.5f,.5f,0), new Vector3(.5f,-.5f,0) };
             quad.uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
@@ -250,6 +259,20 @@ namespace ReddeqsUtilitySorcery.Effects
             }
             return true;
         }
+        private Material MakeCreatureMaterial(Material native, Shader rim, string name)
+        {
+            if (creatureRim)
+            {
+                var material = new Material(rim) { name = name };
+                material.SetFloat("_Intensity", .85f);
+                material.SetFloat("_Pulse", .06f);
+                return material;
+            }
+            var fallback = MakeMaterial(native, CompareFunction.LessEqual, name);
+            fallback.mainTexture = Texture2D.whiteTexture;
+            return fallback;
+        }
+
         private static Material MakeMaterial(Material native, CompareFunction depth, string name)
         {
             var material = new Material(native) { name = name, renderQueue = 3000, color = Color.white };
@@ -264,13 +287,14 @@ namespace ReddeqsUtilitySorcery.Effects
             Detach();
             if (!target) return;
             camera = target;
-            silhouettes = new CommandBuffer { name = "Utility Sorcery Clairvoyance silhouettes" };
-            // Draw after the native color grading, so faction colors stay distinct.
-            camera.AddCommandBuffer(CameraEvent.AfterImageEffects, silhouettes);
+            silhouettes = new CommandBuffer { name = "Utility Sorcery Clairvoyance creature perception" };
+            // Scene depth must still be available. Draw with the opaque geometry's
+            // projection before the transparent/post-processing stages.
+            camera.AddCommandBuffer(CameraEvent.AfterForwardOpaque, silhouettes);
         }
         private void Detach()
         {
-            if (camera && silhouettes != null) camera.RemoveCommandBuffer(CameraEvent.AfterImageEffects, silhouettes);
+            if (camera && silhouettes != null) camera.RemoveCommandBuffer(CameraEvent.AfterForwardOpaque, silhouettes);
             silhouettes?.Release(); silhouettes = null; camera = null;
         }
         private static bool InRange(Vector3 a, Vector3 b, float radius) => (a-b).sqrMagnitude <= radius * radius;
@@ -485,6 +509,44 @@ namespace ReddeqsUtilitySorcery.Effects
         }
         private static Color WithAlpha(Color color, float alpha) { color.a = alpha; return color; }
 
+        internal static float CreatureHighlightOpacity(float configured, bool occluded) =>
+            ClairvoyanceCategories.Opacity(configured, true) * (occluded ? .78f : .85f);
+
+        private void SetCreatureTint(Material material, Color color, float strength)
+        {
+            float opacity = strength * CreatureHighlightOpacity(creatureOpacity.Value, false);
+            if (creatureRim)
+            {
+                material.color = color;
+                material.SetFloat("_Opacity", opacity);
+            }
+            else material.color = WithAlpha(color, opacity * .28f);
+        }
+
+        // Project the world bounds onto a camera-facing plane just in front of
+        // the creature. Greater depth then reveals ONLY intervening geometry,
+        // not the creature's own opaque body. The soft texture has no outline.
+        internal static float ExtentAlong(Vector3 extents, Vector3 axis) =>
+            Mathf.Abs(axis.x) * extents.x + Mathf.Abs(axis.y) * extents.y + Mathf.Abs(axis.z) * extents.z;
+
+        private void DrawOccludedEcho(Camera current, Bounds bounds, Material material)
+        {
+            var view = current.transform;
+            float centerDepth = Vector3.Dot(bounds.center - view.position, view.forward);
+            float frontDepth = centerDepth - ExtentAlong(bounds.extents, view.forward) - .04f;
+            if (frontDepth <= current.nearClipPlane || centerDepth <= 0f) return;
+            float scale = current.orthographic ? 1f : frontDepth / centerDepth;
+            // Preserve the projected center and size while moving the plane
+            // forward, including for off-axis targets in perspective cameras.
+            Vector3 center = current.orthographic
+                ? bounds.center - view.forward * (centerDepth - frontDepth)
+                : view.position + (bounds.center - view.position) * scale;
+            float width = Mathf.Max(.45f, ExtentAlong(bounds.extents, view.right) * 2f * 1.2f);
+            float height = Mathf.Max(.65f, ExtentAlong(bounds.extents, view.up) * 2f * 1.2f);
+            silhouettes.DrawMesh(quad, Matrix4x4.TRS(center, view.rotation,
+                new Vector3(width * scale, height * scale, 1f)), material, 0, 0);
+        }
+
         private void Render(Camera current)
         {
             if (silhouettes == null || current != camera) return;
@@ -493,28 +555,39 @@ namespace ReddeqsUtilitySorcery.Effects
             try
             {
                 var strength = Mathf.SmoothStep(0f, 1f, blend);
-                friendly.color = WithAlpha(ClairvoyanceCategories.Tint(PerceptionCategory.Friendly), strength * ClairvoyanceCategories.Opacity(creatureOpacity.Value, true));
-                hostile.color = WithAlpha(ClairvoyanceCategories.Tint(PerceptionCategory.Hostile), strength * ClairvoyanceCategories.Opacity(creatureOpacity.Value, true));
+                var friendlyTint = ClairvoyanceCategories.Tint(PerceptionCategory.Friendly);
+                var hostileTint = ClairvoyanceCategories.Tint(PerceptionCategory.Hostile);
+                SetCreatureTint(friendly, friendlyTint, strength);
+                SetCreatureTint(hostile, hostileTint, strength);
+                float echoOpacity = strength * CreatureHighlightOpacity(creatureOpacity.Value, true);
+                friendlyOccluded.color = WithAlpha(friendlyTint, echoOpacity);
+                hostileOccluded.color = WithAlpha(hostileTint, echoOpacity);
                 var playerPosition = owner.transform.position;
                 if (creatureEnabled.Value && creatureOpacity.Value > 0f)
                 {
-                    // DrawRenderer uses the native animated skin; there is no CPU
-                    // BakeMesh each frame. Deliberately do not require isVisible:
-                    // occluded creatures are precisely the targets of this pass.
-                    silhouettes.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
+                    // Native animated meshes for the visible rim; one gradient
+                    // quad per creature for the hidden echo. No BakeMesh, depth
+                    // writes, fullscreen blur or additional render textures.
+                    // At AfterForwardOpaque the active camera color/depth pair
+                    // is already bound by Unity; preserve both attachments.
                     foreach (var pair in creatures)
                     {
                         if (!CreatureEligible(pair.Key, owner) || !InRange(playerPosition, pair.Key.transform.position, creatureRadius.Value)) continue;
                         if (!ClairvoyanceCategories.Includes(categoryMask, pair.Value.Enemy ? PerceptionCategory.Hostile : PerceptionCategory.Friendly)) continue;
                         var material = pair.Value.Enemy ? hostile : friendly;
+                        bool found = false;
+                        Bounds bounds = default;
                         foreach (var renderer in pair.Value.Renderers)
                         {
                             if (!Renderable(renderer) || (current.cullingMask & (1 << renderer.gameObject.layer)) == 0
                                 || !OwnsRenderer(pair.Key.transform, renderer.transform)) continue;
                             var mesh = SourceMesh(renderer);
                             if (!mesh) continue;
+                            if (!found) { bounds = renderer.bounds; found = true; }
+                            else bounds.Encapsulate(renderer.bounds);
                             for (int i = 0; i < mesh.subMeshCount; i++) silhouettes.DrawRenderer(renderer, material, i, 0);
                         }
+                        if (found) DrawOccludedEcho(current, bounds, pair.Value.Enemy ? hostileOccluded : friendlyOccluded);
                     }
                 }
             }
@@ -646,10 +719,13 @@ namespace ReddeqsUtilitySorcery.Effects
             haloMaterials.Clear();
             if (friendly) Destroy(friendly);
             if (hostile) Destroy(hostile);
+            if (friendlyOccluded) Destroy(friendlyOccluded);
+            if (hostileOccluded) Destroy(hostileOccluded);
             if (halo) Destroy(halo);
             if (quad) Destroy(quad);
             if (texture) Destroy(texture);
-            friendly = hostile = halo = null; quad = null; texture = null;
+            friendly = hostile = friendlyOccluded = hostileOccluded = halo = null;
+            creatureRim = false; quad = null; texture = null;
         }
         private void Fail(Exception error)
         {
