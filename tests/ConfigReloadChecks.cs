@@ -78,6 +78,11 @@ internal static class ConfigReloadChecks
             && !compact.Contains("BaseThrowPower") && !compact.Contains("RunicBear") && !compact.Contains("EnableCommands")
             && compact.Contains("DebugMode = false"), "migration removes old tuning without broadening debug privileges");
         check(!CompactConfigMigration.TryRewrite(compact, out var unchanged) && unchanged == compact, "migration is idempotent");
+        const string stage1 = "[Debug]\nClairvoyanceDepthDiagnostic = true\nClairvoyanceDepthShowClassification = false\n";
+        check(CompactConfigMigration.TryRewrite(stage1, out var stage2)
+            && !stage2.Contains("ClairvoyanceDepthDiagnostic =")
+            && stage2.Contains("ClairvoyanceDepthShowClassification = false"),
+            "stage one diagnostic toggle retires while new classification preference survives migration");
         check(CompactConfigMigration.TryRewrite(old.Replace("EnableCommands = false", "EnableCommands = true"), out var both)
             && both.Contains("DebugMode = true"), "migration retains explicitly enabled debug tools and commands");
         check(CompactConfigMigration.TryRewrite(old + "\n[Gameplay]\nAwakeningDelaySeconds = 900\n", out var newer)

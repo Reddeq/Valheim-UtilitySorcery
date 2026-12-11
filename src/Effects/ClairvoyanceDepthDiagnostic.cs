@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 
 namespace ReddeqsUtilitySorcery.Effects
 {
-    // Stage one: separate world occlusion from creature geometry on the GPU.
+    // Pixel-accurate world occlusion plus the stage 2A faction-tinted treatment.
     // The original final-camera overlay remains the fallback until the new
     // Windows shader bundle is built and embedded.
     internal sealed class ClairvoyanceDepthDiagnostic : IDisposable
@@ -15,9 +15,14 @@ namespace ReddeqsUtilitySorcery.Effects
         private const string ShaderAsset = "Assets/ClairvoyanceDepth/ClairvoyanceDepth.shader";
         private static readonly int MaskId = Shader.PropertyToID("_UtilitySorceryClairvoyanceDepthMask");
         private static readonly int AlphaId = Shader.PropertyToID("_DiagnosticAlpha");
+        internal const int StyleRevision = 2;
+        private static readonly int RevisionId = Shader.PropertyToID("_StyleRevision");
+        private static readonly int ShowClassificationId = Shader.PropertyToID("_ShowClassification");
+        private static readonly int FactionTintId = Shader.PropertyToID("_FactionTint");
+        private static readonly int EffectStrengthId = Shader.PropertyToID("_EffectStrength");
         private readonly ManualLogSource log;
         private AssetBundle bundle;
-        private Material material;
+        private Material friendly, hostile;
         private bool probed;
         private Camera depthOwner;
         private DepthTextureMode originalMode, appliedMode;
@@ -27,7 +32,7 @@ namespace ReddeqsUtilitySorcery.Effects
 
         internal bool Available()
         {
-            if (probed) return material;
+            if (probed) return friendly && hostile;
             probed = true;
             try
             {
@@ -46,12 +51,25 @@ namespace ReddeqsUtilitySorcery.Effects
                     log.LogWarning("[ClairvoyanceDepth] Unsupported or incomplete shader; using previous silhouettes.");
                     return false;
                 }
-                material = new Material(shader) { name = "Clairvoyance depth diagnostic" };
-                log.LogInfo("[ClairvoyanceDepth] Diagnostic shader loaded: cyan visible / magenta occluded.");
+                var candidate = new Material(shader) { name = "Clairvoyance depth friendly" };
+                if (!candidate.HasProperty(RevisionId) || candidate.GetFloat(RevisionId) != StyleRevision)
+                {
+                    UnityEngine.Object.Destroy(candidate);
+                    log.LogWarning("[ClairvoyanceDepth] Stale stage-1 bundle; rebuild with BuildClairvoyanceDepth.ps1 and rebuild DLL. Using previous silhouettes.");
+                    return false;
+                }
+                friendly = candidate;
+                hostile = new Material(shader) { name = "Clairvoyance depth hostile" };
+                friendly.SetColor(FactionTintId, FactionTint(false));
+                hostile.SetColor(FactionTintId, FactionTint(true));
+                log.LogInfo("[ClairvoyanceDepth] Style revision 2 loaded; faction rim / hidden silhouette available.");
             }
             catch (Exception e) { log.LogWarning("[ClairvoyanceDepth] Bundle unavailable: " + e.Message); }
-            return material;
+            return friendly && hostile;
         }
+
+        internal static Color FactionTint(bool enemy)
+            => enemy ? new Color(.73f,.34f,.34f,1f) : new Color(.34f,.68f,.47f,1f);
 
         internal static DepthTextureMode RequestDepth(DepthTextureMode mode) => mode | DepthTextureMode.Depth;
 
@@ -79,9 +97,13 @@ namespace ReddeqsUtilitySorcery.Effects
             addedDepth = false;
         }
 
-        internal void Begin(CommandBuffer buffer, Camera current, float strength)
+        internal void Begin(CommandBuffer buffer, Camera current, float strength, bool showClassification)
         {
-            material.SetFloat(AlphaId, Mathf.Clamp01(strength) * .65f);
+            float fade = Mathf.Clamp01(strength);
+            // Independent materials avoid queued draw calls sharing a mutable
+            // faction color. Update only once per camera/frame.
+            Configure(friendly, fade, showClassification);
+            Configure(hostile, fade, showClassification);
             // Separate color+depth target: only the closest creature fragment
             // at each pixel is stored. No writes to scene depth or native materials.
             buffer.GetTemporaryRT(MaskId, current.pixelWidth, current.pixelHeight, 24,
@@ -90,21 +112,29 @@ namespace ReddeqsUtilitySorcery.Effects
             buffer.ClearRenderTarget(true, true, Color.clear);
         }
 
-        internal void Draw(CommandBuffer buffer, Renderer renderer, int submesh)
-            => buffer.DrawRenderer(renderer, material, submesh, 0);
+        private static void Configure(Material material, float fade, bool showClassification)
+        {
+            material.SetFloat(AlphaId, fade * .65f);
+            material.SetFloat(EffectStrengthId, fade);
+            material.SetFloat(ShowClassificationId, showClassification ? 1f : 0f);
+        }
+
+        internal void Draw(CommandBuffer buffer, Renderer renderer, int submesh, bool enemy)
+            => buffer.DrawRenderer(renderer, enemy ? hostile : friendly, submesh, 0);
 
         internal void End(CommandBuffer buffer)
         {
-            buffer.Blit(new RenderTargetIdentifier(MaskId), BuiltinRenderTextureType.CameraTarget, material, 1);
+            buffer.Blit(new RenderTargetIdentifier(MaskId), BuiltinRenderTextureType.CameraTarget, friendly, 1);
             buffer.ReleaseTemporaryRT(MaskId);
         }
 
         public void Dispose()
         {
             Detach();
-            if (material) UnityEngine.Object.Destroy(material);
+            if (friendly) UnityEngine.Object.Destroy(friendly);
+            if (hostile) UnityEngine.Object.Destroy(hostile);
             if (bundle) bundle.Unload(true);
-            material = null; bundle = null;
+            friendly = hostile = null; bundle = null;
         }
     }
 }

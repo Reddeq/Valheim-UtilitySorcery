@@ -17,7 +17,7 @@ namespace ReddeqsUtilitySorcery.Core
             Key("Gameplay", "AwakeningDelaySeconds"), Key("Gameplay", "SkillGainMultiplier"), Key("Gameplay", "AnomalyFrequencyMultiplier"),
             Key("Accessibility", "EffectsVolume"), Key("Accessibility", "ReduceScreenEffects"),
             Key("Compatibility", "ExperimentalLivingRagdoll"),
-            Key("Debug", "DebugMode"), Key("Debug", "EnableLogging"), Key("Debug", "NetworkLogging")
+            Key("Debug", "DebugMode"), Key("Debug", "EnableLogging"), Key("Debug", "NetworkLogging"), Key("Debug", "ClairvoyanceDepthShowClassification")
         };
         private static readonly HashSet<ConfigDefinition> PublicKeySet = new HashSet<ConfigDefinition>(PublicKeys);
 

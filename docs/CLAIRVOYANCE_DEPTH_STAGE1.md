@@ -1,8 +1,11 @@
-# Clairvoyance depth diagnostic — stage 1
+# Clairvoyance depth — stage 2A
 
-This deliberately uses cyan for visible fragments and magenta for fragments
-behind opaque scene geometry, regardless of faction. No artistic styling yet.
-The former whole-creature raycast treatment remains a fallback.
+Stage one pixel classification was verified in Valheim. Revision 2 keeps the
+same depth comparison and composite path. By default it renders a low-alpha
+faction rim on exposed geometry and a muted translucent silhouette on hidden
+geometry. Cyan/magenta classification remains available for debugging.
+The former whole-creature raycast treatment remains a fallback for missing or
+stale bundles.
 
 ## Build the diagnostic bundle locally
 
@@ -22,8 +25,12 @@ the old visual remains and the log explicitly reports the fallback.
 
 ## Test in Valheim
 
-With [Debug] ClairvoyanceDepthDiagnostic = true (default), enable clairvoyance.
-Look for [ClairvoyanceDepth] Diagnostic shader loaded and the camera/depth log.
+Rebuild the bundle after pulling stage 2A; the stage-one binary is rejected.
+With [Debug] ClairvoyanceDepthShowClassification = false (default), enable
+clairvoyance. Look for [ClairvoyanceDepth] Style revision 2 loaded and the
+camera/depth log. The exposed body should keep its native texture with a faint
+rim; behind a wall the silhouette should be muted and translucent.
+Set ClairvoyanceDepthShowClassification = true to repeat the depth test.
 If EnableLogging = true, the log also reports mask size and draw counts.
 Check one creature in front of a wall, then one half-covered by a wall, then
 fully behind it. The boundary of cyan and magenta must match the wall, and
@@ -32,7 +39,9 @@ and equipment, TAA on/off, D3D11/Vulkan if available. A uniformly cyan or
 misaligned result means scene depth sampling is not yet correct in that camera
 configuration; report the log and screenshot before artistic work.
 
-Set ClairvoyanceDepthDiagnostic = false to return to the previous treatment.
+Set ClairvoyanceDepthShowClassification = false to return to artistic mode.
+The previous ClairvoyanceDepthDiagnostic key is retired. No noise, pulse, blur
+or distance-based depth fade is introduced in stage 2A.
 
 ## Implementation
 

@@ -12,6 +12,12 @@ internal static class ClairvoyancePerceptionChecks
             && ClairvoyanceDepthDiagnostic.RequestDepth(UnityEngine.DepthTextureMode.Depth)
                 == UnityEngine.DepthTextureMode.Depth,
             "depth diagnostic requests scene depth without removing other camera flags");
+        var depthFriendly = ClairvoyanceDepthDiagnostic.FactionTint(false);
+        var depthHostile = ClairvoyanceDepthDiagnostic.FactionTint(true);
+        check(ClairvoyanceDepthDiagnostic.StyleRevision == 2
+            && depthFriendly.g > depthFriendly.r && depthHostile.r > depthHostile.g
+            && depthFriendly.a == 1f && depthHostile.a == 1f,
+            "stage 2A bundle revision and faction palette");
         check(AbilityBalance.AfterimageDuration == 10f && AbilityBalance.AfterimageFadeDuration == 2f
             && ClairvoyancePerception.AfterimageBlend(1f,10f)==1f
             && ClairvoyancePerception.AfterimageBlend(1f,2f)==1f

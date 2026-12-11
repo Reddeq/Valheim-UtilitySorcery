@@ -39,7 +39,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private string resourceSample = "";
         private int cataloguedPieces, nearbyCataloguedPieces, directPickables, extraPickables;
         private ManualLogSource log;
-        private ConfigEntry<bool> debugLogging, depthDiagnosticEnabled;
+        private ConfigEntry<bool> debugLogging, showDepthClassification;
         private ClairvoyanceDepthDiagnostic depthDiagnostic;
         private bool collectDiagnostics;
         private SorceryPersistence persistence;
@@ -99,8 +99,8 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             log = logger; persistence = state; persistence.Changed += OnProgressionChanged;
             debugLogging = ConfigBindings.DebugLogging(config);
-            depthDiagnosticEnabled = config.Bind(SorceryConfigSections.Debug, "ClairvoyanceDepthDiagnostic", true,
-                "Stage 1: cyan visible pixels, magenta occluded pixels. Requires the clairvoyance_depth shader bundle.");
+            showDepthClassification = config.Bind(SorceryConfigSections.Debug, "ClairvoyanceDepthShowClassification", false,
+                "Show cyan visible and magenta occluded pixels instead of the normal faction-tinted depth effect.");
             depthDiagnostic = new ClairvoyanceDepthDiagnostic(log);
             creatureEnabled = new TuningValue<bool>(true);
             resourceEnabled = new TuningValue<bool>(true);
@@ -528,11 +528,11 @@ namespace ReddeqsUtilitySorcery.Effects
             try
             {
                 var strength = Mathf.SmoothStep(0f, 1f, blend);
-                if (depthDiagnosticEnabled.Value && creatureEnabled.Value && creatureOpacity.Value > 0f && depthDiagnostic.Available())
+                if (creatureEnabled.Value && creatureOpacity.Value > 0f && depthDiagnostic.Available())
                 {
                     depthDiagnostic.Attach(current);
                     if (creatures.Count != 0 && current.pixelWidth > 0 && current.pixelHeight > 0)
-                        RenderDepthDiagnostic(current, strength);
+                        RenderDepthDiagnostic(current, strength, showDepthClassification.Value);
                     return;
                 }
                 depthDiagnostic.Detach();
@@ -598,9 +598,9 @@ namespace ReddeqsUtilitySorcery.Effects
             catch (Exception e) { Fail(e); }
         }
 
-        private void RenderDepthDiagnostic(Camera current, float strength)
+        private void RenderDepthDiagnostic(Camera current, float strength, bool showClassification)
         {
-            depthDiagnostic.Begin(silhouettes, current, strength);
+            depthDiagnostic.Begin(silhouettes, current, strength, showClassification);
             int draws = 0;
             var position = owner.transform.position;
             foreach (var pair in creatures)
@@ -615,7 +615,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     if (!mesh) continue;
                     for (int i = 0; i < mesh.subMeshCount; i++)
                     {
-                        depthDiagnostic.Draw(silhouettes, renderer, i);
+                        depthDiagnostic.Draw(silhouettes, renderer, i, pair.Value.Enemy);
                         draws++;
                     }
                 }
@@ -624,7 +624,7 @@ namespace ReddeqsUtilitySorcery.Effects
             if (collectDiagnostics && Time.unscaledTime >= nextCreatureReport)
             {
                 nextCreatureReport = Time.unscaledTime + 10f;
-                log.LogDebug("[ClairvoyanceDepth] mode=pixel; camera=" + current.name + "; depth=" + current.depthTextureMode
+                log.LogDebug("[ClairvoyanceDepth] mode=" + (showClassification ? "classification" : "style2A") + "; camera=" + current.name + "; depth=" + current.depthTextureMode
                     + "; selected=" + creatures.Count + "; draws=" + draws + "; mask=" + current.pixelWidth + "x" + current.pixelHeight);
             }
         }
