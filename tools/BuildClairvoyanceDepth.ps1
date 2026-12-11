@@ -1,5 +1,6 @@
 param([Parameter(Mandatory=$true)][string]$UnityEditor)
 $ErrorActionPreference='Stop'
+if (-not (Test-Path -LiteralPath $UnityEditor -PathType Leaf)) { throw "Unity editor not found: $UnityEditor" }
 $root=Split-Path $PSScriptRoot -Parent
 $project=Join-Path $root 'unity/Reddeq-UtilitySorceryAssets'
 $log=Join-Path $root '.tools/clairvoyance-depth-unity.log'
@@ -20,12 +21,24 @@ try {
         [IO.File]::WriteAllText($meta.FullName,$txt,[Text.UTF8Encoding]::new($false))
     }
     $args='-batchmode -nographics -quit -projectPath "{0}" -executeMethod ClairvoyanceDepthBuild.Build -logFile "{1}"' -f $project,$log
-    $process=Start-Process -FilePath $UnityEditor -ArgumentList $args -WindowStyle Hidden -PassThru
-    $process.WaitForExit()
-    if($process.ExitCode -ne 0) { throw "Unity shader build failed ($($process.ExitCode)): $log" }
     $bundle=Join-Path $root 'assets/vfx/clairvoyance_depth'
-    if(-not (Test-Path -LiteralPath $bundle)){ throw 'Clairvoyance Depth bundle is missing' }
-    Write-Output "Clairvoyance Depth bundle built: $bundle. Rebuild UtilitySorcery.dll to embed it."
+    $started=[DateTime]::UtcNow
+    Write-Host "Building Clairvoyance Depth shader with Unity: $UnityEditor"
+    Write-Host "Unity log: $log"
+    $process=Start-Process -FilePath $UnityEditor -ArgumentList $args -WindowStyle Hidden -PassThru -Wait
+    if($process.ExitCode -ne 0) {
+        if(Test-Path -LiteralPath $log){ Get-Content -LiteralPath $log -Tail 50 | Write-Host }
+        throw "Unity shader build failed ($($process.ExitCode)): $log"
+    }
+    if(-not (Test-Path -LiteralPath $bundle -PathType Leaf)){
+        if(Test-Path -LiteralPath $log){ Get-Content -LiteralPath $log -Tail 50 | Write-Host }
+        throw "Clairvoyance Depth bundle is missing: $bundle"
+    }
+    $asset=Get-Item -LiteralPath $bundle
+    if($asset.Length -le 0 -or $asset.LastWriteTimeUtc -lt $started.AddSeconds(-2)){
+        throw "Clairvoyance Depth bundle is empty or was not rebuilt: $bundle. See $log"
+    }
+    Write-Host "Clairvoyance Depth bundle built: $bundle ($($asset.Length) bytes). Rebuild UtilitySorcery.dll to embed it."
 }
 finally {
     try { foreach($key in $originals.Keys){ [IO.File]::WriteAllBytes($key,$originals[$key]) } }
