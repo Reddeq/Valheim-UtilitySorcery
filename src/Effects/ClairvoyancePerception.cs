@@ -243,7 +243,8 @@ namespace ReddeqsUtilitySorcery.Effects
                 pixels[y * 64 + x] = new Color(1f, 1f, 1f, Mathf.Pow(Mathf.Clamp01(1f - r), 1.2f));
             }
             texture.SetPixels(pixels); texture.Apply(false, true); halo.mainTexture = texture;
-            friendlyOccluded.mainTexture = hostileOccluded.mainTexture = texture;
+            // Creature echoes use the actual animated geometry, not the resource halo.
+            friendlyOccluded.mainTexture = hostileOccluded.mainTexture = Texture2D.whiteTexture;
             quad = new Mesh { name = "Clairvoyance halo quad" };
             quad.vertices = new[] { new Vector3(-.5f,-.5f,0), new Vector3(-.5f,.5f,0), new Vector3(.5f,.5f,0), new Vector3(.5f,-.5f,0) };
             quad.uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
@@ -494,14 +495,16 @@ namespace ReddeqsUtilitySorcery.Effects
         private static Color WithAlpha(Color color, float alpha) { color.a = alpha; return color; }
 
         internal static float CreatureHighlightOpacity(float configured, bool occluded) =>
-            ClairvoyanceCategories.Opacity(configured, true) * (occluded ? 1.15f : .72f);
+            ClairvoyanceCategories.Opacity(configured, true) * (occluded ? .38f : .18f);
+
+        internal static Color CreatureHighlightTint(PerceptionCategory category, bool occluded) =>
+            Color.Lerp(ClairvoyanceCategories.Tint(category), new Color(.42f,.42f,.42f,1f), occluded ? .42f : .3f);
 
         internal static bool IsOccluded(bool centerBlocked, bool upperBlocked, bool lowerBlocked) =>
             centerBlocked || upperBlocked || lowerBlocked;
 
-        // Cached, bounded probes against world geometry only. If any sampled
-        // part is blocked, prefer the diffuse echo to drawing a sharp mesh
-        // through the wall. No scene depth attachment is required.
+        // Cached, bounded probes against world geometry only. Partial cover
+        // uses the muted hidden treatment; no scene depth attachment is required.
         private static bool Occluded(Camera current, Bounds bounds)
         {
             var origin = current.transform.position;
@@ -512,19 +515,6 @@ namespace ReddeqsUtilitySorcery.Effects
                 Physics.Linecast(origin, bounds.center - offset, CreatureOcclusionMask, QueryTriggerInteraction.Ignore));
         }
 
-        internal static float ExtentAlong(Vector3 extents, Vector3 axis) =>
-            Mathf.Abs(axis.x) * extents.x + Mathf.Abs(axis.y) * extents.y + Mathf.Abs(axis.z) * extents.z;
-
-        private void DrawEcho(Camera current, Bounds bounds, Material material)
-        {
-            var view = current.transform;
-            if (Vector3.Dot(bounds.center - view.position, view.forward) <= current.nearClipPlane) return;
-            float width = Mathf.Max(.65f, ExtentAlong(bounds.extents, view.right) * 2f * 1.4f);
-            float height = Mathf.Max(.85f, ExtentAlong(bounds.extents, view.up) * 2f * 1.4f);
-            silhouettes.DrawMesh(quad, Matrix4x4.TRS(bounds.center, view.rotation,
-                new Vector3(width, height, 1f)), material, 0, 0);
-        }
-
         private void Render(Camera current)
         {
             if (silhouettes == null || current != camera) return;
@@ -533,14 +523,12 @@ namespace ReddeqsUtilitySorcery.Effects
             try
             {
                 var strength = Mathf.SmoothStep(0f, 1f, blend);
-                var friendlyTint = ClairvoyanceCategories.Tint(PerceptionCategory.Friendly);
-                var hostileTint = ClairvoyanceCategories.Tint(PerceptionCategory.Hostile);
                 float visibleOpacity = strength * CreatureHighlightOpacity(creatureOpacity.Value, false);
-                friendly.color = WithAlpha(friendlyTint, visibleOpacity);
-                hostile.color = WithAlpha(hostileTint, visibleOpacity);
+                friendly.color = WithAlpha(CreatureHighlightTint(PerceptionCategory.Friendly, false), visibleOpacity);
+                hostile.color = WithAlpha(CreatureHighlightTint(PerceptionCategory.Hostile, false), visibleOpacity);
                 float echoOpacity = strength * CreatureHighlightOpacity(creatureOpacity.Value, true);
-                friendlyOccluded.color = WithAlpha(friendlyTint, echoOpacity);
-                hostileOccluded.color = WithAlpha(hostileTint, echoOpacity);
+                friendlyOccluded.color = WithAlpha(CreatureHighlightTint(PerceptionCategory.Friendly, true), echoOpacity);
+                hostileOccluded.color = WithAlpha(CreatureHighlightTint(PerceptionCategory.Hostile, true), echoOpacity);
                 var playerPosition = owner.transform.position;
                 if (creatureEnabled.Value && creatureOpacity.Value > 0f)
                 {
@@ -551,7 +539,6 @@ namespace ReddeqsUtilitySorcery.Effects
                     {
                         if (!CreatureEligible(pair.Key, owner) || !InRange(playerPosition, pair.Key.transform.position, creatureRadius.Value)) continue;
                         if (!ClairvoyanceCategories.Includes(categoryMask, pair.Value.Enemy ? PerceptionCategory.Hostile : PerceptionCategory.Friendly)) continue;
-                        var material = pair.Value.Enemy ? hostile : friendly;
                         bool found = false;
                         Bounds bounds = default;
                         foreach (var renderer in pair.Value.Renderers)
@@ -569,22 +556,20 @@ namespace ReddeqsUtilitySorcery.Effects
                             pair.Value.Occluded = Occluded(current, bounds);
                             pair.Value.NextVisibility = now + .15f;
                         }
-                        if (pair.Value.Occluded)
+                        // Both states retain the native animated shape. Never draw
+                        // a billboard or both treatments over the same creature.
+                        bool hidden = pair.Value.Occluded;
+                        if (hidden) hiddenCount++; else visibleCount++;
+                        var material = pair.Value.Enemy
+                            ? (hidden ? hostileOccluded : hostile)
+                            : (hidden ? friendlyOccluded : friendly);
+                        foreach (var renderer in pair.Value.Renderers)
                         {
-                            hiddenCount++;
-                            DrawEcho(current, bounds, pair.Value.Enemy ? hostileOccluded : friendlyOccluded);
-                        }
-                        else
-                        {
-                            visibleCount++;
-                            foreach (var renderer in pair.Value.Renderers)
-                            {
-                                if (!Renderable(renderer) || (current.cullingMask & (1 << renderer.gameObject.layer)) == 0
-                                    || !OwnsRenderer(pair.Key.transform, renderer.transform)) continue;
-                                var mesh = SourceMesh(renderer);
-                                if (!mesh) continue;
-                                for (int i = 0; i < mesh.subMeshCount; i++) silhouettes.DrawRenderer(renderer, material, i, 0);
-                            }
+                            if (!Renderable(renderer) || (current.cullingMask & (1 << renderer.gameObject.layer)) == 0
+                                || !OwnsRenderer(pair.Key.transform, renderer.transform)) continue;
+                            var mesh = SourceMesh(renderer);
+                            if (!mesh) continue;
+                            for (int i = 0; i < mesh.subMeshCount; i++) silhouettes.DrawRenderer(renderer, material, i, 0);
                         }
                     }
                     if (collectDiagnostics && now >= nextCreatureReport)
