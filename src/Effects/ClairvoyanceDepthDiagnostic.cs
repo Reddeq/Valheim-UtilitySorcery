@@ -1,12 +1,13 @@
 using System;
 using System.IO;
 using BepInEx.Logging;
+using ReddeqsUtilitySorcery.Abilities.Clairvoyance;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace ReddeqsUtilitySorcery.Effects
 {
-    // Pixel-accurate world occlusion plus the stage 2B depth-faded faction treatment.
+    // Pixel-accurate world occlusion plus the stage 2C gold spectral outline.
     // The original final-camera overlay remains the fallback until the new
     // Windows shader bundle is built and embedded.
     internal sealed class ClairvoyanceDepthDiagnostic : IDisposable
@@ -15,7 +16,13 @@ namespace ReddeqsUtilitySorcery.Effects
         private const string ShaderAsset = "Assets/ClairvoyanceDepth/ClairvoyanceDepth.shader";
         private static readonly int MaskId = Shader.PropertyToID("_UtilitySorceryClairvoyanceDepthMask");
         private static readonly int AlphaId = Shader.PropertyToID("_DiagnosticAlpha");
-        internal const int StyleRevision = 3;
+        internal const int StyleRevision = 4;
+        internal const float VisibleOutline = .58f, HiddenOutline = .78f, OutlineBacking = .5f;
+        internal static Color OutlineTint => ClairvoyanceAbility.RuneTint;
+        private static readonly int RuneTintId = Shader.PropertyToID("_RuneTint");
+        private static readonly int VisibleOutlineId = Shader.PropertyToID("_VisibleOutline");
+        private static readonly int HiddenOutlineId = Shader.PropertyToID("_HiddenOutline");
+        private static readonly int OutlineBackingId = Shader.PropertyToID("_OutlineBacking");
         internal const float HiddenDepthHalfDistance = 3.5f, HiddenDepthFloor = .28f, HiddenFeatherPixels = 1.25f;
         private static readonly int HiddenDepthHalfDistanceId = Shader.PropertyToID("_HiddenDepthHalfDistance");
         private static readonly int HiddenDepthFloorId = Shader.PropertyToID("_HiddenDepthFloor");
@@ -59,7 +66,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 if (!candidate.HasProperty(RevisionId) || candidate.GetFloat(RevisionId) != StyleRevision)
                 {
                     UnityEngine.Object.Destroy(candidate);
-                    log.LogWarning("[ClairvoyanceDepth] Stale bundle (expected style revision 3); rebuild with BuildClairvoyanceDepth.ps1 and rebuild DLL. Using previous silhouettes.");
+                    log.LogWarning("[ClairvoyanceDepth] Stale bundle (expected style revision 4); rebuild with BuildClairvoyanceDepth.ps1 and rebuild DLL. Using previous silhouettes.");
                     return false;
                 }
                 friendly = candidate;
@@ -71,15 +78,19 @@ namespace ReddeqsUtilitySorcery.Effects
                     material.SetFloat(HiddenDepthHalfDistanceId, HiddenDepthHalfDistance);
                     material.SetFloat(HiddenDepthFloorId, HiddenDepthFloor);
                     material.SetFloat(HiddenFeatherPixelsId, HiddenFeatherPixels);
+                    material.SetColor(RuneTintId, OutlineTint);
+                    material.SetFloat(VisibleOutlineId, VisibleOutline);
+                    material.SetFloat(HiddenOutlineId, HiddenOutline);
+                    material.SetFloat(OutlineBackingId, OutlineBacking);
                 }
-                log.LogInfo("[ClairvoyanceDepth] Style revision 3 loaded; hidden depth fade and soft edges available.");
+                log.LogInfo("[ClairvoyanceDepth] Style revision 4 loaded; rune-colored outline with hidden depth fade available.");
             }
             catch (Exception e) { log.LogWarning("[ClairvoyanceDepth] Bundle unavailable: " + e.Message); }
             return friendly && hostile;
         }
 
         internal static Color FactionTint(bool enemy)
-            => enemy ? new Color(.73f,.34f,.34f,1f) : new Color(.34f,.68f,.47f,1f);
+            => enemy ? new Color(.73f,.34f,.34f,1f) : new Color(.26f,.68f,.60f,1f);
 
         internal static DepthTextureMode RequestDepth(DepthTextureMode mode) => mode | DepthTextureMode.Depth;
 

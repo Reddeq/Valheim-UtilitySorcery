@@ -9,9 +9,11 @@ namespace ReddeqsUtilitySorcery.Abilities.Clairvoyance
 {
     internal sealed class ClairvoyanceAbility : IUtilityAbility, IAbilityCastSettings
     {
+        internal static readonly Color RuneTint = new Color(1f, 210f/255f, 120f/255f, 1f);
+
         public AbilityDefinition Definition { get; } = new AbilityDefinition(
             AbilityIds.Clairvoyance, SorceryLocalizationKeys.Abilities.ClairvoyanceName,
-            SorceryLocalizationKeys.Abilities.ClairvoyanceDescription, new Color(1f, 210f/255f, 120f/255f),
+            SorceryLocalizationKeys.Abilities.ClairvoyanceDescription, RuneTint,
             new AbilityParameterDefinition(ModifierIds.Afterimage, SorceryLocalizationKeys.Modifiers.AfterimageName,
                 SorceryLocalizationKeys.Modifiers.AfterimageDescription));
 

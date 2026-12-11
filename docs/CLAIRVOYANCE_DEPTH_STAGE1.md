@@ -1,12 +1,17 @@
-# Clairvoyance depth — stage 2B
+# Clairvoyance depth — stage 2C
 
-Stage one pixel classification was verified in Valheim. Revision 3 keeps the
+Stage one pixel classification was verified in Valheim. Revision 4 keeps the
 same depth comparison and composite path. By default it renders a low-alpha
 faction rim on exposed geometry and a muted translucent silhouette on hidden
 geometry. Stage 2B attenuates hidden fragments by the eye-space gap behind
 scene geometry (3.5 m half-distance above a 28% floor), and applies a small
 1.25 px, 3x3 feather only to the hidden mask. Visible pixels and diagnostic
-classification bypass the filter. Cyan/magenta remains available for debugging.
+classification bypass the hidden fill filter. Stage 2C adds a narrow gold inner
+outline using the same ClairvoyanceAbility.RuneTint (RGB 255,210,120 / #FFD278)
+as the rune, with a dark outside keyline for bright environments. The hidden
+outline fades with depth and friendly fill shifts toward cool teal. The edge
+uses silhouette coverage, not the visible/hidden classification boundary.
+Cyan/magenta remains available for debugging and bypasses the entire style.
 The former whole-creature raycast treatment remains a fallback for missing or
 stale bundles.
 
@@ -28,9 +33,9 @@ the old visual remains and the log explicitly reports the fallback.
 
 ## Test in Valheim
 
-Rebuild the bundle after pulling stage 2B; revision 1 and 2 binaries are rejected.
+Rebuild the bundle after pulling stage 2C; older revisions are rejected.
 With [Debug] ClairvoyanceDepthShowClassification = false (default), enable
-clairvoyance. Look for [ClairvoyanceDepth] Style revision 3 loaded and the
+clairvoyance. Look for [ClairvoyanceDepth] Style revision 4 loaded and the
 camera/depth log. The exposed body should keep its native texture with a faint
 rim; behind a wall the silhouette should be muted and translucent.
 Set ClairvoyanceDepthShowClassification = true to repeat the depth test.
@@ -49,6 +54,9 @@ partially exposed creature keeps a sharp native visible portion. The depth gap
 is measured from the first opaque scene surface; it is not wall thickness.
 The narrow feather can extend about one pixel beyond the creature boundary.
 Check crowded silhouettes for color bleeding and FPS at native resolution.
+Test friendly targets against dense foliage, hostile targets in Ashlands,
+and both against fog/snow. Gold must follow the body edge, without drawing
+a gold stripe along the wall occlusion boundary. No pulse/noise yet.
 
 ## Implementation
 
@@ -61,4 +69,4 @@ once into CameraTarget. The original scene depth and creature materials are
 never written. Transparent geometry may not be present in the scene depth.
 The first in-game test must validate UV orientation and temporal projection
 alignment in Valheim's actual camera. CPU tests check flag preservation and style parameter bounds;
-they cannot verify GPU pixels. Stage 2B requires a fresh in-game check.
+they cannot verify GPU pixels. Stage 2C requires a fresh in-game check.

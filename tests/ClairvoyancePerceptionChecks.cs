@@ -1,5 +1,6 @@
 using System;
 using ReddeqsUtilitySorcery.Abilities;
+using ReddeqsUtilitySorcery.Abilities.Clairvoyance;
 using ReddeqsUtilitySorcery.Effects;
 
 internal static class ClairvoyancePerceptionChecks
@@ -14,10 +15,21 @@ internal static class ClairvoyancePerceptionChecks
             "depth diagnostic requests scene depth without removing other camera flags");
         var depthFriendly = ClairvoyanceDepthDiagnostic.FactionTint(false);
         var depthHostile = ClairvoyanceDepthDiagnostic.FactionTint(true);
-        check(ClairvoyanceDepthDiagnostic.StyleRevision == 3
+        check(ClairvoyanceDepthDiagnostic.StyleRevision == 4
             && depthFriendly.g > depthFriendly.r && depthHostile.r > depthHostile.g
             && depthFriendly.a == 1f && depthHostile.a == 1f,
-            "stage 2B bundle revision and faction palette");
+            "stage 2C bundle revision and faction palette");
+        var outline = ClairvoyanceDepthDiagnostic.OutlineTint;
+        check(outline == ClairvoyanceAbility.RuneTint
+            && Math.Abs(outline.r - 1f) < .0001f
+            && Math.Abs(outline.g - 210f/255f) < .0001f
+            && Math.Abs(outline.b - 120f/255f) < .0001f,
+            "spectral outline shares the unchanged canonical Clairvoyance rune tint");
+        check(ClairvoyanceDepthDiagnostic.VisibleOutline > 0f
+            && ClairvoyanceDepthDiagnostic.HiddenOutline > ClairvoyanceDepthDiagnostic.VisibleOutline
+            && ClairvoyanceDepthDiagnostic.HiddenOutline <= 1f
+            && ClairvoyanceDepthDiagnostic.OutlineBacking > 0f && ClairvoyanceDepthDiagnostic.OutlineBacking < 1f,
+            "gold outline has a stronger near-hidden treatment and restrained contrast backing");
         check(ClairvoyanceDepthDiagnostic.HiddenDepthHalfDistance == 3.5f
             && ClairvoyanceDepthDiagnostic.HiddenDepthFloor > 0f && ClairvoyanceDepthDiagnostic.HiddenDepthFloor < .4f
             && ClairvoyanceDepthDiagnostic.HiddenFeatherPixels > 0f && ClairvoyanceDepthDiagnostic.HiddenFeatherPixels <= 2f,

@@ -4,13 +4,17 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
     {
         _MainTex ("Creature classification mask", 2D) = "white" {}
         _DiagnosticAlpha ("Diagnostic opacity", Range(0,1)) = 0.65
-        [HideInInspector] _StyleRevision ("Style revision", Float) = 3
+        [HideInInspector] _StyleRevision ("Style revision", Float) = 4
         _ShowClassification ("Cyan/magenta diagnostic", Float) = 0
         _FactionTint ("Faction tint", Color) = (0.73,0.34,0.34,1)
         _EffectStrength ("Effect strength", Range(0,1)) = 1
         _HiddenDepthHalfDistance ("Hidden depth half distance in metres", Float) = 3.5
         _HiddenDepthFloor ("Minimum hidden depth multiplier", Range(0,1)) = 0.28
         _HiddenFeatherPixels ("Hidden silhouette feather in pixels", Float) = 1.25
+        _RuneTint ("Shared clairvoyance rune tint", Color) = (1,0.8235294,0.4705882,1)
+        _VisibleOutline ("Visible outline opacity", Range(0,1)) = 0.58
+        _HiddenOutline ("Hidden outline opacity", Range(0,1)) = 0.78
+        _OutlineBacking ("Outer dark contrast opacity", Range(0,1)) = 0.5
     }
     SubShader
     {
@@ -86,10 +90,11 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
                     exp2(-gap / max(0.01, _HiddenDepthHalfDistance)));
                 float alpha = (hidden ? (0.105 + 0.035 * rim) * depthFade
                     : (0.012 + 0.20 * rim)) * saturate(_EffectStrength);
-                // Encode hidden class in the upper half of the mask alpha.
-                // Visible alpha never exceeds .212. The composite decodes it
-                // before blending. Blend Off prevents submesh accumulation.
-                return fixed4(_FactionTint.rgb, hidden ? 0.5 + alpha : alpha);
+                // Explicit coverage even when fill alpha approaches zero:
+                // empty = 0, visible = 32/255 + alpha, hidden = 128/255 + alpha.
+                // The offsets are exactly representable in the ARGB32 mask.
+                // Diagnostic output still uses the original straight alpha.
+                return fixed4(_FactionTint.rgb, hidden ? (128.0/255.0) + alpha : (32.0/255.0) + alpha);
             }
             ENDCG
         }
@@ -106,37 +111,83 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
             #include "UnityCG.cginc"
             sampler2D _MainTex;
             float4 _MainTex_TexelSize;
-            float _ShowClassification, _HiddenFeatherPixels;
+            float _ShowClassification, _HiddenFeatherPixels, _EffectStrength;
+            float4 _RuneTint;
+            float _VisibleOutline, _HiddenOutline, _OutlineBacking;
 
+            float Covered(float4 mask) { return step(0.10, mask.a); }
+            float IsHidden(float4 mask) { return step(0.5, mask.a); }
             float HiddenAlpha(float4 mask)
             {
-                return mask.a >= 0.5 ? max(0.0, mask.a - 0.5) : 0.0;
+                return IsHidden(mask) * max(0.0, mask.a - (128.0/255.0));
             }
             float4 HiddenPremult(float4 mask)
             {
                 float alpha = HiddenAlpha(mask);
                 return float4(mask.rgb * alpha, alpha);
             }
+            float EdgeSignal(float4 mask)
+            {
+                if (Covered(mask) < 0.5) return 0.0;
+                // Hidden alpha already contains depth fade. Estimate its
+                // attenuation without amplifying distant silhouettes to full
+                // brightness; sqrt keeps the contour easier to see than fill.
+                float fade = saturate(_EffectStrength);
+                float depth = saturate(HiddenAlpha(mask) / max(0.0001, 0.12 * fade));
+                return fade * lerp(_VisibleOutline, _HiddenOutline * sqrt(depth), IsHidden(mask));
+            }
             fixed4 frag(v2f_img i) : SV_Target
             {
                 float4 center = tex2D(_MainTex, i.uv);
-                // Diagnostic colors and visible model pixels stay pixel-exact.
-                if (_ShowClassification > 0.5 || (center.a > 0.0 && center.a < 0.5))
-                    return center;
-                float2 stepUV = abs(_MainTex_TexelSize.xy) * _HiddenFeatherPixels;
-                // Small Gaussian-like 3x3 kernel; only hidden fragments contribute.
-                // Premultiplied filtering avoids black fringes and double blending.
-                // Visible pixels are never replaced by a nearby hidden silhouette.
-                float4 sum = HiddenPremult(center) * 4.0;
-                sum += HiddenPremult(tex2D(_MainTex, i.uv + float2(stepUV.x, 0))) * 2.0;
-                sum += HiddenPremult(tex2D(_MainTex, i.uv - float2(stepUV.x, 0))) * 2.0;
-                sum += HiddenPremult(tex2D(_MainTex, i.uv + float2(0, stepUV.y))) * 2.0;
-                sum += HiddenPremult(tex2D(_MainTex, i.uv - float2(0, stepUV.y))) * 2.0;
-                sum += HiddenPremult(tex2D(_MainTex, i.uv + stepUV));
-                sum += HiddenPremult(tex2D(_MainTex, i.uv - stepUV));
-                sum += HiddenPremult(tex2D(_MainTex, i.uv + float2(stepUV.x, -stepUV.y)));
-                sum += HiddenPremult(tex2D(_MainTex, i.uv + float2(-stepUV.x, stepUV.y)));
-                return float4(sum.rgb / max(sum.a, 0.00001), sum.a / 16.0);
+                if (_ShowClassification > 0.5) return center;
+                float2 d = abs(_MainTex_TexelSize.xy) * _HiddenFeatherPixels;
+                float4 a = tex2D(_MainTex, i.uv + float2(d.x, 0));
+                float4 b = tex2D(_MainTex, i.uv - float2(d.x, 0));
+                float4 c = tex2D(_MainTex, i.uv + float2(0, d.y));
+                float4 e = tex2D(_MainTex, i.uv - float2(0, d.y));
+                float4 f = tex2D(_MainTex, i.uv + d);
+                float4 g = tex2D(_MainTex, i.uv - d);
+                float4 h = tex2D(_MainTex, i.uv + float2(d.x, -d.y));
+                float4 j = tex2D(_MainTex, i.uv + float2(-d.x, d.y));
+                float neighbors = (2.0 * (Covered(a)+Covered(b)+Covered(c)+Covered(e))
+                    + Covered(f)+Covered(g)+Covered(h)+Covered(j)) / 12.0;
+
+                float4 fill;
+                if (Covered(center) > 0.5 && IsHidden(center) < 0.5)
+                    fill = float4(center.rgb, max(0.0, center.a - (32.0/255.0)));
+                else
+                {
+                    // Preserve the stage 2B hidden-only premultiplied feather.
+                    float4 sum = HiddenPremult(center) * 4.0
+                        + (HiddenPremult(a)+HiddenPremult(b)+HiddenPremult(c)+HiddenPremult(e))*2.0
+                        + HiddenPremult(f)+HiddenPremult(g)+HiddenPremult(h)+HiddenPremult(j);
+                    fill = float4(sum.rgb / max(sum.a, 0.00001), sum.a / 16.0);
+                }
+
+                float edgeAlpha;
+                float3 edgeColor;
+                if (Covered(center) > 0.5)
+                {
+                    // Shape edge, not the visible/hidden transition at the wall.
+                    // A one-pixel gold inner stroke works on both bright and dark
+                    // scenes while preserving faction color in the silhouette.
+                    edgeAlpha = saturate((1.0-neighbors)*2.5) * EdgeSignal(center);
+                    edgeColor = _RuneTint.rgb;
+                }
+                else
+                {
+                    // Thin darker outside keyline helps gold remain legible in
+                    // fog, sunlight and Ashlands. No wide bloom or billboard.
+                    float nearby = max(max(max(EdgeSignal(a),EdgeSignal(b)),max(EdgeSignal(c),EdgeSignal(e))),
+                        max(max(EdgeSignal(f),EdgeSignal(g)),max(EdgeSignal(h),EdgeSignal(j))));
+                    edgeAlpha = saturate(neighbors*2.0) * nearby * _OutlineBacking;
+                    edgeColor = _RuneTint.rgb * 0.12;
+                }
+                // Composite fill and edge once as straight alpha; never sum
+                // opacity from overlapping submeshes or blend a black fringe.
+                float alpha = edgeAlpha + fill.a*(1.0-edgeAlpha);
+                float3 premult = edgeColor*edgeAlpha + fill.rgb*fill.a*(1.0-edgeAlpha);
+                return float4(premult/max(alpha,0.00001), saturate(alpha));
             }
             ENDCG
         }
