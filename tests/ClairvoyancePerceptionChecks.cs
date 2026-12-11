@@ -15,10 +15,15 @@ internal static class ClairvoyancePerceptionChecks
             "depth diagnostic requests scene depth without removing other camera flags");
         var depthFriendly = ClairvoyanceDepthDiagnostic.FactionTint(false);
         var depthHostile = ClairvoyanceDepthDiagnostic.FactionTint(true);
-        check(ClairvoyanceDepthDiagnostic.StyleRevision == 4
+        check(ClairvoyanceDepthDiagnostic.StyleRevision == 5
             && depthFriendly.g > depthFriendly.r && depthHostile.r > depthHostile.g
             && depthFriendly.a == 1f && depthHostile.a == 1f,
-            "stage 2C bundle revision and faction palette");
+            "stage 2D bundle revision and faction palette");
+        check(ClairvoyanceDepthDiagnostic.HiddenJitterPixels > 0f && ClairvoyanceDepthDiagnostic.HiddenJitterPixels < 1f
+            && ClairvoyanceDepthDiagnostic.HiddenPulseAmount > 0f && ClairvoyanceDepthDiagnostic.HiddenPulseAmount <= .1f
+            && ClairvoyanceDepthDiagnostic.HiddenTremorHz > .5f && ClairvoyanceDepthDiagnostic.HiddenTremorHz < 4f
+            && ClairvoyanceDepthDiagnostic.HiddenBlurMix > 0f && ClairvoyanceDepthDiagnostic.HiddenBlurMix < .5f,
+            "stage 2D limits hidden tremor, pulse and secondary feather to preserve silhouette legibility");
         var outline = ClairvoyanceDepthDiagnostic.OutlineTint;
         check(outline == ClairvoyanceAbility.RuneTint
             && Math.Abs(outline.r - 1f) < .0001f

@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 
 namespace ReddeqsUtilitySorcery.Effects
 {
-    // Pixel-accurate world occlusion plus the stage 2C gold spectral outline.
+    // Pixel-accurate world occlusion plus the stage 2D animated spectral treatment.
     // The original final-camera overlay remains the fallback until the new
     // Windows shader bundle is built and embedded.
     internal sealed class ClairvoyanceDepthDiagnostic : IDisposable
@@ -16,7 +16,13 @@ namespace ReddeqsUtilitySorcery.Effects
         private const string ShaderAsset = "Assets/ClairvoyanceDepth/ClairvoyanceDepth.shader";
         private static readonly int MaskId = Shader.PropertyToID("_UtilitySorceryClairvoyanceDepthMask");
         private static readonly int AlphaId = Shader.PropertyToID("_DiagnosticAlpha");
-        internal const int StyleRevision = 4;
+        internal const int StyleRevision = 5;
+        internal const float HiddenJitterPixels = .85f, HiddenPulseAmount = .08f, HiddenTremorHz = 1.8f, HiddenBlurMix = .35f;
+        private static readonly int HiddenJitterPixelsId = Shader.PropertyToID("_HiddenJitterPixels");
+        private static readonly int HiddenPulseAmountId = Shader.PropertyToID("_HiddenPulseAmount");
+        private static readonly int HiddenTremorHzId = Shader.PropertyToID("_HiddenTremorHz");
+        private static readonly int HiddenBlurMixId = Shader.PropertyToID("_HiddenBlurMix");
+        private static readonly int StyleTimeId = Shader.PropertyToID("_StyleTime");
         internal const float VisibleOutline = .58f, HiddenOutline = .78f, OutlineBacking = .5f;
         internal static Color OutlineTint => ClairvoyanceAbility.RuneTint;
         private static readonly int RuneTintId = Shader.PropertyToID("_RuneTint");
@@ -66,7 +72,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 if (!candidate.HasProperty(RevisionId) || candidate.GetFloat(RevisionId) != StyleRevision)
                 {
                     UnityEngine.Object.Destroy(candidate);
-                    log.LogWarning("[ClairvoyanceDepth] Stale bundle (expected style revision 4); rebuild with BuildClairvoyanceDepth.ps1 and rebuild DLL. Using previous silhouettes.");
+                    log.LogWarning("[ClairvoyanceDepth] Stale bundle (expected style revision 5); rebuild with BuildClairvoyanceDepth.ps1 and rebuild DLL. Using previous silhouettes.");
                     return false;
                 }
                 friendly = candidate;
@@ -82,8 +88,12 @@ namespace ReddeqsUtilitySorcery.Effects
                     material.SetFloat(VisibleOutlineId, VisibleOutline);
                     material.SetFloat(HiddenOutlineId, HiddenOutline);
                     material.SetFloat(OutlineBackingId, OutlineBacking);
+                    material.SetFloat(HiddenJitterPixelsId, HiddenJitterPixels);
+                    material.SetFloat(HiddenPulseAmountId, HiddenPulseAmount);
+                    material.SetFloat(HiddenTremorHzId, HiddenTremorHz);
+                    material.SetFloat(HiddenBlurMixId, HiddenBlurMix);
                 }
-                log.LogInfo("[ClairvoyanceDepth] Style revision 4 loaded; rune-colored outline with hidden depth fade available.");
+                log.LogInfo("[ClairvoyanceDepth] Style revision 5 loaded; rune-colored outline, hidden feather, tremor and pulse available.");
             }
             catch (Exception e) { log.LogWarning("[ClairvoyanceDepth] Bundle unavailable: " + e.Message); }
             return friendly && hostile;
@@ -123,8 +133,9 @@ namespace ReddeqsUtilitySorcery.Effects
             float fade = Mathf.Clamp01(strength);
             // Independent materials avoid queued draw calls sharing a mutable
             // faction color. Update only once per camera/frame.
-            Configure(friendly, fade, showClassification);
-            Configure(hostile, fade, showClassification);
+            float styleTime = Time.unscaledTime;
+            Configure(friendly, fade, showClassification, styleTime);
+            Configure(hostile, fade, showClassification, styleTime);
             // Separate color+depth target: only the closest creature fragment
             // at each pixel is stored. No writes to scene depth or native materials.
             buffer.GetTemporaryRT(MaskId, current.pixelWidth, current.pixelHeight, 24,
@@ -133,11 +144,12 @@ namespace ReddeqsUtilitySorcery.Effects
             buffer.ClearRenderTarget(true, true, Color.clear);
         }
 
-        private static void Configure(Material material, float fade, bool showClassification)
+        private static void Configure(Material material, float fade, bool showClassification, float styleTime)
         {
             material.SetFloat(AlphaId, fade * .65f);
             material.SetFloat(EffectStrengthId, fade);
             material.SetFloat(ShowClassificationId, showClassification ? 1f : 0f);
+            material.SetFloat(StyleTimeId, styleTime);
         }
 
         internal void Draw(CommandBuffer buffer, Renderer renderer, int submesh, bool enemy)

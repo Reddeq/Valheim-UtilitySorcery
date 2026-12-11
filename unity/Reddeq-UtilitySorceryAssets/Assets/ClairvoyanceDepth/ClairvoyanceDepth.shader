@@ -4,7 +4,7 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
     {
         _MainTex ("Creature classification mask", 2D) = "white" {}
         _DiagnosticAlpha ("Diagnostic opacity", Range(0,1)) = 0.65
-        [HideInInspector] _StyleRevision ("Style revision", Float) = 4
+        [HideInInspector] _StyleRevision ("Style revision", Float) = 5
         _ShowClassification ("Cyan/magenta diagnostic", Float) = 0
         _FactionTint ("Faction tint", Color) = (0.73,0.34,0.34,1)
         _EffectStrength ("Effect strength", Range(0,1)) = 1
@@ -15,6 +15,11 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
         _VisibleOutline ("Visible outline opacity", Range(0,1)) = 0.58
         _HiddenOutline ("Hidden outline opacity", Range(0,1)) = 0.78
         _OutlineBacking ("Outer dark contrast opacity", Range(0,1)) = 0.5
+        _HiddenJitterPixels ("Hidden jitter amplitude in pixels", Float) = 0.85
+        _HiddenPulseAmount ("Hidden pulse amount", Range(0,1)) = 0.08
+        _HiddenTremorHz ("Hidden tremor frequency", Float) = 1.8
+        _HiddenBlurMix ("Hidden wide feather blend", Range(0,1)) = 0.35
+        _StyleTime ("Unscaled style time", Float) = 0
     }
     SubShader
     {
@@ -106,6 +111,7 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
             Cull Off
             Blend SrcAlpha OneMinusSrcAlpha
             CGPROGRAM
+            #pragma target 3.0
             #pragma vertex vert_img
             #pragma fragment frag
             #include "UnityCG.cginc"
@@ -114,6 +120,7 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
             float _ShowClassification, _HiddenFeatherPixels, _EffectStrength;
             float4 _RuneTint;
             float _VisibleOutline, _HiddenOutline, _OutlineBacking;
+            float _HiddenJitterPixels, _HiddenPulseAmount, _HiddenTremorHz, _HiddenBlurMix, _StyleTime;
 
             float Covered(float4 mask) { return step(0.10, mask.a); }
             float IsHidden(float4 mask) { return step(0.5, mask.a); }
@@ -136,6 +143,49 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
                 float depth = saturate(HiddenAlpha(mask) / max(0.0001, 0.12 * fade));
                 return fade * lerp(_VisibleOutline, _HiddenOutline * sqrt(depth), IsHidden(mask));
             }
+            // Slowly drifting field plus brief coherent kicks. Time is supplied
+            // by the local controller. No per-pixel random flashing.
+            float2 HiddenTremor(float2 uv)
+            {
+                float phase = _StyleTime * _HiddenTremorHz * 6.2831853;
+                float2 q = uv * float2(31.0, 39.0);
+                float kick = pow(saturate(sin(phase * 0.73 + q.y * 0.19)), 8.0);
+                float2 wave = float2(sin(q.y + phase + sin(q.x * 0.4)),
+                    cos(q.x * 0.75 - phase * 0.63 + q.y * 0.25));
+                return clamp(wave * 0.60 + float2(kick * 0.40, -kick * 0.25), -1.0, 1.0)
+                    * _HiddenJitterPixels;
+            }
+
+            float HiddenPulse(float2 uv)
+            {
+                return 1.0 + _HiddenPulseAmount * sin(_StyleTime * 2.1 + uv.x * 17.0 + uv.y * 13.0);
+            }
+
+            // Decode point-sampled classes first, then interpolate only actual
+            // coverage and premultiplied color. This avoids inventing visible
+            // or hidden pixels by interpolating the encoded alpha class IDs.
+            float3 ShiftWeights(float pixels)
+            {
+                float shift = clamp(pixels / 2.0, -0.45, 0.45);
+                return float3(0.25 - shift * 0.5, 0.5, 0.25 + shift * 0.5);
+            }
+
+            float4 HiddenWideFeather(float2 uv, float4 center, float2 texel, float2 jitter)
+            {
+                float3 wx = ShiftWeights(jitter.x);
+                float3 wy = ShiftWeights(jitter.y);
+                float2 d = texel * 2.0;
+                return HiddenPremult(center) * wx.y * wy.y
+                    + HiddenPremult(tex2D(_MainTex, uv + float2(-d.x,0))) * wx.x * wy.y
+                    + HiddenPremult(tex2D(_MainTex, uv + float2(d.x,0))) * wx.z * wy.y
+                    + HiddenPremult(tex2D(_MainTex, uv + float2(0,-d.y))) * wx.y * wy.x
+                    + HiddenPremult(tex2D(_MainTex, uv + float2(0,d.y))) * wx.y * wy.z
+                    + HiddenPremult(tex2D(_MainTex, uv - d)) * wx.x * wy.x
+                    + HiddenPremult(tex2D(_MainTex, uv + d)) * wx.z * wy.z
+                    + HiddenPremult(tex2D(_MainTex, uv + float2(-d.x,d.y))) * wx.x * wy.z
+                    + HiddenPremult(tex2D(_MainTex, uv + float2(d.x,-d.y))) * wx.z * wy.x;
+            }
+
             fixed4 frag(v2f_img i) : SV_Target
             {
                 float4 center = tex2D(_MainTex, i.uv);
@@ -153,15 +203,28 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
                     + Covered(f)+Covered(g)+Covered(h)+Covered(j)) / 12.0;
 
                 float4 fill;
+                float pulse = 1.0;
+                float ghostMotion = 0.0;
                 if (Covered(center) > 0.5 && IsHidden(center) < 0.5)
                     fill = float4(center.rgb, max(0.0, center.a - (32.0/255.0)));
                 else
                 {
-                    // Preserve the stage 2B hidden-only premultiplied feather.
                     float4 sum = HiddenPremult(center) * 4.0
                         + (HiddenPremult(a)+HiddenPremult(b)+HiddenPremult(c)+HiddenPremult(e))*2.0
                         + HiddenPremult(f)+HiddenPremult(g)+HiddenPremult(h)+HiddenPremult(j);
-                    fill = float4(sum.rgb / max(sum.a, 0.00001), sum.a / 16.0);
+                    float4 narrow = sum / 16.0;
+                    // Extra samples only near hidden fragments, never over a
+                    // visible body or across the full empty screen.
+                    if (sum.a > 0.00001)
+                    {
+                        float2 jitter = HiddenTremor(i.uv);
+                        float4 wide = HiddenWideFeather(i.uv, center, abs(_MainTex_TexelSize.xy), jitter);
+                        float4 mixed = lerp(narrow, wide, _HiddenBlurMix);
+                        pulse = HiddenPulse(i.uv);
+                        ghostMotion = clamp((wide.a - narrow.a) / max(0.01, narrow.a + wide.a), -1.0, 1.0);
+                        fill = float4(mixed.rgb / max(mixed.a, 0.00001), saturate(mixed.a * pulse));
+                    }
+                    else fill = 0.0;
                 }
 
                 float edgeAlpha;
@@ -172,6 +235,12 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
                     // A one-pixel gold inner stroke works on both bright and dark
                     // scenes while preserving faction color in the silhouette.
                     edgeAlpha = saturate((1.0-neighbors)*2.5) * EdgeSignal(center);
+                    // The stable gold core stays on the true silhouette.
+                    // Hidden edges gently flutter in strength with the
+                    // moving feather, without redrawing a displaced body.
+                    if (IsHidden(center) > 0.5)
+                        edgeAlpha *= pulse * (1.0 + 0.22 * ghostMotion);
+                    edgeAlpha = saturate(edgeAlpha);
                     edgeColor = _RuneTint.rgb;
                 }
                 else
@@ -181,6 +250,7 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
                     float nearby = max(max(max(EdgeSignal(a),EdgeSignal(b)),max(EdgeSignal(c),EdgeSignal(e))),
                         max(max(EdgeSignal(f),EdgeSignal(g)),max(EdgeSignal(h),EdgeSignal(j))));
                     edgeAlpha = saturate(neighbors*2.0) * nearby * _OutlineBacking;
+                    // Dark contrast backing remains stable in bright scenes.
                     edgeColor = _RuneTint.rgb * 0.12;
                 }
                 // Composite fill and edge once as straight alpha; never sum
