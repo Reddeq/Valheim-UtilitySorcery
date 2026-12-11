@@ -46,7 +46,9 @@ Pull enemies towards you and stagger them.
 
 ##### Quick Throw
 
-Hold the Telekinesis key to suspend an item from your designated inventory slot above your left shoulder. Aim and release to throw it with targeting assistance.
+![Quick Throw](https://raw.githubusercontent.com/Reddeq/Valheim-UtilitySorcery/main/docs/media/quick_throw.gif)
+
+Hold the Telekinesis key to prepare an item from the marked inventory slot for throwing. Release the key to throw it. When throwing a weapon, the damage dealt depends on its stats.
 
 ##### Suspension
 
