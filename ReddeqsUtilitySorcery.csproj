@@ -44,6 +44,7 @@
       <Private>false</Private>
     </Reference>
     <EmbeddedResource Include="assets/vfx/surfaceglow" LogicalName="ReddeqsUtilitySorcery.Assets.surfaceglow" />
+    <EmbeddedResource Include="assets/vfx/clairvoyance_depth" LogicalName="ReddeqsUtilitySorcery.Assets.clairvoyance_depth" Condition="Exists('assets/vfx/clairvoyance_depth')" />
     <EmbeddedResource Include="assets/vfx/anomalypressure" LogicalName="ReddeqsUtilitySorcery.Assets.anomalypressure" Condition="Exists('assets/vfx/anomalypressure')" />
     <!-- Built in the bundled Unity project with tools/BuildTranceFog.ps1.
          Missing bundle is safe: animated normal text remains readable. -->

@@ -39,7 +39,8 @@ namespace ReddeqsUtilitySorcery.Effects
         private string resourceSample = "";
         private int cataloguedPieces, nearbyCataloguedPieces, directPickables, extraPickables;
         private ManualLogSource log;
-        private ConfigEntry<bool> debugLogging;
+        private ConfigEntry<bool> debugLogging, depthDiagnosticEnabled;
+        private ClairvoyanceDepthDiagnostic depthDiagnostic;
         private bool collectDiagnostics;
         private SorceryPersistence persistence;
         private int categoryMask = ClairvoyanceCategories.Default;
@@ -98,6 +99,9 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             log = logger; persistence = state; persistence.Changed += OnProgressionChanged;
             debugLogging = ConfigBindings.DebugLogging(config);
+            depthDiagnosticEnabled = config.Bind(SorceryConfigSections.Debug, "ClairvoyanceDepthDiagnostic", true,
+                "Stage 1: cyan visible pixels, magenta occluded pixels. Requires the clairvoyance_depth shader bundle.");
+            depthDiagnostic = new ClairvoyanceDepthDiagnostic(log);
             creatureEnabled = new TuningValue<bool>(true);
             resourceEnabled = new TuningValue<bool>(true);
             creatureRadius = new TuningValue<float>(30f);
@@ -279,6 +283,7 @@ namespace ReddeqsUtilitySorcery.Effects
         }
         private void Detach()
         {
+            depthDiagnostic?.Detach();
             if (camera && silhouettes != null) camera.RemoveCommandBuffer(CameraEvent.AfterImageEffects, silhouettes);
             silhouettes?.Release(); silhouettes = null; camera = null;
         }
@@ -523,6 +528,14 @@ namespace ReddeqsUtilitySorcery.Effects
             try
             {
                 var strength = Mathf.SmoothStep(0f, 1f, blend);
+                if (depthDiagnosticEnabled.Value && creatureEnabled.Value && creatureOpacity.Value > 0f && depthDiagnostic.Available())
+                {
+                    depthDiagnostic.Attach(current);
+                    if (creatures.Count != 0 && current.pixelWidth > 0 && current.pixelHeight > 0)
+                        RenderDepthDiagnostic(current, strength);
+                    return;
+                }
+                depthDiagnostic.Detach();
                 float visibleOpacity = strength * CreatureHighlightOpacity(creatureOpacity.Value, false);
                 friendly.color = WithAlpha(CreatureHighlightTint(PerceptionCategory.Friendly, false), visibleOpacity);
                 hostile.color = WithAlpha(CreatureHighlightTint(PerceptionCategory.Hostile, false), visibleOpacity);
@@ -583,6 +596,37 @@ namespace ReddeqsUtilitySorcery.Effects
                 }
             }
             catch (Exception e) { Fail(e); }
+        }
+
+        private void RenderDepthDiagnostic(Camera current, float strength)
+        {
+            depthDiagnostic.Begin(silhouettes, current, strength);
+            int draws = 0;
+            var position = owner.transform.position;
+            foreach (var pair in creatures)
+            {
+                if (!CreatureEligible(pair.Key, owner) || !InRange(position, pair.Key.transform.position, creatureRadius.Value)) continue;
+                if (!ClairvoyanceCategories.Includes(categoryMask, pair.Value.Enemy ? PerceptionCategory.Hostile : PerceptionCategory.Friendly)) continue;
+                foreach (var renderer in pair.Value.Renderers)
+                {
+                    if (!Renderable(renderer) || (current.cullingMask & (1 << renderer.gameObject.layer)) == 0
+                        || !OwnsRenderer(pair.Key.transform, renderer.transform)) continue;
+                    var mesh = SourceMesh(renderer);
+                    if (!mesh) continue;
+                    for (int i = 0; i < mesh.subMeshCount; i++)
+                    {
+                        depthDiagnostic.Draw(silhouettes, renderer, i);
+                        draws++;
+                    }
+                }
+            }
+            depthDiagnostic.End(silhouettes);
+            if (collectDiagnostics && Time.unscaledTime >= nextCreatureReport)
+            {
+                nextCreatureReport = Time.unscaledTime + 10f;
+                log.LogDebug("[ClairvoyanceDepth] mode=pixel; camera=" + current.name + "; depth=" + current.depthTextureMode
+                    + "; selected=" + creatures.Count + "; draws=" + draws + "; mask=" + current.pixelWidth + "x" + current.pixelHeight);
+            }
         }
 
         private MeshRenderer RentHalo(PerceptionCategory category)
@@ -704,6 +748,7 @@ namespace ReddeqsUtilitySorcery.Effects
         }
         private void ReleaseAssets()
         {
+            depthDiagnostic?.Dispose();
             if (haloRoot) Destroy(haloRoot.gameObject);
             haloRoot = null; haloPool.Clear();
             foreach (var material in haloMaterials.Values) if (material) Destroy(material);

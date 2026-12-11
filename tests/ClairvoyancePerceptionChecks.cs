@@ -6,6 +6,12 @@ internal static class ClairvoyancePerceptionChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        check(ClairvoyanceDepthDiagnostic.RequestDepth(UnityEngine.DepthTextureMode.None) == UnityEngine.DepthTextureMode.Depth
+            && ClairvoyanceDepthDiagnostic.RequestDepth(UnityEngine.DepthTextureMode.MotionVectors)
+                == (UnityEngine.DepthTextureMode.MotionVectors | UnityEngine.DepthTextureMode.Depth)
+            && ClairvoyanceDepthDiagnostic.RequestDepth(UnityEngine.DepthTextureMode.Depth)
+                == UnityEngine.DepthTextureMode.Depth,
+            "depth diagnostic requests scene depth without removing other camera flags");
         check(AbilityBalance.AfterimageDuration == 10f && AbilityBalance.AfterimageFadeDuration == 2f
             && ClairvoyancePerception.AfterimageBlend(1f,10f)==1f
             && ClairvoyancePerception.AfterimageBlend(1f,2f)==1f
