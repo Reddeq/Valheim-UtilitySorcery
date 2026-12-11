@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 
 namespace ReddeqsUtilitySorcery.Effects
 {
-    // Pixel-accurate world occlusion plus the stage 2D animated spectral treatment.
+    // Pixel-accurate world occlusion plus the stage 2E drifting hidden spectral artwork.
     // The original final-camera overlay remains the fallback until the new
     // Windows shader bundle is built and embedded.
     internal sealed class ClairvoyanceDepthDiagnostic : IDisposable
@@ -16,8 +16,13 @@ namespace ReddeqsUtilitySorcery.Effects
         private const string ShaderAsset = "Assets/ClairvoyanceDepth/ClairvoyanceDepth.shader";
         private static readonly int MaskId = Shader.PropertyToID("_UtilitySorceryClairvoyanceDepthMask");
         private static readonly int AlphaId = Shader.PropertyToID("_DiagnosticAlpha");
-        internal const int StyleRevision = 5;
-        internal const float HiddenJitterPixels = .85f, HiddenPulseAmount = .08f, HiddenTremorHz = 1.8f, HiddenBlurMix = .35f;
+        internal const int StyleRevision = 6;
+        internal const int HiddenStylePass = 1, CompositePass = 2;
+        private static readonly int HiddenStyleId = Shader.PropertyToID("_UtilitySorceryClairvoyanceHiddenStyle");
+        private bool classificationFrame;
+        private int maskWidth, maskHeight;
+        internal const float HiddenJitterPixels = 5f, HiddenPulseAmount = .16f, HiddenTremorHz = 1.1f, HiddenBlurMix = .48f, HiddenOutlineBlurPixels = 1.65f;
+        private static readonly int HiddenOutlineBlurPixelsId = Shader.PropertyToID("_HiddenOutlineBlurPixels");
         private static readonly int HiddenJitterPixelsId = Shader.PropertyToID("_HiddenJitterPixels");
         private static readonly int HiddenPulseAmountId = Shader.PropertyToID("_HiddenPulseAmount");
         private static readonly int HiddenTremorHzId = Shader.PropertyToID("_HiddenTremorHz");
@@ -63,7 +68,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 stream.CopyTo(bytes);
                 bundle = AssetBundle.LoadFromMemory(bytes.ToArray());
                 var shader = bundle ? bundle.LoadAsset<Shader>(ShaderAsset) : null;
-                if (!shader || !shader.isSupported || shader.passCount < 2)
+                if (!shader || !shader.isSupported || shader.passCount < 3)
                 {
                     log.LogWarning("[ClairvoyanceDepth] Unsupported or incomplete shader; using previous silhouettes.");
                     return false;
@@ -72,7 +77,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 if (!candidate.HasProperty(RevisionId) || candidate.GetFloat(RevisionId) != StyleRevision)
                 {
                     UnityEngine.Object.Destroy(candidate);
-                    log.LogWarning("[ClairvoyanceDepth] Stale bundle (expected style revision 5); rebuild with BuildClairvoyanceDepth.ps1 and rebuild DLL. Using previous silhouettes.");
+                    log.LogWarning("[ClairvoyanceDepth] Stale bundle (expected style revision 6); rebuild with BuildClairvoyanceDepth.ps1 and rebuild DLL. Using previous silhouettes.");
                     return false;
                 }
                 friendly = candidate;
@@ -92,8 +97,9 @@ namespace ReddeqsUtilitySorcery.Effects
                     material.SetFloat(HiddenPulseAmountId, HiddenPulseAmount);
                     material.SetFloat(HiddenTremorHzId, HiddenTremorHz);
                     material.SetFloat(HiddenBlurMixId, HiddenBlurMix);
+                    material.SetFloat(HiddenOutlineBlurPixelsId, HiddenOutlineBlurPixels);
                 }
-                log.LogInfo("[ClairvoyanceDepth] Style revision 5 loaded; rune-colored outline, hidden feather, tremor and pulse available.");
+                log.LogInfo("[ClairvoyanceDepth] Style revision 6 loaded; flowing hidden outline with soft spectral distortion available.");
             }
             catch (Exception e) { log.LogWarning("[ClairvoyanceDepth] Bundle unavailable: " + e.Message); }
             return friendly && hostile;
@@ -131,6 +137,8 @@ namespace ReddeqsUtilitySorcery.Effects
         internal void Begin(CommandBuffer buffer, Camera current, float strength, bool showClassification)
         {
             float fade = Mathf.Clamp01(strength);
+            classificationFrame = showClassification;
+            maskWidth = current.pixelWidth; maskHeight = current.pixelHeight;
             // Independent materials avoid queued draw calls sharing a mutable
             // faction color. Update only once per camera/frame.
             float styleTime = Time.unscaledTime;
@@ -157,7 +165,17 @@ namespace ReddeqsUtilitySorcery.Effects
 
         internal void End(CommandBuffer buffer)
         {
-            buffer.Blit(new RenderTargetIdentifier(MaskId), BuiltinRenderTextureType.CameraTarget, friendly, 1);
+            if (!classificationFrame)
+            {
+                // Resolve the categorical point mask to ordinary premultiplied
+                // RGBA before allowing any bilinear distortion or blur.
+                buffer.GetTemporaryRT(HiddenStyleId, maskWidth, maskHeight, 0,
+                    FilterMode.Bilinear, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 1);
+                buffer.Blit(new RenderTargetIdentifier(MaskId), new RenderTargetIdentifier(HiddenStyleId), friendly, HiddenStylePass);
+                buffer.SetGlobalTexture(HiddenStyleId, new RenderTargetIdentifier(HiddenStyleId));
+            }
+            buffer.Blit(new RenderTargetIdentifier(MaskId), BuiltinRenderTextureType.CameraTarget, friendly, CompositePass);
+            if (!classificationFrame) buffer.ReleaseTemporaryRT(HiddenStyleId);
             buffer.ReleaseTemporaryRT(MaskId);
         }
 

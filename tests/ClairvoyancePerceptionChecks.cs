@@ -15,15 +15,18 @@ internal static class ClairvoyancePerceptionChecks
             "depth diagnostic requests scene depth without removing other camera flags");
         var depthFriendly = ClairvoyanceDepthDiagnostic.FactionTint(false);
         var depthHostile = ClairvoyanceDepthDiagnostic.FactionTint(true);
-        check(ClairvoyanceDepthDiagnostic.StyleRevision == 5
+        check(ClairvoyanceDepthDiagnostic.StyleRevision == 6
             && depthFriendly.g > depthFriendly.r && depthHostile.r > depthHostile.g
             && depthFriendly.a == 1f && depthHostile.a == 1f,
-            "stage 2D bundle revision and faction palette");
-        check(ClairvoyanceDepthDiagnostic.HiddenJitterPixels > 0f && ClairvoyanceDepthDiagnostic.HiddenJitterPixels < 1f
-            && ClairvoyanceDepthDiagnostic.HiddenPulseAmount > 0f && ClairvoyanceDepthDiagnostic.HiddenPulseAmount <= .1f
-            && ClairvoyanceDepthDiagnostic.HiddenTremorHz > .5f && ClairvoyanceDepthDiagnostic.HiddenTremorHz < 4f
-            && ClairvoyanceDepthDiagnostic.HiddenBlurMix > 0f && ClairvoyanceDepthDiagnostic.HiddenBlurMix < .5f,
-            "stage 2D limits hidden tremor, pulse and secondary feather to preserve silhouette legibility");
+            "stage 2E bundle revision and faction palette");
+        check(ClairvoyanceDepthDiagnostic.HiddenJitterPixels >= 4f && ClairvoyanceDepthDiagnostic.HiddenJitterPixels <= 6f
+            && ClairvoyanceDepthDiagnostic.HiddenPulseAmount > .1f && ClairvoyanceDepthDiagnostic.HiddenPulseAmount <= .2f
+            && ClairvoyanceDepthDiagnostic.HiddenTremorHz > .5f && ClairvoyanceDepthDiagnostic.HiddenTremorHz < 2f
+            && ClairvoyanceDepthDiagnostic.HiddenBlurMix > .3f && ClairvoyanceDepthDiagnostic.HiddenBlurMix < .65f
+            && ClairvoyanceDepthDiagnostic.HiddenOutlineBlurPixels >= 1f && ClairvoyanceDepthDiagnostic.HiddenOutlineBlurPixels <= 2.5f,
+            "stage 2E uses visible bounded distortion and soft outline blur");
+        check(ClairvoyanceDepthDiagnostic.HiddenStylePass == 1 && ClairvoyanceDepthDiagnostic.CompositePass == 2,
+            "stage 2E resolves hidden artwork before the warped final composite");
         var outline = ClairvoyanceDepthDiagnostic.OutlineTint;
         check(outline == ClairvoyanceAbility.RuneTint
             && Math.Abs(outline.r - 1f) < .0001f

@@ -1,7 +1,7 @@
-# Clairvoyance depth — stage 2D
+# Clairvoyance depth — stage 2E
 
-Stage one pixel classification was verified in Valheim. Revision 5 keeps the
-same depth comparison and composite path. By default it renders a low-alpha
+Stage one pixel classification was verified in Valheim. Revision 6 keeps the
+same depth comparison and final camera event. By default it renders a low-alpha
 faction rim on exposed geometry and a muted translucent silhouette on hidden
 geometry. Stage 2B attenuates hidden fragments by the eye-space gap behind
 scene geometry (3.5 m half-distance above a 28% floor), and applies a small
@@ -11,12 +11,14 @@ outline using the same ClairvoyanceAbility.RuneTint (RGB 255,210,120 / #FFD278)
 as the rune, with a dark outside keyline for bright environments. The hidden
 outline fades with depth and friendly fill shifts toward cool teal. The edge
 uses silhouette coverage, not the visible/hidden classification boundary.
-Stage 2D adds a secondary 2 px hidden-only feather, blended at 35%, with
-subpixel tremor (up to 0.85 px kernel bias), short smooth kicks and an 8%
-slow opacity pulse. The gold core and dark backing stay attached to the true
-silhouette; the hidden core gently varies in intensity. Visible fragments
-retain their existing treatment. Point-sampled class IDs are decoded before
-weighted color filtering. No scene image blur or per-pixel random flashing.
+Stage 2E replaces the barely visible fill jitter with a drifting hidden-only
+artwork layer. Resolve the hidden fill, gold outline and dark backing against
+the original union coverage into a premultiplied RGBA target, then warp that
+layer by up to 5 px at 1080p with smoothly moving waves and brief kicks. Blend
+a 1.65 px soft filter at 48% and pulse opacity by 16%. The visible portion
+stays stationary and blocks warped hidden artwork. The encoded classification
+mask stays point-filtered; only resolved artwork is bilinear-filtered.
+No whole-scene blur, camera shake or random flashing.
 Cyan/magenta remains available for debugging and bypasses the entire style.
 The former whole-creature raycast treatment remains a fallback for missing or
 stale bundles.
@@ -39,9 +41,9 @@ the old visual remains and the log explicitly reports the fallback.
 
 ## Test in Valheim
 
-Rebuild the bundle after pulling stage 2D; older revisions are rejected.
+Rebuild the bundle after pulling stage 2E; older revisions are rejected.
 With [Debug] ClairvoyanceDepthShowClassification = false (default), enable
-clairvoyance. Look for [ClairvoyanceDepth] Style revision 5 loaded and the
+clairvoyance. Look for [ClairvoyanceDepth] Style revision 6 loaded and the
 camera/depth log. The exposed body should keep its native texture with a faint
 rim; behind a wall the silhouette should be muted and translucent.
 Set ClairvoyanceDepthShowClassification = true to repeat the depth test.
@@ -58,13 +60,15 @@ The previous ClairvoyanceDepthDiagnostic key is retired.
 Test hidden creatures at different gaps behind the same wall, and confirm a
 partially exposed creature keeps a sharp native visible portion. The depth gap
 is measured from the first opaque scene surface; it is not wall thickness.
-The narrow feather can extend about one pixel beyond the creature boundary.
+The distorted hidden artwork can extend several pixels beyond the original
+creature boundary; test that it still tracks the creature and does not cover
+its exposed pixels.
 Check crowded silhouettes for color bleeding and FPS at native resolution.
 Test friendly targets against dense foliage, hostile targets in Ashlands,
 and both against fog/snow. Gold must follow the body edge, without drawing
 a gold stripe along the wall occlusion boundary. Check motion at rest and
-while moving the camera: hidden silhouettes should gently flutter without
-flickering or losing their readable gold shape. Exposed parts stay stable.
+while moving the camera: hidden gold edges should visibly drift, bend and soften without
+flickering or losing their readable shape. Exposed parts stay stable.
 
 ## Implementation
 
@@ -72,9 +76,11 @@ Request camera DepthTextureMode.Depth without discarding existing flags.
 Retain the known working AfterImageEffects command buffer. Render native
 animated creature geometry once into a private color/depth target, sample
 _CameraDepthTexture and compare linear eye depths with a small tolerance.
-Nearest creature fragment wins in the private depth buffer; composite the mask
-once into CameraTarget. The original scene depth and creature materials are
+Nearest creature fragment wins in the private depth buffer. Resolve hidden
+art into a second temporary color target (no depth), then composite once into
+CameraTarget. Diagnostic mode skips the extra target. The original scene depth and creature materials are
 never written. Transparent geometry may not be present in the scene depth.
 The first in-game test must validate UV orientation and temporal projection
 alignment in Valheim's actual camera. CPU tests check flag preservation and style parameter bounds;
-they cannot verify GPU pixels. Stage 2D requires a fresh in-game check.
+they cannot verify GPU pixels. Stage 2E requires a fresh in-game check, including texture alignment on both
+D3D11/Vulkan and GPU cost at native resolution.
