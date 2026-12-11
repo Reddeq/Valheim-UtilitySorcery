@@ -14,10 +14,14 @@ internal static class ClairvoyancePerceptionChecks
             "depth diagnostic requests scene depth without removing other camera flags");
         var depthFriendly = ClairvoyanceDepthDiagnostic.FactionTint(false);
         var depthHostile = ClairvoyanceDepthDiagnostic.FactionTint(true);
-        check(ClairvoyanceDepthDiagnostic.StyleRevision == 2
+        check(ClairvoyanceDepthDiagnostic.StyleRevision == 3
             && depthFriendly.g > depthFriendly.r && depthHostile.r > depthHostile.g
             && depthFriendly.a == 1f && depthHostile.a == 1f,
-            "stage 2A bundle revision and faction palette");
+            "stage 2B bundle revision and faction palette");
+        check(ClairvoyanceDepthDiagnostic.HiddenDepthHalfDistance == 3.5f
+            && ClairvoyanceDepthDiagnostic.HiddenDepthFloor > 0f && ClairvoyanceDepthDiagnostic.HiddenDepthFloor < .4f
+            && ClairvoyanceDepthDiagnostic.HiddenFeatherPixels > 0f && ClairvoyanceDepthDiagnostic.HiddenFeatherPixels <= 2f,
+            "hidden treatment retains distant signal with a small bounded screen-space feather");
         check(AbilityBalance.AfterimageDuration == 10f && AbilityBalance.AfterimageFadeDuration == 2f
             && ClairvoyancePerception.AfterimageBlend(1f,10f)==1f
             && ClairvoyancePerception.AfterimageBlend(1f,2f)==1f

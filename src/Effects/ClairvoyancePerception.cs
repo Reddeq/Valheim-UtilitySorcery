@@ -624,7 +624,7 @@ namespace ReddeqsUtilitySorcery.Effects
             if (collectDiagnostics && Time.unscaledTime >= nextCreatureReport)
             {
                 nextCreatureReport = Time.unscaledTime + 10f;
-                log.LogDebug("[ClairvoyanceDepth] mode=" + (showClassification ? "classification" : "style2A") + "; camera=" + current.name + "; depth=" + current.depthTextureMode
+                log.LogDebug("[ClairvoyanceDepth] mode=" + (showClassification ? "classification" : "style2B") + "; camera=" + current.name + "; depth=" + current.depthTextureMode
                     + "; selected=" + creatures.Count + "; draws=" + draws + "; mask=" + current.pixelWidth + "x" + current.pixelHeight);
             }
         }

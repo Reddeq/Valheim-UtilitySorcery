@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 
 namespace ReddeqsUtilitySorcery.Effects
 {
-    // Pixel-accurate world occlusion plus the stage 2A faction-tinted treatment.
+    // Pixel-accurate world occlusion plus the stage 2B depth-faded faction treatment.
     // The original final-camera overlay remains the fallback until the new
     // Windows shader bundle is built and embedded.
     internal sealed class ClairvoyanceDepthDiagnostic : IDisposable
@@ -15,7 +15,11 @@ namespace ReddeqsUtilitySorcery.Effects
         private const string ShaderAsset = "Assets/ClairvoyanceDepth/ClairvoyanceDepth.shader";
         private static readonly int MaskId = Shader.PropertyToID("_UtilitySorceryClairvoyanceDepthMask");
         private static readonly int AlphaId = Shader.PropertyToID("_DiagnosticAlpha");
-        internal const int StyleRevision = 2;
+        internal const int StyleRevision = 3;
+        internal const float HiddenDepthHalfDistance = 3.5f, HiddenDepthFloor = .28f, HiddenFeatherPixels = 1.25f;
+        private static readonly int HiddenDepthHalfDistanceId = Shader.PropertyToID("_HiddenDepthHalfDistance");
+        private static readonly int HiddenDepthFloorId = Shader.PropertyToID("_HiddenDepthFloor");
+        private static readonly int HiddenFeatherPixelsId = Shader.PropertyToID("_HiddenFeatherPixels");
         private static readonly int RevisionId = Shader.PropertyToID("_StyleRevision");
         private static readonly int ShowClassificationId = Shader.PropertyToID("_ShowClassification");
         private static readonly int FactionTintId = Shader.PropertyToID("_FactionTint");
@@ -55,14 +59,20 @@ namespace ReddeqsUtilitySorcery.Effects
                 if (!candidate.HasProperty(RevisionId) || candidate.GetFloat(RevisionId) != StyleRevision)
                 {
                     UnityEngine.Object.Destroy(candidate);
-                    log.LogWarning("[ClairvoyanceDepth] Stale stage-1 bundle; rebuild with BuildClairvoyanceDepth.ps1 and rebuild DLL. Using previous silhouettes.");
+                    log.LogWarning("[ClairvoyanceDepth] Stale bundle (expected style revision 3); rebuild with BuildClairvoyanceDepth.ps1 and rebuild DLL. Using previous silhouettes.");
                     return false;
                 }
                 friendly = candidate;
                 hostile = new Material(shader) { name = "Clairvoyance depth hostile" };
                 friendly.SetColor(FactionTintId, FactionTint(false));
                 hostile.SetColor(FactionTintId, FactionTint(true));
-                log.LogInfo("[ClairvoyanceDepth] Style revision 2 loaded; faction rim / hidden silhouette available.");
+                foreach (var material in new[] { friendly, hostile })
+                {
+                    material.SetFloat(HiddenDepthHalfDistanceId, HiddenDepthHalfDistance);
+                    material.SetFloat(HiddenDepthFloorId, HiddenDepthFloor);
+                    material.SetFloat(HiddenFeatherPixelsId, HiddenFeatherPixels);
+                }
+                log.LogInfo("[ClairvoyanceDepth] Style revision 3 loaded; hidden depth fade and soft edges available.");
             }
             catch (Exception e) { log.LogWarning("[ClairvoyanceDepth] Bundle unavailable: " + e.Message); }
             return friendly && hostile;
