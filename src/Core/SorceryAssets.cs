@@ -14,6 +14,8 @@ namespace ReddeqsUtilitySorcery.Core
         public const string QuickThrowPrepare = "quick_throw_prepare";
         public const string QuickThrowLaunch = "quick_throw_launch";
         public const string ShiftCast = "shift_cast";
+        public const string ClairvoyanceActivate = "clairvoyance_activate";
+        public const string ClairvoyanceDeactivate = "clairvoyance_deactivate";
         public const string TranceAmbient = "trance_ambient";
         public const string RunicDeerAmbient = "runic_deer_ambient";
         public const string RunicDeerShift = "runic_deer_shift";
@@ -38,6 +40,8 @@ namespace ReddeqsUtilitySorcery.Core
             public const string Recall = "ReddeqsUtilitySorcery.Assets.recall.wav";
             public const string RecallCatch = "ReddeqsUtilitySorcery.Assets.recall_catch.wav";
             public const string Shift = "ReddeqsUtilitySorcery.Assets.shift.wav";
+            public const string ClairvoyanceActivate = "ReddeqsUtilitySorcery.Assets.clairvoyance_activate.wav";
+            public const string ClairvoyanceDeactivate = "ReddeqsUtilitySorcery.Assets.clairvoyance_deactivate.wav";
             internal const string OffensiveShiftAim = "ReddeqsUtilitySorcery.Assets.offensive_shift_aim.wav";
             public const string TranceAmbient = "ReddeqsUtilitySorcery.Assets.trance_ambient.wav";
             public const string RunicBearAmbient = "ReddeqsUtilitySorcery.Assets.runic_bear_ambient.wav";

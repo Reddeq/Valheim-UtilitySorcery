@@ -1,3 +1,10 @@
+# Clairvoyance transition SFX
+
+- `clairvoyance_activate.wav`: first variation of Magic - Blast or Whoosh by Vrymaa.
+- `clairvoyance_deactivate.wav`: third variation of the same recording.
+- Source: https://freesound.org/people/Vrymaa/sounds/802725/
+- The two user-supplied edits are embedded and played locally on real session transitions; existing whisper audio is unchanged.
+
 # Supplied Telekinesis SFX
 
 The four original recordings remain unchanged in the user's separate SFX source

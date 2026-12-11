@@ -14,7 +14,7 @@ namespace ReddeqsUtilitySorcery.Audio
         private readonly SorceryEffectConfig config;
         private readonly ManualLogSource log;
         private readonly GameObject sounds;
-        private readonly AudioSource feedback, holdSource;
+        private readonly AudioSource feedback, holdSource, clairvoyanceTransition;
         private readonly AudioSource[] actions = new AudioSource[ActionVoices], catches = new AudioSource[CatchVoices];
         private readonly AudioSource[] forceVoices = new AudioSource[4];
         private readonly SfxVoiceBudget forceBudget = new SfxVoiceBudget(4);
@@ -46,7 +46,7 @@ namespace ReddeqsUtilitySorcery.Audio
             // No inherited plugin filters, environmental reverb or shared mixer effects.
             sounds = new GameObject("SorceryAbilityFeedbackAudio");
             sounds.transform.SetParent(owner.transform, false);
-            feedback = CreateSource(); holdSource = CreateSource();
+            feedback = CreateSource(); holdSource = CreateSource(); clairvoyanceTransition = CreateSource();
             holdSource.loop = true;
             for (var i = 0; i < actions.Length; i++) actions[i] = CreateSource();
             for (var i = 0; i < catches.Length; i++) catches[i] = CreateSource();
@@ -97,6 +97,10 @@ namespace ReddeqsUtilitySorcery.Audio
                         else if (Time.unscaledTime >= nextError)
                         { nextError = Time.unscaledTime + 0.4f; PlayFeedback(SorceryAudioIds.AbilityError); }
                         break;
+                    case SfxCommand.ClairvoyanceActivate:
+                    case SfxCommand.ClairvoyanceDeactivate:
+                        PlayClairvoyanceTransition(message.Player, command == SfxCommand.ClairvoyanceActivate);
+                        break;
                     case SfxCommand.RecallStart: StartRecall(message); break;
                     case SfxCommand.RecallCaught:
                         EndRecall(message.OperationId);
@@ -123,6 +127,20 @@ namespace ReddeqsUtilitySorcery.Audio
             var source = forceVoices[forceBudget.Acquire(Time.unscaledTime, clip.length / pitch)];
             source.Stop(); source.transform.position = message.Position;
             source.clip = clip; source.pitch = pitch; source.volume = volume; source.Play();
+        }
+        // One dedicated local voice: a quick toggle replaces the old transition,
+        // never the whisper loop, error/selection feedback or other abilities.
+        private void PlayClairvoyanceTransition(Player player, bool activating)
+        {
+            ClearSource(clairvoyanceTransition);
+            if (!LocalAlive(player) || config.Volume.Value <= 0) return;
+            var controller = player.GetComponent<ReddeqsUtilitySorcery.Abilities.AbilityController>();
+            if (!controller || !controller.isActiveAndEnabled) return;
+            var clip = registry.Resolve(activating ? SorceryAudioIds.ClairvoyanceActivate : SorceryAudioIds.ClairvoyanceDeactivate);
+            if (!clairvoyanceTransition || !clip) return;
+            clairvoyanceTransition.clip = clip;
+            clairvoyanceTransition.volume = config.Volume.Value;
+            clairvoyanceTransition.Play();
         }
         private void PlayFeedback(string id)
         {
@@ -213,6 +231,11 @@ namespace ReddeqsUtilitySorcery.Audio
             { Reset(); localPlayer = Player.m_localPlayer; return; }
             var alive = LocalAlive(localPlayer);
             if (feedback) feedback.volume = alive ? master : 0;
+            if (clairvoyanceTransition)
+            {
+                if (!alive || (clairvoyanceTransition.clip && !clairvoyanceTransition.isPlaying)) ClearSource(clairvoyanceTransition);
+                else clairvoyanceTransition.volume = master;
+            }
             UpdateVoices(actions, alive ? master*config.ImpulseVolume.Value : 0);
             UpdateVoices(catches, alive ? master*config.RecallCatchVolume.Value : 0);
             UpdateVoices(forceVoices, alive ? master*config.ImpulseVolume.Value : 0);
@@ -283,6 +306,7 @@ namespace ReddeqsUtilitySorcery.Audio
         {
             ClearSource(holdSource); holdGain.Clear(); holdingPlayer = null; heldBody = null; heldView = null; shoulderHold = false;
             ClearSource(feedback);
+            ClearSource(clairvoyanceTransition);
             foreach (var source in actions) ClearSource(source);
             foreach (var source in catches) ClearSource(source);
             foreach (var source in forceVoices) ClearSource(source);

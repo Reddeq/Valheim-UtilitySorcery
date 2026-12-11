@@ -65,6 +65,8 @@ namespace ReddeqsUtilitySorcery.Effects
             audio.RegisterAlias(SorceryAudioIds.QuickThrowPrepare, SorceryAudioIds.TelekinesisLoop);
             // Existing ShiftAudioSystem already owns shift.wav and its spatial multiplayer event.
             audio.Register(SorceryAudioIds.ShiftCast);
+            audio.Register(SorceryAudioIds.ClairvoyanceActivate, SorceryAssets.Audio.ClairvoyanceActivate);
+            audio.Register(SorceryAudioIds.ClairvoyanceDeactivate, SorceryAssets.Audio.ClairvoyanceDeactivate);
             sfx = new AbilitySFXController(audio, config, gameObject, log);
             Current = this;
         }

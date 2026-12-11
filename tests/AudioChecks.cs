@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using ReddeqsUtilitySorcery.Audio;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Effects;
 using UnityEngine;
 
 internal static class AudioChecks
@@ -34,6 +35,7 @@ internal static class AudioChecks
         check(Rejected(MakeWave(bits: 8)), "non-16-bit WAV is rejected");
         check(Rejected(MakeWave(includeData: false)), "WAV without sample data is rejected");
         TelekinesisAssets(check);
+        ClairvoyanceAssetsAndTransitions(check);
         PlayerShiftGain(check);
 
         check(ShiftSoundValidation.Accept(10, 10, new Vector3(0, 0, 0), new Vector3(20, 0, 0), 20),
@@ -64,6 +66,33 @@ internal static class AudioChecks
         var loud = new[] { -1f, 0.25f, 0f, 0.85f };
         ShiftAudioSystem.ApplyPlayerShiftGain(loud);
         check(loud.SequenceEqual(new[] { -1f, 0.25f, 0f, 0.85f }), "hot Shift recordings keep their waveform instead of hard clipping");
+    }
+
+    private static void ClairvoyanceAssetsAndTransitions(Action<bool, string> check)
+    {
+        foreach (var resource in new[] { SorceryAssets.Audio.ClairvoyanceActivate, SorceryAssets.Audio.ClairvoyanceDeactivate })
+        {
+            using var stream = typeof(ModConstants).Assembly.GetManifestResourceStream(resource);
+            check(stream != null, "Clairvoyance transition WAV is embedded: " + resource);
+            if (stream == null) continue;
+            using var bytes = new MemoryStream();
+            stream.CopyTo(bytes);
+            var pcm = WavPcm16.Decode(bytes.ToArray());
+            check(pcm.SampleRate == 44100 && pcm.Channels == 2 && pcm.Samples.Any(sample => Math.Abs(sample) > .001f),
+                "Clairvoyance transition is audible PCM16 stereo 44100 Hz: " + resource);
+        }
+        var state = new AbilitySfxState();
+        var ability = AbilityIds.Clairvoyance;
+        check(state.Receive(AbilityEffectKind.Deactivated, ability, Guid.Empty) == SfxCommand.None, "Inactive Clairvoyance is silent on cleanup");
+        check(state.Receive(AbilityEffectKind.Activated, ability, Guid.Empty) == SfxCommand.ClairvoyanceActivate, "Clairvoyance activation has its own SFX");
+        check(state.Receive(AbilityEffectKind.Activated, ability, Guid.Empty) == SfxCommand.None, "Duplicate activation is silent");
+        check(state.Receive(AbilityEffectKind.Deactivated, ability, Guid.Empty) == SfxCommand.ClairvoyanceDeactivate, "Clairvoyance deactivation has its own SFX");
+        check(state.Receive(AbilityEffectKind.Deactivated, ability, Guid.Empty) == SfxCommand.None, "Duplicate deactivation is silent");
+        check(state.Receive(AbilityEffectKind.Failed, ability, Guid.Empty) == SfxCommand.Feedback, "Failed Clairvoyance cast retains error feedback");
+        check(state.Receive(AbilityEffectKind.Activated, AbilityIds.Telekinesis, Guid.Empty) == SfxCommand.None, "Other abilities do not use Clairvoyance audio");
+        check(state.Receive(AbilityEffectKind.Activated, ability, Guid.Empty) == SfxCommand.ClairvoyanceActivate, "Clairvoyance can reactivate");
+        state.Clear();
+        check(state.Receive(AbilityEffectKind.Deactivated, ability, Guid.Empty) == SfxCommand.None, "Player reset clears Clairvoyance receipt");
     }
 
     private static void TelekinesisAssets(Action<bool,string> check)

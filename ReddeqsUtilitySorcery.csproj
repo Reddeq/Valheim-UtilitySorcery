@@ -67,6 +67,8 @@
     <EmbeddedResource Include="assets/audio/impulse.wav" LogicalName="ReddeqsUtilitySorcery.Assets.impulse.wav" />
     <EmbeddedResource Include="assets/audio/recall.wav" LogicalName="ReddeqsUtilitySorcery.Assets.recall.wav" />
     <EmbeddedResource Include="assets/audio/recall_catch.wav" LogicalName="ReddeqsUtilitySorcery.Assets.recall_catch.wav" />
+    <EmbeddedResource Include="assets/audio/clairvoyance_activate.wav" LogicalName="ReddeqsUtilitySorcery.Assets.clairvoyance_activate.wav" />
+    <EmbeddedResource Include="assets/audio/clairvoyance_deactivate.wav" LogicalName="ReddeqsUtilitySorcery.Assets.clairvoyance_deactivate.wav" />
     <EmbeddedResource Include="assets/audio/shift.wav" LogicalName="ReddeqsUtilitySorcery.Assets.shift.wav" />
     <EmbeddedResource Include="assets/audio/shift_rustle.wav" LogicalName="ReddeqsUtilitySorcery.Assets.shift_rustle.wav" />
     <EmbeddedResource Include="assets/audio/offensive_shift_aim.wav" LogicalName="ReddeqsUtilitySorcery.Assets.offensive_shift_aim.wav" />

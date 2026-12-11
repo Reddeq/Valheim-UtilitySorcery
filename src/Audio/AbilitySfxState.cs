@@ -5,7 +5,7 @@ using ReddeqsUtilitySorcery.Effects;
 
 namespace ReddeqsUtilitySorcery.Audio
 {
-    internal enum SfxCommand { None, Hold, Prepare, Release, Interrupt, Launch, Feedback, RecallStart, RecallCaught, RecallCancel }
+    internal enum SfxCommand { None, Hold, Prepare, Release, Interrupt, Launch, Feedback, RecallStart, RecallCaught, RecallCancel, ClairvoyanceActivate, ClairvoyanceDeactivate }
 
     // Only cosmetic receipts live here. No ability, inventory or resource state is changed.
     internal sealed class AbilitySfxState
@@ -13,10 +13,19 @@ namespace ReddeqsUtilitySorcery.Audio
         private const int ReceiptLimit = 256;
         private readonly Dictionary<Guid, int> receipts = new Dictionary<Guid, int>();
         private readonly Queue<Guid> order = new Queue<Guid>();
+        private bool clairvoyanceActive;
         internal SfxCommand Receive(AbilityEffectKind kind, string ability, Guid operation)
         {
             if (kind == AbilityEffectKind.Failed) return SfxCommand.Feedback;
             if (kind == AbilityEffectKind.Selected) return SfxCommand.Interrupt;
+            if (ability == AbilityIds.Clairvoyance)
+            {
+                if (kind == AbilityEffectKind.Activated && !clairvoyanceActive)
+                { clairvoyanceActive = true; return SfxCommand.ClairvoyanceActivate; }
+                if (kind == AbilityEffectKind.Deactivated && clairvoyanceActive)
+                { clairvoyanceActive = false; return SfxCommand.ClairvoyanceDeactivate; }
+                return SfxCommand.None;
+            }
             if (ability != AbilityIds.Telekinesis) return SfxCommand.None;
             switch (kind)
             {
@@ -69,7 +78,7 @@ namespace ReddeqsUtilitySorcery.Audio
                 default: return null;
             }
         }
-        internal void Clear() { receipts.Clear(); order.Clear(); }
+        internal void Clear() { receipts.Clear(); order.Clear(); clairvoyanceActive = false; }
     }
 
     // Used by the actual source pools, with a fixed upper bound even during rapid bursts.
