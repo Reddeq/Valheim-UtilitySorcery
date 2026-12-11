@@ -85,10 +85,15 @@ internal static class ClairvoyancePerceptionChecks
         check(ClairvoyanceCategories.Opacity(.55f, true) < .25f && ClairvoyanceCategories.Opacity(.55f, false) < .3f,
             "existing installations also receive reduced highlight brightness");
         check(ClairvoyancePerception.CreatureHighlightOpacity(.55f, true) > 0f
-            && ClairvoyancePerception.CreatureHighlightOpacity(.55f, true) < ClairvoyancePerception.CreatureHighlightOpacity(.55f, false)
-            && ClairvoyancePerception.CreatureHighlightOpacity(.55f, false) < .21f
+            && ClairvoyancePerception.CreatureHighlightOpacity(.55f, true) < .3f
+            && ClairvoyancePerception.CreatureHighlightOpacity(.55f, false) < .18f
             && ClairvoyancePerception.CreatureHighlightOpacity(0f, true) == 0f,
-            "hidden creature echoes are faint and visible rim preserves native texture");
+            "diffuse echoes remain translucent and visible tint preserves native texture");
+        check(!ClairvoyancePerception.IsOccluded(false,false,false)
+            && ClairvoyancePerception.IsOccluded(true,false,false)
+            && ClairvoyancePerception.IsOccluded(false,true,false)
+            && ClairvoyancePerception.IsOccluded(false,false,true),
+            "partial cover uses diffuse echo rather than a through-wall mesh silhouette");
         check(ClairvoyancePerception.ExtentAlong(new UnityEngine.Vector3(1f,2f,3f), UnityEngine.Vector3.forward)==3f
             && ClairvoyancePerception.ExtentAlong(new UnityEngine.Vector3(1f,2f,3f), -UnityEngine.Vector3.right)==1f
             && Math.Abs(ClairvoyancePerception.ExtentAlong(new UnityEngine.Vector3(1f,2f,3f),
