@@ -84,3 +84,29 @@ The first in-game test must validate UV orientation and temporal projection
 alignment in Valheim's actual camera. CPU tests check flag preservation and style parameter bounds;
 they cannot verify GPU pixels. Stage 2E requires a fresh in-game check, including texture alignment on both
 D3D11/Vulkan and GPU cost at native resolution.
+
+
+## Spectral sight refinement
+
+The default revision 6 appearance is unchanged; no Unity bundle rebuild is
+needed for the C# refinement. With [Accessibility] ReduceScreenEffects = true,
+hidden distortion uses 1.5 px instead of 5 px, pulse amplitude 4% instead of
+16%, and tremor rate 0.5 Hz instead of 1.1 Hz. Outline color, opacity, blur
+and detection range stay unchanged. Toggle the setting during active sight
+and Afterimage, then restore it to verify the default appearance.
+
+Creature draw preparation uses padded camera frustum bounds, not visibility
+or world occlusion. Check creatures behind walls, at the viewport edges,
+and outside the viewport. With no qualifying submesh, the depth path
+records no temporary texture or fullscreen pass and releases its camera
+depth request where safe. Compare GPU frame time at the same resolution,
+with and without creatures in frame.
+
+A CPU-side spectral render exception discards the incomplete command buffer
+and latches the previous raycast silhouettes for the component lifetime.
+If the fallback also throws, only creature highlighting is disabled;
+resource halos remain available. Restart the mod/game to retry a failed
+render path. The first depth camera attachment is logged at Info; later
+attachments are logged at Debug only when EnableLogging is enabled.
+GPU/driver rendering faults that do not raise a managed exception are not
+automatically detectable by this fallback.

@@ -25,6 +25,19 @@ internal static class ClairvoyancePerceptionChecks
             && ClairvoyanceDepthDiagnostic.HiddenBlurMix > .3f && ClairvoyanceDepthDiagnostic.HiddenBlurMix < .65f
             && ClairvoyanceDepthDiagnostic.HiddenOutlineBlurPixels >= 1f && ClairvoyanceDepthDiagnostic.HiddenOutlineBlurPixels <= 2.5f,
             "stage 2E uses visible bounded distortion and soft outline blur");
+        var normalMotion = ClairvoyanceDepthDiagnostic.MotionStyle(false);
+        var reducedMotion = ClairvoyanceDepthDiagnostic.MotionStyle(true);
+        check(normalMotion.Jitter == ClairvoyanceDepthDiagnostic.HiddenJitterPixels
+            && normalMotion.Pulse == ClairvoyanceDepthDiagnostic.HiddenPulseAmount
+            && normalMotion.Tremor == ClairvoyanceDepthDiagnostic.HiddenTremorHz
+            && reducedMotion.Jitter == 1.5f && reducedMotion.Pulse == .04f && reducedMotion.Tremor == .5f,
+            "accessibility reduces hidden motion without changing the default style");
+        check(ClairvoyancePerception.ShouldRenderDepth(1, 1920, 1080)
+            && !ClairvoyancePerception.ShouldRenderDepth(0, 1920, 1080)
+            && !ClairvoyancePerception.ShouldRenderDepth(1, 0, 1080)
+            && !ClairvoyancePerception.ShouldRenderDepth(1, 1920, 0)
+            && ClairvoyancePerception.CreatureFrustumPadding == 1f,
+            "skip empty or zero-sized spectral passes with conservative frustum padding");
         check(ClairvoyanceDepthDiagnostic.HiddenStylePass == 1 && ClairvoyanceDepthDiagnostic.CompositePass == 2,
             "stage 2E resolves hidden artwork before the warped final composite");
         var outline = ClairvoyanceDepthDiagnostic.OutlineTint;

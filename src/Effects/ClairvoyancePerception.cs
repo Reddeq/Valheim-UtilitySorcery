@@ -39,7 +39,12 @@ namespace ReddeqsUtilitySorcery.Effects
         private string resourceSample = "";
         private int cataloguedPieces, nearbyCataloguedPieces, directPickables, extraPickables;
         private ManualLogSource log;
-        private ConfigEntry<bool> debugLogging, showDepthClassification;
+        private ConfigEntry<bool> debugLogging, showDepthClassification, reduceEffects;
+        private readonly Plane[] creatureFrustum = new Plane[6];
+        private readonly List<(Renderer Renderer, int Submesh, bool Enemy)> depthDraws =
+            new List<(Renderer Renderer, int Submesh, bool Enemy)>();
+        // Latch failures for this component lifetime; don't retry a broken path every frame.
+        private bool depthRenderFailed, creatureRenderFailed;
         private ClairvoyanceDepthDiagnostic depthDiagnostic;
         private bool collectDiagnostics;
         private SorceryPersistence persistence;
@@ -99,6 +104,7 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             log = logger; persistence = state; persistence.Changed += OnProgressionChanged;
             debugLogging = ConfigBindings.DebugLogging(config);
+            reduceEffects = ConfigBindings.ReduceScreenEffects(config);
             showDepthClassification = config.Bind(SorceryConfigSections.Debug, "ClairvoyanceDepthShowClassification", false,
                 "Show cyan visible and magenta occluded pixels instead of the normal faction-tinted depth effect.");
             depthDiagnostic = new ClairvoyanceDepthDiagnostic(log);
@@ -353,7 +359,7 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             origin = player.transform.position;
             creatureCandidates.Clear(); seenCreatures.Clear();
-            if (ScanCreatures(creatureEnabled.Value, categoryMask))
+            if (ScanCreatures(creatureEnabled.Value && !creatureRenderFailed, categoryMask))
             {
                 foreach (var character in Character.GetAllCharacters())
                     if (CreatureEligible(character, player) && InRange(origin, character.transform.position, creatureRadius.Value))
@@ -524,17 +530,45 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             if (silhouettes == null || current != camera) return;
             silhouettes.Clear();
-            if (!isActiveAndEnabled || !Valid(owner) || scene != ZNetScene.instance || blend <= 0f) return;
+            if (!isActiveAndEnabled || !Valid(owner) || scene != ZNetScene.instance || blend <= 0f
+                || creatureRenderFailed || !ScanCreatures(creatureEnabled.Value, categoryMask)
+                || creatureOpacity.Value <= 0f || creatures.Count == 0
+                || current.pixelWidth <= 0 || current.pixelHeight <= 0)
+            {
+                depthDiagnostic.Detach();
+                return;
+            }
+
+            var strength = Mathf.SmoothStep(0f, 1f, blend);
+            if (!depthRenderFailed)
+            {
+                try
+                {
+                    if (depthDiagnostic.Available())
+                    {
+                        CollectDepthDraws(current);
+                        if (!ShouldRenderDepth(depthDraws.Count, current.pixelWidth, current.pixelHeight))
+                        {
+                            depthDiagnostic.Detach();
+                            return;
+                        }
+                        depthDiagnostic.Attach(current, collectDiagnostics);
+                        RenderDepthDiagnostic(current, strength, showDepthClassification.Value);
+                        return;
+                    }
+                }
+                catch (Exception e)
+                {
+                    // Discard any partially recorded GPU work before falling back.
+                    silhouettes.Clear();
+                    depthRenderFailed = true;
+                    log.LogWarning("Clairvoyance spectral rendering failed; using previous silhouettes: " + e);
+                }
+                finally { depthDraws.Clear(); }
+            }
+
             try
             {
-                var strength = Mathf.SmoothStep(0f, 1f, blend);
-                if (creatureEnabled.Value && creatureOpacity.Value > 0f && depthDiagnostic.Available())
-                {
-                    depthDiagnostic.Attach(current);
-                    if (creatures.Count != 0 && current.pixelWidth > 0 && current.pixelHeight > 0)
-                        RenderDepthDiagnostic(current, strength, showDepthClassification.Value);
-                    return;
-                }
                 depthDiagnostic.Detach();
                 float visibleOpacity = strength * CreatureHighlightOpacity(creatureOpacity.Value, false);
                 friendly.color = WithAlpha(CreatureHighlightTint(PerceptionCategory.Friendly, false), visibleOpacity);
@@ -595,13 +629,26 @@ namespace ReddeqsUtilitySorcery.Effects
                     }
                 }
             }
-            catch (Exception e) { Fail(e); }
+            catch (Exception e)
+            {
+                silhouettes.Clear();
+                creatureRenderFailed = true;
+                creatures.Clear();
+                log.LogWarning("Clairvoyance creature highlights disabled; resource highlights remain active: " + e);
+            }
         }
 
-        private void RenderDepthDiagnostic(Camera current, float strength, bool showClassification)
+        internal static bool ShouldRenderDepth(int draws, int width, int height)
+            => draws > 0 && width > 0 && height > 0;
+
+        // A conservative world-space margin keeps spectral distortion at the
+        // viewport edge. This is only frustum culling, never occlusion culling.
+        internal const float CreatureFrustumPadding = 1f;
+
+        private void CollectDepthDraws(Camera current)
         {
-            depthDiagnostic.Begin(silhouettes, current, strength, showClassification);
-            int draws = 0;
+            depthDraws.Clear();
+            GeometryUtility.CalculateFrustumPlanes(current, creatureFrustum);
             var position = owner.transform.position;
             foreach (var pair in creatures)
             {
@@ -613,19 +660,26 @@ namespace ReddeqsUtilitySorcery.Effects
                         || !OwnsRenderer(pair.Key.transform, renderer.transform)) continue;
                     var mesh = SourceMesh(renderer);
                     if (!mesh) continue;
+                    var bounds = renderer.bounds;
+                    bounds.Expand(2f * CreatureFrustumPadding);
+                    if (!GeometryUtility.TestPlanesAABB(creatureFrustum, bounds)) continue;
                     for (int i = 0; i < mesh.subMeshCount; i++)
-                    {
-                        depthDiagnostic.Draw(silhouettes, renderer, i, pair.Value.Enemy);
-                        draws++;
-                    }
+                        depthDraws.Add((renderer, i, pair.Value.Enemy));
                 }
             }
+        }
+
+        private void RenderDepthDiagnostic(Camera current, float strength, bool showClassification)
+        {
+            depthDiagnostic.Begin(silhouettes, current, strength, showClassification, reduceEffects.Value);
+            foreach (var draw in depthDraws)
+                depthDiagnostic.Draw(silhouettes, draw.Renderer, draw.Submesh, draw.Enemy);
             depthDiagnostic.End(silhouettes);
             if (collectDiagnostics && Time.unscaledTime >= nextCreatureReport)
             {
                 nextCreatureReport = Time.unscaledTime + 10f;
                 log.LogDebug("[ClairvoyanceDepth] mode=" + (showClassification ? "classification" : "style2E") + "; camera=" + current.name + "; depth=" + current.depthTextureMode
-                    + "; selected=" + creatures.Count + "; draws=" + draws + "; mask=" + current.pixelWidth + "x" + current.pixelHeight);
+                    + "; selected=" + creatures.Count + "; draws=" + depthDraws.Count + "; mask=" + current.pixelWidth + "x" + current.pixelHeight);
             }
         }
 
@@ -739,7 +793,7 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             Detach();
             foreach (var visual in resources.Values) ReturnHalo(visual);
-            creatures.Clear(); resources.Clear(); creatureCandidates.Clear(); resourceCandidates.Clear();
+            creatures.Clear(); resources.Clear(); creatureCandidates.Clear(); resourceCandidates.Clear(); depthDraws.Clear();
             seenCreatures.Clear(); seenResources.Clear(); removedCreatures.Clear(); removedResources.Clear();
             loadedResources.Clear(); resourceTypes.Clear(); owner = null; scene = null;
             nextScan = nextResourceRefresh = blend = nextReport = 0f; categoriesDirty = true;

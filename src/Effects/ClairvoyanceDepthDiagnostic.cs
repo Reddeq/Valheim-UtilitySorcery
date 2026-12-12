@@ -48,7 +48,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private bool probed;
         private Camera depthOwner;
         private DepthTextureMode originalMode, appliedMode;
-        private bool addedDepth;
+        private bool addedDepth, reportedCamera;
 
         internal ClairvoyanceDepthDiagnostic(ManualLogSource log) { this.log = log; }
 
@@ -101,7 +101,12 @@ namespace ReddeqsUtilitySorcery.Effects
                 }
                 log.LogInfo("[ClairvoyanceDepth] Style revision 6 loaded; flowing hidden outline with soft spectral distortion available.");
             }
-            catch (Exception e) { log.LogWarning("[ClairvoyanceDepth] Bundle unavailable: " + e.Message); }
+            catch (Exception e)
+            {
+                // A partially initialized material pair must never be selected.
+                Dispose();
+                log.LogWarning("[ClairvoyanceDepth] Bundle unavailable: " + e.Message);
+            }
             return friendly && hostile;
         }
 
@@ -110,7 +115,7 @@ namespace ReddeqsUtilitySorcery.Effects
 
         internal static DepthTextureMode RequestDepth(DepthTextureMode mode) => mode | DepthTextureMode.Depth;
 
-        internal void Attach(Camera target)
+        internal void Attach(Camera target, bool debugLogging)
         {
             if (!target || target == depthOwner) return;
             Detach();
@@ -119,9 +124,15 @@ namespace ReddeqsUtilitySorcery.Effects
             appliedMode = RequestDepth(originalMode);
             addedDepth = originalMode != appliedMode;
             target.depthTextureMode = appliedMode;
-            log.LogInfo("[ClairvoyanceDepth] camera=" + target.name + "; path=" + target.actualRenderingPath
-                + "; depth=" + target.depthTextureMode + "; graphics=" + SystemInfo.graphicsDeviceType
-                + "; reversedZ=" + SystemInfo.usesReversedZBuffer);
+            if (!reportedCamera || debugLogging)
+            {
+                string message = "[ClairvoyanceDepth] camera=" + target.name + "; path=" + target.actualRenderingPath
+                    + "; depth=" + target.depthTextureMode + "; graphics=" + SystemInfo.graphicsDeviceType
+                    + "; reversedZ=" + SystemInfo.usesReversedZBuffer;
+                if (!reportedCamera) log.LogInfo(message);
+                else log.LogDebug(message);
+                reportedCamera = true;
+            }
         }
 
         internal void Detach()
@@ -134,7 +145,10 @@ namespace ReddeqsUtilitySorcery.Effects
             addedDepth = false;
         }
 
-        internal void Begin(CommandBuffer buffer, Camera current, float strength, bool showClassification)
+        internal static (float Jitter, float Pulse, float Tremor) MotionStyle(bool reduced)
+            => reduced ? (1.5f, .04f, .5f) : (HiddenJitterPixels, HiddenPulseAmount, HiddenTremorHz);
+
+        internal void Begin(CommandBuffer buffer, Camera current, float strength, bool showClassification, bool reducedMotion)
         {
             float fade = Mathf.Clamp01(strength);
             classificationFrame = showClassification;
@@ -142,8 +156,8 @@ namespace ReddeqsUtilitySorcery.Effects
             // Independent materials avoid queued draw calls sharing a mutable
             // faction color. Update only once per camera/frame.
             float styleTime = Time.unscaledTime;
-            Configure(friendly, fade, showClassification, styleTime);
-            Configure(hostile, fade, showClassification, styleTime);
+            Configure(friendly, fade, showClassification, styleTime, reducedMotion);
+            Configure(hostile, fade, showClassification, styleTime, reducedMotion);
             // Separate color+depth target: only the closest creature fragment
             // at each pixel is stored. No writes to scene depth or native materials.
             buffer.GetTemporaryRT(MaskId, current.pixelWidth, current.pixelHeight, 24,
@@ -152,8 +166,12 @@ namespace ReddeqsUtilitySorcery.Effects
             buffer.ClearRenderTarget(true, true, Color.clear);
         }
 
-        private static void Configure(Material material, float fade, bool showClassification, float styleTime)
+        private static void Configure(Material material, float fade, bool showClassification, float styleTime, bool reducedMotion)
         {
+            var motion = MotionStyle(reducedMotion);
+            material.SetFloat(HiddenJitterPixelsId, motion.Jitter);
+            material.SetFloat(HiddenPulseAmountId, motion.Pulse);
+            material.SetFloat(HiddenTremorHzId, motion.Tremor);
             material.SetFloat(AlphaId, fade * .65f);
             material.SetFloat(EffectStrengthId, fade);
             material.SetFloat(ShowClassificationId, showClassification ? 1f : 0f);
