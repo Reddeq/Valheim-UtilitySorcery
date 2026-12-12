@@ -1,5 +1,15 @@
 # Changelog / Изменения
 
+## 0.15.11 — Spectral Sight Refinement
+
+- Cull creature geometry outside a conservatively padded camera frustum before recording spectral draws. Skip temporary render targets and fullscreen passes when no qualifying submesh is present, and release the camera depth request where safe.
+- Respect the existing client-local `[Accessibility] ReduceScreenEffects` setting: reduce hidden silhouette distortion from 5 to 1.5 pixels, pulse amplitude from 16% to 4%, and tremor rate from 1.1 to 0.5 Hz. Preserve the default appearance, outline color, opacity, blur and detection range.
+- Fall back to the previous raycast-based creature silhouettes after a managed spectral rendering exception. If that path also fails, disable only creature highlighting while retaining resource halos. Prevent repeated retries of a failed render path until the component is recreated.
+- Log the first depth camera attachment at Info and subsequent attachments at Debug only when diagnostic logging is enabled. Retain warnings for rendering and bundle failures.
+- Added regression checks for reduced motion and empty render passes, and updated the spectral sight testing documentation. The existing revision 6 shader bundle is unchanged.
+
+**Multiplayer:** Update the server and all clients together (patch-version compatibility). No network formats changed.
+
 ## 0.15.10 — Clairvoyance: Spectral Sight
 
 - Reworked creature perception into a per-pixel, depth-aware effect: exposed and occluded portions of the same creature are distinguished using the camera depth texture, instead of classifying the whole creature by raycasts.
