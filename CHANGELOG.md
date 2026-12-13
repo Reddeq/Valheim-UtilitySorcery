@@ -1,5 +1,14 @@
 # Changelog / Изменения
 
+## 0.15.12 — Recall: Telekinetic Threads
+
+- When Recall enters the return phase, three luminous Telekinesis strands wind around the caster's right hand and lower forearm, following the animated hand attachment.
+- Returning weapons are wrapped in the same animated energy strands, fitted to their model bounds and following their position and rotation throughout the flight.
+- The bindings appear immediately and tighten over 0.1 seconds, then clear on recovery or cancellation. Existing outbound hand particles, weapon glow, particle trail and sounds are preserved.
+- Reuse the existing Telekinesis visual settings and verified Recall network state for local and remote presentation. Added regression checks for thread activation and cleanup.
+
+**Multiplayer:** Update the server and all clients together (patch-version compatibility). No network formats changed.
+
 ## 0.15.11 — Spectral Sight Refinement
 
 - Cull creature geometry outside a conservatively padded camera frustum before recording spectral draws. Skip temporary render targets and fullscreen passes when no qualifying submesh is present, and release the camera depth request where safe.
