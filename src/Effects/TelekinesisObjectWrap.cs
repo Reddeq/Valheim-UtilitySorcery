@@ -35,6 +35,59 @@ namespace ReddeqsUtilitySorcery.Effects
             for (var i = 0; i < Strands; i++) points[i] = new Vector3[Count];
         }
 
+        // The hand uses a small anatomical envelope instead of a Rigidbody's mesh bounds.
+        internal TelekinesisObjectWrap(SorceryParticles particles, Transform parent, Color color)
+        {
+            this.particles = particles; this.parent = parent;
+            core = Color.Lerp(Color.white, color, 0.42f); halo = color;
+            renderers = Array.Empty<Renderer>(); colliders = Array.Empty<Collider>();
+            for (var i = 0; i < Strands; i++) points[i] = new Vector3[Count];
+        }
+
+        internal void HoldRecallHand(Transform hand, float elapsed, float amount, float width)
+        {
+            if (!hand) { Hide(); return; }
+            // Follow the animated wrist and find the nearest useful upstream bone.
+            // Attachment points can be coincident with the hand bone itself.
+            position = hand.position;
+            var along = hand.up;
+            for (var bone = hand.parent; bone; bone = bone.parent)
+            {
+                var offset = bone.position - position;
+                if (offset.sqrMagnitude < 0.01f) continue;
+                if (offset.sqrMagnitude <= 0.36f) along = offset.normalized;
+                break;
+            }
+            var forward = Vector3.ProjectOnPlane(hand.forward, along);
+            if (forward.sqrMagnitude < 0.001f) forward = Vector3.ProjectOnPlane(hand.right, along);
+            rotation = Quaternion.LookRotation(forward.normalized, along);
+            center = new Vector3(0f, 0.075f, 0f);
+            radii = new Vector3(0.095f, 0.19f, 0.095f);
+            axis = Vector3.up; contact = Vector3.forward;
+            worldContact = position + rotation * (center + TelekinesisWrapGeometry.Surface(contact, radii));
+            hasContact = true;
+            HoldRecall(elapsed, amount, width * 0.65f);
+        }
+
+        internal void HoldRecallWeapon(Vector3 casterOrigin, float elapsed, float amount, float width)
+        {
+            if (!body) { Hide(); return; }
+            Anchor(casterOrigin, Time.time);
+            HoldRecall(elapsed, amount, width);
+        }
+
+        private void HoldRecall(float elapsed, float amount, float width)
+        {
+            if (!hasContact || amount <= 0f) { Hide(); return; }
+            // Recall can be over in a fraction of a second. Start visibly wound,
+            // with no grab/tether delay, then tighten the strands in 0.10 s.
+            var t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 0.10f));
+            growth = Mathf.Lerp(0.45f, 1f, t);
+            lastAge = elapsed; lastAlpha = Mathf.Clamp01(amount) * Mathf.Lerp(0.75f, 1f, t);
+            lastWidth = Mathf.Clamp(Mathf.Min(radii.x, Mathf.Min(radii.y, radii.z)) * 0.13f, 0.018f, 0.055f) * width;
+            Draw(growth, lastAlpha, lastAge, lastWidth);
+        }
+
         private bool Owned(Transform source)
         {
             for (var node = source; node; node = node.parent)

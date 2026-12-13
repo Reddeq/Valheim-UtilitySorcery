@@ -27,6 +27,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             if(!current||current.failed||!view||!view.IsValid()||!view.IsOwner())return;
             try
             {
+                // Local visuals start without waiting for the routed notification.
+                Attach(view.GetComponent<ItemDrop>());
+                Effects.RecallHandVfx.Current?.RefreshReturn();
                 current.EnsureRouter();
                 if(current.router!=null)current.router.InvokeRoutedRPC(ZRoutedRpc.Everybody,SorceryRpcIds.Recall.VisualStart,view.GetZDO().m_uid);
             }

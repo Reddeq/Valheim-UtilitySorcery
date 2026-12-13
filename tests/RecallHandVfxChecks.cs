@@ -45,6 +45,18 @@ internal static class RecallHandVfxChecks
         check(release.Any(c => c.Name == "set_simulationSpace") && release.Any(c => c.Name == "SetParent")
             && release.Any(c => c.DeclaringType.Name == "SorceryParticles" && c.Name == "Release"),
             "Recall hand: pooled emitters restore world simulation and detach from the hand before reuse");
+        var handFields = Type("RecallHandVfx").Fields;
+        check(handFields.Any(f => f.Name == "returning")
+            && collect.Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "returning")
+            && tick.Any(c => c.Name == "HoldRecallHand"),
+            "Recall wraps: hand threads use a separate returning-only set, while outbound particles are preserved");
+        check(release.Any(c => c.DeclaringType.Name == "TelekinesisObjectWrap" && c.Name == "Dispose"),
+            "Recall wraps: releasing a hand disposes its threads");
+        var itemTick = Calls(Method("RecallItemVfx", "LateUpdate"));
+        check(itemTick.Any(c => c.Name == "HoldRecallWeapon")
+            && Calls(Method("RecallItemVfx", "OnDisable")).Any(c => c.Name == "ReleaseWrap")
+            && Calls(Method("RecallItemVfx", "Release")).Any(c => c.Name == "ReleaseWrap"),
+            "Recall wraps: weapon follows each render frame and clears on cancellation, disable and destruction");
         var shutdown = Calls(Method("SorceryEffectSystem", "Shutdown"));
         check(Array.FindIndex(shutdown, c => c.DeclaringType.Name == "RecallHandVfx" && c.Name == "Dispose")
             < Array.FindIndex(shutdown, c => c.DeclaringType.Name == "SorceryParticles" && c.Name == "Dispose"),

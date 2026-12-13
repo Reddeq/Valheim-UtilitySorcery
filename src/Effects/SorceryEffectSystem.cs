@@ -85,6 +85,8 @@ namespace ReddeqsUtilitySorcery.Effects
             try { sfx?.StopShoulderHold(body); }
             catch(Exception error) { log?.LogWarning("Quick Throw hold SFX stop: "+error.Message); }
         }
+        internal SorceryEffectConfig EffectConfig => config;
+        internal AbilityEffectDefinition RecallPalette => registry?.Resolve(AbilityIds.Telekinesis);
         internal float RemoteShoulderVolume=>config==null?0f:config.Volume.Value*config.HoldVolume.Value;
         internal AudioSource CreateRemoteShoulderAudio(GameObject root)
         {

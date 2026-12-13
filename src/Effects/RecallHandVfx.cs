@@ -22,7 +22,8 @@ namespace ReddeqsUtilitySorcery.Effects
             internal Player Player;
             internal Transform Anchor;
             internal ParticleSystem System;
-            internal float Emission;
+            internal float Emission, WrapStarted;
+            internal TelekinesisObjectWrap Wrap;
         }
         private readonly SorceryParticles particles;
         private readonly SorceryEffectConfig config;
@@ -32,6 +33,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private readonly Dictionary<Guid, RemoteShot> remote = new Dictionary<Guid, RemoteShot>();
         private readonly Dictionary<Player, Hand> hands = new Dictionary<Player, Hand>();
         private readonly HashSet<Player> wanted = new HashSet<Player>();
+        private readonly HashSet<Player> returning = new HashSet<Player>();
         private readonly List<Guid> removedShots = new List<Guid>();
         private readonly List<Player> removedHands = new List<Player>();
         private ZNetScene world;
@@ -41,6 +43,7 @@ namespace ReddeqsUtilitySorcery.Effects
 
         internal RecallHandVfx(SorceryParticles particles, SorceryEffectConfig config, Transform root, Color color)
         { this.particles = particles; this.config = config; this.root = root; this.color = color; Current = this; }
+        internal void RefreshReturn() => nextPoll = 0;
         internal void Observe(ZDO source, RecallLeaseMarker marker)
         {
             if (disposed || failed || !ZNetScene.instance || !Player.m_localPlayer || marker.Owner == ZNet.GetUID()) return;
@@ -51,9 +54,14 @@ namespace ReddeqsUtilitySorcery.Effects
                 {
                     // An old projectile renewal cannot replace the item that superseded it.
                     if (marker.Kind < old.Marker.Kind) return;
+                    if (old.Marker.Kind != marker.Kind && marker.Kind == RecallObjectKind.ReturningItem) RefreshReturn();
                     old.Source = source; old.Marker = marker;
                 }
-                else if (remote.Count < MaximumObserved) remote.Add(marker.Throw, new RemoteShot { Source = source, Marker = marker });
+                else if (remote.Count < MaximumObserved)
+                {
+                    remote.Add(marker.Throw, new RemoteShot { Source = source, Marker = marker });
+                    if (marker.Kind == RecallObjectKind.ReturningItem) RefreshReturn();
+                }
             }
             catch (Exception error) { Fail(error); }
         }
@@ -82,6 +90,18 @@ namespace ReddeqsUtilitySorcery.Effects
                     { hand.Anchor = anchor; hand.System.transform.SetParent(anchor, false); hand.System.Clear(); }
                     hand.Emission = Mathf.Min(6, hand.Emission + 32 * intensity * Mathf.Min(Time.deltaTime, 0.05f));
                     while (hand.Emission >= 1) { Emit(hand.System); hand.Emission--; }
+                    if (returning.Contains(hand.Player) && config.TelekinesisObjectWrapEnabled.Value)
+                    {
+                        if (hand.Wrap == null)
+                        {
+                            hand.Wrap = new TelekinesisObjectWrap(particles, root, color);
+                            hand.WrapStarted = Time.time;
+                        }
+                        var width = config.TelekinesisTetherWidth.Value;
+                        if (float.IsNaN(width) || float.IsInfinity(width)) width = 1f;
+                        hand.Wrap.HoldRecallHand(anchor, Time.time - hand.WrapStarted, intensity, Mathf.Clamp(width, 0.25f, 2.5f));
+                    }
+                    else { hand.Wrap?.Dispose(); hand.Wrap = null; }
                 }
                 foreach (var player in removedHands) { Release(hands[player]); hands.Remove(player); }
             }
@@ -94,9 +114,14 @@ namespace ReddeqsUtilitySorcery.Effects
         }
         private void Collect()
         {
-            wanted.Clear();
+            wanted.Clear(); returning.Clear();
             RecallWorldTracking.CollectActiveShots(local);
-            foreach (var shot in local) if (Eligible(shot.Owner)) wanted.Add(shot.Owner);
+            foreach (var shot in local)
+                if (Eligible(shot.Owner))
+                {
+                    wanted.Add(shot.Owner);
+                    if (shot.State.Phase == RecallPhase.Returning) returning.Add(shot.Owner);
+                }
             removedShots.Clear();
             foreach (var pair in remote)
             {
@@ -105,7 +130,11 @@ namespace ReddeqsUtilitySorcery.Effects
                 { removedShots.Add(pair.Key); continue; }
                 var obj = world.FindInstance(marker.Character);
                 var player = obj ? obj.GetComponent<Player>() : null;
-                if (Eligible(player)) wanted.Add(player);
+                if (Eligible(player))
+                {
+                    wanted.Add(player);
+                    if (marker.Kind == RecallObjectKind.ReturningItem) returning.Add(player);
+                }
             }
             foreach (var id in removedShots) remote.Remove(id);
             removedHands.Clear();
@@ -146,13 +175,14 @@ namespace ReddeqsUtilitySorcery.Effects
         }
         private void Release(Hand hand)
         {
+            hand.Wrap?.Dispose(); hand.Wrap = null;
             if (!hand.System) return;
             var main = hand.System.main; main.simulationSpace = ParticleSystemSimulationSpace.World;
             hand.System.transform.SetParent(root, false);
             particles.Release(hand.System); hand.System = null;
         }
         private void ReleaseHands()
-        { foreach (var hand in hands.Values) Release(hand); hands.Clear(); wanted.Clear(); nextPoll = 0; }
+        { foreach (var hand in hands.Values) Release(hand); hands.Clear(); wanted.Clear(); returning.Clear(); nextPoll = 0; }
         private void Clear()
         { ReleaseHands(); remote.Clear(); local.Clear(); removedShots.Clear(); removedHands.Clear(); }
         public void Dispose()

@@ -14,6 +14,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
         private float nextPoll;
         private bool active;
         private SurfaceGlowSystem.Handle overlay;
+        private TelekinesisObjectWrap wrap;
+        private float wrapStarted;
+        private ZDOID character;
         private readonly Color color = new Color(85f/255f,207f/255f,1);
         private void Awake()
         {
@@ -28,13 +31,16 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
                 if (Time.time < nextPoll) return;
                 nextPoll = Time.time + 0.05f;
                 if (!view) view = GetComponent<ZNetView>();
-                var returning = view && view.IsValid() && RecallLease.ReturningVisual(view.GetZDO());
+                RecallLeaseMarker marker = default;
+                var returning = view && view.IsValid() && RecallLease.Read(view.GetZDO(), out marker, false)
+                    && marker.Kind == RecallObjectKind.ReturningItem;
                 if (!returning)
                 {
-                    Destroy(this); return;
+                    active = false; ReleaseWrap(); Destroy(this); return;
                 }
+                character = marker.Character;
                 if (RecallService.Current?.Config.EnableVfx.Value != true)
-                { overlay?.Dispose(); overlay = null; return; }
+                { active = false; Release(); return; }
                 if (overlay == null) overlay = SurfaceGlowSystem.Current?.Begin(gameObject);
                 if (!particles)
                 {
@@ -47,8 +53,41 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             catch (Exception error) { RecallService.Current?.Log.LogWarning("Recall particles stopped: " + error); Destroy(this); }
         }
+        private void LateUpdate()
+        {
+            try
+            {
+                var system = SorceryEffectSystem.Current;
+                var config = system ? system.EffectConfig : null;
+                var amount = config?.Particles.Value ?? 0f;
+                if (!active || RecallService.Current?.Config.EnableVfx.Value != true
+                    || config == null || !config.TelekinesisObjectWrapEnabled.Value
+                    || float.IsNaN(amount) || float.IsInfinity(amount) || amount <= 0f)
+                { ReleaseWrap(); return; }
+                if (wrap == null)
+                {
+                    var body = GetComponent<Rigidbody>();
+                    var palette = system.RecallPalette;
+                    if (!body || palette == null || pool == null) return;
+                    wrap = new TelekinesisObjectWrap(body, pool, transform, palette);
+                    wrapStarted = Time.time;
+                }
+                var owner = ZNetScene.instance ? ZNetScene.instance.FindInstance(character) : null;
+                var player = owner ? owner.GetComponent<Player>() : null;
+                var equipment = player ? player.GetVisEquipment() : null;
+                var hand = equipment ? equipment.m_rightHand : null;
+                var origin = hand ? hand.position : player ? player.GetCenterPoint() : transform.position + transform.up;
+                var width = config.TelekinesisTetherWidth.Value;
+                if (float.IsNaN(width) || float.IsInfinity(width)) width = 1f;
+                wrap.HoldRecallWeapon(origin, Time.time - wrapStarted, Mathf.Min(2f, amount), Mathf.Clamp(width, 0.25f, 2.5f));
+            }
+            catch (Exception error)
+            { RecallService.Current?.Log.LogWarning("Recall wrapping stopped: " + error); Destroy(this); }
+        }
+        private void ReleaseWrap() { wrap?.Dispose(); wrap = null; }
         private void Release(bool fade = false)
         {
+            ReleaseWrap();
             overlay?.Dispose(); overlay = null;
             if (particles && pool != null)
             {
@@ -57,7 +96,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             }
             particles = null;
         }
-        private void OnDisable() { overlay?.Dispose(); overlay = null; }
+        private void OnDisable() { ReleaseWrap(); overlay?.Dispose(); overlay = null; }
         private void OnDestroy() { Release(active); if (counted) { observers--; counted = false; } }
         internal static void Shutdown()
         {
