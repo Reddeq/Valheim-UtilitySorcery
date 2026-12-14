@@ -114,9 +114,9 @@ internal static class RecallStabilizationChecks
         check(leaseRead.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="GetPeer")
             &&leaseRead.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="CharacterAuthorized"),
             "Recall final: actual ownership guard uses native peer identity/bounded earlier proof when character ZDO is absent");
-        var particleDestroy=all.Single(t=>t.Name=="RecallItemVfx").Methods.Single(m=>m.Name=="OnDestroy");
-        check(particleDestroy.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="Release"),
-            "Recall final: visual component destruction releases particle ownership");
+        var visualDestroy=all.Single(t=>t.Name=="RecallItemVfx").Methods.Single(m=>m.Name=="OnDestroy");
+        check(visualDestroy.Body.Instructions.Any(i=>i.Operand is MethodReference m&&m.Name=="Release"),
+            "Recall final: visual component destruction releases glow and thread ownership");
     }
     private static IEnumerable<TypeDefinition> Flatten(TypeDefinition type)
     { yield return type; foreach(var nested in type.NestedTypes)foreach(var item in Flatten(nested))yield return item; }
