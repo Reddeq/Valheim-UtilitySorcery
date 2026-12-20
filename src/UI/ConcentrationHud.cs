@@ -26,7 +26,8 @@ namespace ReddeqsUtilitySorcery.UI
             var pool = PlayerAuthority.IsWorldReady && PlayerAuthority.IsLocalOwner(player) && !player.IsDead()
                 ? ConcentrationService.Current?.Get(player) : null;
             var hud = Hud.instance;
-            if (pool == null || !hud || !hud.m_rootObject || !hud.m_staminaBar2Root || !hud.m_eitrBarRoot)
+            if (pool == null || !hud || !hud.m_rootObject || !hud.m_staminaBar2Root || !hud.m_eitrBarRoot ||
+                !hud.m_adrenalineBarRoot || !hud.m_adrenalineBarFast)
             { if (root) root.gameObject.SetActive(false); owner = null; return; }
             if (!root || owner != player || template != hud.m_eitrBarRoot || root.parent != hud.m_staminaBar2Root.parent)
             {
@@ -44,13 +45,13 @@ namespace ReddeqsUtilitySorcery.UI
             root.pivot = stamina.pivot;
             root.localScale = stamina.localScale; root.localRotation = stamina.localRotation;
             root.anchoredPosition = stamina.anchoredPosition;
-            // The resource containers share a position. The visible Eitr row is
-            // offset inside its container (+23 in the native prefab), so mirror
-            // the content offset, not the containers' identical centres.
+            // Native rows: eitr above stamina, adrenaline below it. Take the next
+            // row below adrenaline, mirroring the native stamina-to-adrenaline
+            // pitch, so the clone never overlaps a vanilla bar in normal or
+            // build/ship HUD states.
             var staminaContent = (RectTransform)hud.m_staminaBar2Fast.transform.parent;
-            var eitrContent = (RectTransform)hud.m_eitrBarFast.transform.parent;
-            var distance = Mathf.Abs(eitrContent.anchoredPosition.y - staminaContent.anchoredPosition.y);
-            content.anchoredPosition = staminaContent.anchoredPosition + Vector2.down * distance;
+            var adrenalineContent = (RectTransform)hud.m_adrenalineBarFast.transform.parent;
+            content.anchoredPosition = ContentPositionBelow(staminaContent.anchoredPosition, adrenalineContent.anchoredPosition);
             foreach (var bar in bars)
             {
                 bar.SetWidth(width);
@@ -72,6 +73,13 @@ namespace ReddeqsUtilitySorcery.UI
         }
         internal static long DisplayedNumber(float current) => current >= int.MaxValue
             ? (long)Math.Floor(current) : Mathf.FloorToInt(current);
+        // Place a row one native pitch below adrenaline, mirroring the
+        // stamina-to-adrenaline spacing so the clone never overlaps a vanilla bar.
+        internal static Vector2 ContentPositionBelow(Vector2 staminaContent, Vector2 adrenalineContent)
+        {
+            var pitch = staminaContent.y - adrenalineContent.y;
+            return new Vector2(adrenalineContent.x, adrenalineContent.y - pitch);
+        }
         private bool Create(Hud hud)
         {
             if (root) Destroy(root.gameObject);
