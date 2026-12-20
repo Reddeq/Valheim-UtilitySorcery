@@ -1,5 +1,12 @@
 # Changelog / Изменения
 
+## 0.15.13 — Recall: Cleaner Visuals
+
+- Removed the old Recall particles and weapon trail. Only weapon glow and energy threads remain.
+- Improved the reliability and cleanup of Recall visual effects.
+
+**Multiplayer:** Update the server and all clients together.
+
 ## 0.15.12 — Recall: Telekinetic Threads
 
 - When Recall enters the return phase, three luminous Telekinesis strands wind around the caster's right hand and lower forearm, following the animated hand attachment.
