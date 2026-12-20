@@ -1,5 +1,12 @@
 # Changelog / Изменения
 
+## 0.15.14 — Concentration HUD Placement
+
+- Moved the Concentration bar below the native adrenaline bar to prevent overlap. The spacing matches the gap between the stamina and adrenaline bars.
+- Added a regression check for the new HUD placement.
+
+**Multiplayer:** Update the server and all clients together (patch-version compatibility). No network formats changed.
+
 ## 0.15.13 — Recall: Cleaner Visuals
 
 - Removed the old Recall particles and weapon trail. Only weapon glow and energy threads remain.
