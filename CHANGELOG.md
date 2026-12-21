@@ -1,5 +1,13 @@
 # Changelog / Изменения
 
+## 0.16.0 — Cat's Eye
+
+- Added Cat's Eye, a passive Clairvoyance modifier unlocked through sorcery anomalies. It adapts your vision to darkness and thins ordinary weather fog, but does not clear Mistlands mist.
+- Enable it in Sorcery Trance and assign Clairvoyance to any slot. Cat's Eye reserves 6 Concentration at base skill level without a cast or ongoing drain. Active Clairvoyance is unchanged.
+- Updated the Clairvoyance modifier icons and documented Afterimage and Cat's Eye in both README languages.
+
+**Multiplayer:** Use 0.16.0 on the server and all clients. The vision and fog effects are local to the player.
+
 ## 0.15.14 — Concentration HUD Placement
 
 - Moved the Concentration bar below the native adrenaline bar to prevent overlap. The spacing matches the gap between the stamina and adrenaline bars.

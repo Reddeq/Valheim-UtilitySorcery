@@ -84,6 +84,14 @@ Automatically evade attacks.
 
 Spot resources from afar, track prey through obstacles, and discover things hidden from ordinary sight.
 
+##### Afterimage
+
+Keeps detected objects highlighted for a short time after Clairvoyance is turned off.
+
+##### Cat's Eye
+
+Lets you see more clearly in darkness and ordinary fog.
+
 #### Sorcery anomalies
 
 Explore the world, discover and absorb anomalies to grow stronger. Your Sorcerer's Mark will let you know when something interesting is nearby.
