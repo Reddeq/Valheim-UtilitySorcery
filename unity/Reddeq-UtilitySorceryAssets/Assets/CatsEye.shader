@@ -23,6 +23,11 @@ Shader "Hidden/UtilitySorcery/CatsEye"
                 return rgb;
             #endif
         }
+        // R stores the adaptation phase; the visible strength is the eased phase.
+        float AdaptStrength(float phase)
+        {
+            return smoothstep(0.0, 1.0, phase);
+        }
         ENDCG
 
         Pass
@@ -68,7 +73,7 @@ Shader "Hidden/UtilitySorcery/CatsEye"
                             {
                                 counts.g += 1.0;
                                 float3 scene = SceneLinear(tex2Dlod(_MainTex, float4(uv, 0, 0)).rgb);
-                                counts.r += smoothstep(0.014, 0.085, dot(scene, float3(0.2126, 0.7152, 0.0722)));
+                                counts.r += smoothstep(0.005, 0.080, dot(scene, float3(0.2126, 0.7152, 0.0722)));
                             }
                         }
                     }
@@ -91,7 +96,7 @@ Shader "Hidden/UtilitySorcery/CatsEye"
                 float3 history = tex2D(_Previous, float2(0.5, 0.5)).rgb;
                 // Looking at almost pure sky is not a valid exposure update.
                 float confidence = smoothstep(1.0 / 12.0, 0.25, counts.g / max(counts.b, 0.00001));
-                if (confidence <= 0) return float4(history.r, 0, 0, 1);
+                if (confidence <= 0) return float4(history.r, 0, 0, AdaptStrength(history.r));
                 float target = 1.0 - smoothstep(0.055, 0.23, counts.r / counts.g);
                 float dt = _DeltaTime * confidence;
                 float delta = target - history.r;
@@ -103,7 +108,7 @@ Shader "Hidden/UtilitySorcery/CatsEye"
                 float next = history.r;
                 if (max(persistence.x, persistence.y) >= 1.0)
                     next += clamp(delta, -2.5 * dt, 1.7 * dt);
-                return float4(next, persistence, 1);
+                return float4(next, persistence, AdaptStrength(next));
             }
             ENDCG
         }
@@ -117,7 +122,7 @@ Shader "Hidden/UtilitySorcery/CatsEye"
             float4 Enhance(v2f_img input) : SV_Target
             {
                 float4 scene = tex2D(_MainTex, input.uv);
-                float strength = tex2D(_Adaptation, float2(0.5, 0.5)).r;
+                float strength = tex2D(_Adaptation, float2(0.5, 0.5)).a;
                 if (strength <= 0) return scene;
 
                 float3 linearScene = SceneLinear(scene.rgb);
@@ -125,10 +130,12 @@ Shader "Hidden/UtilitySorcery/CatsEye"
                 // Preserve highlights and actual black. Multiply rather than
                 // adding a veil; the same gain on all channels preserves hue.
                 if (peak <= 0 || peak >= 0.13) return scene;
-                float shadows = 1.0 - smoothstep(0.014, 0.13, peak);
-                // Compress the boost as it approaches the protected highlight range.
-                // This keeps shadow ordering monotonic instead of making midtones darker than lifted shadows.
-                float gain = 1.0 + strength * shadows / (1.0 + 12.0 * peak);
+                // Linear shadow falloff squared: the lift fades smoothly to zero at
+                // the protected highlight edge, and nearby midtones keep a steeper,
+                // more readable spacing than the old smoothstep/(1+12*peak) curve.
+                // One gain for all channels preserves hue; black and highlights stay gated.
+                float shadows = 1.0 - peak / 0.13;
+                float gain = 1.0 + strength * shadows * shadows;
                 float3 lifted = linearScene * gain;
                 #if defined(UNITY_COLORSPACE_GAMMA)
                     lifted = LinearToGammaSpace(lifted);

@@ -188,6 +188,92 @@ public static class CatsEyeBuild
                     "shadow gain must not exceed two, allowing for byte rounding");
             }
             finally { UnityEngine.Object.DestroyImmediate(wide); }
+
+            // Eased adaptation: slow start, half strength at mid-ramp, near the
+            // endpoint by the last quarter. A linear step fails the quarter checks.
+            Fill(depth, (x, y) => Depth(true));
+            Graphics.Blit(Texture2D.blackTexture, previous);
+            Fill(source, (x, y) => new Color32(24, 23, 22, 255));
+            var rise = Trace(56);
+            CheckRamp(rise, 0, 255, 37, "rise in darkness");
+            Require(rise[rise.Length - 1] == 255, "dark adaptation must settle at exact full strength");
+
+            Fill(source, (x, y) => new Color32(220, 220, 220, 255));
+            var fall = Trace(45);
+            CheckRamp(fall, 255, 0, 25, "fade in sustained light");
+            Require(fall[fall.Length - 1] == 0, "bright adaptation must settle at exact zero");
+            Graphics.Blit(source, baseline);
+            Require(Read(output).SequenceEqual(Read(baseline)), "settled bright output must be pixel-identical");
+
+            // A uniformly lit gray wall (~linear 0.030) is normal exposure: after a
+            // dark scene the effect must release fully and return the exact source color.
+            Fill(source, (x, y) => new Color32(24, 23, 22, 255));
+            Frame(50);
+            Require(Read(previous)[0].a == 255, "gray regression needs full dark adaptation first");
+            Fill(source, (x, y) => new Color32(48, 48, 48, 255));
+            Frame(40);
+            Graphics.Blit(source, baseline);
+            Require(Read(previous)[0].a == 0 && Read(output).SequenceEqual(Read(baseline)),
+                $"uniform lit gray must return the exact original color, strength {Read(previous)[0].a}");
+
+            // Close midtones must stay readable in a dark scene: two gray patches
+            // (sRGB 75/87, actual linear ~0.070/0.095) on dark geometry. Measure the
+            // output interval in linear via a half-float target; 8-bit linear bytes
+            // are too coarse to separate a ~0.56 slope from the ~0.63 target.
+            Fill(source, (x, y) => x < 8 && y < 8 ? new Color32(75, 75, 75, 255)
+                : x >= 16 && x < 24 && y < 8 ? new Color32(87, 87, 87, 255) : new Color32(24, 23, 22, 255));
+            Graphics.Blit(Texture2D.blackTexture, previous);
+            Frame(50);
+            Require(Read(previous)[0].a == 255, "midtone check needs full dark adaptation");
+            var precise = Target(80, 60, RenderTextureFormat.ARGBHalf);
+            try
+            {
+                CatsEyeRender.Frame(source, previous, current, precise, material, .016f);
+                (previous, current) = (current, previous);
+                var linear = ReadLinear(precise);
+                float loIn = Mathf.GammaToLinearSpace(75 / 255f), hiIn = Mathf.GammaToLinearSpace(87 / 255f);
+                float loOut = linear[0], hiOut = linear[16];
+                var slope = (hiOut - loOut) / (hiIn - loIn);
+                Require(slope >= 0.63f, $"close midtones must stay readable: slope {slope:F3} < 0.63");
+                Require(loOut > loIn && hiOut > hiIn && loOut <= 2f * loIn + 0.001f && hiOut <= 2f * hiIn + 0.001f,
+                    "midtone lift must stay within the 2x linear cap");
+                Debug.Log($"Cat's Eye midtones: {loIn:F4}->{loOut:F4}, {hiIn:F4}->{hiOut:F4}, slope {slope:F3}");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(precise); }
+            Debug.Log($"Cat's Eye ramps: rise {string.Join(",", rise)}; fall {string.Join(",", fall)}");
+
+            byte[] Trace(int frames)
+            {
+                var trace = new byte[frames];
+                for (var i = 0; i < frames; ++i) { Frame(1); trace[i] = Read(previous)[0].a; }
+                return trace;
+            }
+
+            void CheckRamp(byte[] trace, byte from, byte to, int nominalFrames, string label)
+            {
+                var span = from - to;
+                var start = -1; var end = -1;
+                for (var i = 0; i < trace.Length; ++i)
+                {
+                    if (start < 0 && trace[i] != from) start = i - 1;
+                    if (start >= 0 && trace[i] == to) { end = i; break; }
+                }
+                Require(start >= 5 && start <= 10,
+                    $"{label}: ~0.12s direction delay expected, change began at frame {start + 1}");
+                Require(end > start && end - start >= nominalFrames - 7 && end - start <= nominalFrames + 8,
+                    $"{label}: ramp took {end - start} frames, expected about {nominalFrames}");
+                float Progress(int i) => (float)(from - trace[i]) / span;
+                // Round to the nearest frame so fractional quarter positions do not
+                // bias the sampled progress toward the ramp start.
+                int At(float fraction) => start + (int)Math.Round((end - start) * fraction, MidpointRounding.AwayFromZero);
+                var quarter = Progress(At(0.25f));
+                var half = Progress(At(0.5f));
+                var last = Progress(At(0.75f));
+                Require(quarter <= 0.18f, $"{label}: first quarter moved {quarter:P0}, expected well under 25%");
+                Require(Math.Abs(half - 0.5f) <= 0.06f, $"{label}: mid-ramp progress {half:P0}, expected about 50%");
+                Require(last >= 0.82f, $"{label}: last quarter progress {last:P0}, expected near the endpoint");
+            }
+
             Debug.Log($"Cat's Eye shadow red: {unmodified[dark].r} -> {nearlyOff[dark].r} -> {adapted[dark].r}; " +
                 $"deeper shadow: {unmodified[deeper].r} -> {adapted[deeper].r}; lit-frame difference: zero; " +
                 $"meter: {warm} -> sky {withSky} -> mostly sky {mostlySky} -> exit {firstBrightStep} -> 0; " +
@@ -236,6 +322,18 @@ public static class CatsEyeBuild
         {
             texture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
             return texture.GetPixels32();
+        }
+        finally { UnityEngine.Object.DestroyImmediate(texture); }
+    }
+
+    private static float[] ReadLinear(RenderTexture target)
+    {
+        RenderTexture.active = target;
+        var texture = new Texture2D(target.width, target.height, TextureFormat.RGBAFloat, false, true);
+        try
+        {
+            texture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
+            return texture.GetPixels().Select(c => c.r).ToArray();
         }
         finally { UnityEngine.Object.DestroyImmediate(texture); }
     }
