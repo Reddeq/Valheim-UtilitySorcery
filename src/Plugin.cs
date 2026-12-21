@@ -5,6 +5,7 @@ using BepInEx;
 using Jotunn.Managers;
 using Jotunn.Utils;
 using ReddeqsUtilitySorcery.Abilities;
+using ReddeqsUtilitySorcery.Abilities.Clairvoyance;
 using ReddeqsUtilitySorcery.Abilities.Shift;
 using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using ReddeqsUtilitySorcery.Progression;
@@ -54,6 +55,7 @@ namespace ReddeqsUtilitySorcery
         private TranceAssetRegistry skillIcons;
         private Audio.TranceAudioController tranceAudio;
         private Effects.ClairvoyanceScreenEffects clairvoyanceScreen;
+        private CatsEyeScreen catsEyeScreen;
         private Effects.ClairvoyanceEyesFx clairvoyanceEyes;
         private Effects.ClairvoyancePerception clairvoyancePerception;
         private ProgressionDebugNetwork progressionDebug;
@@ -111,7 +113,8 @@ namespace ReddeqsUtilitySorcery
                 var offensiveConfig = new OffensiveShiftConfig(Config);
                 offensiveBuff = new OffensiveShiftBuffService(offensiveConfig,
                     () => skillIcons?.Modifier(AbilityIds.Shift, ModifierIds.OffensiveShift), Logger);
-                abilities.Register(new ReddeqsUtilitySorcery.Abilities.Clairvoyance.ClairvoyanceAbility());
+                abilities.Register(new ClairvoyanceAbility());
+                var catsEye = new CatsEyeReserve(progression);
                 abilities.Register(new ShiftAbility(config, progression, Logger, shiftEffects, offensiveConfig, offensiveBuff));
                 var telekinesisConfig = new TelekinesisConfig(Config);
                 var quickThrowConfig=new QuickThrowConfig(Config);
@@ -134,6 +137,7 @@ namespace ReddeqsUtilitySorcery
                     var available = total;
                     defensiveShifts?.ApplyReserve(player, ref available);
                     recall?.ApplyReserve(player, ref available);
+                    catsEye.Apply(player, ref available);
                     if (suspension) suspension.ApplyReserve(player, ref available);
                     pool.Configure(total, progression.ConcentrationRegen(player), total - available);
                 };
@@ -161,7 +165,7 @@ namespace ReddeqsUtilitySorcery
                 progressionDebug = gameObject.AddComponent<ProgressionDebugNetwork>();
                 progressionDebug.Initialize(config, progressionService, Logger);
                 CommandManager.Instance.AddConsoleCommand(new DebugSkillCommand(skills, Logger, progression, progressionService,
-                    () => config.DebugMode.Value, upgrades));
+                    () => config.DebugMode.Value, upgrades, () => catsEyeScreen));
 
                 // Headless servers register content/hooks, but never initialize local input.
                 if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null
@@ -180,7 +184,7 @@ namespace ReddeqsUtilitySorcery
                     quickThrowInventoryIndicator.Initialize(effectRegistry,Logger);
                     sorceryUI.Initialize(progression, abilities, awakening, access, progressionService, Logger, effectRegistry,
                         new AbilityStatsProvider(skills, config, defenseConfig, offensiveConfig, telekinesisConfig,
-                            quickThrowConfig, impulseConfig, recallConfig, suspensionConfig), upgrades, config);
+                            quickThrowConfig, impulseConfig, recallConfig, suspensionConfig, catsEye), upgrades, config);
                     tranceAudio = gameObject.AddComponent<Audio.TranceAudioController>();
                     tranceAudio.Initialize(sorceryUI, Config, Logger);
                     clairvoyanceScreen = gameObject.AddComponent<Effects.ClairvoyanceScreenEffects>();
@@ -197,6 +201,8 @@ namespace ReddeqsUtilitySorcery
                     anomalyManager.Initialize(anomalyNetwork, progression, abilities, Config, Logger);
                     anomalyScreen=gameObject.AddComponent<Effects.AnomalyScreenEffects>();
                     anomalyScreen.Initialize(Config,Logger);
+                    catsEyeScreen = gameObject.AddComponent<CatsEyeScreen>();
+                    catsEyeScreen.Initialize(catsEye, sorceryUI, Logger, () => config.DebugMode.Value);
                 }
                 sorceryDust = new SorceryDust(Logger);
                 configReload = new ConfigReloadService(Config, Logger, changed =>
@@ -226,6 +232,7 @@ namespace ReddeqsUtilitySorcery
         private void Shutdown()
         {
             configReload?.Dispose();
+            if (catsEyeScreen) { catsEyeScreen.enabled = false; Destroy(catsEyeScreen); catsEyeScreen = null; }
             if (anomalyScreen) { anomalyScreen.enabled=false; Destroy(anomalyScreen); anomalyScreen=null; }
             if (anomalyManager) { anomalyManager.enabled = false; Destroy(anomalyManager); anomalyManager = null; }
             if (anomalyNetwork) { anomalyNetwork.enabled = false; Destroy(anomalyNetwork); anomalyNetwork = null; }

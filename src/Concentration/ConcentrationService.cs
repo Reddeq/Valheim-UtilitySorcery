@@ -26,7 +26,7 @@ namespace ReddeqsUtilitySorcery.Concentration
         {
             internal ConcentrationPool Pool;
             internal bool Writable;
-            internal float ShiftSkill = -1, TelekinesisSkill = -1;
+            internal float ShiftSkill = -1, TelekinesisSkill = -1, ClairvoyanceSkill = -1;
         }
         internal void Initialize(SorceryPersistence persistence, ManualLogSource log)
         {
@@ -96,9 +96,11 @@ namespace ReddeqsUtilitySorcery.Concentration
                 states.TryGetValue(player, out var state);
                 var shift = Abilities.AbilityBalanceRuntime.Skill(player, AbilityIds.Shift);
                 var tele = Abilities.AbilityBalanceRuntime.Skill(player, AbilityIds.Telekinesis);
-                if (state.ShiftSkill != shift || state.TelekinesisSkill != tele)
+                var sight = Abilities.AbilityBalanceRuntime.Skill(player, AbilityIds.Clairvoyance);
+                if (state.ShiftSkill != shift || state.TelekinesisSkill != tele || state.ClairvoyanceSkill != sight)
                 {
                     state.ShiftSkill = shift; state.TelekinesisSkill = tele;
+                    state.ClairvoyanceSkill = sight;
                     Recalculate(player);
                 }
                 Publish(player, pool);

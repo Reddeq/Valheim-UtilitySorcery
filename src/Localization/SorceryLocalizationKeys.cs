@@ -25,6 +25,8 @@ namespace ReddeqsUtilitySorcery.Localization
 
         public static class Modifiers
         {
+            public const string CatsEyeName = "$reddequs_modifier_cats_eye_name";
+            public const string CatsEyeDescription = "$reddequs_modifier_cats_eye_description";
             public const string PushName = "$reddequs_modifier_push_name";
             public const string PushDescription = "$reddequs_modifier_push_description";
             public const string PullName = "$reddequs_modifier_pull_name";

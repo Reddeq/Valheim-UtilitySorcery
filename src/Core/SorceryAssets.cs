@@ -58,6 +58,7 @@ namespace ReddeqsUtilitySorcery.Core
         }
         public static class Modifiers
         {
+            public const string CatsEye = "cats_eye.png";
             public const string Impulse = "impulse.png";
             public const string Recall = "recall.png";
             public const string QuickThrow = "quick_throw.png";
@@ -75,6 +76,7 @@ namespace ReddeqsUtilitySorcery.Core
         {
             switch (id)
             {
+                case ModifierIds.CatsEye: return Modifiers.CatsEye;
                 case ModifierIds.Impulse: return Modifiers.Impulse;
                 case ModifierIds.Recall: return Modifiers.Recall;
                 case ModifierIds.QuickThrow: return Modifiers.QuickThrow;

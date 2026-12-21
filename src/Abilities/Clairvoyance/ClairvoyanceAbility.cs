@@ -15,7 +15,9 @@ namespace ReddeqsUtilitySorcery.Abilities.Clairvoyance
             AbilityIds.Clairvoyance, SorceryLocalizationKeys.Abilities.ClairvoyanceName,
             SorceryLocalizationKeys.Abilities.ClairvoyanceDescription, RuneTint,
             new AbilityParameterDefinition(ModifierIds.Afterimage, SorceryLocalizationKeys.Modifiers.AfterimageName,
-                SorceryLocalizationKeys.Modifiers.AfterimageDescription));
+                SorceryLocalizationKeys.Modifiers.AfterimageDescription),
+            new AbilityParameterDefinition(ModifierIds.CatsEye, SorceryLocalizationKeys.Modifiers.CatsEyeName,
+                SorceryLocalizationKeys.Modifiers.CatsEyeDescription));
 
         public AbilityCastSettings GetCastSettings(AbilityContext context) => new AbilityCastSettings(
             AbilityBalance.Calculate(AbilityIds.Clairvoyance, null, 0, context.SkillLevel).Cost, 0f, 0f);

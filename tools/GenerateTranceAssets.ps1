@@ -30,6 +30,30 @@ function Asset([string]$Name, [int]$Width, [int]$Height, [scriptblock]$Draw, [sw
 function Pen([int]$A,[int]$R,[int]$G,[int]$B,[float]$Width) { [Drawing.Pen]::new([Drawing.Color]::FromArgb($A,$R,$G,$B),$Width) }
 function Ring($g,[float]$r,$pen) { $g.DrawEllipse($pen,512-$r,512-$r,$r*2,$r*2) }
 function Points($values) { ,([Drawing.PointF[]]@($values | ForEach-Object { [Drawing.PointF]::new($_[0],$_[1]) })) }
+# Closed almond (vesica) centreline in the 1024 design space: two quadratic lids
+# converted to cubic Beziers so the canthi stay sharp under a miter join.
+function Almond([float]$cx,[float]$cy,[float]$a,[float]$b) {
+    $p=[Drawing.Drawing2D.GraphicsPath]::new(); $k=2.0/3.0; $lx=$cx-$a; $rx=$cx+$a
+    $p.AddBezier($lx,$cy,($lx+$k*$a),($cy-$k*2*$b),($rx-$k*$a),($cy-$k*2*$b),$rx,$cy)
+    $p.AddBezier($rx,$cy,($rx-$k*$a),($cy+$k*2*$b),($lx+$k*$a),($cy+$k*2*$b),$lx,$cy)
+    $p.CloseFigure(); return $p
+}
+# Filled vertical slit pupil (marquise) in the 1024 design space.
+function Slit([float]$cx,[float]$cy,[float]$hw,[float]$hh) {
+    $p=[Drawing.Drawing2D.GraphicsPath]::new(); $k=2.0/3.0
+    $p.AddBezier($cx,($cy-$hh),($cx+$k*2*$hw),($cy-$hh+$k*$hh),($cx+$k*2*$hw),($cy+$hh-$k*$hh),$cx,($cy+$hh))
+    $p.AddBezier($cx,($cy+$hh),($cx-$k*2*$hw),($cy+$hh-$k*$hh),($cx-$k*2*$hw),($cy-$hh+$k*$hh),$cx,($cy-$hh))
+    $p.CloseFigure(); return $p
+}
+# Open trailing arc: the right lids (apex -> canthus -> apex) of an almond, using
+# the exact same lid curvature as Almond so a fading echo reads as a copy, not a
+# stray fragment. Left lids are omitted so echoes never bleed into the lead eye.
+function TrailArc([float]$cx,[float]$cy,[float]$a,[float]$b) {
+    $p=[Drawing.Drawing2D.GraphicsPath]::new()
+    $p.AddBezier($cx,($cy-$b),($cx+$a/3),($cy-$b),($cx+2*$a/3),($cy-2*$b/3),($cx+$a),$cy)
+    $p.AddBezier(($cx+$a),$cy,($cx+2*$a/3),($cy+2*$b/3),($cx+$a/3),($cy+$b),$cx,($cy+$b))
+    return $p
+}
 function Stone($g,[bool]$Circle) {
  $brush=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(250,20,23,26));
  if($Circle){$g.FillEllipse($brush,20,20,984,984)}else{$g.FillRectangle($brush,0,0,1024,1024)}; $brush.Dispose()
@@ -153,5 +177,45 @@ Asset 'modifiers/shift/offensive_shift.png' 512 512 {
   $g.FillPolygon($brush,(Points @(@(860,580),@(760,430),@(960,450))))
   $brush.Dispose();$pen.Dispose()
  }
+}
+# Clairvoyance modifiers: white glyphs tinted at runtime, stroke matched to the
+# other modifier lines (~5px at the 128 reference => pen 40 in the 1024 space).
+# cats_eye keeps its sharp almond + filled vertical slit; only the outline pen
+# is reduced from the old heavy weight. Geometry is the original centreline.
+Asset 'modifiers/clairvoyance/cats_eye.png' 256 256 -WhiteSymbol {
+ param($g)
+ $pen=Pen 255 255 255 255 40
+ $pen.LineJoin=[Drawing.Drawing2D.LineJoin]::Miter
+ $path=Almond 512 512 390 220
+ $g.DrawPath($pen,$path); $path.Dispose(); $pen.Dispose()
+ $brush=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(255,255,255,255))
+ $slit=Slit 512 512 72 150
+ $g.FillPath($brush,$slit); $slit.Dispose(); $brush.Dispose()
+}
+# afterimage keeps the leading almond + ring iris + pupil and two rightward
+# fading echoes (alpha 89 / 43) drawn as trailing lid arcs so they never bleed
+# into the lead eye, plus two faint motion sparks. Stroke matches the line family.
+Asset 'modifiers/clairvoyance/afterimage.png' 128 128 -WhiteSymbol {
+ param($g)
+ $pen=Pen 255 255 255 255 40
+ $pen.LineJoin=[Drawing.Drawing2D.LineJoin]::Miter
+ $pen.StartCap=[Drawing.Drawing2D.LineCap]::Round
+ $pen.EndCap=[Drawing.Drawing2D.LineCap]::Round
+ foreach($layer in @(@(608,43),@(504,89))) {
+  $ep=Pen $layer[1] 255 255 255 40
+  $ep.LineJoin=[Drawing.Drawing2D.LineJoin]::Miter
+  $ep.StartCap=[Drawing.Drawing2D.LineCap]::Round; $ep.EndCap=[Drawing.Drawing2D.LineCap]::Round
+  $echo=TrailArc $layer[0] 508 328 192
+  $g.DrawPath($ep,$echo); $echo.Dispose(); $ep.Dispose()
+ }
+ $spark=Pen 150 255 255 255 40
+ $spark.StartCap=[Drawing.Drawing2D.LineCap]::Round; $spark.EndCap=[Drawing.Drawing2D.LineCap]::Round
+ $g.DrawLine($spark,800,216,896,144)
+ $g.DrawLine($spark,800,800,896,872); $spark.Dispose()
+ $lead=Almond 404 508 328 192
+ $g.DrawPath($pen,$lead); $lead.Dispose()
+ $g.DrawEllipse($pen,264,368,280,280)
+ $brush=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(255,255,255,255))
+ $g.FillEllipse($brush,356,460,96,96); $brush.Dispose(); $pen.Dispose()
 }
 Write-Output 'Generated independent trance PNG assets.'

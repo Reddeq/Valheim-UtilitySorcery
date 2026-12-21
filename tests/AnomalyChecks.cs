@@ -356,8 +356,8 @@ internal static class AnomalyChecks
         long slotSpend=data.slotFragmentsSpent;
         for (int i = 0; i < 500; i++)
             check(AnomalyRewardService.Apply(data, "receipt" + i, i, out _), "eligible reward or knowledge fallback " + i);
-        check(data.learnedAbilities.Count == 3 && data.learnedModifiers.Count == 11 && data.fragments > 0,
-            "anomalies unlock all three abilities and eleven modifiers and continue with knowledge");
+        check(data.learnedAbilities.Count == 3 && data.learnedModifiers.Count == 12 && data.fragments > 0,
+            "anomalies unlock all three abilities and twelve modifiers and continue with knowledge");
         check(SorceryProgression.ModifierLearned(data, AbilityIds.Clairvoyance, ModifierIds.Afterimage)
             && !SorceryProgression.Parameter(data, AbilityIds.Clairvoyance, ModifierIds.Afterimage),
             "Afterimage is discoverable through anomalies but must be enabled in Trance");

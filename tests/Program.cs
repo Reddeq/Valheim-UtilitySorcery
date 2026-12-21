@@ -87,6 +87,8 @@ internal static class Program
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
+        if (args.Length == 1 && args[0] == "--cats-eye")
+        { CatsEyeChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--concentration")
         {
             ConcentrationChecks.Run(Check);
@@ -126,6 +128,7 @@ internal static class Program
         ConcentrationBalanceChecks.Run(Check);
         ConcentrationIntegrationChecks.Run(Check);
         ConcentrationPurchaseChecks.Run(Check);
+        CatsEyeChecks.Run(Check);
         SurfaceGlowChecks.Run(Check);
         AbilityStatsChecks.Run(Check);
         AbilitySkillChecks.Run(Check);

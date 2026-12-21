@@ -32,5 +32,7 @@
   "reddequs_modifier_pull_name": "Притяжение",
   "reddequs_modifier_pull_description": "Притягивает к вам противника и ошеломляет его при нажатии Shift + {0}. Некоторое время у цели будет иммунитет к повторному применению способности.",
   "reddequs_ability_clairvoyance_name": "Ясновидение",
-  "reddequs_ability_clairvoyance_description": "Повышает глубину восприятия мира."
+  "reddequs_ability_clairvoyance_description": "Повышает глубину восприятия мира.",
+  "reddequs_modifier_cats_eye_name": "Кошачий глаз",
+  "reddequs_modifier_cats_eye_description": "Позволяет лучше видеть в темноте и обычном тумане."
 }
