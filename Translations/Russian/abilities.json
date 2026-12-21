@@ -34,5 +34,5 @@
   "reddequs_ability_clairvoyance_name": "Ясновидение",
   "reddequs_ability_clairvoyance_description": "Повышает глубину восприятия мира.",
   "reddequs_modifier_cats_eye_name": "Кошачий глаз",
-  "reddequs_modifier_cats_eye_description": "Помогает видеть в темноте, пока Ясновидение назначено на слот. Резервирует часть максимальной Концентрации."
+  "reddequs_modifier_cats_eye_description": "Позволяет лучше видеть в темноте и обычном тумане."
 }
