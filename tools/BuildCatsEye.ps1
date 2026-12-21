@@ -13,8 +13,7 @@ $log = Join-Path $project "catseye-$GraphicsApi.log"
 foreach ($folder in @('Assets/Editor','ProjectSettings','Packages')) {
     [IO.Directory]::CreateDirectory((Join-Path $project $folder)) | Out-Null
 }
-if (!$VerifyOnly) {
-    foreach ($file in @('Assets/CatsEye.shader','Assets/CatsEye.shader.meta','Assets/Editor/CatsEyeBuild.cs','Assets/Editor/CatsEyeBuild.cs.meta','Assets/Editor/CatsEyeRender.cs','Assets/Editor/CatsEyeRender.cs.meta','ProjectSettings/ProjectVersion.txt')) {
+foreach ($file in @('Assets/CatsEye.shader','Assets/CatsEye.shader.meta','Assets/Editor/CatsEyeBuild.cs','Assets/Editor/CatsEyeBuild.cs.meta','Assets/Editor/CatsEyeRender.cs','Assets/Editor/CatsEyeRender.cs.meta','ProjectSettings/ProjectVersion.txt')) {
         Copy-Item -LiteralPath (Join-Path $source $file) -Destination (Join-Path $project $file)
     }
     # Match the installed Valheim player's linear rendering, not the asset project's gamma default.
@@ -22,7 +21,6 @@ if (!$VerifyOnly) {
     $settings = $settings -replace '(?m)^(  m_ActiveColorSpace: )[01]', '${1}1'
     [IO.File]::WriteAllText((Join-Path $project 'ProjectSettings/ProjectSettings.asset'), $settings)
     [IO.File]::WriteAllText((Join-Path $project 'Packages/manifest.json'), '{"dependencies":{"com.unity.modules.assetbundle":"1.0.0"}}')
-}
 Copy-Item -LiteralPath (Join-Path $root 'src/Effects/CatsEyeWeatherFog.cs') -Destination (Join-Path $project 'Assets/CatsEyeWeatherFog.cs')
 Copy-Item -LiteralPath (Join-Path $root 'tools/CheckCatsEyeFog.cs') -Destination (Join-Path $project 'Assets/Editor/CheckCatsEyeFog.cs')
 $method = if ($VerifyOnly) { 'CheckCatsEyeFog.Verify' } else { 'CheckCatsEyeFog.Build' }
