@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using BepInEx.Logging;
-using BepInEx.Configuration;
 using ReddeqsUtilitySorcery.Abilities.Clairvoyance;
 using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Progression;
@@ -26,19 +25,9 @@ namespace ReddeqsUtilitySorcery.Effects
         private Func<bool> debugEnabled;
         private Player debugOwner;
         private bool? debugOverride;
-        private ConfigEntry<bool> experimental;
-        private ConfigEntry<float> dayGain, nightGain, meterHz;
 
-        internal void Initialize(CatsEyeReserve reserve, SorceryUI trance, ManualLogSource log, ConfigFile config, Func<bool> debugEnabled)
-        {
-            this.debugEnabled = debugEnabled;
-            this.reserve = reserve; this.trance = trance; this.log = log;
-            const string section = "Cat's Eye (local graphics)";
-            experimental = config.Bind(section, "Experimental", true, "Use the experimental shader if the rebuilt bundle supports it.");
-            dayGain = config.Bind(section, "DayGain", 1.25f, new ConfigDescription("Maximum shadow gain in daylight.", new AcceptableValueRange<float>(1f, 4f)));
-            nightGain = config.Bind(section, "NightGain", 3.5f, new ConfigDescription("Maximum shadow gain in darkness.", new AcceptableValueRange<float>(1f, 4f)));
-            meterHz = config.Bind(section, "MeterHz", 12f, new ConfigDescription("Experimental illumination samples per second.", new AcceptableValueRange<float>(10f, 60f)));
-        }
+        internal void Initialize(CatsEyeReserve reserve, SorceryUI trance, ManualLogSource log, Func<bool> debugEnabled)
+        { this.debugEnabled = debugEnabled; this.reserve = reserve; this.trance = trance; this.log = log; }
 
         // Session-local visual override; never changes progression or the resource pool.
         internal string DebugCommand(string action)
@@ -59,9 +48,7 @@ namespace ReddeqsUtilitySorcery.Effects
             LateUpdate();
             var mode = debugOverride.HasValue ? (debugOverride.Value ? "forced on" : "forced off") : "auto";
             var active = image && image.enabled && weatherFog && weatherFog.enabled;
-            return "Cat's Eye: " + mode + "; visual effect " + (active ? "active" : "inactive")
-                + (active && material && material.HasProperty("_Experimental") && experimental.Value ? " (experimental)" : "")
-                + (active && (!material.HasProperty("_Experimental") || !experimental.Value) ? " (legacy)" : "");
+            return "Cat's Eye: " + mode + "; visual effect " + (active ? "active" : "inactive");
         }
 
         private void LateUpdate()
@@ -84,7 +71,7 @@ namespace ReddeqsUtilitySorcery.Effects
             owner = player;
             camera = native;
             image = camera.gameObject.AddComponent<CatsEyeImage>();
-            image.Initialize(camera, material, log, experimental, dayGain, nightGain, meterHz);
+            image.Initialize(camera, material, log);
             weatherFog = camera.gameObject.AddComponent<CatsEyeWeatherFog>();
         }
 
@@ -103,8 +90,6 @@ namespace ReddeqsUtilitySorcery.Effects
                 if (!shader || !shader.isSupported || shader.passCount != CatsEyeRender.PassCount)
                     throw new InvalidOperationException("shader is unsupported on this graphics device");
                 material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
-                if (!material.HasProperty("_Experimental"))
-                    log.LogWarning("[CatsEye] Legacy shader bundle; rebuild with tools/BuildCatsEye.ps1 to enable the experimental mode.");
             }
             catch (Exception error) { log.LogWarning("[CatsEye] Night vision unavailable: " + error.Message); }
         }
@@ -132,24 +117,17 @@ namespace ReddeqsUtilitySorcery.Effects
     internal sealed class CatsEyeImage : MonoBehaviour
     {
 
-        private RenderTexture previous, current, coverage;
-        private ConfigEntry<bool> experimental;
-        private ConfigEntry<float> dayGain, nightGain, meterHz;
-        private bool lastExperimental;
-        private float meterAge;
-        private int lastWidth, lastHeight;
+        private RenderTexture previous, current;
         private Camera camera;
         private Material material;
         private ManualLogSource log;
         private bool hasHistory, requestedDepth;
 
-        internal void Initialize(Camera owner, Material material, ManualLogSource log,
-            ConfigEntry<bool> experimental, ConfigEntry<float> dayGain, ConfigEntry<float> nightGain, ConfigEntry<float> meterHz)
+        internal void Initialize(Camera owner, Material material, ManualLogSource log)
         {
             camera = owner;
             this.material = material;
             this.log = log;
-            this.experimental = experimental; this.dayGain = dayGain; this.nightGain = nightGain; this.meterHz = meterHz;
             OnPreCull();
         }
 
@@ -165,18 +143,6 @@ namespace ReddeqsUtilitySorcery.Effects
             if (!material) { Graphics.Blit(source, destination); return; }
             try
             {
-                bool supported = material.HasProperty("_Experimental");
-                bool useExperimental = supported && experimental.Value;
-                if (useExperimental != lastExperimental || source.width != lastWidth || source.height != lastHeight)
-                    FreeHistory();
-                lastExperimental = useExperimental;
-                lastWidth = source.width; lastHeight = source.height;
-                if (supported)
-                {
-                    material.SetFloat("_Experimental", useExperimental ? 1f : 0f);
-                    material.SetFloat("_DayGain", dayGain.Value);
-                    material.SetFloat("_NightGain", nightGain.Value);
-                }
                 if (!previous || !current || !previous.IsCreated() || !current.IsCreated())
                 {
                     FreeHistory();
@@ -186,27 +152,8 @@ namespace ReddeqsUtilitySorcery.Effects
                     current = Meter(format);
                     if (!previous.Create() || !current.Create()) throw new InvalidOperationException("cannot allocate adaptation textures");
                 }
-                bool refresh = true;
-                if (useExperimental)
-                {
-                    if (!coverage || !coverage.IsCreated())
-                    {
-                        Free(ref coverage);
-                        coverage = new RenderTexture(CatsEyeRender.ExperimentalWidth, CatsEyeRender.ExperimentalHeight,
-                            0, current.format, RenderTextureReadWrite.Linear)
-                        {
-                            name = "Cat's Eye illumination cache", useMipMap = true, autoGenerateMips = false,
-                            filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave
-                        };
-                        if (!coverage.Create()) throw new InvalidOperationException("cannot allocate illumination cache");
-                        meterAge = 1f;
-                    }
-                    meterAge += Time.unscaledDeltaTime;
-                    refresh = meterAge >= 1f / Mathf.Clamp(meterHz.Value, 10f, 60f);
-                    if (refresh) meterAge = 0f;
-                }
                 CatsEyeRender.Frame(source, hasHistory ? (Texture)previous : Texture2D.blackTexture,
-                    current, destination, material, Mathf.Min(Time.unscaledDeltaTime, .05f), coverage, refresh);
+                    current, destination, material, Mathf.Min(Time.unscaledDeltaTime, .05f));
                 (previous, current) = (current, previous);
                 hasHistory = true;
             }
@@ -226,8 +173,6 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             Free(ref previous);
             Free(ref current);
-            Free(ref coverage);
-            meterAge = 1f;
             hasHistory = false;
         }
         private static void Free(ref RenderTexture texture)
