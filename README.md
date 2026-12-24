@@ -148,9 +148,13 @@ Found a bug or have an idea? Join the [Discord](https://discord.gg/DUbQYMvcnf).
 
 ##### Толчок
 
+![Push](https://raw.githubusercontent.com/Reddeq/Valheim-UtilitySorcery/main/docs/media/push.gif)
+
 Отталкивайте и ошеломляйте врагов.
 
 ##### Притяжение
+
+![Pull](https://raw.githubusercontent.com/Reddeq/Valheim-UtilitySorcery/main/docs/media/pull.gif)
 
 Притягивайте и ошеломляйте врагов.
 
