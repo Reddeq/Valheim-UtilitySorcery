@@ -89,6 +89,8 @@ namespace ReddeqsUtilitySorcery.UI
                 else if (ability == AbilityIds.Telekinesis && modifier == ModifierIds.Suspension && SuspensionService.Current)
                     reserved = SuspensionService.Current.ReservedConcentration(player);
             }
+            if (ability == AbilityIds.Telekinesis && modifier == ModifierIds.WaterWard)
+                reserveState = ReserveState(WaterWard.Current?.StateFor(player) ?? 0);
             if (ability == AbilityIds.Clairvoyance && modifier == ModifierIds.CatsEye && catsEye != null)
                 reserveState = ReserveState(catsEye.StateFor(player));
             return Calculate(ability, modifier, skills.GetLevel(player, ability), reserveState, reserved,
@@ -163,6 +165,8 @@ namespace ReddeqsUtilitySorcery.UI
                     Add(K.StatsRange, values.Range, AbilityStatUnit.Metres);
                     Add(K.StatsCooldown, values.Cooldown, AbilityStatUnit.Seconds);
                 }
+                else if (modifier == ModifierIds.WaterWard)
+                    Add(K.StatsReserve, values.Reserve, AbilityStatUnit.Concentration, reserveState);
                 else if (modifier == ModifierIds.Recall && recall != null)
                 {
                     Add(K.StatsReserve, values.Reserve, AbilityStatUnit.Concentration, reserveState);

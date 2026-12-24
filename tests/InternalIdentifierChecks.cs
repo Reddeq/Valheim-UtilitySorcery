@@ -18,7 +18,7 @@ internal static class InternalIdentifierChecks
     {
         ModifierIds.Afterimage or ModifierIds.CatsEye => AbilityIds.Clairvoyance,
         ModifierIds.Impulse or ModifierIds.Recall or ModifierIds.QuickThrow or ModifierIds.Suspension
-            or ModifierIds.Push or ModifierIds.Pull => AbilityIds.Telekinesis,
+            or ModifierIds.Push or ModifierIds.Pull or ModifierIds.WaterWard => AbilityIds.Telekinesis,
         _ => AbilityIds.Shift
     };
     private static void Convention(Action<bool, string> check, IEnumerable<string> values, string pattern, string category)

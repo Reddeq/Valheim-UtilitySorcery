@@ -117,6 +117,41 @@ Asset 'modifiers/telekinesis/recall.png' 128 128 -WhiteSymbol {
  $arc.Dispose()
  $pen.Dispose()
 }
+Asset 'modifiers/telekinesis/water_ward.png' 128 128 -WhiteSymbol {
+    param($g)
+    foreach ($dot in @(
+        @(192,360,26,202), @(140,430,14,132), @(229,281,13,150),
+        @(338,192,18,168), @(456,152,24,190), @(518,101,12,120),
+        @(894,327,16,148), @(868,449,25,206), @(913,516,12,116),
+        @(800,664,26,210), @(737,727,14,144), @(644,796,12,130),
+        @(568,840,23,186), @(462,871,13,128), @(142,614,17,158)
+    )) {
+        $x,$y,$r,$a = $dot
+        foreach ($scale in @(2,1)) {
+            $radius = $r * $scale
+            $alpha = if ($scale -eq 2) { 38 } else { $a }
+            $brush = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb($alpha,255,255,255))
+            try { $g.FillEllipse($brush,($x-$radius),($y-$radius),(2*$radius),(2*$radius)) }
+            finally { $brush.Dispose() }
+        }
+    }
+    $p = Pen 255 255 255 255 40
+    try {
+        $p.StartCap = $p.EndCap = [Drawing.Drawing2D.LineCap]::Round
+        $g.DrawBezier($p,192,864,343,692,533,438,716,240)
+        $g.DrawBezier($p,319,705,268,623,286,522,354,422)
+        $g.DrawBezier($p,344,586,361,634,390,671,422,678)
+        $g.DrawBezier($p,357,486,399,532,445,563,489,575)
+        $g.DrawBezier($p,379,446,427,466,477,489,530,501)
+        $g.DrawBezier($p,419,364,458,400,506,424,555,436)
+        $g.DrawLine($p,354,422,359,493)
+        $g.DrawBezier($p,359,493,415,285,618,187,800,128)
+        $g.DrawBezier($p,800,128,795,255,760,373,682,453)
+        $g.DrawLine($p,682,453,586,483)
+        $g.DrawLine($p,586,483,652,498)
+        $g.DrawBezier($p,652,498,578,626,466,692,319,705)
+    } finally { $p.Dispose() }
+}
 Asset 'modifiers/telekinesis/quick_throw.png' 128 128 -WhiteSymbol {
  param($g)
  $pen=Pen 255 255 255 255 40

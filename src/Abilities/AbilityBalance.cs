@@ -21,7 +21,7 @@ namespace ReddeqsUtilitySorcery.Abilities
                 || modifier == ModifierIds.PassiveDefensiveShift || modifier == ModifierIds.OffensiveShift
             : ability == AbilityIds.Telekinesis && (modifier == null || modifier == ModifierIds.Recall || modifier == ModifierIds.Impulse
                 || modifier == ModifierIds.QuickThrow || modifier == ModifierIds.Suspension
-                || modifier == ModifierIds.Push || modifier == ModifierIds.Pull)
+                || modifier == ModifierIds.Push || modifier == ModifierIds.Pull || modifier == ModifierIds.WaterWard)
                 || ability == AbilityIds.Clairvoyance && (modifier == null || modifier == ModifierIds.Afterimage || modifier == ModifierIds.CatsEye);
         internal static float SkillMultiplier(float skill)
         {
@@ -56,6 +56,7 @@ namespace ReddeqsUtilitySorcery.Abilities
                         result.ThrowPower = baseThrowPower; result.ControlSpeedBonus = 0;
                         result.ControlAccelerationBonus = 0; break;
                     case ModifierIds.Recall: result.BaseReserve = 8; result.ReturnSpeed = 35; break;
+                    case ModifierIds.WaterWard: result.BaseReserve = 17; break;
                     case ModifierIds.Impulse: result.BaseCost = 8; result.VelocityBonusPercent = 40; result.DamageBonusPercent = 25; break;
                     case ModifierIds.QuickThrow: result.BaseCost = 10; result.ThrowSpeed = 45; break;
                     case ModifierIds.Suspension: result.BaseReserve = 10; result.MaxSuspendedObjects = 3; break;
@@ -78,7 +79,8 @@ namespace ReddeqsUtilitySorcery.Abilities
             var discount = SkillMultiplier(skill);
             result.Cost = result.BaseCost * discount;
             result.Drain = result.BaseDrain * discount;
-            result.Reserve = result.BaseReserve * discount;
+            // Water Ward always occupies the full capacity, regardless of skill.
+            result.Reserve = modifier == ModifierIds.WaterWard ? result.BaseReserve : result.BaseReserve * discount;
             return result;
         }
         internal static AbilityValues Offensive(int shiftPower, int offensivePower, float skill)

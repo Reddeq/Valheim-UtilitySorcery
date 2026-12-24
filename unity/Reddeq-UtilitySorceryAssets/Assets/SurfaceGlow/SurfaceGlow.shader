@@ -6,6 +6,8 @@ Shader "UtilitySorcery/SurfaceGlow"
         _Opacity ("Opacity", Range(0, 0.6)) = 0.16
         _Intensity ("Intensity", Range(0, 3)) = 0.8
         _Pulse ("Pulse", Range(0, 0.5)) = 0.08
+        _WaveY ("Wave height", Float) = 0
+        _WaveWidth ("Wave half width", Float) = 0
     }
     SubShader
     {
@@ -24,9 +26,10 @@ Shader "UtilitySorcery/SurfaceGlow"
             #pragma fragment frag
             #include "UnityCG.cginc"
             struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; };
-            struct v2f { float4 position : SV_POSITION; float3 normal : TEXCOORD0; float3 view : TEXCOORD1; };
+            struct v2f { float4 position : SV_POSITION; float3 normal : TEXCOORD0; float3 view : TEXCOORD1; float worldY : TEXCOORD2; };
             fixed4 _Color;
             float _Opacity, _Intensity, _Pulse;
+            float _WaveY, _WaveWidth;
             v2f vert(appdata v)
             {
                 v2f o;
@@ -36,13 +39,15 @@ Shader "UtilitySorcery/SurfaceGlow"
                 float3 worldPosition = mul(unity_ObjectToWorld, v.vertex).xyz + normalize(o.normal) * 0.001;
                 o.position = UnityWorldToClipPos(worldPosition);
                 o.view = _WorldSpaceCameraPos - worldPosition;
+                o.worldY = worldPosition.y;
                 return o;
             }
             fixed4 frag(v2f i) : SV_Target
             {
                 float rim = pow(1 - saturate(abs(dot(normalize(i.normal), normalize(i.view)))), 2.5);
                 float pulse = 1 + _Pulse * sin(_Time.y * 1.3);
-                return fixed4(_Color.rgb * _Intensity * pulse * (0.8 + 1.2 * rim), _Opacity * (0.4 + 0.6 * rim));
+                float band = _WaveWidth > 0 ? 1 - smoothstep(0, max(.0001, _WaveWidth), abs(i.worldY - _WaveY)) : 1;
+                return fixed4(_Color.rgb * _Intensity * pulse * (0.8 + 1.2 * rim), _Opacity * (0.4 + 0.6 * rim) * band);
             }
             ENDCG
         }

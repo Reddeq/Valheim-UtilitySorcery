@@ -12,7 +12,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
             new AbilityParameterDefinition(ModifierIds.QuickThrow, SorceryLocalizationKeys.Modifiers.QuickThrowName, SorceryLocalizationKeys.Modifiers.QuickThrowDescription),
             new AbilityParameterDefinition(ModifierIds.Suspension, SorceryLocalizationKeys.Modifiers.SuspensionName, SorceryLocalizationKeys.Modifiers.SuspensionDescription),
             new AbilityParameterDefinition(ModifierIds.Push, SorceryLocalizationKeys.Modifiers.PushName, SorceryLocalizationKeys.Modifiers.PushDescription),
-            new AbilityParameterDefinition(ModifierIds.Pull, SorceryLocalizationKeys.Modifiers.PullName, SorceryLocalizationKeys.Modifiers.PullDescription));
+            new AbilityParameterDefinition(ModifierIds.Pull, SorceryLocalizationKeys.Modifiers.PullName, SorceryLocalizationKeys.Modifiers.PullDescription),
+            new AbilityParameterDefinition(ModifierIds.WaterWard, SorceryLocalizationKeys.Modifiers.WaterWardName, SorceryLocalizationKeys.Modifiers.WaterWardDescription));
         internal TelekinesisAbility(TelekinesisConfig config) { this.config = config; }
         internal AbilityResult QuickThrow(AbilityContext context) => QuickThrowService.Current!=null
             ?QuickThrowService.Current.Begin(context,config):AbilityResult.Failed(AbilityFailure.Rejected);

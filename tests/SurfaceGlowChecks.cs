@@ -10,6 +10,7 @@ internal static class SurfaceGlowChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        WaterWardVisualChecks.Run(check);
         var hold = new object(); var suspension = new object(); var recall = new object();
         var first = new SurfaceGlowLifetime(); var second = new SurfaceGlowLifetime();
         first.Begin(hold); first.Begin(hold); first.Begin(suspension);

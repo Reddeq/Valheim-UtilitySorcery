@@ -56,7 +56,7 @@ public static class SurfaceGlowPreview
         void Setting(string field, float value)
         {
             var setting = configType.GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(config);
-            setting.GetType().GetProperty("Value").SetValue(setting, value);
+            setting.GetType().GetProperty("Value", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(setting, value);
         }
         Setting("ObjectOverlayPulse", 0);
         var draw = entryType.GetMethod("Draw", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -98,6 +98,69 @@ public static class SurfaceGlowPreview
         if (Difference(baseline, stronger) <= Difference(baseline, glow))
             throw new InvalidOperationException("Opacity did not independently increase surface coverage.");
 
+        if (!overlay.HasProperty("_WaveWidth") || !overlay.HasProperty("_WaveY"))
+            throw new InvalidOperationException("Ward: missing wave controls");
+        properties.SetFloat("_WaveWidth", .24f);
+        properties.SetFloat("_WaveY", -.5f);
+        var low = Render("ward-low", .22f);
+        // Move both the subject and camera; the band must track world height, not mesh-local Y.
+        var movement = new Vector3(1, 2, 0);
+        target.transform.position += movement;
+        camera.transform.position += movement;
+        properties.SetFloat("_WaveY", movement.y + .5f);
+        var high = Render("ward-high", .22f);
+        target.transform.position -= movement;
+        camera.transform.position -= movement;
+        int Blue(Color32[] frame, int y) => frame[y * 256 + 128].b - baseline[y * 256 + 128].b;
+        if (Blue(low, 85) <= 2 || Blue(high, 171) <= 2 || Math.Abs(Blue(low, 171)) > 1 || Math.Abs(Blue(high, 85)) > 1)
+            throw new InvalidOperationException("Ward: band did not travel");
+        properties.SetFloat("_WaveWidth", 0f);
+        // D3D11 can round a few channels differently between identical draws.
+        if (Difference(glow, Render("ward-disabled", .16f)) > 16)
+            throw new InvalidOperationException("Ward: default glow changed");
+
+        var emitWard = mod.GetType("ReddeqsUtilitySorcery.Effects.SorceryEffectSystem", true)
+            .GetMethod("EmitWardSpray", BindingFlags.NonPublic | BindingFlags.Static);
+        if (emitWard == null) throw new InvalidOperationException("Ward: missing spray");
+        var factoryType = mod.GetType("ReddeqsUtilitySorcery.Effects.SorceryParticles", true);
+        var factory = Activator.CreateInstance(factoryType, BindingFlags.Instance | BindingFlags.NonPublic,
+            null, new object[] { null }, null);
+        var anchor = new GameObject("Ward spray fixture");
+        target.SetActive(false);
+        try
+        {
+            var dry = Render("ward-dry", 0);
+            var spray = (ParticleSystem)factoryType.GetMethod("Create", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(factory, new object[] { anchor.transform, "Ward spray" });
+            if (!spray || spray.main.simulationSpace != ParticleSystemSimulationSpace.World || spray.emission.enabled)
+                throw new InvalidOperationException("Ward: emitter must be manual and world-space");
+            emitWard.Invoke(null, new object[] { spray, Vector3.zero, 0 });
+            spray.Simulate(.05f, false, false, false);
+            var sample = new ParticleSystem.Particle[32];
+            int n = spray.GetParticles(sample);
+            if (n != 10 || sample.Take(n).Count(p => p.startSize > .1f) != 4
+                || sample.Take(n).Any(p => Vector3.Dot(p.position, p.velocity) <= 0f))
+                throw new InvalidOperationException("Ward: expected six droplets and four outward puffs");
+            var visible = Render("ward-spray", 0);
+            if (Difference(dry, visible) < 30) throw new InvalidOperationException("Ward: spray invisible");
+            anchor.transform.position = Vector3.right * 5f;
+            if (Difference(visible, Render("ward-detached", 0)) > 8)
+                throw new InvalidOperationException("Ward: spray dragged by emitter");
+            spray.Simulate(.30f, false, false, false);
+            if (spray.particleCount != 0 || Difference(dry, Render("ward-clear", 0)) != 0)
+                throw new InvalidOperationException("Ward: spray did not dissipate");
+        }
+        finally
+        {
+            target.SetActive(true);
+            UnityEngine.Object.DestroyImmediate(anchor);
+            foreach (var field in new[] { "material", "texture" })
+                UnityEngine.Object.DestroyImmediate((UnityEngine.Object)factoryType.GetField(field,
+                    BindingFlags.Instance | BindingFlags.NonPublic).GetValue(factory));
+        }
+
+        // Entry.Draw checks isVisible before culling; refresh it after reactivating the sphere.
+        camera.Render();
         var center = new Vector3(8000, 10, -8000);
         camera.transform.position = center + new Vector3(0, 0, -5);
         target.transform.localScale = new Vector3(0.6f, 0.7f, 2.4f);
@@ -160,6 +223,6 @@ public static class SurfaceGlowPreview
         UnityEngine.Object.DestroyImmediate(overlay);
         UnityEngine.Object.DestroyImmediate(surface);
         bundle.Unload(true);
-        Debug.Log("Surface Glow GPU checks passed: packaged shader, visible transparent mesh pass, independent opacity, 8 moving/rotating shipped-renderer poses at world 8000, 4 stationary TAA projections in Forward and Deferred, opaque obstacle occlusion. " + SystemInfo.graphicsDeviceType);
+        Debug.Log("Surface Glow GPU checks passed: traveling ward band, detached spray and expiry, packaged shader, visible transparent mesh pass, independent opacity, 8 moving/rotating shipped-renderer poses at world 8000, 4 stationary TAA projections in Forward and Deferred, opaque obstacle occlusion. " + SystemInfo.graphicsDeviceType);
     }
 }

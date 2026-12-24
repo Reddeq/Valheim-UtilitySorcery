@@ -16,6 +16,57 @@ namespace ReddeqsUtilitySorcery.Effects
         private float started;
         private bool stationary;
 
+        private bool wetWave;
+        private int sentMist;
+        private static float WaveHeight(float phase) => Mathf.Lerp(-.25f, 2.35f, phase);
+
+        private static readonly float[] MistPhases = { .20f, .45f, .72f };
+        internal static int MistBurstsDue(float phase)
+        {
+            int due = 0;
+            while (due < MistPhases.Length && phase >= MistPhases[due]) ++due;
+            return due;
+        }
+
+        internal static void PlayWetWave(Player player)
+        {
+            if (!player) return;
+            foreach (var old in Active)
+                if (old.wetWave && old.owner == player) return;
+            var gear = player.GetComponentInChildren<VisEquipment>(true);
+            var body = gear ? gear.m_bodyModel : null;
+            if (!PlayerVisualCollector.Visible(body) || !body.sharedMesh) return;
+            var shader = SurfaceGlowSystem.Current?.RimShader;
+            if (!shader) return;
+            var sources = new List<Renderer>();
+            PlayerVisualCollector.Collect(player, gear, body, sources);
+            if (sources.Count == 0) return;
+            var root = new GameObject("Water Ward ripple");
+            SpectralShiftVfx fx = null;
+            bool keep = false;
+            try
+            {
+                fx = root.AddComponent<SpectralShiftVfx>();
+                fx.owner = player;
+                fx.wetWave = true;
+                fx.arrival = CreateTint(shader, new Color(.40f, .80f, 1f));
+                if (!fx.arrival.HasProperty("_WaveWidth") || !fx.arrival.HasProperty("_WaveY")) return;
+                fx.arrival.SetFloat("_WaveWidth", .24f);
+                fx.arrival.SetFloat("_Opacity", .22f);
+                fx.started = Time.unscaledTime;
+                fx.SetOpacity(0f);
+                foreach (var source in sources)
+                {
+                    var mesh = PlayerVisualCollector.SourceMesh(source);
+                    if (mesh && mesh.subMeshCount > 0) fx.AttachArrival(source, mesh.subMeshCount);
+                }
+                if (fx.live.Count == 0) return;
+                Active.Add(fx);
+                keep = true;
+            }
+            finally { if (!keep) { if (fx) fx.Stop(); else Release(root); } }
+        }
+
         internal static void Play(Player player, Vector3 origin, Vector3 destination)
         {
             if (!player) return;
@@ -25,7 +76,7 @@ namespace ReddeqsUtilitySorcery.Effects
             var shader = SurfaceGlowSystem.Current?.RimShader;
             if (!shader) return;
             foreach (var previous in Active)
-                if (previous.owner == player) previous.ClearArrival(); // Don't stack contours on consecutive casts.
+                if (!previous.wetWave && previous.owner == player) previous.ClearArrival(); // Don't stack contours on consecutive casts.
 
             var root = new GameObject("Shift spectral snapshot");
             SpectralShiftVfx fx = null;
@@ -191,6 +242,20 @@ namespace ReddeqsUtilitySorcery.Effects
         }
         private void SetOpacity(float elapsed)
         {
+            if (wetWave)
+            {
+                float phase = elapsed / ArrivalDuration;
+                Vector3 feet = owner.transform.position;
+                arrival.SetFloat("_WaveY", feet.y + WaveHeight(phase));
+                int due = MistBurstsDue(phase);
+                while (sentMist < due)
+                {
+                    int band = sentMist++;
+                    var effects = SorceryEffectSystem.Current;
+                    if (effects) effects.WardSpray(feet + Vector3.up * WaveHeight(MistPhases[band]), band);
+                }
+                return;
+            }
             if (stationary)
             {
                 // A bright, short spectral flicker on the live model. No duplicate
@@ -205,6 +270,7 @@ namespace ReddeqsUtilitySorcery.Effects
         }
         private void LateUpdate()
         {
+            if (wetWave && !owner) { Stop(); return; }
             float elapsed = Time.unscaledTime - started;
             if (elapsed >= (stationary ? DepartureDuration : ArrivalDuration)) { Stop(); return; }
             SetOpacity(elapsed);

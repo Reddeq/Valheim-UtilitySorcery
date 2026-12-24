@@ -117,6 +117,7 @@ namespace ReddeqsUtilitySorcery
                 var catsEye = new CatsEyeReserve(progression);
                 abilities.Register(new ShiftAbility(config, progression, Logger, shiftEffects, offensiveConfig, offensiveBuff));
                 var telekinesisConfig = new TelekinesisConfig(Config);
+                var ward = WaterWard.Current = new WaterWard(progression, telekinesisConfig);
                 var quickThrowConfig=new QuickThrowConfig(Config);
                 quickThrow=new QuickThrowService(quickThrowConfig,progression);
                 var impulseConfig = new ImpulseConfig(Config);
@@ -138,8 +139,10 @@ namespace ReddeqsUtilitySorcery
                     defensiveShifts?.ApplyReserve(player, ref available);
                     recall?.ApplyReserve(player, ref available);
                     catsEye.Apply(player, ref available);
+                    int wardState = ward.Apply(player, ref available);
                     if (suspension) suspension.ApplyReserve(player, ref available);
                     pool.Configure(total, progression.ConcentrationRegen(player), total - available);
+                    ward.AfterConfigure(player, pool, wardState);
                 };
                 abilities.Register(new TelekinesisAbility(telekinesisConfig));
                 if (config.DebugAbilityCount.Value > 0) abilities.Register(new DebugAbility(false, Logger));
@@ -228,9 +231,11 @@ namespace ReddeqsUtilitySorcery
 
         private void OnDestroy() => Shutdown();
         private void Update() => configReload?.Tick();
+        private void LateUpdate() => WaterWard.Current?.FlushWave();
 
         private void Shutdown()
         {
+            WaterWard.Current = null;
             configReload?.Dispose();
             if (catsEyeScreen) { catsEyeScreen.enabled = false; Destroy(catsEyeScreen); catsEyeScreen = null; }
             if (anomalyScreen) { anomalyScreen.enabled=false; Destroy(anomalyScreen); anomalyScreen=null; }

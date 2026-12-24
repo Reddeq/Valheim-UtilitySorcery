@@ -61,6 +61,7 @@ namespace ReddeqsUtilitySorcery.Core
             public const string CatsEye = "cats_eye.png";
             public const string Impulse = "impulse.png";
             public const string Recall = "recall.png";
+            public const string WaterWard = "water_ward.png";
             public const string QuickThrow = "quick_throw.png";
             public const string Afterimage = "afterimage.png";
             public const string Suspension = "suspension.png";
@@ -79,6 +80,7 @@ namespace ReddeqsUtilitySorcery.Core
                 case ModifierIds.CatsEye: return Modifiers.CatsEye;
                 case ModifierIds.Impulse: return Modifiers.Impulse;
                 case ModifierIds.Recall: return Modifiers.Recall;
+                case ModifierIds.WaterWard: return Modifiers.WaterWard;
                 case ModifierIds.QuickThrow: return Modifiers.QuickThrow;
                 case ModifierIds.Afterimage: return Modifiers.Afterimage;
                 case ModifierIds.Suspension: return Modifiers.Suspension;

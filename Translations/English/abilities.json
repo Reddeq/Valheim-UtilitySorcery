@@ -33,6 +33,8 @@
   "reddequs_modifier_pull_description": "Pulls an enemy toward you and staggers them when you press Shift + {0}. The target will be immune to repeated use of the ability for a short time.",
   "reddequs_ability_clairvoyance_name": "Clairvoyance",
   "reddequs_ability_clairvoyance_description": "Deepens your perception of the world.",
+  "reddequs_modifier_water_ward_name": "Duck Feather",
+  "reddequs_modifier_water_ward_description": "A magical field that constantly repels moisture",
   "reddequs_modifier_cats_eye_name": "Cat's Eye",
   "reddequs_modifier_cats_eye_description": "Lets you see more clearly in darkness and ordinary fog."
 }

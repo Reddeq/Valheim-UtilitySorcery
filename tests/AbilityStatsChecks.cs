@@ -109,6 +109,10 @@ internal static class AbilityStatsChecks
         foreach (var state in new[] { 0, 1, 2 })
         {
             var label = AbilityStatsProvider.ReserveState(state);
+            var ward = provider.Calculate(AbilityIds.Telekinesis, ModifierIds.WaterWard, 100, label).Rows;
+            check(ward.Count == 1 && ward[0].Label == K.StatsReserve && ward[0].Value == 17
+                && ward[0].Unit == AbilityStatUnit.Concentration && ward[0].State == label,
+                "Ward: live reserve state " + state);
             var stats = provider.Calculate(AbilityIds.Telekinesis, ModifierIds.Recall, 50, label);
             check(stats.Rows.Single(row => row.Label == K.StatsReserve).State == label && Near(Value(stats, K.StatsReserve), 7.2f),
                 "Stats: reserve availability presentation retains published state " + state);

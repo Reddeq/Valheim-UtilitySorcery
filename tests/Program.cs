@@ -87,6 +87,10 @@ internal static class Program
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
+        if (args.Length == 1 && args[0] == "--water-ward")
+        { WaterWardChecks.Run(Check); WaterWardVisualChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        if (args.Length == 1 && args[0] == "--identifiers")
+        { InternalIdentifierChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--cats-eye")
         { CatsEyeChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--concentration")
@@ -128,6 +132,7 @@ internal static class Program
         ConcentrationBalanceChecks.Run(Check);
         ConcentrationIntegrationChecks.Run(Check);
         ConcentrationPurchaseChecks.Run(Check);
+        WaterWardChecks.Run(Check);
         CatsEyeChecks.Run(Check);
         SurfaceGlowChecks.Run(Check);
         AbilityStatsChecks.Run(Check);

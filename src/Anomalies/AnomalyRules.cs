@@ -79,7 +79,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             (AbilityIds.Telekinesis, ModifierIds.QuickThrow), (AbilityIds.Telekinesis, ModifierIds.Suspension),
             (AbilityIds.Telekinesis, ModifierIds.Push), (AbilityIds.Telekinesis, ModifierIds.Pull),
             (AbilityIds.Clairvoyance, ModifierIds.Afterimage),
-            (AbilityIds.Clairvoyance, ModifierIds.CatsEye)
+            (AbilityIds.Clairvoyance, ModifierIds.CatsEye),
+            (AbilityIds.Telekinesis, ModifierIds.WaterWard)
         };
         // A fixed percentile table. Unavailable categories become knowledge
         // rather than inflating the remaining rare unlock probabilities.

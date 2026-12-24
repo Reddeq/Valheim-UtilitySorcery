@@ -12,6 +12,7 @@ namespace ReddeqsUtilitySorcery.Effects
     internal sealed class SorceryEffectSystem : MonoBehaviour
     {
         internal static SorceryEffectSystem Current { get; private set; }
+        private ParticleSystem wardSpray;
         private SorceryParticles particles;
         private SurfaceGlowSystem surfaceGlow;
         private TelekinesisShockwaveVfx shockwave;
@@ -302,6 +303,31 @@ namespace ReddeqsUtilitySorcery.Effects
                 AbilityEffectEvents.Emit(AbilityEffectKind.Grabbed, player, AbilityIds.Telekinesis, body);
             }
         }
+        internal void WardSpray(Vector3 center, int band)
+        {
+            if (particles == null || config == null || config.Particles.Value <= 0f) return;
+            if (!wardSpray) wardSpray = particles.Create(transform, "Water Ward spray");
+            if (wardSpray) EmitWardSpray(wardSpray, center, band);
+        }
+
+        internal static void EmitWardSpray(ParticleSystem emitter, Vector3 center, int band)
+        {
+            float radius = band == 0 ? .24f : band == 1 ? .33f : .38f;
+            for (int i = 0; i < 10; ++i)
+            {
+                bool mist = i >= 6;
+                float angle = i * 2.40f + band * .85f;
+                var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                float jitter = Mathf.Sin(3.7f * i + band);
+                var origin = center + outward * (radius + .035f * jitter) + Vector3.up * (.055f * jitter);
+                var velocity = outward * (mist ? .58f : 1.25f + .30f * jitter)
+                    + Vector3.up * (mist ? .32f : .15f + .25f * jitter);
+                SorceryParticles.Emit(emitter, origin, velocity,
+                    new Color(.76f, .91f, 1f, mist ? .18f : .55f),
+                    mist ? .28f : .16f, mist ? .32f + .05f * jitter : .049f + .01f * jitter);
+            }
+        }
+
         internal void Shutdown()
         {
             if (Current == this) Current = null;
@@ -317,6 +343,8 @@ namespace ReddeqsUtilitySorcery.Effects
             vfx?.Dispose(); vfx = null;
             QuickThrowDebugMarker.Particles=null;
             recallHand?.Dispose(); recallHand = null;
+            if (wardSpray) particles?.Release(wardSpray);
+            wardSpray = null;
             particles?.Dispose(); particles = null;
             config = null;
         }
