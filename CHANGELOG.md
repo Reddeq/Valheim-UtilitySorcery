@@ -2,7 +2,7 @@
 
 ## 0.16.1 — Documentation & Community Links
 
-- Added animated demonstrations of Telekinesis Push and Pull to the English and Russian README sections.
+- Added animated demonstrations of Telekinesis Push and Pull to the README.
 - Added compact Discord and Boosty links at the top of the README.
 
 **Multiplayer:** Update the server and all clients together (patch-version compatibility). No gameplay or network format changes.
