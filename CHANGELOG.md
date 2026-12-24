@@ -1,5 +1,12 @@
 # Changelog / Изменения
 
+## 0.16.1 — Documentation & Community Links
+
+- Added animated demonstrations of Telekinesis Push and Pull to the English and Russian README sections.
+- Added compact Discord and Boosty links at the top of the README.
+
+**Multiplayer:** Update the server and all clients together (patch-version compatibility). No gameplay or network format changes.
+
 ## 0.16.0 — Cat's Eye
 
 - Added Cat's Eye, a passive Clairvoyance modifier unlocked through sorcery anomalies. It adapts your vision to darkness and thins ordinary weather fog, but does not clear Mistlands mist.
