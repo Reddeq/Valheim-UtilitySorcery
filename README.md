@@ -44,7 +44,7 @@ Push enemies away and stagger them.
 
 ##### Pull
 
-![Pull](https://raw.githubusercontent.com/Reddeq/Valheim-UtilitySorcery/main/docs/media/push.gif)
+![Pull](https://raw.githubusercontent.com/Reddeq/Valheim-UtilitySorcery/main/docs/media/pull.gif)
 
 Pull enemies towards you and stagger them.
 
