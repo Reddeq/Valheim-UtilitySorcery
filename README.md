@@ -38,9 +38,13 @@ Move and throw anything, from a simple stone to an entire ship.
 
 ##### Push
 
+![Push](https://raw.githubusercontent.com/Reddeq/Valheim-UtilitySorcery/main/docs/media/push.gif)
+
 Push enemies away and stagger them.
 
 ##### Pull
+
+![Pull](https://raw.githubusercontent.com/Reddeq/Valheim-UtilitySorcery/main/docs/media/push.gif)
 
 Pull enemies towards you and stagger them.
 
