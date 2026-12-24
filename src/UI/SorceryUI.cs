@@ -383,7 +383,7 @@ namespace ReddeqsUtilitySorcery.UI
                 string description = parameter?.DescriptionToken ?? definition.DescriptionToken;
                 if ((abilityId == AbilityIds.Telekinesis && (parameter?.Id == ModifierIds.Pull || parameter?.Id == ModifierIds.Push || parameter?.Id == ModifierIds.QuickThrow))
                     || (abilityId == AbilityIds.Shift && parameter?.Id == ModifierIds.OffensiveShift))
-                    description = SorceryLocalization.Format(description, inputConfig.UseAbility.Value.ToString());
+                    description = SorceryLocalization.Format(description, TranceKeyBinding.Display(inputConfig.UseAbility.Value));
                 info.Label(description, 21);
                 info.Statistics(displayedStats);
                 if (learned && parameter != null && learnedAbility)
@@ -501,10 +501,10 @@ namespace ReddeqsUtilitySorcery.UI
                 saved => { saved.anomalyDetectorMode = (int)Anomalies.AnomalyDetector.Next(Anomalies.AnomalyDetector.Mode(saved.anomalyDetectorMode)); return true; }), awakened);
             info.Separator();
             info.KeyboardBinding(SorceryLocalizationKeys.UI.MarkUseBinding,
-                rebindingUse == true ? SorceryLocalizationKeys.UI.MarkBindingListening : inputConfig.UseAbility.Value.ToString(),
+                rebindingUse == true ? SorceryLocalizationKeys.UI.MarkBindingListening : TranceKeyBinding.Display(inputConfig.UseAbility.Value),
                 () => BeginKeyBinding(true));
             info.KeyboardBinding(SorceryLocalizationKeys.UI.MarkSwitchBinding,
-                rebindingUse == false ? SorceryLocalizationKeys.UI.MarkBindingListening : inputConfig.SwitchAbility.Value.ToString(),
+                rebindingUse == false ? SorceryLocalizationKeys.UI.MarkBindingListening : TranceKeyBinding.Display(inputConfig.SwitchAbility.Value),
                 () => BeginKeyBinding(false));
             if (rebindingUse.HasValue)
                 info.Label(bindingNotice ?? SorceryLocalizationKeys.UI.MarkBindingHint, 17);
@@ -532,8 +532,8 @@ namespace ReddeqsUtilitySorcery.UI
                 return;
             }
             if (bindingStartedFrame == Time.frameCount) return;
-            if (!TranceKeyBinding.TryCapture(key => UnityInput.Current.GetKeyDown(key),
-                key => UnityInput.Current.GetKey(key), out var shortcut)) return;
+            if (!TranceKeyBinding.TryCapture(Input.SorceryInput.KeyDown,
+                Input.SorceryInput.KeyHeld, out var shortcut)) return;
             var entry = rebindingUse.Value ? inputConfig.UseAbility : inputConfig.SwitchAbility;
             var other = rebindingUse.Value ? inputConfig.SwitchAbility : inputConfig.UseAbility;
             lastActionFrame = Time.frameCount;

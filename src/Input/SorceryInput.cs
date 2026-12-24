@@ -26,8 +26,20 @@ namespace ReddeqsUtilitySorcery.Input
             (Func<InputManager, ButtonConfig, bool>)Delegate.CreateDelegate(
                 typeof(Func<InputManager, ButtonConfig, bool>),
                 AccessTools.Method(typeof(InputManager), "TakeInput", new[] { typeof(ButtonConfig) }));
-        private static readonly Func<KeyCode, bool> KeyDown = key => UnityInput.Current.GetKeyDown(key);
-        private static readonly Func<KeyCode, bool> KeyHeld = key => UnityInput.Current.GetKey(key);
+        // Use the physical mouse API for standard buttons (including the two side
+        // buttons), not the keyboard-key route. Share the same readers with Trance.
+        internal static readonly Func<KeyCode, bool> KeyDown = key =>
+        {
+            int button = GameplayShortcut.MouseButtonIndex(key);
+            return button >= 0 && button <= 4 ? UnityInput.Current.GetMouseButtonDown(button)
+                : UnityInput.Current.GetKeyDown(key);
+        };
+        internal static readonly Func<KeyCode, bool> KeyHeld = key =>
+        {
+            int button = GameplayShortcut.MouseButtonIndex(key);
+            return button >= 0 && button <= 4 ? UnityInput.Current.GetMouseButton(button)
+                : UnityInput.Current.GetKey(key);
+        };
 
         private AbilityRegistry registry;
         private SkillService skills;

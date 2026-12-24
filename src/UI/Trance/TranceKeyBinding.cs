@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using ReddeqsUtilitySorcery.Input;
+using ReddeqsUtilitySorcery.Localization;
 using BepInEx.Configuration;
 using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.UI
 {
-    // Only poll physical keyboard keys while the Mark's rebind control is armed.
-    // A modifier alone, a menu-cancel key or a mouse/gamepad click cannot become a binding.
+    // Only poll physical keys and optional mouse buttons while rebinding is armed.
+    // Escape, standalone modifiers and the menu's left/right clicks remain reserved.
     internal static class TranceKeyBinding
     {
         private static readonly KeyCode[] Modifiers =
@@ -31,7 +34,8 @@ namespace ReddeqsUtilitySorcery.UI
             keys.AddRange(new[] { KeyCode.Space, KeyCode.Tab, KeyCode.Return, KeyCode.Backspace,
                 KeyCode.Delete, KeyCode.BackQuote, KeyCode.Minus, KeyCode.Equals, KeyCode.LeftBracket,
                 KeyCode.RightBracket, KeyCode.Backslash, KeyCode.Semicolon, KeyCode.Quote,
-                KeyCode.Comma, KeyCode.Period, KeyCode.Slash });
+                KeyCode.Comma, KeyCode.Period, KeyCode.Slash,
+                KeyCode.Mouse2, KeyCode.Mouse3, KeyCode.Mouse4 });
             return keys.ToArray();
         }
 
@@ -49,6 +53,15 @@ namespace ReddeqsUtilitySorcery.UI
             }
             shortcut = KeyboardShortcut.Empty;
             return false;
+        }
+
+        internal static string Display(KeyboardShortcut shortcut)
+        {
+            int button = GameplayShortcut.MouseButtonIndex(shortcut.MainKey);
+            if (button < 0) return shortcut.ToString();
+            // Show the physical, one-based mouse button number in cards and tutorials.
+            var name = SorceryLocalization.Format(SorceryLocalizationKeys.UI.MarkMouseButton, button + 1);
+            return string.Join(" + ", shortcut.Modifiers.Select(modifier => modifier.ToString()).Concat(new[] { name }));
         }
 
         // The permissive gameplay shortcut matcher can fire both bindings even when

@@ -124,7 +124,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (pendingTutorial && Time.unscaledTime >= tutorialAt)
                 {
                     pendingTutorial = false;
-                    if (!OdinNativeTutorial.Show(player, config.UseAbility.Value.ToString(), tutorialReplay)) log.LogWarning("Native awakening tutorial unavailable.");
+                    if (!OdinNativeTutorial.Show(player, TranceKeyBinding.Display(config.UseAbility.Value), tutorialReplay)) log.LogWarning("Native awakening tutorial unavailable.");
                 }
                 Tick(player);
             }
@@ -504,7 +504,7 @@ namespace ReddeqsUtilitySorcery.Progression
             if (CommitAwakening(player))
             {
                 ClearActor(); flashTime=.7f; EnsureOverlay();
-                OdinNativeTutorial.Show(player, config.UseAbility.Value.ToString(), replay);
+                OdinNativeTutorial.Show(player, TranceKeyBinding.Display(config.UseAbility.Value), replay);
             }
         }
         private bool CommitAwakening(Player player)
