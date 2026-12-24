@@ -79,8 +79,7 @@ namespace ReddeqsUtilitySorcery.Abilities
             var discount = SkillMultiplier(skill);
             result.Cost = result.BaseCost * discount;
             result.Drain = result.BaseDrain * discount;
-            // Water Ward always occupies the full capacity, regardless of skill.
-            result.Reserve = modifier == ModifierIds.WaterWard ? result.BaseReserve : result.BaseReserve * discount;
+            result.Reserve = result.BaseReserve * discount;
             return result;
         }
         internal static AbilityValues Offensive(int shiftPower, int offensivePower, float skill)

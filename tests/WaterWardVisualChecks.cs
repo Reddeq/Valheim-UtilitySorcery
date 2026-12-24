@@ -12,9 +12,18 @@ internal static class WaterWardVisualChecks
         var wave = fx.Methods.SingleOrDefault(m => m.Name == "PlayWetWave");
         check(wave != null, "Ward: live wave entry");
         if (wave == null) return;
-        var calls = wave.Body.Instructions.Select(i => i.Operand).OfType<Mono.Cecil.MethodReference>().Select(m => m.Name).ToArray();
-        check(calls.Contains("Collect") && calls.Contains("AttachArrival") && !calls.Contains("Bake") && !calls.Contains("Play") && !calls.Contains("BakeDepartureEcho"),
-            "Ward: live contour only");
+        bool CallsWard(Mono.Cecil.TypeDefinition type, string from, string to) => type.Methods.Any(m =>
+            m.Name == from && m.HasBody && m.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference c && c.Name == to));
+        var restart = fx.Methods.Single(m => m.Name == "RestartWetWave");
+        var calls = restart.Body.Instructions.Select(i => i.Operand).OfType<Mono.Cecil.MethodReference>().Select(m => m.Name).ToArray();
+        check(CallsWard(fx, "PlayWetWave", "RestartWetWave") && calls.Contains("Collect") && calls.Contains("AttachArrival")
+            && !calls.Contains("CreateTint") && !calls.Contains("Bake") && !calls.Contains("Play") && !calls.Contains("BakeDepartureEcho"),
+            "Ward: reuse live contours and material");
+        check(calls.Contains("MatchesWetContour") && calls.Contains("ReleaseArrival")
+            && CallsWard(fx, "TickWetWave", "FinishWetWave") && CallsWard(fx, "TickWetWave", "Stop")
+            && CallsWard(fx, "TickWetWave", "CanRender") && CallsWard(fx, "LateUpdate", "ReportVisualFailure")
+            && CallsWard(fx, "ReleaseResources", "ClearArrival"),
+            "Ward: refresh changed gear, bound cache lifetime and isolate visual failure");
 
         int Due(float phase) => SpectralShiftVfx.MistBurstsDue(phase);
         check(Due(0) == 0 && Due(.19f) == 0 && Due(.20f) == 1 && Due(.44f) == 1
@@ -28,8 +37,6 @@ internal static class WaterWardVisualChecks
         }
 
         var systemType = asm.MainModule.GetType(typeof(SorceryEffectSystem).FullName);
-        bool CallsWard(Mono.Cecil.TypeDefinition type, string from, string to) => type.Methods.Any(m =>
-            m.Name == from && m.HasBody && m.Body.Instructions.Any(i => i.Operand is Mono.Cecil.MethodReference c && c.Name == to));
         check(CallsWard(systemType, "WardSpray", "Create") && CallsWard(systemType, "WardSpray", "EmitWardSpray")
             && CallsWard(systemType, "Shutdown", "Release"), "Ward: reuse client particle pool and release on shutdown");
 

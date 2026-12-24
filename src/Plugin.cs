@@ -117,7 +117,8 @@ namespace ReddeqsUtilitySorcery
                 var catsEye = new CatsEyeReserve(progression);
                 abilities.Register(new ShiftAbility(config, progression, Logger, shiftEffects, offensiveConfig, offensiveBuff));
                 var telekinesisConfig = new TelekinesisConfig(Config);
-                var ward = WaterWard.Current = new WaterWard(progression, telekinesisConfig);
+                var ward = WaterWard.Current = new WaterWard(progression, telekinesisConfig, Logger);
+                WaterWardHooks.Install(Logger);
                 var quickThrowConfig=new QuickThrowConfig(Config);
                 quickThrow=new QuickThrowService(quickThrowConfig,progression);
                 var impulseConfig = new ImpulseConfig(Config);
@@ -235,6 +236,7 @@ namespace ReddeqsUtilitySorcery
 
         private void Shutdown()
         {
+            WaterWardHooks.Uninstall(Logger);
             WaterWard.Current = null;
             configReload?.Dispose();
             if (catsEyeScreen) { catsEyeScreen.enabled = false; Destroy(catsEyeScreen); catsEyeScreen = null; }

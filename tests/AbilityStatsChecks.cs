@@ -110,7 +110,7 @@ internal static class AbilityStatsChecks
         {
             var label = AbilityStatsProvider.ReserveState(state);
             var ward = provider.Calculate(AbilityIds.Telekinesis, ModifierIds.WaterWard, 100, label).Rows;
-            check(ward.Count == 1 && ward[0].Label == K.StatsReserve && ward[0].Value == 17
+            check(ward.Count == 1 && ward[0].Label == K.StatsReserve && Near(ward[0].Value, 13.6f)
                 && ward[0].Unit == AbilityStatUnit.Concentration && ward[0].State == label,
                 "Ward: live reserve state " + state);
             var stats = provider.Calculate(AbilityIds.Telekinesis, ModifierIds.Recall, 50, label);

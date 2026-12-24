@@ -2,7 +2,9 @@ using System;
 using System.Linq;
 using System.Reflection;
 using Mono.Cecil;
+using ReddeqsUtilitySorcery.Abilities;
 using ReddeqsUtilitySorcery.Abilities.Telekinesis;
+using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Concentration;
 
 internal static class WaterWardRuntimeChecks
@@ -16,6 +18,15 @@ internal static class WaterWardRuntimeChecks
         {
             check(WaterWard.Claim(capacity, 17f, assigned, enabled, out int grant) == left && grant == state,
                 "Ward: claim " + (capacity, state));
+        }
+        foreach (float skill in new[] { 0f, 50f, 100f })
+        {
+            float cost = AbilityBalance.Calculate(AbilityIds.Telekinesis, ModifierIds.WaterWard, 0, skill).Reserve;
+            check(WaterWard.Claim(cost, cost, true, true, out int exact) == 0 && exact == 2,
+                "Ward: exact discounted capacity at " + skill);
+            float shortCapacity = cost - .01f;
+            check(WaterWard.Claim(shortCapacity, cost, true, true, out int denied) == shortCapacity && denied == 1,
+                "Ward: no partial discounted reservation at " + skill);
         }
         var pool = new ConcentrationPool(20);
         pool.Configure(20, 1, 17);
@@ -60,6 +71,10 @@ internal static class WaterWardRuntimeChecks
             foreach (int state in new[] { 0, 1, 2 })
                 check(WaterWard.Protects(state, (mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0, (mask & 8) != 0)
                     == (mask == 15 && state == 2), "Ward: owner gate " + (mask, state));
+        var targets = WaterWardHooks.ResolveTargets();
+        check(targets.Length == 3 && targets[0].Name == "Internal_AddStatusEffect"
+            && targets[1].Name == "AddStatusEffect" && targets[2].Name == "Load",
+            "Ward: validate native targets before patch installation");
         foreach (var (method, first, hook) in new[] {
             ("Internal_AddStatusEffect", typeof(int), "WetByHash"), ("AddStatusEffect", typeof(StatusEffect), "WetByEffect") })
         {
@@ -68,26 +83,34 @@ internal static class WaterWardRuntimeChecks
                 null, signature, null);
             check(target?.ReturnType == typeof(StatusEffect), "Ward: native signature " + method);
             var patch = mod.MainModule.GetType(ns + "." + hook);
-            check(patch != null && patch.CustomAttributes.Any(a => a.AttributeType.Name == "HarmonyPatch"
-                && a.ConstructorArguments.Count == 3 && (string)a.ConstructorArguments[1].Value == method
-                && ((CustomAttributeArgument[])a.ConstructorArguments[2].Value).Select(arg => ((TypeReference)arg.Value).FullName)
-                    .SequenceEqual(signature.Select(t => t.FullName)))
+            check(patch != null && !patch.CustomAttributes.Any(a => a.AttributeType.Name == "HarmonyPatch")
                 && patch.Methods.Any(m => m.Name == "Prefix" && m.ReturnType.FullName == "System.Boolean"
-                    && Calls(m).Any(c => c.Name == "Allow")), "Ward: patch definition " + hook);
+                    && Calls(m).Any(c => c.Name == "Allow")), "Ward: isolated patch definition " + hook);
         }
         var wardType = mod.MainModule.GetType(typeof(WaterWard).FullName);
         bool CallsWard(TypeDefinition type, string from, string to) => type.Methods.Any(m => m.Name == from
             && m.HasBody && Calls(m).Any(c => c.Name == to));
         var load = mod.MainModule.GetType(ns + ".WaterWardLoad");
-        check(load != null && CallsWard(load, "Prefix", "BeginLoad") && CallsWard(load, "Finalizer", "EndLoad")
+        var hooks = mod.MainModule.GetType(typeof(WaterWardHooks).FullName);
+        check(!WaterWardHooks.Ready && CallsWard(hooks, "Install", "ResolveTargets")
+            && CallsWard(hooks, "Install", "Patch") && CallsWard(hooks, "Install", "Uninstall")
+            && CallsWard(hooks, "Uninstall", "UnpatchSelf")
+            && hooks.Methods.Single(m => m.Name == "Install").Body.ExceptionHandlers.Any(h => h.HandlerType == Mono.Cecil.Cil.ExceptionHandlerType.Catch)
+            && CallsWard(wardType, "Apply", "get_Ready") && CallsWard(wardType, "Allow", "get_Ready")
+            && plugin.Methods.Any(m => m.Name == "Awake" && Calls(m).Any(c => c.DeclaringType.Name == "WaterWardHooks" && c.Name == "Install"))
+            && plugin.Methods.Any(m => m.Name == "Shutdown" && Calls(m).Any(c => c.DeclaringType.Name == "WaterWardHooks" && c.Name == "Uninstall")),
+            "Ward: optional hook install, rollback and no reserve without protection");
+        check(load != null && !load.CustomAttributes.Any(a => a.AttributeType.Name == "HarmonyPatch")
+            && CallsWard(load, "Prefix", "BeginLoad") && CallsWard(load, "Finalizer", "EndLoad")
             && CallsWard(wardType, "BeginLoad", "ResetGrant") && CallsWard(wardType, "EndLoad", "ResetGrant"),
             "Ward: load invalidates the previous grant and handles failure");
         check(CallsWard(wardType, "RemoveExisting", "HaveStatusEffect") && CallsWard(wardType, "RemoveExisting", "RemoveStatusEffect")
             && !CallsWard(wardType, "Allow", "PlayWetWave"), "Ward: repeated Wet does not scan for absent effects or start visuals synchronously");
         check(plugin.Methods.Any(m => m.Name == "LateUpdate" && Calls(m).Any(c => c.Name == "FlushWave")),
             "Ward: render request outside SEMan");
-        check(wardType.Methods.Any(m => m.Name == "FlushWave" && Calls(m).Any(c => c.Name == "PlayWetWave")),
-            "Ward: request reaches contour");
+        check(CallsWard(wardType, "FlushWave", "PlayWetWave") && CallsWard(wardType, "FlushWave", "ReportVisualFailure")
+            && CallsWard(wardType, "FlushWave", "CanResumeDrying") && CallsWard(wardType, "FlushWave", "DryExisting"),
+            "Ward: deferred drying and failure-isolated render request");
     }
 
     private static System.Collections.Generic.IEnumerable<MethodReference> Calls(MethodDefinition method) =>

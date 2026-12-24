@@ -152,7 +152,8 @@ internal static class EffectsChecks
             && Calls(typeof(PlayerVisualCollector), "Collect", "AcceptSourceBounds")
             && Calls(typeof(PlayerVisualCollector), "Collect", "FirstVisibleLod"),
             "Shift visuals: nested geometry, LODs, ownership and effect exclusions are wired into the live collector");
-        check(Calls(typeof(SpectralShiftVfx), "LateUpdate", "Visible", collector),
+        check(Calls(typeof(SpectralShiftVfx), "LateUpdate", "UpdateArrivalVisibility")
+            && Calls(typeof(SpectralShiftVfx), "UpdateArrivalVisibility", "Visible", collector),
             "Shift visuals: moving shells follow the source visibility");
     }
 

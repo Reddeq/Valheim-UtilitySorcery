@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ReddeqsUtilitySorcery.Progression;
+using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -16,7 +17,10 @@ namespace ReddeqsUtilitySorcery.Effects
         private float started;
         private bool stationary;
 
-        private bool wetWave;
+        private const float WetCacheSeconds = 2f;
+        private readonly List<Renderer> wetSources = new List<Renderer>();
+        private bool wetWave, wetRunning;
+        private float wetExpires;
         private int sentMist;
         private static float WaveHeight(float phase) => Mathf.Lerp(-.25f, 2.35f, phase);
 
@@ -28,19 +32,35 @@ namespace ReddeqsUtilitySorcery.Effects
             return due;
         }
 
-        internal static void PlayWetWave(Player player)
+        internal static bool PlayWetWave(Player player)
         {
-            if (!player) return;
+            if (!player) return false;
+            SpectralShiftVfx cached = null;
             foreach (var old in Active)
-                if (old.wetWave && old.owner == player) return;
+                if (old.wetWave && old.owner == player)
+                { cached = old; break; }
+            // Coalesce attempts during the wave; do not even collect renderers.
+            if (cached && cached.wetRunning) return true;
             var gear = player.GetComponentInChildren<VisEquipment>(true);
             var body = gear ? gear.m_bodyModel : null;
-            if (!PlayerVisualCollector.Visible(body) || !body.sharedMesh) return;
+            if (!PlayerVisualCollector.Visible(body) || !body.sharedMesh) return false;
             var shader = SurfaceGlowSystem.Current?.RimShader;
-            if (!shader) return;
-            var sources = new List<Renderer>();
-            PlayerVisualCollector.Collect(player, gear, body, sources);
-            if (sources.Count == 0) return;
+            if (!shader) return false;
+            if (cached)
+            {
+                if (cached.arrival && cached.arrival.shader == shader)
+                {
+                    try
+                    {
+                        if (cached.RestartWetWave(gear, body)) return true;
+                        cached.Stop();
+                        return false;
+                    }
+                    catch { cached.Stop(); throw; }
+                }
+                cached.Stop();
+            }
+
             var root = new GameObject("Water Ward ripple");
             SpectralShiftVfx fx = null;
             bool keep = false;
@@ -50,21 +70,81 @@ namespace ReddeqsUtilitySorcery.Effects
                 fx.owner = player;
                 fx.wetWave = true;
                 fx.arrival = CreateTint(shader, new Color(.40f, .80f, 1f));
-                if (!fx.arrival.HasProperty("_WaveWidth") || !fx.arrival.HasProperty("_WaveY")) return;
+                if (!fx.arrival.HasProperty("_WaveWidth") || !fx.arrival.HasProperty("_WaveY")) return false;
                 fx.arrival.SetFloat("_WaveWidth", .24f);
-                fx.arrival.SetFloat("_Opacity", .22f);
-                fx.started = Time.unscaledTime;
-                fx.SetOpacity(0f);
-                foreach (var source in sources)
-                {
-                    var mesh = PlayerVisualCollector.SourceMesh(source);
-                    if (mesh && mesh.subMeshCount > 0) fx.AttachArrival(source, mesh.subMeshCount);
-                }
-                if (fx.live.Count == 0) return;
+                if (!fx.RestartWetWave(gear, body)) return false;
                 Active.Add(fx);
                 keep = true;
+                return true;
             }
             finally { if (!keep) { if (fx) fx.Stop(); else Release(root); } }
+        }
+
+        private bool RestartWetWave(VisEquipment gear, SkinnedMeshRenderer body)
+        {
+            // Refresh the actual worn gear at wave boundaries, but reuse the same
+            // material and every unchanged shell. An unequipped/destroyed or swapped
+            // mesh is removed immediately rather than kept in the cache.
+            PlayerVisualCollector.Collect(owner, gear, body, wetSources);
+            for (int i = live.Count - 1; i >= 0; --i)
+            {
+                var part = live[i];
+                if (part.source && part.shell && wetSources.Contains(part.source)
+                    && MatchesWetContour(part.source, part.shell)) continue;
+                ReleaseArrival(part.shell);
+                live.RemoveAt(i);
+            }
+            foreach (var source in wetSources)
+            {
+                var mesh = PlayerVisualCollector.SourceMesh(source);
+                if (!mesh || mesh.subMeshCount == 0) continue;
+                bool found = false;
+                foreach (var part in live)
+                    if (part.source == source) { found = true; break; }
+                if (!found) AttachArrival(source, mesh.subMeshCount);
+            }
+            wetSources.Clear();
+            if (live.Count == 0) return false;
+            wetRunning = true;
+            sentMist = 0;
+            started = Time.unscaledTime;
+            arrival.SetFloat("_Opacity", .22f);
+            SetOpacity(0f);
+            UpdateArrivalVisibility();
+            return true;
+        }
+
+        private static bool MatchesWetContour(Renderer source, Renderer shell)
+        {
+            if (!source || !shell || source.gameObject.layer != shell.gameObject.layer) return false;
+            var mesh = PlayerVisualCollector.SourceMesh(source);
+            if (!mesh || mesh != PlayerVisualCollector.SourceMesh(shell)) return false;
+            if (source is SkinnedMeshRenderer skin && shell is SkinnedMeshRenderer follower)
+                return skin.rootBone == follower.rootBone;
+            return source is MeshRenderer && shell is MeshRenderer;
+        }
+
+        private void FinishWetWave(float now)
+        {
+            wetRunning = false;
+            wetExpires = now + WetCacheSeconds;
+            arrival.SetFloat("_Opacity", 0f);
+            foreach (var part in live) if (part.shell) part.shell.enabled = false;
+        }
+
+        private void TickWetWave()
+        {
+            if (!owner || WaterWard.Current?.CanRender(owner) != true) { Stop(); return; }
+            float now = Time.unscaledTime;
+            if (!wetRunning)
+            {
+                if (now >= wetExpires) Stop();
+                return;
+            }
+            float elapsed = now - started;
+            if (elapsed >= ArrivalDuration) { FinishWetWave(now); return; }
+            SetOpacity(elapsed);
+            UpdateArrivalVisibility();
         }
 
         internal static void Play(Player player, Vector3 origin, Vector3 destination)
@@ -235,9 +315,16 @@ namespace ReddeqsUtilitySorcery.Effects
             }
             catch { Release(part); throw; }
         }
+        private static void ReleaseArrival(Renderer shell)
+        {
+            if (!shell) return;
+            shell.enabled = false;
+            shell.gameObject.SetActive(false);
+            Release(shell.gameObject);
+        }
         private void ClearArrival()
         {
-            foreach (var part in live) if (part.shell) { part.shell.enabled=false; part.shell.gameObject.SetActive(false); Release(part.shell.gameObject); }
+            foreach (var part in live) ReleaseArrival(part.shell);
             live.Clear();
         }
         private void SetOpacity(float elapsed)
@@ -270,13 +357,27 @@ namespace ReddeqsUtilitySorcery.Effects
         }
         private void LateUpdate()
         {
-            if (wetWave && !owner) { Stop(); return; }
+            if (wetWave)
+            {
+                try { TickWetWave(); }
+                catch (System.Exception error)
+                {
+                    WaterWard.Current?.ReportVisualFailure(error);
+                    Stop();
+                }
+                return;
+            }
             float elapsed = Time.unscaledTime - started;
             if (elapsed >= (stationary ? DepartureDuration : ArrivalDuration)) { Stop(); return; }
             SetOpacity(elapsed);
+            UpdateArrivalVisibility();
+        }
+        private void UpdateArrivalVisibility()
+        {
             foreach (var part in live) if (part.shell)
             {
-                part.shell.enabled = PlayerVisualCollector.Visible(part.source);
+                part.shell.enabled = PlayerVisualCollector.Visible(part.source)
+                    && (!wetWave || MatchesWetContour(part.source, part.shell));
                 if (part.shell.enabled && part.source is SkinnedMeshRenderer sourceSkin
                     && part.shell is SkinnedMeshRenderer shellSkin)
                 {
@@ -302,6 +403,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private void ReleaseResources()
         {
             Active.Remove(this);
+            wetSources.Clear();
             ClearArrival();
             foreach (var mesh in baked) if (mesh) Release(mesh);
             baked.Clear();

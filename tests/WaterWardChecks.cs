@@ -14,11 +14,11 @@ internal static class WaterWardChecks
         const string tele = AbilityIds.Telekinesis;
         check(AbilityBalance.Supports(tele, id) && !AbilityBalance.Supports(AbilityIds.Shift, id)
             && !AbilityBalance.Supports(AbilityIds.Clairvoyance, id), "Ward: Telekinesis only");
-        foreach (float skill in new[] { 0f, 50f, 100f })
+        foreach (var (skill, expected) in new[] { (0f, 17f), (50f, 15.3f), (100f, 13.6f) })
         {
             var v = AbilityBalance.Calculate(tele, id, 0, skill);
-            check(v.BaseReserve == 17 && v.Reserve == 17 && v.Cost == 0 && v.Drain == 0
-                && v.Cooldown == 0, "Ward: fixed reserve at " + skill);
+            check(v.BaseReserve == 17 && Math.Abs(v.Reserve - expected) < .0001f && v.Cost == 0 && v.Drain == 0
+                && v.Cooldown == 0, "Ward: skill-discounted reserve at " + skill);
         }
         WaterWardRuntimeChecks.Run(check);
         check(new TelekinesisAbility(null).Definition.Parameters.Count(p => p.Id == id) == 1,
