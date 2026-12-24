@@ -1,10 +1,10 @@
 # Utility Sorcery
 
+[![Discord](https://img.shields.io/badge/Discord-5865F2?style=flat&logo=discord&logoColor=white)](https://discord.gg/DUbQYMvcnf) [![Boosty](https://img.shields.io/badge/Boosty-F15F2C?style=flat&logo=boosty&logoColor=white)](https://boosty.to/reddeq)
+
 **Magic is more than just combat. Bend the world to your will.**
 
 [![Utility Sorcery Awakening Trailer](https://img.youtube.com/vi/WoK_j4uWgH0/hqdefault.jpg)](https://youtu.be/WoK_j4uWgH0)
-
-[![Discord](https://discord.com/api/guilds/1527331110999294033/widget.png?style=banner2)](https://discord.gg/DUbQYMvcnf)
 
 **[English](#english) | [Русский](#русский)**
 
