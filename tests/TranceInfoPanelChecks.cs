@@ -4,6 +4,7 @@ using BepInEx.Configuration;
 using UnityEngine;
 using Mono.Cecil;
 using ReddeqsUtilitySorcery.UI;
+using ReddeqsUtilitySorcery.Input;
 using ReddeqsUtilitySorcery.Progression;
 using ReddeqsUtilitySorcery.Localization;
 
@@ -52,8 +53,19 @@ internal static class TranceInfoPanelChecks
         check(TranceKeyBinding.TryCapture(k => k == KeyCode.F, k => k == KeyCode.LeftControl, out var shortcut)
             && shortcut.MainKey == KeyCode.F && shortcut.Modifiers.SequenceEqual(new[] { KeyCode.LeftControl }),
             "Trance Mark: capture a new key and its held shortcut modifiers");
-        check(!TranceKeyBinding.TryCapture(k => k == KeyCode.Escape || k == KeyCode.Mouse0 || k == KeyCode.LeftShift,
-                _ => false, out _), "Trance Mark: Escape, mouse and standalone modifiers cannot become bindings");
+        check(!TranceKeyBinding.TryCapture(k => k == KeyCode.Escape || k == KeyCode.Mouse0 || k == KeyCode.Mouse1 || k == KeyCode.LeftShift,
+                _ => false, out _), "Trance Mark: Escape, primary mouse clicks and standalone modifiers cannot become bindings");
+        foreach (var key in new[] { KeyCode.Mouse2, KeyCode.Mouse3, KeyCode.Mouse4 })
+        {
+            check(TranceKeyBinding.TryCapture(k => k == key, _ => false, out var mouseShortcut)
+                && mouseShortcut.MainKey == key && GameplayShortcut.IsDown(mouseShortcut, k => k == key, _ => false)
+                && !GameplayShortcut.IsDown(mouseShortcut, _ => false, k => k == key),
+                "Trance Mark: physical mouse button can be rebound and triggers once on press");
+        }
+        check(GameplayShortcut.MouseButtonIndex(KeyCode.Mouse3) == 3
+            && GameplayShortcut.MouseButtonIndex(KeyCode.Mouse4) == 4
+            && GameplayShortcut.MouseButtonIndex(KeyCode.G) == -1,
+            "Trance Mark: Mouse 4/5 correspond to Unity's zero-based Mouse3/4");
         check(TranceKeyBinding.Conflicts(shortcut, new KeyboardShortcut(KeyCode.F, KeyCode.LeftAlt))
             && !TranceKeyBinding.Conflicts(shortcut, new KeyboardShortcut(KeyCode.H)),
             "Trance Mark: shared main keys conflict even with different modifiers");

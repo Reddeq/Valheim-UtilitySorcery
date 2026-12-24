@@ -3,7 +3,7 @@
 ## 0.16.1 — Mark Card & Documentation
 
 - Simplified the Sorcerer’s Mark card by removing the awakened status and Rested/Resting regeneration rows, without changing regeneration mechanics.
-- Added live local key rebinding for ability use and switching in the Mark card. Press Esc to cancel; conflicting keys are rejected.
+- Added live local key rebinding for ability use and switching in the Mark card. Assign a keyboard shortcut or the middle/side mouse buttons (Mouse 3–5). Press Esc to cancel; conflicting keys are rejected.
 - Added animated demonstrations of Telekinesis Push and Pull to the README.
 - Added compact Discord and Boosty links at the top of the README.
 
