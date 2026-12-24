@@ -222,6 +222,12 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string CommonSlot = "$reddequs_ui_common_slot";
             public const string MarkAwakened = "$reddequs_ui_mark_awakened";
             public const string MarkDormant = "$reddequs_ui_mark_dormant";
+            public const string MarkUseBinding = "$reddequs_ui_mark_use_binding";
+            public const string MarkSwitchBinding = "$reddequs_ui_mark_switch_binding";
+            public const string MarkBindingListening = "$reddequs_ui_mark_binding_listening";
+            public const string MarkBindingHint = "$reddequs_ui_mark_binding_hint";
+            public const string MarkBindingConflict = "$reddequs_ui_mark_binding_conflict";
+            public const string MarkBindingSaveFailed = "$reddequs_ui_mark_binding_save_failed";
             public const string MarkVisible = "$reddequs_ui_mark_visible";
             public const string MarkHeading = "$reddequs_ui_mark_heading";
             public const string MarkTier = "$reddequs_ui_mark_tier";

@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using BepInEx.Configuration;
+using UnityEngine;
 using Mono.Cecil;
 using ReddeqsUtilitySorcery.UI;
 using ReddeqsUtilitySorcery.Progression;
@@ -35,6 +37,26 @@ internal static class TranceInfoPanelChecks
         MethodDefinition Method(string type, string name) => mod.Types.Single(t => t.Name == type).Methods.SingleOrDefault(m => m.Name == name);
         bool Calls(MethodDefinition method, string type, string name) => method != null && method.HasBody
             && method.Body.Instructions.Any(i => i.Operand is MethodReference r && r.DeclaringType.Name == type && r.Name == name);
+        var mark = Method("SorceryUI", "RenderMark");
+        check(!mark.Body.Instructions.Any(i => Equals(i.Operand, SorceryLocalizationKeys.UI.MarkAwakened)
+                || Equals(i.Operand, SorceryLocalizationKeys.UI.ConcentrationRested)
+                || Equals(i.Operand, SorceryLocalizationKeys.UI.ConcentrationResting))
+            && mark.Body.Instructions.Any(i => Equals(i.Operand, SorceryLocalizationKeys.UI.ConcentrationRegen)),
+            "Trance Mark: retain base regeneration without awakened/Rested/Resting rows");
+        check(mark.Body.Instructions.Count(i => i.Operand is MethodReference r && r.DeclaringType.Name == "TranceInfoPanelView"
+                && r.Name == "KeyboardBinding") == 2
+            && Calls(Method("SorceryUI", "Update"), "SorceryUI", "UpdateKeyBinding")
+            && mod.Types.Single(t => t.Name == "SorceryUI").Methods.Any(m => m.Name == "Close"
+                && Calls(m, "SorceryUI", "CancelKeyBinding")),
+            "Trance Mark: two live rebinding controls, processed only while open and cleared on exit");
+        check(TranceKeyBinding.TryCapture(k => k == KeyCode.F, k => k == KeyCode.LeftControl, out var shortcut)
+            && shortcut.MainKey == KeyCode.F && shortcut.Modifiers.SequenceEqual(new[] { KeyCode.LeftControl }),
+            "Trance Mark: capture a new key and its held shortcut modifiers");
+        check(!TranceKeyBinding.TryCapture(k => k == KeyCode.Escape || k == KeyCode.Mouse0 || k == KeyCode.LeftShift,
+                _ => false, out _), "Trance Mark: Escape, mouse and standalone modifiers cannot become bindings");
+        check(TranceKeyBinding.Conflicts(shortcut, new KeyboardShortcut(KeyCode.F, KeyCode.LeftAlt))
+            && !TranceKeyBinding.Conflicts(shortcut, new KeyboardShortcut(KeyCode.H)),
+            "Trance Mark: shared main keys conflict even with different modifiers");
         var perception = Method("TranceInfoPanelView", "PerceptionToggle").Body.Instructions;
         var checkboxPosition = perception.SkipWhile(i => !Equals(i.Operand, "Checkbox"))
             .First(i => i.Operand is MethodReference r && r.DeclaringType.Name == "Vector2" && r.Name == ".ctor");

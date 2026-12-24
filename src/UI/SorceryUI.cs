@@ -50,6 +50,9 @@ namespace ReddeqsUtilitySorcery.UI
         private int lastActionFrame = -1;
         private string status;
         private bool localizationChanged, configurationChanged;
+        private bool? rebindingUse;
+        private int bindingStartedFrame;
+        private string bindingNotice;
         private AbilityStatsProvider statsProvider;
         private AbilityStats displayedStats = AbilityStats.Empty;
         internal bool IsOpen => blocked;
@@ -479,15 +482,13 @@ namespace ReddeqsUtilitySorcery.UI
             var tier = SorceryProgression.MarkLevel(data);
             info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.MarkHeading, tier), 26);
             var awakened = awakening.IsAwakened(owner);
-            info.Label(awakened ? SorceryLocalizationKeys.UI.MarkAwakened : SorceryLocalizationKeys.UI.MarkDormant, 20);
+            if (!awakened) info.Label(SorceryLocalizationKeys.UI.MarkDormant, 20);
             if (awakened)
             {
                 var maximum = SorceryProgression.MaxConcentration(data);
                 var regen = SorceryProgression.BaseConcentrationRegen(data);
                 info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ConcentrationMaximum, maximum), 20);
                 info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ConcentrationRegen, regen), 20);
-                info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ConcentrationRested, 2 * regen), 19);
-                info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ConcentrationResting, 3 * regen), 19);
                 var pool = Concentration.ConcentrationService.Current?.Get(owner);
                 if (pool != null) info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.ConcentrationAvailable, pool.AvailableMaximum, pool.Reserved), 19);
                 RenderMarkUpgrade(data, UpgradeKind.Capacity, maximum, maximum + 1, SorceryLocalizationKeys.UI.ProgressionCapacity);
@@ -498,7 +499,66 @@ namespace ReddeqsUtilitySorcery.UI
             var detector = Anomalies.AnomalyDetector.Mode(data.anomalyDetectorMode);
             info.Action(Anomalies.AnomalyDetector.Label(detector), () => persistence.Update(owner,
                 saved => { saved.anomalyDetectorMode = (int)Anomalies.AnomalyDetector.Next(Anomalies.AnomalyDetector.Mode(saved.anomalyDetectorMode)); return true; }), awakened);
+            info.Separator();
+            info.KeyboardBinding(SorceryLocalizationKeys.UI.MarkUseBinding,
+                rebindingUse == true ? SorceryLocalizationKeys.UI.MarkBindingListening : inputConfig.UseAbility.Value.ToString(),
+                () => BeginKeyBinding(true));
+            info.KeyboardBinding(SorceryLocalizationKeys.UI.MarkSwitchBinding,
+                rebindingUse == false ? SorceryLocalizationKeys.UI.MarkBindingListening : inputConfig.SwitchAbility.Value.ToString(),
+                () => BeginKeyBinding(false));
+            if (rebindingUse.HasValue)
+                info.Label(bindingNotice ?? SorceryLocalizationKeys.UI.MarkBindingHint, 17);
             RenderDebugSlots(data);
+        }
+        private void BeginKeyBinding(bool use)
+        {
+            rebindingUse = use;
+            bindingStartedFrame = Time.frameCount;
+            bindingNotice = null;
+        }
+        private void CancelKeyBinding()
+        {
+            rebindingUse = null;
+            bindingNotice = null;
+        }
+        private void UpdateKeyBinding()
+        {
+            if (!Application.isFocused || UnityInput.Current.GetKeyDown(KeyCode.Escape)
+                || UnityEngine.Input.GetMouseButtonDown(1)
+                || (UnityEngine.Input.GetMouseButtonDown(0) && !info.ContainsPointer(UnityEngine.Input.mousePosition)))
+            {
+                CancelKeyBinding();
+                Render();
+                return;
+            }
+            if (bindingStartedFrame == Time.frameCount) return;
+            if (!TranceKeyBinding.TryCapture(key => UnityInput.Current.GetKeyDown(key),
+                key => UnityInput.Current.GetKey(key), out var shortcut)) return;
+            var entry = rebindingUse.Value ? inputConfig.UseAbility : inputConfig.SwitchAbility;
+            var other = rebindingUse.Value ? inputConfig.SwitchAbility : inputConfig.UseAbility;
+            lastActionFrame = Time.frameCount;
+            if (TranceKeyBinding.Conflicts(shortcut, other.Value))
+            {
+                bindingNotice = SorceryLocalizationKeys.UI.MarkBindingConflict;
+                Render();
+                return;
+            }
+            // Reuse the same client-local BepInEx setting as the gameplay input route.
+            // ConfigEntry.Value persists via the normal config save and takes effect immediately.
+            var previous = entry.Value;
+            try { entry.Value = shortcut; }
+            catch (Exception exception)
+            {
+                // BepInEx may have updated the in-memory value before a disk write failed.
+                try { entry.Value = previous; }
+                catch (Exception restoreError) { logger.LogError("Cannot restore shortcut: " + restoreError); }
+                logger.LogError("Cannot save shortcut: " + exception);
+                bindingNotice = SorceryLocalizationKeys.UI.MarkBindingSaveFailed;
+                Render();
+                return;
+            }
+            CancelKeyBinding();
+            Render();
         }
         private void RenderMarkUpgrade(PlayerSorceryData data, UpgradeKind kind, float current, float next, string token)
         {
@@ -526,7 +586,14 @@ namespace ReddeqsUtilitySorcery.UI
             if (!IsOpen || lastActionFrame == Time.frameCount) return;
             if (!CanRemainOpen(owner)) { Close(); return; }
             lastActionFrame = Time.frameCount;
-            try { action(); if (IsOpen) Render(); }
+            try
+            {
+                // Clicking any control while listening cancels the capture without
+                // accidentally purchasing, assigning or toggling progression.
+                if (rebindingUse.HasValue) CancelKeyBinding();
+                else action();
+                if (IsOpen) Render();
+            }
             catch (Exception exception) { logger.LogError("Sorcery UI action failed: " + exception); Close(); }
         }
         private void Update()
@@ -534,8 +601,8 @@ namespace ReddeqsUtilitySorcery.UI
             if (!IsOpen) return;
             // Furniture attaches the Player too; sitting is the relevant state, not IsAttached.
             // This check runs only while the existing menu is open.
-            if (!overlay || !CanRemainOpen(owner)
-                || UnityInput.Current.GetKeyDown(KeyCode.Escape)) Close();
+            if (!overlay || !CanRemainOpen(owner)) Close();
+            else if (!rebindingUse.HasValue && UnityInput.Current.GetKeyDown(KeyCode.Escape)) Close();
             else
             {
                 if (overlay.GetComponent<RectTransform>().rect.size != previousSize) Fit();
@@ -548,6 +615,11 @@ namespace ReddeqsUtilitySorcery.UI
                     if (playerFocus)
                         info?.SetDockedReveal(Mathf.SmoothStep(0f, 1f,
                             Mathf.Clamp01((playerFocus.Elapsed - TrancePlayerFocus.DiveSeconds) / .26f)));
+                    if (rebindingUse.HasValue)
+                    {
+                        UpdateKeyBinding();
+                        return;
+                    }
                     if (Application.isFocused && UnityEngine.Input.GetMouseButtonDown(1))
                     {
                         if (astral.Back())
@@ -572,6 +644,7 @@ namespace ReddeqsUtilitySorcery.UI
         internal void Close() => Close(false);
         private void Close(bool immediate)
         {
+            CancelKeyBinding();
             astral?.ReleaseCursor();
             astral?.Dispose();
             var wasOpen = blocked;
