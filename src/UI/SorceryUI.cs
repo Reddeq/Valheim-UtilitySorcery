@@ -395,6 +395,16 @@ namespace ReddeqsUtilitySorcery.UI
                     info.Action(SorceryLocalizationKeys.UI.TranceAssign,
                         () => BeginAbilityAssignment(abilityId), data.slots.Count > 0);
                 }
+                if (learned && learnedAbility && abilityId == AbilityIds.Telekinesis && parameter?.Id == ModifierIds.WaterWard)
+                {
+                    info.Separator();
+                    info.PerceptionToggle(SorceryLocalizationKeys.UI.WaterWardVisual, data.ShowWaterWardVisual,
+                        new Color(.40f, .80f, 1f), selected => persistence.Update(owner, saved =>
+                        {
+                            saved.waterWardVisual = selected;
+                            return true;
+                        }));
+                }
                 if (learnedAbility && parameter == null && abilityId == AbilityIds.Clairvoyance)
                 {
                     info.Separator();

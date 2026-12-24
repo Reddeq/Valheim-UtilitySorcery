@@ -310,6 +310,11 @@ namespace ReddeqsUtilitySorcery.Effects
             if (wardSpray) EmitWardSpray(wardSpray, center, band);
         }
 
+        internal void ClearWardSpray()
+        {
+            if (wardSpray) wardSpray.Clear();
+        }
+
         internal static void EmitWardSpray(ParticleSystem emitter, Vector3 center, int band)
         {
             float radius = band == 0 ? .24f : band == 1 ? .33f : .38f;

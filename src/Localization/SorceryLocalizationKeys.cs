@@ -139,6 +139,7 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string PerceptionHeading = "$reddequs_ui_perception_heading";
             public const string PerceptionAll = "$reddequs_ui_perception_all";
             public const string PerceptionNone = "$reddequs_ui_perception_none";
+            public const string WaterWardVisual = "$reddequs_ui_water_ward_visual";
             public const string AnomalyDetectorBoth = "$reddequs_ui_anomaly_detector_both";
             public const string AnomalyDetectorVisual = "$reddequs_ui_anomaly_detector_visual";
             public const string AnomalyDetectorAudio = "$reddequs_ui_anomaly_detector_audio";

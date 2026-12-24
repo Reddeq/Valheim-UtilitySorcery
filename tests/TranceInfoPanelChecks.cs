@@ -42,6 +42,11 @@ internal static class TranceInfoPanelChecks
             && r.DeclaringType.Name == "TranceWidgets" && r.Name == "Image");
         check(Equals(checkboxPosition.Previous.Operand, 0f) && imageCount == 2,
             $"Trance perception: only the frame and fill of the left checkbox, centered beside the label (images: {imageCount}, y: {checkboxPosition.Previous.Operand})");
+        var showInfo = Method("SorceryUI", "ShowInfo");
+        check(showInfo.Body.Instructions.Any(i => Equals(i.Operand, SorceryLocalizationKeys.UI.WaterWardVisual))
+            && Calls(showInfo, "TranceInfoPanelView", "PerceptionToggle")
+            && Calls(showInfo, "PlayerSorceryData", "get_ShowWaterWardVisual"),
+            "Trance: Water Ward uses the same checkbox as Clairvoyance with the saved visual choice");
         check(Calls(Method("SorceryUI", "ShowInfo"), "TranceInfoPanelView", "SetFragments"),
             "Trance: every information page refreshes the fixed fragment counter");
         check(Method("SorceryUI", "RenderLevels") == null

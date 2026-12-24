@@ -142,7 +142,7 @@ namespace ReddeqsUtilitySorcery.Abilities.Telekinesis
 
         internal bool CanRender(Player player) => WaterWardHooks.Ready && StateFor(player) == 2
             && PlayerAuthority.IsWorldReady && !player.IsDead() && !player.IsTeleporting()
-            && !ShiftVfxSystem.Headless;
+            && !ShiftVfxSystem.Headless && progression.ShowWaterWardVisual(player);
 
         internal void ReportVisualFailure(Exception error)
         {

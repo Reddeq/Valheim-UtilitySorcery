@@ -149,5 +149,6 @@
   "reddequs_ui_perception_hostile": "Враждебные существа",
   "reddequs_ui_perception_heading": "Настройка восприятия",
   "reddequs_ui_perception_all": "Включить всё",
-  "reddequs_ui_perception_none": "Отключить всё"
+  "reddequs_ui_perception_none": "Отключить всё",
+  "reddequs_ui_water_ward_visual": "Показывать визуальный эффект"
 }

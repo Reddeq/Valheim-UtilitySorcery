@@ -134,7 +134,12 @@ namespace ReddeqsUtilitySorcery.Effects
 
         private void TickWetWave()
         {
-            if (!owner || WaterWard.Current?.CanRender(owner) != true) { Stop(); return; }
+            if (!owner || WaterWard.Current?.CanRender(owner) != true)
+            {
+                SorceryEffectSystem.Current?.ClearWardSpray();
+                Stop();
+                return;
+            }
             float now = Time.unscaledTime;
             if (!wetRunning)
             {

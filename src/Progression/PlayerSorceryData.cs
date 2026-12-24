@@ -11,6 +11,9 @@ namespace ReddeqsUtilitySorcery.Progression
         // Zero (also absent in older saves) enables both detector channels.
         [DataMember] public int anomalyDetectorMode;
         [DataMember] public int? perceptionCategories;
+        // An absent preference (including existing saves) keeps Water Ward visuals on.
+        [DataMember(EmitDefaultValue = false)] public bool? waterWardVisual;
+        internal bool ShowWaterWardVisual => waterWardVisual != false;
         [DataMember] public long anomaliesCompleted;
         [DataMember] public string lastAnomalyReceipt;
         [DataMember] public long slotFragmentsSpent;

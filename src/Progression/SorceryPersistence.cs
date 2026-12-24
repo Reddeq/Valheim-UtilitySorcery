@@ -132,6 +132,8 @@ namespace ReddeqsUtilitySorcery.Progression
         internal bool NeedsOdinEncounter(Player player) => CanWrite(player) && SorceryProgression.NeedsOdinEncounter(Read(player));
         internal bool IsMarkVisible(Player player) => CanWrite(player) && SorceryProgression.IsMarkVisible(Read(player));
         internal bool IsTranceUnlocked(Player player) => CanWrite(player) && Read(player).TranceUnlocked;
+        // Read the cached character data; do not serialize a snapshot for each visual frame.
+        internal bool ShowWaterWardVisual(Player player) => CanWrite(player) && Read(player).ShowWaterWardVisual;
         // Only assembly-owned services can commit state; external/UI callers cannot supply arbitrary reward mutations.
         internal bool Update(Player player, Func<PlayerSorceryData, bool> change)
         {

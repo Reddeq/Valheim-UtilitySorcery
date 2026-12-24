@@ -149,5 +149,6 @@
   "reddequs_ui_perception_hostile": "Hostile creatures",
   "reddequs_ui_perception_heading": "Perception filters",
   "reddequs_ui_perception_all": "Enable all",
-  "reddequs_ui_perception_none": "Disable all"
+  "reddequs_ui_perception_none": "Disable all",
+  "reddequs_ui_water_ward_visual": "Show visual effect"
 }

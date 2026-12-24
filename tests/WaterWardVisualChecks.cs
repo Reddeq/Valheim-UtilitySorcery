@@ -21,7 +21,8 @@ internal static class WaterWardVisualChecks
             "Ward: reuse live contours and material");
         check(calls.Contains("MatchesWetContour") && calls.Contains("ReleaseArrival")
             && CallsWard(fx, "TickWetWave", "FinishWetWave") && CallsWard(fx, "TickWetWave", "Stop")
-            && CallsWard(fx, "TickWetWave", "CanRender") && CallsWard(fx, "LateUpdate", "ReportVisualFailure")
+            && CallsWard(fx, "TickWetWave", "CanRender") && CallsWard(fx, "TickWetWave", "ClearWardSpray")
+            && CallsWard(fx, "LateUpdate", "ReportVisualFailure")
             && CallsWard(fx, "ReleaseResources", "ClearArrival"),
             "Ward: refresh changed gear, bound cache lifetime and isolate visual failure");
 
@@ -41,6 +42,11 @@ internal static class WaterWardVisualChecks
             && CallsWard(systemType, "Shutdown", "Release"), "Ward: reuse client particle pool and release on shutdown");
 
         var wardType = asm.MainModule.GetType(typeof(ReddeqsUtilitySorcery.Abilities.Telekinesis.WaterWard).FullName);
+        check(CallsWard(wardType, "CanRender", "ShowWaterWardVisual")
+            && !CallsWard(wardType, "Apply", "ShowWaterWardVisual")
+            && !CallsWard(wardType, "Allow", "ShowWaterWardVisual")
+            && !CallsWard(wardType, "DryExisting", "ShowWaterWardVisual"),
+            "Ward: saved visual choice never changes reserve or Wet protection");
         check(CallsWard(fx, "SetOpacity", "MistBurstsDue") && CallsWard(fx, "SetOpacity", "WardSpray")
             && !CallsWard(wardType, "Allow", "WardSpray"), "Ward: phase-driven spray, not per Wet call");
     }
