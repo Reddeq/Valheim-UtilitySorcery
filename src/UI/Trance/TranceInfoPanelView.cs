@@ -186,6 +186,32 @@ namespace ReddeqsUtilitySorcery.UI
             var rect = button.GetComponent<RectTransform>(); rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1);
             rect.anchoredPosition = new Vector2(0, -y); y += 56;
         }
+        internal void KeyboardBinding(string token, string shortcut, Action change)
+        {
+            var row = TranceWidgets.Rect("KeyboardBinding", details, Vector2.zero, new Vector2(400, 42));
+            row.anchorMin = row.anchorMax = row.pivot = new Vector2(.5f, 1f);
+            row.anchoredPosition = new Vector2(0, -y);
+            var label = TranceWidgets.Text(row, token, 19, TranceWidgets.Ink);
+            label.rectTransform.anchorMin = label.rectTransform.anchorMax = label.rectTransform.pivot = new Vector2(0f, .5f);
+            label.rectTransform.anchoredPosition = Vector2.zero;
+            label.rectTransform.sizeDelta = new Vector2(244, 42);
+            var height = Math.Max(42f, label.preferredHeight + 8f);
+            row.sizeDelta = new Vector2(400, height);
+            label.rectTransform.sizeDelta = new Vector2(244, height);
+            y += height + 6;
+            label.alignment = TextAnchor.MiddleLeft;
+            StyleText(label);
+            var button = ActionButton(row, shortcut, () => invoke(change), true);
+            var rect = button.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, .5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(150, 42);
+            var value = button.GetComponentInChildren<Text>();
+            value.resizeTextForBestFit = true;
+            value.resizeTextMinSize = 12;
+            value.resizeTextMaxSize = 19;
+            value.verticalOverflow = VerticalWrapMode.Truncate;
+        }
         internal void PerceptionToggle(string token, bool value, Color color, Action<bool> changed)
         {
             var row = TranceWidgets.Rect("PerceptionCategory", details, Vector2.zero, new Vector2(400, 40));
