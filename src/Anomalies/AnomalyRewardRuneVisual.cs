@@ -281,7 +281,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             Vector2[] source = sprite.vertices, uv = sprite.uv;
             ushort[] indices = sprite.triangles;
-            if (source.Length < 3 || source.Length != uv.Length || indices.Length < 3)
+            if (source.Length < 3 || source.Length != uv.Length || indices.Length < 3 || indices.Length % 3 != 0)
                 throw new InvalidOperationException("Invalid reward Sprite mesh.");
             Vector2 min = source[0], max = source[0];
             foreach (var point in source)
@@ -297,10 +297,19 @@ namespace ReddeqsUtilitySorcery.Anomalies
             for (int i = 0; i < source.Length; i++)
             {
                 var point = (source[i] - center) * scale;
-                vertices[i] = new Vector3(point.x, point.y, 0f);
+                // The apparition faces toward the camera, so its local +X
+                // points screen-left. Keep the source UVs (including atlas
+                // packing) and flip only the glyph geometry into screen-right.
+                vertices[i] = new Vector3(-point.x, point.y, 0f);
                 colors[i] = Color.white;
             }
-            for (int i = 0; i < indices.Length; i++) triangles[i] = indices[i];
+            // Reflection reverses winding; retain the original front face.
+            for (int i = 0; i < indices.Length; i += 3)
+            {
+                triangles[i] = indices[i];
+                triangles[i + 1] = indices[i + 2];
+                triangles[i + 2] = indices[i + 1];
+            }
             return MeshFor("US reward canonical Sprite", vertices, uv, colors, triangles);
         }
 
