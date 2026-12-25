@@ -448,7 +448,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             c.network.RequestClaim(player, c.ticket);
             return true;
         }
-        private void OnReward(string id, int seed)
+        private void OnReward(string id, int seed, Vector3 huntPoint)
         {
             if(!Valid(owner))return;
             var snapshot=persistence.Snapshot(owner);
@@ -465,16 +465,14 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 var point = ticket==id?position:pendingPoint;bool spatial=pendingSpatial;
                 if(ticket==id)Reset();
                 ClearPendingReward();
+                // A receipt saved once authorizes exactly one local batch. No
+                // delayed zone, no natural-spawn interception or recurring timer.
+                AnomalyHunt.SpawnBatch(owner, huntPoint, seed, log);
                 network.AcknowledgeReward(owner,id);
                 // Reward is already persisted. The local ceremony is purely
                 // cosmetic and cannot duplicate or roll back the receipt.
-                string text;
-                if (reward.Kind == AnomalyRewardKind.Knowledge)
-                {
-                    text = SorceryLocalization.Format(SorceryLocalizationKeys.Messages.AnomalyKnowledge, reward.Amount);
-                    ReddeqsUtilitySorcery.Equipment.ArcaneKnowledgeReceiptFx.Show(owner, reward.Amount);
-                }
-                else
+                string text = null;
+                if (reward.Kind != AnomalyRewardKind.Hunt)
                 {
                     var token = RewardName(abilities, reward);
                     text = SorceryLocalization.Format(SorceryLocalizationKeys.Messages.AnomalyDiscovery, SorceryLocalization.Translate(token));

@@ -14,6 +14,7 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
         private static CreatureKnowledgeNetwork network;
         private static ManualLogSource log;
         private static float nextWarning;
+        internal static bool Ready => network && network.isActiveAndEnabled;
 
         internal static void Install(CreatureKnowledgeNetwork service, ManualLogSource logger)
         {
@@ -39,12 +40,25 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
             }
         }
 
-        internal static void EnsureReward(Character creature, ZNetView view)
+        internal static void EnsureReward(Character creature, ZNetView view, int? frozenReward = null)
         {
             if (!creature || !view || !view.IsValid() || !view.IsOwner()) return;
             var zdo = view.GetZDO();
             if (zdo.GetInt(SorceryZdoKeys.CreatureModifiers.Knowledge, -1) >= 0) return;
-            var amount = CreatureKnowledgeRules.Reward(creature.GetMaxHealth(), creature.GetBaseAI() is AnimalAI,
+            // The anomaly planner can pass the award for its selected spawn
+            // position. Debug and migrated prototype creatures resolve their
+            // current native world biome once, never again on movement/death.
+            int baseAmount;
+            if (frozenReward.HasValue) baseAmount = frozenReward.Value;
+            else
+            {
+                var point = zdo.GetPosition();
+                var generator = WorldGenerator.instance;
+                int biome = generator != null && CreatureModifierRules.Finite(point)
+                    ? (int)generator.GetBiome(point) : 0;
+                baseAmount = CreatureKnowledgeRules.BiomeReward(biome);
+            }
+            int amount = CreatureKnowledgeRules.EligibleReward(baseAmount, creature.GetBaseAI() is AnimalAI,
                 creature.IsBoss(), creature.IsTamed());
             if (amount > 0) zdo.Set(SorceryZdoKeys.CreatureModifiers.KnowledgeReceipt, Guid.NewGuid().ToString("N"));
             zdo.Set(SorceryZdoKeys.CreatureModifiers.Knowledge, amount);

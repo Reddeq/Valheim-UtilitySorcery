@@ -26,7 +26,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             internal Vector3 RecentSamplePoint;
             internal float RecentSampleAt=-100f;
             internal string Ticket, Receipt;
-            internal Vector3 Position;
+            internal Vector3 Position, ReceiptPosition;
             internal AnomalyKind Kind;
             internal readonly SpatialAnomalyLink Link = new SpatialAnomalyLink();
             internal Vector3 CurrentPosition(Vector3 player) => Link.Bound ? Link.Position(player) : Position;
@@ -48,7 +48,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private long world;
         internal event Action<string, Vector3, AnomalyKind> Spawned;
         internal event Action<string> Cleared;
-        internal event Action<string, int> Rewarded;
+        internal event Action<string, int, Vector3> Rewarded;
         internal event Action<string, int> SpatialAcknowledged;
         internal bool Ready => router != null && ZNet.instance && Server != 0;
         private long Server => ZNet.instance && ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance?.GetServerPeer()?.m_uid ?? 0;
@@ -218,6 +218,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             var p = new ZPackage(); p.Write(kind); p.Write(character); p.Write(ticket);
             if (kind == Spawn) { p.Write(point); p.Write((int)anomalyKind); }
             if (kind == Reward || kind == SpatialAck) p.Write(seed);
+            if (kind == Reward) p.Write(point);
             if (peer == ZNet.GetUID() && !ZNet.instance.IsDedicated()) { p.SetPos(0); ReceiveReply(peer, p); }
             else router.InvokeRoutedRPC(peer, SorceryRpcIds.Anomaly.Reply, p);
         }
@@ -316,7 +317,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     // acknowledges it. Never spawn another while it is outstanding.
                     if(state.Receipt!=null)
                     {
-                        Reply(sender,character,Reward,state.Receipt,seed:state.Seed);
+                        Reply(sender,character,Reward,state.Receipt,point:state.ReceiptPosition,seed:state.Seed);
                         state.HasSample=false;state.LastSample=now;return;
                     }
                     if (!valid)
@@ -366,7 +367,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     return;
                 }
                 if (operation == Claim && ticket == state.Receipt && now <= state.ReceiptUntil)
-                { Reply(sender, character, Reward, ticket, seed: state.Seed); return; }
+                { Reply(sender, character, Reward, ticket, point: state.ReceiptPosition, seed: state.Seed); return; }
                 if(!valid)return;
                 if (ticket != state.Ticket) return;
                 if (operation == Reject)
@@ -426,11 +427,13 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         || Vector3.Distance(point + Vector3.up, state.Position) > 4.5f) return;
                     if (!sites.StillClear(state.Position)) { Cancel(sender, state, point); return; }
                 }
+                state.ReceiptPosition = state.CurrentPosition(point);
+                if (!OdinCircleSelection.Finite(state.ReceiptPosition)) return;
                 state.Ticket = null; state.SiteConfirmed = false; state.Link.Reset(); state.Receipt = ticket;
                 state.Seed = UnityEngine.Random.Range(0, int.MaxValue);
                 state.ReceiptUntil = now + ReceiptLifetime;
                 state.Travel.Reset(point, Required()); state.HasSample = false;
-                Reply(sender, character, Reward, ticket, seed: state.Seed);
+                Reply(sender, character, Reward, ticket, point: state.ReceiptPosition, seed: state.Seed);
             }
             catch (Exception e) { log?.LogWarning("Anomaly request failed: " + e.Message); }
         }
@@ -469,7 +472,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         Spawned?.Invoke(ticket, point, anomalyKind);
                 }
                 else if (kind == Clear) Cleared?.Invoke(ticket);
-                else if (kind == Reward) Rewarded?.Invoke(ticket, p.ReadInt());
+                else if (kind == Reward)
+                {
+                    int seed = p.ReadInt();
+                    var point = p.ReadVector3();
+                    if (OdinCircleSelection.Finite(point)) Rewarded?.Invoke(ticket, seed, point);
+                }
                 else if (kind == SpatialAck)
                 {
                     int ordinal=p.ReadInt();

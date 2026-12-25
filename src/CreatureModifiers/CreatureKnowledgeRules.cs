@@ -6,22 +6,43 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
 {
     internal static class CreatureKnowledgeRules
     {
-        internal const int MaximumReward = 5, ReceiptHistory = 512;
+        internal const int MaximumReward = 8, ReceiptHistory = 512;
         internal const double RecentPlayerHitSeconds = 30;
 
-        // Native maximum health includes stars and modded creature health.
-        // Never stack another star multiplier, and cap heavily modded bosses.
-        internal static int Reward(float health, bool passive, bool boss, bool tamed)
+        // Native biome is a bit enum, not a progression index. Map exact
+        // biome identities so creature health, stars and foreign prefabs
+        // cannot change the economy. Unknown/mixed biomes earn the minimum.
+        internal static int BiomeReward(int biome)
         {
-            if (boss || tamed || !CreatureModifierRules.Finite(health) || health <= 0) return 0;
-            int amount = health <= 50 ? 1 : health <= 150 ? 2 : health <= 350 ? 3 : health <= 750 ? 4 : MaximumReward;
+            switch ((Heightmap.Biome)biome)
+            {
+                case Heightmap.Biome.Meadows: return 1;
+                case Heightmap.Biome.BlackForest: return 2;
+                case Heightmap.Biome.Swamp: return 3;
+                case Heightmap.Biome.Mountain: return 4;
+                case Heightmap.Biome.Plains: return 5;
+                case Heightmap.Biome.Mistlands: return 6;
+                case Heightmap.Biome.AshLands: return 7;
+                case Heightmap.Biome.DeepNorth: return 8;
+                case Heightmap.Biome.Ocean: return 5;
+                default: return 1;
+            }
+        }
+
+        internal static bool ValidAmount(int amount) => amount > 0 && amount <= MaximumReward;
+
+        // Debug assignment can mark a passive animal; cap its reward without
+        // changing the spawn policy that excludes passive creatures entirely.
+        internal static int EligibleReward(int amount, bool passive, bool boss, bool tamed)
+        {
+            if (boss || tamed || !ValidAmount(amount)) return 0;
             return passive ? Math.Min(2, amount) : amount;
         }
 
         internal static bool ValidReceipt(string receipt) => receipt != null && receipt.Length == 32
             && Guid.TryParseExact(receipt, "N", out _);
         internal static bool ValidGrant(int amount, string receipt) =>
-            amount > 0 && amount <= MaximumReward && ValidReceipt(receipt);
+            ValidAmount(amount) && ValidReceipt(receipt);
         internal static bool RecentHit(long time, long now) => time > 0 && now >= time
             && now - time <= RecentPlayerHitSeconds * TimeSpan.TicksPerSecond;
 

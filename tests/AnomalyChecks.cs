@@ -333,14 +333,14 @@ internal static class AnomalyChecks
         for(int roll=0;roll<100;roll++)
             counts[(int)AnomalyRewardService.RollKind(roll,true,true)]++;
         check(counts[(int)AnomalyRewardKind.Ability]==10
-            && counts[(int)AnomalyRewardKind.Modifier]==10 && counts[(int)AnomalyRewardKind.Knowledge]==80,
-            "exact fixed 10/10/80 reward percentile bands");
+            && counts[(int)AnomalyRewardKind.Modifier]==10 && counts[(int)AnomalyRewardKind.Hunt]==80,
+            "exact fixed 10/10/80 unlock-or-hunt percentile bands");
         for(int roll=0;roll<100;roll++)
         {
-            check(AnomalyRewardService.RollKind(roll,false,false)==AnomalyRewardKind.Knowledge,
-                "exhausted reward categories fall back to knowledge without reroll "+roll);
+            check(AnomalyRewardService.RollKind(roll,false,false)==AnomalyRewardKind.Hunt,
+                "exhausted reward categories fall back to hunt-only closures without reroll "+roll);
             check(AnomalyRewardService.RollKind(roll,false,true)==(roll>=10 && roll<20
-                ?AnomalyRewardKind.Modifier:AnomalyRewardKind.Knowledge),
+                ?AnomalyRewardKind.Modifier:AnomalyRewardKind.Hunt),
                 "missing ability pool cannot inflate modifier chance "+roll);
         }
         var data = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
@@ -355,9 +355,9 @@ internal static class AnomalyChecks
         int purchasedSlots=data.slots.Count;
         long slotSpend=data.slotFragmentsSpent;
         for (int i = 0; i < 500; i++)
-            check(AnomalyRewardService.Apply(data, "receipt" + i, i, out _), "eligible reward or knowledge fallback " + i);
-        check(data.learnedAbilities.Count == 3 && data.learnedModifiers.Count == 12 && data.fragments > 0,
-            "anomalies unlock all three abilities and twelve modifiers and continue with knowledge");
+            check(AnomalyRewardService.Apply(data, "receipt" + i, i, out _), "eligible reward or hunt-only fallback " + i);
+        check(data.learnedAbilities.Count == 3 && data.learnedModifiers.Count == 12 && data.fragments == 0,
+            "anomalies unlock all three abilities and twelve modifiers and continue with hunts without direct currency");
         check(SorceryProgression.ModifierLearned(data, AbilityIds.Clairvoyance, ModifierIds.Afterimage)
             && !SorceryProgression.Parameter(data, AbilityIds.Clairvoyance, ModifierIds.Afterimage),
             "Afterimage is discoverable through anomalies but must be enabled in Trance");

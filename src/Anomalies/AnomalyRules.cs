@@ -59,7 +59,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         }
     }
 
-    internal enum AnomalyRewardKind { Ability, Modifier, Knowledge }
+    internal enum AnomalyRewardKind { Ability, Modifier, Hunt }
     internal readonly struct AnomalyReward
     {
         internal readonly AnomalyRewardKind Kind;
@@ -81,13 +81,13 @@ namespace ReddeqsUtilitySorcery.Anomalies
             (AbilityIds.Clairvoyance, ModifierIds.Afterimage),
             (AbilityIds.Clairvoyance, ModifierIds.CatsEye)
         };
-        // A fixed percentile table. Unavailable categories become knowledge
+        // A fixed percentile table. Unavailable categories become hunt-only closures
         // rather than inflating the remaining rare unlock probabilities.
         internal static AnomalyRewardKind RollKind(int roll,bool ability,bool modifier)
         {
-            if(roll<10)return ability?AnomalyRewardKind.Ability:AnomalyRewardKind.Knowledge;
-            if(roll<20)return modifier?AnomalyRewardKind.Modifier:AnomalyRewardKind.Knowledge;
-            return AnomalyRewardKind.Knowledge;
+            if(roll<10)return ability?AnomalyRewardKind.Ability:AnomalyRewardKind.Hunt;
+            if(roll<20)return modifier?AnomalyRewardKind.Modifier:AnomalyRewardKind.Hunt;
+            return AnomalyRewardKind.Hunt;
         }
         internal static AnomalyReward Choose(PlayerSorceryData data, int seed)
         {
@@ -109,7 +109,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     var entry=modifiers[random.Next(modifiers.Count)];
                     return new AnomalyReward(AnomalyRewardKind.Modifier,entry.Ability,entry.Modifier);
             }
-            return new AnomalyReward(AnomalyRewardKind.Knowledge, amount: random.Next(5, 11));
+            return new AnomalyReward(AnomalyRewardKind.Hunt);
         }
         internal static bool Apply(PlayerSorceryData data, string receipt, int seed, out AnomalyReward reward)
         {
@@ -123,8 +123,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 case AnomalyRewardKind.Ability: success = SorceryProgression.Learn(data, reward.Ability); break;
                 case AnomalyRewardKind.Modifier: success = SorceryProgression.LearnModifier(data, reward.Ability, reward.Modifier); break;
                 default:
-                    success = data.fragments <= long.MaxValue - reward.Amount;
-                    if (success) data.fragments += reward.Amount;
+                    // Every accepted closure creates a hunt. No direct currency grant.
+                    success = reward.Kind == AnomalyRewardKind.Hunt;
                     break;
             }
             if (!success) return false;

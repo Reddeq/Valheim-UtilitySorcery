@@ -61,17 +61,27 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
             var view = creature ? creature.GetComponent<ZNetView>() : null;
             return view && view.IsValid() ? view.GetZDO().GetInt(SorceryZdoKeys.CreatureModifiers.Flags, 0) : 0;
         }
-        // Assignment is separate from ability execution. A future spawn policy can
+        // Assignment is separate from ability execution. The anomaly spawn policy can
         // call this only on a native owner; remote peers simply observe replicated data.
         internal static bool TrySet(Character creature, CreatureModifier modifier, bool enabled)
+            => TrySet(creature, modifier, enabled, null);
+
+        // A planned spawn fixes the exact award before instantiation so later
+        // movement/nearby biome boundaries cannot change the hunt budget.
+        // Existing persisted rewards are kept, including zero and their receipt.
+        internal static bool TrySet(Character creature, CreatureModifier modifier, bool enabled, int frozenReward)
+            => TrySet(creature, modifier, enabled, (int?)frozenReward);
+
+        private static bool TrySet(Character creature, CreatureModifier modifier, bool enabled, int? frozenReward)
         {
-            if (!ValidCharacter(creature) || !CreatureModifierRules.ValidSingle(modifier)) return false;
+            if (!ValidCharacter(creature) || !CreatureModifierRules.ValidSingle(modifier)
+                || (enabled && frozenReward.HasValue && !CreatureKnowledgeRules.ValidAmount(frozenReward.Value))) return false;
             var view = creature.GetComponent<ZNetView>();
             if (!view || !view.IsValid() || !view.IsOwner()) return false;
             var zdo = view.GetZDO(); var before = zdo.GetInt(SorceryZdoKeys.CreatureModifiers.Flags, 0);
             var after = CreatureModifierRules.Set(before, modifier, enabled);
             if (after != before) zdo.Set(SorceryZdoKeys.CreatureModifiers.Flags, after);
-            if (enabled && CreatureModifierRules.IsModified(after)) CreatureKnowledgeRewards.EnsureReward(creature, view);
+            if (enabled && CreatureModifierRules.IsModified(after)) CreatureKnowledgeRewards.EnsureReward(creature, view, frozenReward);
             return true;
         }
         internal void Tick()
