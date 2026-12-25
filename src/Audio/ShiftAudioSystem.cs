@@ -16,6 +16,7 @@ namespace ReddeqsUtilitySorcery.Audio
         private AudioClip legacy;
         private AudioClip rustle;
         private AudioClip creatureShift;
+        private AudioClip creatureRustle;
         private AudioClip offensiveAim;
         private AudioSource offensiveAimSource;
         private GameObject sounds;
@@ -31,6 +32,7 @@ namespace ReddeqsUtilitySorcery.Audio
             legacy = LoadClip(SorceryAssets.Audio.Shift, "UtilitySorceryShift", boostPlayerShift: true);
             rustle = LoadClip("ReddeqsUtilitySorcery.Assets.shift_rustle.wav", "UtilitySorceryShiftRustle", boostPlayerShift: true);
             creatureShift = LoadClip(SorceryAssets.Audio.Shift, "UtilitySorceryCreatureShift");
+            creatureRustle = LoadClip("ReddeqsUtilitySorcery.Assets.shift_rustle.wav", "UtilitySorceryCreatureShiftRustle");
             offensiveAim = LoadClip(SorceryAssets.Audio.OffensiveShiftAim, "UtilitySorceryOffensiveShiftAim");
         }
 
@@ -75,6 +77,9 @@ namespace ReddeqsUtilitySorcery.Audio
         internal void PlayRustle(Vector3 origin) => Play(rustle, origin);
 
         internal void PlayCreatureShift(Vector3 origin) => Play(creatureShift, origin);
+
+        // Same current recording as player Shift, without the player-only gain.
+        internal void PlayCreatureRustle(Vector3 origin) => Play(creatureRustle, origin);
 
         internal void UpdateOffensiveAimSound()
         {
@@ -189,11 +194,13 @@ namespace ReddeqsUtilitySorcery.Audio
             if (legacy) UnityEngine.Object.Destroy(legacy);
             if (rustle) UnityEngine.Object.Destroy(rustle);
             if (creatureShift) UnityEngine.Object.Destroy(creatureShift);
+            if (creatureRustle) UnityEngine.Object.Destroy(creatureRustle);
             if (offensiveAim) UnityEngine.Object.Destroy(offensiveAim);
             sounds = null;
             legacy = null;
             rustle = null;
             creatureShift = null;
+            creatureRustle = null;
             offensiveAim = null;
             offensiveAimSource = null;
         }

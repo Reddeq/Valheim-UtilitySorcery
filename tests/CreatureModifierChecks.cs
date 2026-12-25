@@ -1,4 +1,8 @@
 using System;
+using System.Linq;
+using Mono.Cecil;
+using ReddeqsUtilitySorcery.Effects;
+using UnityEngine;
 using ReddeqsUtilitySorcery.CreatureModifiers;
 
 internal static class CreatureModifierChecks
@@ -32,5 +36,22 @@ internal static class CreatureModifierChecks
         check(!CreatureModifierRules.Ready(stamp, stamp - 1), "future timestamp cannot trigger another cast");
         check(CreatureModifierRules.Fresh(stamp, stamp + TimeSpan.TicksPerSecond), "recent receipt can play visual effect");
         check(!CreatureModifierRules.Fresh(stamp, stamp + 3 * TimeSpan.TicksPerSecond), "old receipts never replay on load");
+        var deer = new Bounds(Vector3.up, new Vector3(1f, 2f, 1f));
+        var troll = new Bounds(Vector3.up * 4f, new Vector3(4f, 8f, 4f));
+        check(ShiftPoseBaker.ValidCreaturePose(deer, deer, deer), "small creature's spectral pose is valid");
+        check(ShiftPoseBaker.ValidCreaturePose(troll, troll, troll), "large creature's spectral pose is not capped at humanoid dimensions");
+        check(!ShiftPoseBaker.ValidCreaturePose(new Bounds(troll.center, Vector3.one * 100f), troll, troll)
+            && !ShiftPoseBaker.ValidCreaturePose(new Bounds(Vector3.one * 100f, troll.size), troll, troll),
+            "oversized or detached creature snapshots are rejected");
+        using var module = ModuleDefinition.ReadModule(typeof(ShiftedCreature).Assembly.Location);
+        bool Calls(Type type, string method, string target) => module.GetType(type.FullName).Methods.Single(m => m.Name == method)
+            .Body.Instructions.Any(i => i.Operand is MethodReference call && call.Name == target);
+        check(Calls(typeof(ShiftedCreature), "Observe", "PlayModifiedCreatureShift")
+            && !Calls(typeof(ShiftedCreature), "Observe", "PlayCreatureShift"), "Shifted no longer invokes legacy creature effects");
+        check(Calls(typeof(ShiftEffectsSystem), "PlayModifiedCreatureShift", "PlayCreatureRustle")
+            && Calls(typeof(ShiftEffectsSystem), "PlayModifiedCreatureShift", "PlayCreature")
+            && Calls(typeof(SpectralShiftVfx), "PlayCreature", "CollectCreature")
+            && Calls(typeof(SpectralShiftVfx), "PlayCreature", "PlayCore")
+            && Calls(typeof(SpectralShiftVfx), "Play", "PlayCore"), "creatures and players share the current spectral effect with their own model collectors");
     }
 }

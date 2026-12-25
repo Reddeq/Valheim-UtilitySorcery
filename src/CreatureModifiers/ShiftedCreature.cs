@@ -98,7 +98,7 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
             var owner = zdo.GetOwner();
             if (!ShiftEffectsValidation.Accept(owner, owner, origin, destination, zdo.GetPosition(), CreatureModifierRules.ShiftRange)) return;
             observed = timestamp;
-            try { effects.PlayCreatureShift(origin, destination); }
+            try { effects.PlayModifiedCreatureShift(creature, origin, destination); }
             catch (Exception error) { system.Warn(error); }
         }
     }

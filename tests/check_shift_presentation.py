@@ -1,4 +1,4 @@
-"""Focused source contract: style is local and affects player Shift only."""
+"""Focused source contract: style is local; old deer and modified creatures use their own presentation."""
 from pathlib import Path
 import unittest
 
@@ -29,6 +29,21 @@ class ShiftPresentation(unittest.TestCase):
         body = SYSTEM.split('internal void PlayCreatureShift')[1].split('internal void')[0]
         self.assertIn('audio.PlayCreatureShift(origin)', body)
         self.assertNotIn('PlaySound(origin)', body)
+
+    def test_shifted_uses_current_spectral_effects(self):
+        shifted = (ROOT / 'src/CreatureModifiers/ShiftedCreature.cs').read_text()
+        self.assertIn('effects.PlayModifiedCreatureShift(creature, origin, destination)', shifted)
+        self.assertNotIn('effects.PlayCreatureShift(', shifted)
+        body = SYSTEM.split('internal void PlayModifiedCreatureShift')[1].split('internal void')[0]
+        for token in ('audio.PlayCreatureRustle(origin)', 'config.ShiftVfxEnabled.Value', 'SpectralShiftVfx.PlayCreature(creature, origin, destination)', 'ShiftVfxSystem.Headless'):
+            self.assertIn(token, body)
+        self.assertNotIn('PlayShiftDepartureVfx', body)
+        self.assertIn('creatureRustle = LoadClip("ReddeqsUtilitySorcery.Assets.shift_rustle.wav"', AUDIO)
+        spectral = (ROOT / 'src/Effects/SpectralShiftVfx.cs').read_text()
+        creature = spectral.split('internal static void PlayCreature')[1].split('private static void PlayCore')[0]
+        self.assertIn('CollectCreature(creature, collider.bounds, sources)', creature)
+        self.assertIn('PlayCore(creature', creature)
+        self.assertIn('ShiftPoseBaker.BakeCreature', spectral)
 
     def test_only_player_teleport_clips_are_boosted(self):
         boosted = [line.strip().split(' = ')[0] for line in AUDIO.splitlines()
