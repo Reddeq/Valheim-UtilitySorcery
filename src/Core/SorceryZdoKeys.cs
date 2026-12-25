@@ -49,6 +49,13 @@ namespace ReddeqsUtilitySorcery.Core
             public const string InventoryOperation = "reddeq.utilitysorcery.zdo.telekinesis.inventory_operation.v1";
             public const string ShoulderPreview = "reddeq.utilitysorcery.zdo.telekinesis.shoulder_preview.v1";
         }
+        public static class CreatureModifiers
+        {
+            public const string Flags = "reddeq.utilitysorcery.zdo.creature_modifiers.flags.v1";
+            public const string ShiftTime = "reddeq.utilitysorcery.zdo.creature_modifiers.shift_time.v1";
+            public const string ShiftOrigin = "reddeq.utilitysorcery.zdo.creature_modifiers.shift_origin.v1";
+            public const string ShiftDestination = "reddeq.utilitysorcery.zdo.creature_modifiers.shift_destination.v1";
+        }
         public static class RunicDeer
         {
             public const string DebugSpawn = "reddeq.utilitysorcery.zdo.runic_deer.debug_spawn";

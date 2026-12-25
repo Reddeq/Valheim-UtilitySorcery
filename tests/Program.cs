@@ -29,6 +29,8 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--creature-modifiers")
+        { CreatureModifierChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--creature-dump")
         { CreatureDumpChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--contextual-mark")
@@ -148,6 +150,7 @@ internal static class Program
         AnomalyChecks.Run(Check);
         EarlyProgressionChecks.Run(Check);
         DormantCreatureChecks.Run(Check);
+        CreatureModifierChecks.Run(Check);
         RunicBearChecks.Run(Check);
         RunicBearSpawnAudioChecks.Run(Check);
         TelekineticBindingsChecks.Run(Check);

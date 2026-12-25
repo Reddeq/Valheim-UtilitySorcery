@@ -10,6 +10,7 @@ using ReddeqsUtilitySorcery.Abilities.Shift;
 using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using ReddeqsUtilitySorcery.Progression;
 using ReddeqsUtilitySorcery.Creatures;
+using ReddeqsUtilitySorcery.CreatureModifiers;
 using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Debugging;
 using ReddeqsUtilitySorcery.Input;
@@ -66,6 +67,7 @@ namespace ReddeqsUtilitySorcery
         private RunicDeerDebug deerDebug;
         private RunicBearContent runicBear;
         private RunicBearDebug bearDebug;
+        private CreatureModifierSystem creatureModifiers;
 
         private void Awake()
         {
@@ -158,6 +160,8 @@ namespace ReddeqsUtilitySorcery
                     bearDebug = gameObject.AddComponent<RunicBearDebug>();
                     bearDebug.Initialize(config, runicBear);
                 }
+                creatureModifiers = new CreatureModifierSystem(Logger, shiftEffects);
+                CommandManager.Instance.AddConsoleCommand(new CreatureModifierDebugCommand(() => progressionService.CanDebug(Player.m_localPlayer)));
                 odinCircles = gameObject.AddComponent<OdinCircleNetwork>();
                 odinCircles.Initialize(config, Logger);
                 anomalyNetwork = gameObject.AddComponent<Anomalies.AnomalyNetwork>();
@@ -227,7 +231,11 @@ namespace ReddeqsUtilitySorcery
         }
 
         private void OnDestroy() => Shutdown();
-        private void Update() => configReload?.Tick();
+        private void Update()
+        {
+            configReload?.Tick();
+            creatureModifiers?.Tick();
+        }
 
         private void Shutdown()
         {
@@ -253,6 +261,7 @@ namespace ReddeqsUtilitySorcery
             if (progressionDebug) { progressionDebug.enabled = false; Destroy(progressionDebug); }
             sorceryDust?.Dispose();
             earlyItems?.Dispose();
+            creatureModifiers?.Dispose(); creatureModifiers = null;
             runicDeer?.Dispose();
             runicBear?.Dispose();
             if (bearDebug) { bearDebug.enabled = false; Destroy(bearDebug); }
