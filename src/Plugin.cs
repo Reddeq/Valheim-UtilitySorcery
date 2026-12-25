@@ -175,6 +175,7 @@ namespace ReddeqsUtilitySorcery
                 if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null
                     && !(ZNet.instance && ZNet.instance.IsDedicated()))
                 {
+                    CreatureModifierHud.Install(effectRegistry, Logger);
                     sorceryEffects = gameObject.AddComponent<SorceryEffectSystem>();
                     sorceryEffects.Initialize(effectSettings, effectRegistry, Logger);
                     if (impulse?.Ready == true)
@@ -261,6 +262,7 @@ namespace ReddeqsUtilitySorcery
             if (progressionDebug) { progressionDebug.enabled = false; Destroy(progressionDebug); }
             sorceryDust?.Dispose();
             earlyItems?.Dispose();
+            CreatureModifierHud.Uninstall();
             creatureModifiers?.Dispose(); creatureModifiers = null;
             runicDeer?.Dispose();
             runicBear?.Dispose();

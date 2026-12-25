@@ -15,10 +15,10 @@ internal static class ClairvoyancePerceptionChecks
             "depth diagnostic requests scene depth without removing other camera flags");
         var depthFriendly = ClairvoyanceDepthDiagnostic.FactionTint(false);
         var depthHostile = ClairvoyanceDepthDiagnostic.FactionTint(true);
-        check(ClairvoyanceDepthDiagnostic.StyleRevision == 6
+        check(ClairvoyanceDepthDiagnostic.StyleRevision == 7
             && depthFriendly.g > depthFriendly.r && depthHostile.r > depthHostile.g
             && depthFriendly.a == 1f && depthHostile.a == 1f,
-            "stage 2E bundle revision and faction palette");
+            "revision 7 bundle and unchanged faction palette");
         check(ClairvoyanceDepthDiagnostic.HiddenJitterPixels >= 4f && ClairvoyanceDepthDiagnostic.HiddenJitterPixels <= 6f
             && ClairvoyanceDepthDiagnostic.HiddenPulseAmount > .1f && ClairvoyanceDepthDiagnostic.HiddenPulseAmount <= .2f
             && ClairvoyanceDepthDiagnostic.HiddenTremorHz > .5f && ClairvoyanceDepthDiagnostic.HiddenTremorHz < 2f

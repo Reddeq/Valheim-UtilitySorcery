@@ -1,4 +1,5 @@
 using System;
+using ReddeqsUtilitySorcery.Core;
 using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.CreatureModifiers
@@ -13,6 +14,10 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
         internal const float Cooldown = 10f;
         internal const float RetryInterval = 1f;
         internal const CreatureModifier Known = CreatureModifier.Shifted;
+        internal static bool IsModified(int flags) => (flags & (int)Known) != 0;
+        // The registered ability palette is the single source of HUD colors.
+        // If several modifiers are present, this explicit order is stable.
+        internal static string PrimaryAbility(int flags) => Has(flags, CreatureModifier.Shifted) ? AbilityIds.Shift : null;
         internal static bool Has(int flags, CreatureModifier modifier) => (flags & (int)modifier) != 0;
         internal static bool ValidSingle(CreatureModifier modifier) => modifier != CreatureModifier.None
             && (modifier & Known) == modifier && ((int)modifier & ((int)modifier - 1)) == 0;

@@ -9,3 +9,20 @@ Shifted follows the first remaining corner of an alerted creature's own native `
 Aim at a living non-player creature and use `us_creature_modifier add shifted`; `status` and `remove` take the same `shifted` argument. Remote admins must own the targeted creature's native ZDO; the command never forcibly claims it. No visible creature name or other gameplay text has been added.
 
 Check a normal greydwarf pursuing along a path around a wall, a deer fleeing along its own route, a troll (large collider), an unmodified creature, interrupted combat, obstructed terrain and the removal command. Check network ownership transfer, disappearance/reload, save/restart, and client effects on the test server with the same build installed for everyone. Flying and aquatic movement need separate validation before enabling air/water shifts.
+
+
+## Presentation
+
+The native enemy HUD name and current health fill use the registered primary
+ability color (Shifted: Shift violet). The damage trail and original name,
+health values, visibility, level and faction remain native. Removing the
+modifier restores the original colors. HUD hooks are client-only.
+
+Clairvoyance keeps creature filtering and faction fill; revision 7 of the depth
+shader marks modified pixels in the shared point mask, then resolves angular
+hidden artwork into a separate temporary texture only when a modified creature
+is drawn. Its sharp triangular displacement has no soft blur or smooth pulse.
+Exposed geometry stays stable with a crisper edge; ordinary creatures retain
+their revision 6 flowing style. Reduced screen effects also reduce angular
+motion. An old revision 6 bundle remains functional, but only revision 7
+provides the angular effect. See [shader build](CLAIRVOYANCE_DEPTH_STAGE1.md).

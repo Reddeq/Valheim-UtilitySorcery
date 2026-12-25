@@ -4,7 +4,10 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
     {
         _MainTex ("Creature classification mask", 2D) = "white" {}
         _DiagnosticAlpha ("Diagnostic opacity", Range(0,1)) = 0.65
-        [HideInInspector] _StyleRevision ("Style revision", Float) = 6
+        [HideInInspector] _StyleRevision ("Style revision", Float) = 7
+        [HideInInspector] _ModifiedCreature ("Modified creature classification", Float) = 0
+        [HideInInspector] _SpecialArt ("Resolve angular artwork", Float) = 0
+        [HideInInspector] _HasModified ("Angular artwork present", Float) = 0
         _ShowClassification ("Cyan/magenta diagnostic", Float) = 0
         _FactionTint ("Faction tint", Color) = (0.73,0.34,0.34,1)
         _EffectStrength ("Effect strength", Range(0,1)) = 1
@@ -39,7 +42,7 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
             #pragma fragment frag
             #include "UnityCG.cginc"
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
-            float _DiagnosticAlpha, _ShowClassification, _EffectStrength;
+            float _DiagnosticAlpha, _ShowClassification, _EffectStrength, _ModifiedCreature;
             float _HiddenDepthHalfDistance, _HiddenDepthFloor;
             float4 _FactionTint;
             struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; };
@@ -100,6 +103,10 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
                 // empty = 0, visible = 32/255 + alpha, hidden = 128/255 + alpha.
                 // The offsets are exactly representable in the ARGB32 mask.
                 // Diagnostic output still uses the original straight alpha.
+                // Reserve disjoint alpha intervals for modified visible/hidden
+                // fragments. Keep ordinary revision-6 encoding exactly intact.
+                if (_ModifiedCreature > 0.5)
+                    return fixed4(_FactionTint.rgb, (hidden ? 216.0/255.0 : 176.0/255.0) + alpha*0.5);
                 return fixed4(_FactionTint.rgb, hidden ? (128.0/255.0) + alpha : (32.0/255.0) + alpha);
             }
             ENDCG
@@ -121,12 +128,18 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
             #include "UnityCG.cginc"
             sampler2D _MainTex;
             float4 _MainTex_TexelSize;
-            float _HiddenFeatherPixels, _EffectStrength, _HiddenOutline, _OutlineBacking;
+            float _HiddenFeatherPixels, _EffectStrength, _HiddenOutline, _OutlineBacking, _SpecialArt;
             float4 _RuneTint;
 
             float Covered(float4 m) { return step(0.10, m.a); }
-            float Hidden(float4 m) { return step(0.5, m.a); }
-            float HiddenAlpha(float4 m) { return Hidden(m) * max(0.0,m.a - 128.0/255.0); }
+            float Modified(float4 m) { return step(0.68, m.a); }
+            float Hidden(float4 m) { return Modified(m)>0.5 ? step(0.84,m.a) : step(0.5,m.a); }
+            float Matching(float4 m) { return 1.0-abs(Modified(m)-step(0.5,_SpecialArt)); }
+            float HiddenAlpha(float4 m)
+            {
+                float a = Modified(m)>0.5 ? 2.0*(m.a-216.0/255.0) : m.a-128.0/255.0;
+                return Hidden(m)*Matching(m)*max(0.0,a);
+            }
             float4 Fill(float4 m)
             {
                 float a = HiddenAlpha(m);
@@ -136,12 +149,12 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
             {
                 float fade = saturate(_EffectStrength);
                 float depth = saturate(HiddenAlpha(m)/max(0.0001,0.12*fade));
-                return Hidden(m)*fade*_HiddenOutline*sqrt(depth);
+                return Hidden(m)*Matching(m)*fade*_HiddenOutline*sqrt(depth);
             }
             float4 frag(v2f_img i) : SV_Target
             {
                 float4 center = tex2D(_MainTex,i.uv);
-                if (Covered(center)>0.5 && Hidden(center)<0.5) return 0.0;
+                if (Covered(center)>0.5 && (Hidden(center)<0.5 || Matching(center)<0.5)) return 0.0;
                 float2 d = abs(_MainTex_TexelSize.xy)*_HiddenFeatherPixels;
                 float4 a=tex2D(_MainTex,i.uv+float2(d.x,0));
                 float4 b=tex2D(_MainTex,i.uv-float2(d.x,0));
@@ -159,7 +172,7 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
                 float3 color;
                 if (Hidden(center)>0.5)
                 {
-                    edge=saturate((1.0-coverage)*2.5)*Signal(center);
+                    edge=saturate((1.0-coverage)*lerp(2.5,4.0,step(0.5,_SpecialArt)))*Signal(center);
                     color=_RuneTint.rgb;
                 }
                 else
@@ -189,16 +202,34 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
             #pragma vertex vert_img
             #pragma fragment frag
             #include "UnityCG.cginc"
-            sampler2D _MainTex, _UtilitySorceryClairvoyanceHiddenStyle;
+            sampler2D _MainTex, _UtilitySorceryClairvoyanceHiddenStyle, _UtilitySorceryClairvoyanceModifiedStyle;
             float4 _MainTex_TexelSize;
             float _ShowClassification, _HiddenFeatherPixels, _EffectStrength;
             float4 _RuneTint;
             float _VisibleOutline, _OutlineBacking;
             float _HiddenJitterPixels, _HiddenPulseAmount, _HiddenTremorHz;
-            float _HiddenOutlineBlurPixels, _HiddenBlurMix, _StyleTime;
+            float _HiddenOutlineBlurPixels, _HiddenBlurMix, _StyleTime, _HasModified;
 
             float Covered(float4 m) { return step(0.10,m.a); }
-            float Visible(float4 m) { return Covered(m)*(1.0-step(0.5,m.a)); }
+            float Modified(float4 m) { return step(0.68,m.a); }
+            float Hidden(float4 m) { return Modified(m)>0.5 ? step(0.84,m.a) : step(0.5,m.a); }
+            float Visible(float4 m) { return Covered(m)*(1.0-Hidden(m)); }
+
+            float Triangle(float v) { return 1.0-4.0*abs(frac(v)-0.5); }
+            float4 AngularArt(float2 uv)
+            {
+                // Piecewise-linear teeth with crisp corners, not sine waves.
+                // Discrete coherent steps at a modest rate, no random flashing.
+                float2 texel=abs(_MainTex_TexelSize.xy);
+                float scale=clamp(_MainTex_TexelSize.w/1080.0,0.7,2.0);
+                float2 px=uv/texel/scale;
+                float t=floor(_StyleTime*8.0*_HiddenTremorHz)/8.0;
+                float2 jagged=float2(Triangle(px.y/19.0+t*1.1+Triangle(px.x/51.0)*0.18),
+                    Triangle(px.x/25.0-t*0.86+Triangle(px.y/47.0)*0.2));
+                float2 shifted=uv+jagged*texel*scale*_HiddenJitterPixels*1.3;
+                // No soft blur or smooth brightness pulse for the angry edge.
+                return tex2D(_UtilitySorceryClairvoyanceModifiedStyle,saturate(shifted));
+            }
 
             float2 Distortion(float2 uv)
             {
@@ -253,13 +284,21 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
                 float visibleSignal=saturate(_EffectStrength)*_VisibleOutline;
                 if (Visible(center)>0.5)
                 {
-                    float fill=max(0.0,center.a-32.0/255.0);
-                    float edge=saturate((1.0-coverage)*2.5)*visibleSignal;
+                    float special=Modified(center);
+                    float fill=max(0.0,special>0.5 ? 2.0*(center.a-176.0/255.0) : center.a-32.0/255.0);
+                    float edge=saturate((1.0-coverage)*lerp(2.5,4.0,special))*visibleSignal;
                     float alpha=edge+fill*(1.0-edge);
                     return float4((_RuneTint.rgb*edge+center.rgb*fill*(1.0-edge))/max(alpha,0.00001),alpha);
                 }
 
                 float4 art=HiddenArt(i.uv);
+                if (_HasModified>0.5)
+                {
+                    float4 angular=AngularArt(i.uv);
+                    // Composite isolated premultiplied layers, so soft nearby
+                    // outlines never become angular and vice versa.
+                    art=angular+art*(1.0-angular.a);
+                }
                 // Preserve the static outside backing for exposed geometry.
                 // Hidden artwork may drift into empty space but never onto
                 // exposed creature pixels; the original class mask is intact.

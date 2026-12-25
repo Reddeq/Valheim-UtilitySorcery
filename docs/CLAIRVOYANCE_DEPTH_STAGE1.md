@@ -1,6 +1,6 @@
 # Clairvoyance depth — stage 2E
 
-Stage one pixel classification was verified in Valheim. Revision 6 keeps the
+Stage one pixel classification was verified in Valheim. Revision 7 preserves revision 6 for unmodified creatures and adds the angular modified-creature style described in [creature modifiers](creature-modifiers.md). Revision 6 keeps the
 same depth comparison and final camera event. By default it renders a low-alpha
 faction rim on exposed geometry and a muted translucent silhouette on hidden
 geometry. Stage 2B attenuates hidden fragments by the eye-space gap behind
@@ -41,9 +41,9 @@ the old visual remains and the log explicitly reports the fallback.
 
 ## Test in Valheim
 
-Rebuild the bundle after pulling stage 2E; older revisions are rejected.
+Rebuild the bundle for revision 7; revision 6 retains ordinary flowing outlines without angular modifier styling.
 With [Debug] ClairvoyanceDepthShowClassification = false (default), enable
-clairvoyance. Look for [ClairvoyanceDepth] Style revision 6 loaded and the
+clairvoyance. Look for [ClairvoyanceDepth] Style revision 7 loaded and the
 camera/depth log. The exposed body should keep its native texture with a faint
 rim; behind a wall the silhouette should be muted and translucent.
 Set ClairvoyanceDepthShowClassification = true to repeat the depth test.

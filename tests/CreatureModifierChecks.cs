@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Mono.Cecil;
 using ReddeqsUtilitySorcery.Effects;
+using ReddeqsUtilitySorcery.Core;
 using UnityEngine;
 using ReddeqsUtilitySorcery.CreatureModifiers;
 
@@ -16,6 +17,9 @@ internal static class CreatureModifierChecks
         check(CreatureModifierRules.Set(flags, CreatureModifier.Shifted, false) == future, "removal retains other, even unknown, modifier bits");
         check(CreatureModifierRules.Set(flags, (CreatureModifier)future, false) == flags, "unknown modifier cannot be assigned or removed");
         check(!CreatureModifierRules.Has(0, CreatureModifier.Shifted), "ordinary unmarked creatures receive no Shifted behavior");
+        check(CreatureModifierRules.IsModified(flags) && CreatureModifierRules.PrimaryAbility(flags) == AbilityIds.Shift
+            && !CreatureModifierRules.IsModified(future) && CreatureModifierRules.PrimaryAbility(future) == null
+            && !CreatureModifierRules.IsModified(0), "only known modifiers select special visuals and the canonical ability palette");
         var origin = Vector3.zero; var corner = Vector3.right * 12; var goal = new Vector3(12, 0, 20);
         check(CreatureModifierRules.RouteStep(origin, corner, goal, false, 1, true, out var direction, out var range)
             && direction == Vector3.right && range == 8f, "Shift follows the first native route segment, not a direct line to the goal");

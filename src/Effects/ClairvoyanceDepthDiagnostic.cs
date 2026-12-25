@@ -16,10 +16,14 @@ namespace ReddeqsUtilitySorcery.Effects
         private const string ShaderAsset = "Assets/ClairvoyanceDepth/ClairvoyanceDepth.shader";
         private static readonly int MaskId = Shader.PropertyToID("_UtilitySorceryClairvoyanceDepthMask");
         private static readonly int AlphaId = Shader.PropertyToID("_DiagnosticAlpha");
-        internal const int StyleRevision = 6;
+        internal const int StyleRevision = 7;
         internal const int HiddenStylePass = 1, CompositePass = 2;
         private static readonly int HiddenStyleId = Shader.PropertyToID("_UtilitySorceryClairvoyanceHiddenStyle");
-        private bool classificationFrame;
+        private static readonly int ModifiedStyleId = Shader.PropertyToID("_UtilitySorceryClairvoyanceModifiedStyle");
+        private static readonly int ModifiedId = Shader.PropertyToID("_ModifiedCreature");
+        private static readonly int SpecialArtId = Shader.PropertyToID("_SpecialArt");
+        private static readonly int HasModifiedId = Shader.PropertyToID("_HasModified");
+        private bool classificationFrame, modifiedFrame, supportsModified;
         private int maskWidth, maskHeight;
         internal const float HiddenJitterPixels = 5f, HiddenPulseAmount = .16f, HiddenTremorHz = 1.1f, HiddenBlurMix = .48f, HiddenOutlineBlurPixels = 1.65f;
         private static readonly int HiddenOutlineBlurPixelsId = Shader.PropertyToID("_HiddenOutlineBlurPixels");
@@ -44,7 +48,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private static readonly int EffectStrengthId = Shader.PropertyToID("_EffectStrength");
         private readonly ManualLogSource log;
         private AssetBundle bundle;
-        private Material friendly, hostile;
+        private Material friendly, hostile, modifiedFriendly, modifiedHostile, modifiedArt;
         private bool probed;
         private Camera depthOwner;
         private DepthTextureMode originalMode, appliedMode;
@@ -74,10 +78,10 @@ namespace ReddeqsUtilitySorcery.Effects
                     return false;
                 }
                 var candidate = new Material(shader) { name = "Clairvoyance depth friendly" };
-                if (!candidate.HasProperty(RevisionId) || candidate.GetFloat(RevisionId) != StyleRevision)
+                if (!candidate.HasProperty(RevisionId) || candidate.GetFloat(RevisionId) != StyleRevision && candidate.GetFloat(RevisionId) != 6)
                 {
                     UnityEngine.Object.Destroy(candidate);
-                    log.LogWarning("[ClairvoyanceDepth] Stale bundle (expected style revision 6); rebuild with BuildClairvoyanceDepth.ps1 and rebuild DLL. Using previous silhouettes.");
+                    log.LogWarning("[ClairvoyanceDepth] Stale bundle (expected style revision 6 or 7); rebuild with BuildClairvoyanceDepth.ps1 and rebuild DLL. Using previous silhouettes.");
                     return false;
                 }
                 friendly = candidate;
@@ -99,7 +103,18 @@ namespace ReddeqsUtilitySorcery.Effects
                     material.SetFloat(HiddenBlurMixId, HiddenBlurMix);
                     material.SetFloat(HiddenOutlineBlurPixelsId, HiddenOutlineBlurPixels);
                 }
-                log.LogInfo("[ClairvoyanceDepth] Style revision 6 loaded; flowing hidden outline with soft spectral distortion available.");
+                supportsModified = candidate.GetFloat(RevisionId) == StyleRevision;
+                if (supportsModified)
+                {
+                    modifiedFriendly = new Material(friendly) { name = "Clairvoyance modified friendly" };
+                    modifiedHostile = new Material(hostile) { name = "Clairvoyance modified hostile" };
+                    modifiedFriendly.SetFloat(ModifiedId, 1);
+                    modifiedHostile.SetFloat(ModifiedId, 1);
+                    modifiedArt = new Material(friendly) { name = "Clairvoyance angular artwork" };
+                    modifiedArt.SetFloat(SpecialArtId, 1);
+                    log.LogInfo("[ClairvoyanceDepth] Style revision 7 loaded; angular creature outlines available.");
+                }
+                else log.LogWarning("[ClairvoyanceDepth] Style revision 6 loaded; normal outlines remain active. Rebuild shader bundle for angular creature outlines.");
             }
             catch (Exception e)
             {
@@ -151,13 +166,19 @@ namespace ReddeqsUtilitySorcery.Effects
         internal void Begin(CommandBuffer buffer, Camera current, float strength, bool showClassification, bool reducedMotion)
         {
             float fade = Mathf.Clamp01(strength);
-            classificationFrame = showClassification;
+            classificationFrame = showClassification; modifiedFrame = false;
             maskWidth = current.pixelWidth; maskHeight = current.pixelHeight;
             // Independent materials avoid queued draw calls sharing a mutable
             // faction color. Update only once per camera/frame.
             float styleTime = Time.unscaledTime;
             Configure(friendly, fade, showClassification, styleTime, reducedMotion);
             Configure(hostile, fade, showClassification, styleTime, reducedMotion);
+            if (supportsModified)
+            {
+                Configure(modifiedFriendly, fade, showClassification, styleTime, reducedMotion);
+                Configure(modifiedHostile, fade, showClassification, styleTime, reducedMotion);
+                Configure(modifiedArt, fade, showClassification, styleTime, reducedMotion);
+            }
             // Separate color+depth target: only the closest creature fragment
             // at each pixel is stored. No writes to scene depth or native materials.
             buffer.GetTemporaryRT(MaskId, current.pixelWidth, current.pixelHeight, 24,
@@ -178,11 +199,17 @@ namespace ReddeqsUtilitySorcery.Effects
             material.SetFloat(StyleTimeId, styleTime);
         }
 
-        internal void Draw(CommandBuffer buffer, Renderer renderer, int submesh, bool enemy)
-            => buffer.DrawRenderer(renderer, enemy ? hostile : friendly, submesh, 0);
+        internal void Draw(CommandBuffer buffer, Renderer renderer, int submesh, bool enemy, bool modified)
+        {
+            bool special = supportsModified && modified && !classificationFrame;
+            modifiedFrame |= special;
+            buffer.DrawRenderer(renderer, special ? (enemy ? modifiedHostile : modifiedFriendly)
+                : (enemy ? hostile : friendly), submesh, 0);
+        }
 
         internal void End(CommandBuffer buffer)
         {
+            if (supportsModified) friendly.SetFloat(HasModifiedId, modifiedFrame ? 1f : 0f);
             if (!classificationFrame)
             {
                 // Resolve the categorical point mask to ordinary premultiplied
@@ -191,8 +218,16 @@ namespace ReddeqsUtilitySorcery.Effects
                     FilterMode.Bilinear, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 1);
                 buffer.Blit(new RenderTargetIdentifier(MaskId), new RenderTargetIdentifier(HiddenStyleId), friendly, HiddenStylePass);
                 buffer.SetGlobalTexture(HiddenStyleId, new RenderTargetIdentifier(HiddenStyleId));
+                if (modifiedFrame)
+                {
+                    buffer.GetTemporaryRT(ModifiedStyleId, maskWidth, maskHeight, 0,
+                        FilterMode.Bilinear, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 1);
+                    buffer.Blit(new RenderTargetIdentifier(MaskId), new RenderTargetIdentifier(ModifiedStyleId), modifiedArt, HiddenStylePass);
+                    buffer.SetGlobalTexture(ModifiedStyleId, new RenderTargetIdentifier(ModifiedStyleId));
+                }
             }
             buffer.Blit(new RenderTargetIdentifier(MaskId), BuiltinRenderTextureType.CameraTarget, friendly, CompositePass);
+            if (modifiedFrame) buffer.ReleaseTemporaryRT(ModifiedStyleId);
             if (!classificationFrame) buffer.ReleaseTemporaryRT(HiddenStyleId);
             buffer.ReleaseTemporaryRT(MaskId);
         }
@@ -203,7 +238,11 @@ namespace ReddeqsUtilitySorcery.Effects
             if (friendly) UnityEngine.Object.Destroy(friendly);
             if (hostile) UnityEngine.Object.Destroy(hostile);
             if (bundle) bundle.Unload(true);
-            friendly = hostile = null; bundle = null;
+            if (modifiedFriendly) UnityEngine.Object.Destroy(modifiedFriendly);
+            if (modifiedHostile) UnityEngine.Object.Destroy(modifiedHostile);
+            if (modifiedArt) UnityEngine.Object.Destroy(modifiedArt);
+            friendly = hostile = modifiedFriendly = modifiedHostile = modifiedArt = null; bundle = null;
+            supportsModified = false;
         }
     }
 }
