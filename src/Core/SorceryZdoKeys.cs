@@ -52,6 +52,11 @@ namespace ReddeqsUtilitySorcery.Core
         public static class CreatureModifiers
         {
             public const string Flags = "reddeq.utilitysorcery.zdo.creature_modifiers.flags.v1";
+            public const string Knowledge = "reddeq.utilitysorcery.zdo.creature_modifiers.knowledge.v1";
+            public const string KnowledgeReceipt = "reddeq.utilitysorcery.zdo.creature_modifiers.knowledge_receipt.v1";
+            public const string KnowledgeClaimed = "reddeq.utilitysorcery.zdo.creature_modifiers.knowledge_claimed.v1";
+            public const string LastPlayerHit = "reddeq.utilitysorcery.zdo.creature_modifiers.last_player_hit.v1";
+            public const string LastPlayerHitTime = "reddeq.utilitysorcery.zdo.creature_modifiers.last_player_hit_time.v1";
             public const string ShiftTime = "reddeq.utilitysorcery.zdo.creature_modifiers.shift_time.v1";
             public const string ShiftOrigin = "reddeq.utilitysorcery.zdo.creature_modifiers.shift_origin.v1";
             public const string ShiftDestination = "reddeq.utilitysorcery.zdo.creature_modifiers.shift_destination.v1";

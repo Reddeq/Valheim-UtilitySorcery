@@ -71,6 +71,7 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
             var zdo = view.GetZDO(); var before = zdo.GetInt(SorceryZdoKeys.CreatureModifiers.Flags, 0);
             var after = CreatureModifierRules.Set(before, modifier, enabled);
             if (after != before) zdo.Set(SorceryZdoKeys.CreatureModifiers.Flags, after);
+            if (enabled && CreatureModifierRules.IsModified(after)) CreatureKnowledgeRewards.EnsureReward(creature, view);
             return true;
         }
         internal void Tick()
@@ -93,6 +94,9 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
                 if (!view || !view.IsValid()) continue;
                 var zdo = view.GetZDO(); var flags = zdo.GetInt(SorceryZdoKeys.CreatureModifiers.Flags, 0);
                 if ((flags & (int)CreatureModifierRules.Known) == 0) continue;
+                // Old tagged creatures from the prototype are upgraded once on their owner.
+                try { CreatureKnowledgeRewards.EnsureReward(creature, view); }
+                catch (Exception error) { Warn(error); }
                 var id = zdo.m_uid; seen.Add(id);
                 if (active.TryGetValue(id, out var state) && (state.Character != creature || state.View != view))
                 { Remove(id); state = null; }

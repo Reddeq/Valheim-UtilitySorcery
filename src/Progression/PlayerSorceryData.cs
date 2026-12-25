@@ -13,6 +13,8 @@ namespace ReddeqsUtilitySorcery.Progression
         [DataMember] public int? perceptionCategories;
         [DataMember] public long anomaliesCompleted;
         [DataMember] public string lastAnomalyReceipt;
+        // Additive field in v7. Missing in older saves; allocated on first hunt.
+        [DataMember(EmitDefaultValue = false)] public List<string> creatureKnowledgeReceipts;
         [DataMember] public long slotFragmentsSpent;
         [DataMember] public int capacityUpgrades;
         [DataMember] public int regenUpgrades;

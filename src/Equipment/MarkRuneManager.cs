@@ -43,6 +43,9 @@ namespace ReddeqsUtilitySorcery.Equipment
             return Load(SorceryAssets.Textures.SorcerersMarkRune);
         }
 
+        // The exact icon displayed beside the permanent Arcane Knowledge balance.
+        internal Texture2D ResolveKnowledge() => Load("ReddeqsUtilitySorcery.Trance.effects.glow.png");
+
         internal Texture2D ResolveModifier(string id)
         {
             if (string.IsNullOrEmpty(id)) return null;

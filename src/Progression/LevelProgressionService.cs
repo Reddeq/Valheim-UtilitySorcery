@@ -34,11 +34,16 @@ namespace ReddeqsUtilitySorcery.Progression
             try { return persistence.Update(player, data => SorceryProgressionEconomy.BuySlot(data, expectedCount)); }
             finally { busy = false; }
         }
-        internal bool GrantDebugFragments(Player player, long amount) => progression.CanDebug(player) && amount > 0 && amount <= 1000000
-            && persistence.Update(player, data =>
-            {
-                if (data.fragments > long.MaxValue - amount) return false;
-                data.fragments += amount; return true;
-            });
+        internal bool GrantDebugFragments(Player player, long amount)
+        {
+            bool granted = progression.CanDebug(player) && amount > 0 && amount <= 1000000
+                && persistence.Update(player, data =>
+                {
+                    if (data.fragments > long.MaxValue - amount) return false;
+                    data.fragments += amount; return true;
+                });
+            if (granted) ReddeqsUtilitySorcery.Equipment.ArcaneKnowledgeReceiptFx.Show(player, amount);
+            return granted;
+        }
     }
 }

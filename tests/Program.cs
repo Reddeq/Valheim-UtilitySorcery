@@ -30,7 +30,7 @@ internal static class Program
     private static void Main(string[] args)
     {
         if (args.Length == 1 && args[0] == "--creature-modifiers")
-        { CreatureModifierChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        { CreatureModifierChecks.Run(Check); CreatureKnowledgeChecks.Run(Check); ArcaneKnowledgeReceiptChecks.Run(Check); CreatureCorpseChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--creature-dump")
         { CreatureDumpChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--contextual-mark")

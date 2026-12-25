@@ -46,6 +46,12 @@ namespace ReddeqsUtilitySorcery.Core
             public const string Request = "reddeq.utilitysorcery.rpc.odin_circle.request.v2";
             public const string Reply = "reddeq.utilitysorcery.rpc.odin_circle.reply.v1";
         }
+        public static class CreatureKnowledge
+        {
+            public const string Claim = "reddeq.utilitysorcery.rpc.creature_knowledge.claim.v1";
+            public const string Grant = "reddeq.utilitysorcery.rpc.creature_knowledge.grant.v1";
+            public const string Ack = "reddeq.utilitysorcery.rpc.creature_knowledge.ack.v1";
+        }
         public static class ProgressionDebug
         {
             public const string Request = "reddeq.utilitysorcery.rpc.progression_debug.request.v1";

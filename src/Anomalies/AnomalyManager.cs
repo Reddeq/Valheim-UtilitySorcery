@@ -470,7 +470,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 // cosmetic and cannot duplicate or roll back the receipt.
                 string text;
                 if (reward.Kind == AnomalyRewardKind.Knowledge)
+                {
                     text = SorceryLocalization.Format(SorceryLocalizationKeys.Messages.AnomalyKnowledge, reward.Amount);
+                    ReddeqsUtilitySorcery.Equipment.ArcaneKnowledgeReceiptFx.Show(owner, reward.Amount);
+                }
                 else
                 {
                     var token = RewardName(abilities, reward);

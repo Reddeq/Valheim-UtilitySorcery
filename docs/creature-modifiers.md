@@ -26,3 +26,49 @@ Exposed geometry stays stable with a crisper edge; ordinary creatures retain
 their revision 6 flowing style. Reduced screen effects also reduce angular
 motion. An old revision 6 bundle remains functional, but only revision 7
 provides the angular effect. See [shader build](CLAIRVOYANCE_DEPTH_STAGE1.md).
+
+
+## Hunt knowledge and corpse presentation
+
+An individual creature receives one permanent reward/receipt in its native ZDO
+when the first known modifier is assigned. Existing tagged creatures get the
+same reward once when observed by their owner. Removing/reapplying or adding a
+second modifier cannot reroll or stack the reward. The health ladder uses actual
+maximum health (including stars and other mods): <=50 = 1, <=150 = 2,
+<=350 = 3, <=750 = 4, above 750 = 5. Native passive AnimalAI is capped at 2.
+Bosses and tamed creatures have no reward. This is independent of future
+anomaly spawn policy and its per-hunt budget; direct anomaly knowledge and
+unlock rolls have not been changed.
+
+Native death on the creature owner records one claim before ZDO destruction.
+The recipient is the player whose real hit caused death, or the last player to
+deal damage within 30 seconds if death has no attacker (e.g. burning/falling).
+A different creature finishing the kill clears player credit. No reward for
+unmodified mobs, unawakened players, or death with no recent player hit.
+Server verifies the sender owns the creature ZDO and that flags, receipt
+and reward match replicated metadata; then it routes a bounded 120-second
+retry/ACK receipt to the identified character. Its local progression owner
+commits reward and recent receipt history together. As with other Valheim
+owner-simulated systems this is not an anti-cheat guarantee; an interrupted
+connection before the server observes the creature metadata or receipt may
+lose a pending award. No duplicate grant on the normal retry path.
+
+The local Mark crossfades to the exact Trance knowledge icon for 1.85 seconds,
+gently glimmers and emits the rising +amount; simultaneous receipts coalesce.
+Hidden or unavailable Marks keep their visibility preference and show a
+private numeric fallback. This also applies to the current anomaly knowledge
+reward and existing debug knowledge grant.
+
+Native ragdoll removal keeps the original timer and loot. For marked corpses,
+replace only native corpse destruction puff/sound prefab families with
+contracting threads in the modifier palette, gold motes and a 1.8 s faded excerpt
+of the existing trance whisper. Ordinary ragdolls and non-ragdoll death effects
+remain native. Reduced effects and headless clients are supported.
+
+Manual checks: assign shifted to small and large monsters, verify balance and
++amount on kill, check poison/fall finishing and unmodified kills. Remove and
+reapply before killing to verify frozen reward. Verify tamed/boss no reward,
+corpse whisper and gold/violet helix at native loot drop time, ordinary corpse
+unaltered. Test two network peers with different creature and character owners,
+one receipt per kill, no loot loss. Debug command for receipt presentation:
+`rus_debug fragments 3` (with existing debug permissions).
