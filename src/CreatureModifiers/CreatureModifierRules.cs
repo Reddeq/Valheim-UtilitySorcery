@@ -1,11 +1,11 @@
 using System;
+using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.CreatureModifiers
 {
     // Stable flags belong to the individual creature's ZDO, not its prefab.
     [Flags]
     internal enum CreatureModifier { None = 0, Shifted = 1 }
-    internal enum CreatureShiftDirection { None, Approach, Retreat }
 
     internal static class CreatureModifierRules
     {
@@ -19,16 +19,44 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
         internal static int Set(int flags, CreatureModifier modifier, bool enabled) => !ValidSingle(modifier) ? flags
             : enabled ? flags | (int)modifier : flags & ~(int)modifier;
         internal static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
-        internal static CreatureShiftDirection Choose(bool fleeingAnimal, float gap, float vertical)
+        internal const float MinimumShiftTravel = 2f;
+        internal static bool Finite(Vector3 value) => Finite(value.x) && Finite(value.y) && Finite(value.z);
+        internal static float PlanarDistance(Vector3 a, Vector3 b)
+        { var delta = a - b; delta.y = 0; return delta.magnitude; }
+        internal static bool MatchesPathGoal(Vector3 cached, Vector3 requested) => Finite(cached) && Finite(requested)
+            && (cached - requested).sqrMagnitude <= 1.5f * 1.5f;
+        // Follow only the first remaining path segment. A nearby corner is
+        // walked normally; never jump across it onto another segment or past
+        // the stopping distance selected by the native AI.
+        internal static bool RouteStep(Vector3 origin, Vector3 corner, Vector3 goal, bool finalCorner,
+            float stopDistance, bool run, out Vector3 direction, out float travel)
         {
-            if (!Finite(gap) || !Finite(vertical) || Math.Abs(vertical) > 3f) return CreatureShiftDirection.None;
-            if (fleeingAnimal) return gap <= 10f ? CreatureShiftDirection.Retreat : CreatureShiftDirection.None;
-            if (gap <= 2.5f) return CreatureShiftDirection.Retreat;
-            return gap >= 10f && gap <= 24f ? CreatureShiftDirection.Approach : CreatureShiftDirection.None;
+            direction = default; travel = 0;
+            if (!Finite(origin) || !Finite(corner) || !Finite(goal) || !Finite(stopDistance)) return false;
+            var delta = corner - origin; delta.y = 0;
+            var distance = delta.magnitude;
+            if (!Finite(distance) || distance < MinimumShiftTravel) return false;
+            travel = Mathf.Min(ShiftRange, distance);
+            if (finalCorner)
+            {
+                var goalDistance = PlanarDistance(origin, goal);
+                if (!Finite(goalDistance)) return false;
+                travel = Mathf.Min(travel, Mathf.Max(0, goalDistance - Mathf.Max(stopDistance, run ? 1f : .5f)));
+            }
+            if (!Finite(travel) || travel < MinimumShiftTravel) return false;
+            direction = delta / distance; return true;
         }
-        internal static bool Improves(CreatureShiftDirection direction, float before, float after) => Finite(before) && Finite(after)
-            && (direction == CreatureShiftDirection.Approach && after >= 2.5f && after <= before - 1f
-                || direction == CreatureShiftDirection.Retreat && after >= before + 1f);
+        internal static bool OnRouteSegment(Vector3 origin, Vector3 corner, Vector3 candidate, float range)
+        {
+            if (!Finite(origin) || !Finite(corner) || !Finite(candidate)) return false;
+            var distance = PlanarDistance(origin, corner); var travel = PlanarDistance(origin, candidate);
+            if (!Finite(distance) || !Finite(travel) || !Finite(range) || distance < .001f || travel < MinimumShiftTravel
+                || travel > range + .05f || travel > distance + .05f) return false;
+            var expected = Vector3.Lerp(origin, corner, travel / distance);
+            // Ground projection may adjust vertical position; don't jump onto a
+            // different floor or drift sideways from the selected path segment.
+            return PlanarDistance(expected, candidate) <= .1f && Mathf.Abs(expected.y - candidate.y) <= 1f;
+        }
         internal static bool Ready(long previous, long now) => now > 0 && (previous <= 0
             || previous <= now && now - previous >= Cooldown * TimeSpan.TicksPerSecond);
         internal static bool Fresh(long previous, long now) => previous > 0 && previous <= now

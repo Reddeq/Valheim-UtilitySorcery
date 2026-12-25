@@ -28,6 +28,7 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
         private readonly ManualLogSource log;
         private readonly Dictionary<CreatureModifier, Func<Character, ZNetView, ICreatureModifierRuntime>> definitions =
             new Dictionary<CreatureModifier, Func<Character, ZNetView, ICreatureModifierRuntime>>();
+        private readonly Dictionary<BaseAI, ShiftedCreature> shiftedRoutes = new Dictionary<BaseAI, ShiftedCreature>();
         private readonly Dictionary<ZDOID, CreatureState> active = new Dictionary<ZDOID, CreatureState>();
         private readonly HashSet<ZDOID> seen = new HashSet<ZDOID>();
         private readonly List<ZDOID> stale = new List<ZDOID>();
@@ -40,6 +41,19 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
         {
             this.log = log;
             definitions.Add(CreatureModifier.Shifted, (creature, view) => new ShiftedCreature(creature, view, this, effects));
+            CreaturePathHooks.Install(this, log);
+        }
+        internal void RegisterRoute(BaseAI ai, ShiftedCreature runtime) { if (ai) shiftedRoutes[ai] = runtime; }
+        internal void UnregisterRoute(BaseAI ai, ShiftedCreature runtime)
+        {
+            // Unity's fake-null objects still have a dictionary key on unload.
+            if (!ReferenceEquals(ai, null) && shiftedRoutes.TryGetValue(ai, out var existing) && existing == runtime)
+                shiftedRoutes.Remove(ai);
+        }
+        internal bool TryGetShifted(BaseAI ai, out ShiftedCreature runtime)
+        {
+            runtime = null;
+            return !disposed && ai && shiftedRoutes.TryGetValue(ai, out runtime);
         }
         internal static bool ValidCharacter(Character creature) => creature && !(creature is Player) && !creature.IsDead();
         internal static int Flags(Character creature)
@@ -113,7 +127,7 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
         private void Remove(ZDOID id)
         { if (active.TryGetValue(id, out var state)) { active.Remove(id); DisposeState(state); } }
         private void Clear()
-        { foreach (var state in active.Values) DisposeState(state); active.Clear(); seen.Clear(); stale.Clear(); }
+        { foreach (var state in active.Values) DisposeState(state); active.Clear(); shiftedRoutes.Clear(); seen.Clear(); stale.Clear(); }
         internal bool TryMove(Character creature, ZNetView view, Rigidbody body, Vector3 origin, Vector3 destination)
         {
             if (movementUnavailable) return false;
@@ -130,6 +144,11 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
             nextWarning = Time.realtimeSinceStartup + 30f;
             log.LogWarning("Creature modifier unavailable or interrupted; normal AI remains active: " + error);
         }
-        public void Dispose() { disposed = true; Clear(); }
+        public void Dispose()
+        {
+            disposed = true;
+            try { CreaturePathHooks.Uninstall(this); } catch (Exception error) { Warn(error); }
+            Clear();
+        }
     }
 }

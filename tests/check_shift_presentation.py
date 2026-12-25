@@ -53,6 +53,18 @@ class ShiftPresentation(unittest.TestCase):
         self.assertIn('skin.BakeMesh(mesh, bestScale)', bake)
         self.assertIn('creature departure pose captured', bake)
 
+    def test_shifted_follows_native_path(self):
+        hooks = (ROOT / 'src/CreatureModifiers/CreaturePathHooks.cs').read_text()
+        for token in ('"MoveTo"', '"m_path"', '"m_lastFindPathTarget"', 'if (__result', 'MatchesPathGoal(cachedGoal, __1)', 'TryShiftAlongPath(corners[0]'):
+            self.assertIn(token, hooks)
+        shifted = (ROOT / 'src/CreatureModifiers/ShiftedCreature.cs').read_text()
+        self.assertIn('CreatureModifierRules.RouteStep(origin, corner, goal', shifted)
+        self.assertIn('clearPath: true, exactDirection: true', shifted)
+        self.assertNotIn('CreatureModifierRules.Choose(', shifted)
+        self.assertNotIn('TryMove(', shifted.split('public void Tick')[1].split('internal bool CanShiftOnRoute')[0])
+        destination = (ROOT / 'src/CreatureModifiers/CreatureShiftDestination.cs').read_text()
+        self.assertIn('(exactDirection ? 1 : 12)', destination)
+
     def test_only_player_teleport_clips_are_boosted(self):
         boosted = [line.strip().split(' = ')[0] for line in AUDIO.splitlines()
                    if 'boostPlayerShift: true' in line]

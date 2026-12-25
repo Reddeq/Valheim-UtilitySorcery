@@ -18,7 +18,7 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
         // may impose additional direction and passage checks without cloning prefabs.
         internal static bool FindDirectional(Character creature, Vector3 origin, Vector3 direction, float range,
             out Vector3 destination, float fallbackRadius = 0.6f, float fallbackHeight = 1.8f,
-            Func<Vector3, bool> accept = null, bool clearPath = false)
+            Func<Vector3, bool> accept = null, bool clearPath = false, bool exactDirection = false)
         {
             destination = default;
             direction.y = 0;
@@ -45,7 +45,7 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
             else blockingMask = LayerMask.GetMask("terrain", "static_solid", "piece", "Default", "character", "character_net", "vehicle");
             if (clearPath) blockingMask |= LayerMask.GetMask("character", "character_net", "character_ghost");
             for (var ring = 0; ring < 3; ring++)
-            for (var i = 0; i < 12; i++)
+            for (var i = 0; i < (exactDirection ? 1 : 12); i++)
             {
                 var angle = i == 0 ? 0 : ((i + 1) / 2) * 30 * (i % 2 == 0 ? -1 : 1);
                 var candidate = origin + Quaternion.Euler(0, angle, 0) * direction * (range * (1f - ring * 0.25f));

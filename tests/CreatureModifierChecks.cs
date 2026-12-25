@@ -16,19 +16,21 @@ internal static class CreatureModifierChecks
         check(CreatureModifierRules.Set(flags, CreatureModifier.Shifted, false) == future, "removal retains other, even unknown, modifier bits");
         check(CreatureModifierRules.Set(flags, (CreatureModifier)future, false) == flags, "unknown modifier cannot be assigned or removed");
         check(!CreatureModifierRules.Has(0, CreatureModifier.Shifted), "ordinary unmarked creatures receive no Shifted behavior");
-        check(CreatureModifierRules.Choose(false, 2, 0) == CreatureShiftDirection.Retreat, "combat creature can break close distance");
-        check(CreatureModifierRules.Choose(false, 5, 0) == CreatureShiftDirection.None, "normal spacing leaves vanilla AI in control");
-        check(CreatureModifierRules.Choose(false, 13, 0) == CreatureShiftDirection.Approach, "combat creature can shorten distance");
-        check(CreatureModifierRules.Choose(false, 25, 0) == CreatureShiftDirection.None, "out-of-range target cannot trigger Shift");
-        check(CreatureModifierRules.Choose(true, 5, 0) == CreatureShiftDirection.Retreat, "fleeing animal only retreats");
-        check(CreatureModifierRules.Choose(true, 15, 0) == CreatureShiftDirection.None, "fleeing animal never approaches its threat");
-        check(CreatureModifierRules.Choose(false, 13, 4) == CreatureShiftDirection.None, "targets on different elevation do not trigger Shift");
-        check(CreatureModifierRules.Choose(false, float.NaN, 0) == CreatureShiftDirection.None, "nonfinite target coordinates are rejected");
-        check(CreatureModifierRules.Improves(CreatureShiftDirection.Approach, 13, 5), "approach candidate closes the gap");
-        check(!CreatureModifierRules.Improves(CreatureShiftDirection.Approach, 13, 1), "approach cannot land on the target");
-        check(!CreatureModifierRules.Improves(CreatureShiftDirection.Approach, 13, 14), "detour cannot move in the wrong direction");
-        check(CreatureModifierRules.Improves(CreatureShiftDirection.Retreat, 2, 8), "retreat candidate increases the gap");
-        check(!CreatureModifierRules.Improves(CreatureShiftDirection.Retreat, 2, 2.5f), "negligible retreat is rejected");
+        var origin = Vector3.zero; var corner = Vector3.right * 12; var goal = new Vector3(12, 0, 20);
+        check(CreatureModifierRules.RouteStep(origin, corner, goal, false, 1, true, out var direction, out var range)
+            && direction == Vector3.right && range == 8f, "Shift follows the first native route segment, not a direct line to the goal");
+        check(CreatureModifierRules.RouteStep(origin, Vector3.right * 6, Vector3.right * 6, true, 2, true, out direction, out range)
+            && range == 4f, "Shift respects the native final stopping distance");
+        check(!CreatureModifierRules.RouteStep(origin, Vector3.right, goal, false, 0, true, out _, out _),
+            "nearby path corners are walked normally rather than skipped");
+        check(!CreatureModifierRules.RouteStep(origin, new Vector3(float.NaN, 0, 0), goal, false, 0, true, out _, out _),
+            "invalid native route cannot trigger Shift");
+        check(CreatureModifierRules.MatchesPathGoal(goal, goal + Vector3.right)
+            && !CreatureModifierRules.MatchesPathGoal(goal, goal - Vector3.right * 10), "stale route from a different movement intention is rejected");
+        check(CreatureModifierRules.OnRouteSegment(origin, corner, Vector3.right * 6, 8), "shorter safe point on the same segment is accepted");
+        check(!CreatureModifierRules.OnRouteSegment(origin, corner, new Vector3(6, 0, 2), 8), "sideways detour is rejected");
+        check(!CreatureModifierRules.OnRouteSegment(origin, Vector3.right * 5, Vector3.right * 6, 8), "cannot overshoot a route corner");
+        check(!CreatureModifierRules.OnRouteSegment(origin, corner, new Vector3(6, 3, 0), 8), "cannot land on a different floor");
         long stamp = 100 * TimeSpan.TicksPerSecond;
         check(CreatureModifierRules.Ready(0, stamp), "no cooldown on a never-shifted creature");
         check(!CreatureModifierRules.Ready(stamp, stamp + 9 * TimeSpan.TicksPerSecond), "replicated timestamp preserves cooldown across ownership changes");
@@ -46,11 +48,16 @@ internal static class CreatureModifierChecks
         using var module = ModuleDefinition.ReadModule(typeof(ShiftedCreature).Assembly.Location);
         bool Calls(Type type, string method, string target) => module.GetType(type.FullName).Methods.Single(m => m.Name == method)
             .Body.Instructions.Any(i => i.Operand is MethodReference call && call.Name == target);
-        var tick = module.GetType(typeof(ShiftedCreature).FullName).Methods.Single(m => m.Name == "Tick");
+        var tick = module.GetType(typeof(ShiftedCreature).FullName).Methods.Single(m => m.Name == "TryShiftAlongPath");
         var calls = tick.Body.Instructions.Where(i => i.Operand is MethodReference).Select(i => ((MethodReference)i.Operand).Name).ToList();
         check(calls.IndexOf("PrepareModifiedCreatureShift") >= 0
             && calls.IndexOf("PrepareModifiedCreatureShift") < calls.IndexOf("TryMove")
             && calls.Contains("Cancel"), "owner captures the departure before movement and discards it if movement fails");
+        check(Calls(typeof(CreaturePathHooks), "AfterMoveTo", "CanShiftOnRoute")
+            && Calls(typeof(CreaturePathHooks), "AfterMoveTo", "TryShiftAlongPath")
+            && Calls(typeof(ShiftedCreature), "TryShiftAlongPath", "RouteStep")
+            && Calls(typeof(ShiftedCreature), "TryShiftAlongPath", "FindDirectional")
+            && !Calls(typeof(ShiftedCreature), "Tick", "TryMove"), "only native MoveTo path results trigger movement, not the periodic receipt scan");
         check(Calls(typeof(ShiftedCreature), "Observe", "PlayModifiedCreatureShift")
             && !Calls(typeof(ShiftedCreature), "Observe", "PlayCreatureShift"), "Shifted no longer invokes legacy creature effects");
         check(Calls(typeof(ShiftEffectsSystem), "PlayModifiedCreatureShift", "PlayCreatureRustle")
