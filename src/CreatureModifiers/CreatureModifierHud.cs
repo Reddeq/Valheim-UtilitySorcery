@@ -19,7 +19,7 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
         private static Harmony harmony;
         private static ManualLogSource log;
         private static SorceryEffectRegistry palette;
-        private static FieldInfo huds, name, fast;
+        private static FieldInfo huds, name, fast, friendlyFast, barImage;
         private static bool failed;
         private static readonly List<(Graphic Graphic, Color Before, Color Applied)> tinted =
             new List<(Graphic Graphic, Color Before, Color Applied)>();
@@ -33,6 +33,8 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
                 huds = AccessTools.Field(typeof(EnemyHud), "m_huds");
                 name = data == null ? null : AccessTools.Field(data, "m_name");
                 fast = data == null ? null : AccessTools.Field(data, "m_healthFast");
+                friendlyFast = data == null ? null : AccessTools.Field(data, "m_healthFastFriendly");
+                barImage = AccessTools.Field(typeof(GuiBar), "m_barImage");
                 var update = AccessTools.Method(typeof(EnemyHud), "UpdateHuds");
                 if (update == null || huds == null || !typeof(IDictionary).IsAssignableFrom(huds.FieldType)
                     || name == null || !typeof(Graphic).IsAssignableFrom(name.FieldType)
@@ -63,6 +65,19 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
             graphic.color = color;
         }
 
+        private static void TintBar(object value, Color color)
+        {
+            if (value is GuiBar bar && bar)
+            {
+                // Native GuiBar.SetColor targets the cached Image, not necessarily
+                // a Graphic on the RectTransform itself.
+                var image = barImage?.GetValue(bar) as Graphic;
+                if (!image && bar.m_bar) image = bar.m_bar.GetComponent<Graphic>();
+                Tint(image, color);
+            }
+            else if (value is Graphic graphic) Tint(graphic, color);
+        }
+
         private static void Restore()
         {
             foreach (var entry in tinted)
@@ -83,9 +98,8 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
                     var style = palette.Resolve(ability);
                     if (style == null || pair.Value == null) continue;
                     Tint(name.GetValue(pair.Value) as Graphic, style.Primary);
-                    var fill = fast.GetValue(pair.Value);
-                    if (fill is GuiBar bar && bar && bar.m_bar) Tint(bar.m_bar.GetComponent<Graphic>(), style.Primary);
-                    else if (fill is Graphic graphic) Tint(graphic, style.Primary);
+                    TintBar(fast.GetValue(pair.Value), style.Primary);
+                    TintBar(friendlyFast?.GetValue(pair.Value), style.Primary);
                     // The slow damage trail retains its native contrasting color.
                 }
             }
