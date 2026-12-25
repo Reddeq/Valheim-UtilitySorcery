@@ -1,0 +1,62 @@
+using System;
+using BepInEx.Logging;
+using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Effects;
+using ReddeqsUtilitySorcery.Progression;
+using ReddeqsUtilitySorcery.Skills;
+using UnityEngine;
+
+namespace ReddeqsUtilitySorcery.Abilities.Shift
+{
+    internal sealed class DefensiveShiftService : IDisposable
+    {
+        internal static DefensiveShiftService Current { get; private set; }
+        internal readonly DefensiveShiftConfig Config;
+        internal readonly ModConfig Balance;
+        internal readonly SkillService Skills;
+        internal readonly SorceryAwakeningService Awakening;
+        internal readonly SorceryPersistence Progression;
+        internal readonly ShiftEffectsSystem Effects;
+        internal readonly ManualLogSource Log;
+        internal DefensiveShiftService(DefensiveShiftConfig config, ModConfig balance, SkillService skills,
+            SorceryAwakeningService awakening, SorceryPersistence progression, ShiftEffectsSystem effects, ManualLogSource log)
+        {
+            Config = config; Balance = balance; Skills = skills; Awakening = awakening;
+            Progression = progression; Effects = effects; Log = log; Current = this;
+
+        }
+        internal void Recalculate(Player player) => Awakening.Recalculate(player);
+        internal bool ModifierEnabled(Player player, string id) => Progression.ModifierEnabled(player, AbilityIds.Shift, id)
+            && Progression.AbilityAssigned(player, AbilityIds.Shift);
+        internal bool Eligible(Player player) => PlayerAuthority.IsLocalOwner(player) && PlayerAuthority.IsWorldReady
+            && !player.IsDead() && !player.IsTeleporting() && !player.InCutscene() && !player.IsAttached()
+            && Awakening.IsAwakened(player) && Progression.CanWrite(player);
+        internal DefensiveShiftController Controller(Player player)
+        {
+            if (!PlayerAuthority.IsLocalOwner(player)) return null;
+            var controller = player.GetComponent<DefensiveShiftController>();
+            if (!controller) { controller = player.gameObject.AddComponent<DefensiveShiftController>(); controller.Initialize(player, this); }
+            return controller;
+        }
+        internal void ApplyReserve(Player player, ref float maximum)
+        {
+            if (!PlayerAuthority.IsLocalOwner(player)) return;
+            var reserve = AbilityBalanceRuntime.Get(player, AbilityIds.Shift, ModifierIds.PassiveDefensiveShift).Reserve;
+            var selected = Config.PassiveDefensiveShiftEnabled.Value && ModifierEnabled(player, ModifierIds.PassiveDefensiveShift)
+                && !player.IsDead() && Awakening.IsAwakened(player);
+            var controller = Controller(player);
+            controller.ReserveAvailable = selected && maximum >= reserve;
+            controller.PublishReserveState(selected);
+            maximum = DefensiveShiftRules.AvailableMaximum(maximum, reserve, selected);
+        }
+        public void Dispose()
+        {
+            if (Current == this) Current = null;
+
+            foreach (var controller in UnityEngine.Object.FindObjectsByType<DefensiveShiftController>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            { controller.Shutdown(); UnityEngine.Object.Destroy(controller); }
+            // Removing the service removes only the computed reservation, without a refill.
+            Awakening.Recalculate(Player.m_localPlayer);
+        }
+    }
+}

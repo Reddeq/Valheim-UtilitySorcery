@@ -1,0 +1,50 @@
+{
+  "tool": "built-in image_gen",
+  "outputSize": "128x128 RGBA; generated images resized with transparent padding",
+  "prompts": [
+    {
+      "file": "runic_antler.png",
+      "referenceInputs": [
+        "Valheim HardAntler inventory sprite"
+      ],
+      "prompt": "Edit target: image 1 is the actual Valheim HardAntler inventory icon. Create the Runic Antler inventory icon by preserving its exact branching antler silhouette, angle, off-white bone and reddish weathered texture, Valheim low-resolution painted game style. Add a restrained magical violet-purple Shift glow tracing the antler and a soft purple halo. It must still clearly be the original hard antler. No rune needed, no new branches, no objects, no text, no frame. Center within square with enough padding for glow. Truly transparent background, including around glow. Single game inventory icon, readable at 64x64 pixels."
+    },
+    {
+      "file": "runic_claw.png",
+      "referenceInputs": [
+        "Valheim WolfClaw inventory sprite"
+      ],
+      "prompt": "Edit target image 1: actual Valheim WolfClaw inventory icon, a SINGLE dark hooked claw with a slightly flared root. Make a Runic Claw icon preserving this exact silhouette, curved tip pointing upper right, angle, root shape, dark gray horn material, and simple painted low-resolution Valheim inventory style. Add cool pale blue/cyan telekinesis glow along the claw edge and a restrained soft blue halo. Keep material visible, not a white blown-out claw. No additional claws, no hand, no weapon, no text, no frame or extra objects. Single centered square inventory icon with padding for glow, readable at 64x64. Truly transparent background."
+    },
+    {
+      "file": "sorcery_dust.png",
+      "tool": "built-in image_gen",
+      "prompt": "Use case: stylized-concept. Asset type: Valheim game inventory item icon, square. Subject: a small loose mound of fine white sorcery powder resting on a single small sheet of aged beige parchment. View: slightly elevated three-quarter view, paper seen as a compact irregular diamond with subtly curled corners; powder mound clearly visible in the center. Style: simple rustic Nordic low-poly painted Valheim inventory art, chunky readable shapes, restrained detail and soft directional shading, suited to downscaling to 64x64 pixels. Palette: bright chalk-white powder, warm tan parchment so the white powder reads clearly, subtle brown shading. Composition: one centered item filling roughly 80 percent of the square, generous empty margins. Genuinely transparent background. No bottle, vial, bag, spoon, plant, rune, magical aura, sparkles, lettering, text, border, watermark, surface or scenery. Show only the white powder on its parchment."
+    },
+    {
+      "file": "trembling_dust.png",
+      "tool": "built-in image_gen",
+      "referenceInputs": [
+        "assets/icons/items/sorcery_dust.png"
+      ],
+      "prompt": "Edit target: the provided icon is the existing Sorcery Dust inventory icon. Make its Trembling Dust variant. Change ONLY the white powder mound and its small scattered grains into luminous violet-purple powder, using the Shift primary color RGB(164,117,255), hex #A475FF. Add a restrained soft violet magical glow from the powder, gently illuminating the adjacent parchment. Preserve the EXACT parchment shape, warm tan color, curled corners, composition, camera angle and the original powder mound shape and grain locations. Keep Valheim low-poly painted inventory style and legibility at 64x64. No new objects, no rune symbols, no text, no bottle, no bag, no frame, no extra decoration. Preserve the genuinely transparent background."
+    },
+    {
+      "file": "weightless_dust.png",
+      "tool": "built-in image_gen",
+      "referenceInputs": [
+        "assets/icons/items/sorcery_dust.png"
+      ],
+      "prompt": "Edit target: provided image is the existing Sorcery Dust inventory icon. Create Weightless Dust. Change ONLY the white powder mound and scattered grains into luminous pale cyan-blue powder, matching Telekinesis primary color RGB(85,207,255), hex #55CFFF. Add restrained soft cyan-blue glow from the powder, gently lighting the parchment beside it. Preserve the EXACT warm tan parchment silhouette, curled corners, composition, angle, original powder mound silhouette and grain locations. Keep the rustic low-poly painted Valheim inventory style, readable at 64x64. No additional objects, runes, writing, bottle, bag, decoration or frame. Preserve a genuinely transparent background."
+    },
+    {
+      "file": "trembling_neck_tail.png",
+      "tool": "built-in image_gen",
+      "referenceInputs": [
+        "Valheim NeckTailGrilled sprite",
+        "assets/icons/items/runic_antler.png"
+      ],
+      "prompt": "Edit target: image 1 is the actual Valheim grilled neck tail inventory icon (NeckTailGrilled). Image 2 is a style/color reference ONLY, the finished Runic Antler icon. Create Trembling Neck Tail: preserve the exact original cooked tail silhouette, curved wedge shape, orientation, brown grilled surface and low-resolution painted Valheim game style. Add violet-purple Shift glow tracing the tail's outer edge and a restrained soft violet halo, matching image 2 (#A475FF). Keep the grilled tail brown and recognizable, not solid purple. Single centered square inventory icon, readable at 64x64, generous transparent padding around all glow. Genuinely transparent background. No antler, paper, powder, plate, bone decorations, rune, text, frame or extra objects."
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+namespace ReddeqsUtilitySorcery.Core
+{
+    // Persistent content IDs. Protocol, save and localization keys have separate conventions.
+    public static class SorceryPrefabIds
+    {
+        public static class Items
+        {
+            public const string RunicAntler = "ReddeqUS_RunicAntler";
+            public const string TremblingDust = "ReddeqUS_TremblingDust";
+            public const string RunicClaw = "ReddeqUS_RunicClaw";
+            public const string WeightlessDust = "ReddeqUS_WeightlessDust";
+            public const string TremblingNeckTail = "ReddeqUS_TremblingNeckTail";
+            public const string SorceryDust = "ReddeqUS_SorceryDust";
+        }
+
+        public static class Creatures
+        {
+            public const string RunicDeer = "ReddeqUS_RunicDeer";
+            public const string RunicBear = "ReddeqUS_RunicBear";
+            public const string RunicBearSleeping = "ReddeqUS_RunicBearSleeping";
+        }
+
+        public static class Effects
+        {
+            public const string OffensiveShift = "ReddeqUS_SE_OffensiveShift";
+        }
+
+        public static class World
+        {
+            public const string RunicBearStone = "ReddeqUS_RunicBearStone";
+            public const string SorcerersMarkVisual = "ReddeqUS_SorcerersMarkVisual";
+        }
+    }
+}

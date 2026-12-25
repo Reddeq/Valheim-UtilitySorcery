@@ -1,0 +1,14 @@
+{
+  "packageName": "Utility_Sorcery",
+  "community": "valheim",
+  "Thunderstore": {
+    "repository": "https://thunderstore.io",
+    "namespace": "isekaiheim",
+    "categories": ["utility", "mods", "tweaks", "enemies", "ai-generated", "deep-north-update", "server-side", "client-side"]
+  },
+  "Hexium": {
+    "repository": "https://hexium.gg",
+    "namespace": "Isekaiheim",
+    "categories": ["Client & Server"]
+  }
+}

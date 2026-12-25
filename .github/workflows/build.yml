@@ -1,0 +1,64 @@
+name: Build and verify Utility Sorcery
+
+on:
+  push:
+    branches:
+      - main
+      - feature/release-pipeline
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test release moderation handling without network
+        shell: pwsh
+        run: ./tools/Test-HexiumPendingValidation.ps1
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Fetch real build dependencies
+        shell: pwsh
+        run: ./tools/Setup-CiDependencies.ps1 -WorkDirectory (Join-Path $env:RUNNER_TEMP 'utility-sorcery-deps')
+      - name: Build, test and package
+        shell: pwsh
+        run: ./package.ps1 -Configuration Release
+      - name: Verify release metadata and prepare checksums
+        shell: pwsh
+        run: |
+          $manifest = Get-Content manifest.json -Raw | ConvertFrom-Json
+          $version = $manifest.version_number
+          $constants = Get-Content src/Core/ModConstants.cs -Raw
+          if ($constants -notmatch 'public const string PluginVersion = "([^"]+)";' -or $Matches[1] -cne $version) {
+            throw 'Plugin version does not match manifest.'
+          }
+          $pattern = '(?m)^## ' + [regex]::Escape($version) + '(?=\s|$)'
+          if ((Get-Content CHANGELOG.md -Raw) -notmatch $pattern) {
+            throw "Missing changelog for version $version."
+          }
+          $zip = "bin/Thunderstore/Reddeq-$($manifest.name)-$version.zip"
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $(Split-Path -Leaf $zip)" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
+      - name: Preserve validated archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: utility-sorcery-package
+          path: |
+            bin/Thunderstore/*.zip
+            bin/Thunderstore/*.sha256
+          if-no-files-found: error
+          retention-days: 14

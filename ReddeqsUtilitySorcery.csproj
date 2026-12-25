@@ -1,0 +1,225 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>ReddeqsUtilitySorcery</RootNamespace>
+    <AssemblyName>UtilitySorcery</AssemblyName>
+    <AssemblyTitle>Utility Sorcery</AssemblyTitle>
+    <Product>Utility Sorcery</Product>
+    <Company>Reddeq</Company>
+    <Version>0.16.1</Version>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <Import Project="Build.local.props" Condition="Exists('Build.local.props')" />
+  <PropertyGroup>
+    <!-- Environment paths take precedence over legacy, ignored local settings. -->
+    <ValheimManagedPath Condition="'$(VALHEIM_INSTALL)' != ''">$(VALHEIM_INSTALL)/valheim_Data/Managed</ValheimManagedPath>
+    <BepInExPath Condition="'$(BEPINEX_PATH)' != ''">$(BEPINEX_PATH)</BepInExPath>
+    <JotunnRelativePath Condition="'$(JotunnRelativePath)' == ''">plugins/ValheimModding-Jotunn/Jotunn.dll</JotunnRelativePath>
+    <JotunnPath Condition="'$(BEPINEX_PATH)' != ''">$(BEPINEX_PATH)/$(JotunnRelativePath)</JotunnPath>
+    <!-- Use the existing directory, independently of solution or working directory. -->
+    <UnityAssetProjectPath Condition="'$(UnityAssetProjectPath)' == ''">$(MSBuildProjectDirectory)/unity/Reddeq-UtilitySorceryAssets</UnityAssetProjectPath>
+    <UnityAssembliesPath>$(UnityAssetProjectPath)/Assets/Assemblies</UnityAssembliesPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/**/*.cs" />
+    <Compile Include="unity/Reddeq-UtilitySorceryAssets/Assets/Editor/CatsEyeRender.cs" Link="Effects/CatsEyeRender.cs" />
+    <Reference Include="UnityEngine.UnityWebRequestModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.UnityWebRequestModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UnityWebRequestAudioModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.UnityWebRequestAudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_postprocessing">
+      <HintPath>$(ValheimManagedPath)/assembly_postprocessing.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_sunshafts">
+      <HintPath>$(ValheimManagedPath)/assembly_sunshafts.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <EmbeddedResource Include="assets/vfx/surfaceglow" LogicalName="ReddeqsUtilitySorcery.Assets.surfaceglow" />
+    <EmbeddedResource Include="assets/vfx/clairvoyance_depth" LogicalName="ReddeqsUtilitySorcery.Assets.clairvoyance_depth" Condition="Exists('assets/vfx/clairvoyance_depth')" />
+    <EmbeddedResource Include="assets/vfx/anomalypressure" LogicalName="ReddeqsUtilitySorcery.Assets.anomalypressure" Condition="Exists('assets/vfx/anomalypressure')" />
+    <EmbeddedResource Include="assets/vfx/catseye" LogicalName="ReddeqsUtilitySorcery.Assets.catseye" />
+    <!-- Built in the bundled Unity project with tools/BuildTranceFog.ps1.
+         Missing bundle is safe: animated normal text remains readable. -->
+    <EmbeddedResource Include="assets/ui/trance/trancefog" LogicalName="ReddeqsUtilitySorcery.Assets.trancefog" Condition="Exists('assets/ui/trance/trancefog')" />
+    <Reference Include="UnityEngine.AssetBundleModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.AssetBundleModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <EmbeddedResource Include="assets/icons/items/*.png" LogicalName="ReddeqsUtilitySorcery.ItemIcons.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="assets/audio/trance_ambient.wav" LogicalName="ReddeqsUtilitySorcery.Assets.trance_ambient.wav" />
+    <EmbeddedResource Include="assets/audio/anomaly_hum.wav" LogicalName="ReddeqsUtilitySorcery.Assets.anomaly_hum.wav" Condition="Exists('assets/audio/anomaly_hum.wav')" />
+    <EmbeddedResource Include="assets/ui/trance/**/*.png" LogicalName="$([System.String]::Copy('ReddeqsUtilitySorcery.Trance.%(RecursiveDir)%(Filename)%(Extension)').Replace('\','.').Replace('/','.'))" />
+    <EmbeddedResource Include="assets/audio/runic_deer_ambient.wav" LogicalName="ReddeqsUtilitySorcery.Assets.runic_deer_ambient.wav" Condition="Exists('assets/audio/runic_deer_ambient.wav')" />
+    <EmbeddedResource Include="assets/audio/runic_deer_shift.wav" LogicalName="ReddeqsUtilitySorcery.Assets.runic_deer_shift.wav" Condition="Exists('assets/audio/runic_deer_shift.wav')" />
+    <EmbeddedResource Include="assets/audio/runic_bear_ambient.wav" LogicalName="ReddeqsUtilitySorcery.Assets.runic_bear_ambient.wav" Condition="Exists('assets/audio/runic_bear_ambient.wav')" />
+    <None Update="Translations/**/*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="assets/audio/error.wav" LogicalName="ReddeqsUtilitySorcery.Assets.error.wav" Condition="Exists('assets/audio/error.wav')" />
+    <EmbeddedResource Include="assets/audio/rune_change.wav" LogicalName="ReddeqsUtilitySorcery.Assets.rune_change.wav" Condition="Exists('assets/audio/rune_change.wav')" />
+    <EmbeddedResource Include="assets/audio/telekinesis_loop.wav" LogicalName="ReddeqsUtilitySorcery.Assets.telekinesis_loop.wav" Condition="Exists('assets/audio/telekinesis_loop.wav')" />
+    <EmbeddedResource Include="assets/audio/odin_*.wav" LogicalName="ReddeqsUtilitySorcery.Assets.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="assets/audio/impulse.wav" LogicalName="ReddeqsUtilitySorcery.Assets.impulse.wav" />
+    <EmbeddedResource Include="assets/audio/recall.wav" LogicalName="ReddeqsUtilitySorcery.Assets.recall.wav" />
+    <EmbeddedResource Include="assets/audio/recall_catch.wav" LogicalName="ReddeqsUtilitySorcery.Assets.recall_catch.wav" />
+    <EmbeddedResource Include="assets/audio/clairvoyance_activate.wav" LogicalName="ReddeqsUtilitySorcery.Assets.clairvoyance_activate.wav" />
+    <EmbeddedResource Include="assets/audio/clairvoyance_deactivate.wav" LogicalName="ReddeqsUtilitySorcery.Assets.clairvoyance_deactivate.wav" />
+    <EmbeddedResource Include="assets/audio/shift.wav" LogicalName="ReddeqsUtilitySorcery.Assets.shift.wav" />
+    <EmbeddedResource Include="assets/audio/shift_rustle.wav" LogicalName="ReddeqsUtilitySorcery.Assets.shift_rustle.wav" />
+    <EmbeddedResource Include="assets/audio/offensive_shift_aim.wav" LogicalName="ReddeqsUtilitySorcery.Assets.offensive_shift_aim.wav" />
+    <Reference Include="UnityEngine.ParticleSystemModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.ParticleSystemModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AnimationModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.AnimationModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <EmbeddedResource Include="assets/textures/sorcerers_mark_t1.png" LogicalName="ReddeqsUtilitySorcery.Assets.sorcerers_mark_t1.png" Condition="Exists('assets/textures/sorcerers_mark_t1.png')" />
+    <EmbeddedResource Include="assets/textures/telekinesis.png" LogicalName="ReddeqsUtilitySorcery.Assets.telekinesis.png" Condition="Exists('assets/textures/telekinesis.png')" />
+    <EmbeddedResource Include="assets/textures/clairvoyance.png" LogicalName="ReddeqsUtilitySorcery.Assets.clairvoyance.png" />
+    <EmbeddedResource Include="assets/textures/shift.png" LogicalName="ReddeqsUtilitySorcery.Assets.shift.png" Condition="Exists('assets/textures/shift.png')" />
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.ImageConversionModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BepInEx">
+      <HintPath>$(BepInExPath)/core/BepInEx.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Jotunn">
+      <HintPath>$(JotunnPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SoftReferenceableAssets">
+      <HintPath>$(ValheimManagedPath)/SoftReferenceableAssets.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_valheim">
+      <HintPath>$(ValheimManagedPath)/assembly_valheim.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_guiutils">
+      <HintPath>$(ValheimManagedPath)/assembly_guiutils.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_utils">
+      <HintPath>$(ValheimManagedPath)/assembly_utils.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(BepInExPath)/core/0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TerrainPhysicsModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.TerrainPhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.JSONSerializeModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.JSONSerializeModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>$(ValheimManagedPath)/UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.InputSystem">
+      <HintPath>$(ValheimManagedPath)/Unity.InputSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+  <Target Name="ValidateGameReferences" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(ValheimManagedPath)/assembly_valheim.dll')" Text="VALHEIM_INSTALL is not set or Valheim assemblies were not found. Set VALHEIM_INSTALL to the Valheim root (legacy ValheimManagedPath is also supported)." />
+    <Error Condition="!Exists('$(BepInExPath)/core/BepInEx.dll')" Text="BEPINEX_PATH is not set or BepInEx.dll was not found. Set BEPINEX_PATH to the installed BepInEx directory (legacy BepInExPath is also supported)." />
+    <Error Condition="!Exists('$(JotunnPath)')" Text="Jotunn.dll was not found. Check BEPINEX_PATH and JotunnRelativePath (legacy JotunnPath is also supported)." />
+  </Target>
+  <!-- Adapted from Valheim-Modding/JotunnModStub CopyToUnity.
+       Unity supplies its own UnityEngine/System assemblies. -->
+  <Target Name="CopyToUnity" AfterTargets="Build">
+    <PropertyGroup>
+      <_UnityProjectExists Condition="Exists('$(UnityAssetProjectPath)/Assets') and Exists('$(UnityAssetProjectPath)/ProjectSettings/ProjectVersion.txt')">true</_UnityProjectExists>
+    </PropertyGroup>
+    <Message Condition="'$(_UnityProjectExists)' != 'true'" Text="CopyToUnity skipped: Unity asset project not found at $(UnityAssetProjectPath)." Importance="high" />
+    <CallTarget Condition="'$(_UnityProjectExists)' == 'true'" Targets="CopyUnityAssemblies" />
+  </Target>
+  <Target Name="CopyUnityAssemblies">
+    <Error Condition="'$(VALHEIM_INSTALL)' == ''" Text="CopyToUnity: VALHEIM_INSTALL is not set. Set it to the Valheim installation root and restart your build terminal/IDE." />
+    <Error Condition="'$(BEPINEX_PATH)' == ''" Text="CopyToUnity: BEPINEX_PATH is not set. Set it to the installed BepInEx directory and restart your build terminal/IDE." />
+    <ItemGroup>
+      <_UnityRequiredAssembly Include="$(VALHEIM_INSTALL)/valheim_Data/Managed/Assembly-CSharp.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_valheim.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_utils.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_guiutils.dll" />
+      <_UnityRequiredAssembly Include="$(BEPINEX_PATH)/core/BepInEx.dll;$(BEPINEX_PATH)/core/0Harmony.dll" />
+      <!-- Private=false keeps dependencies out of mod output. Use the resolved
+           reference instead of a potentially stale Jotunn.dll in the output. -->
+      <_UnityJotunnAssembly Include="@(ReferencePath)" Condition="'%(ReferencePath.Filename)' == 'Jotunn'" />
+      <_UnityRequiredAssembly Include="@(_UnityJotunnAssembly);$(TargetPath)" />
+      <_UnityOptionalAssembly Include="$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_postprocessing.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_sunshafts.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_lux.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_simplemeshcombine.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/assembly_googleanalytics.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/PlayFab.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/PlayFabParty.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/Splatform.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/Splatform.Steam.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/gui_framework.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/com.rlabrecque.steamworks.net.dll;$(VALHEIM_INSTALL)/valheim_Data/Managed/SoftReferenceableAssets.dll" />
+      <_UnityOptionalAssembly Include="$(BEPINEX_PATH)/core/Mono.Cecil.dll;$(BEPINEX_PATH)/core/MonoMod.Utils.dll;$(BEPINEX_PATH)/core/MonoMod.RuntimeDetour.dll" />
+      <_UnityOptionalAssembly Include="$(TargetDir)$(TargetName).pdb;$(TargetPath).mdb" />
+      <_UnityAssembly Include="@(_UnityRequiredAssembly)" />
+      <_UnityAssembly Include="@(_UnityOptionalAssembly)" Condition="Exists('%(_UnityOptionalAssembly.Identity)')" />
+    </ItemGroup>
+    <Error Condition="'@(_UnityJotunnAssembly)' == ''" Text="CopyToUnity: Jotunn.dll was not resolved. Check BEPINEX_PATH and JotunnRelativePath." />
+    <Error Condition="!Exists('%(_UnityRequiredAssembly.Identity)')" Text="CopyToUnity: required assembly %(_UnityRequiredAssembly.Identity) was not found. Check VALHEIM_INSTALL and BEPINEX_PATH." />
+    <MakeDir Directories="$(UnityAssembliesPath)" />
+    <Copy SourceFiles="@(_UnityAssembly)" DestinationFolder="$(UnityAssembliesPath)" SkipUnchangedFiles="true" />
+    <Message Text="CopyToUnity: synchronized @(_UnityAssembly->'%(Filename)%(Extension)', ', ') to $(UnityAssembliesPath)." Importance="high" />
+  </Target>
+  <!-- A local opt-in path keeps profile locations out of version control.
+       Run after both compilation and the existing Unity synchronization succeed. -->
+  <ItemGroup>
+    <_TestProfileDestination Include="$(TestProfilePluginPath)" Condition="'$(TestProfilePluginPath)' != ''" />
+    <_TestProfileDestination Include="$(AdditionalTestProfilePluginPaths)" Condition="'$(AdditionalTestProfilePluginPaths)' != ''" />
+    <_TestProfileTranslation Include="$(MSBuildProjectDirectory)/Translations/**/*.json" />
+  </ItemGroup>
+  <Target Name="DeployToTestProfile" AfterTargets="Build" DependsOnTargets="CopyToUnity"
+          Outputs="%(_TestProfileDestination.Identity)"
+          Condition="'@(_TestProfileDestination)' != '' and '$(DesignTimeBuild)' != 'true'">
+    <Error Condition="!Exists('%(_TestProfileDestination.Identity)/../../../core/BepInEx.dll')"
+           Text="DeployToTestProfile: each destination must point to BepInEx/plugins/Reddeq-UtilitySorcery/UtilitySorcery in an existing profile." />
+    <PropertyGroup>
+      <_CurrentTestProfilePluginPath>%(_TestProfileDestination.Identity)</_CurrentTestProfilePluginPath>
+    </PropertyGroup>
+    <MakeDir Directories="%(_TestProfileDestination.Identity)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="%(_TestProfileDestination.Identity)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_TestProfileTranslation)"
+          DestinationFiles="@(_TestProfileTranslation->'$(_CurrentTestProfilePluginPath)/Translations/%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <Message Text="DeployToTestProfile: installed $(TargetFileName) and translations to %(_TestProfileDestination.Identity)." Importance="high" />
+  </Target>
+</Project>
