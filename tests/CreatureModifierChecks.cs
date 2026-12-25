@@ -46,6 +46,11 @@ internal static class CreatureModifierChecks
         using var module = ModuleDefinition.ReadModule(typeof(ShiftedCreature).Assembly.Location);
         bool Calls(Type type, string method, string target) => module.GetType(type.FullName).Methods.Single(m => m.Name == method)
             .Body.Instructions.Any(i => i.Operand is MethodReference call && call.Name == target);
+        var tick = module.GetType(typeof(ShiftedCreature).FullName).Methods.Single(m => m.Name == "Tick");
+        var calls = tick.Body.Instructions.Where(i => i.Operand is MethodReference).Select(i => ((MethodReference)i.Operand).Name).ToList();
+        check(calls.IndexOf("PrepareModifiedCreatureShift") >= 0
+            && calls.IndexOf("PrepareModifiedCreatureShift") < calls.IndexOf("TryMove")
+            && calls.Contains("Cancel"), "owner captures the departure before movement and discards it if movement fails");
         check(Calls(typeof(ShiftedCreature), "Observe", "PlayModifiedCreatureShift")
             && !Calls(typeof(ShiftedCreature), "Observe", "PlayCreatureShift"), "Shifted no longer invokes legacy creature effects");
         check(Calls(typeof(ShiftEffectsSystem), "PlayModifiedCreatureShift", "PlayCreatureRustle")

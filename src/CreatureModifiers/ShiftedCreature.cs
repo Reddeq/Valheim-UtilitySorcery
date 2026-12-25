@@ -76,15 +76,25 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
                     var after = threat - candidate; after.y = 0;
                     return CreatureModifierRules.Improves(choice, gap, after.magnitude - radii);
                 }, clearPath: true)) return;
-            if (!system.TryMove(creature, view, body, origin, destination)) return;
-            if (!view || !view.IsValid() || !view.IsOwner()) return;
-            // Publish one successful cast to the persistent view. The stamp is
-            // both the migration-safe cooldown and the cosmetic receipt ID.
-            zdo.Set(SorceryZdoKeys.CreatureModifiers.ShiftOrigin, origin);
-            zdo.Set(SorceryZdoKeys.CreatureModifiers.ShiftDestination, destination);
-            zdo.Set(SorceryZdoKeys.CreatureModifiers.ShiftTime, now);
-            try { creature.ResetCloth(); } catch (Exception error) { system.Warn(error); }
-            Observe(zdo, now);
+            // Capture before the native transform/cloth reset. The visual is
+            // not rendered until the frame completes; discard it on cancellation.
+            var prepared = effects.PrepareModifiedCreatureShift(creature, origin, destination);
+            var committed = false;
+            try
+            {
+                if (!system.TryMove(creature, view, body, origin, destination)) return;
+                if (!view || !view.IsValid() || !view.IsOwner()) return;
+                // Publish one successful cast to the persistent view. The stamp is
+                // both the migration-safe cooldown and the cosmetic receipt ID.
+                zdo.Set(SorceryZdoKeys.CreatureModifiers.ShiftOrigin, origin);
+                zdo.Set(SorceryZdoKeys.CreatureModifiers.ShiftDestination, destination);
+                zdo.Set(SorceryZdoKeys.CreatureModifiers.ShiftTime, now);
+                committed = true;
+                observed = now; // Local visual already captured; do not replay its receipt.
+                try { creature.ResetCloth(); } catch (Exception error) { system.Warn(error); }
+                effects.PlayModifiedCreatureShift(creature, origin, destination, prepared != null);
+            }
+            finally { if (!committed && prepared) prepared.Cancel(); }
         }
 
         private void Observe(ZDO zdo, long now)

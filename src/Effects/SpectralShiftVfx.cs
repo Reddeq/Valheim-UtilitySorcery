@@ -15,6 +15,8 @@ namespace ReddeqsUtilitySorcery.Effects
         private Material departure, arrival;
         private float started;
         private bool stationary;
+        private int departureParts;
+        internal bool HasDeparture => departureParts > 0;
 
         internal static void Play(Player player, Vector3 origin, Vector3 destination)
         {
@@ -28,22 +30,22 @@ namespace ReddeqsUtilitySorcery.Effects
             PlayCore(player, origin, destination, body, sources, false, default);
         }
 
-        internal static void PlayCreature(Character creature, Vector3 origin, Vector3 destination)
+        internal static SpectralShiftVfx PlayCreature(Character creature, Vector3 origin, Vector3 destination)
         {
-            if (!creature || creature is Player || ShiftVfxSystem.Headless) return;
+            if (!creature || creature is Player || ShiftVfxSystem.Headless) return null;
             var collider = creature.GetCollider();
-            if (!collider) return;
+            if (!collider) return null;
             var sources = new List<Renderer>();
             PlayerVisualCollector.CollectCreature(creature, collider.bounds, sources);
-            if (sources.Count == 0) return;
-            PlayCore(creature, origin, destination, null, sources, true, collider.bounds);
+            if (sources.Count == 0) return null;
+            return PlayCore(creature, origin, destination, null, sources, true, collider.bounds);
         }
 
-        private static void PlayCore(Character character, Vector3 origin, Vector3 destination, SkinnedMeshRenderer body,
+        private static SpectralShiftVfx PlayCore(Character character, Vector3 origin, Vector3 destination, SkinnedMeshRenderer body,
             List<Renderer> sources, bool creature, Bounds bodyBounds)
         {
             var shader = SurfaceGlowSystem.Current?.RimShader;
-            if (!shader) return;
+            if (!shader) return null;
             foreach (var previous in Active)
                 if (previous.owner == character) previous.ClearArrival(); // Don't stack contours on consecutive casts.
 
@@ -85,6 +87,7 @@ namespace ReddeqsUtilitySorcery.Effects
                         {
                             fx.baked.Remove(mesh); Release(mesh);
                             if (source == body) return false;
+                            if (creature) PlayerVisualCollector.Report(skin, "creature departure pose rejected; arrival only");
                             fx.AttachArrival(source, skin.sharedMesh.subMeshCount);
                             return true;
                         }
@@ -109,7 +112,7 @@ namespace ReddeqsUtilitySorcery.Effects
                         renderer.lightProbeUsage = LightProbeUsage.Off; renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
                         renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
                     }
-                    if (!fx.stationary) Copy(origin, 1f, fx.departure);
+                    if (!fx.stationary) { Copy(origin, 1f, fx.departure); fx.departureParts++; }
                     fx.AttachArrival(source, mesh.subMeshCount);
                     return true;
                 }
@@ -117,18 +120,21 @@ namespace ReddeqsUtilitySorcery.Effects
                 {
                     var captured = false;
                     foreach (var source in sources) captured |= Capture(source);
-                    if (!captured) return;
+                    if (!captured) return null;
                 }
                 else
                 {
-                    if (!Capture(sources[0])) return;
+                    if (!Capture(sources[0])) return null;
                     for (int i = 1; i < sources.Count; i++) Capture(sources[i]);
                 }
                 fx.started = Time.unscaledTime;
                 keep = true;
+                return fx;
             }
             finally { if (!keep) { if (fx) fx.Stop(); else Release(root); } }
         }
+
+        internal void Cancel() => Stop();
 
         // Departure-only frozen echo for the offensive-shift motion trail. Shares the gear
         // slot discovery and pose bake with Play, but deliberately builds no live arrival

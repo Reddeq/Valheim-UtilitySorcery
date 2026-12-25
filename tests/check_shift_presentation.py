@@ -40,10 +40,18 @@ class ShiftPresentation(unittest.TestCase):
         self.assertNotIn('PlayShiftDepartureVfx', body)
         self.assertIn('creatureRustle = LoadClip("ReddeqsUtilitySorcery.Assets.shift_rustle.wav"', AUDIO)
         spectral = (ROOT / 'src/Effects/SpectralShiftVfx.cs').read_text()
-        creature = spectral.split('internal static void PlayCreature')[1].split('private static void PlayCore')[0]
+        creature = spectral.split('internal static SpectralShiftVfx PlayCreature')[1].split('private static void PlayCore')[0]
         self.assertIn('CollectCreature(creature, collider.bounds, sources)', creature)
         self.assertIn('PlayCore(creature', creature)
         self.assertIn('ShiftPoseBaker.BakeCreature', spectral)
+        self.assertLess(shifted.index('effects.PrepareModifiedCreatureShift('), shifted.index('system.TryMove('))
+        self.assertIn('if (!committed && prepared) prepared.Cancel()', shifted)
+        self.assertIn('observed = now', shifted)
+        self.assertIn('if (prepared || !config.ShiftVfxEnabled.Value) return', body)
+        self.assertIn('fx.departureParts++', spectral)
+        bake = (ROOT / 'src/Effects/ShiftPoseBaker.cs').read_text().split('internal static bool BakeCreature')[1]
+        self.assertIn('skin.BakeMesh(mesh, bestScale)', bake)
+        self.assertIn('creature departure pose captured', bake)
 
     def test_only_player_teleport_clips_are_boosted(self):
         boosted = [line.strip().split(' = ')[0] for line in AUDIO.splitlines()

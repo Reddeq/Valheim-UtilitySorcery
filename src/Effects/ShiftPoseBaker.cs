@@ -90,7 +90,41 @@ namespace ReddeqsUtilitySorcery.Effects
             mesh.RecalculateBounds();
             var world = skin.transform.localToWorldMatrix;
             var source = skin.bounds;
-            if (mesh.vertexCount == 0 || !ValidCreaturePose(OdinSpectralPresence.WorldBounds(mesh.bounds, world), source, bodyBounds)) return false;
+            if (mesh.vertexCount == 0 || !ValidCreaturePose(OdinSpectralPresence.WorldBounds(mesh.bounds, world), source, bodyBounds))
+            {
+                // The native player snapshot already supports unusual rigs by
+                // comparing both scale modes and candidate matrices. The same
+                // recovery is needed for creature models, using their own bounds.
+                var t = skin.transform;
+                var candidates = new List<Matrix4x4> { skin.localToWorldMatrix, t.localToWorldMatrix,
+                    Matrix4x4.TRS(t.position, t.rotation, Vector3.one), actor.localToWorldMatrix };
+                if (skin.rootBone)
+                {
+                    var bone = skin.rootBone;
+                    candidates.Add(bone.localToWorldMatrix);
+                    candidates.Add(Matrix4x4.TRS(bone.position, bone.rotation, Vector3.one));
+                }
+                var best = float.PositiveInfinity; var bestScale = false;
+                var reference = Mathf.Max(.001f, Largest(source.size));
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    bool useScale = pass == 1;
+                    skin.BakeMesh(mesh, useScale); mesh.RecalculateBounds();
+                    if (mesh.vertexCount == 0) continue;
+                    foreach (var candidate in candidates)
+                    {
+                        var actual = OdinSpectralPresence.WorldBounds(mesh.bounds, candidate);
+                        if (!ValidCreaturePose(actual, source, bodyBounds)) continue;
+                        var score = (actual.center - source.center).magnitude / reference
+                            + Mathf.Abs(Mathf.Log(Largest(actual.size) / reference));
+                        if (!Finite(score) || score >= best) continue;
+                        best = score; world = candidate; bestScale = useScale;
+                    }
+                }
+                if (!Finite(best)) return false;
+                skin.BakeMesh(mesh, bestScale); mesh.RecalculateBounds();
+                PlayerVisualCollector.Report(skin, "creature departure pose recovered by multi-space bake");
+            }
             var matrix = actor.worldToLocalMatrix * world;
             var normalMatrix = matrix.inverse.transpose;
             mesh.GetVertices(vertices); mesh.GetNormals(normals); mesh.GetTangents(tangents);
@@ -105,7 +139,9 @@ namespace ReddeqsUtilitySorcery.Effects
             if (normals.Count == vertices.Count) mesh.SetNormals(normals);
             if (tangents.Count == vertices.Count) mesh.SetTangents(tangents);
             mesh.RecalculateBounds();
-            return ValidCreaturePose(OdinSpectralPresence.WorldBounds(mesh.bounds, actor.localToWorldMatrix), source, bodyBounds);
+            var valid = ValidCreaturePose(OdinSpectralPresence.WorldBounds(mesh.bounds, actor.localToWorldMatrix), source, bodyBounds);
+            if (valid) PlayerVisualCollector.Report(skin, "creature departure pose captured");
+            return valid;
         }
     }
 }
