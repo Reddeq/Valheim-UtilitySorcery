@@ -25,6 +25,7 @@ internal static class PermanentMarkChecks
         reset.fragments = 200; reset.capacityUpgrades = 5; reset.regenUpgrades = 3;
         reset.capacityFragmentsSpent = 50; reset.regenFragmentsSpent = 60; reset.slotFragmentsSpent = 50;
         reset.anomaliesCompleted = 4; reset.lastAnomalyReceipt = "old";
+        reset.pendingAnomalyOffer = new AnomalyOfferState { receipt = "old" };
         reset.passiveDefensiveShiftCooldownUntil = 100;
         reset.MarkVisible = false; reset.anomalyDetectorMode = 2;
         check(SorceryProgression.ResetAwakening(reset), "debug reset accepts a current character save");
@@ -35,7 +36,7 @@ internal static class PermanentMarkChecks
             && reset.learnedModifiers.Count == 0 && reset.slots.Count == 0
             && reset.fragments == 0 && reset.capacityUpgrades == 0 && reset.regenUpgrades == 0
             && reset.capacityFragmentsSpent == 0 && reset.regenFragmentsSpent == 0 && reset.slotFragmentsSpent == 0
-            && reset.anomaliesCompleted == 0 && reset.lastAnomalyReceipt == null
+            && reset.anomaliesCompleted == 0 && reset.lastAnomalyReceipt == null && reset.pendingAnomalyOffer == null
             && reset.passiveDefensiveShiftCooldownUntil == 0 && reset.MarkVisible == false
             && reset.anomalyDetectorMode == 2, "reset clears all earned progression and preserves presentation preferences");
         check(SorceryProgression.AwakenFromOdin(reset) && reset.slots.Count == 1

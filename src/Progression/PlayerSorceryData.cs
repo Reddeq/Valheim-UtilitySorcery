@@ -13,6 +13,8 @@ namespace ReddeqsUtilitySorcery.Progression
         [DataMember] public int? perceptionCategories;
         [DataMember] public long anomaliesCompleted;
         [DataMember] public string lastAnomalyReceipt;
+        // Additive v7 receipt; one pending private choice, stored before showing runes.
+        [DataMember(EmitDefaultValue = false)] public AnomalyOfferState pendingAnomalyOffer;
         // Additive field in v7. Missing in older saves; allocated on first hunt.
         [DataMember(EmitDefaultValue = false)] public List<string> creatureKnowledgeReceipts;
         [DataMember] public long slotFragmentsSpent;
@@ -50,6 +52,20 @@ namespace ReddeqsUtilitySorcery.Progression
         // The versioned schema retains the early boolean separately from learned modifier IDs.
         [DataMember]
         public AbilityModifiers abilities = new AbilityModifiers();
+    }
+    [Serializable, DataContract]
+    public sealed class AnomalyOfferState
+    {
+        [DataMember] public string receipt;
+        [DataMember] public long world;
+        [DataMember] public float x, y, z, rightX, rightZ;
+        [DataMember] public List<AnomalyOfferOption> options;
+    }
+    [Serializable, DataContract]
+    public sealed class AnomalyOfferOption
+    {
+        [DataMember] public string ability;
+        [DataMember(EmitDefaultValue = false)] public string modifier;
     }
     [Serializable, DataContract]
     public sealed class LearnedModifierState

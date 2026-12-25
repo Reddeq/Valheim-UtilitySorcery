@@ -64,9 +64,9 @@ anomaly system, this is not a durable cross-restart/anti-cheat transaction.
 All peers must use the same build. Creatures from a completely separate
 custom spawn system are not recruited unless also present in native spawn rows.
 
-Ability and modifier unlock rolls (first ability guaranteed; thereafter
-10%/10%) stay unchanged. All closures start hunts; the old direct 5–10
-knowledge award is removed so there is no double currency payout.
+All closures start hunts independently of the private one-of-two rune choice
+for unlearned abilities/modifiers. A completed catalog leaves hunts available.
+The old direct 5–10 knowledge award is removed so there is no double currency payout.
 
 Native death on the creature owner records one claim before ZDO destruction.
 The recipient is the player whose real hit caused death, or the last player to

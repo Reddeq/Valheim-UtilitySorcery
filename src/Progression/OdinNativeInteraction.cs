@@ -27,7 +27,11 @@ namespace ReddeqsUtilitySorcery.Progression
             if (textProperty == null || !textProperty.DeclaringType.IsInstanceOfType(hover))
                 textProperty = AccessTools.Property(hover.GetType(), "text");
             if (textProperty == null || !textProperty.CanWrite) return;
-            var prompt = global::Localization.instance.Localize(
+            string prompt;
+            if (Anomalies.AnomalyManager.TryRewardHover(Player.m_localPlayer,out var runeName))
+                prompt=SorceryLocalization.Translate(runeName)+"\n"+global::Localization.instance.Localize(
+                    "[<color=yellow><b>$KEY_Use</b></color>] - "+SorceryLocalizationKeys.UI.TranceLearn);
+            else prompt = global::Localization.instance.Localize(
                 "[<color=yellow><b>$KEY_Use</b></color>] - " + SorceryLocalizationKeys.Messages.OdinTouch);
             textProperty.SetValue(hover, prompt);
         }

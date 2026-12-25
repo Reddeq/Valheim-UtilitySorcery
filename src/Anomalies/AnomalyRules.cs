@@ -59,77 +59,137 @@ namespace ReddeqsUtilitySorcery.Anomalies
         }
     }
 
-    internal enum AnomalyRewardKind { Ability, Modifier, Hunt }
-    internal readonly struct AnomalyReward
-    {
-        internal readonly AnomalyRewardKind Kind;
-        internal readonly string Ability, Modifier;
-        internal readonly int Amount;
-        internal AnomalyReward(AnomalyRewardKind kind, string ability = null, string modifier = null, int amount = 0)
-        { Kind = kind; Ability = ability; Modifier = modifier; Amount = amount; }
-    }
-
     internal static class AnomalyRewardService
     {
-        // Future creatures/other progression can opt out of this catalog explicitly.
+        // Only currently discoverable progression belongs in the choice pool.
+        private static readonly string[] Abilities = { AbilityIds.Shift, AbilityIds.Telekinesis };
         private static readonly (string Ability, string Modifier)[] Modifiers = {
             (AbilityIds.Shift, ModifierIds.AirShift), (AbilityIds.Shift, ModifierIds.ActiveDefensiveShift),
             (AbilityIds.Shift, ModifierIds.PassiveDefensiveShift), (AbilityIds.Shift, ModifierIds.OffensiveShift),
             (AbilityIds.Telekinesis, ModifierIds.Impulse), (AbilityIds.Telekinesis, ModifierIds.Recall),
             (AbilityIds.Telekinesis, ModifierIds.QuickThrow), (AbilityIds.Telekinesis, ModifierIds.Suspension),
             (AbilityIds.Telekinesis, ModifierIds.Push), (AbilityIds.Telekinesis, ModifierIds.Pull),
-            (AbilityIds.Clairvoyance, ModifierIds.Afterimage),
-            (AbilityIds.Clairvoyance, ModifierIds.CatsEye)
+            (AbilityIds.Clairvoyance, ModifierIds.Afterimage), (AbilityIds.Clairvoyance, ModifierIds.CatsEye)
         };
-        // A fixed percentile table. Unavailable categories become hunt-only closures
-        // rather than inflating the remaining rare unlock probabilities.
-        internal static AnomalyRewardKind RollKind(int roll,bool ability,bool modifier)
+
+        internal static bool Eligible(PlayerSorceryData data, AnomalyOfferOption option)
         {
-            if(roll<10)return ability?AnomalyRewardKind.Ability:AnomalyRewardKind.Hunt;
-            if(roll<20)return modifier?AnomalyRewardKind.Modifier:AnomalyRewardKind.Hunt;
-            return AnomalyRewardKind.Hunt;
+            if (!SorceryProgression.HasPermanentMark(data) || option == null) return false;
+            if (option.modifier == null)
+                return Array.IndexOf(Abilities, option.ability) >= 0
+                    && SorceryProgression.FindAbility(data, option.ability) == null;
+            return Array.Exists(Modifiers, entry => entry.Ability == option.ability && entry.Modifier == option.modifier)
+                && SorceryProgression.FindAbility(data, option.ability) != null
+                && !SorceryProgression.ModifierLearned(data, option.ability, option.modifier);
         }
-        internal static AnomalyReward Choose(PlayerSorceryData data, int seed)
+
+        private static void Pick(List<AnomalyOfferOption> source, List<AnomalyOfferOption> target, System.Random random)
+        {
+            if (source.Count == 0) return;
+            int index = random.Next(source.Count);
+            target.Add(source[index]); source.RemoveAt(index);
+        }
+
+        // If both pools have eligible choices, offer one from each. Otherwise
+        // draw up to two distinct options from the remaining catalog.
+        internal static List<AnomalyOfferOption> Choose(PlayerSorceryData data, int seed)
         {
             var random = new System.Random(seed);
-            var abilities = new List<string>();
-            foreach (var id in new[] { AbilityIds.Shift, AbilityIds.Telekinesis })
-                if (SorceryProgression.FindAbility(data, id) == null) abilities.Add(id);
-            var modifiers = new List<(string Ability, string Modifier)>();
+            var abilities = new List<AnomalyOfferOption>();
+            var modifiers = new List<AnomalyOfferOption>();
+            var result = new List<AnomalyOfferOption>(2);
+            foreach (var id in Abilities)
+            {
+                var option = new AnomalyOfferOption { ability = id };
+                if (Eligible(data, option)) abilities.Add(option);
+            }
             foreach (var entry in Modifiers)
-                if (SorceryProgression.FindAbility(data, entry.Ability) != null
-                    && !SorceryProgression.ModifierLearned(data, entry.Ability, entry.Modifier)) modifiers.Add(entry);
-            if (data.anomaliesCompleted == 0 && abilities.Count > 0)
-                return new AnomalyReward(AnomalyRewardKind.Ability, abilities[random.Next(abilities.Count)]);
-            switch(RollKind(random.Next(100),abilities.Count>0,modifiers.Count>0))
             {
-                case AnomalyRewardKind.Ability:
-                    return new AnomalyReward(AnomalyRewardKind.Ability,abilities[random.Next(abilities.Count)]);
-                case AnomalyRewardKind.Modifier:
-                    var entry=modifiers[random.Next(modifiers.Count)];
-                    return new AnomalyReward(AnomalyRewardKind.Modifier,entry.Ability,entry.Modifier);
+                var option = new AnomalyOfferOption { ability = entry.Ability, modifier = entry.Modifier };
+                if (Eligible(data, option)) modifiers.Add(option);
             }
-            return new AnomalyReward(AnomalyRewardKind.Hunt);
+            Pick(abilities, result, random);
+            Pick(modifiers, result, random);
+            if (result.Count < 2) Pick(abilities.Count > 0 ? abilities : modifiers, result, random);
+            if (result.Count == 2 && random.Next(2) == 1) (result[0], result[1]) = (result[1], result[0]);
+            return result;
         }
-        internal static bool Apply(PlayerSorceryData data, string receipt, int seed, out AnomalyReward reward)
+
+        internal static bool ValidOffer(AnomalyOfferState offer, string receipt)
         {
-            reward = default;
-            if (!SorceryProgression.HasPermanentMark(data) || string.IsNullOrEmpty(receipt)
-                || receipt == data.lastAnomalyReceipt || data.anomaliesCompleted == long.MaxValue) return false;
-            reward = Choose(data, seed);
-            bool success;
-            switch (reward.Kind)
+            if (offer == null || string.IsNullOrEmpty(receipt) || receipt.Length > 64 || offer.receipt != receipt
+                || offer.options == null || offer.options.Count < 1 || offer.options.Count > 2
+                || !OdinCircleSelection.Finite(new Vector3(offer.x, offer.y, offer.z))
+                || !OdinCircleSelection.Finite(new Vector3(offer.rightX, 0, offer.rightZ))) return false;
+            float norm = offer.rightX*offer.rightX + offer.rightZ*offer.rightZ;
+            if (norm < .5f || norm > 1.5f) return false;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var option in offer.options)
+                if (option == null || string.IsNullOrEmpty(option.ability) || option.ability.Length > 100
+                    || option.modifier != null && (option.modifier.Length == 0 || option.modifier.Length > 100)
+                    || !ids.Add(option.ability + "\n" + option.modifier)) return false;
+            return true;
+        }
+
+        private static void Place(AnomalyOfferState offer, long world, Vector3 center, Vector3 right)
+        {
+            offer.world = world; offer.x = center.x; offer.y = center.y; offer.z = center.z;
+            offer.rightX = right.x; offer.rightZ = right.z;
+        }
+
+        // Close exactly once; only record the offer and receipt. There is
+        // always a hunt, but never direct currency or an immediate unlock.
+        internal static bool Close(PlayerSorceryData data, string receipt, int seed, long world,
+            Vector3 center, Vector3 right)
+        {
+            if (!SorceryProgression.HasPermanentMark(data) || string.IsNullOrEmpty(receipt) || receipt.Length > 64
+                || receipt == data.lastAnomalyReceipt || data.pendingAnomalyOffer != null
+                || data.anomaliesCompleted == long.MaxValue) return false;
+            var options = Choose(data, seed);
+            if (options.Count > 0)
             {
-                case AnomalyRewardKind.Ability: success = SorceryProgression.Learn(data, reward.Ability); break;
-                case AnomalyRewardKind.Modifier: success = SorceryProgression.LearnModifier(data, reward.Ability, reward.Modifier); break;
-                default:
-                    // Every accepted closure creates a hunt. No direct currency grant.
-                    success = reward.Kind == AnomalyRewardKind.Hunt;
-                    break;
+                var offer = new AnomalyOfferState { receipt = receipt, options = options };
+                Place(offer, world, center, right);
+                if (!ValidOffer(offer, receipt)) return false;
+                data.pendingAnomalyOffer = offer;
             }
-            if (!success) return false;
             data.lastAnomalyReceipt = receipt;
             data.anomaliesCompleted++;
+            return true;
+        }
+
+        // Choice identity and eligibility are rechecked on the fresh character
+        // save. Clear both options in the same commit that learns one.
+        internal static bool Learn(PlayerSorceryData data, string receipt, int index, out AnomalyOfferOption option)
+        {
+            option = null;
+            var offer = data?.pendingAnomalyOffer;
+            if (!ValidOffer(offer, data?.lastAnomalyReceipt) || offer.receipt != receipt
+                || index < 0 || index >= offer.options.Count) return false;
+            var selected = offer.options[index];
+            if (!Eligible(data, selected)) return false;
+            bool learned = selected.modifier == null ? SorceryProgression.Learn(data, selected.ability)
+                : SorceryProgression.LearnModifier(data, selected.ability, selected.modifier);
+            if (!learned) return false;
+            data.pendingAnomalyOffer = null;
+            option = selected;
+            return true;
+        }
+
+        internal static bool Relocate(PlayerSorceryData data, string receipt, long world, Vector3 center, Vector3 right)
+        {
+            var offer = data?.pendingAnomalyOffer;
+            if (!ValidOffer(offer, data?.lastAnomalyReceipt) || offer.receipt != receipt) return false;
+            Place(offer, world, center, right);
+            return ValidOffer(offer, receipt);
+        }
+
+        internal static bool ClearUnavailable(PlayerSorceryData data, string receipt)
+        {
+            var offer = data?.pendingAnomalyOffer;
+            if (!ValidOffer(offer, data?.lastAnomalyReceipt) || offer.receipt != receipt
+                || offer.options.Exists(option => Eligible(data, option))) return false;
+            data.pendingAnomalyOffer = null;
             return true;
         }
     }

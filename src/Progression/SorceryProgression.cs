@@ -72,6 +72,7 @@ namespace ReddeqsUtilitySorcery.Progression
             data.fragments = data.capacityFragmentsSpent = data.regenFragmentsSpent = data.slotFragmentsSpent = 0;
             data.anomaliesCompleted = 0;
             data.lastAnomalyReceipt = null;
+            data.pendingAnomalyOffer = null;
             data.creatureKnowledgeReceipts = null;
             data.passiveDefensiveShiftCooldownUntil = 0;
             data.passiveDefensiveShiftCooldownWorld = 0;

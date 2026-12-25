@@ -66,6 +66,9 @@ namespace ReddeqsUtilitySorcery.Progression
                     || data.fragments < 0 || data.capacityFragmentsSpent < 0 || data.regenFragmentsSpent < 0 || data.slotFragmentsSpent < 0)
                     throw new FormatException("Invalid Concentration progression.");
             }
+            if (data.pendingAnomalyOffer != null
+                && !Anomalies.AnomalyRewardService.ValidOffer(data.pendingAnomalyOffer, data.lastAnomalyReceipt))
+                throw new FormatException("Invalid anomaly reward choice.");
             if (data.creatureKnowledgeReceipts != null)
             {
                 if (data.creatureKnowledgeReceipts.Count > CreatureKnowledgeRules.ReceiptHistory)

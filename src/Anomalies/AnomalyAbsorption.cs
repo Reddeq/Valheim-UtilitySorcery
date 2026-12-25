@@ -32,9 +32,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private Vector3 center;
         private float start, nextEmit, volume, impactTime, departureStarted, endAt;
         private double departureDsp;
-        private bool struck, leaving, departed;
+        private bool struck, leaving, departed, choiceMode;
         internal bool Running {get;private set;}
         internal bool Spatial => spatial;
+        internal bool ChoiceReady => !Running || choiceMode && struck;
         internal bool PressureEnded => departed;
         private float RiserDuration => riser && riser.clip && volume>0f
             ? Mathf.Clamp(riser.clip.length/Mathf.Max(.01f,Mathf.Abs(riser.pitch)),.01f,ImpactAt)
@@ -56,7 +57,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             get
             {
-                if(!Running || departed) return 1f;
+                if(!Running || departed || choiceMode) return 1f;
                 float age=Time.unscaledTime-start;
                 float flash=age>=ImpactAt?Mathf.Clamp01(1f-(age-ImpactAt)/1.1f):0f;
                 return 1f+1.7f*FlowStrength(age)+2.6f*flash*flash;
@@ -107,12 +108,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if(!source || !source.clip || volume<=0f) return;
             AnomalyDryAudio.Play(source,AnomalyDryAudio.CueVolume(volume,gain,AnomalyDryAudio.UserGain()),log);
         }
-        internal void Begin(Player player,Vector3 point,float soundVolume,bool spatial=false,string rewardNotice=null)
+        internal void Begin(Player player,Vector3 point,float soundVolume,bool spatial=false,string rewardNotice=null,bool choiceMode=false)
         {
             Cancel();
             try
             {
-                owner=player;pendingRewardNotice=rewardNotice;center=point;volume=soundVolume;this.spatial=spatial;
+                owner=player;pendingRewardNotice=rewardNotice;center=point;volume=soundVolume;this.spatial=spatial;this.choiceMode=choiceMode;
                 start=Time.unscaledTime;nextEmit=0f;
                 struck=leaving=departed=false;Running=true;
                 echoStrength=echoSplit=0f;shockUntil=0f;
@@ -164,14 +165,22 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     // outward pressure front. The later departure cue still
                     // controls the player glitch, screen pressure and audio.
                     ActiveRift.Hide();
-                    shockwave=new OdinAwakeningShockwave(particles,root,player.transform.position);
+                    shockwave=new OdinAwakeningShockwave(particles,root,choiceMode?center:player.transform.position);
                     shockwave.Start(null);waveTick=now;shockUntil=now+3.1f;
-                    var chest=Chest();
+                    // In the choice ritual no reward has been studied yet.
+                    // Burst outward from the rift, not inward to the Mark.
+                    var burst=choiceMode?center:Chest();
                     for(int i=0;i<48;i++)
                     {
                         var dir=particles.RandomDirection();
-                        SorceryParticles.Emit(energy,chest,dir*particles.RandomFloat(.7f,2.4f),
+                        SorceryParticles.Emit(energy,burst,dir*particles.RandomFloat(choiceMode?1.6f:.7f,choiceMode?4.6f:2.4f),
                             Tint(new Color(1f,.92f,.68f,.9f)),particles.RandomFloat(.3f,.6f),particles.RandomFloat(.12f,.25f));
+                    }
+                    if(choiceMode)
+                    {
+                        // Pressure and the ritual rift end at the explosion.
+                        // The pending choice may immediately render its runes.
+                        departed=true;echoStrength=echoSplit=0f;echoes.Hide();endAt=shockUntil;
                     }
                 }
                 if(shockwave!=null)
@@ -179,7 +188,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     shockwave.Tick(Mathf.Max(0f,now-waveTick),null);waveTick=now;
                     if(now>=shockUntil){shockwave.Dispose();shockwave=null;}
                 }
-                if(!leaving && age>=DepartureAt)
+                if(!choiceMode && !leaving && age>=DepartureAt)
                 {
                     leaving=true;departureStarted=now;
                     impactTime=departure && departure.clip?OdinRitual.DepartureImpactTime(departure.clip.length,departure.pitch)
@@ -223,7 +232,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 if(now<nextEmit)return;
                 nextEmit=now+.045f;
                 float strength=FlowStrength(age);
-                if(strength>.01f)
+                if(!choiceMode && strength>.01f)
                 {
                     var chest=Chest();
                     int count=4+Mathf.RoundToInt(14f*strength);
@@ -243,7 +252,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         // Capture the animated pose after the normal animation update.
         internal void LateTick(Player player)
         {
-            if(Running && !departed && player && player==owner && !player.IsDead() && !player.IsTeleporting())
+            if(!choiceMode && Running && !departed && player && player==owner && !player.IsDead() && !player.IsTeleporting())
             {
                 if(echoStrength>0f) echoes.Tick(player,echoStrength,echoSplit,spatial);
                 else

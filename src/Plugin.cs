@@ -209,7 +209,7 @@ namespace ReddeqsUtilitySorcery
                     odinEncounter = gameObject.AddComponent<OdinAwakeningEncounter>();
                     odinEncounter.Initialize(awakening, config, odinCircles, Logger);
                     anomalyManager = gameObject.AddComponent<Anomalies.AnomalyManager>();
-                    anomalyManager.Initialize(anomalyNetwork, progression, abilities, Config, Logger);
+                    anomalyManager.Initialize(anomalyNetwork, progression, abilities, effectRegistry, Config, Logger);
                     anomalyScreen=gameObject.AddComponent<Effects.AnomalyScreenEffects>();
                     anomalyScreen.Initialize(Config,Logger);
                     catsEyeScreen = gameObject.AddComponent<CatsEyeScreen>();

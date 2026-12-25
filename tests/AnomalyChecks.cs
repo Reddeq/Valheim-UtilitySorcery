@@ -329,35 +329,77 @@ internal static class AnomalyChecks
         tracker.Reset(Vector3.zero, 400f);
         for (int i = 1; i <= 85; i++) tracker.Sample(new Vector3(i * 5f, 0f, 0f), 1f, true);
         check(tracker.Ready(new Vector3(425f, 0f, 0f), 200f), "exploration of new territory earns ticket eligibility");
-        var counts=new int[3];
-        for(int roll=0;roll<100;roll++)
-            counts[(int)AnomalyRewardService.RollKind(roll,true,true)]++;
-        check(counts[(int)AnomalyRewardKind.Ability]==10
-            && counts[(int)AnomalyRewardKind.Modifier]==10 && counts[(int)AnomalyRewardKind.Hunt]==80,
-            "exact fixed 10/10/80 unlock-or-hunt percentile bands");
-        for(int roll=0;roll<100;roll++)
-        {
-            check(AnomalyRewardService.RollKind(roll,false,false)==AnomalyRewardKind.Hunt,
-                "exhausted reward categories fall back to hunt-only closures without reroll "+roll);
-            check(AnomalyRewardService.RollKind(roll,false,true)==(roll>=10 && roll<20
-                ?AnomalyRewardKind.Modifier:AnomalyRewardKind.Hunt),
-                "missing ability pool cannot inflate modifier chance "+roll);
-        }
         var data = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
         SorceryProgression.AwakenFromOdin(data);
         check(AnomalyRegistry.Supports(AnomalyKind.Hidden, AnomalyRegistry.Learned(data)), "Odin's gift enables hidden anomaly independent of slots");
-        check(AnomalyRewardService.Apply(data, "first", 123, out var reward) && reward.Kind == AnomalyRewardKind.Ability
-            && data.anomaliesCompleted == 1, "first anomaly grants a missing ability");
+        check(AnomalyRewardService.Close(data, "first", 123, 42, Vector3.up, Vector3.right)
+            && data.anomaliesCompleted == 1 && data.learnedAbilities.Count == 1
+            && data.learnedModifiers.Count == 0 && data.fragments == 0 && data.pendingAnomalyOffer.options.Count == 2,
+            "closing an anomaly saves two choices rather than granting an ability or currency");
+        var firstOffer = data.pendingAnomalyOffer;
+        check(firstOffer.options.Count(o => o.modifier == null) == 1
+            && firstOffer.options.Count(o => o.modifier != null) == 1,
+            "first offer contains one available ability and one eligible modifier");
+        check(!AnomalyRewardService.Learn(data, "wrong", 0, out _)
+            && !AnomalyRewardService.Learn(data, "first", 2, out _)
+            && !AnomalyRewardService.Close(data, "first", 123, 42, Vector3.up, Vector3.right)
+            && !AnomalyRewardService.Close(data, "next", 456, 42, Vector3.up, Vector3.right),
+            "invalid choices, retries and another closure cannot reroll an outstanding offer");
+        string options = string.Join("|", firstOffer.options.Select(o => o.ability + "/" + o.modifier));
         data.anomalyDetectorMode = (int)AnomalyDetectorMode.Audio;
         data = SorceryDataCodec.Copy(data);
-        check(data.anomalyDetectorMode == (int)AnomalyDetectorMode.Audio, "detector preference persists in character save");
-        check(!AnomalyRewardService.Apply(data, "first", 123, out _), "persisted receipt cannot grant twice");
+        SorceryPersistence.Validate(data);
+        check(data.anomalyDetectorMode == (int)AnomalyDetectorMode.Audio
+            && data.pendingAnomalyOffer.receipt == "first"
+            && string.Join("|",data.pendingAnomalyOffer.options.Select(o=>o.ability+"/"+o.modifier)) == options,
+            "detector preference and exact rune offer survive character save");
+        check(AnomalyRewardService.Relocate(data,"first",84,new Vector3(12,2,7),Vector3.forward)
+            && data.pendingAnomalyOffer.world==84 && data.pendingAnomalyOffer.x==12
+            && string.Join("|",data.pendingAnomalyOffer.options.Select(o=>o.ability+"/"+o.modifier)) == options,
+            "recovery moves the same offer across worlds without reroll");
+        int selected = data.pendingAnomalyOffer.options.FindIndex(o => o.modifier == null);
+        check(AnomalyRewardService.Learn(data, "first", selected, out var learnedRune)
+            && SorceryProgression.FindAbility(data,learnedRune.ability)!=null
+            && data.pendingAnomalyOffer == null && data.learnedAbilities.Count==2 && data.learnedModifiers.Count==0,
+            "studying one rune unlocks exactly that ability and removes both options");
+        check(!AnomalyRewardService.Learn(data,"first",1-selected,out _)
+            && !AnomalyRewardService.Close(data,"first",123,42,Vector3.up,Vector3.right),
+            "duplicate study and closure cannot learn the unselected rune");
         int purchasedSlots=data.slots.Count;
         long slotSpend=data.slotFragmentsSpent;
-        for (int i = 0; i < 500; i++)
-            check(AnomalyRewardService.Apply(data, "receipt" + i, i, out _), "eligible reward or hunt-only fallback " + i);
-        check(data.learnedAbilities.Count == 3 && data.learnedModifiers.Count == 12 && data.fragments == 0,
-            "anomalies unlock all three abilities and twelve modifiers and continue with hunts without direct currency");
+        bool sawSingle=false, exhausted=false;
+        for (int i=0;i<30;i++)
+        {
+            string receipt="receipt"+i;
+            check(AnomalyRewardService.Close(data,receipt,i,42,Vector3.up,Vector3.right),
+                "accepted unique closure "+i);
+            var offer=data.pendingAnomalyOffer;
+            if(offer==null) { exhausted=true; break; }
+            check(offer.options.All(o=>AnomalyRewardService.Eligible(data,o))
+                && offer.options.Select(o=>o.ability+"/"+o.modifier).Distinct().Count()==offer.options.Count,
+                "only distinct currently unlearned options are offered");
+            sawSingle |= offer.options.Count==1;
+            int ability=offer.options.FindIndex(o=>o.modifier==null);
+            check(AnomalyRewardService.Learn(data,receipt,ability>=0?ability:0,out _)
+                && data.pendingAnomalyOffer==null,"one successful study consumes choice");
+        }
+        check(sawSingle && exhausted && data.learnedAbilities.Count == 3 && data.learnedModifiers.Count == 12 && data.fragments == 0,
+            "last remaining option is offered alone; all learned means hunt-only without direct currency");
+        var invalidated=new PlayerSorceryData { version=PlayerSorceryData.CurrentVersion };
+        SorceryProgression.AwakenFromOdin(invalidated);
+        AnomalyRewardService.Close(invalidated,"external-learn",3,42,Vector3.up,Vector3.right);
+        var invalidChoices = invalidated.pendingAnomalyOffer.options.ToArray();
+        foreach(var option in invalidChoices)
+            if(option.modifier==null) SorceryProgression.Learn(invalidated,option.ability);
+            else SorceryProgression.LearnModifier(invalidated,option.ability,option.modifier);
+        check(!AnomalyRewardService.Learn(invalidated,"external-learn",0,out _)
+            && AnomalyRewardService.ClearUnavailable(invalidated,"external-learn")
+            && invalidated.pendingAnomalyOffer==null,
+            "debug/catalog changes cannot allow duplicate study or strand an unavailable offer");
+        var sound=AnomalyRuneStudyFx.StudySound();
+        check(sound.Length==29760 && sound.All(v=>!float.IsNaN(v)&&!float.IsInfinity(v)&&Math.Abs(v)<=1f)
+            && sound.Any(v=>Math.Abs(v)>.05f) && Math.Abs(sound[0])<.001f && Math.Abs(sound[sound.Length-1])<.001f,
+            "original rune study cue is finite, audible, normalized and smoothly bounded");
         check(SorceryProgression.ModifierLearned(data, AbilityIds.Clairvoyance, ModifierIds.Afterimage)
             && !SorceryProgression.Parameter(data, AbilityIds.Clairvoyance, ModifierIds.Afterimage),
             "Afterimage is discoverable through anomalies but must be enabled in Trance");

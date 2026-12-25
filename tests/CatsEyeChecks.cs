@@ -31,8 +31,14 @@ internal static class CatsEyeChecks
 
         var data = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
         SorceryProgression.AwakenFromOdin(data);
-        for (var i = 0; i < 500 && !SorceryProgression.ModifierLearned(data, AbilityIds.Clairvoyance, Modifier); ++i)
-            AnomalyRewardService.Apply(data, "cats-eye-" + i, i, out _);
+        for (var i = 0; i < 30 && !SorceryProgression.ModifierLearned(data, AbilityIds.Clairvoyance, Modifier); ++i)
+        {
+            string receipt = "cats-eye-" + i;
+            if (!AnomalyRewardService.Close(data, receipt, i, 42, UnityEngine.Vector3.up, UnityEngine.Vector3.right)
+                || data.pendingAnomalyOffer == null) break;
+            int selected = data.pendingAnomalyOffer.options.FindIndex(o => o.ability == AbilityIds.Clairvoyance && o.modifier == Modifier);
+            AnomalyRewardService.Learn(data, receipt, selected >= 0 ? selected : 0, out _);
+        }
         check(SorceryProgression.ModifierLearned(data, AbilityIds.Clairvoyance, Modifier),
             "Cat's Eye can be discovered through anomalies");
         check(CatsEyeReserve.Remaining(12, novice.Reserve, false, out var inactive) == 12 && inactive == 0,
