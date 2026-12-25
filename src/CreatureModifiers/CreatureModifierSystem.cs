@@ -42,6 +42,7 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
             this.log = log;
             definitions.Add(CreatureModifier.Shifted, (creature, view) => new ShiftedCreature(creature, view, this, effects));
             CreaturePathHooks.Install(this, log);
+            CreatureNaturalSpawning.Install(log);
         }
         internal void RegisterRoute(BaseAI ai, ShiftedCreature runtime) { if (ai) shiftedRoutes[ai] = runtime; }
         internal void UnregisterRoute(BaseAI ai, ShiftedCreature runtime)
@@ -161,6 +162,7 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
         public void Dispose()
         {
             disposed = true;
+            CreatureNaturalSpawning.Uninstall();
             try { CreaturePathHooks.Uninstall(this); } catch (Exception error) { Warn(error); }
             Clear();
         }
