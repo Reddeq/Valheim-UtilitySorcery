@@ -4,7 +4,7 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
     {
         _MainTex ("Creature classification mask", 2D) = "white" {}
         _DiagnosticAlpha ("Diagnostic opacity", Range(0,1)) = 0.65
-        [HideInInspector] _StyleRevision ("Style revision", Float) = 7
+        [HideInInspector] _StyleRevision ("Style revision", Float) = 8
         [HideInInspector] _ModifiedCreature ("Modified creature classification", Float) = 0
         [HideInInspector] _SpecialArt ("Resolve angular artwork", Float) = 0
         [HideInInspector] _HasModified ("Angular artwork present", Float) = 0
@@ -189,7 +189,7 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
         }
         // Warp the already resolved hidden artwork, NOT the encoded class
         // mask. Bilinear filtering is safe on premultiplied RGBA. Exposed
-        // creature pixels always keep their original stationary treatment.
+        // creature fill stays stationary; only the modified visible edge fragments move.
         Pass
         {
             Name "COMPOSITE"
@@ -229,6 +229,63 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
                 float2 shifted=uv+jagged*texel*scale*_HiddenJitterPixels*1.3;
                 // No soft blur or smooth brightness pulse for the angry edge.
                 return tex2D(_UtilitySorceryClairvoyanceModifiedStyle,saturate(shifted));
+            }
+
+            // The visible rim uses the same point mask, but is resolved
+            // separately from the hidden artwork. Do not sample or distort
+            // scene RGB or the original exposed faction fill.
+            float ModifiedVisible(float4 m) { return Modified(m)*Visible(m); }
+            float2 VisiblePixels(float2 uv)
+            {
+                float scale=clamp(_MainTex_TexelSize.w/1080.0,0.7,2.0);
+                return uv/abs(_MainTex_TexelSize.xy)/scale;
+            }
+            float VisibleStep()
+            {
+                return floor(_StyleTime*5.0*_HiddenTremorHz);
+            }
+            float VisiblePhase(float2 px, float tick)
+            {
+                // Short coherent diagonal segments, not pixel noise. Each
+                // segment changes at a different phase of the same low-rate step.
+                float strip=floor((px.x+px.y*0.67)/12.0);
+                float band=floor((px.y-px.x*0.37)/27.0);
+                return frac(strip*0.37+band*0.19+tick*0.153);
+            }
+            float VisibleSegment(float2 uv)
+            {
+                float phase=VisiblePhase(VisiblePixels(uv),VisibleStep());
+                float amount=saturate(_HiddenJitterPixels/5.0);
+                // Keep a faint stationary keyline and relax segmentation when
+                // ReduceScreenEffects lowers the shared motion amplitude.
+                return lerp(1.0,lerp(0.28,1.0,step(0.25,phase)),amount);
+            }
+            float VisibleAngularRim(float2 uv,float visibleSignal)
+            {
+                float2 texel=abs(_MainTex_TexelSize.xy);
+                float scale=clamp(_MainTex_TexelSize.w/1080.0,0.7,2.0);
+                float2 px=VisiblePixels(uv);
+                float tick=VisibleStep();
+                float phase=VisiblePhase(px,tick);
+                float t=tick/5.0;
+                float reach=0.12+0.88*(0.5+0.5*Triangle(phase+t*0.23));
+                float2 teeth=float2(Triangle(px.y/15.0+t*0.91+Triangle(px.x/43.0)*0.22),
+                    Triangle(px.x/19.0-t*0.78+Triangle(px.y/39.0)*0.19));
+                float2 shifted=saturate(uv+teeth*texel*scale*_HiddenJitterPixels*1.35*reach);
+                float4 source=tex2D(_MainTex,shifted);
+                // One additional lookup in empty screen space, four more only
+                // beside a modified EXPOSED silhouette. No additional RT/pass.
+                if (ModifiedVisible(source)<0.5) return 0.0;
+                float2 d=texel*scale*_HiddenFeatherPixels;
+                float coverage=(Covered(tex2D(_MainTex,saturate(shifted+float2(d.x,0))))
+                    +Covered(tex2D(_MainTex,saturate(shifted-float2(d.x,0))))
+                    +Covered(tex2D(_MainTex,saturate(shifted+float2(0,d.y))))
+                    +Covered(tex2D(_MainTex,saturate(shifted-float2(0,d.y)))))*0.25;
+                // Coverage is from the union of both visible and hidden
+                // geometry. A wall's depth boundary is not a silhouette edge.
+                float edge=saturate((1.0-coverage)*4.0);
+                float cut=lerp(0.18,1.0,step(0.25,phase));
+                return saturate(visibleSignal*1.25)*edge*cut;
             }
 
             float2 Distortion(float2 uv)
@@ -287,6 +344,9 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
                     float special=Modified(center);
                     float fill=max(0.0,special>0.5 ? 2.0*(center.a-176.0/255.0) : center.a-32.0/255.0);
                     float edge=saturate((1.0-coverage)*lerp(2.5,4.0,special))*visibleSignal;
+                    // The native fill is unchanged even on the missing pieces
+                    // of the anomalous, fragmented stationary keyline.
+                    if (special>0.5) edge*=VisibleSegment(i.uv);
                     float alpha=edge+fill*(1.0-edge);
                     return float4((_RuneTint.rgb*edge+center.rgb*fill*(1.0-edge))/max(alpha,0.00001),alpha);
                 }
@@ -309,6 +369,14 @@ Shader "UtilitySorcery/ClairvoyanceDepth"
                     float backing=saturate(coverage*2.0)*nearby*visibleSignal*_OutlineBacking;
                     art=float4(_RuneTint.rgb*0.12*backing+art.rgb*(1.0-backing),
                         backing+art.a*(1.0-backing));
+                    if (_HasModified>0.5)
+                    {
+                        // Only empty pixels may receive detached visible rim
+                        // fragments. Never draw them on another creature or
+                        // its hidden/visible body; normal visible fill is intact.
+                        float rim=VisibleAngularRim(i.uv,visibleSignal);
+                        art=float4(_RuneTint.rgb*rim+art.rgb*(1.0-rim),rim+art.a*(1.0-rim));
+                    }
                 }
                 return float4(art.rgb/max(art.a,0.00001),saturate(art.a));
             }

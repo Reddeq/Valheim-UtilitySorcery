@@ -1,6 +1,6 @@
 # Clairvoyance depth — stage 2E
 
-Stage one pixel classification was verified in Valheim. Revision 7 preserves revision 6 for unmodified creatures and adds the angular modified-creature style described in [creature modifiers](creature-modifiers.md). Revision 6 keeps the
+Stage one pixel classification was verified in Valheim. Revision 8 preserves revision 6 for unmodified creatures and revision 7 angular hidden style, adding fragmented visible gold rims for modified creatures described in [creature modifiers](creature-modifiers.md). Revision 6 keeps the
 same depth comparison and final camera event. By default it renders a low-alpha
 faction rim on exposed geometry and a muted translucent silhouette on hidden
 geometry. Stage 2B attenuates hidden fragments by the eye-space gap behind
@@ -15,8 +15,7 @@ Stage 2E replaces the barely visible fill jitter with a drifting hidden-only
 artwork layer. Resolve the hidden fill, gold outline and dark backing against
 the original union coverage into a premultiplied RGBA target, then warp that
 layer by up to 5 px at 1080p with smoothly moving waves and brief kicks. Blend
-a 1.65 px soft filter at 48% and pulse opacity by 16%. The visible portion
-stays stationary and blocks warped hidden artwork. The encoded classification
+a 1.65 px soft filter at 48% and pulse opacity by 16%. The visible fill stays stationary and blocks warped hidden artwork. Revision 8 overlays displaced angular rim fragments only onto unoccupied mask pixels, gated by modified exposed source coverage. The encoded classification
 mask stays point-filtered; only resolved artwork is bilinear-filtered.
 No whole-scene blur, camera shake or random flashing.
 Cyan/magenta remains available for debugging and bypasses the entire style.
@@ -41,11 +40,11 @@ the old visual remains and the log explicitly reports the fallback.
 
 ## Test in Valheim
 
-Rebuild the bundle for revision 7; revision 6 retains ordinary flowing outlines without angular modifier styling.
+Rebuild the bundle for revision 8; revision 7 retains hidden angular styling and revision 6 retains ordinary flowing outlines.
 With [Debug] ClairvoyanceDepthShowClassification = false (default), enable
-clairvoyance. Look for [ClairvoyanceDepth] Style revision 7 loaded and the
+clairvoyance. Look for [ClairvoyanceDepth] Style revision 8 loaded and the
 camera/depth log. The exposed body should keep its native texture with a faint
-rim; behind a wall the silhouette should be muted and translucent.
+rim; behind a wall the silhouette should be muted and translucent. Marked creatures should have angular moving fragments just outside the exposed rim even without a wall, with unchanged native fill.
 Set ClairvoyanceDepthShowClassification = true to repeat the depth test.
 If EnableLogging = true, the log also reports mask size and draw counts.
 Check one creature in front of a wall, then one half-covered by a wall, then
@@ -68,7 +67,7 @@ Test friendly targets against dense foliage, hostile targets in Ashlands,
 and both against fog/snow. Gold must follow the body edge, without drawing
 a gold stripe along the wall occlusion boundary. Check motion at rest and
 while moving the camera: hidden gold edges should visibly drift, bend and soften without
-flickering or losing their readable shape. Exposed parts stay stable.
+flickering or losing their readable shape. Exposed fill stays stable; only marked visible edges fragment and displace.
 
 ## Implementation
 
@@ -88,8 +87,7 @@ D3D11/Vulkan and GPU cost at native resolution.
 
 ## Spectral sight refinement
 
-The default revision 6 appearance is unchanged; no Unity bundle rebuild is
-needed for the C# refinement. With [Accessibility] ReduceScreenEffects = true,
+The default revision 6 appearance for ordinary creatures is unchanged. With [Accessibility] ReduceScreenEffects = true,
 hidden distortion uses 1.5 px instead of 5 px, pulse amplitude 4% instead of
 16%, and tremor rate 0.5 Hz instead of 1.1 Hz. Outline color, opacity, blur
 and detection range stay unchanged. Toggle the setting during active sight

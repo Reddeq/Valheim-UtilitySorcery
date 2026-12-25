@@ -16,7 +16,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private const string ShaderAsset = "Assets/ClairvoyanceDepth/ClairvoyanceDepth.shader";
         private static readonly int MaskId = Shader.PropertyToID("_UtilitySorceryClairvoyanceDepthMask");
         private static readonly int AlphaId = Shader.PropertyToID("_DiagnosticAlpha");
-        internal const int StyleRevision = 7;
+        internal const int StyleRevision = 8;
         internal const int HiddenStylePass = 1, CompositePass = 2;
         private static readonly int HiddenStyleId = Shader.PropertyToID("_UtilitySorceryClairvoyanceHiddenStyle");
         private static readonly int ModifiedStyleId = Shader.PropertyToID("_UtilitySorceryClairvoyanceModifiedStyle");
@@ -78,10 +78,11 @@ namespace ReddeqsUtilitySorcery.Effects
                     return false;
                 }
                 var candidate = new Material(shader) { name = "Clairvoyance depth friendly" };
-                if (!candidate.HasProperty(RevisionId) || candidate.GetFloat(RevisionId) != StyleRevision && candidate.GetFloat(RevisionId) != 6)
+                float revision = candidate.HasProperty(RevisionId) ? candidate.GetFloat(RevisionId) : 0f;
+                if (revision != StyleRevision && revision != 7f && revision != 6f)
                 {
                     UnityEngine.Object.Destroy(candidate);
-                    log.LogWarning("[ClairvoyanceDepth] Stale bundle (expected style revision 6 or 7); rebuild with BuildClairvoyanceDepth.ps1 and rebuild DLL. Using previous silhouettes.");
+                    log.LogWarning("[ClairvoyanceDepth] Stale bundle (expected style revision 6, 7 or 8); rebuild with BuildClairvoyanceDepth.ps1 and rebuild DLL. Using previous silhouettes.");
                     return false;
                 }
                 friendly = candidate;
@@ -103,7 +104,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     material.SetFloat(HiddenBlurMixId, HiddenBlurMix);
                     material.SetFloat(HiddenOutlineBlurPixelsId, HiddenOutlineBlurPixels);
                 }
-                supportsModified = candidate.GetFloat(RevisionId) == StyleRevision;
+                supportsModified = revision >= 7f;
                 if (supportsModified)
                 {
                     modifiedFriendly = new Material(friendly) { name = "Clairvoyance modified friendly" };
@@ -112,7 +113,9 @@ namespace ReddeqsUtilitySorcery.Effects
                     modifiedHostile.SetFloat(ModifiedId, 1);
                     modifiedArt = new Material(friendly) { name = "Clairvoyance angular artwork" };
                     modifiedArt.SetFloat(SpecialArtId, 1);
-                    log.LogInfo("[ClairvoyanceDepth] Style revision 7 loaded; angular creature outlines available.");
+                    if (revision == StyleRevision)
+                        log.LogInfo("[ClairvoyanceDepth] Style revision 8 loaded; visible and hidden angular creature outlines available.");
+                    else log.LogWarning("[ClairvoyanceDepth] Style revision 7 loaded; hidden angular outlines remain active. Rebuild shader bundle for fragmented visible outlines.");
                 }
                 else log.LogWarning("[ClairvoyanceDepth] Style revision 6 loaded; normal outlines remain active. Rebuild shader bundle for angular creature outlines.");
             }

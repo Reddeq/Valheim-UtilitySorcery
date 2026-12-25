@@ -22,10 +22,13 @@ Clairvoyance keeps creature filtering and faction fill; revision 7 of the depth
 shader marks modified pixels in the shared point mask, then resolves angular
 hidden artwork into a separate temporary texture only when a modified creature
 is drawn. Its sharp triangular displacement has no soft blur or smooth pulse.
-Exposed geometry stays stable with a crisper edge; ordinary creatures retain
-their revision 6 flowing style. Reduced screen effects also reduce angular
-motion. An old revision 6 bundle remains functional, but only revision 7
-provides the angular effect. See [shader build](CLAIRVOYANCE_DEPTH_STAGE1.md).
+Revision 8 keeps exposed faction fill and the native model stable, but breaks
+and displaces short angular pieces of the gold visible rim into nearby empty
+pixels. This is resolved directly from the same point mask without a new pass
+or texture. Ordinary creatures retain their revision 6 flowing style. Reduced
+screen effects also reduce angular motion. Revision 6 remains functional with
+ordinary outlines; revision 7 adds hidden angular artwork and revision 8 adds
+visible fragments. See [shader build](CLAIRVOYANCE_DEPTH_STAGE1.md).
 
 
 ## Hunt knowledge and corpse presentation
