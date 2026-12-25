@@ -81,7 +81,7 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
                 new CodeInstruction(OpCodes.Ldarg_0),
                 new CodeInstruction(OpCodes.Ldarg_1),
                 new CodeInstruction(OpCodes.Ldarg_3),
-                new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(CreatureNaturalSpawning), nameof(Consider)))
+                new CodeInstruction(OpCodes.Call, typeof(CreatureNaturalSpawning).GetMethod(nameof(Consider), BindingFlags.Static | BindingFlags.NonPublic))
             });
             return code;
         }
