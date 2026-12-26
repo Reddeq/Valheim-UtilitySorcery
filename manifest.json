@@ -2,7 +2,7 @@
   "name": "Utility_Sorcery",
   "version_number": "0.16.2",
   "website_url": "https://github.com/Reddeq/Valheim-UtilitySorcery",
-  "description": "A gift from the Allfather. A world of hidden mysteries. A power waiting to be mastered.",
+  "description": "A gift from the Allfather. A custom sorcery system available from the start and tied to world exploration.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2351",
     "ValheimModding-Jotunn-2.30.2"
