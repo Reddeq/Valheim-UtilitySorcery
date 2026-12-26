@@ -31,7 +31,8 @@ namespace ReddeqsUtilitySorcery.Abilities.Shift
                 new AbilityParameterDefinition(ModifierIds.AirShift, SorceryLocalizationKeys.Modifiers.AirShiftName, SorceryLocalizationKeys.Modifiers.AirShiftDescription),
                 new AbilityParameterDefinition(ModifierIds.ActiveDefensiveShift, SorceryLocalizationKeys.Modifiers.ActiveDefensiveShiftName, SorceryLocalizationKeys.Modifiers.ActiveDefensiveShiftDescription),
                 new AbilityParameterDefinition(ModifierIds.PassiveDefensiveShift, SorceryLocalizationKeys.Modifiers.PassiveDefensiveShiftName, SorceryLocalizationKeys.Modifiers.PassiveDefensiveShiftDescription),
-                new AbilityParameterDefinition(ModifierIds.OffensiveShift, SorceryLocalizationKeys.Modifiers.OffensiveShiftName, SorceryLocalizationKeys.Modifiers.OffensiveShiftDescription));
+                new AbilityParameterDefinition(ModifierIds.OffensiveShift, SorceryLocalizationKeys.Modifiers.OffensiveShiftName, SorceryLocalizationKeys.Modifiers.OffensiveShiftDescription),
+                new AbilityParameterDefinition(ModifierIds.Acceleration, SorceryLocalizationKeys.Modifiers.AccelerationName, SorceryLocalizationKeys.Modifiers.AccelerationDescription));
         }
         public AbilityCastSettings GetCastSettings(AbilityContext context) => new AbilityCastSettings(
             (context.PreparedOffensive ? AbilityBalanceRuntime.Offensive(context.Player) : AbilityBalanceRuntime.Get(context.Player, AbilityIds.Shift)).Cost,

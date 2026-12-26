@@ -23,6 +23,8 @@
   "reddequs_modifier_impulse_description": "Увеличивает скорость и прямой урон физических снарядов оружия, а также обычного и Быстрого бросков телекинезом. Усиление расходует дополнительную Концентрацию, а при её нехватке бросок выполняется без усиления.",
   "reddequs_modifier_impulse_name": "Импульс",
   "reddequs_modifier_offensive_shift_description": "Удерживайте {0}, чтобы прицелиться во врага. Отпустите, чтобы телепортироваться за его спину и автоматически атаковать в ближнем бою с бонусом к урону.",
+  "reddequs_modifier_acceleration_name": "Ускорение",
+  "reddequs_modifier_acceleration_description": "Серия микросдвигов, позволяющих передвигаться с повышенной скоростью.",
   "reddequs_modifier_offensive_shift_name": "Атакующий сдвиг",
   "reddequs_modifier_passive_defensive_shift_description": "Резервирует часть максимальной Концентрации, чтобы автоматически избежать атаки. Требует времени на перезарядку.",
   "reddequs_modifier_passive_defensive_shift_name": "Пассивный защитный сдвиг",

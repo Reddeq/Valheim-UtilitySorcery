@@ -40,6 +40,7 @@ namespace ReddeqsUtilitySorcery
         private SuspensionService suspension;
         private ShiftEffectsSystem shiftEffects;
         private DefensiveShiftService defensiveShifts;
+        private AccelerationService acceleration;
         private OffensiveShiftBuffService offensiveBuff;
         private SorceryAwakeningService awakening;
         private OdinAwakeningEncounter odinEncounter;
@@ -104,6 +105,8 @@ namespace ReddeqsUtilitySorcery
                 awakening = new SorceryAwakeningService(progression);
                 var defenseConfig = new DefensiveShiftConfig(Config);
                 defensiveShifts = new DefensiveShiftService(defenseConfig, config, skills, awakening, progression, shiftEffects, Logger);
+                acceleration = gameObject.AddComponent<AccelerationService>();
+                acceleration.Initialize(progression, config, Logger);
                 markVisualAssets = new SorcerersMarkVisualAssets(Logger, Config, progression, effectRegistry, effectSettings);
                 markVisualAssets.Runes.Register(AbilityIds.Clairvoyance, effectRegistry.Resolve(AbilityIds.Clairvoyance).RuneResource);
                 markVisualAssets.Runes.Register(AbilityIds.Shift, effectRegistry.Resolve(AbilityIds.Shift).RuneResource);
@@ -232,6 +235,7 @@ namespace ReddeqsUtilitySorcery
         private void Shutdown()
         {
             configReload?.Dispose();
+            if (acceleration) { acceleration.Shutdown(); Destroy(acceleration); acceleration = null; }
             if (catsEyeScreen) { catsEyeScreen.enabled = false; Destroy(catsEyeScreen); catsEyeScreen = null; }
             if (anomalyScreen) { anomalyScreen.enabled=false; Destroy(anomalyScreen); anomalyScreen=null; }
             if (anomalyManager) { anomalyManager.enabled = false; Destroy(anomalyManager); anomalyManager = null; }

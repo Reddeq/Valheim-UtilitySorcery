@@ -41,7 +41,7 @@ internal static class AbilityStatsChecks
         foreach (var ability in new[] { AbilityIds.Shift, AbilityIds.Telekinesis })
         {
             var modifiers = ability == AbilityIds.Shift
-                ? new[] { null, ModifierIds.AirShift, ModifierIds.ActiveDefensiveShift, ModifierIds.PassiveDefensiveShift, ModifierIds.OffensiveShift }
+                ? new[] { null, ModifierIds.AirShift, ModifierIds.ActiveDefensiveShift, ModifierIds.PassiveDefensiveShift, ModifierIds.OffensiveShift, ModifierIds.Acceleration }
                 : new[] { null, ModifierIds.QuickThrow, ModifierIds.Impulse, ModifierIds.Recall, ModifierIds.Suspension };
             foreach (var modifier in modifiers)
             {

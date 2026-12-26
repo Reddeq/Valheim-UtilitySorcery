@@ -118,6 +118,7 @@ internal static class Program
             System.Console.WriteLine("Passed " + checks + " checks.");
             return;
         }
+        AccelerationChecks.Run(Check);
         GamepadAbilityChecks.Run(Check);
         ConcentrationChecks.Run(Check);
         ZeroLevelProgressionChecks.Run(Check);

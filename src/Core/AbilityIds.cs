@@ -24,5 +24,6 @@ namespace ReddeqsUtilitySorcery.Core
         public const string ActiveDefensiveShift = "activeDefensiveShift";
         public const string PassiveDefensiveShift = "passiveDefensiveShift";
         public const string OffensiveShift = "offensiveShift";
+        public const string Acceleration = "acceleration";
     }
 }

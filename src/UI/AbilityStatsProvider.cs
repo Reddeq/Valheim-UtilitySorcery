@@ -122,6 +122,11 @@ namespace ReddeqsUtilitySorcery.UI
                 }
                 else if (modifier == ModifierIds.AirShift)
                     Add(K.StatsVerticalShiftHeight, values.VerticalHeight, AbilityStatUnit.Metres);
+                else if (modifier == ModifierIds.Acceleration)
+                {
+                    Add(K.StatsSpeedBonus, values.VelocityBonusPercent, AbilityStatUnit.PercentBonus);
+                    Add(K.StatsDrain, values.Drain, AbilityStatUnit.ConcentrationPerSecond);
+                }
                 else if (modifier == ModifierIds.ActiveDefensiveShift && defense != null)
                 {
                     Add(K.StatsCost, values.Cost, AbilityStatUnit.Concentration);

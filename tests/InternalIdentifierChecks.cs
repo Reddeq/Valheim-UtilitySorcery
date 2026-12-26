@@ -91,8 +91,8 @@ internal static class InternalIdentifierChecks
         if (root == null) throw new InvalidOperationException("Repository root not found for identifier audit.");
         var shiftSource = File.ReadAllText(Path.Combine(root.FullName, "src", "Abilities", "Shift", "ShiftAbility.cs"));
         check(Regex.Matches(shiftSource, @"new AbilityParameterDefinition\(ModifierIds\.(\w+)").Select(m => m.Groups[1].Value)
-            .SequenceEqual(new[] { "AirShift", "ActiveDefensiveShift", "PassiveDefensiveShift", "OffensiveShift" }),
-            "actual Shift source registers exactly the four canonical modifier constants");
+            .SequenceEqual(new[] { "AirShift", "ActiveDefensiveShift", "PassiveDefensiveShift", "OffensiveShift", "Acceleration" }),
+            "actual Shift source registers exactly the five canonical modifier constants");
         var sources = Directory.GetFiles(Path.Combine(root.FullName, "src"), "*.cs", SearchOption.AllDirectories);
         var registrations = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var file in sources)

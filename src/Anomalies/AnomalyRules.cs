@@ -75,6 +75,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private static readonly (string Ability, string Modifier)[] Modifiers = {
             (AbilityIds.Shift, ModifierIds.AirShift), (AbilityIds.Shift, ModifierIds.ActiveDefensiveShift),
             (AbilityIds.Shift, ModifierIds.PassiveDefensiveShift), (AbilityIds.Shift, ModifierIds.OffensiveShift),
+            (AbilityIds.Shift, ModifierIds.Acceleration),
             (AbilityIds.Telekinesis, ModifierIds.Impulse), (AbilityIds.Telekinesis, ModifierIds.Recall),
             (AbilityIds.Telekinesis, ModifierIds.QuickThrow), (AbilityIds.Telekinesis, ModifierIds.Suspension),
             (AbilityIds.Telekinesis, ModifierIds.Push), (AbilityIds.Telekinesis, ModifierIds.Pull),

@@ -18,7 +18,7 @@ namespace ReddeqsUtilitySorcery.Abilities
         internal const float AfterimageFadeDuration = 2f;
         internal static bool Supports(string ability, string modifier) => ability == AbilityIds.Shift
             ? modifier == null || modifier == ModifierIds.AirShift || modifier == ModifierIds.ActiveDefensiveShift
-                || modifier == ModifierIds.PassiveDefensiveShift || modifier == ModifierIds.OffensiveShift
+                || modifier == ModifierIds.PassiveDefensiveShift || modifier == ModifierIds.OffensiveShift || modifier == ModifierIds.Acceleration
             : ability == AbilityIds.Telekinesis && (modifier == null || modifier == ModifierIds.Recall || modifier == ModifierIds.Impulse
                 || modifier == ModifierIds.QuickThrow || modifier == ModifierIds.Suspension
                 || modifier == ModifierIds.Push || modifier == ModifierIds.Pull)
@@ -42,6 +42,7 @@ namespace ReddeqsUtilitySorcery.Abilities
                     case ModifierIds.ActiveDefensiveShift: result.BaseCost = 6; result.AdditionalInvulnerability = 0.10f; break;
                     case ModifierIds.OffensiveShift: result.BaseCost = 4; result.DamageBonusPercent = 20; break;
                     case ModifierIds.AirShift: result.VerticalHeight = 6; break;
+                    case ModifierIds.Acceleration: result.BaseDrain = 2f; result.VelocityBonusPercent = 50f; break;
                     default: throw new ArgumentException("Unknown Shift modifier.", nameof(modifier));
                 }
             }

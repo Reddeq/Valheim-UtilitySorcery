@@ -16,7 +16,8 @@ namespace ReddeqsUtilitySorcery.Effects
         private const float MinStep = 0.12f;
         private const float PeakOpacity = 0.22f;
         private const int MaxEchoes = 6;
-        private static readonly Color Tint = new Color(.76f, .80f, .96f);
+        private Color tint = new Color(.76f, .80f, .96f);
+        private float spawnInterval = SpawnInterval;
 
         private sealed class Echo
         {
@@ -34,6 +35,14 @@ namespace ReddeqsUtilitySorcery.Effects
 
         internal static SpectralShiftTrail Create()
             => new GameObject("Shift spectral trail").AddComponent<SpectralShiftTrail>();
+
+        internal static SpectralShiftTrail Create(Color tint, float interval)
+        {
+            var trail = Create();
+            trail.tint = tint;
+            trail.spawnInterval = interval;
+            return trail;
+        }
 
         internal void Begin(Player owner)
         {
@@ -61,7 +70,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 if (echo.material) echo.material.SetFloat("_Opacity", PeakOpacity * Mathf.Clamp01(1f - age / Lifetime));
             }
             if (!active || !player || now < nextSpawn) return;
-            nextSpawn = now + SpawnInterval;
+            nextSpawn = now + spawnInterval;
             var position = player.transform.position;
             if ((position - lastPosition).sqrMagnitude < MinStep * MinStep) return;
             lastPosition = position;
@@ -72,7 +81,7 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             var shader = SurfaceGlowSystem.Current?.RimShader;
             if (!shader) return;
-            var material = new Material(shader) { color = Tint };
+            var material = new Material(shader) { color = tint };
             material.SetFloat("_Intensity", 1f);
             material.SetFloat("_Pulse", 0f);
             material.SetFloat("_Opacity", PeakOpacity);

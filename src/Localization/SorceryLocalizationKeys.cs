@@ -52,6 +52,8 @@ namespace ReddeqsUtilitySorcery.Localization
             public const string AirShiftName = "$reddequs_modifier_air_shift_name";
             public const string OffensiveShiftDescription = "$reddequs_modifier_offensive_shift_description";
             public const string OffensiveShiftName = "$reddequs_modifier_offensive_shift_name";
+            public const string AccelerationName = "$reddequs_modifier_acceleration_name";
+            public const string AccelerationDescription = "$reddequs_modifier_acceleration_description";
             public const string PassiveDefensiveShiftDescription = "$reddequs_modifier_passive_defensive_shift_description";
             public const string PassiveDefensiveShiftName = "$reddequs_modifier_passive_defensive_shift_name";
         }
