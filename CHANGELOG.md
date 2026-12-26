@@ -1,13 +1,14 @@
 # Changelog / Изменения
 
-## 0.16.1 — Mark Card & Documentation
+## 0.16.1 — Mark Card & Input Settings
 
-- Simplified the Sorcerer’s Mark card by removing the awakened status and Rested/Resting regeneration rows, without changing regeneration mechanics.
-- Added live local key rebinding for ability use and switching in the Mark card. Assign a keyboard shortcut or the middle/side mouse buttons (Mouse 3–5). Press Esc to cancel; conflicting keys are rejected.
-- Added animated demonstrations of Telekinesis Push and Pull to the README.
-- Added compact Discord and Boosty links at the top of the README.
+- Simplified the Sorcerer's Mark card: removed the awakened/permanent Mark message and the Rested and Resting regeneration rows. Base regeneration, available capacity, upgrades, and actual regeneration mechanics are unchanged.
+- Added two editable controls directly to the Mark card in Sorcery Trance: use ability and switch ability. Click the current binding and press the desired key or shortcut. Changes take effect immediately and are saved in the client-local mod configuration; no restart is needed.
+- Both controls support the middle and side mouse buttons (Mouse 3–5), including modifier combinations and press-and-hold abilities. Left and right mouse buttons remain reserved for Trance navigation. Esc cancels rebinding, and using the same physical key for both actions is rejected.
+- Ability descriptions and the awakening tutorial now show the configured ability binding, including readable mouse button names in English and Russian. Added regression checks for the Mark card, key capture, conflicts, and mouse button mapping.
+- Added animated demonstrations of Telekinesis Push and Pull to the README, plus compact Discord and Boosty links.
 
-**Multiplayer:** Update the server and all clients together (patch-version compatibility). No gameplay or network format changes.
+**Multiplayer:** Update the server and all clients together (patch-version compatibility). Input preferences are client-local; no gameplay mechanics or network formats changed.
 
 ## 0.16.0 — Cat's Eye
 
