@@ -1,5 +1,12 @@
 # Changelog / Изменения
 
+## 0.16.3 — Trance UI & Branding
+
+- Improved trance responsiveness, one-click ability slot fan, and consistent button and rune sounds.
+- Updated the mod icon and short description.
+
+**Multiplayer:** Update the server and all clients together (patch-version compatibility). No network formats changed.
+
 ## 0.16.2 — Trance Lightning
 
 - Added atmospheric lightning in the trance mist, colored by learned abilities.
