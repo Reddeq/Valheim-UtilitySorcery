@@ -18,7 +18,7 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
     // just the standard removal puff at DestroyNow with a bounded cosmetic receipt.
     internal sealed class CreatureCorpsePresentation : MonoBehaviour
     {
-        private const string CorpseFlags = "reddeq.utilitysorcery.zdo.creature_modifiers.corpse_flags.v1";
+        private const string CorpseFlags = SorceryZdoKeys.CreatureModifiers.CorpseFlags;
         internal const string Rpc = "reddeq.utilitysorcery.creature_modifiers.corpse_effect.v1";
         internal const float WhisperSeconds = 1.8f;
         private const string Whisper = "creature_corpse_whisper";

@@ -162,7 +162,7 @@ namespace ReddeqsUtilitySorcery
                     bearDebug = gameObject.AddComponent<RunicBearDebug>();
                     bearDebug.Initialize(config, runicBear);
                 }
-                creatureModifiers = new CreatureModifierSystem(Logger, shiftEffects);
+                creatureModifiers = new CreatureModifierSystem(Logger, shiftEffects, effectRegistry);
                 creatureKnowledge = gameObject.AddComponent<CreatureKnowledgeNetwork>();
                 creatureKnowledge.Initialize(progression, Logger);
                 creatureCorpse = gameObject.AddComponent<CreatureCorpsePresentation>();

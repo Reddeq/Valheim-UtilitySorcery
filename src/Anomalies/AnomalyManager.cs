@@ -26,12 +26,14 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private Vector3 position;
         private bool confirmed, announced, claiming;
         private float nextSample, nextClaim, claimUntil, spawnDeadline, suppressTravelUntil, flashAt;
-        private int learned;
+        private int learned, completedStage;
         private AnomalyDetectorMode detectorMode;
         private float pulsePhase;
         private AudioSource detectorSound;
         private TuningValue<float> detectorVolume;
-        private bool dirty = true;
+        private bool dirty = true, hasPendingHunts;
+        private float nextHunt;
+        private int huntRotation;
         private SorceryParticles particles;
         private HiddenAnomaly visual;
         private AnomalyRiftVisual spatialVisual;
@@ -194,12 +196,20 @@ namespace ReddeqsUtilitySorcery.Anomalies
             {
                 var snapshot = persistence.Snapshot(player);
                 learned = AnomalyRegistry.Learned(snapshot);
+                completedStage = AnomalyConfig.ProgressionStage(snapshot?.anomaliesCompleted ?? 0L);
+                hasPendingHunts = snapshot?.pendingAnomalyHunts?.Count > 0;
                 detectorMode = AnomalyDetector.Mode(snapshot?.anomalyDetectorMode ?? 0);
                 if (!AnomalyDetector.Audio(detectorMode) && detectorSound) detectorSound.Stop();
                 dirty = false;
                 choices?.Refresh(player,snapshot);
             }
-            choices?.Tick(player,world,absorption?.ChoiceReady != false);
+            if (hasPendingHunts && Time.realtimeSinceStartup >= nextHunt && !player.IsTeleporting()
+                && !player.InCutscene() && !OdinAwakeningEncounter.IsEncounterActive)
+            {
+                nextHunt = Time.realtimeSinceStartup + 4f;
+                AnomalyHunt.SpawnPending(player, persistence, world, log, unchecked(huntRotation++));
+            }
+            choices?.Tick(player,world,absorption?.ChoiceVisible != false,absorption?.ChoiceReady != false);
             bool eligible = persistence.IsAwakened(player) && choices?.HasOffer != true && AnomalyRegistry.SupportsAny(learned)
                 && !OdinAwakeningEncounter.IsEncounterActive;
             bool sight = eligible && (learned & AnomalyRegistry.Clairvoyance)!=0
@@ -214,7 +224,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 nextSample = now + 1f;
                 network.Heartbeat(player, learned, now >= suppressTravelUntil && !player.IsTeleporting()
                     && !player.InCutscene() && Input.SorceryInput.AllowsGameplayInput
-                    && absorption?.Running != true && pendingReward==null, sight, eligible, ticket ?? pendingReward ?? "", confirmed);
+                    && absorption?.Running != true && pendingReward==null, sight, eligible, ticket ?? pendingReward ?? "", confirmed, completedStage);
             }
             if (ticket == null) return;
             if(kind==AnomalyKind.Spatial && spatialSync.Expired(now))
@@ -476,15 +486,19 @@ namespace ReddeqsUtilitySorcery.Anomalies
             // closure receipt and unlearned options are saved together before
             // the hunt, explosion or any interaction becomes visible.
             AnomalyRewardChoices.FindPlacement(owner,huntPoint,out var center,out var right);
+            if (WorldGenerator.instance == null) return;
+            var biome = WorldGenerator.instance.GetBiome(huntPoint);
             bool granted = persistence.Update(owner,data =>
-                AnomalyRewardService.Close(data,id,seed,world,center,right));
+                AnomalyRewardService.Close(data,id,seed,world,center,right)
+                && AnomalyHuntRules.Enqueue(data,id,world,huntPoint,biome));
             if (granted)
             {
                 var point = ticket==id?position:pendingPoint;bool spatial=pendingSpatial;
                 if(ticket==id)Reset();
                 ClearPendingReward();
                 choices?.Refresh(owner,persistence.Snapshot(owner));
-                AnomalyHunt.SpawnBatch(owner, huntPoint, seed, log);
+                AnomalyHunt.SpawnPending(owner, persistence, world, log, preferredReceipt: id);
+                nextHunt = Time.realtimeSinceStartup + 4f;
                 network.AcknowledgeReward(owner,id);
                 // Reveal the private options as the rift bursts. The study
                 // effect and reward notification belong only to the selection.

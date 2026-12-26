@@ -4,6 +4,7 @@ using System.Reflection;
 using BepInEx.Logging;
 using HarmonyLib;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.Progression;
 using ReddeqsUtilitySorcery.CreatureModifiers;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -12,17 +13,61 @@ namespace ReddeqsUtilitySorcery.Anomalies
 {
     internal static class AnomalyHuntRules
     {
-        internal const int MaximumAttempts = 192, MaximumCreatures = 8;
-        internal const float MinRadius = 40f, MaxRadius = 100f, Separation = 12f;
-        internal static int Budget(Heightmap.Biome biome) => 3 * CreatureKnowledgeRules.BiomeReward((int)biome);
+        // Nine same-biome creatures fill the budget. A bounded larger cap
+        // allows for lower-value adjacent biomes without an unlimited swarm.
+        internal const int MaximumAttempts = 576, MaximumCreatures = 18;
+        internal const int BudgetUnits = 9;
+        internal const float MinRadius = 40f, MaxRadius = 120f, RetryRadius = 160f, Separation = 20f;
+        internal static int Budget(Heightmap.Biome biome) => BudgetUnits * CreatureKnowledgeRules.BiomeReward((int)biome);
+        internal static Vector3 Center(AnomalyHuntState hunt) => new Vector3(hunt.x, hunt.y, hunt.z);
+        // Finish the original site while the hunter remains nearby. If that
+        // area is left behind/unloaded, carry the *unspent* budget forward
+        // into the hunter's next loaded region in the same world.
+        internal static Vector3 SearchCenter(AnomalyHuntState hunt, Vector3 player) =>
+            CreatureModifierRules.PlanarDistance(Center(hunt), player) <= 150f ? Center(hunt) : player;
+        internal static Vector3 Position(HuntSpawnPoint point) => new Vector3(point.x, point.y, point.z);
+        internal static bool ValidPending(AnomalyHuntState hunt) =>
+            hunt != null && CreatureKnowledgeRules.ValidReceipt(hunt.receipt)
+            && CreatureModifierRules.Finite(Center(hunt)) && hunt.budget > 0 && hunt.budget <= 1024
+            && hunt.remaining > 0 && hunt.remaining <= hunt.budget && hunt.spawned != null
+            && hunt.spawned.Count <= hunt.budget - hunt.remaining
+            && hunt.spawned.TrueForAll(point => point != null && CreatureModifierRules.Finite(Position(point)));
+
+        internal static bool Enqueue(PlayerSorceryData data, string receipt, long world, Vector3 center, Heightmap.Biome biome)
+        {
+            var hunt = new AnomalyHuntState { receipt = receipt, world = world, x = center.x, y = center.y, z = center.z,
+                budget = Budget(biome), remaining = Budget(biome), biome = (int)biome };
+            if (!ValidPending(hunt)) return false;
+            data.pendingAnomalyHunts ??= new List<AnomalyHuntState>();
+            if (data.pendingAnomalyHunts.Exists(value => value.receipt == receipt)) return false;
+            data.pendingAnomalyHunts.Add(hunt);
+            return true;
+        }
+
+        // Debit only after a fully instantiated, tagged creature is verified.
+        // Match the exact prior balance so a stale attempt cannot overspend.
+        internal static bool RecordSpawn(PlayerSorceryData data, string receipt, int expected, int amount, Vector3 point)
+        {
+            var hunt = data?.pendingAnomalyHunts?.Find(value => value.receipt == receipt);
+            if (!ValidPending(hunt) || hunt.remaining != expected || !Fits(expected, amount)
+                || !CreatureModifierRules.Finite(point)) return false;
+            hunt.remaining -= amount;
+            if (hunt.remaining == 0)
+            {
+                data.pendingAnomalyHunts.Remove(hunt);
+                if (data.pendingAnomalyHunts.Count == 0) data.pendingAnomalyHunts = null;
+            }
+            else hunt.spawned.Add(new HuntSpawnPoint { x = point.x, y = point.y, z = point.z });
+            return true;
+        }
         internal static bool Fits(int remaining, int amount) => CreatureKnowledgeRules.ValidAmount(amount) && amount <= remaining;
         internal static bool AllowedFaction(Character.Faction faction) => faction != Character.Faction.Players
             && faction != Character.Faction.PlayerSpawned && faction != Character.Faction.TrainingDummy
             && faction != Character.Faction.Boss && faction != Character.Faction.Dverger;
-        internal static bool WithinRing(Vector3 center, Vector3 point)
+        internal static bool WithinRing(Vector3 center, Vector3 point, float maximum = MaxRadius)
         {
             float distance = CreatureModifierRules.PlanarDistance(center, point);
-            return CreatureModifierRules.Finite(point) && distance >= MinRadius && distance <= MaxRadius;
+            return CreatureModifierRules.Finite(point) && distance >= MinRadius && distance <= maximum;
         }
     }
 
@@ -111,12 +156,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
             return null;
         }
 
-        private static bool SafePoint(Vector3 center, ref Vector3 point, Candidate candidate, List<Vector3> used)
+        private static bool SafePoint(Vector3 center, ref Vector3 point, Candidate candidate, List<Vector3> used, float maximum)
         {
             var zone = ZoneSystem.instance;
             if (!zone.IsZoneLoaded(point) || !Heightmap.FindHeightmap(point)
                 || !checkPoint(candidate.System, candidate.Row, ref point)
-                || !AnomalyHuntRules.WithinRing(center, point)
+                || !AnomalyHuntRules.WithinRing(center, point, maximum)
                 || Player.IsPlayerInRange(point, AnomalyHuntRules.MinRadius)
                 || EffectArea.IsPointInsideArea(point, EffectArea.Type.PlayerBase, 8f)
                 || EffectArea.IsPointInsideArea(point, EffectArea.Type.NoMonsters, 8f)
@@ -126,11 +171,13 @@ namespace ReddeqsUtilitySorcery.Anomalies
             // Do not spawn on top of existing creatures even if the native
             // natural table allows it. Avoid overlap with this batch as well.
             foreach (var creature in Character.GetAllCharacters())
-                if (creature && !creature.IsDead() && Vector3.Distance(creature.transform.position, point) < 5f) return false;
+                if (creature && !creature.IsDead()
+                    && CreatureModifierRules.PlanarDistance(creature.transform.position, point) <
+                    (CreatureModifierRules.IsModified(CreatureModifierSystem.Flags(creature)) ? AnomalyHuntRules.Separation : 5f)) return false;
             return true;
         }
 
-        private static bool Spawn(Candidate candidate, Vector3 point, int amount, ManualLogSource log)
+        private static bool Spawn(Candidate candidate, Vector3 point, int amount, Func<bool> commit, ManualLogSource log)
         {
             var row = candidate.Row;
             GameObject created = null;
@@ -161,10 +208,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 // A hunt is not a raid or a forced aggro command. In particular
                 // its night-spawned creatures should not disappear at sunrise.
                 created.GetComponent<MonsterAI>().SetDespawnInDay(false);
-                if (!CreatureModifierSystem.TrySet(creature, CreatureModifier.Shifted, true, amount)) return false;
+                if (!CreatureModifierSystem.TrySet(creature, CreatureModifierRules.Choose(UnityEngine.Random.Range(0, 2)), true, amount)) return false;
                 var zdo = view.GetZDO();
                 accepted = zdo.GetInt(SorceryZdoKeys.CreatureModifiers.Knowledge, 0) == amount
-                    && CreatureKnowledgeRules.ValidReceipt(zdo.GetString(SorceryZdoKeys.CreatureModifiers.KnowledgeReceipt, ""));
+                    && CreatureKnowledgeRules.ValidReceipt(zdo.GetString(SorceryZdoKeys.CreatureModifiers.KnowledgeReceipt, ""))
+                    && commit();
                 return accepted;
             }
             catch (Exception error)
@@ -185,46 +233,71 @@ namespace ReddeqsUtilitySorcery.Anomalies
             }
         }
 
-        internal static void SpawnBatch(Player player, Vector3 center, int seed, ManualLogSource log)
+        internal static void SpawnPending(Player player, SorceryPersistence persistence, long world, ManualLogSource log, int rotation = 0, string preferredReceipt = null)
         {
             try
             {
-                if (!PlayerAuthority.IsLocalOwner(player) || !CreatureModifierRules.Finite(center)
-                    || CreatureModifierRules.PlanarDistance(player.transform.position, center) > 35f
-                    || !ZoneSystem.instance || !ZNetScene.instance || WorldGenerator.instance == null
-                    || !EnvMan.instance || SpawnSystem.m_nospawn || !CreatureKnowledgeRewards.Ready || !BindNative())
-                { log.LogWarning("[AnomalyHunt] No ready local spawn context for the accepted closure."); return; }
-
+                if (!PlayerAuthority.IsLocalOwner(player) || !ZoneSystem.instance || !ZNetScene.instance
+                    || WorldGenerator.instance == null || !EnvMan.instance || SpawnSystem.m_nospawn
+                    || !CreatureKnowledgeRewards.Ready || !BindNative()) return;
+                var pending = persistence.Snapshot(player)?.pendingAnomalyHunts;
+                if (pending == null) return;
+                var available = pending.FindAll(value => AnomalyHuntRules.ValidPending(value) && value.world == world);
+                if (available.Count == 0) return;
+                var hunt = preferredReceipt != null ? available.Find(value => value.receipt == preferredReceipt)
+                    : available[(int)((uint)rotation % (uint)available.Count)];
+                if (hunt == null) return;
+                var center = AnomalyHuntRules.SearchCenter(hunt, player.transform.position);
                 var generator = WorldGenerator.instance;
                 var biome = generator.GetBiome(center);
-                int budget = AnomalyHuntRules.Budget(biome), remaining = budget;
+                int budget = hunt.budget, remaining = hunt.remaining, before = remaining;
                 var rows = Candidates(center);
+                // Previous waves may have died or wandered away. Reserve only
+                // current batch points and keep live anomalous mobs separated;
+                // permanently reserving a dead creature's position would starve retries.
                 var used = new List<Vector3>();
-                var random = new System.Random(seed ^ 0x215A997);
+                var random = new System.Random(Guid.NewGuid().GetHashCode());
+                int spawnedNow = 0;
+                // Immediate closure gets a larger bounded pass; following
+                // retry ticks round-robin jobs with much lower per-tick work.
+                int attempts = preferredReceipt != null ? AnomalyHuntRules.MaximumAttempts : 96;
+                int spawnLimit = preferredReceipt != null ? AnomalyHuntRules.MaximumCreatures : 4;
                 // First prefer the anomaly biome, then allow valid adjacent
                 // biomes if a border/terrain prevents filling the budget.
                 for (int attempt = 0; rows.Count > 0 && remaining > 0
-                    && attempt < AnomalyHuntRules.MaximumAttempts && used.Count < AnomalyHuntRules.MaximumCreatures; attempt++)
+                    && attempt < attempts && spawnedNow < spawnLimit; attempt++)
                 {
                     double angle = random.NextDouble() * Math.PI * 2;
-                    float radius = Mathf.Lerp(AnomalyHuntRules.MinRadius, AnomalyHuntRules.MaxRadius, (float)random.NextDouble());
+                    float maximum = attempt < attempts / 2
+                        ? AnomalyHuntRules.MaxRadius : AnomalyHuntRules.RetryRadius;
+                    float radius = Mathf.Lerp(AnomalyHuntRules.MinRadius, maximum, (float)random.NextDouble());
                     var point = center + new Vector3((float)Math.Cos(angle) * radius, 0, (float)Math.Sin(angle) * radius);
                     point.y = generator.GetHeight(point.x, point.z);
                     if (!CreatureModifierRules.Finite(point)) continue;
                     var pointBiome = generator.GetBiome(point);
-                    if (attempt < AnomalyHuntRules.MaximumAttempts / 2 && pointBiome != biome) continue;
-                    int amount = CreatureKnowledgeRules.BiomeReward((int)pointBiome);
+                    if (attempt < attempts / 2 && pointBiome != biome) continue;
+                    int nativeAmount = CreatureKnowledgeRules.BiomeReward((int)pointBiome);
+                    // In the preferred biome use normal amounts. If a mixed
+                    // biome leaves less than a full award, the final creature
+                    // can carry precisely that remainder rather than lose it.
+                    int amount = attempt < attempts / 2
+                        ? nativeAmount : Math.Min(nativeAmount, remaining);
                     if (!AnomalyHuntRules.Fits(remaining, amount)) continue;
                     var chosen = Choose(rows, pointBiome, random);
-                    if (chosen == null || !SafePoint(center, ref point, chosen, used)) continue;
+                    if (chosen == null || !SafePoint(center, ref point, chosen, used, maximum)) continue;
                     if (generator.GetBiome(point) != pointBiome) continue;
-                    if (!Spawn(chosen, point, amount, log)) continue;
+                    int expected = remaining;
+                    var committedPoint = point;
+                    if (!Spawn(chosen, point, amount, () => persistence.Update(player, data =>
+                        AnomalyHuntRules.RecordSpawn(data, hunt.receipt, expected, amount, committedPoint)), log)) continue;
                     remaining -= amount;
                     used.Add(point);
+                    spawnedNow++;
                 }
-                log.LogInfo("[AnomalyHunt] " + biome + ": spawned " + used.Count + " creatures, "
-                    + (budget - remaining) + "/" + budget + " knowledge budget"
-                    + (remaining > 0 ? "; no further safe eligible spawn within bounded search" : ""));
+                if (remaining != before)
+                    log.LogInfo("[AnomalyHunt] " + biome + ": spawned " + spawnedNow + " creatures, "
+                        + (budget - remaining) + "/" + budget + " knowledge budget"
+                        + (remaining > 0 ? "; remaining budget saved for retry" : ""));
             }
             catch (Exception error) { log.LogWarning("[AnomalyHunt] Batch interrupted: " + error); }
         }

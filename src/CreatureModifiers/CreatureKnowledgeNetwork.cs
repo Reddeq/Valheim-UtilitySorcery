@@ -92,7 +92,7 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
         private void Accept(long sender, ZDOID creature, ZDOID player, string receipt, int amount)
         {
             if (!CreatureKnowledgeRules.ValidGrant(amount, receipt) || grants.ContainsKey(receipt)
-                || grants.Count >= MaximumPending || player == ZDOID.None || player == creature) return;
+                || grants.Count >= MaximumPending || player == creature) return;
             var source = ZDOMan.instance.GetZDO(creature);
             // Validate native owner AND the ZDO's frozen reward, never trust an
             // arbitrary reward amount, flag, or receipt in a client packet.
@@ -104,6 +104,11 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
                 Warn(new InvalidOperationException("Creature death claim did not match the replicated reward."));
                 return;
             }
+            // None is the owner-reported native mob kill sentinel. The source
+            // has already been validated; choose a living, awakened recipient
+            // on the server, not from arbitrary local client candidates.
+            if (player == ZDOID.None) player = NearestAwakened(source.GetPosition());
+            if (player == ZDOID.None) return;
             var recipient = ZDOMan.instance.GetZDO(player);
             long peer = Recipient(player);
             if (recipient == null || peer == 0 || recipient.GetOwner() != peer
@@ -113,6 +118,30 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
                 Expires = Time.realtimeSinceStartup + ReceiptLifetime };
             grants.Add(receipt, grant);
             SendGrant(receipt, grant, Time.realtimeSinceStartup);
+        }
+
+        private ZDOID NearestAwakened(Vector3 origin)
+        {
+            if (!CreatureModifierRules.Finite(origin)) return ZDOID.None;
+            ZDOID best = ZDOID.None;
+            float bestDistance = float.PositiveInfinity;
+            void Consider(ZDOID id, long peer, bool awakened)
+            {
+                if (!awakened || id == ZDOID.None) return;
+                var zdo = ZDOMan.instance.GetZDO(id);
+                if (zdo == null || zdo.GetOwner() != peer || zdo.GetBool(ZDOVars.s_dead, false)) return;
+                float distance = (zdo.GetPosition() - origin).sqrMagnitude;
+                if (!CreatureKnowledgeRules.PreferRecipient(distance, bestDistance)) return;
+                best = id; bestDistance = distance;
+            }
+            var local = Player.m_localPlayer;
+            if (PlayerAuthority.IsLocalOwner(local))
+                Consider(local.GetZDOID(), ZNet.GetUID(), persistence.IsAwakened(local));
+            foreach (var peer in ZNet.instance.GetPeers())
+                if (peer.IsReady())
+                    Consider(peer.m_characterID, peer.m_uid, SorceryAwakeningService.IsPublishedAwakened(
+                        ZDOMan.instance.GetZDO(peer.m_characterID)));
+            return best;
         }
 
         private static long Recipient(ZDOID character)

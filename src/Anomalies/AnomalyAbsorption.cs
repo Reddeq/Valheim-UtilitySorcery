@@ -35,7 +35,14 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private bool struck, leaving, departed, choiceMode;
         internal bool Running {get;private set;}
         internal bool Spatial => spatial;
-        internal bool ChoiceReady => !Running || choiceMode && struck;
+        // Render stones beneath the first shockwave, but only allow a
+        // selection after the final spectral departure has completed.
+        internal bool ChoiceVisible => CanRevealChoice(Running,choiceMode,struck);
+        internal bool ChoiceReady => CanRevealChoice(Running,choiceMode,departed);
+        internal static bool CanRevealChoice(bool running,bool choice,bool phaseReached)
+            => !running || choice && phaseReached;
+        internal static bool ShouldBeginDeparture(bool leaving,float age)
+            => !leaving && age>=DepartureAt;
         internal bool PressureEnded => departed;
         private float RiserDuration => riser && riser.clip && volume>0f
             ? Mathf.Clamp(riser.clip.length/Mathf.Max(.01f,Mathf.Abs(riser.pitch)),.01f,ImpactAt)
@@ -176,19 +183,13 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         SorceryParticles.Emit(energy,burst,dir*particles.RandomFloat(choiceMode?1.6f:.7f,choiceMode?4.6f:2.4f),
                             Tint(new Color(1f,.92f,.68f,.9f)),particles.RandomFloat(.3f,.6f),particles.RandomFloat(.12f,.25f));
                     }
-                    if(choiceMode)
-                    {
-                        // Pressure and the ritual rift end at the explosion.
-                        // The pending choice may immediately render its runes.
-                        departed=true;echoStrength=echoSplit=0f;echoes.Hide();endAt=shockUntil;
-                    }
                 }
                 if(shockwave!=null)
                 {
                     shockwave.Tick(Mathf.Max(0f,now-waveTick),null);waveTick=now;
                     if(now>=shockUntil){shockwave.Dispose();shockwave=null;}
                 }
-                if(!choiceMode && !leaving && age>=DepartureAt)
+                if(ShouldBeginDeparture(leaving,age))
                 {
                     leaving=true;departureStarted=now;
                     impactTime=departure && departure.clip?OdinRitual.DepartureImpactTime(departure.clip.length,departure.pitch)
@@ -252,7 +253,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         // Capture the animated pose after the normal animation update.
         internal void LateTick(Player player)
         {
-            if(!choiceMode && Running && !departed && player && player==owner && !player.IsDead() && !player.IsTeleporting())
+            if(Running && !departed && player && player==owner && !player.IsDead() && !player.IsTeleporting())
             {
                 if(echoStrength>0f) echoes.Tick(player,echoStrength,echoSplit,spatial);
                 else

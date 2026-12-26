@@ -16,6 +16,14 @@ internal static class CreatureNaturalSpawnChecks
             && Enumerable.Range(0, 100).Count(CreatureNaturalSpawning.Wins) == 1
             && !CreatureNaturalSpawning.Wins(-1) && !CreatureNaturalSpawning.Wins(100),
             "natural spawn roll has exactly one winning result out of 100");
+        using (var mod = ModuleDefinition.ReadModule(typeof(CreatureModifierRules).Assembly.Location))
+        {
+            bool PicksModifier(string type, string method) => mod.Types.Single(t => t.Name == type)
+                .Methods.Single(m => m.Name == method).Body.Instructions.Any(i => i.Operand is MethodReference call
+                    && call.DeclaringType.Name == nameof(CreatureModifierRules) && call.Name == "Choose");
+            check(PicksModifier(nameof(CreatureNaturalSpawning), "Consider")
+                && PicksModifier("AnomalyHunt", "Spawn"), "both natural and hunt spawns can choose Slowing");
+        }
         using var module = ModuleDefinition.ReadModule(typeof(SpawnSystem).Assembly.Location);
         var spawn = module.Types.Single(t => t.Name == nameof(SpawnSystem)).Methods.Single(m => m.Name == "Spawn"
             && m.Parameters.Count == 3 && m.Parameters[2].ParameterType.FullName == "System.Boolean");

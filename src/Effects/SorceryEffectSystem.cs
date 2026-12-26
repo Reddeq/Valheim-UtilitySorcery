@@ -87,8 +87,10 @@ namespace ReddeqsUtilitySorcery.Effects
         }
         internal SorceryEffectConfig EffectConfig => config;
         internal AbilityEffectDefinition RecallPalette => registry?.Resolve(AbilityIds.Telekinesis);
-        internal float RemoteShoulderVolume=>config==null?0f:config.Volume.Value*config.HoldVolume.Value;
-        internal AudioSource CreateRemoteShoulderAudio(GameObject root)
+        internal float TelekinesisHoldVolume => config == null ? 0f : config.Volume.Value * config.HoldVolume.Value;
+        internal float RemoteShoulderVolume => TelekinesisHoldVolume;
+        internal AudioSource CreateRemoteShoulderAudio(GameObject root) => CreateSpatialTelekinesisHoldAudio(root);
+        internal AudioSource CreateSpatialTelekinesisHoldAudio(GameObject root)
         {
             try
             {
@@ -102,7 +104,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 voice.bypassReverbZones=true;voice.reverbZoneMix=0f;
                 voice.clip=clip;voice.Play();return voice;
             }
-            catch(Exception error){log?.LogWarning("Remote Quick Throw hold SFX: "+error.Message);return null;}
+            catch(Exception error){log?.LogWarning("Spatial Telekinesis hold SFX: "+error.Message);return null;}
         }
         internal TelekinesisVFXController CreateShoulderEffect(Player player,Rigidbody body)
         {

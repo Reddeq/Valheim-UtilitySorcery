@@ -69,6 +69,13 @@ namespace ReddeqsUtilitySorcery.Progression
             if (data.pendingAnomalyOffer != null
                 && !Anomalies.AnomalyRewardService.ValidOffer(data.pendingAnomalyOffer, data.lastAnomalyReceipt))
                 throw new FormatException("Invalid anomaly reward choice.");
+            if (data.pendingAnomalyHunts != null)
+            {
+                var huntIds = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var hunt in data.pendingAnomalyHunts)
+                    if (!Anomalies.AnomalyHuntRules.ValidPending(hunt) || !huntIds.Add(hunt.receipt))
+                        throw new FormatException("Invalid pending anomaly hunt.");
+            }
             if (data.creatureKnowledgeReceipts != null)
             {
                 if (data.creatureKnowledgeReceipts.Count > CreatureKnowledgeRules.ReceiptHistory)

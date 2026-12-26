@@ -57,6 +57,9 @@ namespace ReddeqsUtilitySorcery.Core
             public const string KnowledgeClaimed = "reddeq.utilitysorcery.zdo.creature_modifiers.knowledge_claimed.v1";
             public const string LastPlayerHit = "reddeq.utilitysorcery.zdo.creature_modifiers.last_player_hit.v1";
             public const string LastPlayerHitTime = "reddeq.utilitysorcery.zdo.creature_modifiers.last_player_hit_time.v1";
+            public const string SlowTime = "reddeq.utilitysorcery.zdo.creature_modifiers.slow_time.v1";
+            public const string SlowTarget = "reddeq.utilitysorcery.zdo.creature_modifiers.slow_target.v1";
+            public const string CorpseFlags = "reddeq.utilitysorcery.zdo.creature_modifiers.corpse_flags.v1";
             public const string ShiftTime = "reddeq.utilitysorcery.zdo.creature_modifiers.shift_time.v1";
             public const string ShiftOrigin = "reddeq.utilitysorcery.zdo.creature_modifiers.shift_origin.v1";
             public const string ShiftDestination = "reddeq.utilitysorcery.zdo.creature_modifiers.shift_destination.v1";

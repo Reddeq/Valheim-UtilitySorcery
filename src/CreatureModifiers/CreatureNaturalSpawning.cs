@@ -105,7 +105,7 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
                     || CreatureModifierRules.IsModified(CreatureModifierSystem.Flags(creature))) return;
                 // Same frozen biome/receipt, HUD, corpse effect and reward as
                 // a creature created by the anomaly hunt. No extra spawn.
-                CreatureModifierSystem.TrySet(creature, CreatureModifier.Shifted, true);
+                CreatureModifierSystem.TrySet(creature, CreatureModifierRules.Choose(random.Next(2)), true);
             }
             catch (Exception error)
             {

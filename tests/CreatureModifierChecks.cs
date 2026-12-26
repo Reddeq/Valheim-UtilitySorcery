@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Mono.Cecil;
+using HarmonyLib;
 using ReddeqsUtilitySorcery.Effects;
 using ReddeqsUtilitySorcery.Core;
 using UnityEngine;
@@ -20,6 +21,83 @@ internal static class CreatureModifierChecks
         check(CreatureModifierRules.IsModified(flags) && CreatureModifierRules.PrimaryAbility(flags) == AbilityIds.Shift
             && !CreatureModifierRules.IsModified(future) && CreatureModifierRules.PrimaryAbility(future) == null
             && !CreatureModifierRules.IsModified(0), "only known modifiers select special visuals and the canonical ability palette");
+        var slow = CreatureModifierRules.Set(future, CreatureModifier.Slowing, true);
+        check(CreatureModifierRules.IsModified(slow) && CreatureModifierRules.PrimaryAbility(slow) == AbilityIds.Telekinesis
+            && CreatureModifierRules.Set(slow, CreatureModifier.Slowing, false) == future,
+            "Slowing selects the Telekinesis palette and preserves other flag bits");
+        check(CreatureModifierRules.Choose(0) == CreatureModifier.Shifted && CreatureModifierRules.Choose(1) == CreatureModifier.Slowing
+            && !CreatureModifierRules.ValidSingle(CreatureModifierRules.Known),
+            "one modifier per natural or hunt roll, without doubling spawn chance");
+        long cast = 100 * TimeSpan.TicksPerSecond;
+        check(CreatureSlowRules.Factor == .25f && CreatureSlowRules.Active(cast, cast)
+            && CreatureSlowRules.Active(cast, cast + CreatureSlowRules.Duration - 1)
+            && !CreatureSlowRules.Active(cast, cast + CreatureSlowRules.Duration),
+            "75 percent slower for exactly five world-clock seconds");
+        check(!CreatureSlowRules.Active(cast, cast - 1) && CreatureSlowRules.Deadline(cast, cast + CreatureSlowRules.Duration) == 0
+            && CreatureSlowRules.Deadline(cast, cast + 2 * TimeSpan.TicksPerSecond) == cast + CreatureSlowRules.Duration,
+            "future or expired casts rejected; delayed receipt never restarts duration");
+        check(CreatureSlowRules.Ready(0, cast) && !CreatureSlowRules.Ready(cast, cast + CreatureSlowRules.Cooldown - 1)
+            && CreatureSlowRules.Ready(cast, cast + CreatureSlowRules.Cooldown) && !CreatureSlowRules.Ready(cast, cast - 1),
+            "Slowing cast cooldown persists for ten seconds through ownership changes");
+        check(CreatureSlowRules.AcceptDeadline(cast + CreatureSlowRules.Duration, cast + 2 * TimeSpan.TicksPerSecond,
+            cast + 2 * TimeSpan.TicksPerSecond) == cast + CreatureSlowRules.Duration
+            && CreatureSlowRules.AcceptDeadline(cast + CreatureSlowRules.Duration, cast + CreatureSlowRules.Duration,
+            cast + CreatureSlowRules.Duration) == cast + 2 * CreatureSlowRules.Duration,
+            "a second Slower cannot stack or refresh the first active binding");
+        using (var game = ModuleDefinition.ReadModule(typeof(Character).Assembly.Location))
+        {
+            var walk = game.Types.Single(t => t.Name == nameof(Character)).Methods.Single(m => m.Name == "UpdateWalking"
+                && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.FullName == "System.Single");
+            check(walk.Body.Instructions.Count(i => i.Operand is MethodReference call
+                && call.DeclaringType.Name == nameof(SEMan) && call.Name == nameof(SEMan.ApplyStatusEffectSpeedMods)) == 2,
+                "installed native walking method contains the two expected speed modification sites");
+        }
+        bool roots = true, forks = true, rise = true, varied = true;
+        for (int trunk = 0; trunk < CreatureSlowThreadGeometry.Trunks; trunk++)
+        {
+            var start = CreatureSlowThreadGeometry.GroundOffset(trunk);
+            start.y = -1.05f - .07f * trunk;
+            float forkAt = CreatureSlowThreadGeometry.ForkIndex(trunk) / (float)(CreatureSlowThreadGeometry.Points - 1);
+            int branch = trunk + CreatureSlowThreadGeometry.Trunks;
+            for (int frame = 0; frame < 5; frame++)
+            {
+                float age = frame * .7f;
+                var parent = CreatureSlowThreadGeometry.Point(start, trunk, forkAt, age);
+                var end = CreatureSlowThreadGeometry.Point(start, trunk, 1, age);
+                roots &= CreatureSlowThreadGeometry.Point(start, trunk, 0, age) == start;
+                forks &= (CreatureSlowThreadGeometry.Point(start, branch, 0, age) - parent).magnitude < .0001f;
+                rise &= end.y >= -.25f && end.y <= .1f && end.y > start.y + .7f
+                    && new Vector2(end.x, end.z).magnitude < .4f;
+                varied &= (CreatureSlowThreadGeometry.Point(start, branch, 1, age) - end).magnitude > .02f
+                    && CreatureSlowThreadGeometry.Width(branch) < CreatureSlowThreadGeometry.Width(trunk);
+                for (int point = 0; point < CreatureSlowThreadGeometry.Points; point++)
+                {
+                    var t = point / (float)(CreatureSlowThreadGeometry.Points - 1);
+                    foreach (var path in new[] { trunk, branch })
+                    {
+                        var q = CreatureSlowThreadGeometry.Point(start, path, t, age);
+                        rise &= CreatureModifierRules.Finite(q) && q.y >= start.y - .001f && q.y <= .1f;
+                    }
+                }
+            }
+            check(CreatureSlowThreadGeometry.BranchGrowth(trunk, forkAt - .01f) == 0f
+                && CreatureSlowThreadGeometry.BranchGrowth(trunk, 1f) == 1f,
+                "Slow root side branch starts only when its parent reaches the fork");
+        }
+        check(roots && forks, "Slow roots emerge from level-adjusted ground and branches share actual parent junctions");
+        check(rise && varied, "Curving roots reach the waist, with varied thinner offshoots and bounded coordinates");
+        check(CreatureSlowThreadGeometry.Growth(0f) == 0f && CreatureSlowThreadGeometry.Growth(.25f) > 0f
+            && CreatureSlowThreadGeometry.Growth(.55f) == 1f, "Roots visibly grow from ground over half a second");
+        check(CreatureSlowHum.Gain(0f, 5f) == 0f && CreatureSlowHum.Gain(.12f, 2f) == 1f
+            && CreatureSlowHum.Gain(3f, .11f) > .49f && CreatureSlowHum.Gain(3f, .11f) < .51f
+            && CreatureSlowHum.Gain(5f, 0f) == 0f,
+            "Slowing hold hum fades in and fades out against the actual binding deadline");
+        var speedMod = typeof(SEMan).GetMethod(nameof(SEMan.ApplyStatusEffectSpeedMods));
+        var firstSpeed = new HarmonyLib.CodeInstruction(System.Reflection.Emit.OpCodes.Callvirt, speedMod);
+        var secondSpeed = new HarmonyLib.CodeInstruction(System.Reflection.Emit.OpCodes.Callvirt, speedMod);
+        var slowCode = CreatureSlowBindingsService.Transpiler(new[] { firstSpeed, secondSpeed }).ToArray();
+        check(slowCode[0].operand is System.Reflection.MethodInfo wrapper && wrapper.Name == "WalkingSpeed"
+            && slowCode[1].Calls(speedMod), "only walking speed is scaled; turning, root motion and other modifiers remain native");
         var origin = Vector3.zero; var corner = Vector3.right * 12; var goal = new Vector3(12, 0, 20);
         check(CreatureModifierRules.RouteStep(origin, corner, goal, false, 1, true, out var direction, out var range)
             && direction == Vector3.right && range == 8f, "Shift follows the first native route segment, not a direct line to the goal");

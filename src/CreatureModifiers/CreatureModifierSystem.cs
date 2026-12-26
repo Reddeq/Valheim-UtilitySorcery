@@ -33,14 +33,17 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
         private readonly HashSet<ZDOID> seen = new HashSet<ZDOID>();
         private readonly List<ZDOID> stale = new List<ZDOID>();
         private CreatureShiftMovement movement;
+        private readonly CreatureSlowBindingsService slowing;
         private bool movementUnavailable, disposed;
         private ZNetScene scene;
         private float nextTick, nextWarning;
 
-        internal CreatureModifierSystem(ManualLogSource log, ShiftEffectsSystem effects)
+        internal CreatureModifierSystem(ManualLogSource log, ShiftEffectsSystem effects, SorceryEffectRegistry palette)
         {
             this.log = log;
             definitions.Add(CreatureModifier.Shifted, (creature, view) => new ShiftedCreature(creature, view, this, effects));
+            slowing = new CreatureSlowBindingsService(log, palette.Resolve(AbilityIds.Telekinesis));
+            definitions.Add(CreatureModifier.Slowing, (creature, view) => new SlowingCreature(creature, view, slowing));
             CreaturePathHooks.Install(this, log);
             CreatureNaturalSpawning.Install(log);
         }
@@ -91,10 +94,11 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
             nextTick = Time.time + 0.5f;
             if (scene != ZNetScene.instance || !scene || !ZNet.instance || ZDOMan.instance == null)
             {
-                Clear(); scene = ZNetScene.instance;
+                Clear(); slowing.Clear(); scene = ZNetScene.instance;
                 if (!scene || !ZNet.instance || ZDOMan.instance == null) return;
             }
             var now = ZNet.instance.GetTime().Ticks;
+            slowing.Prune(now);
             seen.Clear(); stale.Clear();
             // Scan the native character list twice per second. Only flagged
             // living creatures allocate runtime state or query AI / physics.
@@ -164,7 +168,7 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
             disposed = true;
             CreatureNaturalSpawning.Uninstall();
             try { CreaturePathHooks.Uninstall(this); } catch (Exception error) { Warn(error); }
-            Clear();
+            Clear(); slowing.Dispose();
         }
     }
 }

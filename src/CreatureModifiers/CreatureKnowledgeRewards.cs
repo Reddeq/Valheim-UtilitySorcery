@@ -128,7 +128,11 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
                 else if (!attacker && CreatureKnowledgeRules.RecentHit(
                     zdo.GetLong(SorceryZdoKeys.CreatureModifiers.LastPlayerHitTime, 0), ZNet.instance.GetTime().Ticks))
                     playerId = zdo.GetZDOID(SorceryZdoKeys.CreatureModifiers.LastPlayerHit);
-                if (playerId == ZDOID.None) return;
+                // A native mob's killing blow hands the reward to the closest
+                // awakened player, resolved by the server from world positions.
+                // Keep unattributed environmental deaths unchanged.
+                bool mobKill = attacker && !(attacker is Player);
+                if (playerId == ZDOID.None && !mobKill) return;
                 // Set before invoking RPC: native death and ownership transitions
                 // cannot send a second claim for the same individual creature.
                 zdo.Set(SorceryZdoKeys.CreatureModifiers.KnowledgeClaimed, true);

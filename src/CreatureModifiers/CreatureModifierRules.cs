@@ -6,18 +6,20 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
 {
     // Stable flags belong to the individual creature's ZDO, not its prefab.
     [Flags]
-    internal enum CreatureModifier { None = 0, Shifted = 1 }
+    internal enum CreatureModifier { None = 0, Shifted = 1, Slowing = 2 }
 
     internal static class CreatureModifierRules
     {
         internal const float ShiftRange = 8f;
         internal const float Cooldown = 10f;
         internal const float RetryInterval = 1f;
-        internal const CreatureModifier Known = CreatureModifier.Shifted;
+        internal const CreatureModifier Known = CreatureModifier.Shifted | CreatureModifier.Slowing;
+        internal static CreatureModifier Choose(int roll) => roll == 0 ? CreatureModifier.Shifted : CreatureModifier.Slowing;
         internal static bool IsModified(int flags) => (flags & (int)Known) != 0;
         // The registered ability palette is the single source of HUD colors.
         // If several modifiers are present, this explicit order is stable.
-        internal static string PrimaryAbility(int flags) => Has(flags, CreatureModifier.Shifted) ? AbilityIds.Shift : null;
+        internal static string PrimaryAbility(int flags) => Has(flags, CreatureModifier.Shifted) ? AbilityIds.Shift
+            : Has(flags, CreatureModifier.Slowing) ? AbilityIds.Telekinesis : null;
         internal static bool Has(int flags, CreatureModifier modifier) => (flags & (int)modifier) != 0;
         internal static bool ValidSingle(CreatureModifier modifier) => modifier != CreatureModifier.None
             && (modifier & Known) == modifier && ((int)modifier & ((int)modifier - 1)) == 0;

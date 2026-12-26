@@ -52,7 +52,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             return value.sqrMagnitude > .001f && OdinCircleSelection.Finite(value) ? value.normalized : fallback;
         }
         private static bool ClearPoint(Vector3 point)
-            => OdinCircleSelection.Finite(point) && !Physics.CheckSphere(point, .42f, Obstacles, QueryTriggerInteraction.Ignore);
+            => OdinCircleSelection.Finite(point) && !Physics.CheckSphere(point, AnomalyRewardStone.Clearance, Obstacles, QueryTriggerInteraction.Ignore);
 
         // Orient the pair across the view from the moment of capture. Try
         // alternative angles and a small rise if terrain overlaps the rift.
@@ -116,7 +116,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             return option.modifier ?? option.ability;
         }
 
-        internal void Tick(Player player, long world, bool canReveal)
+        internal void Tick(Player player, long world, bool canReveal, bool canInteract)
         {
             study.Tick(player);
             reveal = false;
@@ -172,7 +172,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         visuals[index] = new AnomalyRewardRuneVisual(parent, log, icon, Tint(option), index);
                     }
                 }
-                reveal = age >= .32f;
+                reveal = canInteract && age >= .32f;
                 int hovered = Target(player);
                 for (int index = 0; index < visuals.Length; index++)
                     visuals[index]?.Tick(SlotPosition(index), age, hovered == index, reduce.Value);
@@ -228,6 +228,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if (slot < 0) return false;
             var receipt = offer.receipt;
             var from = visuals[slot].Position;
+            int other = 1 - slot;
+            // Capture both actual floating positions BEFORE consuming the offer.
+            // A single eligible rune has no rejected apparition to disperse.
+            Vector3? rejected = eligible[other] && visuals[other]?.Visible == true ? visuals[other].Position : (Vector3?)null;
+            Color rejectedTint = rejected.HasValue ? Tint(offer.options[other]) : Color.white;
             AnomalyOfferOption option = null;
             if (!persistence.Update(player, value => AnomalyRewardService.Learn(value, receipt, slot, out option)))
                 return true; // Consume the targeted press but keep the choices on a failed write.
@@ -236,7 +241,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             // another ability, suppress receipt persistence or resurrect runes.
             try
             {
-                study.Play(player, from, Tint(option));
+                study.Play(player, from, Tint(option), rejected, rejectedTint);
                 if (MessageHud.instance)
                     player.Message(MessageHud.MessageType.Center,
                         SorceryLocalization.Format(SorceryLocalizationKeys.Messages.AnomalyDiscovery, SorceryLocalization.Translate(Name(option))));

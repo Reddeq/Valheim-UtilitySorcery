@@ -7,13 +7,10 @@ using Object = UnityEngine.Object;
 
 namespace ReddeqsUtilitySorcery.Anomalies
 {
-    // A private, depth-tested apparition: the original reward symbol is the
-    // bright solid center of a small moving assemblage of rune lines, echoes
-    // and sparks. Local geometry only, without lights, physics or networking.
+    // A private depth-tested floating rune stone, without physics or networking.
     internal sealed class AnomalyRewardRuneVisual : IDisposable
     {
-        private const int MoteCount = 6;
-        private const float GlyphSize = .74f;
+        private const float GlyphSize = .49f;
         private static readonly int ColorId = Shader.PropertyToID("_Color");
 
         private readonly Transform parent;
@@ -21,14 +18,16 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private readonly Sprite sprite;
         private readonly Color tint;
         private readonly float phase;
+        private readonly int index;
         private readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
-        private readonly MeshRenderer[] motes = new MeshRenderer[MoteCount];
         private readonly List<MeshRenderer> parts = new List<MeshRenderer>();
         private GameObject actor;
-        private Mesh glyphMesh, quadMesh, outerMesh, innerMesh;
-        private Material glyphMat, glyphCoreMat, wireMat, softMat;
-        private Texture2D softTexture;
-        private MeshRenderer glow, echoA, echoB, symbol, circleA, circleB;
+        private Mesh glyphMesh;
+        private AnomalyRewardStone stone;
+        private Material glyphMat, glyphCoreMat;
+        private MeshRenderer carved, symbol;
+        private Quaternion facingRotation;
+        private bool hasFacing;
         private bool disposed, unavailable;
         private float hoverAmount;
 
@@ -43,6 +42,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             this.tint = new Color(Mathf.Clamp01(tint.r), Mathf.Clamp01(tint.g), Mathf.Clamp01(tint.b), 1f);
             // Distinct deterministic phases make neighboring choices float
             // independently without consuming the game's random generator.
+            this.index=index;
             phase = index * 2.37f;
         }
 
@@ -77,74 +77,28 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 }
 
                 float reveal = Ease(t / .70f);
-                // Face the viewer throughout, with a slight independent rocking
-                // of the apparition and two orbit planes rather than a spinning card.
-                Vector3 facing = camera.transform.position - Position;
-                if (facing.sqrMagnitude < .0001f) facing = -camera.transform.forward;
-                var forward = facing.normalized;
-                var up = camera.transform.up;
-                if (Vector3.Cross(forward, up).sqrMagnitude < .0001f) up = camera.transform.right;
-                var rotation = Quaternion.LookRotation(forward, up);
-                actor.transform.SetPositionAndRotation(Position, rotation * Quaternion.Euler(
-                    3.2f * motion * Mathf.Sin(t * 1.07f + phase),
-                    7.5f * motion * Mathf.Sin(t * .89f + phase),
-                    2.1f * motion * Mathf.Sin(t * .61f + phase)));
-                float breathe = 1f + .025f * motion * Mathf.Sin(t * 2.1f + phase);
-                actor.transform.localScale = Vector3.one * Mathf.Max(.001f, Mathf.Lerp(.83f, 1f, reveal) * breathe);
-                // Ease selection changes rather than snapping brighter on
-                // camera jitter at the boundary between the two rune targets.
-                hoverAmount = Mathf.Lerp(hoverAmount, hovered ? 1f : 0f,
-                    1f - Mathf.Exp(-Mathf.Max(0f,Time.unscaledDeltaTime) * 11f));
-                float focus = hoverAmount;
-                Color light = Color.Lerp(tint, Color.white, .72f);
-                Color rim = Color.Lerp(tint, Color.white, .18f);
-                float shimmer = 1f + .07f * motion * Mathf.Sin(t * 4.3f + phase);
-
-                // A very small veil under the symbol, not a luminous opaque orb.
-                glow.transform.localScale = new Vector3(.94f + focus * .12f, 1.14f + focus * .10f, 1f);
-                Paint(glow, rim, reveal * (.16f + .12f * focus) * (reduced ? .72f : 1f));
-
-                // Out-of-phase, thin spectral strata give the glyph depth while
-                // the original stroke remains crisp and readable from the front.
-                float drift = motion * Mathf.Sin(t * 1.95f + phase);
-                echoA.transform.localPosition = new Vector3(-.025f + drift * .012f, .013f, -.045f);
-                echoB.transform.localPosition = new Vector3(.025f + drift * .012f, -.013f, -.023f);
-                echoA.transform.localScale = Vector3.one * (1.055f + focus * .025f);
-                echoB.transform.localScale = Vector3.one * 1.025f;
-                Paint(echoA, tint, reveal * (.23f + .15f * focus) * shimmer);
-                Paint(echoB, rim, reveal * (.31f + .17f * focus) * shimmer);
-                symbol.transform.localScale = Vector3.one * (1f + .035f * focus);
-                Paint(symbol, Color.Lerp(light, Color.white, .13f * focus),
-                    reveal * (.92f + .08f * focus));
-
-                // Two incomplete runic frames in different planes, with thin
-                // tapered lines, notches and diamond accents. They stay clear
-                // of the glyph even when their orbital tilt changes.
-                circleA.transform.localRotation = Quaternion.Euler(
-                    9f + 5f * motion * Mathf.Sin(t * .52f + phase), -17f,
-                    phase * 14f + t * 9f * motion);
-                circleB.transform.localRotation = Quaternion.Euler(
-                    -36f, 24f + 5f * motion * Mathf.Cos(t * .67f + phase),
-                    25f - phase * 11f - t * 12f * motion);
-                circleA.transform.localScale = Vector3.one * (1f + .025f * focus);
-                circleB.transform.localScale = Vector3.one * (1f + .035f * focus);
-                Paint(circleA, rim, reveal * (.61f + .25f * focus));
-                Paint(circleB, light, reveal * (.33f + .21f * focus));
-
-                for (int i = 0; i < motes.Length; i++)
-                {
-                    var mote = motes[i];
-                    bool active = !reduced || i < 3;
-                    if (mote.gameObject.activeSelf != active) mote.gameObject.SetActive(active);
-                    if (!active) continue;
-                    float a = phase + i * 2.399963f + t * (.37f + .07f * (i % 3)) * motion * (i % 2 == 0 ? 1f : -1f);
-                    float pulse = .5f + .5f * Mathf.Sin(t * (2.1f + .17f * i) + i * 1.76f + phase);
-                    float r = .45f + .13f * (i % 3) / 2f;
-                    mote.transform.localPosition = new Vector3(Mathf.Cos(a) * r,
-                        Mathf.Sin(a + .24f * i) * (r + .035f), Mathf.Sin(a * .92f + i) * .17f);
-                    mote.transform.localScale = Vector3.one * (.030f + .022f * pulse + .014f * focus);
-                    Paint(mote, Color.Lerp(rim, light, .65f), reveal * (.42f + .34f * pulse + .13f * focus));
-                }
+                // A real upright slab: yaw only toward the viewer at a
+                // limited rate, not a camera-aligned billboard. Slow tilt
+                // exposes the broken sides and back as it floats.
+                Vector3 facing = camera.transform.position - Position; facing.y=0f;
+                if(facing.sqrMagnitude<.0001f) { facing=-camera.transform.forward; facing.y=0f; }
+                if(facing.sqrMagnitude<.0001f)facing=Vector3.forward;
+                var desired=Quaternion.LookRotation(facing.normalized,Vector3.up);
+                if(!hasFacing){facingRotation=desired;hasFacing=true;}
+                else facingRotation=Quaternion.RotateTowards(facingRotation,desired,90f*Mathf.Max(0f,Time.unscaledDeltaTime));
+                actor.transform.SetPositionAndRotation(Position,facingRotation*Quaternion.Euler(
+                    4.5f*motion*Mathf.Sin(t*.83f+phase),
+                    12f*motion*Mathf.Sin(t*.66f+phase),
+                    (index%2==0?-4f:3f)+3.5f*motion*Mathf.Sin(t*.73f+phase)));
+                actor.transform.localScale=Vector3.one*Mathf.Lerp(.70f,1f,reveal);
+                hoverAmount=Mathf.Lerp(hoverAmount,hovered?1f:0f,
+                    1f-Mathf.Exp(-Mathf.Max(0f,Time.unscaledDeltaTime)*11f));
+                // One inscription, not stacked copies or orbit rings. A dark
+                // wider cut beneath the colored core suggests engraved depth.
+                Paint(carved,new Color(.035f,.038f,.04f),.88f*reveal);
+                float shimmer=1f+.035f*motion*Mathf.Sin(t*2.7f+phase);
+                Paint(symbol,Color.Lerp(tint,Color.white,.20f+.15f*hoverAmount),
+                    Mathf.Clamp01(reveal*(.86f+.14f*hoverAmount)*shimmer));
                 if (!actor.activeSelf) actor.SetActive(true);
             }
             catch (Exception error)
@@ -180,7 +134,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
             actor.SetActive(false);
             if (parent) actor.transform.SetParent(parent, false);
 
-            softTexture = CreateVeil();
+            stone=new AnomalyRewardStone(index);
+            var body=Part("Weathered rune stone",stone.Mesh,stone.Material);
+            body.receiveShadows=true;
+            body.lightProbeUsage=LightProbeUsage.BlendProbes;
             Texture symbolTexture;
             if (sprite && sprite.texture)
             {
@@ -197,24 +154,14 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 symbolTexture = Texture2D.whiteTexture;
                 log?.LogWarning("[AnomalyReward] Rune sprite missing; using neutral sigil.");
             }
-            quadMesh = CreateQuad();
-            outerMesh = CreateOuterFrame();
-            innerMesh = CreateInnerFrame();
-            softMat = CreateMaterial(native, softTexture, 3000, "US reward veil");
-            wireMat = CreateMaterial(native, Texture2D.whiteTexture, 3001, "US reward orbital rune lines");
-            glyphMat = CreateMaterial(native, symbolTexture, 3002, "US reward spectral symbol");
-            glyphCoreMat = CreateMaterial(native, symbolTexture, 3003, "US reward core symbol");
-
-            glow = Part("Veil", quadMesh, softMat);
-            glow.transform.localPosition = new Vector3(0f, 0f, -.10f);
-            circleA = Part("Notched broken outer seal", outerMesh, wireMat);
-            circleB = Part("Tilted inner orbit", innerMesh, wireMat);
-            echoA = Part("Glyph's far spectral echo", glyphMesh, glyphMat);
-            echoB = Part("Glyph's near spectral echo", glyphMesh, glyphMat);
-            symbol = Part("Canonical reward glyph", glyphMesh, glyphCoreMat);
-            for (int i = 0; i < motes.Length; i++) motes[i] = Part("Orbiting rune spark", quadMesh, softMat);
+            glyphMat=CreateMaterial(native,symbolTexture,3001,"US engraved shadow");
+            glyphCoreMat=CreateMaterial(native,symbolTexture,3002,"US colored inscription");
+            carved=Part("Recess of carved rune",glyphMesh,glyphMat);
+            carved.transform.localPosition=new Vector3(0f,0f,AnomalyRewardStone.FaceDepth+.002f);
+            carved.transform.localScale=Vector3.one*1.065f;
+            symbol=Part("Canonical carved rune",glyphMesh,glyphCoreMat);
+            symbol.transform.localPosition=new Vector3(0f,0f,AnomalyRewardStone.FaceDepth+.004f);
         }
-
         private static Material CreateMaterial(Material native, Texture texture, int queue, string name)
         {
             var result = new Material(native) { name = name, mainTexture = texture, color = Color.white, renderQueue = queue };
@@ -249,33 +196,6 @@ namespace ReddeqsUtilitySorcery.Anomalies
             properties.SetColor(ColorId, color);
             renderer.SetPropertyBlock(properties);
         }
-
-        private static Texture2D CreateVeil()
-        {
-            const int size = 64;
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
-            { name = "US reward soft light", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            var pixels = new Color[size*size];
-            for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                float dx = (x + .5f) * 2f / size - 1f;
-                float dy = (y + .5f) * 2f / size - 1f;
-                float r = Mathf.Sqrt(dx*dx + dy*dy);
-                pixels[y*size+x] = new Color(1f, 1f, 1f,
-                    Mathf.Exp(-r*r*5.2f) * (1f - Ease((r - .50f) / .50f)));
-            }
-            tex.SetPixels(pixels);
-            tex.Apply(false, true);
-            return tex;
-        }
-
-        private static Mesh CreateQuad() => MeshFor("US reward veil quad",
-            new[] { new Vector3(-.5f,-.5f,0f), new Vector3(.5f,-.5f,0f),
-                new Vector3(.5f,.5f,0f), new Vector3(-.5f,.5f,0f) },
-            new[] { Vector2.zero, Vector2.right, Vector2.one, Vector2.up },
-            new[] { Color.white, Color.white, Color.white, Color.white },
-            new[] { 0,1,2,0,2,3 });
 
         private static Mesh CreateGlyph(Sprite sprite)
         {
@@ -330,32 +250,6 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 uv.Add(new Vector2(.5f,.5f));
             }
 
-            internal void Arc(float radius, float start, float length, float halfWidth, float relief)
-            {
-                int count = Mathf.Max(8, Mathf.CeilToInt(Mathf.Abs(length) / 5f));
-                int first = vertices.Count;
-                for (int i = 0; i <= count; i++)
-                {
-                    float u = i / (float)count;
-                    float angle = (start + length * u) * Mathf.Deg2Rad;
-                    var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                    float shape = radius + relief * Mathf.Sin(angle * 4f + .9f);
-                    float alpha = Ease(u * 7f) * Ease((1f - u) * 7f);
-                    float width = halfWidth * (.35f + .65f * alpha);
-                    Add(direction * (shape - width), 0f);
-                    Add(direction * (shape - width * .32f), alpha);
-                    Add(direction * (shape + width * .32f), alpha);
-                    Add(direction * (shape + width), 0f);
-                    if (i == count) continue;
-                    for (int column = 0; column < 3; column++)
-                    {
-                        int a = first + i*4 + column, b = a+4;
-                        triangles.Add(a); triangles.Add(b); triangles.Add(a+1);
-                        triangles.Add(a+1); triangles.Add(b); triangles.Add(b+1);
-                    }
-                }
-            }
-
             internal void Stroke(Vector2 a, Vector2 b, float width, float alpha = 1f)
             {
                 var tangent = (b-a).normalized;
@@ -364,13 +258,6 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 Add(a-side, alpha); Add(b-side, alpha); Add(b+side, alpha); Add(a+side, alpha);
                 triangles.Add(first); triangles.Add(first+1); triangles.Add(first+2);
                 triangles.Add(first); triangles.Add(first+2); triangles.Add(first+3);
-            }
-
-            internal void Notch(float radius, float angle, float length, float width)
-            {
-                float a = angle * Mathf.Deg2Rad;
-                var dir = new Vector2(Mathf.Cos(a),Mathf.Sin(a));
-                Stroke(dir*radius, dir*(radius+length), width, .86f);
             }
 
             internal void Diamond(Vector2 center, float size, float angle, float width)
@@ -388,39 +275,10 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 => MeshFor(name, vertices.ToArray(), uv.ToArray(), colors.ToArray(), triangles.ToArray());
         }
 
-        private static Mesh CreateOuterFrame()
-        {
-            var wire = new Wire();
-            wire.Arc(.54f, 11f, 124f, .014f, .003f);
-            wire.Arc(.54f, 153f, 75f, .011f, .003f);
-            wire.Arc(.54f, 265f, 73f, .014f, .003f);
-            wire.Arc(.59f, 40f, 50f, .006f, 0f);
-            wire.Arc(.59f, 275f, 28f, .006f, 0f);
-            foreach (float a in new[] { 34f, 49f, 65f, 180f, 197f, 214f, 294f, 309f })
-                wire.Notch(.548f, a, .033f, .008f);
-            wire.Diamond(Vector2.up*.56f, .043f, 90f, .009f);
-            float theta = 243f * Mathf.Deg2Rad;
-            wire.Diamond(new Vector2(Mathf.Cos(theta),Mathf.Sin(theta))*.54f, .047f, 243f, .009f);
-            return wire.Finish("US reward notched ring");
-        }
-
-        private static Mesh CreateInnerFrame()
-        {
-            var wire = new Wire();
-            wire.Arc(.49f, 3f, 106f, .009f, .006f);
-            wire.Arc(.49f, 192f, 119f, .010f, .006f);
-            wire.Arc(.46f, 126f, 34f, .006f, 0f);
-            wire.Arc(.46f, 324f, 23f, .006f, 0f);
-            foreach (float angle in new[] { 10f, 84f, 203f, 290f }) wire.Notch(.49f, angle, .045f, .007f);
-            wire.Diamond(Vector2.right*.50f, .033f, 0f, .008f);
-            wire.Diamond(Vector2.left*.50f, .033f, 180f, .008f);
-            return wire.Finish("US reward angled orbit");
-        }
-
         private static Mesh CreateFallbackGlyph()
         {
             var wire = new Wire();
-            wire.Diamond(Vector2.zero, .30f, 90f, .024f);
+            wire.Diamond(Vector2.zero, .235f, 90f, .020f);
             wire.Stroke(Vector2.down*.19f, Vector2.up*.19f, .018f);
             return wire.Finish("US reward neutral fallback");
         }
@@ -438,20 +296,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
         {
             if (actor) { actor.SetActive(false); Object.Destroy(actor); }
             actor = null; parts.Clear();
-            if (glyphMesh) Object.Destroy(glyphMesh);
-            if (quadMesh) Object.Destroy(quadMesh);
-            if (outerMesh) Object.Destroy(outerMesh);
-            if (innerMesh) Object.Destroy(innerMesh);
-            if (glyphMat) Object.Destroy(glyphMat);
-            if (glyphCoreMat) Object.Destroy(glyphCoreMat);
-            if (wireMat) Object.Destroy(wireMat);
-            if (softMat) Object.Destroy(softMat);
-            if (softTexture) Object.Destroy(softTexture);
-            glyphMesh = quadMesh = outerMesh = innerMesh = null;
-            glyphMat = glyphCoreMat = wireMat = softMat = null;
-            softTexture = null;
-            glow = echoA = echoB = symbol = circleA = circleB = null;
-            Array.Clear(motes, 0, motes.Length);
+            if(glyphMesh)Object.Destroy(glyphMesh);
+            if(glyphMat)Object.Destroy(glyphMat);
+            if(glyphCoreMat)Object.Destroy(glyphCoreMat);
+            stone?.Dispose();stone=null;
+            glyphMesh=null;glyphMat=glyphCoreMat=null;
+            carved=symbol=null;hasFacing=false;
             properties.Clear();
         }
 

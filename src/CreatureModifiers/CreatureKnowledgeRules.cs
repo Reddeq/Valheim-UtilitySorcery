@@ -29,6 +29,9 @@ namespace ReddeqsUtilitySorcery.CreatureModifiers
             }
         }
 
+        internal static bool PreferRecipient(float distance, float bestDistance) =>
+            CreatureModifierRules.Finite(distance) && distance >= 0f && distance < bestDistance;
+
         internal static bool ValidAmount(int amount) => amount > 0 && amount <= MaximumReward;
 
         // Debug assignment can mark a passive animal; cap its reward without
