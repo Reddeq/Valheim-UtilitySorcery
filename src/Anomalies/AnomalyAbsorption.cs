@@ -17,15 +17,18 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private readonly Transform root;
         private readonly ManualLogSource log;
         private readonly SorceryParticles particles;
-        private readonly AnomalyRiftVisual rift,spatialRift;
+        private readonly HiddenAnomalyRift rift;
+        private readonly AnomalyRiftVisual spatialRift;
         private bool spatial;
-        private AnomalyRiftVisual ActiveRift=>spatial?spatialRift:rift;
+        private float initialHiddenPressure;
+        private int repairStage;
+        private void HideRift(){rift.Hide();spatialRift.Hide();}
         private Color Tint(Color gold)=>AnomalyRiftVisual.Palette(gold,spatial);
         private readonly AnomalyPlayerEchoes echoes;
         private OdinAwakeningShockwave shockwave;
         private float waveTick, shockUntil, echoStrength, echoSplit;
         private readonly SorceryAudioRegistry audio;
-        private readonly AudioSource riser, impact, departure;
+        private readonly AudioSource riser, impact, departure, repairGlass;
         private ParticleSystem energy, debris;
         private Player owner;
         private string pendingRewardNotice;
@@ -44,7 +47,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         // The same departed flag is set at the actual second audible impact,
         // not at the first impact or when the longer reverb/dust tail ends.
         internal float ScreenPressure => Running
-            ? PressureAt(Time.unscaledTime-start,departed) : 0f;
+            ? (spatial?PressureAt(Time.unscaledTime-start,departed):HiddenFractures.Repair(Time.unscaledTime-start,ImpactAt,initialHiddenPressure)) : 0f;
         internal static float PressureAt(float age,bool departed)
         {
             if(departed)return 0f;
@@ -76,23 +79,25 @@ namespace ReddeqsUtilitySorcery.Anomalies
             => leaving && !departed && played>=0f && played<hit;
         internal static float GlitchSplit(float played,float hit)
             => Mathf.Lerp(.68f,1f,OdinRitual.DepartureProgress(played,hit));
-        internal AnomalyAbsorption(Transform parent,ManualLogSource logger)
+        internal AnomalyAbsorption(Transform parent,ManualLogSource logger,HiddenAnomalyRift hiddenRift)
         {
             log=logger;
             root=new GameObject("Private anomaly absorption").transform;
             root.SetParent(parent,false);
             particles=new SorceryParticles(log);
-            rift=new AnomalyRiftVisual(root,log);spatialRift=new AnomalyRiftVisual(root,log,true);
+            rift=hiddenRift;spatialRift=new AnomalyRiftVisual(root,log,true);
             echoes=new AnomalyPlayerEchoes(root,log);
             audio=new SorceryAudioRegistry(log);
             OdinRitual.RegisterCue(audio,"odin_riser");
             OdinRitual.RegisterCue(audio,"odin_impact");
             OdinRitual.RegisterCue(audio,"odin_departure");
+            audio.Register("anomaly_glass_repair","ReddeqsUtilitySorcery.Assets.anomaly_glass.wav",pcm=>HiddenFractures.RepairSound(pcm.Samples,pcm.SampleRate,pcm.Channels));
             if(!audio.Resolve("odin_impact"))
                 audio.RegisterGenerated("anomaly_impact_fallback",OdinRitual.AccentSamples(),24000);
             riser=Source("Anomaly riser","odin_riser");
             impact=Source("Anomaly impact",audio.Resolve("odin_impact")?"odin_impact":"anomaly_impact_fallback");
             departure=Source("Anomaly departure","odin_departure");
+            repairGlass=Source("Hidden anomaly mending glass","anomaly_glass_repair");
         }
         private AudioSource Source(string name,string id)
         {
@@ -107,23 +112,23 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if(!source || !source.clip || volume<=0f) return;
             AnomalyDryAudio.Play(source,AnomalyDryAudio.CueVolume(volume,gain,AnomalyDryAudio.UserGain()),log);
         }
-        internal void Begin(Player player,Vector3 point,float soundVolume,bool spatial=false,string rewardNotice=null)
+        internal void Begin(Player player,Vector3 point,float soundVolume,bool spatial=false,string rewardNotice=null,float hiddenPressure=1f)
         {
             Cancel();
             try
             {
-                owner=player;pendingRewardNotice=rewardNotice;center=point;volume=soundVolume;this.spatial=spatial;
+                owner=player;pendingRewardNotice=rewardNotice;center=point;volume=soundVolume;this.spatial=spatial;initialHiddenPressure=Mathf.Clamp01(hiddenPressure);
                 start=Time.unscaledTime;nextEmit=0f;
-                struck=leaving=departed=false;Running=true;
+                struck=leaving=departed=false;Running=true;repairStage=HiddenFractures.Count+1;
                 echoStrength=echoSplit=0f;shockUntil=0f;
-                energy=particles.Create(root,"Anomaly energy to Mark");
-                debris=particles.Create(root,"Anomaly departure fragments");
+                if(spatial)energy=particles.Create(root,"Anomaly energy to Mark");
+                if(spatial)debris=particles.Create(root,"Anomaly departure fragments");
                 if(energy){var main=energy.main;main.maxParticles=512;}
                 if(debris){var main=debris.main;main.maxParticles=256;}
                 // Fade the continuous hum against this same playback envelope.
                 // Keep the original cue and final gain; begin quietly rather
                 // than playing a full-gain riser over the still-audible hum.
-                if(riser && riser.clip && volume>0f)
+                if(spatial && riser && riser.clip && volume>0f)
                 {
                     AnomalyDryAudio.Play(riser,
                         AnomalyDryAudio.CueVolume(volume,1.35f,AnomalyDryAudio.UserGain())*AnomalyAudioMix.RiserGain(0f),log);
@@ -148,10 +153,20 @@ namespace ReddeqsUtilitySorcery.Anomalies
             {
                 float now=Time.unscaledTime,age=now-start;
                 float userGain=AnomalyDryAudio.UserGain();
+                if(!spatial && !struck)
+                {
+                    int stage=HiddenFractures.RepairStage(ScreenPressure);
+                    if(stage>0 && stage<repairStage)
+                    {
+                        repairStage=stage;
+                        repairGlass.pitch=1f+.045f*(HiddenFractures.Count-stage);
+                        Play(repairGlass,.9f);
+                    }
+                }
                 AnomalyDryAudio.EnsureDirect(riser);
                 AnomalyDryAudio.EnsureDirect(impact);
                 AnomalyDryAudio.EnsureDirect(departure);
-                if(riser && riser.isPlaying)
+                if(spatial && riser && riser.isPlaying)
                     riser.volume=AnomalyDryAudio.CueVolume(volume,1.35f,userGain)*AnomalyAudioMix.RiserGain(RiserProgress);
                 if(impact && impact.isPlaying)
                     impact.volume=AnomalyDryAudio.CueVolume(volume,1.5f,userGain);
@@ -163,11 +178,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     // Hide the ritual rift in the same frame that starts the
                     // outward pressure front. The later departure cue still
                     // controls the player glitch, screen pressure and audio.
-                    ActiveRift.Hide();
+                    HideRift();
                     shockwave=new OdinAwakeningShockwave(particles,root,player.transform.position);
                     shockwave.Start(null);waveTick=now;shockUntil=now+3.1f;
                     var chest=Chest();
-                    for(int i=0;i<48;i++)
+                    for(int i=0;spatial && i<48;i++)
                     {
                         var dir=particles.RandomDirection();
                         SorceryParticles.Emit(energy,chest,dir*particles.RandomFloat(.7f,2.4f),
@@ -219,11 +234,16 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 echoSplit=glitch?GlitchSplit(played,impactTime):0f;
                 // Tick would reactivate the rift after Hide, so only update
                 // it before the first impact, even while the ceremony continues.
-                if(RiftVisible(struck)) ActiveRift.Tick(center,Vector3.Distance(player.transform.position,center),0f,Drain(age));
+                if(RiftVisible(struck))
+                {
+                    float distance=Vector3.Distance(player.transform.position,center);
+                    if(spatial)spatialRift.Tick(center,distance,0f,Drain(age));
+                    else rift.Tick(center,distance,Drain(age));
+                }
                 if(now<nextEmit)return;
                 nextEmit=now+.045f;
                 float strength=FlowStrength(age);
-                if(strength>.01f)
+                if(spatial && strength>.01f)
                 {
                     var chest=Chest();
                     int count=4+Mathf.RoundToInt(14f*strength);
@@ -269,8 +289,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             shockwave?.Dispose();shockwave=null;
             echoStrength=echoSplit=0f;
             particles.Release(energy);particles.Release(debris);energy=debris=null;
-            if(riser)riser.Stop();if(impact)impact.Stop();if(departure)departure.Stop();
+            if(riser)riser.Stop();if(impact)impact.Stop();if(departure)departure.Stop();if(repairGlass)repairGlass.Stop();
         }
-        public void Dispose(){Cancel();echoes.Dispose();rift.Dispose();spatialRift.Dispose();particles.Dispose();audio.Dispose();if(root)Object.Destroy(root.gameObject);}
+        public void Dispose(){Cancel();echoes.Dispose();spatialRift.Dispose();particles.Dispose();audio.Dispose();if(root)Object.Destroy(root.gameObject);}
     }
 }

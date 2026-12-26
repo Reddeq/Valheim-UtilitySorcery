@@ -72,7 +72,7 @@ namespace ReddeqsUtilitySorcery.Effects
                 if(!post)post=native.GetComponentInChildren<PostProcessingBehaviour>();
             }
             float target=AnomalyManager.ScreenPressure(player,radius.Value,out bool nextSpatial,out bool cut,out bool ceremony);
-            if(target>0f)spatial=nextSpatial;
+            if(target>0f || ceremony)spatial=nextSpatial;
             pressure=NextPressure(pressure,target,cut,ceremony,Time.unscaledDeltaTime);
             if(pressure<=.0001f)
             {
@@ -91,7 +91,7 @@ namespace ReddeqsUtilitySorcery.Effects
             if(image && !image.Failed && (distortion.Value>0f || chromatic.Value>0f))
             {
                 RestoreChromatic();
-                image.SetPressure(pressure,spatial,distortion.Value,chromatic.Value);
+                image.SetPressure(pressure,spatial,distortion.Value,chromatic.Value,!spatial);
                 image.enabled=true;
             }
             else
@@ -130,7 +130,7 @@ namespace ReddeqsUtilitySorcery.Effects
 
         private void BeforeRender(Camera current)
         {
-            if(!isActiveAndEnabled || current!=camera || pressure<=0f || shake==null || shake.Value<=0f)return;
+            if(!isActiveAndEnabled || current!=camera || !spatial || pressure<=0f || shake==null || shake.Value<=0f)return;
             RestorePose();
             var tr=current.transform;
             // Do not change the player's aim, rotation, FOV or input state.
@@ -223,11 +223,11 @@ namespace ReddeqsUtilitySorcery.Effects
         private Material material;
         private ManualLogSource log;
         private float pressure,distortion,chromatic;
-        private bool spatial;
+        private bool spatial,hiddenCuts;
         internal bool Failed {get;private set;}
         internal void Initialize(Material value,ManualLogSource logger){material=value;log=logger;}
-        internal void SetPressure(float value,bool violet,float waves,float color)
-        {pressure=value;spatial=violet;distortion=waves;chromatic=color;}
+        internal void SetPressure(float value,bool violet,float waves,float color,bool cuts)
+        {pressure=value;spatial=violet;distortion=waves;chromatic=color;hiddenCuts=cuts;}
         private void OnRenderImage(RenderTexture source,RenderTexture destination)
         {
             if(Failed || !material || pressure<=0f){Graphics.Blit(source,destination);return;}
@@ -235,6 +235,7 @@ namespace ReddeqsUtilitySorcery.Effects
             {
                 material.SetFloat("_Pressure",pressure);
                 material.SetFloat("_Spatial",spatial?1f:0f);
+                material.SetFloat("_HiddenCuts",hiddenCuts?1f:0f);
                 material.SetFloat("_Wave",distortion);
                 material.SetFloat("_Chromatic",chromatic);
                 material.SetFloat("_Clock",Time.unscaledTime);

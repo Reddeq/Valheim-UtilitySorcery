@@ -90,6 +90,70 @@ internal static class AnomalyChecks
         check(AnomalyConfig.RequiredTravel(1000f, 1f) == 1000f && AnomalyConfig.RequiredTravel(3000f, 2f) == 1500f
             && AnomalyConfig.RequiredTravel(1000f, 0.5f) == 2000f && AnomalyConfig.RequiredTravel(1000f, float.NaN) == 1000f,
             "anomaly frequency changes new travel budgets without changing default balance");
+        check(HiddenAnomalyRift.Opening(30f)<HiddenAnomalyRift.Opening(15f)
+            && HiddenAnomalyRift.Opening(15f)<HiddenAnomalyRift.Opening(5f)
+            && HiddenAnomalyRift.Opening(5f)==HiddenAnomalyRift.Opening(0f),
+            "hidden aperture opens progressively as player approaches");
+        check(HiddenAnomalyRift.CanRender(12f,.5f,.5f,4f)
+            && !HiddenAnomalyRift.CanRender(31f,.5f,.5f,4f)
+            && !HiddenAnomalyRift.CanRender(12f,.5f,.5f,-4f)
+            && !HiddenAnomalyRift.CanRender(12f,1.5f,.5f,4f),
+            "alternate view is rendered only inside distance and viewport limits");
+        check(HiddenFractures.Stage(0,29f)==0 && HiddenFractures.Stage(0,26f)==1
+            && HiddenFractures.Stage(1,21f)==2 && HiddenFractures.Stage(2,21.5f)==2
+            && HiddenFractures.Stage(2,23f)==1 && HiddenFractures.Stage(0,2f)==6,
+            "hidden cuts add one stage per threshold and resist boundary chatter");
+        check(HiddenFractures.Repair(0f,2.8f,1f)==1f
+            && HiddenFractures.Repair(1.4f,2.8f,1f)>.49f
+            && HiddenFractures.Repair(1.4f,2.8f,1f)<.51f
+            && HiddenFractures.Repair(2.8f,2.8f,1f)==0f
+            && HiddenFractures.Repair(5f,2.8f,.5f)==0f,
+            "hidden absorption continuously repairs screen before impact");
+        check(HiddenFractures.RepairStage(1f)==6 && HiddenFractures.RepairStage(.84f)==6
+            && HiddenFractures.RepairStage(5f/6f)==5 && HiddenFractures.RepairStage(.01f)==1
+            && HiddenFractures.RepairStage(0f)==0,
+            "glass mending emits one cue for each retracting cut");
+        var glass=Enumerable.Range(0,1000).Select(i=>i/1000f).ToArray();
+        var reversed=HiddenFractures.RepairSound(glass,1000,1);
+        check(reversed.Length==310 && reversed[0]==0f && reversed[309]==0f
+            && reversed[30]>reversed[200] && glass[309]==.309f,
+            "glass mending reverses a short transient with endpoints faded");
+        var pane=new Vector3[26];
+        for(int i=0;i<13;i++){pane[i*2]=new Vector3(-.5f,i*.25f-1.5f,0);pane[i*2+1]=new Vector3(.5f,i*.25f-1.5f,0);}
+        var web=new HiddenCrackWeb();web.Generate(pane,1f,0f);
+        check(web.Vertices.Count>350 && web.Colors.Count==web.Vertices.Count
+            && web.Triangles.All(i=>i>=0 && i<web.Vertices.Count)
+            && web.Vertices.Any(v=>v.x>1f) && web.Vertices.Any(v=>v.x< -1f),
+            "crack branches radiate from both edges with valid tapered mesh triangles");
+        web.Generate(pane,1f,1f);
+        check(web.Vertices.Count==0 && web.Triangles.Count==0,"crack web disappears when repaired");
+        check(HiddenAnomalyRift.RetryDelay(1)==2f && HiddenAnomalyRift.RetryDelay(2)==4f
+            && HiddenAnomalyRift.RetryDelay(4)==16f && HiddenAnomalyRift.RetryDelay(100)==30f,
+            "viewpoint recovery retries with bounded increasing backoff");
+        check(!HiddenAnomalyRift.RebuildWebTopology(880,880) && HiddenAnomalyRift.RebuildWebTopology(880,0)
+            && HiddenAnomalyRift.RebuildWebTopology(0,880),
+            "stable ribbon count reuses the native web mesh index buffer");
+        web.Generate(pane,1f,0f);
+        var indices=web.Triangles.ToArray();
+        web.Generate(pane,1f,0f);
+        check(indices.SequenceEqual(web.Triangles),"web reuses its index pattern across animated poses");
+        var compiled=typeof(HiddenAnomalyRift).Assembly;
+        foreach(string name in new[]{"anomalypressure","hiddenanomaly"})
+        {
+            using var stream=compiled.GetManifestResourceStream("ReddeqsUtilitySorcery.Assets."+name);
+            var magic=new byte[7];
+            check(stream!=null && stream.Read(magic,0,magic.Length)==magic.Length
+                && System.Text.Encoding.ASCII.GetString(magic)=="UnityFS",
+                "compiled plugin contains required Unity shader bundle "+name);
+        }
+        using(var audio=compiled.GetManifestResourceStream("ReddeqsUtilitySorcery.Assets.anomaly_glass.wav"))
+        {
+            check(audio!=null,"compiled plugin contains required glass audio");
+            using var glassData=new System.IO.MemoryStream();audio.CopyTo(glassData);
+            var pcm=ReddeqsUtilitySorcery.Audio.WavPcm16.Decode(glassData.ToArray());
+            check(pcm.Channels==1 && pcm.SampleRate==44100 && pcm.Samples.Length>20000,
+                "embedded glass audio is the expected mono waveform");
+        }
         Repulsion(check);
         check(AnomalyCollapse.PulseFrequency(60f)<AnomalyCollapse.PulseFrequency(10f)
             && AnomalyCollapse.PulseFrequency(10f)<AnomalyCollapse.PulseFrequency(1f)
@@ -272,13 +336,21 @@ internal static class AnomalyChecks
             var instructions=absorptionMod.MainModule.GetType(typeof(AnomalyAbsorption).FullName)
                 .Methods.Single(m=>m.Name=="Tick").Body.Instructions.ToList();
             int hide=instructions.FindIndex(i=>i.Operand is MethodReference call
-                && call.DeclaringType.FullName==typeof(AnomalyRiftVisual).FullName && call.Name=="Hide");
+                && call.DeclaringType.FullName==typeof(AnomalyAbsorption).FullName && call.Name=="HideRift");
             int wave=instructions.FindIndex(i=>i.Operand is MethodReference call
                 && call.DeclaringType.FullName==typeof(OdinAwakeningShockwave).FullName && call.Name=="Start");
             int visible=instructions.FindIndex(i=>i.Operand is MethodReference call && call.Name=="RiftVisible");
             int tick=instructions.FindIndex(i=>i.Operand is MethodReference call
                 && call.DeclaringType.FullName==typeof(AnomalyRiftVisual).FullName && call.Name=="Tick");
-            check(hide>=0 && wave>hide && visible>wave && tick>visible,
+            int hiddenTick=instructions.FindIndex(i=>i.Operand is MethodReference call
+                && call.DeclaringType.FullName==typeof(HiddenAnomalyRift).FullName && call.Name=="Tick");
+            var hideCalls=absorptionMod.MainModule.GetType(typeof(AnomalyAbsorption).FullName)
+                .Methods.Single(m=>m.Name=="HideRift").Body.Instructions;
+            bool hidesBoth=hideCalls.Any(i=>i.Operand is MethodReference call && call.Name=="Hide"
+                && call.DeclaringType.FullName==typeof(HiddenAnomalyRift).FullName)
+                && hideCalls.Any(i=>i.Operand is MethodReference call && call.Name=="Hide"
+                && call.DeclaringType.FullName==typeof(AnomalyRiftVisual).FullName);
+            check(hide>=0 && wave>hide && visible>wave && tick>visible && hiddenTick>visible && hidesBoth,
                 "absorption hides the rift before launching the wave and gates every later visual tick");
         }
         float hit=OdinRitual.DepartureImpactOffset;

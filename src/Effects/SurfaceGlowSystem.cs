@@ -254,7 +254,7 @@ namespace ReddeqsUtilitySorcery.Effects
         }
         private void RenderCamera(Camera camera)
         {
-            if (disposed || !camera || !world || !character || !ReferenceEquals(world, ZNetScene.instance)
+            if (disposed || !camera || Anomalies.HiddenAnomalyRift.IsAuxiliaryCamera(camera) || !world || !character || !ReferenceEquals(world, ZNetScene.instance)
                 || !ReferenceEquals(character, Player.m_localPlayer) || !config.ObjectOverlayEnabled.Value || !material) return;
             try
             {

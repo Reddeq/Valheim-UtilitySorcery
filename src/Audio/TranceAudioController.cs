@@ -166,13 +166,14 @@ namespace ReddeqsUtilitySorcery.Audio
             if (shouldPlay && !source.isPlaying) { source.volume = 0; source.Play(); }
             var dt = Time.unscaledDeltaTime;
             var whisperGain = whisperFade.Tick(whisperTarget, duration, dt);
-            float proximity=AnomalyManager.AudioProximity(player,humRadius.Value,out var phase,out float riserProgress);
+            float proximity=AnomalyManager.AudioProximity(player,humRadius.Value,out var phase,out float riserProgress,out bool glassOnly);
             float anomalyUserGain=AnomalyDryAudio.UserGain();
             bool canHum=anomalyHum && anomalyHum.clip && humEnabled.Value && humVolume.Value>0f
                 && anomalyUserGain>0f && !player.IsTeleporting() && !player.InCutscene()
                 && !trance && !OdinAwakeningEncounter.IsEncounterActive;
             anomalySequence.Tick(proximity,phase,riserProgress,canHum,dt);
             float anomalyBlend=anomalySequence.Duck;
+            if(glassOnly)anomalySequence.SuppressHum();
             float humBlend=anomalySequence.Hum;
             if(anomalyHum)
             {

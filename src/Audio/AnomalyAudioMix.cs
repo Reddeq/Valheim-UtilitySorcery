@@ -38,6 +38,7 @@ namespace ReddeqsUtilitySorcery.Audio
             private bool held,recovering;
             private float heldDuck,heldHum,recoveryAge;
 
+            internal void SuppressHum(){Hum=heldHum=0f;}
             internal void Tick(float proximity,AnomalyAudioPhase phase,float riserProgress,bool enabled,float dt)
             {
                 if(!enabled){this=default;return;}

@@ -46,7 +46,8 @@
     </Reference>
     <EmbeddedResource Include="assets/vfx/surfaceglow" LogicalName="ReddeqsUtilitySorcery.Assets.surfaceglow" />
     <EmbeddedResource Include="assets/vfx/clairvoyance_depth" LogicalName="ReddeqsUtilitySorcery.Assets.clairvoyance_depth" Condition="Exists('assets/vfx/clairvoyance_depth')" />
-    <EmbeddedResource Include="assets/vfx/anomalypressure" LogicalName="ReddeqsUtilitySorcery.Assets.anomalypressure" Condition="Exists('assets/vfx/anomalypressure')" />
+    <EmbeddedResource Include="assets/vfx/anomalypressure" LogicalName="ReddeqsUtilitySorcery.Assets.anomalypressure" />
+    <EmbeddedResource Include="assets/vfx/hiddenanomaly" LogicalName="ReddeqsUtilitySorcery.Assets.hiddenanomaly" />
     <EmbeddedResource Include="assets/vfx/catseye" LogicalName="ReddeqsUtilitySorcery.Assets.catseye" />
     <!-- Built in the bundled Unity project with tools/BuildTranceFog.ps1.
          Missing bundle is safe: animated normal text remains readable. -->
@@ -58,6 +59,7 @@
     <EmbeddedResource Include="assets/icons/items/*.png" LogicalName="ReddeqsUtilitySorcery.ItemIcons.%(Filename)%(Extension)" />
     <EmbeddedResource Include="assets/audio/trance_ambient.wav" LogicalName="ReddeqsUtilitySorcery.Assets.trance_ambient.wav" />
     <EmbeddedResource Include="assets/audio/trance_rune_click.wav" LogicalName="ReddeqsUtilitySorcery.Assets.trance_rune_click.wav" />
+    <EmbeddedResource Include="assets/audio/anomaly_glass.wav" LogicalName="ReddeqsUtilitySorcery.Assets.anomaly_glass.wav" />
     <EmbeddedResource Include="assets/audio/anomaly_hum.wav" LogicalName="ReddeqsUtilitySorcery.Assets.anomaly_hum.wav" Condition="Exists('assets/audio/anomaly_hum.wav')" />
     <EmbeddedResource Include="assets/ui/trance/**/*.png" LogicalName="$([System.String]::Copy('ReddeqsUtilitySorcery.Trance.%(RecursiveDir)%(Filename)%(Extension)').Replace('\','.').Replace('/','.'))" />
     <EmbeddedResource Include="assets/audio/runic_deer_ambient.wav" LogicalName="ReddeqsUtilitySorcery.Assets.runic_deer_ambient.wav" Condition="Exists('assets/audio/runic_deer_ambient.wav')" />
@@ -165,6 +167,11 @@
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+  <Target Name="ValidateAnomalyAssets" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)/assets/vfx/anomalypressure')" Text="Missing anomaly pressure shader bundle. Run tools/BuildAnomalyPressure.ps1." />
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)/assets/vfx/hiddenanomaly')" Text="Missing hidden anomaly portal shader bundle. Run tools/BuildAnomalyPressure.ps1." />
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)/assets/audio/anomaly_glass.wav')" Text="Missing required hidden anomaly glass audio." />
+  </Target>
   <Target Name="ValidateGameReferences" BeforeTargets="ResolveReferences">
     <Error Condition="!Exists('$(ValheimManagedPath)/assembly_valheim.dll')" Text="VALHEIM_INSTALL is not set or Valheim assemblies were not found. Set VALHEIM_INSTALL to the Valheim root (legacy ValheimManagedPath is also supported)." />
     <Error Condition="!Exists('$(BepInExPath)/core/BepInEx.dll')" Text="BEPINEX_PATH is not set or BepInEx.dll was not found. Set BEPINEX_PATH to the installed BepInEx directory (legacy BepInExPath is also supported)." />

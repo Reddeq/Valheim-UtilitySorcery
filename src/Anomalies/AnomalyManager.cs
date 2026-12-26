@@ -47,9 +47,11 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private float pendingUntil;
         private Vector3 pendingPoint;
         private bool pendingSpatial;
+        private float pendingFracturePressure;
         private AnomalyAbsorption absorption;
         private SorceryAudioRegistry audio;
-        private AudioSource sound;
+        private AudioSource sound,glass;
+        private int fractureStage;
         private TuningValue<float> soundVolume;
         private static readonly int Ground = LayerMask.GetMask("terrain");
         private static readonly int Obstacles = LayerMask.GetMask("terrain", "static_solid", "piece", "Default");
@@ -62,13 +64,16 @@ namespace ReddeqsUtilitySorcery.Anomalies
             soundVolume = ConfigBindings.ScaledVolume(config, .6f);
             detectorVolume = ConfigBindings.ScaledVolume(config, .45f);
             particles = new SorceryParticles(log);
-            visual = new HiddenAnomaly(particles, transform, log);
+            visual = new HiddenAnomaly(transform, log);
             spatialVisual=new AnomalyRiftVisual(transform,log,true);
-            absorption = new AnomalyAbsorption(transform, log);
+            absorption = new AnomalyAbsorption(transform, log, visual.Rift);
             collapse = new AnomalyCollapse(transform,particles,log);
             audio = new SorceryAudioRegistry(log);
             audio.RegisterGenerated("anomaly_discovered", Tone(false), 24000);
             audio.RegisterGenerated("anomaly_detector", AnomalyDetector.Ping(), 24000);
+            audio.Register("anomaly_glass","ReddeqsUtilitySorcery.Assets.anomaly_glass.wav");
+            glass=gameObject.AddComponent<AudioSource>();glass.playOnAwake=false;glass.loop=false;
+            glass.clip=audio.Resolve("anomaly_glass");AnomalyDryAudio.Configure(glass);
             sound = gameObject.AddComponent<AudioSource>();
             sound.playOnAwake = false; sound.spatialBlend = 0; sound.loop = false;
             sound.bypassReverbZones = true; sound.dopplerLevel = 0;
@@ -150,7 +155,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             }
         }
         private void ClearPendingReward()
-        {pendingReward=null;pendingUntil=0f;}
+        {pendingReward=null;pendingUntil=0f;pendingFracturePressure=0f;}
         internal bool DebugCommand(Player player, string action)
         {
             if (!Valid(player) || owner != player || network == null) return false;
@@ -249,7 +254,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             }
             if(kind==AnomalyKind.Spatial)
             {
-                visual.Hide();
+                fractureStage=0;visual.Hide();
                 if(confirmed)
                 {
                     if(!link.Bound && !claiming)TryBindSpatial(player,player.transform.position,now);
@@ -270,7 +275,8 @@ namespace ReddeqsUtilitySorcery.Anomalies
             else
             {
                 spatialVisual.Hide();
-                visual.Tick(position, confirmed && sight && absorption?.Running != true,
+                if(confirmed && !player.IsTeleporting() && !player.InCutscene() && absorption?.Running!=true)TickFractures(player);
+                if(absorption?.Running!=true)visual.Tick(position, confirmed && sight,
                     Vector3.Distance(player.transform.position, position));
             }
             // Both types use one distance-driven phase and the same user
@@ -282,6 +288,17 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 else if (now >= nextClaim && CanReach(player) && (kind==AnomalyKind.Spatial || sight))
                 { nextClaim = now + 1f; network.RequestClaim(player, ticket); }
             }
+        }
+        private void TickFractures(Player player)
+        {
+            int old=fractureStage;
+            fractureStage=HiddenFractures.Stage(old,Vector3.Distance(player.transform.position+Vector3.up,position));
+            if(fractureStage<=old || !glass || !glass.clip || soundVolume.Value<=0f)return;
+            // Each newly opened cut plays a crisp crack. A large movement
+            // creates a single stronger composite cue rather than six at once.
+            glass.pitch=1.08f-.055f*fractureStage;
+            AnomalyDryAudio.Play(glass,AnomalyDryAudio.CueVolume(soundVolume.Value,
+                .46f+.075f*fractureStage+.06f*(fractureStage-old-1),AnomalyDryAudio.UserGain()),log);
         }
         private void LateUpdate()
         {
@@ -302,14 +319,15 @@ namespace ReddeqsUtilitySorcery.Anomalies
             }
             if(!c.confirmed || c.ticket==null)return 0f;
             spatial=c.kind==AnomalyKind.Spatial;
+            if(!spatial)return HiddenFractures.Pressure(c.fractureStage);
             if(spatial && c.link.Expired(SpatialAnomalyLink.GameplayNow))return 0f;
             var center=spatial && c.link.Bound?c.link.Position(player.transform.position):c.position;
             return AnomalyAudioMix.Proximity(Vector3.Distance(player.transform.position+Vector3.up,center),radius);
         }
 
-        internal static float AudioProximity(Player player,float radius,out AnomalyAudioPhase phase,out float riserProgress)
+        internal static float AudioProximity(Player player,float radius,out AnomalyAudioPhase phase,out float riserProgress,out bool glassOnly)
         {
-            phase=AnomalyAudioPhase.Approach;riserProgress=0f;
+            phase=AnomalyAudioPhase.Approach;riserProgress=0f;glassOnly=false;
             var c=Current;
             if(!c || player!=c.owner || !Valid(player) || player.IsTeleporting()
                 || player.InCutscene() || OdinAwakeningEncounter.IsEncounterActive)return 0f;
@@ -318,10 +336,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
             // departure impact as the visual pressure and spectral copies.
             if(c.absorption?.Running==true)
             {
+                glassOnly=!c.absorption.Spatial;
                 phase=c.absorption.PressureEnded?AnomalyAudioPhase.Departed:AnomalyAudioPhase.Absorbing;
                 riserProgress=c.absorption.RiserProgress;
                 return 0f;
             }
+            glassOnly=c.ticket!=null && c.kind==AnomalyKind.Hidden;
             if(c.claiming){phase=AnomalyAudioPhase.Pending;return 0f;}
             if(!c.confirmed || c.ticket==null || (c.kind==AnomalyKind.Spatial
                 && c.link.Expired(SpatialAnomalyLink.GameplayNow)))return 0f;
@@ -397,7 +417,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         }
         private void Reset()
         {
-            visual?.Hide();spatialVisual?.Hide();link.Reset();spatialSync.Reset();
+            visual?.Hide();spatialVisual?.Hide();link.Reset();spatialSync.Reset();fractureStage=0;if(glass)glass.Stop();
             pulsePhase = 0f;
             if (detectorSound) detectorSound.Stop();
             ticket = null; confirmed = announced = claiming = false; spatialScale=1f;
@@ -443,6 +463,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             c.pendingReward=c.ticket;c.pendingCharacter=player.GetPlayerID();c.pendingWorld=c.world;
             c.pendingUntil=now+AnomalyNetwork.ReceiptLifetime+10f;
             c.pendingPoint=c.position;c.pendingSpatial=c.kind==AnomalyKind.Spatial;
+            c.pendingFracturePressure=HiddenFractures.Pressure(c.fractureStage);
             c.nextClaim = now + 1f;
             if(c.kind==AnomalyKind.Hidden)c.PublishSight(player, true);
             c.network.RequestClaim(player, c.ticket);
@@ -463,6 +484,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if (granted)
             {
                 var point = ticket==id?position:pendingPoint;bool spatial=pendingSpatial;
+                float repairPressure=ticket==id?HiddenFractures.Pressure(fractureStage):pendingFracturePressure;
                 if(ticket==id)Reset();
                 ClearPendingReward();
                 network.AcknowledgeReward(owner,id);
@@ -476,7 +498,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     var token = RewardName(abilities, reward);
                     text = SorceryLocalization.Format(SorceryLocalizationKeys.Messages.AnomalyDiscovery, SorceryLocalization.Translate(token));
                 }
-                absorption.Begin(owner, point, soundVolume.Value,spatial,text);
+                absorption.Begin(owner, point, soundVolume.Value,spatial,text,repairPressure);
                 log.LogInfo("Private anomaly resolved: " + reward.Kind + " " + reward.Ability + " " + reward.Modifier + " " + reward.Amount);
             }
             else { log.LogWarning("Anomaly reward could not be committed; awaiting server retry."); }
@@ -501,7 +523,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             if (network) { network.Spawned -= OnSpawn; network.Cleared -= OnClear; network.Rewarded -= OnReward; network.SpatialAcknowledged -= OnSpatialAck; }
             if (persistence != null) persistence.Changed -= Changed;
             OnDisable(); collapse?.Dispose(); absorption?.Dispose(); visual?.Dispose(); spatialVisual?.Dispose(); particles?.Dispose(); audio?.Dispose();
-            if (sound) Destroy(sound);
+            if (sound) Destroy(sound);if(glass) Destroy(glass);
             if (detectorSound) Destroy(detectorSound);
             if (Current == this) Current = null;
         }
