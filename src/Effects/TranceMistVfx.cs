@@ -23,6 +23,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private CanvasGroup closingOverlay;
         private static bool warnedUnavailable;
         private bool dense;
+        private TranceLightningGraphic lightning;
 
         internal static TranceMistVfx Create(Transform overlay, ManualLogSource log, bool dense = false)
         {
@@ -56,6 +57,8 @@ namespace ReddeqsUtilitySorcery.Effects
                 rect.offsetMin = rect.offsetMax = Vector2.zero;
                 var effect = root.AddComponent<TranceMistVfx>();
                 effect.Initialize(texture, dense);
+                try { effect.lightning = TranceLightningGraphic.Create(root.transform); }
+                catch (Exception error) { log.LogWarning("Cannot create trance lightning: " + error.Message); }
                 return effect;
             }
             catch (Exception exception)
@@ -85,6 +88,17 @@ namespace ReddeqsUtilitySorcery.Effects
                 clouds[i] = image;
             }
             Animate();
+        }
+
+        internal void SetLightningAbilities(Progression.PlayerSorceryData data, Abilities.AbilityRegistry registry,
+            Func<Abilities.AbilityDefinition, Color> resolveColor)
+        {
+            if (lightning) lightning.SetLearned(data, registry, resolveColor);
+        }
+
+        internal void StopLightning()
+        {
+            if (lightning) lightning.Stop();
         }
 
         private void Update()
@@ -134,6 +148,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     clearingMaterials[i] = material;
                     clouds[i].material = material;
                 }
+                if (lightning) lightning.BindClouds(shader, clouds);
             }
             catch (Exception error)
             {
@@ -151,6 +166,7 @@ namespace ReddeqsUtilitySorcery.Effects
 
         internal void ClearTextClearing()
         {
+            if (lightning) lightning.ReleaseClouds();
             clearStrength = 0f;
             clearingArea = null;
             for (int i = 0; i < clouds.Length; i++)

@@ -155,6 +155,7 @@ namespace ReddeqsUtilitySorcery.UI
             lastDebugPermission = CanManageProgression;
             var data = persistence.Snapshot(owner);
             if (data == null || data.version != PlayerSorceryData.CurrentVersion) { Close(); return; }
+            mist?.SetLightningAbilities(data, registry, assets.Color);
             if (assigningAbility != null && (SorceryProgression.FindAbility(data, assigningAbility) == null || data.slots.Count == 0)) assigningAbility = null;
             slotPage = TranceSlotPages.Resolve(data, slotPage);
             if (assigningSlot.HasValue && !data.slots.Exists(s => s.id == assigningSlot && s.abilityId == null)) assigningSlot = null;
@@ -645,6 +646,7 @@ namespace ReddeqsUtilitySorcery.UI
         private void Close(bool immediate)
         {
             CancelKeyBinding();
+            mist?.StopLightning();
             astral?.ReleaseCursor();
             astral?.Dispose();
             var wasOpen = blocked;

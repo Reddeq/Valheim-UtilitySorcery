@@ -9,8 +9,87 @@ using UnityEngine;
 // Pure layout and transition checks. Unity rendering/input is verified in-game.
 internal static class TranceAstralChecks
 {
+    private static void DischargeShapes(Action<bool, string> check)
+    {
+        var bolt = new TranceDischarge();
+        var random = new System.Random(8079);
+        var kinds = new HashSet<TranceDischarge.Shape>();
+        var counts = new HashSet<int>();
+        float shortest = float.MaxValue, longest = 0f;
+        bool different = true, connected = true, bounded = true, distinct = true;
+        for (int n = 0; n < 512; ++n)
+        {
+            var previous = bolt.Kind;
+            bolt.Generate(random);
+            different &= n == 0 || bolt.Kind != previous;
+            kinds.Add(bolt.Kind);
+            counts.Add(bolt.Count);
+            shortest = Math.Min(shortest, bolt.Duration);
+            longest = Math.Max(longest, bolt.Duration);
+            bounded &= bolt.Count > 0 && bolt.Count <= 24 && bolt.Duration >= .4f && bolt.Duration <= 1f;
+            for (int i = 0; i < bolt.Count; i++)
+            {
+                var path = bolt.Paths[i];
+                bool joined = i == 0;
+                for (int j = 0; j < i && !joined; j++)
+                    joined = Array.IndexOf(bolt.Paths[j].Points, path.Points[0], 0, bolt.Paths[j].Segments + 1) >= 0;
+                connected &= joined;
+                for (int j = 0; j <= path.Segments; ++j)
+                    bounded &= path.Points[j].sqrMagnitude <= .36f * .36f;
+            }
+            switch (bolt.Kind)
+            {
+                case TranceDischarge.Shape.Single: distinct &= bolt.Count == 1; break;
+                case TranceDischarge.Shape.Tree: distinct &= bolt.Count >= 8; break;
+                case TranceDischarge.Shape.Split: distinct &= bolt.Count >= 2 && bolt.Paths[1].Power >= .8f; break;
+                case TranceDischarge.Shape.Web: distinct &= bolt.Count >= 5 && bolt.Paths[0].Points[0] == bolt.Paths[3].Points[0]; break;
+                case TranceDischarge.Shape.Buried: distinct &= bolt.Depth > .85f; break;
+            }
+        }
+        check(different && kinds.Count == 5 && counts.Count >= 10 && distinct,
+            "Trance discharges vary their branching structure without repeating the previous family");
+        check(connected && bounded && longest - shortest > .25f,
+            "Varying pulses stay local and all generated branches join a live parent channel");
+    }
+
     internal static void Run(Action<bool, string> check)
     {
+        DischargeShapes(check);
+        var lightningData = new PlayerSorceryData();
+        check(TranceLightningGraphic.LearnedMask(null) == 0 &&
+            TranceLightningGraphic.LearnedMask(lightningData) == 0 &&
+            TranceLightningGraphic.ChooseColor(0, 0) == -1,
+            "Unlearned abilities never produce trance lightning");
+        lightningData.slots.Add(new AbilitySlotState { id = 1, abilityId = "shift" });
+        lightningData.learnedModifiers.Add(new LearnedModifierState { abilityId = "shift", id = "airShift" });
+        lightningData.learnedAbilities.Add(new LearnedAbilityState { id = "debug_success" });
+        check(TranceLightningGraphic.LearnedMask(lightningData) == 0,
+            "Slots, modifiers and debug abilities cannot enable lightning colors");
+        lightningData.learnedAbilities.Add(new LearnedAbilityState { id = "telekinesis" });
+        check(TranceLightningGraphic.LearnedMask(lightningData) == 1,
+            "Learned telekinesis enables its blue hue, even without an assigned slot");
+        lightningData.learnedAbilities.Add(new LearnedAbilityState { id = "clairvoyance" });
+        check(TranceLightningGraphic.LearnedMask(lightningData) == 5,
+            "Learning Clairvoyance independently enables the gold hue");
+        for (int draw = 0; draw < 6; ++draw)
+            check(TranceLightningGraphic.ChooseColor(5, draw) == (draw % 2 == 0 ? 0 : 2),
+                "A character without Shift cannot receive a purple flash");
+        lightningData.learnedAbilities.Add(new LearnedAbilityState { id = "shift" });
+        check(TranceLightningGraphic.LearnedMask(lightningData) == 7 &&
+            TranceLightningGraphic.ChooseColor(7, 0) == 0 &&
+            TranceLightningGraphic.ChooseColor(7, 1) == 1 &&
+            TranceLightningGraphic.ChooseColor(7, 2) == 2,
+            "All three learned abilities participate in the ambient storm");
+        lightningData.learnedAbilities.RemoveAll(a => a.id == "shift");
+        check(TranceLightningGraphic.LearnedMask(lightningData) == 5,
+            "Revoked ability becomes ineligible again");
+        foreach (float duration in new[] { .44f, .65f, .96f })
+            check(TranceLightningGraphic.Envelope(0f, duration) == 0f &&
+                TranceLightningGraphic.Envelope(.185f * duration, duration) > .99f &&
+                TranceLightningGraphic.Envelope(.7f * duration, duration) > 0f &&
+                TranceLightningGraphic.Envelope(duration, duration) == 0f,
+                "A trance lightning pulse has a soft rise and decay and ends fully transparent");
+
         float depth;
         var centered = TranceAstralLayout.Project(0, 0, 0, 0, 1920, 1080, out depth);
         check(centered.sqrMagnitude < .001f && depth > .99f,

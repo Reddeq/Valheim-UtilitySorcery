@@ -27,6 +27,16 @@ internal static class TranceAstralFunctionChecks
             Calls(render, "TranceInfoPanelView", ".ctor") &&
             Calls(render, "TranceInfoPanelView", "AttachFog"),
             "one screen-space trance view with fog writing and original actions");
+        check(Calls(render, "TranceMistVfx", "SetLightningAbilities") &&
+            Calls(Method("TranceLightningGraphic", "Update"), "LocalPresentationSettings", "get_Reduced") &&
+            Calls(CloseWithFade(), "TranceMistVfx", "StopLightning"),
+            "Trance refreshes learned lightning colors, respects reduced effects and stops on close");
+        check(Calls(Method("TranceMistVfx", "ConfigureTextClearing"), "TranceLightningGraphic", "BindClouds") &&
+            Calls(Method("TranceMistVfx", "ClearTextClearing"), "TranceLightningGraphic", "ReleaseClouds"),
+            "Cloud illumination follows the lifetime of the optional trance fog shader");
+        check(Calls(Method("TranceLightningGraphic", "MakeBolt"), "TranceDischarge", "Generate") &&
+            !Calls(Method("TranceLightningGraphic", "OnPopulateMesh"), "TranceDischarge", "Generate"),
+            "Lightning chooses a fresh silhouette on a new pulse, never on a layout rebuild");
         check(!assembly.Types.Any(t => t.Name == "TranceAstralView" ||
             t.Name == "TranceRuneCircleView" ||
             t.Name == "TranceAstralGlyphIgnition" ||
