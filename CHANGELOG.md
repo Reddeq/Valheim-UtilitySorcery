@@ -1,5 +1,12 @@
 # Changelog / Изменения
 
+## 0.16.2 — Trance Lightning
+
+- Added atmospheric lightning in the trance mist, colored by learned abilities.
+- Varied discharge shapes and cloud illumination. Respects ReduceScreenEffects.
+
+**Multiplayer:** Update the server and all clients together (patch-version compatibility). No network formats changed.
+
 ## 0.16.1 — Mark Card & Input Settings
 
 - Simplified the Sorcerer's Mark card: removed the awakened/permanent Mark message and the Rested and Resting regeneration rows. Base regeneration, available capacity, upgrades, and actual regeneration mechanics are unchanged.
