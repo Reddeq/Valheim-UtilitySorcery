@@ -60,6 +60,7 @@ namespace ReddeqsUtilitySorcery.UI
         internal static bool GameplayBlocked => inputBlocked || lastCloseFrame == Time.frameCount;
         internal event Action<Player> TranceStarted;
         internal event Action TranceEnded;
+        internal event Action RuneClicked;
         internal void Initialize(SorceryPersistence persistence, AbilityRegistry registry,
             SorceryAwakeningService awakening, TranceAccessService access, ProgressionService progression, ManualLogSource logger, Effects.SorceryEffectRegistry effects, AbilityStatsProvider statsProvider, LevelProgressionService upgrades, ModConfig inputConfig)
         {
@@ -158,7 +159,12 @@ namespace ReddeqsUtilitySorcery.UI
             mist?.SetLightningAbilities(data, registry, assets.Color);
             if (assigningAbility != null && (SorceryProgression.FindAbility(data, assigningAbility) == null || data.slots.Count == 0)) assigningAbility = null;
             slotPage = TranceSlotPages.Resolve(data, slotPage);
-            if (assigningSlot.HasValue && !data.slots.Exists(s => s.id == assigningSlot && s.abilityId == null)) assigningSlot = null;
+            if (assigningSlot.HasValue && !TranceSlotFan.CanOpen(registry, data, assigningSlot.Value))
+            {
+                assigningSlot = null;
+                status = null;
+                astralHasSelection = slotPage.HasValue || astral?.HasExpandedGroup == true;
+            }
             if (!panel)
             {
                 panel = TranceWidgets.Rect("AstralTranceScreen", overlay.transform,
@@ -170,7 +176,7 @@ namespace ReddeqsUtilitySorcery.UI
                 panel.AddComponent<TranceAnimation>().Initialize(group);
                 Fit();
             }
-            astral.Sync(registry, data, abilityPage, modifierPage, slotPage);
+            astral.Sync(registry, data, abilityPage, modifierPage, slotPage, assigningSlot);
             ShowInfo(abilityPage, modifierPage, slotPage);
         }
 
@@ -203,25 +209,58 @@ namespace ReddeqsUtilitySorcery.UI
             assigningSlot = null; assigningAbility = abilityId; status = null;
             astral?.OpenMarkGroup();
         }
-        private bool AssignChosenAbility(string ability, string modifier, int? slot)
+        private bool BeginSlotAssignment(int id)
         {
-            if (!assigningSlot.HasValue) return false;
-            // Clicking another seal changes selection instead of assigning a modifier or buying an ability.
-            if (slot.HasValue) { assigningSlot = null; return false; }
-            if (modifier != null) { status = SorceryLocalizationKeys.UI.TranceChooseAbility; return true; }
             var data = persistence.Snapshot(owner);
-            if (ability == null || data == null || SorceryProgression.FindAbility(data, ability) == null)
-            { status = SorceryLocalizationKeys.UI.AbilityUnlearned; return true; }
-            var target = assigningSlot.Value;
-            if (!progression.AssignSlot(owner, target, ability))
-            { status = SorceryLocalizationKeys.UI.ProgressionUnavailable; return true; }
-            assigningSlot = null; abilityPage = modifierPage = null; slotPage = target;
-            status = SorceryLocalizationKeys.UI.TranceAssigned;
+            if (!TranceSlotFan.CanOpen(registry, data, id, assigningAbility)) return false;
+            abilityPage = modifierPage = status = null;
+            assigningSlot = slotPage = id;
+            astralHasSelection = true;
+            astral?.OpenMarkGroup();
             return true;
         }
-        // Single clicks only navigate. A second click is required for progression changes.
+
+        private void CancelSlotAssignment()
+        {
+            if (!assigningSlot.HasValue) return;
+            slotPage = assigningSlot;
+            assigningSlot = null;
+            abilityPage = modifierPage = status = null;
+            astralHasSelection = true;
+        }
+
+        private void AssignChosenAbility(string ability, string modifier, int? slot)
+        {
+            if (!assigningSlot.HasValue) return;
+            if (slot.HasValue || modifier != null || ability == null)
+            {
+                status = SorceryLocalizationKeys.UI.TranceChooseAbility;
+                return;
+            }
+            int target = assigningSlot.Value;
+            var data = persistence.Snapshot(owner);
+            if (TranceSlotFan.Number(data, target) == 0 || !registry.TryGet(ability, out _) ||
+                SorceryProgression.FindAbility(data, ability) == null ||
+                !progression.AssignSlot(owner, target, ability))
+            {
+                status = SorceryLocalizationKeys.UI.ProgressionUnavailable;
+                return;
+            }
+            astral?.ConfirmSlot(target);
+            assigningSlot = null;
+            abilityPage = modifierPage = null;
+            slotPage = target;
+            astralHasSelection = true;
+            status = SorceryLocalizationKeys.UI.TranceAssigned;
+        }
+
         private void SelectAstralNode(string ability, string modifier, int? slot)
         {
+            if (assigningSlot.HasValue)
+            {
+                AssignChosenAbility(ability, modifier, slot);
+                return;
+            }
             astralHasSelection = astral?.HasExpandedGroup == true ||
                 ability != null || modifier != null || slot.HasValue;
             if (assigningAbility != null && slot < 0)
@@ -229,26 +268,21 @@ namespace ReddeqsUtilitySorcery.UI
                 status = SorceryLocalizationKeys.UI.TranceChooseSlot;
                 return;
             }
-            if (assigningSlot.HasValue && !slot.HasValue && ability != null)
-            {
-                // A double click on an empty slot arms assignment. One click
-                // on a learned ability now assigns it without a second double click.
-                if (AssignChosenAbility(ability, modifier, slot) && !assigningSlot.HasValue)
-                    astral?.Back();
-                return;
-            }
+            // A prepared ability already owns the slot click; never open a competing picker.
+            if (assigningAbility == null && slot > 0 && BeginSlotAssignment(slot.Value)) return;
             Select(ability, modifier, slot);
         }
 
-        // Double clicking an unlocked rune performs the action. All writes use
-        // the same validated progression services as the footer buttons.
+        // A double click confirms ability-first assignment or clears an occupied slot.
+        // Opening an empty slot is handled by the first click in SelectAstralNode.
         private void ActivateAstralNode(string ability, string modifier, int? slot)
         {
+            if (assigningSlot.HasValue) return;
             var data = persistence.Snapshot(owner);
             if (data == null) return;
             if (slot.HasValue)
             {
-                // Negative visual slot IDs are locked and must never be mutated.
+                if (slot.Value <= 0) return;
                 var target = data.slots.Find(s => s.id == slot.Value);
                 if (target == null) return;
                 if (assigningAbility != null)
@@ -273,31 +307,18 @@ namespace ReddeqsUtilitySorcery.UI
                     slotPage = target.id;
                     status = success ? SorceryLocalizationKeys.UI.TranceRemoved :
                         SorceryLocalizationKeys.UI.ProgressionUnavailable;
-                    return;
                 }
-                assigningSlot = target.id;
-                assigningAbility = null;
-                abilityPage = modifierPage = null;
-                slotPage = target.id;
-                status = null;
-                astral?.Back();
                 return;
             }
             if (modifier != null)
             {
-                if (assigningAbility == null && !assigningSlot.HasValue &&
-                    SorceryProgression.FindAbility(data, ability) != null &&
+                if (assigningAbility == null && SorceryProgression.FindAbility(data, ability) != null &&
                     SorceryProgression.ModifierLearned(data, ability, modifier))
                     ToggleModifier(ability, modifier);
                 return;
             }
             if (ability == null || SorceryProgression.FindAbility(data, ability) == null) return;
-            if (assigningSlot.HasValue)
-            {
-                if (AssignChosenAbility(ability, null, null) && !assigningSlot.HasValue)
-                    astral?.Back();
-            }
-            else BeginAbilityAssignment(ability);
+            BeginAbilityAssignment(ability);
         }
 
         private void RefreshInformation()
@@ -361,9 +382,10 @@ namespace ReddeqsUtilitySorcery.UI
                 overview && assigningAbility == null && !assigningSlot.HasValue ? null : status);
             if (assigningSlot.HasValue)
             {
-                info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.TranceSlotTitle, assigningSlot.Value), 27);
+                info.Label(SorceryLocalization.Format(SorceryLocalizationKeys.UI.TranceSlotTitle,
+                    TranceSlotFan.Number(data, assigningSlot.Value)), 27);
                 info.Label(SorceryLocalizationKeys.UI.TranceChooseAbility, 21);
-                info.Action(SorceryLocalizationKeys.UI.TranceCancel, () => assigningSlot = null);
+                info.Action(SorceryLocalizationKeys.UI.TranceCancel, CancelSlotAssignment);
             }
             else if (assigningAbility != null)
             {
@@ -454,12 +476,8 @@ namespace ReddeqsUtilitySorcery.UI
                     status = success ? SorceryLocalizationKeys.UI.TranceRemoved : SorceryLocalizationKeys.UI.ProgressionUnavailable;
                 });
             else
-                info.Action(SorceryLocalizationKeys.UI.TranceAssign, () =>
-                {
-                    assigningAbility = null; assigningSlot = slot.id;
-                    abilityPage = modifierPage = null; slotPage = slot.id; status = null;
-                    astral?.Back();
-                });
+                info.Action(SorceryLocalizationKeys.UI.TranceAssign, () => BeginSlotAssignment(slot.id),
+                    TranceSlotFan.CanOpen(registry, data, slot.id, assigningAbility));
         }
         private void RenderLockedSlot(PlayerSorceryData data, int number)
         {
@@ -623,7 +641,8 @@ namespace ReddeqsUtilitySorcery.UI
                     }
                     if (Application.isFocused && UnityEngine.Input.GetMouseButtonDown(1))
                     {
-                        if (astral.Back())
+                        if (assigningSlot.HasValue) Invoke(CancelSlotAssignment);
+                        else if (astral.Back())
                         {
                             astralHasSelection = false;
                             Invoke(ReturnToMark);
@@ -631,9 +650,10 @@ namespace ReddeqsUtilitySorcery.UI
                     }
                     else if (Application.isFocused && UnityEngine.Input.GetMouseButtonDown(0)
                         && !info.ContainsPointer(UnityEngine.Input.mousePosition)
-                        && astral.TryClick(out var ability, out var modifier, out var slot, out var doubleClick))
+                        && astral.TryClick(out var ability, out var modifier, out var slot, out var doubleClick, out var clickedRune))
                         Invoke(() =>
                         {
+                            if (clickedRune) RuneClicked?.Invoke();
                             if (doubleClick) ActivateAstralNode(ability, modifier, slot);
                             else SelectAstralNode(ability, modifier, slot);
                         });

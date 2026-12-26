@@ -18,7 +18,8 @@ namespace ReddeqsUtilitySorcery.Audio
         private const string WorldVolumeParameter = "SfxVol";
         private SorceryUI screen;
         private SorceryAudioRegistry registry;
-        private AudioSource source, anomalyHum;
+        private AudioSource source, anomalyHum, runeClick;
+        private bool warnedRuneClick;
         private TuningValue<bool> humEnabled;
         private TuningValue<float> humVolume, humRadius, humWorldGain, humMusicGain;
         private AnomalyAudioMix.Sequence anomalySequence;
@@ -59,6 +60,7 @@ namespace ReddeqsUtilitySorcery.Audio
             registry = new SorceryAudioRegistry(log);
             registry.Register(SorceryAudioIds.TranceAmbient, SorceryAssets.Audio.TranceAmbient,
                 pcm => TranceAudioLoop.Normalize(TranceAudioLoop.Prepare(pcm.Samples, pcm.Channels, pcm.SampleRate, TranceAudioLoop.CrossfadeSeconds)));
+            registry.Register(SorceryAudioIds.TranceRuneClick, SorceryAssets.Audio.TranceRuneClick);
             const string humId = "anomaly_hum";
             // The prepared WAV is already crossfaded and peak-normalized.
             // Do not crossfade it again or synthesize a replacement.
@@ -68,7 +70,8 @@ namespace ReddeqsUtilitySorcery.Audio
             else log.LogWarning("[AnomalyAudio] Optional anomaly_hum.wav missing; hum and its attenuation disabled.");
             var clip = registry.Resolve(SorceryAudioIds.TranceAmbient);
             var humClip = registry.Resolve(humId);
-            if (!clip && !humClip) { enabled = false; return; }
+            var runeClip = registry.Resolve(SorceryAudioIds.TranceRuneClick);
+            if (!clip && !humClip && !runeClip) { enabled = false; return; }
             var root = new GameObject("SorceryTranceMenuAudio");
             root.transform.SetParent(transform, false);
             source = root.AddComponent<AudioSource>();
@@ -77,6 +80,21 @@ namespace ReddeqsUtilitySorcery.Audio
             source.ignoreListenerPause = true; source.priority = 32;
             source.bypassEffects = true; source.bypassListenerEffects = true;
             source.bypassReverbZones = true; source.reverbZoneMix = 0;
+            if (runeClip)
+            {
+                runeClick = root.AddComponent<AudioSource>();
+                runeClick.clip = runeClip;
+                runeClick.playOnAwake = false;
+                runeClick.loop = false;
+                runeClick.spatialBlend = 0f;
+                runeClick.dopplerLevel = 0f;
+                runeClick.ignoreListenerPause = true;
+                runeClick.priority = 32;
+                runeClick.bypassEffects = true;
+                runeClick.bypassListenerEffects = true;
+                runeClick.bypassReverbZones = true;
+                runeClick.reverbZoneMix = 0f;
+            }
             if (humClip)
             {
                 var humRoot = new GameObject("SorceryAnomalyHum");
@@ -88,6 +106,31 @@ namespace ReddeqsUtilitySorcery.Audio
             }
             screen.TranceStarted += Enter;
             screen.TranceEnded += Exit;
+            screen.RuneClicked += PlayRuneClick;
+        }
+
+        private void PlayRuneClick()
+        {
+            if (!isActiveAndEnabled || !active || !screen || !screen.IsOpen || !runeClick) return;
+            try
+            {
+                float gain = RouteMenuAudio(AudioMan.instance);
+                if (gain <= 0f) return;
+                // The short transient replaces its own tail only, never the whisper loop.
+                runeClick.Stop();
+                runeClick.volume = .65f * gain;
+                runeClick.Play();
+                // Respect the same GUI routing as the native menu, even if a mod reroutes Play.
+                if (runeClick.outputAudioMixerGroup != guiGroup) runeClick.outputAudioMixerGroup = guiGroup;
+            }
+            catch (System.Exception error)
+            {
+                if (!warnedRuneClick)
+                {
+                    warnedRuneClick = true;
+                    log.LogWarning("Trance rune click unavailable: " + error.Message);
+                }
+            }
         }
         private void Enter(Player player)
         {
@@ -113,7 +156,9 @@ namespace ReddeqsUtilitySorcery.Audio
             if (!PlayerAuthority.IsWorldReady || !PlayerAuthority.IsLocalOwner(player) || player.IsDead())
             {
                 ResetGains();
-                source.Stop(); source.volume = 0f; StopHum(); RestoreWorld(); RestoreMusic();
+                source.Stop(); source.volume = 0f;
+                if (runeClick) runeClick.Stop();
+                StopHum(); RestoreWorld(); RestoreMusic();
                 return;
             }
             var audio = AudioMan.instance;
@@ -173,6 +218,7 @@ namespace ReddeqsUtilitySorcery.Audio
                 }
             }
             if (source.outputAudioMixerGroup != guiGroup) source.outputAudioMixerGroup = guiGroup;
+            if (runeClick && runeClick.outputAudioMixerGroup != guiGroup) runeClick.outputAudioMixerGroup = guiGroup;
             if (guiGroup) return 1;
             if (!warnedRouting)
             {
@@ -284,13 +330,14 @@ namespace ReddeqsUtilitySorcery.Audio
         {
             active = false; ResetGains();
             if (source) { source.Stop(); source.volume = 0; }
+            if (runeClick) runeClick.Stop();
             StopHum();
             RestoreMusic();
             RestoreWorld();
         }
         private void OnDestroy()
         {
-            if (screen != null) { screen.TranceStarted -= Enter; screen.TranceEnded -= Exit; }
+            if (screen != null) { screen.TranceStarted -= Enter; screen.TranceEnded -= Exit; screen.RuneClicked -= PlayRuneClick; }
             OnDisable();
             if (source) Destroy(source.gameObject);
             if (anomalyHum) Destroy(anomalyHum.gameObject);

@@ -17,6 +17,7 @@ namespace ReddeqsUtilitySorcery.Core
         public const string ClairvoyanceActivate = "clairvoyance_activate";
         public const string ClairvoyanceDeactivate = "clairvoyance_deactivate";
         public const string TranceAmbient = "trance_ambient";
+        internal const string TranceRuneClick = "trance_rune_click";
         public const string RunicDeerAmbient = "runic_deer_ambient";
         public const string RunicDeerShift = "runic_deer_shift";
         public const string RunicBearAmbient = "runic_bear_ambient";
@@ -44,6 +45,7 @@ namespace ReddeqsUtilitySorcery.Core
             public const string ClairvoyanceDeactivate = "ReddeqsUtilitySorcery.Assets.clairvoyance_deactivate.wav";
             internal const string OffensiveShiftAim = "ReddeqsUtilitySorcery.Assets.offensive_shift_aim.wav";
             public const string TranceAmbient = "ReddeqsUtilitySorcery.Assets.trance_ambient.wav";
+            internal const string TranceRuneClick = "ReddeqsUtilitySorcery.Assets.trance_rune_click.wav";
             public const string RunicBearAmbient = "ReddeqsUtilitySorcery.Assets.runic_bear_ambient.wav";
             public const string RunicDeerAmbient = "ReddeqsUtilitySorcery.Assets.runic_deer_ambient.wav";
             // Optional original recording; the registry already provides a fallback when absent.

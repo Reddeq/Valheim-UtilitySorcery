@@ -76,6 +76,27 @@ internal static class TranceAstralFunctionChecks
             Calls(Method("SorceryUI", "ShowInfo"), "TranceInfoPanelView",
                 "End"),
             "rune picking does not pass through the text panel");
+        check(Calls(Method("TranceFogWriting", "Pulse"), "TranceFogWriting", "PageInk") &&
+            Calls(Method("TranceFogWriting", "CaptureOutgoing"), "TranceFogWriting", "FadeOutgoing") &&
+            Calls(Method("TranceFogWriting", "Update"), "TranceFogWriting", "FadeOutgoing"),
+            "neither the incoming nor the outgoing page flashes the wrong opacity");
+        var lights = Method("TranceAstral2DView", "UpdateHighlights");
+        check(Calls(lights, "TranceAstral2DLayout", "Flash") &&
+            Calls(lights, "LocalPresentationSettings", "get_Reduced") &&
+            Calls(Method("TranceAstral2DView", "TryClick"), "TranceAstral2DView", "Light") &&
+            !Calls(lights, "Transform", "set_localScale") &&
+            !Calls(lights, "RectTransform", "set_anchoredPosition"),
+            "rune click changes light only, not scale or position");
+        check(Calls(Method("TranceAstral2DView", "Sync"), "TranceAstral2DView", "SyncFan") &&
+            Calls(Method("TranceAstral2DView", "Tick"), "TranceAstral2DView", "PositionFan") &&
+            Calls(Method("TranceAstral2DView", "HoverRune"), "TranceAstral2DView", "HoverFan"),
+            "trance fan uses live slot geometry and captures hover before the background");
+        var clickOps = Method("TranceAstral2DView", "TryClick").Body.Instructions;
+        int ClickCall(string name) => clickOps.ToList().FindIndex(i =>
+            i.Operand is MethodReference call && call.Name == name);
+        check(ClickCall("TryFanChoice") >= 0 && ClickCall("TryFanChoice") < ClickCall("ClickKey") &&
+            ClickCall("TryFanChoice") < ClickCall("Back") && ClickCall("TryFanChoice") < ClickCall("RootKey"),
+            "slot choices bypass navigation and the ordinary double-click detector");
         // Unity reference versions may expose camera callbacks as delegate
         // fields rather than C# events. Accept either IL representation,
         // but require actual stores or event add/remove calls.

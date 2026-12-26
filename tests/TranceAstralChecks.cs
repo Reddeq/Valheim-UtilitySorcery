@@ -109,6 +109,11 @@ internal static class TranceAstralChecks
             !TranceAstral2DView.IsDoubleClick(.18f, 12f, false) &&
             !TranceAstral2DView.IsDoubleClick(-1f, 0f, true),
             "Double-click: bounded unscaled time, same rune and pointer tolerance");
+        float Flash(float t, bool reduced = false) => TranceAstral2DLayout.Flash(t, reduced);
+        check(Flash(-1f) == 0f && Flash(0f) == 1f && Flash(.08f) > 0f &&
+            Flash(.08f) < 1f && Flash(.16f) == 0f && Flash(1f) == 0f &&
+            Flash(0f, true) > 0f && Flash(0f, true) <= .25f,
+            "one immediate light impulse decays without a rebound and respects reduced effects");
 
         var nodes = new List<TranceAstralNode>
         {
@@ -121,6 +126,33 @@ internal static class TranceAstralChecks
             new TranceAstralNode(TranceAstralKind.Slot, null, null, -2,
                 2, null, 0, -28, 67, false, false)
         };
+        Vector2 FanOffset(int i, int count, float scale, float progress) =>
+            TranceSlotFan.Offset(i, count, scale, progress);
+        foreach (var canvas in new[] { new Vector2(1280, 720), new Vector2(1920, 1080), new Vector2(3440, 1440) })
+        {
+            float unit = TranceAstral2DLayout.Scale(canvas);
+            float half = canvas.x * .5f + TranceAstral2DLayout.FieldCenter(canvas);
+            for (int n = 1; n <= 5; n++)
+            for (int side = -1; side <= 1; side++)
+            {
+                float fanScale = TranceSlotFan.Scale(canvas, n);
+                float radius = 34f * fanScale;
+                var anchor = new Vector2(side * (178f * .85f * unit + 25f),
+                    -(20f + .74f * 178f) * unit - 28f);
+                for (int i = 0; i < n; i++)
+                {
+                    var end = FanOffset(i, n, fanScale, 1f);
+                    var p = anchor + end;
+                    check(FanOffset(i, n, fanScale, 0f).sqrMagnitude == 0f &&
+                        Mathf.Abs(p.x) + radius < half && p.y - radius > -.39f * canvas.y + 21f &&
+                        -end.y > 36f + radius,
+                        "fan clears its slot, caption, dock and field edges");
+                    if (i > 0)
+                        check((FanOffset(i, n, fanScale, .84f) - FanOffset(i - 1, n, fanScale, .84f))
+                            .sqrMagnitude > 4f * radius * radius, "fan targets separate before clicks are allowed");
+                }
+            }
+        }
         check(TranceAstralLayout.IsRoot(nodes[0]) &&
             TranceAstralLayout.IsRoot(nodes[1]) &&
             !TranceAstralLayout.IsRoot(nodes[2]) &&
@@ -130,6 +162,29 @@ internal static class TranceAstralChecks
             TranceAstralLayout.IsChildOf(nodes[3], nodes[0]) &&
             !TranceAstralLayout.IsChildOf(nodes[2], nodes[0]),
             "modifiers and slots belong to the correct screen-space parents");
+        check(!TranceSlotFan.CanPick(.17f, 0f) && !TranceSlotFan.CanPick(.34f, 8f) &&
+            TranceSlotFan.CanPick(.35f, 0f) && TranceSlotFan.CanPick(.17f, 23f),
+            "an intentional move can choose a separated rune inside the double-click window");
+        bool FanHit(float t, float x) => TranceSlotFan.Hit(new Vector2(x, 0f), 1f, t);
+        var unknownRoot = new TranceAstralNode(TranceAstralKind.Ability, "locked", null, null,
+            0, "locked", 0f, 0f, 112f, false, false);
+        check(TranceSlotFan.IsChoice(nodes[1]) && !TranceSlotFan.IsChoice(nodes[0]) &&
+            !TranceSlotFan.IsChoice(nodes[2]) && !TranceSlotFan.IsChoice(nodes[3]) &&
+            !TranceSlotFan.IsChoice(unknownRoot), "only learned ability roots enter the slot fan");
+        check(!FanHit(0f, 0f) && !FanHit(.10f, 0f) && FanHit(.15f, 0f) &&
+            FanHit(.20f, 34f) && !FanHit(.20f, 35f), "fan hit follows the visible disc, not its aura");
+        foreach (float elapsed in new[] { .05f, .15f, .20f, .33f })
+        for (int count = 1; count <= 5; count++)
+        for (int i = 0; i < count; i++)
+        {
+            float scale = TranceSlotFan.Scale(new Vector2(1280f, 720f), count);
+            var delta = TranceSlotFan.Offset(i, count, scale, TranceSlotFan.Travel(elapsed));
+            check(!TranceSlotFan.Hit(-delta, scale, elapsed),
+                "repeat on the empty slot cannot choose a sliding rune");
+            if (elapsed >= .15f)
+                check(TranceSlotFan.Hit(Vector2.zero, scale, elapsed),
+                    "a deliberate choice need not wait for the double-click timeout");
+        }
         var editedState = new List<TranceAstralNode>(nodes);
         editedState[2] = new TranceAstralNode(TranceAstralKind.Modifier,
             "shift", "air", null, 0, "air", -41, 17, 70, true, false);
@@ -146,6 +201,8 @@ internal static class TranceAstralChecks
             null, null, 2, 2, null, 13, -28, 67, true, false, "telekinesis");
         var empty = new TranceAstralNode(TranceAstralKind.Slot,
             null, null, 2, 2, null, 13, -28, 67, true, true);
+        check(TranceAstral2DView.ClickKey(empty) != TranceAstral2DView.ClickKey(assignedInactive),
+            "a slot filled between clicks cannot be cleared by a stale double click");
         var locked = new TranceAstralNode(TranceAstralKind.Slot,
             null, null, -3, 3, null, 26, -28, 67, false, false, "shift");
         check(TranceAstral2DLayout.GlowingTether(assignedSlot) &&
@@ -215,6 +272,11 @@ internal static class TranceAstralChecks
             TranceFogWriting.Revealed(TranceFogWriting.RevealSeconds +
                 TranceFogWriting.RevealDelay) == 1f,
             "ghost text has a bounded slow reveal");
+        float Ink(float t, bool old) => TranceFogWriting.PageInk(t, old);
+        check(Ink(0f, false) >= .95f && Ink(.06f, false) > Ink(0f, false) &&
+            Ink(.12f, false) == 1f && Ink(0f, true) <= .10f &&
+            Ink(.04f, true) > 0f && Ink(.08f, true) == 0f,
+            "new text is readable immediately and old text fades within 80 ms");
         var drift = TranceFogWriting.Drift(2.7f, .9f, 12f, 10f);
         check(Mathf.Abs(drift.x) <= 12f && Mathf.Abs(drift.y) <= 10f &&
             TranceFogWriting.ArrivalOffset(1f, 9f, -18f).sqrMagnitude < .001f,

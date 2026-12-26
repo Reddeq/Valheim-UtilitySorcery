@@ -52,6 +52,7 @@ internal static class TranceAudioChecks
         sequence.Tick(1f,AnomalyAudioPhase.Approach,0f,true,.55f);
         sequence.Tick(0f,AnomalyAudioPhase.Absorbing,.5f,false,0f);
         check(sequence.Duck==0f && sequence.Hum==0f,"disabled or muted hum never leaves world attenuated");
+        RuneClickChecks(check);
         check(TranceAudioController.MusicTarget(false, true, 0.2f) == 0f
             && TranceAudioController.MusicTarget(true, true, 0.2f) == 0f
             && TranceAudioController.MusicTarget(true, false, 0.2f) == 0.2f
@@ -127,6 +128,37 @@ internal static class TranceAudioChecks
         var bounded = TranceAudioLoop.Prepare(input, 2, 48000, 100);
         check(bounded.Length > 0 && bounded.Length % 2 == 0, "excessive overlap is bounded to complete stereo frames");
     }
+    private static void RuneClickChecks(Action<bool, string> check)
+    {
+        using var stream = typeof(ModConstants).Assembly.GetManifestResourceStream(SorceryAssets.Audio.TranceRuneClick);
+        check(stream != null && SorceryAssets.Audio.TranceRuneClick != SorceryAssets.Audio.AbilitySwitch,
+            "rune click uses its own embedded cue, distinct from hotbar switching");
+        using var bytes = new MemoryStream();
+        stream.CopyTo(bytes);
+        var pcm = WavPcm16.Decode(bytes.ToArray());
+        var peak = 0f;
+        foreach (var sample in pcm.Samples) peak = Math.Max(peak, Math.Abs(sample));
+        check(pcm.Channels == 1 && pcm.SampleRate == 44100 && pcm.Samples.Length == 13451 &&
+            peak > .6f && peak < .7f && pcm.Samples[0] == 0f && pcm.Samples[pcm.Samples.Length - 1] == 0f,
+            "short 305 ms rune click has bounded peak and smooth silent boundaries");
+        using var module = Mono.Cecil.ModuleDefinition.ReadModule(typeof(ModConstants).Assembly.Location);
+        Mono.Cecil.MethodDefinition Method(string type, string name) =>
+            System.Linq.Enumerable.Single(
+                System.Linq.Enumerable.Single(module.Types, t => t.Name == type).Methods,
+                m => m.Name == name);
+        bool Calls(Mono.Cecil.MethodDefinition method, string type, string name) =>
+            System.Linq.Enumerable.Any(method.Body.Instructions, i => i.Operand is Mono.Cecil.MethodReference r &&
+                r.DeclaringType.Name == type && r.Name == name);
+        check(Calls(Method("TranceAudioController", "Initialize"), "SorceryUI", "add_RuneClicked") &&
+            Calls(Method("TranceAudioController", "OnDestroy"), "SorceryUI", "remove_RuneClicked") &&
+            Calls(Method("TranceAudioController", "PlayRuneClick"), "TranceAudioController", "RouteMenuAudio") &&
+            Calls(Method("TranceAudioController", "PlayRuneClick"), "AudioSource", "Stop") &&
+            Calls(Method("TranceAudioController", "PlayRuneClick"), "AudioSource", "Play"),
+            "rune feedback is bound for the menu lifecycle, uses GUI gain and replaces its own tail");
+        check(Calls(Method("AbilitySFXController", "OnEvent"), "SorceryUI", "get_GameplayBlocked"),
+            "slot changes in trance avoid simultaneous gameplay switch feedback");
+    }
+
     private static byte[] Extremes24()
     {
         using (var memory = new MemoryStream())

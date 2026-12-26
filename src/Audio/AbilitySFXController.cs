@@ -80,7 +80,10 @@ namespace ReddeqsUtilitySorcery.Audio
                 if (localPlayer != message.Player) { Reset(); localPlayer = message.Player; }
                 var command = state.Receive(message.Kind, message.AbilityId, message.OperationId);
                 if (command == SfxCommand.None) return;
-                if (message.Kind == AbilityEffectKind.Selected) PlayFeedback(SorceryAudioIds.AbilitySwitch);
+                // The trance already provided its own UI click for slot changes.
+                // Keep interruption/state handling, but avoid the overlapping gameplay cue.
+                if (message.Kind == AbilityEffectKind.Selected && !UI.SorceryUI.GameplayBlocked)
+                    PlayFeedback(SorceryAudioIds.AbilitySwitch);
                 switch (command)
                 {
                     case SfxCommand.Hold:

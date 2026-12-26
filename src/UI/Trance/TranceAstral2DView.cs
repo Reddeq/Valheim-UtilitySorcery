@@ -21,6 +21,7 @@ namespace ReddeqsUtilitySorcery.UI
             internal Color Hue;
             internal Vector2 Position;
             internal float Scale, Alpha;
+            internal float LitAt = float.NegativeInfinity;
         }
 
         private readonly RectTransform root;
@@ -29,6 +30,14 @@ namespace ReddeqsUtilitySorcery.UI
         private readonly TranceAstral2DTethers threads;
         private readonly Text caption, hint;
         private readonly List<Seal> seals = new List<Seal>();
+        // Choice copies use root art and captions, never the root click route.
+        private readonly List<int> fanNodes = new List<int>();
+        private readonly List<Seal> fanCopies = new List<Seal>();
+        private int fanAnchor = -1;
+        private int? fanId;
+        private float fanStarted, fanScale;
+        private float choiceAt = float.NegativeInfinity;
+        private Vector2 fanOrigin, choicePosition;
         private List<TranceAstralNode> nodes = new List<TranceAstralNode>();
         private Vector2 size = new Vector2(1920, 1080);
         private string selectedAbility, selectedModifier, markName;
@@ -43,6 +52,7 @@ namespace ReddeqsUtilitySorcery.UI
         private TranceAstralKind lastClickKind;
         private Vector2 lastClickPosition;
         private float lastClickTime = -10f;
+        private int lastClickIndex = -1;
 
         // Match the ordinary Sorcerer's Mark on the character, not the
         // bronze accent from the removed classic interface.
@@ -87,6 +97,7 @@ namespace ReddeqsUtilitySorcery.UI
         {
             if (canvasSize.x <= 0f || canvasSize.y <= 0f) return;
             size = canvasSize;
+            if (fanAnchor >= 0) fanScale = TranceSlotFan.Scale(size, fanNodes.Count);
             float center = TranceAstral2DLayout.FieldCenter(size);
             caption.rectTransform.anchoredPosition = new Vector2(center, -size.y * .39f);
             hint.rectTransform.anchoredPosition = new Vector2(center, -size.y * .445f);
@@ -123,7 +134,7 @@ namespace ReddeqsUtilitySorcery.UI
         }
 
         internal void Sync(AbilityRegistry registry, PlayerSorceryData data,
-            string ability, string modifier, int? slot)
+            string ability, string modifier, int? slot, int? picking)
         {
             selectedAbility = ability;
             selectedModifier = modifier;
@@ -138,6 +149,8 @@ namespace ReddeqsUtilitySorcery.UI
             bool same = SameStructure(nodes, updated);
             if (!same)
             {
+                lastClickKey = null;
+                lastClickIndex = hovered = -1;
                 for (int i = 0; i < seals.Count; i++)
                     if (seals[i].Rect)
                     {
@@ -160,6 +173,7 @@ namespace ReddeqsUtilitySorcery.UI
             // Invalidate cached hover captions even when geometry is unchanged.
             lastCaption = -2;
             if (!same) UpdateVisuals();
+            SyncFan(registry, picking, !same);
             UpdateHighlights();
         }
 
@@ -240,6 +254,7 @@ namespace ReddeqsUtilitySorcery.UI
             bool ready = Application.isFocused && focus.ReadyForAim;
             if (hint.gameObject.activeSelf != ready) hint.gameObject.SetActive(ready);
             UpdateVisuals();
+            PositionFan();
             hovered = ready ? HoverRune() : -1;
             UpdateHighlights();
             if (lastCaption != hovered)
@@ -385,12 +400,88 @@ namespace ReddeqsUtilitySorcery.UI
             }
         }
 
+        private void SyncFan(AbilityRegistry registry, int? picking, bool rebuilt)
+        {
+            if (!picking.HasValue && !fanId.HasValue) return;
+            bool reset = rebuilt || picking != fanId;
+            if (picking.HasValue && picking != fanId) choiceAt = float.NegativeInfinity;
+            fanId = picking;
+            fanAnchor = -1;
+            fanNodes.Clear();
+            if (picking.HasValue)
+            {
+                for (int i = 0; i < nodes.Count; i++)
+                {
+                    var node = nodes[i];
+                    if (node.Kind == TranceAstralKind.Slot && node.Slot == picking && node.Learned)
+                        fanAnchor = i;
+                    if (TranceSlotFan.IsChoice(node)) fanNodes.Add(i);
+                }
+            }
+            if (fanAnchor < 0) fanNodes.Clear();
+            for (int i = 0; i < fanNodes.Count; i++)
+            {
+                var node = nodes[fanNodes[i]];
+                if (i == fanCopies.Count) fanCopies.Add(CreateSeal(node));
+                var copy = fanCopies[i];
+                copy.Rect.SetAsLastSibling();
+                RefreshSeal(copy, node, registry);
+            }
+            for (int i = fanNodes.Count; i < fanCopies.Count; i++)
+                fanCopies[i].Rect.gameObject.SetActive(false);
+            hovered = -1;
+            caption.text = "";
+            lastClickKey = null;
+            lastClickIndex = -1;
+            if (reset && picking.HasValue)
+            {
+                fanStarted = Time.unscaledTime;
+                fanOrigin = (Vector2)UnityEngine.Input.mousePosition;
+            }
+            if (fanAnchor >= 0) fanScale = TranceSlotFan.Scale(size, fanNodes.Count);
+            PositionFan();
+        }
+
+        private void PositionFan()
+        {
+            if (fanAnchor < 0) return;
+            var source = seals[fanAnchor];
+            float progress = TranceSlotFan.Travel(Time.unscaledTime - fanStarted);
+            for (int i = 0; i < fanNodes.Count; i++)
+            {
+                var copy = fanCopies[i];
+                copy.Position = source.Position + TranceSlotFan.Offset(i, fanNodes.Count, fanScale, progress);
+                copy.Scale = 68f * fanScale / copy.Rect.sizeDelta.x;
+                copy.Alpha = source.Alpha * progress;
+                bool visible = source.Rect.gameObject.activeSelf && copy.Alpha > .01f;
+                if (copy.Rect.gameObject.activeSelf != visible) copy.Rect.gameObject.SetActive(visible);
+                if (!visible) continue;
+                copy.Rect.anchoredPosition = copy.Position;
+                copy.Rect.localScale = Vector3.one * copy.Scale;
+            }
+        }
+
+        private int HoverFan(Vector2 mouse)
+        {
+            float elapsed = Time.unscaledTime - fanStarted;
+            if (!TranceSlotFan.CanPick(elapsed,
+                Vector2.Distance(fanOrigin, (Vector2)UnityEngine.Input.mousePosition))) return -1;
+            for (int i = 0; i < fanNodes.Count; i++)
+            {
+                var copy = fanCopies[i];
+                if (copy.Rect.gameObject.activeSelf && copy.Alpha >= .7f &&
+                    TranceSlotFan.Hit(mouse - copy.Position, fanScale, elapsed)) return fanNodes[i];
+            }
+            return -1;
+        }
+
         private int HoverRune()
         {
             if (!Application.isFocused) return -1;
             Vector2 mouse;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
                 root, UnityEngine.Input.mousePosition, null, out mouse)) return -1;
+            if (fanId.HasValue) return HoverFan(mouse);
             float closest = float.MaxValue;
             int best = -1;
             for (int i = 0; i < seals.Count; i++)
@@ -408,19 +499,23 @@ namespace ReddeqsUtilitySorcery.UI
 
         private void UpdateHighlights()
         {
+            float now = Time.unscaledTime;
+            bool reduced = ReddeqsUtilitySorcery.Core.LocalPresentationSettings.Reduced;
             for (int i = 0; i < seals.Count; i++)
             {
                 var s = seals[i];
                 if (!s.Rect.gameObject.activeSelf) continue;
-                bool hover = i == hovered;
+                bool hover = !fanId.HasValue && i == hovered;
                 bool activeModifier = nodes[i].Kind == TranceAstralKind.Modifier &&
                     nodes[i].Active;
                 bool chosen = Selected(nodes[i]);
-                var hue = Color.Lerp(s.Hue, Color.white, hover ? .28f : .06f);
+                float light = TranceAstral2DLayout.Flash(now - s.LitAt, reduced);
+                var hue = Color.Lerp(s.Hue, Color.white, (hover ? .28f : .06f) + .36f * light);
                 float alpha = s.Alpha;
+                float aura = hover ? .7f : chosen ? .42f :
+                    activeModifier ? .35f + .06f * Mathf.Sin(now * 2.1f + i) : .16f;
                 s.Aura.color = new Color(hue.r, hue.g, hue.b,
-                    alpha * (hover ? .7f : chosen ? .42f :
-                        activeModifier ? .35f + .06f * Mathf.Sin(Time.unscaledTime * 2.1f + i) : .16f));
+                    alpha * Mathf.Lerp(aura, .94f, light));
                 s.Rim.color = new Color(hue.r, hue.g, hue.b, alpha);
                 s.Rune.color = new Color(hue.r, hue.g, hue.b, alpha);
                 // A neutral-cool socket prevents the old brown frame from
@@ -430,6 +525,17 @@ namespace ReddeqsUtilitySorcery.UI
                     : new Color(.82f, .79f, .77f, alpha * .82f);
                 s.Lock.color = new Color(.8f, .79f, .78f, alpha);
             }
+            for (int i = 0; i < fanNodes.Count; i++)
+            {
+                var copy = fanCopies[i];
+                if (!copy.Rect.gameObject.activeSelf) continue;
+                bool hot = hovered == fanNodes[i];
+                var hue = Color.Lerp(copy.Hue, Color.white, hot ? .32f : .06f);
+                float a = copy.Alpha;
+                copy.Aura.color = new Color(hue.r, hue.g, hue.b, a * (hot ? .78f : .30f));
+                copy.Rim.color = copy.Rune.color = new Color(hue.r, hue.g, hue.b, a);
+                copy.Socket.color = new Color(.82f, .79f, .77f, a * .82f);
+            }
         }
 
         // Use unscaled UI time: time may pause while the trance is open.
@@ -438,24 +544,52 @@ namespace ReddeqsUtilitySorcery.UI
         internal static bool IsDoubleClick(float elapsed, float pixelDistance, bool sameTarget) =>
             sameTarget && elapsed > 0f && elapsed <= .34f && pixelDistance <= 42f;
 
-        private static string ClickKey(TranceAstralNode node) =>
-            node.Kind + "|" + node.Ability + "|" + node.Modifier + "|" + node.Slot;
+        internal static string ClickKey(TranceAstralNode node) =>
+            node.Kind + "|" + node.Ability + "|" + node.Modifier + "|" + node.Slot + "|" + node.AssignedAbility;
 
-        internal bool TryClick(out string ability, out string modifier, out int? slot, out bool doubleClick)
+        private void Light(int index)
+        {
+            if (index >= 0 && index < seals.Count) seals[index].LitAt = Time.unscaledTime;
+        }
+
+        private bool TryFanChoice(out string ability)
+        {
+            ability = null;
+            if (hovered < 0 || !fanNodes.Contains(hovered)) return false;
+            ability = nodes[hovered].Ability;
+            return true;
+        }
+
+        internal void ConfirmSlot(int id)
+        {
+            if (fanId != id) return;
+            Light(fanAnchor);
+            choiceAt = Time.unscaledTime;
+            choicePosition = (Vector2)UnityEngine.Input.mousePosition;
+        }
+
+        internal bool TryClick(out string ability, out string modifier, out int? slot, out bool doubleClick, out bool clickedRune)
         {
             ability = modifier = null;
             slot = null;
-            doubleClick = false;
+            doubleClick = clickedRune = false;
             if (!focus.ReadyForAim || !Application.isFocused) return false;
+            if (fanId.HasValue) return clickedRune = TryFanChoice(out ability);
+            var cursor = (Vector2)UnityEngine.Input.mousePosition;
+            // A second press on a vanished option must not act as Back or swallow a new target.
+            bool repeat = IsDoubleClick(Time.unscaledTime - choiceAt,
+                Vector2.Distance(cursor, choicePosition), hovered < 0);
+            choiceAt = float.NegativeInfinity;
+            if (repeat) return false;
             var node = hovered >= 0 && hovered < nodes.Count ? nodes[hovered] : null;
             var currentKey = node == null ? null : ClickKey(node);
-            var cursor = (Vector2)UnityEngine.Input.mousePosition;
             var sameTarget = currentKey == lastClickKey && currentKey != null ||
                 node == null && lastClickKey != null && lastClickKind == TranceAstralKind.Ability;
             if (IsDoubleClick(Time.unscaledTime - lastClickTime,
                 Vector2.Distance(cursor, lastClickPosition), sameTarget))
             {
-                doubleClick = true;
+                Light(node == null ? lastClickIndex : hovered);
+                doubleClick = clickedRune = true;
                 ability = lastClickAbility;
                 modifier = lastClickModifier;
                 slot = lastClickSlot;
@@ -464,6 +598,9 @@ namespace ReddeqsUtilitySorcery.UI
             }
             lastClickKey = null;
             if (node == null) return Back();
+            clickedRune = true;
+            lastClickIndex = hovered;
+            Light(hovered);
             lastClickKey = currentKey;
             lastClickAbility = node.Ability;
             lastClickModifier = node.Modifier;
@@ -580,6 +717,9 @@ namespace ReddeqsUtilitySorcery.UI
 
     internal static class TranceAstral2DLayout
     {
+        internal static float Flash(float elapsed, bool reduced) => elapsed < 0f ? 0f :
+            (reduced ? .20f : 1f) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / .16f)));
+
         // The selected hotbar slot and a populated slot are different states:
         // every populated, unlocked slot needs an illuminated Mark connection.
         internal static bool GlowingTether(TranceAstralNode node) =>

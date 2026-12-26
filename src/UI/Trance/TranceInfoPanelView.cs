@@ -66,17 +66,14 @@ namespace ReddeqsUtilitySorcery.UI
             TranceWidgets.Stretch(slidingArea);
             slidingArea.offsetMin = new Vector2(2, 2); slidingArea.offsetMax = new Vector2(-2, -2);
             var handle = TranceWidgets.Image("Handle", slidingArea, Vector2.zero, Vector2.zero, null,
-                new Color(.23f, .42f, .48f, .75f));
+                ScrollHandleInk);
             TranceWidgets.Stretch(handle.rectTransform); handle.raycastTarget = true;
             var scrollbar = track.gameObject.AddComponent<Scrollbar>();
             scrollbar.handleRect = handle.rectTransform; scrollbar.targetGraphic = handle;
             scrollbar.direction = Scrollbar.Direction.BottomToTop;
             scrollbar.navigation = new Navigation { mode = Navigation.Mode.None };
-            var colors = scrollbar.colors;
-            colors.normalColor = new Color(.21f, .4f, .47f, .7f);
-            colors.highlightedColor = new Color(.13f, .29f, .36f, .95f);
-            colors.pressedColor = new Color(.10f, .26f, .34f);
-            scrollbar.colors = colors;
+            scrollbar.colors = ScrollColors(scrollbar.colors);
+            track.gameObject.AddComponent<TranceScrollbarClickSound>();
             scroll.verticalScrollbar = scrollbar;
             scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
             notice = TranceWidgets.Text(root, "", 17, new Color(0.86f, 0.69f, 0.44f));
@@ -112,25 +109,57 @@ namespace ReddeqsUtilitySorcery.UI
             if (text) fogWriting.Register(text, accent, semanticColor);
         }
 
+        internal static readonly Color ScrollHandleInk = new Color(.23f, .42f, .48f, .75f);
+
+        internal static ColorBlock ScrollColors(ColorBlock colors)
+        {
+            colors.normalColor = new Color(.21f, .4f, .47f, .7f);
+            colors.selectedColor = colors.normalColor;
+            colors.highlightedColor = new Color(.30f, .94f, 1f, 1f);
+            colors.pressedColor = new Color(.09f, .24f, .40f, 1f);
+            colors.fadeDuration = 0f;
+            return colors;
+        }
+
+        internal static ColorBlock ControlColors(bool textured, bool reduced)
+        {
+            float hover = textured ? (reduced ? .46f : .62f) : (reduced ? .13f : .17f);
+            float down = textured ? (reduced ? .74f : .94f) : (reduced ? .23f : .30f);
+            return new ColorBlock
+            {
+                normalColor = Color.clear,
+                selectedColor = Color.clear,
+                disabledColor = Color.clear,
+                highlightedColor = new Color(.06f, .52f, .64f, hover),
+                pressedColor = new Color(.04f, .24f, .40f, down),
+                colorMultiplier = 1f,
+                fadeDuration = 0f
+            };
+        }
+
+        private void StyleControl(Selectable control, Image surface, Text label)
+        {
+            var glow = assets.Get("effects/glow.png");
+            surface.sprite = glow;
+            surface.color = Color.white;
+            surface.raycastTarget = true;
+            control.transition = Selectable.Transition.ColorTint;
+            control.targetGraphic = surface;
+            control.colors = ControlColors(glow != null,
+                ReddeqsUtilitySorcery.Core.LocalPresentationSettings.Reduced);
+            if (!control.interactable)
+                label.color = label.color * new Color(.6f, .69f, .73f, .7f);
+        }
+
         private Button ActionButton(Transform parent, string token, Action action, bool enabled)
         {
             var button = TranceWidgets.Button(parent, token, action, enabled, null);
-            var hit = button.GetComponent<Image>();
-            hit.sprite = null;
-            hit.color = Color.clear;
-            hit.raycastTarget = true;
             var label = button.GetComponentInChildren<Text>();
             StyleText(label, true);
-            button.targetGraphic = label;
-            var colors = button.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(.65f, .9f, 1f);
-            colors.pressedColor = new Color(.42f, .74f, .82f);
-            colors.disabledColor = new Color(.6f, .69f, .73f, .7f);
-            colors.fadeDuration = .17f;
-            button.colors = colors;
+            StyleControl(button, button.GetComponent<Image>(), label);
             return button;
         }
+
         internal void Begin(string selectionKey, string message)
         {
             bool changed = key != selectionKey;
@@ -217,7 +246,7 @@ namespace ReddeqsUtilitySorcery.UI
             var row = TranceWidgets.Rect("PerceptionCategory", details, Vector2.zero, new Vector2(400, 40));
             row.anchorMin = row.anchorMax = row.pivot = new Vector2(.5f, 1f);
             row.anchoredPosition = new Vector2(0, -y); y += 46;
-            var hit = row.gameObject.AddComponent<Image>(); hit.color = Color.clear; hit.raycastTarget = true;
+            var hit = row.gameObject.AddComponent<Image>();
             var box = TranceWidgets.Image("Checkbox", row, new Vector2(-180, 0), new Vector2(24, 24), null, new Color(.3f,.3f,.3f,.55f));
             var check = TranceWidgets.Image("Checked", box.transform, Vector2.zero, new Vector2(14,14), null, color);
             var label = TranceWidgets.Text(row, token, 19, TranceWidgets.Ink);
@@ -227,18 +256,22 @@ namespace ReddeqsUtilitySorcery.UI
             label.alignment = TextAnchor.MiddleLeft; StyleText(label);
 
             var toggle = row.gameObject.AddComponent<Toggle>();
-            toggle.targetGraphic = hit; toggle.graphic = check;
+            toggle.graphic = check;
+            toggle.toggleTransition = Toggle.ToggleTransition.None;
             toggle.navigation = new Navigation { mode = Navigation.Mode.None };
-            toggle.isOn = value; toggle.onValueChanged.AddListener(v => invoke(() => changed(v)));
+            toggle.isOn = value;
+            StyleControl(toggle, hit, label);
+            TranceWidgets.AddClickSound(toggle);
+            toggle.onValueChanged.AddListener(v => invoke(() => changed(v)));
         }
 
         internal void VisibilityToggle(string token, bool value, Action<bool> changed, bool enabled)
         {
             var row = TranceWidgets.Rect("MarkVisibility", actions, Vector2.zero, new Vector2(400, 44));
             actionRows.Add(row);
+            var hit = row.gameObject.AddComponent<Image>();
             var box = TranceWidgets.Image("Checkbox", row, new Vector2(-180, 0), new Vector2(28, 28),
                 null, Color.clear);
-            box.raycastTarget = true;
             var check = TranceWidgets.Image("Checked", box.transform, Vector2.zero, new Vector2(18, 18),
                 null, TranceWidgets.Bronze);
             var label = TranceWidgets.Text(row, token, 19, TranceWidgets.Ink);
@@ -248,11 +281,15 @@ namespace ReddeqsUtilitySorcery.UI
             label.rectTransform.sizeDelta = new Vector2(350, 44);
             label.alignment = TextAnchor.MiddleLeft;
             var toggle = row.gameObject.AddComponent<Toggle>();
-            toggle.targetGraphic = box; toggle.graphic = check;
+            toggle.graphic = check;
+            toggle.toggleTransition = Toggle.ToggleTransition.None;
             toggle.navigation = new Navigation { mode = Navigation.Mode.None };
-            toggle.interactable = enabled; toggle.isOn = value;
-            toggle.onValueChanged.AddListener(visible => invoke(() => changed(visible)));
+            toggle.interactable = enabled;
+            toggle.isOn = value;
             check.color = TranceFogWriting.AccentInk;
+            StyleControl(toggle, hit, label);
+            TranceWidgets.AddClickSound(toggle);
+            toggle.onValueChanged.AddListener(visible => invoke(() => changed(visible)));
         }
         internal void End()
         {

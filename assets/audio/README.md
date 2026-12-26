@@ -1,3 +1,9 @@
+# Trance rune interaction SFX
+
+- `trance_rune_click.wav`: Menu FX 01 by Nightflame (https://freesound.org/people/Nightflame/sounds/397604/), CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Mono PCM16 at 44100 Hz, 305 ms.
+- Preparation: peak level matched to 0.67 full scale and a 5 ms end fade; original timing and sample rate retained. Source SHA-256: `bce917941e9a0043f82e260ef2299c81b2ddf4de5a59700b77e592d136b79b51`.
+- Played locally only for accepted rune interactions through the trance GUI audio route.
+
 # Clairvoyance transition SFX
 
 - `clairvoyance_activate.wav`: first variation of Magic - Blast or Whoosh by Vrymaa.

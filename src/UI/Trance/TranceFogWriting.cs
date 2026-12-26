@@ -35,7 +35,7 @@ namespace ReddeqsUtilitySorcery.UI
         private AssetBundle shaderBundle;
         private Shader shader;
         private float started, entryOpacity, reveal;
-        private bool disposed, entryStarted;
+        private bool disposed, entryStarted, changingPage;
         private Effects.TranceMistVfx mist;
 
         internal static float Revealed(float elapsed) =>
@@ -213,8 +213,7 @@ namespace ReddeqsUtilitySorcery.UI
             outgoingDetails = MoveChildrenToOutgoing(details, out outgoingDetailsGroup);
             outgoingActions = MoveChildrenToOutgoing(actionsArea, out outgoingActionsGroup);
             outgoingAt = Time.unscaledTime;
-            if (outgoingMaterial)
-                outgoingMaterial.SetFloat(revealId, 1f);
+            FadeOutgoing(0f);
         }
 
         private RectTransform MoveChildrenToOutgoing(RectTransform source,
@@ -244,6 +243,14 @@ namespace ReddeqsUtilitySorcery.UI
             return holder;
         }
 
+        private void FadeOutgoing(float elapsed)
+        {
+            float opacity = PageInk(elapsed, true);
+            if (outgoingDetailsGroup) outgoingDetailsGroup.alpha = opacity;
+            if (outgoingActionsGroup) outgoingActionsGroup.alpha = opacity;
+            if (opacity <= .001f) ClearOutgoing();
+        }
+
         private void ClearOutgoing()
         {
             outgoingAt = -1f;
@@ -261,10 +268,15 @@ namespace ReddeqsUtilitySorcery.UI
             outgoingDetailsGroup = outgoingActionsGroup = null;
         }
 
-        internal void Pulse()
+        internal static float PageInk(float elapsed, bool outgoing) => outgoing
+            ? .10f * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / .08f)))
+            : Mathf.SmoothStep(.96f, 1f, Mathf.Clamp01(elapsed / .12f));
+
+        internal void Pulse(bool page = true)
         {
+            changingPage = page && entryStarted;
             started = Time.unscaledTime;
-            reveal = 0f;
+            reveal = changingPage ? PageInk(0f, false) : 0f;
             ApplyReveal();
         }
 
@@ -274,7 +286,7 @@ namespace ReddeqsUtilitySorcery.UI
             if (!entryStarted && alpha > .001f)
             {
                 entryStarted = true;
-                Pulse();
+                Pulse(false);
             }
             if (Mathf.Abs(entryOpacity - alpha) < .0001f) return;
             entryOpacity = alpha;
@@ -296,27 +308,15 @@ namespace ReddeqsUtilitySorcery.UI
             if (detailsGroup) detailsGroup.alpha = incomingAlpha;
             if (actionsGroup) actionsGroup.alpha = incomingAlpha;
             if (noticeGroup) noticeGroup.alpha = incomingAlpha;
-            // Do not disable new page buttons for 1.65 seconds: old
-            // outgoing controls are blocked by their own CanvasGroups.
             if (mist) mist.SetTextClearing(entryOpacity * reveal);
         }
 
         private void Update()
         {
             if (disposed) return;
-            if (outgoingAt >= 0f)
-            {
-                // Exit overlaps the new page, but gives the old text enough
-                // time to visibly dissipate before being destroyed.
-                float remaining = 1f - Revealed((Time.unscaledTime - outgoingAt) * 1.55f);
-                if (outgoingMaterial) outgoingMaterial.SetFloat(revealId, remaining);
-                if (outgoingDetailsGroup)
-                    outgoingDetailsGroup.alpha = outgoingMaterial ? 1f : remaining;
-                if (outgoingActionsGroup)
-                    outgoingActionsGroup.alpha = outgoingMaterial ? 1f : remaining;
-                if (remaining <= .001f) ClearOutgoing();
-            }
-            float next = Revealed(Time.unscaledTime - started);
+            if (outgoingAt >= 0f) FadeOutgoing(Time.unscaledTime - outgoingAt);
+            float elapsed = Time.unscaledTime - started;
+            float next = changingPage ? PageInk(elapsed, false) : Revealed(elapsed);
             if (!Mathf.Approximately(reveal, next))
             {
                 reveal = next;
