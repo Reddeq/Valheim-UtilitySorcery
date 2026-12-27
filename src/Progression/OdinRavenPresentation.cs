@@ -32,7 +32,104 @@ namespace ReddeqsUtilitySorcery.Progression
         private float contactAge, nextContact=.55f, initialRootY;
         private bool contactFinished, reportedProbeFailure, stonePerch;
         private Action onLanded;
-        internal bool LandingReady => contactFinished;
+        private OdinRavenFlightPose flightPose;
+        private AudioSource flap;
+        private bool flapResolved;
+        private float nextFlap;
+        private bool flying, flightUnavailable, flightPerch;
+        private Vector3 flightFrom, flightTo;
+        private Quaternion flightStartRotation, flightDirection, flightEndRotation;
+        private float flightHeight, flightDuration, flightAge, flightStartOffset, contactCorrection, idleAge;
+        internal bool LandingReady => contactFinished && !flying;
+        internal bool Flying => flying;
+        internal bool FlightUnavailable => flightUnavailable;
+
+        internal bool CanFlyTo(Vector3 destination,Func<Vector3,Vector3,bool> clear)
+            => LandingReady && OdinRavenFlight.TryArc(landingSurface,destination,clear,out _);
+
+        internal bool TryFly(Vector3 destination,Quaternion facing,bool perch,
+            Func<Vector3,Vector3,bool> clear, Action landed)
+        {
+            if (!LandingReady || flightUnavailable ||
+                !OdinRavenFlight.TryArc(landingSurface,destination,clear,out var lift)) return false;
+            if (flightPose==null)
+            {
+                try { flightPose=OdinRavenFlightPose.Create(transform,animators); }
+                catch(Exception error)
+                { Debug.LogWarning("[AwakeningPath] Hugin flight pose unavailable: "+error.Message); }
+                if (flightPose==null)
+                {
+                    flightUnavailable=true;
+                    Debug.LogWarning("[AwakeningPath] No usable Hugin flight cycle; retaining private appearance fallback.");
+                    return false;
+                }
+            }
+
+            flightFrom=landingSurface; flightTo=destination;
+            flightStartOffset=transform.position.y-flightFrom.y;
+            contactCorrection=0f;
+            flightStartRotation=transform.rotation; flightEndRotation=facing;
+            var direction=destination-flightFrom; direction.y=0f;
+            flightDirection=(direction.sqrMagnitude>.0001f?Quaternion.LookRotation(direction):facing)
+                * Quaternion.Euler(0f,flightPose.HeadingOffset,0f);
+            flightHeight=lift; flightDuration=OdinRavenFlight.Duration(Vector3.Distance(flightFrom,flightTo));
+            flightAge=-RavenFlightMotion.PushOff; flightPerch=perch; onLanded=landed;
+            flightPose.Begin(); flying=true;
+            if (!flapResolved)
+            {
+                flapResolved=true;
+                try { flap=OdinRavenCall.CreateFlap(gameObject); }
+                catch(Exception error) { Debug.LogWarning("[AwakeningPath] Optional Hugin wing audio unavailable: "+error.Message); }
+            }
+            nextFlap=0f;
+            return true;
+        }
+
+        private void UpdateFlight()
+        {
+            if (flightPose==null) return;
+            float dt=Mathf.Min(Time.deltaTime,.1f);
+            if(!flying)
+            {
+                idleAge+=dt;
+                flightPose.Rest(idleAge);
+                return;
+            }
+            if(dt<=0f) return;
+            bool touchingDown=flightAge<flightDuration && flightAge+dt>=flightDuration;
+            flightAge+=dt;
+            float t=Mathf.Clamp01(flightAge/flightDuration);
+            var point=OdinRavenFlight.Position(flightFrom,flightTo,t,flightHeight);
+            point.y+=flightStartOffset;
+            float turnTime=Mathf.Min(.6f,flightDuration*.44f);
+            var rotation=Quaternion.Slerp(flightStartRotation,flightDirection,OdinRavenFlight.Ease(flightAge/turnTime));
+            rotation=Quaternion.Slerp(flightEndRotation,rotation,OdinRavenFlight.Ease((flightDuration-flightAge)/turnTime));
+            if(touchingDown)
+            {
+                // Probe once in the exact final pose, then absorb any slope/perch
+                // correction during the fold instead of snapping on the last frame.
+                landingSurface=flightTo;
+                transform.SetPositionAndRotation(point,rotation);
+                flightPose.Rest(0f);
+                if(TryContactHeight(out var correction)) contactCorrection=correction;
+            }
+            point.y+=contactCorrection*OdinRavenFlight.Ease((flightAge-flightDuration)/RavenFlightMotion.Fold);
+            var velocity=(point-transform.position)/dt;
+            float yawRate=Mathf.DeltaAngle(transform.eulerAngles.y,rotation.eulerAngles.y)/dt;
+            transform.SetPositionAndRotation(point,rotation);
+            float clearance=OdinRavenFlight.Lift(t,flightHeight);
+            bool stroke=flightPose.Drive(dt,velocity,yawRate,OdinRavenFlight.Coast(flightAge,flightDuration),
+                flightDuration-flightAge,clearance);
+            if(stroke && flightAge>=nextFlap)
+            { OdinRavenCall.Play(flap,.45f); nextFlap=flightAge+.48f; }
+            if(flightAge<flightDuration+RavenFlightMotion.Fold) return;
+            flying=false; idleAge=0f; stonePerch=flightPerch;
+            flightPose.Rest(0f);
+            Debug.Log("[AwakeningPath] Hugin flight landed at "+landingSurface);
+            var callback=onLanded; onLanded=null;
+            try { callback?.Invoke(); }
+            catch(Exception error) { Debug.LogWarning("[AwakeningPath] Raven landing presentation: "+error.Message); }
+        }
         // Last-resort offsets measured in the runtime log. Prefer actual
         // local geometry, particularly on uneven ground.
         internal static float FallbackLandingOffset(bool perch) => perch?-.347f:-.71f;
@@ -162,7 +259,7 @@ namespace ReddeqsUtilitySorcery.Progression
 
         private void Update()
         {
-            if (frozen) return;
+            if (frozen || flightPose!=null) return;
             for (int i = 0; i < animators.Length; i++)
             {
                 var animator = animators[i];
@@ -426,8 +523,12 @@ namespace ReddeqsUtilitySorcery.Progression
                 // until the final position has been assigned.
                 if(!contactFinished) renderer.forceRenderingOff=true;
             }
-            KeepBodyAtActor();
-            UpdateGroundContact();
+            if(flightPose!=null) UpdateFlight();
+            else
+            {
+                KeepBodyAtActor();
+                UpdateGroundContact();
+            }
         }
     }
 }

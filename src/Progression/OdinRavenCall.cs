@@ -9,9 +9,13 @@ namespace ReddeqsUtilitySorcery.Progression
     internal static class OdinRavenCall
     {
         internal static AudioSource Create(GameObject actor)
+            => CreateSource(actor,new[] {"sfx_hugin_kaw","sfx_raven_kaw"});
+        internal static AudioSource CreateFlap(GameObject actor)
+            => CreateSource(actor,new[] {"sfx_raven_flap"});
+        private static AudioSource CreateSource(GameObject actor,string[] names)
         {
             if (!actor) return null;
-            foreach (var name in new[] { "sfx_hugin_kaw", "sfx_raven_kaw" })
+            foreach (var name in names)
             {
                 var prefab = PrefabManager.Instance.GetPrefab(name);
                 if (!prefab) prefab = PrefabManager.Cache.GetPrefab<GameObject>(name);
@@ -37,14 +41,14 @@ namespace ReddeqsUtilitySorcery.Progression
                 Debug.Log("[AwakeningPath] Raven call loaded: " + name + "/" + clip.name);
                 return source;
             }
-            Debug.LogWarning("[AwakeningPath] Native raven call clip not found.");
+            Debug.LogWarning("[AwakeningPath] Native raven sound clip not found: " + string.Join(", ",names) + ".");
             return null;
         }
 
-        internal static void Play(AudioSource source)
+        internal static void Play(AudioSource source,float gain=.85f)
         {
             if (!source || !source.isActiveAndEnabled || !source.clip || source.isPlaying) return;
-            source.volume = LocalPresentationSettings.Volume(0.85f);
+            source.volume = LocalPresentationSettings.Volume(gain);
             source.pitch = Random.Range(0.94f, 1.06f);
             source.Play();
         }
