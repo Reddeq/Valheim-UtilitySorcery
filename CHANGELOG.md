@@ -1,8 +1,10 @@
 # Changelog / Изменения
 
-## Unreleased
+## 0.16.4 — Raven Flight
 
 - Reworked the raven guide: natural takeoff, flight and landing instead of teleporting, with improved route selection.
+
+**Multiplayer:** Update the server and all clients together (patch-version compatibility). No network formats changed.
 
 ## 0.16.3 — Trance UI & Branding
 
