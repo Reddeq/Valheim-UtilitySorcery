@@ -1,5 +1,9 @@
 # Changelog / Изменения
 
+## Unreleased
+
+- Reworked the raven guide: natural takeoff, flight and landing instead of teleporting, with improved route selection.
+
 ## 0.16.3 — Trance UI & Branding
 
 - Improved trance responsiveness, one-click ability slot fan, and consistent button and rune sounds.
