@@ -14,7 +14,7 @@ namespace ReddeqsUtilitySorcery.Progression
     // shared quest state. Only the local character's permanent Mark is published.
     internal sealed class OdinAwakeningEncounter : MonoBehaviour
     {
-        private const float RetrySeconds = 12f, Approach = 3.5f, TouchDistance = 3f, AbandonDistance = 65f;
+        private const float RetrySeconds = 12f, TouchDistance = 3f, AbandonDistance = 65f;
         private const float EncounterTimeout = 120f;
         private static readonly int Ground = LayerMask.GetMask("terrain");
         private static readonly int Obstacles = LayerMask.GetMask("terrain", "static_solid", "piece", "Default");
@@ -45,6 +45,7 @@ namespace ReddeqsUtilitySorcery.Progression
         private Image flash;
         private GameObject ravenPrefab, odinPrefab;
         private Vector3 landing;
+        private readonly OdinRavenGuideRoute guideRoute=new OdinRavenGuideRoute();
         private float activeSeconds, lastSaved, retry, age, flashTime;
         private bool warned, testPath;
         private string lastDiagnostic;
@@ -217,7 +218,8 @@ namespace ReddeqsUtilitySorcery.Progression
                 // First introduce the guide within sight; subsequent hops lead
                 // toward the selected circle.
                 if (!TryLanding(player, forward, 6f, out var spot)
-                    && !TryRouteLanding(player, out spot))
+                    && !TryLanding(player,circle-player.transform.position,6f,out spot)
+                    && !TryRecoveryLanding(player,out spot))
                 { Trace("No valid first landing toward " + circle + "; keeping selected circle."); return; }
                 TryTeleportGuide(player, spot, false);
                 age = 0; retry = 0;
@@ -236,25 +238,48 @@ namespace ReddeqsUtilitySorcery.Progression
                     callTimer = UnityEngine.Random.Range(5f, 8f);
                     if (testPath) Trace("Raven waiting: " + OdinLocalVisual.DescribeBody(actor));
                 }
-                float guideDistance = actor ? Vector3.Distance(player.transform.position, landing) : float.PositiveInfinity;
+                var playerPosition=player.transform.position;
+                float guideDistance=actor?OdinCircleSelection.Distance(playerPosition,landing):float.PositiveInfinity;
                 var guidePresentation=actor?actor.GetComponent<OdinRavenPresentation>():null;
-                bool closeToGuide = guideDistance <= Approach && (!guidePresentation || guidePresentation.LandingReady);
-                bool leftGuideBehind = guideDistance > 24f ||
-                    (guideDistance > Approach && OdinCircleSelection.Distance(player.transform.position, circle) + 4f
-                        < OdinCircleSelection.Distance(landing, circle));
-                if (!closeToGuide && !leftGuideBehind) return;
-                if (retry > 0f) return;
-                retry = 2f;
-                if (!PreparePrefabs() || !TryRouteLanding(player, out var next))
-                { Trace("Guide cannot find a landing; keeping the selected circle."); return; }
-                if (closeToGuide) journey.TryApproachRaven();
-                TryTeleportGuide(player, next, actor != null);
-                age = 0;
+                if (guidePresentation && !guidePresentation.LandingReady) return;
+                bool closeToGuide=guideDistance<=OdinRavenGuideRoute.Approach;
+                bool playerAhead=actor && OdinRavenGuideRoute.PlayerAhead(playerPosition,landing,circle);
+                bool occluded=actor && guideDistance>OdinRavenGuideRoute.OccludedDistance &&
+                    Physics.Linecast(playerPosition+Vector3.up*1.5f,landing+Vector3.up*.65f,Obstacles,QueryTriggerInteraction.Ignore);
+                bool recover=!actor || (!playerAhead && guideRoute.ShouldRecover(playerPosition,landing,occluded,dt));
+                if(!closeToGuide && !playerAhead && !recover) return;
+                if(retry>0f) return;
+                retry=2f;
+                if(!PreparePrefabs()) return;
+
+                // A normal move can only get closer to the same circle compared
+                // with BOTH the bird's last landing and the player's position.
+                // Recovery is the sole deliberate return, and has its own latch.
+                bool returning=recover && !playerAhead;
+                Vector3 next;
+                bool found=returning?TryRecoveryLanding(player,out next):TryRouteLanding(player,out next);
+                if(!found)
+                { Trace("Guide cannot find a safe "+(returning?"recovery":"forward")+" landing; keeping the selected circle."); return; }
+                bool hadActor=actor;
+                if(TryMoveGuide(player,next))
+                {
+                    if(returning && hadActor) guideRoute.NoteRecovery(playerPosition);
+                    else guideRoute.NoteHop();
+                    if(closeToGuide) journey.TryApproachRaven();
+                    Trace("Raven "+(returning?"recovery":"forward")+" hop: "+guideDistance.ToString("F1")+
+                        " m from player; next lead="+OdinCircleSelection.Distance(playerPosition,next).ToString("F1")+
+                        " m; remaining="+OdinCircleSelection.Distance(next,circle).ToString("F1")+" m");
+                    age=0;
+                }
             }
         }
 
         private void EnterCircle(Player player)
         {
+            // Give an already visible flight time to finish before the final perch.
+            // No raven is required for arrival if its optional presentation failed.
+            var guide=actor?actor.GetComponent<OdinRavenPresentation>():null;
+            if(guide && guide.Flying) return;
             // Validate actual location, not the location of the last raven hop.
             if (!ZNetScene.instance.IsAreaReady(circle)) return;
             if (!TryCircleCenter(player, out var center, out var perch)) { RejectCircle(); return; }
@@ -262,7 +287,7 @@ namespace ReddeqsUtilitySorcery.Progression
             if (!odinPrefab) odinPrefab = OdinLocalVisual.OdinPrefab();
             if (!odinPrefab) { Trace("Odin prefab unavailable at circle."); RejectCircle(); return; }
             if (!ravenPrefab) ravenPrefab = OdinLocalVisual.RavenPrefab();
-            if (ravenPrefab && TryTeleportGuide(player, perch, actor != null, true))
+            if (ravenPrefab && (TryMoveGuide(player,perch,true) || TryTeleportGuide(player,perch,actor!=null,true)))
                 perchedRaven = actor;
             else if (actor) { actor.SetActive(false); Destroy(actor); }
             actor = null;
@@ -290,6 +315,56 @@ namespace ReddeqsUtilitySorcery.Progression
                 teleportEffects.SetParent(transform, false);
             }
             return teleportEffects;
+        }
+
+        // Check the visible bird's entire short arc through loaded terrain.
+        // Over long distances (e.g. player portaled away) the original private
+        // appearance path remains as a last resort, not the normal guide hop.
+        private static bool ClearFlightSegment(Vector3 from,Vector3 to)
+        {
+            if (!ZNetScene.instance || !ZNetScene.instance.IsAreaReady(to)) return false;
+            var start=from+Vector3.up*.65f;
+            var end=to+Vector3.up*.65f;
+            var delta=end-start;
+            return !Physics.CheckSphere(end,.22f,Obstacles,QueryTriggerInteraction.Ignore)
+                && (delta.sqrMagnitude<.0001f || !Physics.SphereCast(start,.22f,delta.normalized,
+                    out _,delta.magnitude,Obstacles,QueryTriggerInteraction.Ignore));
+        }
+
+        private bool CanGuideReach(Vector3 destination)
+        {
+            var presentation=actor?actor.GetComponent<OdinRavenPresentation>():null;
+            return !presentation || presentation.FlightUnavailable || Vector3.Distance(landing,destination)>OdinRavenFlight.MaxDistance
+                || presentation.CanFlyTo(destination,ClearFlightSegment);
+        }
+
+        private bool TryMoveGuide(Player player,Vector3 destination,bool stonePerch=false)
+        {
+            var previous=actor;
+            var presentation=previous?previous.GetComponent<OdinRavenPresentation>():null;
+            if (presentation && presentation.LandingReady && !presentation.FlightUnavailable &&
+                Vector3.Distance(landing,destination)<=OdinRavenFlight.MaxDistance)
+            {
+                if (presentation.TryFly(destination,Face(destination,player.transform.position),stonePerch,
+                    ClearFlightSegment,()=>
+                    {
+                        if(!this || !previous || !previous.activeInHierarchy ||
+                            (previous!=actor && previous!=perchedRaven)) return;
+                        OdinRavenCall.Play(ravenCall);
+                        callTimer=UnityEngine.Random.Range(5f,8f);
+                        Trace("Raven flew to "+destination+"; "+OdinLocalVisual.DescribeBody(previous));
+                    }))
+                {
+                    landing=destination;
+                    OdinRavenCall.Play(ravenCall);
+                    callTimer=UnityEngine.Random.Range(5f,8f);
+                    return true;
+                }
+                // Failed geometry is retried using another landing; no teleport
+                // for an ordinary hop when the animation itself is available.
+                if (!presentation.FlightUnavailable) return false;
+            }
+            return TryTeleportGuide(player,destination,previous!=null,stonePerch);
         }
 
         private bool TryTeleportGuide(Player player, Vector3 destination, bool departing, bool stonePerch = false)
@@ -336,20 +411,82 @@ namespace ReddeqsUtilitySorcery.Progression
             else RevealArrival();
         }
 
-        private bool TryRouteLanding(Player player, out Vector3 next)
+        private bool TryRouteLanding(Player player,out Vector3 next)
         {
-            next = default;
-            var origin = player.transform.position;
-            var distance = OdinCircleSelection.Distance(origin, circle);
-            if (distance <= OdinCircleSelection.ArrivalDistance)
-                return TryLanding(player, circle - origin, 3f, out next);
-            // Long journeys use any number of short, forward-progressing stops.
-            var direction = circle - origin;
-            foreach (var step in new[] { Mathf.Min(16f, distance - 5f), Mathf.Min(9f, distance - 4f), 5f })
-                if (TryLanding(player, direction, step, out var candidate)
-                    && OdinCircleSelection.Advances(origin, candidate, circle))
-                { next = candidate; return true; }
+            next=default;
+            var origin=player.transform.position;
+            var bird=actor?landing:origin;
+            // Evaluate candidate perches in order of actual forward progress;
+            // distance and visibility alone used to produce lateral ping-pong.
+            foreach(var candidate in OdinRavenGuideRoute.ForwardCandidates(origin,bird,circle))
+            {
+                if(!TryRouteGround(candidate,out var ground) ||
+                    !OdinRavenGuideRoute.ForwardCandidate(origin,bird,ground,circle) ||
+                    !WalkableRoute(origin,ground) || !CanGuideReach(ground)) continue;
+                next=ground; return true;
+            }
             return false;
+        }
+
+        private bool TryRecoveryLanding(Player player,out Vector3 next)
+        {
+            next=default;
+            var origin=player.transform.position;
+            var direction=circle-origin; direction.y=0f;
+            if(direction.sqrMagnitude<.001f) direction=player.transform.forward;
+            direction.y=0f; direction.Normalize();
+            // The one return should make the guide easy to see and leave time
+            // to approach it. It must not move again just because it is hidden.
+            foreach(var step in new[] {12f,8f,6f})
+                foreach(var angle in new[] {0f,25f,-25f,50f,-50f,80f,-80f})
+                {
+                    var candidate=origin+Quaternion.Euler(0,angle,0)*direction*step;
+                    if(!TryRouteGround(candidate,out var ground) ||
+                        !OdinCircleSelection.Advances(origin,ground,circle) ||
+                        !WalkableRoute(origin,ground) ||
+                        Physics.Linecast(origin+Vector3.up*1.5f,ground+Vector3.up*.65f,Obstacles,QueryTriggerInteraction.Ignore) ||
+                        !CanGuideReach(ground)) continue;
+                    next=ground; return true;
+                }
+            return false;
+        }
+
+        private static bool TryDryGround(Vector3 sample,float probe,out RaycastHit hit)
+        {
+            return Physics.Raycast(sample+Vector3.up*probe,Vector3.down,out hit,probe*2f,Ground,
+                    QueryTriggerInteraction.Ignore)
+                && hit.point.y>=Floating.GetLiquidLevel(hit.point,1)+.35f
+                && ZNetScene.instance && ZNetScene.instance.IsAreaReady(hit.point);
+        }
+
+        private static bool TryRouteGround(Vector3 candidate,out Vector3 ground)
+        {
+            ground=default;
+            // Long downhill/uphill hops previously failed the +/-2.5 m height
+            // check even on a gentle slope. Probe farther, then check the grade
+            // of the entire walking route instead of comparing endpoint heights.
+            if(!TryDryGround(candidate,32f,out var hit) || hit.normal.y<.82f ||
+                Physics.CheckCapsule(hit.point+Vector3.up*.45f,hit.point+Vector3.up*1.8f,
+                    .35f,Obstacles,QueryTriggerInteraction.Ignore)) return false;
+            ground=hit.point; return true;
+        }
+
+        private static bool WalkableRoute(Vector3 origin,Vector3 target)
+        {
+            if(!TryDryGround(origin,3f,out var start)) return false;
+            var previous=start.point;
+            int samples=Mathf.Max(1,Mathf.CeilToInt(OdinCircleSelection.Distance(previous,target)/4f));
+            for(int i=1;i<=samples;i++)
+            {
+                var point=Vector3.Lerp(start.point,target,i/(float)samples);
+                if(!TryDryGround(point,12f,out var hit) || hit.normal.y<.55f ||
+                    !OdinRavenGuideRoute.WalkableGrade(previous,hit.point)) return false;
+                previous=hit.point;
+            }
+            // The guide's own obstacle-safe arc is checked separately. Do not
+            // reject an otherwise walkable slope just because a straight eye-ray
+            // to its far endpoint intersects the terrain or a tree.
+            return true;
         }
 
         private bool TryCircleCenter(Player player, out Vector3 center, out Vector3 perch)
@@ -438,7 +575,7 @@ namespace ReddeqsUtilitySorcery.Progression
             return direction.sqrMagnitude > 0.001f ? Quaternion.LookRotation(direction) : Quaternion.identity;
         }
 
-        private static bool TryLanding(Player player, Vector3 direction, float distance, out Vector3 position)
+        private static bool TryLanding(Player player, Vector3 direction, float distance, out Vector3 position, Func<Vector3,bool> accept=null)
         {
             position = default;
             var origin = player.transform.position;
@@ -455,6 +592,7 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (Physics.CheckCapsule(hit.point + Vector3.up * 0.45f, hit.point + Vector3.up * 1.8f,
                     0.35f, Obstacles, QueryTriggerInteraction.Ignore)) continue;
                 if (Physics.Linecast(origin + Vector3.up, hit.point + Vector3.up, Obstacles, QueryTriggerInteraction.Ignore)) continue;
+                if (accept!=null && !accept(hit.point)) continue;
                 position = hit.point;
                 return true;
             }
@@ -541,7 +679,7 @@ namespace ReddeqsUtilitySorcery.Progression
         {
             if (actor) { actor.SetActive(false); Destroy(actor); }
             if (perchedRaven) { perchedRaven.SetActive(false); Destroy(perchedRaven); }
-            actor = perchedRaven = null; ravenCall = null; callTimer = 0f;
+            actor = perchedRaven = null; ravenCall = null; callTimer = 0f; guideRoute.Reset();
             if (teleportEffects) { teleportEffects.gameObject.SetActive(false); Destroy(teleportEffects.gameObject); teleportEffects = null; }
         }
         private void SaveTime()

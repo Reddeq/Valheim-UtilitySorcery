@@ -16,6 +16,60 @@ internal static class OdinEncounterChecks
         internal PendingTutorial(string key) { m_key = key; }
     }
 
+    private static void CheckFlightMotion(Action<bool,string> check)
+    {
+        RavenFlightMotion Cruise(float climb,float turn,float glide)
+        {
+            var m=new RavenFlightMotion();
+            for(int i=0;i<180;i++) m.Step(1f/60f,new UnityEngine.Vector3(0,climb,7),turn,glide,float.PositiveInfinity);
+            return m;
+        }
+        var active=Cruise(0,0,0);
+        var coast=Cruise(0,0,1);
+        var up=Cruise(5,0,1);
+        var down=Cruise(-5,0,0);
+        check(active.Tuck==1f && active.Power>.99f && coast.Power<.001f && up.Power>.99f &&
+            OdinRavenFlight.Coast(.6f,1.15f)==0f && OdinRavenFlight.Coast(3f,6f)>.95f,
+            "short jumps and climbs use power; sustained cruise can coast");
+        check(Cruise(0,95,0).Bank>30f && Cruise(0,-95,0).Bank< -30f &&
+            up.Pitch>active.Pitch && active.Pitch>down.Pitch && up.Gaze<6f && down.Gaze> -17f,
+            "turns bank both ways while gaze follows grade more gently than torso pitch");
+        float[] Panels(RavenFlightMotion m,float phase)
+        {
+            m.Phase=phase;
+            m.Wing(1f,out var a,out var b,out var c,out var d,out var e);
+            return new[]{a,b,c,d,e,m.Pitch,m.Gaze};
+        }
+        foreach(var m in new[]{active,coast,up,down,Cruise(0,-95,0),Cruise(0,95,0)})
+        {
+            var start=Panels(m,0f); var end=Panels(m,1f);
+            var before=Panels(m,.999f); var after=Panels(m,.001f);
+            check(Enumerable.Range(0,start.Length).All(i=>Math.Abs(start[i]-end[i])<.001f &&
+                Math.Abs((end[i]-before[i])-(after[i]-start[i]))<.01f),
+                "panel, torso and gaze loops join in angle and velocity");
+        }
+        var mid=Panels(active,.25f);
+        check(mid[2]>mid[1] && mid[1]>mid[0] && Panels(active,0)[0]-Panels(active,.5f)[0]>70f,
+            "wrist trails elbow and shoulder through the power stroke");
+        var low=Cruise(0,95,0);
+        low.Step(1f/60f,new UnityEngine.Vector3(0,0,7),95,0,float.PositiveInfinity,.1f);
+        check(low.Bank<10f && Panels(low,.55f)[2]>Panels(active,.55f)[2]+25f,
+            "ground clearance limits the inside wing and bank without moving the route");
+        var bank=low.Bank;
+        low.Step(1f/60f,new UnityEngine.Vector3(0,0,7),-95,1,float.PositiveInfinity,.1f);
+        check(low.Bank>0 && low.Bank<bank && low.Glide>0 && low.Glide<.2f,
+            "reversing a turn and entering glide do not snap the pose");
+        var hop=new RavenFlightMotion();
+        hop.Step(.095f,UnityEngine.Vector3.zero,0,0,1.25f);
+        check(hop.Load>.99f && hop.Tuck==0f,"takeoff loads the legs before retraction");
+        for(int i=0;i<60;i++) hop.Step(1f/60f,UnityEngine.Vector3.zero,0,0,1.14f-i/60f);
+        check(hop.Reach>.95f && hop.Brake>.95f && hop.Spread==1f,"feet reach before contact with wings open");
+        hop.Step(.1f,UnityEngine.Vector3.zero,0,0,-.09f);
+        check(hop.Load>.99f && hop.Spread>.5f,"feet absorb landing before wings fold");
+        hop.Step(.1f,UnityEngine.Vector3.zero,0,0,-RavenFlightMotion.Fold);
+        check(hop.Spread==0f && hop.Load==0f && hop.Tuck==0f,"landing releases the complete pose to idle");
+    }
+
     internal static void Run(Action<bool, string> check)
     {
         var a = new OdinAwakeningJourney();
@@ -226,7 +280,7 @@ internal static class OdinEncounterChecks
             && OdinLocationIdentity.Name(new MissingLocation()) == null
             && !OdinLocationIdentity.IsStoneCircle("StoneCircle2"),
             "location identity handles runtime metadata layouts without loading prefabs");
-        var types = module.GetTypes().Where(t => t.Name == "OdinLocalVisual" || t.Name == "OdinAwakeningEncounter" || t.Name == "OdinRavenCall" || t.Name == "OdinRavenPresentation" || t.Name == "OdinRavenTeleportFx").ToArray();
+        var types = module.GetTypes().Where(t => t.Name == "OdinLocalVisual" || t.Name == "OdinAwakeningEncounter" || t.Name == "OdinRavenCall" || t.Name == "OdinRavenPresentation" || t.Name == "OdinRavenTeleportFx" || t.Name == "OdinRavenFlight" || t.Name == "OdinRavenFlightPose" || t.Name == "OdinRavenGuideRoute").ToArray();
         var calls = types.SelectMany(t => t.Methods).Where(m => m.HasBody)
             .SelectMany(m => m.Body.Instructions).Select(i => i.Operand).OfType<MethodReference>().ToArray();
         check(!calls.Any(m => m.Name == "InvokeRoutedRPC" || m.Name == "InvokeRPC"
@@ -234,12 +288,68 @@ internal static class OdinEncounterChecks
             "Odin encounter: no network instantiation, ZDO manipulation or RPC in visual/controller code");
         check(!calls.Any(m => m.Name == "SampleAnimation"),
             "private NPCs never directly sample non-legacy animation clips");
-        check(!calls.Any(m => m.DeclaringType.Name == "AnimationClipPlayable" || m.DeclaringType.Name == "PlayableGraph"
-            || m.Name == "SetFlying" || m.Name == "Lerp" && m.DeclaringType.Name == "Vector3"),
-            "guide teleport no longer uses flight interpolation or animation graphs");
+        check(!types.Single(t=>t.Name=="OdinRavenFlightPose").Methods.Where(m=>m.HasBody)
+            .SelectMany(m=>m.Body.Instructions).Any(i=>i.Operand as string=="HuginFlyAway") &&
+            calls.Any(m=>m.Name=="Drive" && m.DeclaringType.Name=="OdinRavenFlightPose"),
+            "guide drives a reusable pose rather than replaying a cinematic flight excerpt");
+        var routeGoal=new UnityEngine.Vector3(0,0,100);
+        var routePlayer=new UnityEngine.Vector3(0,0,10);
+        var routeBird=new UnityEngine.Vector3(0,0,30);
+        var backward=new UnityEngine.Vector3(0,0,18);
+        check(OdinCircleSelection.Advances(routePlayer,backward,routeGoal) &&
+            !OdinRavenGuideRoute.ForwardCandidate(routePlayer,routeBird,backward,routeGoal),
+            "old player-relative progress accepted a backward raven hop; new route rejects it");
+        var candidates=OdinRavenGuideRoute.ForwardCandidates(origin,new UnityEngine.Vector3(0,0,4),routeGoal).ToArray();
+        check(candidates.Length>0 && OdinCircleSelection.Distance(new UnityEngine.Vector3(0,0,4),candidates[0])>=33.9f
+            && candidates.All(p=>OdinRavenGuideRoute.ForwardCandidate(origin,new UnityEngine.Vector3(0,0,4),p,routeGoal))
+            && candidates.Zip(candidates.Skip(1),(a,b)=>OdinCircleSelection.Distance(a,routeGoal)<=OdinCircleSelection.Distance(b,routeGoal)).All(v=>v),
+            "ordinary forward candidates prefer a 34m leg and are ranked by progress, not lateral offset");
+        check(OdinRavenGuideRoute.ForwardCandidates(new UnityEngine.Vector3(0,0,86),new UnityEngine.Vector3(0,0,90),routeGoal).Any(),
+            "a bird at the edge of the final circle can still guide a not-yet-arrived player closer");
+        check(OdinRavenGuideRoute.WalkableGrade(origin,new UnityEngine.Vector3(4,-2,0)) &&
+            !OdinRavenGuideRoute.WalkableGrade(origin,new UnityEngine.Vector3(4,-9,0)),
+            "gradual descent is valid; a cliff is rejected");
+        var guideRoute=new OdinRavenGuideRoute();
+        var hiddenBird=new UnityEngine.Vector3(0,0,34);
+        bool transientRecovery=false;
+        for(int i=0;i<16;i++) transientRecovery|=guideRoute.ShouldRecover(origin,hiddenBird,true,.25f);
+        check(!transientRecovery,"four seconds of occlusion during a normal long hop do not cause a return");
+        bool sustainedRecovery=false;
+        for(int i=0;i<16;i++) sustainedRecovery|=guideRoute.ShouldRecover(origin,hiddenBird,true,.25f);
+        check(sustainedRecovery,"a sustained, distant lost guide can return once");
+        guideRoute.NoteRecovery(origin); guideRoute.NoteHop();
+        bool repeats=false;
+        for(int i=0;i<60;i++) repeats|=guideRoute.ShouldRecover(origin,hiddenBird,true,.25f);
+        check(!repeats,"the same stationary player cannot trigger a repeating forward/backward hop");
+        var movedPlayer=new UnityEngine.Vector3(16,0,0);
+        bool rearmed=false;
+        for(int i=0;i<40;i++) rearmed|=guideRoute.ShouldRecover(movedPlayer,hiddenBird,true,.25f);
+        check(rearmed,"meaningful player travel re-arms lost-guide recovery");
+        guideRoute.Reset();
+        bool approachingRecovery=false;
+        for(int i=0;i<48;i++)
+            approachingRecovery|=guideRoute.ShouldRecover(new UnityEngine.Vector3(0,0,i*.8f),new UnityEngine.Vector3(0,0,65),true,.25f);
+        check(!approachingRecovery,"an approaching player prevents needless recovery even through terrain");
+        var goal=new UnityEngine.Vector3(16f,1f,0f);
+        CheckFlightMotion(check);
+        check(OdinRavenFlight.Position(origin,goal,0f,3f)==origin &&
+            OdinRavenFlight.Position(origin,goal,1f,3f)==goal &&
+            Math.Abs(OdinRavenFlight.Position(origin,goal,.5f,3f).y-3.5f)<.001f &&
+            OdinRavenFlight.Duration(16f)>OdinRavenFlight.Duration(6f),
+            "raven flight starts and lands exactly, rising in a bounded arc");
+        check(OdinRavenFlight.TryArc(origin,goal,(_,__)=>true,out var clearLift) && clearLift>0f &&
+            !OdinRavenFlight.TryArc(origin,goal,(_,__)=>false,out _) &&
+            !OdinRavenFlight.TryArc(origin,new UnityEngine.Vector3(90f,0f,0f),(_,__)=>true,out _),
+            "flight rejects blocked or unreasonably long routes");
+        check(OdinRavenFlight.TryArc(origin,goal,(_,to)=>to.x<6f || to.x>10f || to.y>4f,out var higherLift) && higherLift>clearLift,
+            "guide can choose a higher clear arc rather than teleporting through an obstacle");
+        check(calls.Any(m=>m.Name=="TryFly") && calls.Any(m=>m.Name=="TryArc")
+            && calls.Any(m=>m.DeclaringType.Name=="AnimationClipPlayable" && m.Name=="Create")
+            && calls.Any(m=>m.DeclaringType.Name=="PlayableGraph" && m.Name=="Destroy"),
+            "guide flies along verified arcs and samples local native poses using a disposed graph");
         check(calls.Any(m => m.Name == "TeleportRaven") && calls.Any(m => m.Name == "Play" && m.DeclaringType.Name == "OdinRavenTeleportFx")
             && !calls.Any(m => m.DeclaringType.Name == "EffectList" && m.Name == "Create"),
-            "guide hops use private native teleport effects rather than networked EffectList.Create");
+            "first appearance and fallback retain private native teleport effects rather than networked EffectList.Create");
         check(calls.Any(m => m.Name == "Instantiate") && calls.Any(m => m.Name == "DestroyImmediate"),
             "private NPCs are cloned and stripped before activation");
         check(OdinLocalVisual.IsPresentation(typeof(UnityEngine.Animator))
