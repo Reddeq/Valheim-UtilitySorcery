@@ -10,6 +10,7 @@ using ReddeqsUtilitySorcery.Abilities.Shift;
 using ReddeqsUtilitySorcery.Abilities.Telekinesis;
 using ReddeqsUtilitySorcery.Progression;
 using ReddeqsUtilitySorcery.Creatures;
+using ReddeqsUtilitySorcery.CreatureModifiers;
 using ReddeqsUtilitySorcery.Core;
 using ReddeqsUtilitySorcery.Debugging;
 using ReddeqsUtilitySorcery.Input;
@@ -66,6 +67,9 @@ namespace ReddeqsUtilitySorcery
         private RunicDeerDebug deerDebug;
         private RunicBearContent runicBear;
         private RunicBearDebug bearDebug;
+        private CreatureModifierSystem creatureModifiers;
+        private CreatureKnowledgeNetwork creatureKnowledge;
+        private CreatureCorpsePresentation creatureCorpse;
 
         private void Awake()
         {
@@ -158,6 +162,12 @@ namespace ReddeqsUtilitySorcery
                     bearDebug = gameObject.AddComponent<RunicBearDebug>();
                     bearDebug.Initialize(config, runicBear);
                 }
+                creatureModifiers = new CreatureModifierSystem(Logger, shiftEffects, effectRegistry);
+                creatureKnowledge = gameObject.AddComponent<CreatureKnowledgeNetwork>();
+                creatureKnowledge.Initialize(progression, Logger);
+                creatureCorpse = gameObject.AddComponent<CreatureCorpsePresentation>();
+                creatureCorpse.Initialize(Config, Logger, effectRegistry);
+                CommandManager.Instance.AddConsoleCommand(new CreatureModifierDebugCommand(() => progressionService.CanDebug(Player.m_localPlayer)));
                 odinCircles = gameObject.AddComponent<OdinCircleNetwork>();
                 odinCircles.Initialize(config, Logger);
                 anomalyNetwork = gameObject.AddComponent<Anomalies.AnomalyNetwork>();
@@ -171,6 +181,7 @@ namespace ReddeqsUtilitySorcery
                 if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null
                     && !(ZNet.instance && ZNet.instance.IsDedicated()))
                 {
+                    CreatureModifierHud.Install(effectRegistry, Logger);
                     sorceryEffects = gameObject.AddComponent<SorceryEffectSystem>();
                     sorceryEffects.Initialize(effectSettings, effectRegistry, Logger);
                     if (impulse?.Ready == true)
@@ -198,7 +209,7 @@ namespace ReddeqsUtilitySorcery
                     odinEncounter = gameObject.AddComponent<OdinAwakeningEncounter>();
                     odinEncounter.Initialize(awakening, config, odinCircles, Logger);
                     anomalyManager = gameObject.AddComponent<Anomalies.AnomalyManager>();
-                    anomalyManager.Initialize(anomalyNetwork, progression, abilities, Config, Logger);
+                    anomalyManager.Initialize(anomalyNetwork, progression, abilities, effectRegistry, Config, Logger);
                     anomalyScreen=gameObject.AddComponent<Effects.AnomalyScreenEffects>();
                     anomalyScreen.Initialize(Config,Logger);
                     catsEyeScreen = gameObject.AddComponent<CatsEyeScreen>();
@@ -227,7 +238,11 @@ namespace ReddeqsUtilitySorcery
         }
 
         private void OnDestroy() => Shutdown();
-        private void Update() => configReload?.Tick();
+        private void Update()
+        {
+            configReload?.Tick();
+            creatureModifiers?.Tick();
+        }
 
         private void Shutdown()
         {
@@ -253,6 +268,11 @@ namespace ReddeqsUtilitySorcery
             if (progressionDebug) { progressionDebug.enabled = false; Destroy(progressionDebug); }
             sorceryDust?.Dispose();
             earlyItems?.Dispose();
+            CreatureModifierHud.Uninstall();
+            if (creatureKnowledge) { creatureKnowledge.enabled = false; Destroy(creatureKnowledge); creatureKnowledge = null; }
+            CreatureKnowledgeRewards.Uninstall();
+            if (creatureCorpse) { creatureCorpse.Shutdown(); Destroy(creatureCorpse); creatureCorpse = null; }
+            creatureModifiers?.Dispose(); creatureModifiers = null;
             runicDeer?.Dispose();
             runicBear?.Dispose();
             if (bearDebug) { bearDebug.enabled = false; Destroy(bearDebug); }

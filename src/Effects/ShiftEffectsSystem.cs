@@ -84,6 +84,31 @@ namespace ReddeqsUtilitySorcery.Effects
             vfx.PlayShiftArrivalVfx(destination);
         }
 
+        // Shifted is not a legacy deer. Use the same spectral presentation as
+        // current player Shift, with a creature-sized snapshot and spatial rustle.
+        // Called synchronously before owner movement, while bones and skin
+        // matrices still describe the departure pose. A failed movement cancels it.
+        internal SpectralShiftVfx PrepareModifiedCreatureShift(Character creature, Vector3 origin, Vector3 destination)
+        {
+            if (disposed || !creature || ShiftVfxSystem.Headless || !config.ShiftVfxEnabled.Value) return null;
+            try
+            {
+                var prepared = SpectralShiftVfx.PlayCreature(creature, origin, destination);
+                if (prepared && !prepared.HasDeparture) { prepared.Cancel(); return null; }
+                return prepared;
+            }
+            catch (Exception error) { logger.LogWarning("Creature Shift departure capture failed: " + error); return null; }
+        }
+
+        internal void PlayModifiedCreatureShift(Character creature, Vector3 origin, Vector3 destination, bool prepared = false)
+        {
+            if (disposed || !creature || ShiftVfxSystem.Headless) return;
+            audio.PlayCreatureRustle(origin);
+            if (prepared || !config.ShiftVfxEnabled.Value) return;
+            try { SpectralShiftVfx.PlayCreature(creature, origin, destination); }
+            catch (Exception error) { logger.LogWarning("Creature spectral Shift playback failed; Shift succeeded: " + error); }
+        }
+
         internal void Play(Player player, Vector3 origin, Vector3 destination, bool passive = false)
         {
             if (disposed) return;

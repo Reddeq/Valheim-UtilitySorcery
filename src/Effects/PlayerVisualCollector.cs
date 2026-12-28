@@ -167,5 +167,40 @@ namespace ReddeqsUtilitySorcery.Effects
                     if (seen.Add(source)) { output.Add(source); Report(source, "collected"); }
                 }
         }
+
+        // Unlike a player, a creature need not have VisEquipment or a humanoid
+        // body mesh (deer, trolls, and modded creatures all use different rigs).
+        internal static void CollectCreature(Character creature, Bounds bodyBounds, List<Renderer> output)
+        {
+            output.Clear();
+            if (!creature) return;
+            var actor = creature.transform;
+            var lower = new HashSet<Renderer>();
+            foreach (var group in actor.GetComponentsInChildren<LODGroup>(true))
+            {
+                if (!group || !OwnedVisual(actor, group.transform, null)) continue;
+                var lods = group.GetLODs();
+                var selected = FirstVisibleLod(lods);
+                if (selected < 0) continue;
+                var selectedRenderers = new HashSet<Renderer>(lods[selected].renderers);
+                for (int i = 0; i < lods.Length; i++)
+                    if (i != selected)
+                        foreach (var renderer in lods[i].renderers)
+                            if (renderer && !selectedRenderers.Contains(renderer)) lower.Add(renderer);
+            }
+            foreach (var source in actor.GetComponentsInChildren<Renderer>(false))
+            {
+                if (!Visible(source) || lower.Contains(source) || !OwnedVisual(actor, source.transform, null)) continue;
+                var mesh = SourceMesh(source);
+                if (!mesh || mesh.vertexCount == 0 || mesh.subMeshCount == 0) continue;
+                bool rigged = source is SkinnedMeshRenderer skin && UsesActorRig(skin, actor);
+                if (!rigged && IsEffect(source)) continue;
+                // Rigged meshes can have stale animation bounds: validate their
+                // actual baked pose separately. Never copy a foreign or vast
+                // static renderer merely because it was nested below the actor.
+                if (!(source is SkinnedMeshRenderer) && !ShiftPoseBaker.ValidCreaturePose(source.bounds, source.bounds, bodyBounds)) continue;
+                output.Add(source);
+            }
+        }
     }
 }

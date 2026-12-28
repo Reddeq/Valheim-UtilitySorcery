@@ -13,6 +13,11 @@ namespace ReddeqsUtilitySorcery.Progression
         [DataMember] public int? perceptionCategories;
         [DataMember] public long anomaliesCompleted;
         [DataMember] public string lastAnomalyReceipt;
+        // Additive v7 receipt; one pending private choice, stored before showing runes.
+        [DataMember(EmitDefaultValue = false)] public AnomalyOfferState pendingAnomalyOffer;
+        [DataMember(EmitDefaultValue = false)] public List<AnomalyHuntState> pendingAnomalyHunts;
+        // Additive field in v7. Missing in older saves; allocated on first hunt.
+        [DataMember(EmitDefaultValue = false)] public List<string> creatureKnowledgeReceipts;
         [DataMember] public long slotFragmentsSpent;
         [DataMember] public int capacityUpgrades;
         [DataMember] public int regenUpgrades;
@@ -48,6 +53,36 @@ namespace ReddeqsUtilitySorcery.Progression
         // The versioned schema retains the early boolean separately from learned modifier IDs.
         [DataMember]
         public AbilityModifiers abilities = new AbilityModifiers();
+    }
+    [Serializable, DataContract]
+    public sealed class AnomalyHuntState
+    {
+        [DataMember] public string receipt;
+        [DataMember] public long world;
+        [DataMember] public float x, y, z;
+        [DataMember] public int remaining;
+        [DataMember] public int budget;
+        [DataMember] public int biome;
+        [DataMember] public List<HuntSpawnPoint> spawned = new List<HuntSpawnPoint>();
+    }
+    [Serializable, DataContract]
+    public sealed class HuntSpawnPoint
+    {
+        [DataMember] public float x, y, z;
+    }
+    [Serializable, DataContract]
+    public sealed class AnomalyOfferState
+    {
+        [DataMember] public string receipt;
+        [DataMember] public long world;
+        [DataMember] public float x, y, z, rightX, rightZ;
+        [DataMember] public List<AnomalyOfferOption> options;
+    }
+    [Serializable, DataContract]
+    public sealed class AnomalyOfferOption
+    {
+        [DataMember] public string ability;
+        [DataMember(EmitDefaultValue = false)] public string modifier;
     }
     [Serializable, DataContract]
     public sealed class LearnedModifierState

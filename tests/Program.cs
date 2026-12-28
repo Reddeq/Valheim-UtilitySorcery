@@ -29,6 +29,8 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--creature-modifiers")
+        { CreatureModifierChecks.Run(Check); CreatureNaturalSpawnChecks.Run(Check); CreatureKnowledgeChecks.Run(Check); ArcaneKnowledgeReceiptChecks.Run(Check); CreatureCorpseChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--creature-dump")
         { CreatureDumpChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--contextual-mark")
@@ -36,7 +38,7 @@ internal static class Program
         if (args.Length == 1 && args[0] == "--gamepad")
         { GamepadAbilityChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--anomalies")
-        { AnomalyChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
+        { AnomalyChecks.Run(Check); AnomalyHuntChecks.Run(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--trance-fragments")
         { TranceInfoPanelChecks.Fragments(Check); System.Console.WriteLine("Passed " + checks + " checks."); return; }
         if (args.Length == 1 && args[0] == "--trance-ui")
@@ -146,8 +148,11 @@ internal static class Program
         PermanentMarkChecks.Run(Check);
         OdinEncounterChecks.Run(Check);
         AnomalyChecks.Run(Check);
+        AnomalyHuntChecks.Run(Check);
         EarlyProgressionChecks.Run(Check);
         DormantCreatureChecks.Run(Check);
+        CreatureModifierChecks.Run(Check);
+        CreatureNaturalSpawnChecks.Run(Check);
         RunicBearChecks.Run(Check);
         RunicBearSpawnAudioChecks.Run(Check);
         TelekineticBindingsChecks.Run(Check);

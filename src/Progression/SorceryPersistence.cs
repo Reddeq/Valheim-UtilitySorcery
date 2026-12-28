@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.CreatureModifiers;
 using UnityEngine;
 
 namespace ReddeqsUtilitySorcery.Progression
@@ -64,6 +65,25 @@ namespace ReddeqsUtilitySorcery.Progression
                 if (data.anomaliesCompleted < 0 || data.capacityUpgrades < 0 || data.regenUpgrades < 0
                     || data.fragments < 0 || data.capacityFragmentsSpent < 0 || data.regenFragmentsSpent < 0 || data.slotFragmentsSpent < 0)
                     throw new FormatException("Invalid Concentration progression.");
+            }
+            if (data.pendingAnomalyOffer != null
+                && !Anomalies.AnomalyRewardService.ValidOffer(data.pendingAnomalyOffer, data.lastAnomalyReceipt))
+                throw new FormatException("Invalid anomaly reward choice.");
+            if (data.pendingAnomalyHunts != null)
+            {
+                var huntIds = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var hunt in data.pendingAnomalyHunts)
+                    if (!Anomalies.AnomalyHuntRules.ValidPending(hunt) || !huntIds.Add(hunt.receipt))
+                        throw new FormatException("Invalid pending anomaly hunt.");
+            }
+            if (data.creatureKnowledgeReceipts != null)
+            {
+                if (data.creatureKnowledgeReceipts.Count > CreatureKnowledgeRules.ReceiptHistory)
+                    throw new FormatException("Invalid creature knowledge receipt history.");
+                var receipts = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var receipt in data.creatureKnowledgeReceipts)
+                    if (!CreatureKnowledgeRules.ValidReceipt(receipt) || !receipts.Add(receipt))
+                        throw new FormatException("Invalid creature knowledge receipt.");
             }
             if (double.IsNaN(data.passiveDefensiveShiftCooldownUntil) || double.IsInfinity(data.passiveDefensiveShiftCooldownUntil)
                 || data.passiveDefensiveShiftCooldownUntil < 0) throw new FormatException("Invalid defensive Shift cooldown.");

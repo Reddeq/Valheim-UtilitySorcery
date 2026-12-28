@@ -6,6 +6,7 @@ using BepInEx.Logging;
 using ReddeqsUtilitySorcery.Abilities;
 using ReddeqsUtilitySorcery.Abilities.Clairvoyance;
 using ReddeqsUtilitySorcery.Core;
+using ReddeqsUtilitySorcery.CreatureModifiers;
 using ReddeqsUtilitySorcery.Progression;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -41,8 +42,8 @@ namespace ReddeqsUtilitySorcery.Effects
         private ManualLogSource log;
         private ConfigEntry<bool> debugLogging, showDepthClassification, reduceEffects;
         private readonly Plane[] creatureFrustum = new Plane[6];
-        private readonly List<(Renderer Renderer, int Submesh, bool Enemy)> depthDraws =
-            new List<(Renderer Renderer, int Submesh, bool Enemy)>();
+        private readonly List<(Renderer Renderer, int Submesh, bool Enemy, bool Modified)> depthDraws =
+            new List<(Renderer Renderer, int Submesh, bool Enemy, bool Modified)>();
         // Latch failures for this component lifetime; don't retry a broken path every frame.
         private bool depthRenderFailed, creatureRenderFailed;
         private ClairvoyanceDepthDiagnostic depthDiagnostic;
@@ -69,7 +70,7 @@ namespace ReddeqsUtilitySorcery.Effects
         private sealed class CreatureVisual
         {
             internal Renderer[] Renderers;
-            internal bool Enemy;
+            internal bool Enemy, Modified;
             internal float RefreshAt, NextVisibility;
             internal bool Occluded;
             internal CreatureVisual(Character character) { Refresh(character); }
@@ -376,6 +377,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     else if (Time.unscaledTime >= item.RefreshAt) item.Refresh(character);
                     // Passive AnimalAI flees rather than attacking. Its native
                     // enemy relationship alone does not mean a threat to the viewer.
+                    item.Modified = CreatureModifierRules.IsModified(CreatureModifierSystem.Flags(character));
                     item.Enemy = IsThreat(character.IsTamed(), character.GetBaseAI() is AnimalAI,
                         BaseAI.IsEnemy(character, player));
                 }
@@ -664,7 +666,7 @@ namespace ReddeqsUtilitySorcery.Effects
                     bounds.Expand(2f * CreatureFrustumPadding);
                     if (!GeometryUtility.TestPlanesAABB(creatureFrustum, bounds)) continue;
                     for (int i = 0; i < mesh.subMeshCount; i++)
-                        depthDraws.Add((renderer, i, pair.Value.Enemy));
+                        depthDraws.Add((renderer, i, pair.Value.Enemy, pair.Value.Modified));
                 }
             }
         }
@@ -673,7 +675,7 @@ namespace ReddeqsUtilitySorcery.Effects
         {
             depthDiagnostic.Begin(silhouettes, current, strength, showClassification, reduceEffects.Value);
             foreach (var draw in depthDraws)
-                depthDiagnostic.Draw(silhouettes, draw.Renderer, draw.Submesh, draw.Enemy);
+                depthDiagnostic.Draw(silhouettes, draw.Renderer, draw.Submesh, draw.Enemy, draw.Modified);
             depthDiagnostic.End(silhouettes);
             if (collectDiagnostics && Time.unscaledTime >= nextCreatureReport)
             {

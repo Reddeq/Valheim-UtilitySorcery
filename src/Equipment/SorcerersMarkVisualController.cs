@@ -69,6 +69,13 @@ namespace ReddeqsUtilitySorcery.Equipment
             MarkState.Flash(palette?.Flash ?? ability.ActivationColor ?? assets.ReactionSettings.ActiveColor.Value, Time.time, duration ?? 0.2f);
         }
 
+        internal bool TryShowKnowledge(long amount)
+        {
+            if (amount <= 0 || !isActiveAndEnabled || !player || !PlayerAuthority.IsLocalOwner(player) || player.IsDead()) return false;
+            Refresh();
+            return markVisual && markVisual.TryShowKnowledge(amount);
+        }
+
         internal void FlashPassiveShift()
         {
             Refresh();

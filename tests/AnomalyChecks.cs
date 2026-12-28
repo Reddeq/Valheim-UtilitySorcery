@@ -89,7 +89,20 @@ internal static class AnomalyChecks
     {
         check(AnomalyConfig.RequiredTravel(1000f, 1f) == 1000f && AnomalyConfig.RequiredTravel(3000f, 2f) == 1500f
             && AnomalyConfig.RequiredTravel(1000f, 0.5f) == 2000f && AnomalyConfig.RequiredTravel(1000f, float.NaN) == 1000f,
-            "anomaly frequency changes new travel budgets without changing default balance");
+            "anomaly frequency changes new travel budgets without changing introductory balance");
+        check(AnomalyConfig.RequiredTravel(1000f, 1f, 0) == 1000f
+            && AnomalyConfig.RequiredTravel(3000f, 1f, 1) == 3000f
+            && AnomalyConfig.RequiredTravel(1000f, 1f, 2) == 2000f
+            && AnomalyConfig.RequiredTravel(3000f, 1f, 2) == 6000f
+            && AnomalyConfig.RequiredTravel(3000f, 2f, 2) == 3000f,
+            "only third and later anomaly exploration cycles require twice the travel, retaining server multiplier");
+        check(AnomalyConfig.ProgressionStage(0) == 0 && AnomalyConfig.ProgressionStage(1) == 1
+            && AnomalyConfig.ProgressionStage(2) == 2 && AnomalyConfig.ProgressionStage(long.MaxValue) == 2
+            && AnomalyConfig.MergeReportedStage(-1, 0) == 0 && AnomalyConfig.MergeReportedStage(-1, 2) == 2
+            && AnomalyConfig.MergeReportedStage(2, 1) == 2 && AnomalyConfig.MergeReportedStage(0, -1) == 2
+            && AnomalyConfig.AdvanceStage(0) == 1 && AnomalyConfig.AdvanceStage(1) == 2
+            && AnomalyConfig.AdvanceStage(2) == 2 && AnomalyConfig.AdvanceStage(-1) == 2,
+            "persisted character stage restores on reconnect and accepted closure cannot be reversed by stale heartbeat");
         Repulsion(check);
         check(AnomalyCollapse.PulseFrequency(60f)<AnomalyCollapse.PulseFrequency(10f)
             && AnomalyCollapse.PulseFrequency(10f)<AnomalyCollapse.PulseFrequency(1f)
@@ -281,6 +294,32 @@ internal static class AnomalyChecks
             check(hide>=0 && wave>hide && visible>wave && tick>visible,
                 "absorption hides the rift before launching the wave and gates every later visual tick");
         }
+        check(!AnomalyAbsorption.CanRevealChoice(true,true,false)
+            && AnomalyAbsorption.CanRevealChoice(true,true,true)
+            && AnomalyAbsorption.CanRevealChoice(false,true,false)
+            && !AnomalyAbsorption.CanRevealChoice(true,false,true),
+            "rune visibility and interaction each use their own phase and recover after interruption");
+        using(var absorptionMod=AssemblyDefinition.ReadAssembly(typeof(AnomalyAbsorption).Assembly.Location))
+        {
+            var type=absorptionMod.MainModule.GetType(typeof(AnomalyAbsorption).FullName);
+            var visible=type.Methods.Single(m=>m.Name=="get_ChoiceVisible").Body.Instructions;
+            var ready=type.Methods.Single(m=>m.Name=="get_ChoiceReady").Body.Instructions;
+            check(visible.Any(i=>i.Operand is FieldReference f && f.Name=="struck")
+                && ready.Any(i=>i.Operand is FieldReference f && f.Name=="departed"),
+                "runes are visible at the shockwave but selection waits for the spectral finale");
+        }
+        check(!AnomalyAbsorption.ShouldBeginDeparture(false,AnomalyAbsorption.DepartureAt-.01f)
+            && AnomalyAbsorption.ShouldBeginDeparture(false,AnomalyAbsorption.DepartureAt)
+            && !AnomalyAbsorption.ShouldBeginDeparture(true,AnomalyAbsorption.DepartureAt+1f),
+            "both absorption modes start the same final departure exactly once");
+        using(var absorptionMod=AssemblyDefinition.ReadAssembly(typeof(AnomalyAbsorption).Assembly.Location))
+        {
+            var type=absorptionMod.MainModule.GetType(typeof(AnomalyAbsorption).FullName);
+            var late=type.Methods.Single(m=>m.Name=="LateTick").Body.Instructions;
+            check(!late.Any(i=>i.Operand is FieldReference field && field.Name=="choiceMode")
+                && late.Any(i=>i.Operand is MethodReference call && call.Name=="Tick" && call.DeclaringType.Name=="AnomalyPlayerEchoes"),
+                "rune choice mode no longer suppresses the final spectral player echoes");
+        }
         float hit=OdinRitual.DepartureImpactOffset;
         check(!AnomalyAbsorption.GlitchActive(false,false,0f,hit)
             && !AnomalyAbsorption.GlitchActive(true,false,-.06f,hit)
@@ -329,35 +368,176 @@ internal static class AnomalyChecks
         tracker.Reset(Vector3.zero, 400f);
         for (int i = 1; i <= 85; i++) tracker.Sample(new Vector3(i * 5f, 0f, 0f), 1f, true);
         check(tracker.Ready(new Vector3(425f, 0f, 0f), 200f), "exploration of new territory earns ticket eligibility");
-        var counts=new int[3];
-        for(int roll=0;roll<100;roll++)
-            counts[(int)AnomalyRewardService.RollKind(roll,true,true)]++;
-        check(counts[(int)AnomalyRewardKind.Ability]==10
-            && counts[(int)AnomalyRewardKind.Modifier]==10 && counts[(int)AnomalyRewardKind.Knowledge]==80,
-            "exact fixed 10/10/80 reward percentile bands");
-        for(int roll=0;roll<100;roll++)
-        {
-            check(AnomalyRewardService.RollKind(roll,false,false)==AnomalyRewardKind.Knowledge,
-                "exhausted reward categories fall back to knowledge without reroll "+roll);
-            check(AnomalyRewardService.RollKind(roll,false,true)==(roll>=10 && roll<20
-                ?AnomalyRewardKind.Modifier:AnomalyRewardKind.Knowledge),
-                "missing ability pool cannot inflate modifier chance "+roll);
-        }
         var data = new PlayerSorceryData { version = PlayerSorceryData.CurrentVersion };
         SorceryProgression.AwakenFromOdin(data);
         check(AnomalyRegistry.Supports(AnomalyKind.Hidden, AnomalyRegistry.Learned(data)), "Odin's gift enables hidden anomaly independent of slots");
-        check(AnomalyRewardService.Apply(data, "first", 123, out var reward) && reward.Kind == AnomalyRewardKind.Ability
-            && data.anomaliesCompleted == 1, "first anomaly grants a missing ability");
+        check(AnomalyRewardService.Close(data, "first", 123, 42, Vector3.up, Vector3.right)
+            && data.anomaliesCompleted == 1 && data.learnedAbilities.Count == 1
+            && data.learnedModifiers.Count == 0 && data.fragments == 0 && data.pendingAnomalyOffer.options.Count == 2,
+            "closing an anomaly saves two choices rather than granting an ability or currency");
+        var firstOffer = data.pendingAnomalyOffer;
+        check(firstOffer.options.Count(o => o.modifier == null) == 1
+            && firstOffer.options.Count(o => o.modifier != null) == 1,
+            "first offer contains one available ability and one eligible modifier");
+        check(!AnomalyRewardService.Learn(data, "wrong", 0, out _)
+            && !AnomalyRewardService.Learn(data, "first", 2, out _)
+            && !AnomalyRewardService.Close(data, "first", 123, 42, Vector3.up, Vector3.right)
+            && !AnomalyRewardService.Close(data, "next", 456, 42, Vector3.up, Vector3.right),
+            "invalid choices, retries and another closure cannot reroll an outstanding offer");
+        string options = string.Join("|", firstOffer.options.Select(o => o.ability + "/" + o.modifier));
         data.anomalyDetectorMode = (int)AnomalyDetectorMode.Audio;
         data = SorceryDataCodec.Copy(data);
-        check(data.anomalyDetectorMode == (int)AnomalyDetectorMode.Audio, "detector preference persists in character save");
-        check(!AnomalyRewardService.Apply(data, "first", 123, out _), "persisted receipt cannot grant twice");
+        SorceryPersistence.Validate(data);
+        check(data.anomalyDetectorMode == (int)AnomalyDetectorMode.Audio
+            && data.pendingAnomalyOffer.receipt == "first"
+            && string.Join("|",data.pendingAnomalyOffer.options.Select(o=>o.ability+"/"+o.modifier)) == options,
+            "detector preference and exact rune offer survive character save");
+        check(AnomalyRewardService.Relocate(data,"first",84,new Vector3(12,2,7),Vector3.forward)
+            && data.pendingAnomalyOffer.world==84 && data.pendingAnomalyOffer.x==12
+            && string.Join("|",data.pendingAnomalyOffer.options.Select(o=>o.ability+"/"+o.modifier)) == options,
+            "recovery moves the same offer across worlds without reroll");
+        int selected = data.pendingAnomalyOffer.options.FindIndex(o => o.modifier == null);
+        check(AnomalyRewardService.Learn(data, "first", selected, out var learnedRune)
+            && SorceryProgression.FindAbility(data,learnedRune.ability)!=null
+            && data.pendingAnomalyOffer == null && data.learnedAbilities.Count==2 && data.learnedModifiers.Count==0,
+            "studying one rune unlocks exactly that ability and removes both options");
+        check(!AnomalyRewardService.Learn(data,"first",1-selected,out _)
+            && !AnomalyRewardService.Close(data,"first",123,42,Vector3.up,Vector3.right),
+            "duplicate study and closure cannot learn the unselected rune");
         int purchasedSlots=data.slots.Count;
         long slotSpend=data.slotFragmentsSpent;
-        for (int i = 0; i < 500; i++)
-            check(AnomalyRewardService.Apply(data, "receipt" + i, i, out _), "eligible reward or knowledge fallback " + i);
-        check(data.learnedAbilities.Count == 3 && data.learnedModifiers.Count == 12 && data.fragments > 0,
-            "anomalies unlock all three abilities and twelve modifiers and continue with knowledge");
+        bool sawSingle=false, exhausted=false;
+        for (int i=0;i<30;i++)
+        {
+            string receipt="receipt"+i;
+            check(AnomalyRewardService.Close(data,receipt,i,42,Vector3.up,Vector3.right),
+                "accepted unique closure "+i);
+            var offer=data.pendingAnomalyOffer;
+            if(offer==null) { exhausted=true; break; }
+            check(offer.options.All(o=>AnomalyRewardService.Eligible(data,o))
+                && offer.options.Select(o=>o.ability+"/"+o.modifier).Distinct().Count()==offer.options.Count,
+                "only distinct currently unlearned options are offered");
+            sawSingle |= offer.options.Count==1;
+            int ability=offer.options.FindIndex(o=>o.modifier==null);
+            check(AnomalyRewardService.Learn(data,receipt,ability>=0?ability:0,out _)
+                && data.pendingAnomalyOffer==null,"one successful study consumes choice");
+        }
+        check(sawSingle && exhausted && data.learnedAbilities.Count == 3 && data.learnedModifiers.Count == 12 && data.fragments == 0,
+            "last remaining option is offered alone; all learned means hunt-only without direct currency");
+        var invalidated=new PlayerSorceryData { version=PlayerSorceryData.CurrentVersion };
+        SorceryProgression.AwakenFromOdin(invalidated);
+        AnomalyRewardService.Close(invalidated,"external-learn",3,42,Vector3.up,Vector3.right);
+        var invalidChoices = invalidated.pendingAnomalyOffer.options.ToArray();
+        foreach(var option in invalidChoices)
+            if(option.modifier==null) SorceryProgression.Learn(invalidated,option.ability);
+            else SorceryProgression.LearnModifier(invalidated,option.ability,option.modifier);
+        check(!AnomalyRewardService.Learn(invalidated,"external-learn",0,out _)
+            && AnomalyRewardService.ClearUnavailable(invalidated,"external-learn")
+            && invalidated.pendingAnomalyOffer==null,
+            "debug/catalog changes cannot allow duplicate study or strand an unavailable offer");
+        var stoneA=AnomalyRewardStone.Outline(0);var stoneB=AnomalyRewardStone.Outline(1);
+        bool closedShape=stoneA.Length==stoneB.Length && !stoneA.SequenceEqual(stoneB);
+        foreach(var outline in new[]{stoneA,stoneB})
+        {
+            float signedArea=0;
+            for(int i=0;i<outline.Length;i++)
+            {
+                Vector2 a=outline[i],b=outline[(i+1)%outline.Length];
+                signedArea+=a.x*b.y-b.x*a.y;
+                for(int ring=0;ring<4;ring++)
+                {
+                    var v=AnomalyRewardStone.RingPoint(a,i,ring,0);
+                    closedShape &= v.magnitude+.10f<AnomalyRewardStone.Clearance;
+                    if(ring==0)closedShape &= v.z==AnomalyRewardStone.FaceDepth;
+                }
+            }
+            closedShape &= signedArea>.55f && outline.Min(v=>v.y)<-.40f
+                && outline.Count(v=>v.y==outline.Min(p=>p.y))==1;
+        }
+        check(closedShape,"reward stones have asymmetric chipped outlines, planar inscription faces and clearance for bobbing");
+        var studyOrigin = new Vector3(3, 1, 4);
+        var rejectedOrigin = new Vector3(5, 1, 4);
+        var markTarget = new Vector3(3, 1.5f, 1);
+        bool converge = true, dissolve = true, spread = true;
+        for(int i=0;i<AnomalyRuneStudyFx.StrandCount;i++)
+        {
+            var start = AnomalyRuneStudyFx.StudyPath(studyOrigin,markTarget,0,i,false);
+            var arrival = AnomalyRuneStudyFx.StudyPath(studyOrigin,markTarget,1,i,false);
+            var scatterEnd = AnomalyRuneStudyFx.ScatterPath(rejectedOrigin,Vector3.forward,1,i,false);
+            converge &= arrival==markTarget && (start-studyOrigin).magnitude > .2f;
+            dissolve &= OdinCircleSelection.Finite(scatterEnd) && scatterEnd.y > rejectedOrigin.y+.8f
+                && (scatterEnd-rejectedOrigin).magnitude > .9f && (scatterEnd-markTarget).magnitude > 1f;
+            if(i>0) spread &= (scatterEnd-AnomalyRuneStudyFx.ScatterPath(rejectedOrigin,Vector3.forward,1,i-1,false)).magnitude > .25f;
+        }
+        check(converge && dissolve && spread,"chosen rune strands reach the mark while rejected strands spread into the air");
+        check(AnomalyRuneStudyFx.StrandCount==9 && AnomalyRuneStudyFx.ActivePackets(true)==3
+            && AnomalyRuneStudyFx.ThreadWidth(0,false)>AnomalyRuneStudyFx.ThreadWidth(0,true),
+            "rune study has a stronger multi-strand effect and retains reduced-effects presentation");
+        bool shortTails = true, moved = true, staggered = false;
+        int previousVisible = -1;
+        var heads = new float[AnomalyRuneStudyFx.PacketCount];
+        for(int frame=0;frame<=85;frame++)
+        {
+            int visible=0;
+            for(int packet=0;packet<heads.Length;packet++)
+                if(AnomalyRuneStudyFx.PacketWindow(frame*.01f,.85f,packet,false,out var tail,out var head,out var alpha))
+                {
+                    visible++;
+                    shortTails &= head>tail && head-tail<=.226f && alpha>0f && alpha<=1f;
+                    moved &= head>=heads[packet]; heads[packet]=head;
+                }
+            if(previousVisible>=0 && visible!=previousVisible) staggered=true;
+            previousVisible=visible;
+        }
+        check(shortTails && moved && staggered && heads.All(h=>h>.85f)
+            && !AnomalyRuneStudyFx.PacketWindow(.85f,.85f,0,false,out _,out _,out _),
+            "rune energy packets move in staggered short trails and finish without leaving drawn lines");
+        check(AnomalyRuneStudyFx.ActivePackets(false)==15 && AnomalyRuneStudyFx.ActivePackets(true)==3,
+            "rune effect bounds luminous packets and retains the reduced effect setting");
+        check(AnomalyRuneVision.WorldStrength(0,false)==0 && AnomalyRuneVision.WorldStrength(.5f,false)>.99f
+            && AnomalyRuneVision.WorldStrength(1.7f,false)==0 && AnomalyRuneVision.WorldStrength(.5f,true)<.35f,
+            "Odin rune vision grades the world only for a bounded, accessibility-aware interval");
+        check(AnomalyRuneVision.EyeStrength(.01f,false)==0 && AnomalyRuneVision.EyeStrength(.25f,false)>.6f
+            && AnomalyRuneVision.EyeStrength(.94f,false)==0 && AnomalyRuneVision.EyeStrength(.25f,true)<.2f,
+            "spectral eyes appear once and fade without repeated flashes");
+        using(var ravenStream=typeof(AnomalyRuneVision).Assembly.GetManifestResourceStream("ReddeqsUtilitySorcery.Assets.odin_rune_crow.wav"))
+        {
+            check(ravenStream!=null,"short recorded crow warning is embedded in the mod");
+            if(ravenStream!=null)
+            {
+                using(var buffer=new System.IO.MemoryStream())
+                {
+                    ravenStream.CopyTo(buffer);
+                    var raven=ReddeqsUtilitySorcery.Audio.WavPcm16.Decode(buffer.ToArray());
+                    float peak=raven.Samples.Max(v=>Math.Abs(v));
+                    check(raven.Channels==1 && raven.SampleRate==44100 && raven.Samples.Length>22000
+                        && raven.Samples.Length<36000 && peak>.90f && peak<.95f
+                        && Math.Abs(raven.Samples[0])<.001f && Math.Abs(raven.Samples[raven.Samples.Length-1])<.001f,
+                        "inner crow warning is short, clearly audible, peak-bounded and fade-safe");
+                }
+            }
+        }
+        using(var stoneStream=typeof(AnomalyRuneStudyFx).Assembly.GetManifestResourceStream("ReddeqsUtilitySorcery.Assets.odin_rune_stone_break.wav"))
+        {
+            check(stoneStream!=null,"real stone fracture cue is embedded");
+            if(stoneStream!=null)
+            {
+                using(var buffer=new System.IO.MemoryStream())
+                {
+                    stoneStream.CopyTo(buffer);
+                    var crack=ReddeqsUtilitySorcery.Audio.WavPcm16.Decode(buffer.ToArray());
+                    float peak=crack.Samples.Max(v=>Math.Abs(v));
+                    check(crack.Channels==1 && crack.SampleRate==44100 && crack.Samples.Length>42000
+                        && crack.Samples.Length<50000 && peak>.85f && peak<.9f
+                        && Math.Abs(crack.Samples[0])<.001f && Math.Abs(crack.Samples[crack.Samples.Length-1])<.001f,
+                        "stone break is a short monophonic impact with headroom and an edited tail");
+                }
+            }
+        }
+        var sound=AnomalyRuneStudyFx.StudySound();
+        check(sound.Length==29760 && sound.All(v=>!float.IsNaN(v)&&!float.IsInfinity(v)&&Math.Abs(v)<=1f)
+            && sound.Any(v=>Math.Abs(v)>.05f) && Math.Abs(sound[0])<.001f && Math.Abs(sound[sound.Length-1])<.001f,
+            "original rune study cue is finite, audible, normalized and smoothly bounded");
         check(SorceryProgression.ModifierLearned(data, AbilityIds.Clairvoyance, ModifierIds.Afterimage)
             && !SorceryProgression.Parameter(data, AbilityIds.Clairvoyance, ModifierIds.Afterimage),
             "Afterimage is discoverable through anomalies but must be enabled in Trance");

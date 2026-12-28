@@ -11,10 +11,12 @@ namespace ReddeqsUtilitySorcery.Effects
         private static readonly HashSet<SpectralShiftVfx> Active = new HashSet<SpectralShiftVfx>();
         private readonly List<Mesh> baked = new List<Mesh>();
         private readonly List<(Renderer source, Renderer shell)> live = new List<(Renderer, Renderer)>();
-        private Player owner;
+        private Character owner;
         private Material departure, arrival;
         private float started;
         private bool stationary;
+        private int departureParts;
+        internal bool HasDeparture => departureParts > 0;
 
         internal static void Play(Player player, Vector3 origin, Vector3 destination)
         {
@@ -22,10 +24,30 @@ namespace ReddeqsUtilitySorcery.Effects
             var gear = player.GetComponentInChildren<VisEquipment>(true);
             var body = gear ? gear.m_bodyModel : null;
             if (!body || !body.enabled || body.forceRenderingOff || !body.gameObject.activeInHierarchy || !body.sharedMesh) return;
+            var sources = new List<Renderer>();
+            PlayerVisualCollector.Collect(player, gear, body, sources);
+            if (sources.Count == 0) return;
+            PlayCore(player, origin, destination, body, sources, false, default);
+        }
+
+        internal static SpectralShiftVfx PlayCreature(Character creature, Vector3 origin, Vector3 destination)
+        {
+            if (!creature || creature is Player || ShiftVfxSystem.Headless) return null;
+            var collider = creature.GetCollider();
+            if (!collider) return null;
+            var sources = new List<Renderer>();
+            PlayerVisualCollector.CollectCreature(creature, collider.bounds, sources);
+            if (sources.Count == 0) return null;
+            return PlayCore(creature, origin, destination, null, sources, true, collider.bounds);
+        }
+
+        private static SpectralShiftVfx PlayCore(Character character, Vector3 origin, Vector3 destination, SkinnedMeshRenderer body,
+            List<Renderer> sources, bool creature, Bounds bodyBounds)
+        {
             var shader = SurfaceGlowSystem.Current?.RimShader;
-            if (!shader) return;
+            if (!shader) return null;
             foreach (var previous in Active)
-                if (previous.owner == player) previous.ClearArrival(); // Don't stack contours on consecutive casts.
+                if (previous.owner == character) previous.ClearArrival(); // Don't stack contours on consecutive casts.
 
             var root = new GameObject("Shift spectral snapshot");
             SpectralShiftVfx fx = null;
@@ -33,14 +55,14 @@ namespace ReddeqsUtilitySorcery.Effects
             try
             {
                 fx = root.AddComponent<SpectralShiftVfx>();
-                fx.owner = player;
+                fx.owner = character;
                 fx.stationary = (destination - origin).sqrMagnitude <= 0.0001f;
                 Active.Add(fx);
                 fx.departure = CreateTint(shader, new Color(.76f,.80f,.96f));
                 fx.arrival = CreateTint(shader, new Color(.77f,.61f,.98f));
                 fx.SetOpacity(0f);
                 var vertices = new List<Vector3>(); var normals = new List<Vector3>(); var tangents = new List<Vector4>();
-                var actor = player.transform;
+                var actor = character.transform;
                 bool Capture(Renderer source)
                 {
                     Mesh mesh;
@@ -48,10 +70,24 @@ namespace ReddeqsUtilitySorcery.Effects
                     if (source is SkinnedMeshRenderer skin && skin.sharedMesh)
                     {
                         mesh = new Mesh(); fx.baked.Add(mesh);
-                        if (!ShiftPoseBaker.Bake(skin, mesh, actor, source == body, vertices, normals, tangents))
+                        bool bakedPose;
+                        try
+                        {
+                            bakedPose = creature ? ShiftPoseBaker.BakeCreature(skin, mesh, actor, bodyBounds, vertices, normals, tangents)
+                                : ShiftPoseBaker.Bake(skin, mesh, actor, source == body, vertices, normals, tangents);
+                        }
+                        catch (System.Exception) when (creature)
+                        {
+                            // One incompatible modded skin must not suppress the
+                            // moving contour or the other creature mesh snapshots.
+                            PlayerVisualCollector.Report(skin, "creature pose bake failed");
+                            bakedPose = false;
+                        }
+                        if (!bakedPose)
                         {
                             fx.baked.Remove(mesh); Release(mesh);
                             if (source == body) return false;
+                            if (creature) PlayerVisualCollector.Report(skin, "creature departure pose rejected; arrival only");
                             fx.AttachArrival(source, skin.sharedMesh.subMeshCount);
                             return true;
                         }
@@ -76,19 +112,29 @@ namespace ReddeqsUtilitySorcery.Effects
                         renderer.lightProbeUsage = LightProbeUsage.Off; renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
                         renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
                     }
-                    if (!fx.stationary) Copy(origin, 1f, fx.departure);
+                    if (!fx.stationary) { Copy(origin, 1f, fx.departure); fx.departureParts++; }
                     fx.AttachArrival(source, mesh.subMeshCount);
                     return true;
                 }
-                var sources = new List<Renderer>();
-                PlayerVisualCollector.Collect(player, gear, body, sources);
-                if (sources.Count == 0 || !Capture(sources[0])) return;
-                for (int i = 1; i < sources.Count; i++) Capture(sources[i]);
+                if (creature)
+                {
+                    var captured = false;
+                    foreach (var source in sources) captured |= Capture(source);
+                    if (!captured) return null;
+                }
+                else
+                {
+                    if (!Capture(sources[0])) return null;
+                    for (int i = 1; i < sources.Count; i++) Capture(sources[i]);
+                }
                 fx.started = Time.unscaledTime;
                 keep = true;
+                return fx;
             }
             finally { if (!keep) { if (fx) fx.Stop(); else Release(root); } }
         }
+
+        internal void Cancel() => Stop();
 
         // Departure-only frozen echo for the offensive-shift motion trail. Shares the gear
         // slot discovery and pose bake with Play, but deliberately builds no live arrival

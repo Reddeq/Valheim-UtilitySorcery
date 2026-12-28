@@ -62,11 +62,12 @@ namespace ReddeqsUtilitySorcery.Effects
             float sightTarget = effectEnabled.Value
                 ? (ClairvoyanceSession.IsActive(player) ? 1f : Progression.OdinRitual.PreviewVisualStrength(player)) : 0f;
             float ritualTarget = effectEnabled.Value ? Progression.OdinRitual.AtmosphereStrength : 0f;
+            float studyStrength = effectEnabled.Value ? Anomalies.AnomalyRuneVision.AtmosphereStrength : 0f;
             if (reduceEffects.Value) { sightTarget *= .35f; ritualTarget *= .35f; }
-            var active = sightTarget > 0f || ritualTarget > 0f;
+            var active = sightTarget > 0f || ritualTarget > 0f || studyStrength > 0f;
             blend = Mathf.MoveTowards(blend, sightTarget, Time.unscaledDeltaTime / transition.Value);
             ritualBlend = Mathf.MoveTowards(ritualBlend, ritualTarget, Time.unscaledDeltaTime / 0.65f);
-            if (blend <= 0f && ritualBlend <= 0f) { Restore(); return; }
+            if (blend <= 0f && ritualBlend <= 0f && studyStrength <= 0f) { Restore(); return; }
             if (!post || !post.isActiveAndEnabled || !post.profile)
             {
                 Restore();
@@ -81,8 +82,8 @@ namespace ReddeqsUtilitySorcery.Effects
             var strength = Mathf.SmoothStep(0f, 1f, blend);
             try
             {
-                ApplyColor(strength, ritualBlend);
-                ApplyVignette(strength, ritualBlend);
+                ApplyColor(strength, Mathf.Max(ritualBlend, studyStrength));
+                ApplyVignette(strength, Mathf.Max(ritualBlend, studyStrength));
             }
             catch (System.Exception error)
             {

@@ -25,6 +25,8 @@ namespace ReddeqsUtilitySorcery.Equipment
         private MarkVisualController state;
         private SorceryEffectConfig effects;
         private Texture2D activeTexture;
+        private MarkRuneManager knowledgeRunes;
+        private ArcaneKnowledgeReceiptFx knowledgeReceipt;
         private readonly Vector3[] tetherRoots = new Vector3[TelekinesisRuneBraidGeometry.StrandCount];
         private bool tetherRootsValid;
 
@@ -56,6 +58,7 @@ namespace ReddeqsUtilitySorcery.Equipment
         private bool contextFailed;
         internal void InitializeContext(MarkRuneManager runes)
         {
+            knowledgeRunes = runes;
             if (!owner || owner != Player.m_localPlayer) return;
             primaryContext = new MarkContextSymbol(transform.Find("ContextPrimary").GetComponent<Renderer>(), runes, MarkContextSlot.Primary);
             alternativeContext = new MarkContextSymbol(transform.Find("ContextAlternative").GetComponent<Renderer>(), runes, MarkContextSlot.Alternative);
@@ -94,7 +97,7 @@ namespace ReddeqsUtilitySorcery.Equipment
             // Losing activity requests a normal fade-out rather than abruptly hiding the slots.
             // Hidden marks, disable, and explicit error/flash still hide immediately.
             var canRender = !contextFailed && visible && owner == Player.m_localPlayer
-                && reactionConfig.ContextEnabled.Value && !transient;
+                && reactionConfig.ContextEnabled.Value && !transient && knowledgeReceipt?.Active != true;
             primaryContext.Render(contextPreview.Primary, reactionConfig, canRender);
             alternativeContext.Render(contextPreview.Alternative, reactionConfig, canRender);
             holdContext.Render(contextPreview.Hold, reactionConfig, canRender);
@@ -117,8 +120,17 @@ namespace ReddeqsUtilitySorcery.Equipment
             if (glow) glow.enabled = visible && activeTexture != null;
             // Hide or restore orbits in this callback, without waiting for LateUpdate.
             PassiveIndicators?.Render(visible);
-            if (!visible) { primaryContext?.Hide(); alternativeContext?.Hide(); holdContext?.Hide(); }
+            if (!visible) { knowledgeReceipt?.Clear(); primaryContext?.Hide(); alternativeContext?.Hide(); holdContext?.Hide(); }
         }
+        internal bool TryShowKnowledge(long amount)
+        {
+            if (!isActiveAndEnabled || !visible || !rune || !glow || !activeTexture || !owner || owner != Player.m_localPlayer
+                || owner.IsDead() || knowledgeRunes == null) return false;
+            if (knowledgeReceipt == null)
+                knowledgeReceipt = new ArcaneKnowledgeReceiptFx(transform, rune, glow, knowledgeRunes.ResolveKnowledge());
+            return knowledgeReceipt.Begin(amount);
+        }
+
         internal PassiveEffectOrbitController PassiveIndicators { get; private set; }
         internal void InitializePassiveIndicators(PassiveIndicatorConfig settings, SorceryParticles particles)
         {
@@ -220,6 +232,10 @@ namespace ReddeqsUtilitySorcery.Equipment
             brightness *= Progression.OdinRitual.MarkGlow(owner);
             tint *= brightness;
             tint.a *= config.Color.Value.a;
+            var knowledgeBlend = knowledgeReceipt?.Render(visible && owner && owner == Player.m_localPlayer && !owner.IsDead(),
+                config.Color.Value.a) ?? 0f;
+            // Do not change activeTexture, state or tether roots while showing the receipt.
+            tint.a *= 1f - knowledgeBlend;
             properties.SetColor(ColorId, tint);
             rune.SetPropertyBlock(properties);
             var boost = reactionConfig == null ? 1f : Mathf.Lerp(1f, reactionConfig.GlowMultiplier.Value, weight);
@@ -258,11 +274,12 @@ namespace ReddeqsUtilitySorcery.Equipment
             PassiveIndicators = null;
         }
 
-        private void OnDisable() => reaction?.Clear();
+        private void OnDisable() { reaction?.Clear(); knowledgeReceipt?.Clear(); }
 
         private void OnDestroy()
         {
             ReleasePassiveIndicators();
+            knowledgeReceipt?.Dispose(); knowledgeReceipt = null; knowledgeRunes = null;
             // The controller owns this timeline. Deferred destruction of an old
             // visual must not clear a reaction already started on its replacement.
             reaction = null;

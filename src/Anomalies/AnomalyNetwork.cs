@@ -22,11 +22,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
             internal readonly ExplorationTracker Travel = new ExplorationTracker();
             internal float LastSample, NextAttempt, LastSeen, NextClaim, NextDebug;
             internal bool HasSample;
+            internal int CompletedStage = -1;
             internal bool RepulsionCapable, SiteConfirmed;
             internal Vector3 RecentSamplePoint;
             internal float RecentSampleAt=-100f;
             internal string Ticket, Receipt;
-            internal Vector3 Position;
+            internal Vector3 Position, ReceiptPosition;
             internal AnomalyKind Kind;
             internal readonly SpatialAnomalyLink Link = new SpatialAnomalyLink();
             internal Vector3 CurrentPosition(Vector3 player) => Link.Bound ? Link.Position(player) : Position;
@@ -48,7 +49,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
         private long world;
         internal event Action<string, Vector3, AnomalyKind> Spawned;
         internal event Action<string> Cleared;
-        internal event Action<string, int> Rewarded;
+        internal event Action<string, int, Vector3> Rewarded;
         internal event Action<string, int> SpatialAcknowledged;
         internal bool Ready => router != null && ZNet.instance && Server != 0;
         private long Server => ZNet.instance && ZNet.instance.IsServer() ? ZNet.GetUID() : ZNet.instance?.GetServerPeer()?.m_uid ?? 0;
@@ -150,12 +151,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 peer.m_rpc.Invoke(SorceryRpcIds.Anomaly.Repulsion, packet);
             }
         }
-        private float Required() => AnomalyConfig.RequiredTravel(UnityEngine.Random.Range(AnomalyConfig.TravelMin, AnomalyConfig.TravelMax),
-            modConfig.AnomalyFrequencyMultiplier.Value);
-        internal void Heartbeat(Player player, int learned, bool travel, bool sight, bool eligible, string clientTicket, bool siteConfirmed)
+        private float Required(State state) => AnomalyConfig.RequiredTravel(UnityEngine.Random.Range(AnomalyConfig.TravelMin, AnomalyConfig.TravelMax),
+            modConfig.AnomalyFrequencyMultiplier.Value, state.CompletedStage);
+        internal void Heartbeat(Player player, int learned, bool travel, bool sight, bool eligible, string clientTicket, bool siteConfirmed, int completedStage)
         {
             var p = Packet(player, Sample);
-            p.Write(learned); p.Write(travel); p.Write(sight); p.Write(eligible); p.Write(clientTicket); p.Write(siteConfirmed);
+            p.Write(learned); p.Write(travel); p.Write(sight); p.Write(eligible); p.Write(clientTicket); p.Write(siteConfirmed); p.Write(completedStage);
             Send(p);
         }
         internal void RequestClaim(Player player, string ticket)
@@ -218,6 +219,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             var p = new ZPackage(); p.Write(kind); p.Write(character); p.Write(ticket);
             if (kind == Spawn) { p.Write(point); p.Write((int)anomalyKind); }
             if (kind == Reward || kind == SpatialAck) p.Write(seed);
+            if (kind == Reward) p.Write(point);
             if (peer == ZNet.GetUID() && !ZNet.instance.IsDedicated()) { p.SetPos(0); ReceiveReply(peer, p); }
             else router.InvokeRoutedRPC(peer, SorceryRpcIds.Anomaly.Reply, p);
         }
@@ -252,7 +254,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                 {
                     if (operation != Sample && !debug) return;
                     state = new State { Character = character, LastSample = now };
-                    state.Travel.Reset(point, Required()); peers[sender] = state;
+                    state.Travel.Reset(point, Required(state)); peers[sender] = state;
                 }
                 state.LastSeen = now;
                 if(state.Receipt != null && now > state.ReceiptUntil)
@@ -276,6 +278,9 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     }
                     else if (operation == DebugClear)
                     {
+                        // A debug progression reset may reset the saved closure
+                        // count; let the next valid owner sample reinitialize it.
+                        state.CompletedStage = -1;
                         Cancel(sender, state, point);
                         var receipt=state.Receipt;state.Receipt = null; state.ReceiptUntil = 0;
                         if(receipt!=null)Reply(sender,character,Clear,receipt);
@@ -309,6 +314,19 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     // Older v3 samples have no final byte. They keep the old encounter behavior.
                     state.RepulsionCapable = p.GetPos() < p.Size();
                     state.SiteConfirmed = state.RepulsionCapable && p.ReadBool() && state.Ticket == clientTicket;
+                    // Optional trailing stage, compatible with the earlier sample
+                    // shape. Never let a stale owner report undo server-accepted
+                    // closures. Older clients receive the regular (mature) rate.
+                    int reported = p.Size() - p.GetPos() == sizeof(int) ? p.ReadInt() : AnomalyConfig.IntroductoryAnomalies;
+                    int previousStage = state.CompletedStage;
+                    state.CompletedStage = AnomalyConfig.MergeReportedStage(previousStage, reported);
+                    if (state.Ticket == null && state.Receipt == null && (previousStage < 0
+                        || previousStage < AnomalyConfig.IntroductoryAnomalies
+                        && state.CompletedStage >= AnomalyConfig.IntroductoryAnomalies))
+                    {
+                        state.Travel.Reset(point, Required(state));
+                        state.HasSample = false;
+                    }
                     state.RecentSamplePoint=point;state.RecentSampleAt=now;
                     valid &= AnomalyRegistry.SupportsAny(learned) && eligible
                         && (state.Ticket==null || AnomalyRegistry.Supports(state.Kind,learned));
@@ -316,13 +334,13 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     // acknowledges it. Never spawn another while it is outstanding.
                     if(state.Receipt!=null)
                     {
-                        Reply(sender,character,Reward,state.Receipt,seed:state.Seed);
+                        Reply(sender,character,Reward,state.Receipt,point:state.ReceiptPosition,seed:state.Seed);
                         state.HasSample=false;state.LastSample=now;return;
                     }
                     if (!valid)
                     {
                         if (state.Ticket != null) Cancel(sender, state, point);
-                        else state.Travel.Reset(point, Required());
+                        else state.Travel.Reset(point, Required(state));
                         state.HasSample = false; state.LastSample = now;
                         return;
                     }
@@ -366,7 +384,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
                     return;
                 }
                 if (operation == Claim && ticket == state.Receipt && now <= state.ReceiptUntil)
-                { Reply(sender, character, Reward, ticket, seed: state.Seed); return; }
+                { Reply(sender, character, Reward, ticket, point: state.ReceiptPosition, seed: state.Seed); return; }
                 if(!valid)return;
                 if (ticket != state.Ticket) return;
                 if (operation == Reject)
@@ -426,11 +444,14 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         || Vector3.Distance(point + Vector3.up, state.Position) > 4.5f) return;
                     if (!sites.StillClear(state.Position)) { Cancel(sender, state, point); return; }
                 }
+                state.ReceiptPosition = state.CurrentPosition(point);
+                if (!OdinCircleSelection.Finite(state.ReceiptPosition)) return;
                 state.Ticket = null; state.SiteConfirmed = false; state.Link.Reset(); state.Receipt = ticket;
                 state.Seed = UnityEngine.Random.Range(0, int.MaxValue);
                 state.ReceiptUntil = now + ReceiptLifetime;
-                state.Travel.Reset(point, Required()); state.HasSample = false;
-                Reply(sender, character, Reward, ticket, seed: state.Seed);
+                state.CompletedStage = AnomalyConfig.AdvanceStage(state.CompletedStage);
+                state.Travel.Reset(point, Required(state)); state.HasSample = false;
+                Reply(sender, character, Reward, ticket, point: state.ReceiptPosition, seed: state.Seed);
             }
             catch (Exception e) { log?.LogWarning("Anomaly request failed: " + e.Message); }
         }
@@ -439,7 +460,7 @@ namespace ReddeqsUtilitySorcery.Anomalies
             var ticket = state.Ticket; state.Ticket = null; state.SiteConfirmed = false; state.Link.Reset();
             // A failed terrain probe is not a player's fault. Retry after more
             // eligible exploration without discarding the earned distance.
-            if (!invalidSite) state.Travel.Reset(point, Required());
+            if (!invalidSite) state.Travel.Reset(point, Required(state));
             state.NextAttempt = Time.realtimeSinceStartup + 8f;
             state.HasSample = false;
             if (ticket != null) Reply(sender, state.Character, Clear, ticket);
@@ -469,7 +490,12 @@ namespace ReddeqsUtilitySorcery.Anomalies
                         Spawned?.Invoke(ticket, point, anomalyKind);
                 }
                 else if (kind == Clear) Cleared?.Invoke(ticket);
-                else if (kind == Reward) Rewarded?.Invoke(ticket, p.ReadInt());
+                else if (kind == Reward)
+                {
+                    int seed = p.ReadInt();
+                    var point = p.ReadVector3();
+                    if (OdinCircleSelection.Finite(point)) Rewarded?.Invoke(ticket, seed, point);
+                }
                 else if (kind == SpatialAck)
                 {
                     int ordinal=p.ReadInt();
