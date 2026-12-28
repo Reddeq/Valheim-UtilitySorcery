@@ -1,6 +1,6 @@
 {
   "name": "Utility_Sorcery",
-  "version_number": "0.16.4",
+  "version_number": "0.17.0",
   "website_url": "https://github.com/Reddeq/Valheim-UtilitySorcery",
   "description": "A gift from the Allfather. A custom sorcery system available from the start and tied to world exploration.",
   "dependencies": [

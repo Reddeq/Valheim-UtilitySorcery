@@ -1,5 +1,13 @@
 # Changelog / Изменения
 
+## 0.17.0 - Anomalous Creatures
+
+- Added Shifted and Slowing creatures, with distinctive health bars, angular Clairvoyance outlines and unique effects. Anomalous creatures can occasionally spawn naturally.
+- Anomaly closures now start hunts for anomalous creatures. Earn Arcane Knowledge from their kills, with rewards scaled by biome. Anomalies are rarer, and unfinished hunt budgets are preserved.
+- Choose one of two floating rune stones to learn a new ability or modifier, with a new ritual and audiovisual effects.
+
+**Multiplayer:** Update the server and all clients together. Creature modifiers, hunt persistence and reward synchronization introduce new network and save data.
+
 ## 0.16.4 — Raven Flight
 
 - Reworked the raven guide: natural takeoff, flight and landing instead of teleporting, with improved route selection.
